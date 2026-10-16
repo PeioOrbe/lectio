@@ -3,6 +3,7 @@ package app.lectio.trainer.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -13,6 +14,7 @@ import androidx.navigation.toRoute
 import app.lectio.core.model.DrillType
 import app.lectio.core.model.SessionOrigin
 import app.lectio.feature.comprehension.AdjustmentRoute
+import app.lectio.feature.comprehension.BookQuizRoute
 import app.lectio.feature.comprehension.ComprehensionRoute
 import app.lectio.feature.comprehension.FatigueRoute
 import app.lectio.feature.comprehension.RetentionProbeRoute
@@ -94,9 +96,6 @@ internal fun NavGraphBuilder.lectioGraph(
     sharedText: () -> String? = { null },
     onSharedTextTaken: () -> Unit = {},
 ) {
-    val readChunk: (String, String) -> Unit = { textId, segmentId ->
-        navController.navigate(Reader(textId, segmentId))
-    }
     // Un paso hecho vuelve a un anfitrión nuevo, que sustituye al de debajo y al paso (SessionNavigation.kt).
     val backToHost: (String) -> Unit = navController::showSessionHost
     composable<Home> {
@@ -107,10 +106,12 @@ internal fun NavGraphBuilder.lectioGraph(
             onImportFile = { navController.navigate(ImportFile()) },
             onPasteText = { navController.navigate(Import()) },
             onOpenText = { textId -> navController.navigate(TextDetail(textId)) },
-            onReadChunk = readChunk,
-            onResumeSession = { sessionId, textId ->
-                navController.navigate(Reader(textId, sessionId = sessionId))
-            },
+            // «Seguir leyendo» de un texto propio va de corrido (fase 9); el de un curado, trozo a trozo
+            // (un doble toque no deja dos lectores: las entradas al lector, más abajo, llevan launchSingleTop)
+            onReadChunk = navController::readChunk,
+            onReadContinuously = navController::readContinuously,
+            // «Retomar» una lectura libre de un texto propio sigue encadenando después de retomarla
+            onResumeSession = navController::resumeReading,
             onOpenSettings = { navController.navigate(Settings) },
             // una sesión con plan se retoma por su anfitrión, que sigue por su primer paso pendiente; un
             // doble toque no deja dos
@@ -132,23 +133,17 @@ internal fun NavGraphBuilder.lectioGraph(
         val prefill = remember(route) { if (route.shared) sharedText().also { onSharedTextTaken() } else null }
         PasteTextRoute(
             prefill = prefill,
-            onSaved = { saved ->
-                // del texto recién pegado se pasa al lector, en su primer trozo; atrás vuelve a Inicio
-                navController.navigate(Reader(saved.textId, saved.segmentId)) { popUpTo<Home>() }
-            },
-            onBack = { navController.popBackStack() },
+            onSaved = { saved -> navController.readPastedText(saved.textId) },
+            onBack = { navController.goBackFrom<Import>() },
         )
     }
     composable<ImportFile> { entry ->
         val route = entry.toRoute<ImportFile>()
         ImportFileRoute(
             uri = route.uri,
-            onOpenReader = { textId, segmentId ->
-                // tras revisar se empieza a leer; atrás desde el lector vuelve a la ficha del texto
-                navController.navigate(TextDetail(textId)) { popUpTo<Home>() }
-                navController.navigate(Reader(textId, segmentId))
-            },
-            onBack = { navController.popBackStack() },
+            // el trozo no hace falta: de corrido, el lector elige por el marcador del libro
+            onOpenReader = { textId, _ -> navController.readImportedText(textId) },
+            onBack = { navController.goBackFrom<ImportFile>() },
         )
     }
     composable<Library> {
@@ -156,24 +151,29 @@ internal fun NavGraphBuilder.lectioGraph(
             onOpenText = { textId -> navController.navigate(TextDetail(textId)) },
             onImportFile = { navController.navigate(ImportFile()) },
             onPasteText = { navController.navigate(Import()) },
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Library>() },
         )
     }
     composable<TextDetail> { entry ->
         val route = entry.toRoute<TextDetail>()
         TextDetailRoute(
             textId = route.textId,
-            onRead = readChunk,
+            // un trozo de la lista, «Repetir» y el «Seguir leyendo» de un curado: trozo a trozo, con preguntas
+            onRead = navController::readChunk,
+            onReadContinuously = navController::readContinuously,
+            // La entrada al cuestionario del libro **cuando quieras** (fase 9): la otra, la del final del
+            // libro en el lector, solo existe al acabarlo. Encima de la ficha: atrás vuelve a ella. Lo que
+            // vigila que siga aquí es `ReachableDestinationsTest`, que la busca en este bloque por su nombre.
+            // Un solo cuestionario aunque se toque dos veces: `StartBookQuiz` no tiene cerrojo.
+            onOpenBookQuiz = { textId -> navController.navigate(BookQuiz(textId)) { launchSingleTop = true } },
             onReadConventional = { textId, segmentId ->
-                navController.navigate(Conventional(textId, segmentId))
+                navController.readConventional(textId, segmentId, paced = false)
             },
-            onReadGuided = { textId, segmentId ->
-                navController.navigate(Reader(textId, segmentId, guided = true))
-            },
+            onReadGuided = navController::readGuided,
             onReadPaced = { textId, segmentId ->
-                navController.navigate(Conventional(textId, segmentId, paced = true))
+                navController.readConventional(textId, segmentId, paced = true)
             },
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<TextDetail>() },
         )
     }
     composable<Reader> { entry ->
@@ -185,8 +185,9 @@ internal fun NavGraphBuilder.lectioGraph(
             guided = route.guided,
             levelId = route.levelId,
             stepIndex = route.stepIndex,
+            continuous = route.continuous,
             // en un paso, al anfitrión de debajo: si al salir se cerró la sesión, él lleva al inicio
-            onExit = { navController.leaveStep() },
+            onExit = { navController.leaveStep<Reader>() },
             onOpenSettings = { navController.navigate(Settings) },
             // el trozo siguiente sustituye al leído, en el mismo modo: atrás vuelve a donde se
             // empezó a leer
@@ -195,11 +196,19 @@ internal fun NavGraphBuilder.lectioGraph(
                     popUpTo<Reader> { inclusive = true }
                 }
             },
-            // El cuestionario sustituye al lector: al terminarlo, atrás vuelve a donde se
-            // empezó a leer y no a un resumen que ya no dice la verdad, porque la comprensión
-            // acaba de medirse.
-            onMeasure = { sessionId ->
-                navController.navigate(Comprehension(sessionId)) { popUpTo<Reader> { inclusive = true } }
+            // El cuestionario sustituye al lector, y uno solo aunque «Medir» llegue dos veces
+            // (SessionNavigation.kt).
+            onMeasure = navController::readerToQuestions,
+            // Al terminar el libro de corrido, el cuestionario del libro sustituye al lector, igual que el de
+            // un trozo: atrás vuelve a donde se empezó a leer y no a un lector que ya llegó al final.
+            // Un solo cuestionario aunque se toque dos veces, como desde la ficha (R6): el segundo toque llega
+            // con el lector ya fuera de la pila, su `popUpTo` no encuentra nada que quitar y, sin
+            // `launchSingleTop`, apilaría otro `BookQuiz` que crearía otro cuestionario del mismo alcance.
+            onOpenBookQuiz = { textId ->
+                navController.navigate(BookQuiz(textId)) {
+                    popUpTo<Reader> { inclusive = true }
+                    launchSingleTop = true
+                }
             },
             onStepDone = backToHost,
         )
@@ -215,7 +224,7 @@ internal fun NavGraphBuilder.lectioGraph(
             sessionId = route.sessionId,
             stepIndex = route.stepIndex,
             columns = route.columns,
-            onExit = { navController.leaveStep() },
+            onExit = { navController.leaveStep<Conventional>() },
             // Igual que en el lector, y con el `purpose` del origen (SessionNavigation.kt).
             onMeasure = { sessionId -> navController.conventionalToQuestions(sessionId, origin) },
             onStepDone = backToHost,
@@ -242,12 +251,12 @@ internal fun NavGraphBuilder.lectioGraph(
             },
             // salir sin guardar: la sesión sigue cerrada, y su ajuste lo hará más tarde el barrido de
             // pendientes, sin la fatiga (ApplyPendingOutcomes dice cuándo corre)
-            onExit = { navController.popBackStack() },
+            onExit = { navController.goBackFrom<Fatigue>() },
         )
     }
     composable<Adjustment> {
         AdjustmentRoute(
-            onDone = { navController.popBackStack() },
+            onDone = { navController.goBackFrom<Adjustment>() },
             // «Ver detalle» de docs/07 §7.4: la entrada a las estadísticas, que estaban registradas desde
             // la fase 3 y sin nadie que las abriera (G293). Van encima del resumen: atrás vuelve aquí.
             onOpenStats = { navController.navigate(Stats(openSessions = true)) },
@@ -263,14 +272,24 @@ internal fun NavGraphBuilder.lectioGraph(
     composable<RetentionProbe>(
         deepLinks = listOf(navDeepLink<RetentionProbe>(basePath = RETENTION_PROBE_DEEP_LINK)),
     ) {
-        RetentionProbeRoute(onDone = { navController.popBackStack() })
+        RetentionProbeRoute(onDone = { navController.goBackFrom<RetentionProbe>() })
+    }
+    // El cuestionario del libro (fase 9): no es un paso de nada ni cierra ninguna sesión, así que terminar,
+    // salir sin entregar y atrás hacen lo mismo. Lo que le falta y se arregla en Ajustes —la función apagada,
+    // sin dirección, con el aviso sin confirmar, una dirección que no responde como Ollama o un modelo que tu
+    // PC no tiene— abre Ajustes encima: atrás vuelve al cuestionario, que se pone al día solo.
+    composable<BookQuiz> {
+        BookQuizRoute(
+            onDone = { navController.goBackFrom<BookQuiz>() },
+            onOpenSettings = { navController.navigate(Settings) },
+        )
     }
     composable<Calibration>(deepLinks = listOf(navDeepLink<Calibration>(basePath = CALIBRATION_DEEP_LINK))) {
-        CalibrationRoute(onExit = { navController.popBackStack() })
+        CalibrationRoute(onExit = { navController.goBackFrom<Calibration>() })
     }
     composable<Settings> {
         SettingsRoute(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Settings>() },
             onOpenTimingCheck = { navController.navigate(Calibration) },
         )
     }
@@ -281,7 +300,7 @@ internal fun NavGraphBuilder.lectioGraph(
             onStartSession = navController::showSessionHost,
             onOpenLibrary = { navController.navigate(Library) },
             onImportFile = { navController.navigate(ImportFile()) },
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Train>() },
         )
     }
     composable<TrainingSession> {
@@ -299,7 +318,7 @@ internal fun NavGraphBuilder.lectioGraph(
             // el texto continuo en dos columnas (docs/10 §119c): el modo 1 libre, que va a sus
             // preguntas, a la fatiga y al resumen, y al terminar vuelve aquí
             onOpenColumnsText = navController::openColumnsText,
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Drills>() },
         )
     }
     // Una pasada o el calentamiento: libres, vuelven a la lista; como paso de una sesión, hechos vuelven a
@@ -311,7 +330,7 @@ internal fun NavGraphBuilder.lectioGraph(
             drillType = DrillType.valueOf(route.drillType),
             sessionId = route.sessionId,
             stepIndex = route.stepIndex,
-            onExit = { navController.popBackStack() },
+            onExit = { navController.goBackFrom<DrillRun>() },
             onStepDone = backToHost,
         )
     }
@@ -321,14 +340,14 @@ internal fun NavGraphBuilder.lectioGraph(
             sessionId = route.sessionId,
             stepIndex = route.stepIndex,
             minutes = route.minutes,
-            onExit = { navController.popBackStack() },
+            onExit = { navController.goBackFrom<Warmup>() },
             onStepDone = backToHost,
         )
     }
     composable<Stats> { entry ->
         val route = entry.toRoute<Stats>()
         StatsRoute(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Stats>() },
             initialTab = if (route.openSessions) StatsTab.SESSIONS else StatsTab.DASHBOARD,
         )
     }
@@ -342,7 +361,7 @@ internal fun NavGraphBuilder.lectioGraph(
             // debajo, y el resumen, al terminar, vuelve aquí, donde la tarjeta ya dice que la ronda
             // se hizo y cuándo vuelve la siguiente.
             onStartSession = navController::showSessionHost,
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Experiments>() },
         )
     }
     // El experimento recién escrito **sustituye** al formulario: la fila nace bloqueada (docs/10 §129a),
@@ -354,7 +373,7 @@ internal fun NavGraphBuilder.lectioGraph(
             onPreregistered = { runId ->
                 navController.navigate(ExperimentRun(runId)) { popUpTo<ExperimentSetup> { inclusive = true } }
             },
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<ExperimentSetup>() },
         )
     }
     // El experimento y su informe, en una sola pantalla (docs/09 §15). «Empezar la sesión N» → el
@@ -363,17 +382,110 @@ internal fun NavGraphBuilder.lectioGraph(
     composable<ExperimentRun> {
         RunRoute(
             onStartSession = navController::showSessionHost,
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<ExperimentRun>() },
         )
     }
     // «Hacer la línea base» → el anfitrión de su sesión, como «Entrenar»: el perfil se queda debajo,
     // y el resumen, al terminar, vuelve aquí, donde la tarjeta ya dice lo que la sesión dejó.
     composable<Profile> {
         ProfileRoute(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.goBackFrom<Profile>() },
             onStartSession = navController::showSessionHost,
         )
     }
+}
+
+/*
+ * Las entradas al lector y al modo 1 desde una pantalla de lista: el inicio, la ficha del texto y, al terminar
+ * de importar o de pegar, la lectura de corrido. Viven aquí, fuera de las lambdas del grafo, por lo mismo que
+ * las de SessionNavigation.kt: una lambda de un destino solo corre al pintar su pantalla, que pide Hilt, y
+ * estas se prueban sin él sobre el grafo de verdad (`LectioNavGraphTest`).
+ *
+ * **Nunca hay dos lectores, ni con un doble toque** (docs/02 §4). Todas llevan `launchSingleTop`: el segundo
+ * toque llega con el lector ya arriba —la pantalla de debajo sigue compuesta durante la transición— y
+ * reutiliza esa entrada en vez de apilar otra, con su propio ViewModel y su propia sesión abierta. Es la
+ * protección por construcción, no por temporización, como `showSessionHost` en el anfitrión y `goBackFrom`
+ * hacia atrás. El ViewModel reutilizado no arranca dos veces: el `start` del lector y el del modo 1 salen si
+ * ya arrancaron.
+ *
+ * **Dos toques distintos casi a la vez** —«Seguir leyendo» y «Retomar», o un trozo y su lectura guiada— caen
+ * en el mismo caso: la entrada reutilizada se queda con los argumentos del **segundo**, pero el ViewModel ya
+ * arrancó con los del primero, y es eso lo que se lee. Si el sistema mata el proceso, al restaurarlo la ruta
+ * dice lo del segundo. Es un caso marginal, y se prefiere a dos lectores con dos sesiones abiertas. Entre el
+ * lector y el modo 1, que son destinos distintos, `launchSingleTop` no protege: dos toques casi a la vez en
+ * la ficha, uno para leer un trozo en el lector y otro para leerlo en el modo 1, dejarían uno encima del otro.
+ *
+ * El trozo siguiente desde el propio lector **no** pasa por aquí: tiene que ser una entrada nueva que sustituya
+ * a la leída, sin `launchSingleTop` (el KDoc de `ReaderRoute` lo explica), y está en el grafo.
+ */
+
+/**
+ * Un trozo concreto, trozo a trozo, con su resumen y sus preguntas al acabarlo: un trozo de la lista de la
+ * ficha, «Repetir» y el «Seguir leyendo» de un curado. El lector encima, y atrás vuelve a donde se tocó.
+ */
+internal fun NavController.readChunk(
+    textId: String,
+    segmentId: String,
+) {
+    navigate(Reader(textId, segmentId)) { launchSingleTop = true }
+}
+
+/** «Retomar» una lectura libre desde el inicio; la de un texto propio sigue encadenando ([continuous]). */
+internal fun NavController.resumeReading(
+    sessionId: String,
+    textId: String,
+    continuous: Boolean,
+) {
+    navigate(Reader(textId, sessionId = sessionId, continuous = continuous)) { launchSingleTop = true }
+}
+
+/** La lectura guiada de un trozo desde la ficha: el lector con sus guías (docs/07 §2.2). */
+internal fun NavController.readGuided(
+    textId: String,
+    segmentId: String,
+) {
+    navigate(Reader(textId, segmentId, guided = true)) { launchSingleTop = true }
+}
+
+/** El modo 1 libre sobre un trozo desde la ficha, con marcapasos o sin él (docs/07 §2.4, docs/10 §54d). */
+internal fun NavController.readConventional(
+    textId: String,
+    segmentId: String,
+    paced: Boolean,
+) {
+    navigate(Conventional(textId, segmentId, paced = paced)) { launchSingleTop = true }
+}
+
+/**
+ * «Seguir leyendo» de corrido (fase 9) desde el inicio o la ficha: el lector encima, y atrás vuelve a donde se
+ * tocó. Pide el lector **sin trozo**: de corrido lo elige el lector por el marcador del libro, y quien navega no
+ * tiene que saber por dónde va.
+ */
+internal fun NavController.readContinuously(textId: String) {
+    navigate(Reader(textId, continuous = true)) { launchSingleTop = true }
+}
+
+/**
+ * Tras revisar un fichero importado (docs/05), a **leerlo de corrido**: es el recorrido del criterio 6 de
+ * docs/08 §8 —importar un PDF y leerlo sin decidir a mano cuánto—. Lo importado es propio, y aun así quien
+ * decide si encadena es el lector, que lo comprueba con el texto delante. Antes abría el primer trozo suelto,
+ * con su resumen y sus preguntas al acabarlo, y el primer reparto de la fase no cambiaba esta llamada: el
+ * recorrido que el criterio nombra se habría quedado sin hacer sin que nada fallara.
+ *
+ * La ficha del texto queda debajo y sustituye a las pantallas de importar: atrás desde el lector vuelve a
+ * ella, donde están el lugar en el libro y los trozos, y desde ella al inicio.
+ */
+internal fun NavController.readImportedText(textId: String) {
+    navigate(TextDetail(textId)) { popUpTo<Home>() }
+    readContinuously(textId)
+}
+
+/**
+ * Un texto recién pegado, **de corrido** como uno importado: el lector sustituye a la pantalla de pegar y
+ * atrás vuelve al inicio. Si el texto ya estaba (mismo contenido), el marcador del libro dice por dónde sigue.
+ */
+internal fun NavController.readPastedText(textId: String) {
+    navigate(Reader(textId, continuous = true)) { popUpTo<Home>() }
 }
 
 // La pantalla vacía de un destino sin módulo (`PendingScreen`) se fue con la fase 8: `Experiments` era el

@@ -1,6 +1,7 @@
 package app.lectio.core.database
 
 import app.lectio.core.database.dao.SessionDao
+import app.lectio.core.database.entity.SessionBlockEntity
 import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.SessionStepEntity
 import app.lectio.core.database.entity.TextEntity
@@ -43,6 +44,8 @@ internal fun textEntity(
     manuallyEdited = false, pipelineVersion = ImportProvenance.PASTED_PIPELINE_VERSION, sourcePages = null,
     sourcePageCount = null, qualityFormulaId = ImportProvenance.NONE,
     difficultyFormulaId = ImportProvenance.DIFFICULTY_FORMULA, genreSuggested = null,
+    // v11: un texto pegado no tiene páginas; el mapa de un PDF se pone con `copy` donde haga falta
+    pageMap = null,
 )
 
 /** Un segmento de [textId]; los offsets y las medidas se derivan de [orderIndex] para que no se repitan. */
@@ -68,12 +71,15 @@ internal fun segmentEntity(
     hasQuestionSet = false,
 )
 
+@Suppress("LongParameterList") // los hechos de la sesión que las consultas miran, cada uno con su nombre
 internal fun sessionEntity(
     id: String = "s1",
     textId: String? = "t1",
     segmentId: String? = null,
     completed: Boolean = false,
     startedAt: Instant = Instant.ofEpochMilli(1_000),
+    continuedToEnd: Boolean = false,
+    sittingId: String? = null,
 ) = SessionEntity(
     id = id, profileId = "local", startedAt = startedAt, endedAt = null,
     mode = ReadingMode.RSVP, textId = textId, segmentId = segmentId, levelId = null, plannedBy = SessionOrigin.FREE,
@@ -87,6 +93,7 @@ internal fun sessionEntity(
     extractionQualityLow = false, powerSaveActive = false, excludedFromAnalysis = false,
     timingJitterP95Nanos = 0, displayRefreshHz = 60f, deviceModel = "test", appVersionCode = 1,
     config = SessionConfigSnapshot.of(UserPreferences(), "NONE", null),
+    continuedToEnd = continuedToEnd, sittingId = sittingId,
 )
 
 /**
@@ -119,6 +126,8 @@ internal fun stepZeroOf(
     comprehension = session.comprehension,
     comprehensionCorrected = session.comprehensionCorrected, effectiveWpm = session.effectiveWpm,
     scoreFormulaId = session.scoreFormulaId, accuracy = null, config = session.config,
+    // v11: la continuación terminada y la tanda también son espejo de la sesión
+    continuedToEnd = session.continuedToEnd, sittingId = session.sittingId,
 )
 
 /**
@@ -136,10 +145,34 @@ internal fun stepEntity(
     completedAt: Instant? = null,
     status: StepStatus = if (completedAt == null) StepStatus.PENDING else StepStatus.DONE,
     kind: BlockKind = if (textId == null) BlockKind.VISUAL_FIELD else BlockKind.RSVP,
+    continuedToEnd: Boolean = false,
 ) = stepZeroOf(sessionEntity(id = sessionId, textId = textId, segmentId = segmentId)).copy(
     stepIndex = stepIndex, kind = kind, status = status, startedAt = startedAt, completedAt = completedAt,
     completed = completed, textGenre = textId?.let { TextGenre.DIVULGACION }, textDifficultyScore = textId?.let { 0.4 },
-    difficultyFormulaId = textId?.let { ImportProvenance.DIFFICULTY_FORMULA },
+    difficultyFormulaId = textId?.let { ImportProvenance.DIFFICULTY_FORMULA }, continuedToEnd = continuedToEnd,
+)
+
+/**
+ * Un fragmento del paso [stepIndex] de [sessionId] que llegó a la palabra [endWordIndex] y se cerró en
+ * [endedAt]; lo demás, valores cualesquiera pero válidos. El id sale de la sesión, el paso y el orden
+ * para que dos fragmentos de un mismo paso no choquen.
+ */
+@Suppress("LongParameterList") // lo que mira el marcador de «Seguir leyendo», cada uno con su nombre
+internal fun blockEntity(
+    sessionId: String,
+    stepIndex: Int = 0,
+    orderIndex: Int = 0,
+    endedAt: Instant = Instant.ofEpochMilli(2_000),
+    startWordIndex: Int = 0,
+    endWordIndex: Int = 9,
+) = SessionBlockEntity(
+    id = "$sessionId-$stepIndex-$orderIndex", sessionId = sessionId, orderIndex = orderIndex, kind = BlockKind.RSVP,
+    mode = ReadingMode.RSVP, startedAt = endedAt.minusMillis(1_000), endedAt = endedAt, nominalWpm = 300,
+    achievedWpm = 290.0, wordsPresented = 10, charsPresented = 50, syllablesPresented = 20, itemsPresented = 10,
+    activeMillis = 1_000, nominalMillis = 1_000, backtrackCount = 0, timingErrorMeanNanos = 0,
+    timingJitterP95Nanos = 0, timingValid = true, timingErrorSignedNanos = 0, timingEventCount = 9,
+    framePeriodNanos = null, comprehension = null, comprehensionCorrected = null, accuracy = null,
+    startWordIndex = startWordIndex, endWordIndex = endWordIndex, stepIndex = stepIndex,
 )
 
 /** Una sesión con plan (`FULL`), sin texto propio: sus textos los leen sus pasos. */

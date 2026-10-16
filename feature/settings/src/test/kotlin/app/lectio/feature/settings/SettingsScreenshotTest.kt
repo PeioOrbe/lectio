@@ -12,9 +12,13 @@ import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.testing.LectioScreenshots
+import app.lectio.domain.RemoteModelAccess
 import app.lectio.domain.RestoreNotice
 import app.lectio.domain.RestoreReport
+import app.lectio.qgen.api.ConnectionProbe
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.time.Instant
 import org.junit.Rule
 import org.junit.Test
@@ -27,6 +31,11 @@ import org.robolectric.annotation.GraphicsMode
  * Temporización desplegadas: se ven las explicaciones y el aviso de comparabilidad en los ajustes
  * congelados. Roborazzi la compara con `src/test/screenshots/settings.png`; si un valor por
  * defecto cambia, cambia la captura, y eso es lo que se quiere ver en la revisión.
+ *
+ * Desde la fase 9, la sección 8 «Avanzado / experimental» —encendida y lista, sin confirmar y sin
+ * respuesta, con la letra al 200 %— y el aviso de docs/10 §147b, también al 200 %. Su cabecera plegada
+ * entra además en las capturas que llegan al final de la lista. Y el diálogo del registro de fallos de
+ * Diagnóstico (docs/10 §30b), cuyo botón sale también en las capturas que llegan al final de la lista.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -208,7 +217,190 @@ class SettingsScreenshotTest {
             roborazziOptions = LectioScreenshots.options,
         )
     }
+
+    // --- «Avanzado / experimental» (fase 9): el modelo del PC, docs/07 §9 sección 8 ---
+
+    /**
+     * La sección 8 desplegada con la función encendida, confirmada para el PC de casa y con una prueba que
+     * salió bien: la nota de que las preguntas no son una medida, el interruptor con lo que se envía —relleno
+     * incluido—, los dos campos, el estado dicho con lo guardado y el resultado de «Probar conexión». Pantalla
+     * alta para que se vea la sección entera debajo de las siete cabeceras plegadas.
+     */
+    @Test
+    @Config(qualifiers = "es-rES-w411dp-h1700dp-normal-long-notround-any-420dpi-keyshidden-nonav")
+    fun avanzadoEncendidoConLaPruebaHecha() {
+        shoot("settings_advanced", READY_WITH_PROBE)
+    }
+
+    /**
+     * Lo que se ve cuando **no se envía nada** aunque el interruptor esté encendido: la dirección cambió y el
+     * envío está sin confirmar, con su «Confirmar», y el servidor no responde, con la pista de
+     * `OLLAMA_HOST=0.0.0.0`. Son las dos líneas que más fácil se pierden y las que más cuesta no leer.
+     */
+    @Test
+    @Config(qualifiers = "es-rES-w411dp-h1700dp-normal-long-notround-any-420dpi-keyshidden-nonav")
+    fun avanzadoSinConfirmarYSinRespuesta() {
+        shoot(
+            "settings_advanced_not_confirmed",
+            AdvancedUiState(
+                urlDraft = "http://192.168.1.30:11434",
+                modelDraft = MODEL,
+                access = RemoteModelAccess.NOT_CONFIRMED,
+                savedHost = "192.168.1.30:11434",
+                probe = ProbeUiState.Done(ConnectionProbe.Unreachable("connect timed out")),
+            ),
+        )
+    }
+
+    /**
+     * La sección con la letra al 200 % (docs/07 §10), rodada hasta el resultado de la prueba: los campos, el
+     * botón y el resultado crecen y la pantalla rueda, sin cortar nada.
+     */
+    @Test
+    fun avanzadoConLetraGrande() {
+        shoot(
+            "settings_advanced_large_font",
+            READY_WITH_PROBE,
+            fontScale = LARGE_FONT_SCALE,
+            scrollTo = "Conectado a Ollama",
+        )
+    }
+
+    /**
+     * El aviso de docs/10 §147b, en su ventana: nombra `host:puerto`, dice que de un libro que se sigue
+     * leyendo se envían también los trozos ya leídos y, por ser `http`, que el texto viaja sin cifrar.
+     */
+    @Test
+    fun elAvisoDeEnviarTexto() {
+        shootWholeScreen("settings_advanced_dialog", fontScale = 1f)
+    }
+
+    /** El aviso con la letra al 200 %: el texto rueda dentro del diálogo en vez de cortarse. */
+    @Test
+    fun elAvisoDeEnviarTextoConLetraGrande() {
+        shootWholeScreen("settings_advanced_dialog_large_font", fontScale = LARGE_FONT_SCALE)
+    }
+
+    // --- Diagnóstico: el registro local de fallos (docs/10 §30b) ---
+
+    /**
+     * El diálogo del registro de fallos con dos entradas: lo que se ve son instantes, etiquetas, tipos de
+     * excepción y marcos de pila —nunca un mensaje—, en un área que rueda, con «Compartir» y «Cerrar».
+     * Va en su propia ventana, así que se captura la pantalla entera.
+     */
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun elRegistroDeFallos() {
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                SettingsScreen(
+                    SettingsUiState(loading = false, failureLog = FailureLogView.Recorded(SAMPLE_FAILURE_LOG)),
+                    notifications = NotificationAccess.NOT_NEEDED,
+                    onIntent = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage(
+            "src/test/screenshots/settings_failure_log.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
+    /** Ajustes con «Avanzado» desplegado y [advanced] dentro, a la escala de letra [fontScale]. */
+    private fun shoot(
+        name: String,
+        advanced: AdvancedUiState,
+        fontScale: Float = 1f,
+        scrollTo: String? = null,
+    ) {
+        setAdvanced(advanced, fontScale)
+        scrollTo?.let { compose.onNodeWithText(it, substring = true).performScrollTo() }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/$name.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
+    /**
+     * El aviso vive en su propia ventana, así que se captura con `captureScreenRoboImage`, que compone todas
+     * las ventanas de la pantalla (como el diálogo de quitar de la ficha).
+     */
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun shootWholeScreen(
+        name: String,
+        fontScale: Float,
+    ) {
+        setAdvanced(
+            AdvancedUiState(
+                urlDraft = "192.168.1.20",
+                modelDraft = MODEL,
+                confirmation = RemoteConfirmation(
+                    serverUrl = "http://192.168.1.20:11434",
+                    model = MODEL,
+                    host = "192.168.1.20:11434",
+                    cleartext = true,
+                ),
+            ),
+            fontScale,
+        )
+        captureScreenRoboImage(
+            "src/test/screenshots/$name.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
+    private fun setAdvanced(
+        advanced: AdvancedUiState,
+        fontScale: Float,
+    ) {
+        compose.setContent {
+            val base = LocalDensity.current
+            // la escala de fuente no es un cualificador de recursos: se emula con la densidad
+            CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale * base.fontScale)) {
+                LectioTheme(dynamicColor = false) {
+                    SettingsScreen(
+                        SettingsUiState(
+                            loading = false,
+                            expanded = setOf(SettingsSection.ADVANCED),
+                            advanced = advanced,
+                        ),
+                        notifications = NotificationAccess.NOT_NEEDED,
+                        onIntent = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
 }
 
 /** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
 private const val LARGE_FONT_SCALE = 2f
+
+/**
+ * Un registro de fallos con la forma que escribe `FailureLogFile`: instante, etiqueta y tipo, y debajo los
+ * marcos; nada de mensajes.
+ */
+private val SAMPLE_FAILURE_LOG =
+    """
+    2026-10-01T09:12:03.412Z · uncaught · java.lang.IllegalStateException
+      at app.lectio.feature.reader.ReaderViewModel.finish:412
+      at kotlinx.coroutines.DispatchedTask.run:108
+
+    2026-10-01T18:40:51.007Z · summary-queue · java.net.SocketTimeoutException
+    causa: java.io.InterruptedIOException
+    """.trimIndent()
+
+/** El modelo de partida de docs/10 §146. */
+private const val MODEL = "qwen3.5:9b"
+
+/** Encendida, confirmada para el PC de casa y con una prueba que salió bien. */
+private val READY_WITH_PROBE = AdvancedUiState(
+    urlDraft = "http://192.168.1.20:11434",
+    modelDraft = MODEL,
+    access = RemoteModelAccess.READY,
+    savedHost = "192.168.1.20:11434",
+    probe = ProbeUiState.Done(ConnectionProbe.Ready(serverVersion = "0.12.3", model = MODEL)),
+)

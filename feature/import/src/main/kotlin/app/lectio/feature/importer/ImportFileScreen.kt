@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -192,14 +193,20 @@ private fun ExtractingContent(step: ImportStep.Extracting) {
                 progress = { if (step.total > 0) step.done.toFloat() / step.total else 0f },
                 modifier = Modifier.fillMaxWidth(),
             )
+            // el plural va con el total: «1 de 1 página», «12 de 52 páginas»
             Text(
-                stringResource(R.string.import_extracting_progress, step.done, step.total),
+                pluralStringResource(R.plurals.import_extracting_progress, step.total, step.done, step.total),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
     }
 }
 
+/**
+ * Lo que impide revisar, y qué hacer. Con [ImportStep.Failed.canChoosePages] el mensaje dice de qué
+ * páginas se habla —las elegidas, o las que se miraron para juzgar si está escaneado— y, encima de
+ * «Elegir otro fichero», se puede volver al selector del mismo PDF sin perderlo.
+ */
 @Composable
 private fun FailedContent(
     step: ImportStep.Failed,
@@ -208,9 +215,13 @@ private fun FailedContent(
     CenteredMessage {
         Text(
             when (step.problem) {
-                ImportProblem.SCANNED -> stringResource(R.string.import_problem_scanned)
+                ImportProblem.SCANNED -> stringResource(
+                    if (step.canChoosePages) R.string.import_problem_scanned_pages else R.string.import_problem_scanned,
+                )
                 ImportProblem.UNSUPPORTED -> stringResource(R.string.import_problem_unsupported)
-                ImportProblem.EMPTY -> stringResource(R.string.import_problem_empty)
+                ImportProblem.EMPTY -> stringResource(
+                    if (step.canChoosePages) R.string.import_problem_empty_pages else R.string.import_problem_empty,
+                )
                 ImportProblem.UNREADABLE -> step.reason?.takeIf { it.isNotBlank() }
                     ?.let { stringResource(R.string.import_problem_unreadable, it) }
                     ?: stringResource(R.string.import_problem_unreadable_unknown)
@@ -218,8 +229,25 @@ private fun FailedContent(
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )
-        Button(onClick = { onIntent(ImportFileIntent.PickAnother) }) {
-            Text(stringResource(R.string.import_problem_pick_another))
+        if (step.canChoosePages) {
+            Button(onClick = { onIntent(ImportFileIntent.ChoosePagesAgain) }) {
+                Text(
+                    stringResource(
+                        if (step.problem == ImportProblem.SCANNED) {
+                            R.string.import_problem_choose_text_pages
+                        } else {
+                            R.string.import_problem_choose_pages
+                        },
+                    ),
+                )
+            }
+            OutlinedButton(onClick = { onIntent(ImportFileIntent.PickAnother) }) {
+                Text(stringResource(R.string.import_problem_pick_another))
+            }
+        } else {
+            Button(onClick = { onIntent(ImportFileIntent.PickAnother) }) {
+                Text(stringResource(R.string.import_problem_pick_another))
+            }
         }
         OutlinedButton(onClick = { onIntent(ImportFileIntent.Back) }) {
             Text(stringResource(I18nR.string.common_back))

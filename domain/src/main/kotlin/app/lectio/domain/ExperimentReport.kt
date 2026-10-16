@@ -1,5 +1,6 @@
 package app.lectio.domain
 
+import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.ExperimentMetric
 import app.lectio.core.model.ExperimentRunRecord
 import app.lectio.core.model.ExperimentSlotRecord
@@ -15,6 +16,7 @@ import app.lectio.engine.metrics.differenceOf
 import app.lectio.engine.metrics.distinguishes
 import app.lectio.engine.metrics.pooledWithinArmSd
 import app.lectio.engine.rsvp.ChunkTiming
+import kotlin.math.abs
 
 /**
  * El informe de un experimento (docs/08 §3.2), armado desde las lecturas que ya lee el panel.
@@ -64,6 +66,13 @@ data class ExperimentReport(
     val framePeriod: FramePeriodNote,
     /** Por qué no se filtra por la precondición de duración del modo agrupado, cuando aplica. */
     val chunkFit: ChunkFitNote?,
+    /**
+     * Las lecturas que se hicieron en **otro móvil** que el del preregistro (docs/10 §14a, docs/08 §8
+     * decisión 8). No están en ninguna otra cuenta de este informe —ni en las filas, ni en [leftOut], ni en
+     * [configDivergence], ni en [framePeriod], ni en [chunkFit]—: se apartan antes de calcular nada. Vacío
+     * por defecto, que es lo que dice un informe cuyas lecturas son todas del mismo móvil.
+     */
+    val otherDevice: OtherDeviceNote = OtherDeviceNote(),
 ) {
     /** Si alguna fila tiene los dos brazos con datos. Sin eso el informe es una tabla vacía y lo dice. */
     val hasData: Boolean get() = rows.any { it.comparable && it.difference != null }
@@ -111,13 +120,46 @@ data class ConfigDivergence(
 }
 
 /**
- * El periodo de fotograma medido de las lecturas del experimento (docs/09 G172).
+ * Las lecturas de un experimento que se hicieron en otro móvil que el del preregistro.
+ *
+ * **Un experimento vale en un solo móvil** (docs/10 §14a): el refresco y el tamaño de la pantalla entran
+ * en lo que se mide, y media ejecución en otra pantalla no se compara con la otra media. El preregistro
+ * congela `deviceModel` justo para poder comprobarlo (docs/08 §8, decisión 8), y esto es la comprobación:
+ * **detección, no prevención** —empezar una plaza en otro móvil no se impide—. Esas lecturas no entran en
+ * la comparación y no se cuentan entre las que quedaron fuera de las medias, que es otra cosa: no es que
+ * no midieran, es que midieron en otra pantalla.
+ *
+ * Los dos lados salen del mismo sitio (`deviceContext`, con `DeviceModel.of`), así que comparten formato:
+ * una diferencia aquí es un móvil distinto y no otra forma de escribir el mismo.
+ *
+ * @property count cuántas lecturas, contadas como las demás del informe (las de sesiones cerradas).
+ * @property models los móviles en que se hicieron, sin repetir y en orden alfabético.
+ */
+data class OtherDeviceNote(
+    val count: Int = 0,
+    val models: List<String> = emptyList(),
+) {
+    val any: Boolean get() = count > 0
+}
+
+/**
+ * El periodo de fotograma medido de las lecturas del experimento (docs/09 G172, docs/08 §3.2).
  *
  * **No filtra y no inventa ningún umbral**, que es la decisión: `timingValid` ya excluye el jitter, y
  * descartar lecturas porque el display fue a otro ritmo del que declaraba pediría un umbral que nadie ha
- * medido. Lo que se dice es el dato: de cuántas lecturas se sabe el periodo y cuál fue la mayor desviación
- * relativa observada respecto del declarado. Con [measured] a 0 no se sabe nada, que no es lo mismo que
- * que todo fuera bien: las lecturas anteriores a la v7 no lo midieron.
+ * medido. Lo que se dice es el dato: de cuántas lecturas se midió el periodo y cuál fue la mayor desviación
+ * relativa observada respecto del declarado.
+ *
+ * El periodo medido vive en el fragmento (`session_block.framePeriodNanos`, docs/03 §2.4) y el declarado,
+ * en el paso que lo presentó (`session_step.displayRefreshHz`).
+ *
+ * @property measured las lecturas con **algún** fragmento que midió el periodo. Con 0 no se sabe nada, que
+ *   no es lo mismo que que todo fuera bien: las lecturas anteriores a la v7 no lo midieron, y el modo 1
+ *   sin marcapasos no lo mide nunca, porque no presenta nada (su medida es el cronómetro).
+ * @property readings las lecturas del informe, que son el denominador.
+ * @property worstRelativeDeviation la mayor `|medido − declarado| / declarado` de esos fragmentos, en
+ *   periodos. **null = no hay ninguna que calcular** —ningún fragmento medido, o ninguno con su refresco
+ *   declarado—, y nunca un cero: un cero diría que se midió y cuadró (docs/00 P1).
  */
 data class FramePeriodNote(
     val measured: Int = 0,
@@ -128,44 +170,82 @@ data class FramePeriodNote(
 /**
  * Por qué el informe **no filtra** por la precondición de duración del modo agrupado (docs/09 G63 y G93).
  *
- * Aparece solo si algún brazo agrupa. Lo que dice: el preregistro comprobó que el WPM congelado no pasa
- * del tope de `maxChunkedWpm` —por encima no hay texto que cuadre—, y por debajo **sigue siendo posible**
- * que un texto de frases muy cortas no cuadre, porque las pausas comen el mismo presupuesto fijo.
- * Comprobarlo lectura a lectura pediría rehacer el plan con su texto delante. Así que el informe lo dice y
- * no lo filtra, que es la mitad que G63 dejaba elegir.
+ * Aparece solo si algún brazo agrupa. Lo que dice: con el coste fijo de aparición, el tope es
+ * `maxChunkedWpm` —por encima no hay texto que cuadre—, y por debajo **sigue siendo posible** que un
+ * texto de frases muy cortas no cuadre, porque las pausas comen el mismo presupuesto fijo. Comprobarlo
+ * lectura a lectura pediría rehacer el plan con su texto delante. Así que el informe lo dice y no lo
+ * filtra, que es la mitad que G63 dejaba elegir.
+ *
+ * **No atribuye la comprobación al preregistro**, que es lo que hacía la primera versión. El preregistro
+ * solo comprueba el tope con la temporización que hubiera puesta al preregistrar, y con `Proportional`
+ * no comprueba nada; la temporización de los grupos **no se congela en la fila** (docs/08 §3.1), y un
+ * cambio posterior «lo tiene que ver el informe». Lo que sí se congela es la de cada lectura
+ * (`SessionConfigSnapshot.chunkTimingId`), y de ahí salen los dos recuentos.
+ *
+ * @property fixedCostMillis el coste fijo con que se calcula [maxWpm]. Es el de
+ *   [ChunkTiming.DEFAULT_FIXED_COST_MILLIS] porque no se configura: `ChunkTiming.byId` devuelve siempre
+ *   ese, así que lo único que puede cambiar de una lectura a otra es `Proportional` frente a coste fijo.
+ *   Si el coste fijo llegara a configurarse, habría que congelarlo en el snapshot para leerlo aquí.
+ * @property proportionalReadings las lecturas de la condición agrupada presentadas con `Proportional`,
+ *   que no tiene coste fijo: para ellas el tope no aplica.
+ * @property fixedCostReadings las presentadas con coste fijo (`FixedPlusLinear`), que son a las que el
+ *   tope se aplica. Una lectura con un identificador que esta versión no reconoce no está en ninguno de
+ *   los dos recuentos.
  */
 data class ChunkFitNote(
     val targetWpm: Int,
     val maxWpm: Int,
     val wordsPerFixation: Int?,
-)
+    val fixedCostMillis: Int = ChunkTiming.DEFAULT_FIXED_COST_MILLIS,
+    val proportionalReadings: Int = 0,
+    val fixedCostReadings: Int = 0,
+) {
+    /**
+     * El objetivo congelado pasa del tope: con coste fijo ningún texto cuadra a ese WPM, y las lecturas que
+     * se presentaron con él duraron más de lo que dice el nominal (G63: más lentas, nunca más rápidas).
+     */
+    val overCeiling: Boolean get() = targetWpm > maxWpm
+}
 
 /**
  * Arma el informe de [run] con lo que hay guardado. Es una función y no una clase con puertos porque no
  * consulta nada: quien la llama —la pantalla de la capa D, a través de su ViewModel— ya tiene las sesiones
  * y los pasos del panel, y así el informe se puede probar entero sin Room.
  *
+ * **El orden importa, y es la mitad del arreglo de docs/10 §14a**: primero se apartan las sesiones de otro
+ * móvil que el del preregistro, y todo lo demás —filas, diferencia, dispersión, veredicto, lo que queda
+ * fuera, la divergencia, el periodo de fotograma y la nota de la condición agrupada— se calcula sobre las
+ * del móvil del preregistro. Las apartadas solo se cuentan, en [ExperimentReport.otherDevice].
+ *
  * @param slots las plazas del experimento, que dicen qué sesión cumplió cada brazo.
  * @param fatigue los informes de fatiga de esas sesiones, que son de la **sesión** y no de la lectura.
+ * @param blocks los fragmentos de esas sesiones, de donde sale el periodo de fotograma **medido**
+ *   (`session_block.framePeriodNanos`). Sin ellos, el informe dice que no se midió en ninguna lectura.
  */
-@Suppress("LongParameterList") // los cinco orígenes del informe, todos datos ya leídos
+@Suppress("LongParameterList") // los seis orígenes del informe, todos datos ya leídos
 fun experimentReportOf(
     run: ExperimentRunRecord,
     slots: List<ExperimentSlotRecord>,
     sessions: List<SessionRecord>,
     steps: List<SessionStepRecord>,
     fatigue: List<FatigueReportRecord> = emptyList(),
+    blocks: List<BlockRecord> = emptyList(),
 ): ExperimentReport {
     val armOf = slots.mapNotNull { slot -> slot.sessionId?.let { it to slot.arm } }.toMap()
-    val readings = dashboardReadingsOf(sessions, steps).filter { it.context.sessionId in armOf }
+    val (sameDevice, otherDevice) = sessions
+        .filter { it.id in armOf }
+        .partition { it.deviceModel == run.deviceModel }
+    val ownIds = sameDevice.mapTo(HashSet()) { it.id }
+    val readings = dashboardReadingsOf(sameDevice, steps)
     val measured = readings.filterIsInstance<DashboardReading.Measured>()
     val score = SameScoreFormula.of(measured)
     val first = run.arms.firstOrNull().orEmpty()
     val second = run.arms.getOrNull(1).orEmpty()
     val byArm = score.readings.groupBy { armOf[it.context.sessionId].orEmpty() }
     val fatigueByArm = fatigue
-        .filter { it.sessionId in armOf }
+        .filter { it.sessionId in ownIds }
         .groupBy { armOf[it.sessionId].orEmpty() }
+    val chunked = readings.filter { armOf[it.context.sessionId] == ReadingMode.CHUNKED.name }
     val rows = ExperimentMetric.entries.map { metric ->
         rowOf(metric, first, second, byArm, fatigueByArm, run)
     }
@@ -182,8 +262,25 @@ fun experimentReportOf(
         otherScoreFormula = score.otherFormula,
         unknownScoreFormula = score.unknownFormula,
         configDivergence = divergenceOf(byArm[first].orEmpty(), byArm[second].orEmpty(), steps),
-        framePeriod = framePeriodOf(score.readings, steps),
-        chunkFit = chunkFitOf(run),
+        framePeriod = framePeriodOf(score.readings, steps, blocks),
+        chunkFit = chunkFitOf(run, chunked, steps),
+        otherDevice = otherDeviceOf(otherDevice, steps),
+    )
+}
+
+/**
+ * Las lecturas de [sessions] —las de otro móvil— contadas igual que las demás del informe, con los móviles
+ * de las que dejaron alguna. Una sesión abierta no deja lectura, y aquí tampoco.
+ */
+private fun otherDeviceOf(
+    sessions: List<SessionRecord>,
+    steps: List<SessionStepRecord>,
+): OtherDeviceNote {
+    val readings = dashboardReadingsOf(sessions, steps)
+    val withReadings = readings.mapTo(HashSet()) { it.context.sessionId }
+    return OtherDeviceNote(
+        count = readings.size,
+        models = sessions.filter { it.id in withReadings }.map { it.deviceModel }.distinct().sorted(),
     )
 }
 
@@ -263,31 +360,68 @@ private fun divergenceOf(
     return ConfigDivergence(divergent(first), divergent(second))
 }
 
-/** El periodo de fotograma medido de las lecturas del informe: cuántas lo traen y la peor desviación. */
+/**
+ * El periodo de fotograma medido de las lecturas del informe: cuántas lo traen y la peor desviación.
+ *
+ * Una lectura cuenta como medida si **alguno** de sus fragmentos (los de su sesión y su paso) trae
+ * `framePeriodNanos`. La desviación se calcula fragmento a fragmento contra el refresco que declaró su
+ * paso, y solo si lo declaró: sin el declarado no hay contra qué medir, y suponer 60 Hz sería inventarlo.
+ */
 private fun framePeriodOf(
     readings: List<DashboardReading.Measured>,
     steps: List<SessionStepRecord>,
+    blocks: List<BlockRecord>,
 ): FramePeriodNote {
-    val byKey = steps.associateBy { it.sessionId to it.stepIndex }
-    val declared = readings.mapNotNull { reading ->
-        byKey[reading.context.sessionId to reading.context.stepIndex]?.displayRefreshHz
+    val declaredHz = steps.associate { (it.sessionId to it.stepIndex) to it.displayRefreshHz }
+    val periodsByKey: Map<Pair<String, Int>, List<Long>> = blocks
+        .mapNotNull { block -> block.framePeriodNanos?.let { (block.sessionId to block.stepIndex) to it } }
+        .groupBy({ it.first }, { it.second })
+    val keys = readings.map { it.context.sessionId to it.context.stepIndex }
+    val deviations = keys.flatMap { key ->
+        val hz = declaredHz[key]?.takeIf { it > 0f }
+        if (hz == null) {
+            emptyList<Double>()
+        } else {
+            val declared = NANOS_PER_SECOND / hz
+            periodsByKey[key].orEmpty().map { abs(it - declared) / declared }
+        }
     }
-    // El periodo medido vive en el fragmento (`session_block.framePeriodNanos`, docs/03 §2.4) y el paso no
-    // lo agrega, así que desde aquí solo se sabe cuántas lecturas declararon refresco. Decirlo así es la
-    // decisión: inventar una desviación que no se puede calcular sería peor que no darla (docs/00 P1).
-    return FramePeriodNote(measured = declared.size, readings = readings.size, worstRelativeDeviation = null)
+    return FramePeriodNote(
+        measured = keys.count { !periodsByKey[it].isNullOrEmpty() },
+        readings = readings.size,
+        worstRelativeDeviation = deviations.maxOrNull(),
+    )
 }
 
-/** La nota de la precondición del modo agrupado, solo si algún brazo agrupa. */
-private fun chunkFitOf(run: ExperimentRunRecord): ChunkFitNote? =
-    if (run.arms.none { it == ReadingMode.CHUNKED.name }) {
-        null
-    } else {
-        ChunkFitNote(
-            targetWpm = run.targetWpm,
-            maxWpm = maxChunkedWpm(ChunkTiming.DEFAULT_FIXED_COST_MILLIS),
-            wordsPerFixation = run.chunkWordsPerFixation,
-        )
+/**
+ * La nota de la precondición del modo agrupado, solo si algún brazo agrupa.
+ *
+ * Los recuentos salen de **todas** las lecturas de la condición agrupada [chunked], midieran o no: lo que
+ * se cuenta es cómo se **presentaron**, y una lectura sin comprensión medida se presentó igual.
+ */
+private fun chunkFitOf(
+    run: ExperimentRunRecord,
+    chunked: List<DashboardReading>,
+    steps: List<SessionStepRecord>,
+): ChunkFitNote? {
+    if (run.arms.none { it == ReadingMode.CHUNKED.name }) return null
+    val configByKey = steps.associate { (it.sessionId to it.stepIndex) to it.config }
+    val timings = chunked.mapNotNull { reading ->
+        val config = configByKey[reading.context.sessionId to reading.context.stepIndex]
+        config?.let { ChunkTiming.byId(it.chunkTimingId) }
     }
+    val fixedCost = ChunkTiming.DEFAULT_FIXED_COST_MILLIS
+    return ChunkFitNote(
+        targetWpm = run.targetWpm,
+        maxWpm = maxChunkedWpm(fixedCost),
+        wordsPerFixation = run.chunkWordsPerFixation,
+        fixedCostMillis = fixedCost,
+        proportionalReadings = timings.count { it is ChunkTiming.Proportional },
+        fixedCostReadings = timings.count { it is ChunkTiming.FixedPlusLinear },
+    )
+}
 
 private const val PER_HUNDRED = 100.0
+
+/** Nanosegundos por segundo: el periodo declarado de un refresco de `hz` es `NANOS_PER_SECOND / hz`. */
+private const val NANOS_PER_SECOND = 1_000_000_000.0

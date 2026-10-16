@@ -136,9 +136,9 @@ class RecordConventionalBlock(
  *
  * - **El paso** hereda el fragmento, como la sesión de un texto hereda su único bloque: una lectura del
  *   modo 1 se guarda entera al decir «he terminado» y no tiene puntos de guardado. Empieza (`startedAt`)
- *   cuando empezó la lectura, y **queda cerrado**: `DONE`, completo y con su exclusión del análisis, la
- *   regla de [CompleteReadingStep] ([closedIn]). «He terminado» es el final de la lectura: no hay nada
- *   más que guardar en el paso.
+ *   cuando empezó la lectura, y **queda cerrado**: `DONE`, completo —salvo una relectura, más abajo— y con
+ *   su exclusión del análisis, la regla de [CompleteReadingStep] ([closedIn]). «He terminado» es el final
+ *   de la lectura: no hay nada más que guardar en el paso.
  * - **La sesión** lee varios textos: se le **suma** lo que el fragmento añadió al paso, como en
  *   [RecordStepBlock], y su velocidad no se toca (G90). Las marcas de relectura no son pausas ni cambios
  *   de velocidad: la sesión no las cuenta.
@@ -150,6 +150,14 @@ class RecordConventionalBlock(
  * página, con el texto ya conocido, y la lectura de control de la línea base era una relectura (revisión
  * de E1). Guardado y cerrado a la vez, un paso cerrado no admite otra lectura, y uno pendiente no tiene
  * ninguna: se lee entero, como un ejercicio interrumpido.
+ *
+ * **Una relectura no es una medida** (`completed = false`). Si el proceso muere a media lectura, el paso
+ * sigue pendiente y se vuelve a leer desde la primera página (docs/07 §2.4), pero el texto ya se vio: su
+ * `startedAt` lo dice (`markStepStarted`). Esa segunda lectura se guarda igual —sus palabras, su tiempo y
+ * sus marcas son lo que pasó— y el paso se cierra `DONE` **incompleto**, y por tanto fuera del análisis
+ * ([closedIn]); las preguntas de ese texto se saltan con `SOURCE_NOT_DONE` (`PrepareStepQuestions`). Media
+ * lectura contamina el texto (docs/10 §84b), y dar por limpia una relectura sería afirmar lo que no se
+ * midió (docs/00 P1). Lo decide quien sabe si el texto ya se había visto: la pantalla del modo 1.
  */
 class RecordConventionalStep(
     private val sessions: SessionRepository,
@@ -158,10 +166,15 @@ class RecordConventionalStep(
     private val ids: IdSource,
     private val clock: Clock,
 ) {
+    /**
+     * [completed] es falso cuando esta lectura es una relectura del texto del paso, que ya se había visto
+     * en una pasada anterior interrumpida: el paso se cierra igual, pero incompleto y fuera del análisis.
+     */
     suspend operator fun invoke(
         sessionId: String,
         stepIndex: Int,
         reading: ConventionalReading,
+        completed: Boolean = true,
     ): RecordedStepBlock {
         val session = requireNotNull(sessions.get(sessionId)) { "no existe la sesión $sessionId" }
         require(session.planKind != SessionPlanKind.READING) {
@@ -198,7 +211,7 @@ class RecordConventionalStep(
             timingValid = block.timingValid,
             timingJitterP95Nanos = block.timingJitterP95Nanos,
         )
-        val after = read.closedIn(session, texts, completed = true, at = now)
+        val after = read.closedIn(session, texts, completed = completed, at = now)
         val updated = session.accumulating(step, after, interactions = emptyList())
         sessions.saveStepBlock(after, block, fragment.segments, fragment.samples, fragment.events, session = updated)
         return RecordedStepBlock(updated, after, block)

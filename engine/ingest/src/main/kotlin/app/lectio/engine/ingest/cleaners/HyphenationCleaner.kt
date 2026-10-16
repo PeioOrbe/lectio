@@ -140,9 +140,11 @@ const val MIN_COMPOUND_PART: Int = 3
  *
  * Cuatro casos que las cinco reglas no ven:
  *
- * - Un **compuesto cortado por una sílaba** («franco-ale-» / «mán»): se decide solo su último tramo
- *   («ale-» / «mán») y se conserva el guion del compuesto, «franco-alemán». La lista de frecuencias
- *   no trae formas con guion, así que con el compuesto entero ninguna regla reconocería la unión.
+ * - Un **compuesto cortado por una sílaba** («franco-ale-» / «mán», o «teó-» / «rico-práctico»): se
+ *   deciden solo los dos tramos que toca el corte («ale-» / «mán», «teó-» / «rico») y se conservan
+ *   los guiones del compuesto, a un lado o a los dos: «franco-alemán», «teórico-práctico». La lista
+ *   de frecuencias no trae formas con guion, así que con el compuesto entero ninguna regla
+ *   reconocería la unión.
  * - Un guion que **cierra un inciso** abierto con « -», en los textos que escriben la raya como
  *   guion («—Ven aquí -dijo él-» / «y no tardes»): no corta ninguna palabra, y el salto queda para
  *   la reconstrucción de párrafos. Solo se toma por corte si la unión se aplicaría sola (la regla 1:
@@ -247,30 +249,32 @@ class HyphenationCleaner(
 
     /**
      * La propuesta de §3.4 para [cut]. Un intervalo entre cifras y un guion repetido se conservan
-     * siempre. El guion blando siempre es un corte. En un compuesto cortado por una sílaba
-     * («franco-ale-» / «mán») las reglas se aplican a su último tramo («ale-» / «mán») y el resto
-     * («franco-») se antepone al resultado.
+     * siempre. El guion blando siempre es un corte. En un compuesto cortado por una sílaba las reglas
+     * se aplican solo a los dos tramos que toca el corte: «ale-» / «mán» en «franco-ale-» / «mán»,
+     * «teó-» / «rico» en «teó-» / «rico-práctico», y los dos de dentro si el corte cae entre dos
+     * guiones. Sin guion dentro de ninguna de las dos palabras, es [rejoinHyphenated] tal cual.
+     *
+     * De la propuesta solo se leen el tipo (unir o conservar) y la confianza: el texto que lleva
+     * dentro es el de esos dos tramos, no el del compuesto. Las palabras unidas las arma [resolve]
+     * desde el corte entero, quitando o conservando el guion del corte, así que los guiones del
+     * compuesto («franco-», «-práctico») siguen en su sitio sin que nadie los vuelva a pegar.
      */
     private fun propose(cut: HyphenCut): Rejoin {
         val stem = cut.prev.dropLast(1)
         val inner = stem.lastIndexOf('-')
+        // j > 0: un guion delante de todo no es de un compuesto, y `firstWord` tampoco lo deja pasar
+        val outer = cut.next.indexOf('-')
         return when {
             cut.range || cut.repeated -> Rejoin.Keep(cut.prev + cut.next)
             cut.soft -> Rejoin.Join(stem + cut.next)
-            inner < 0 -> rejoinHyphenated(cut.prev, cut.next, lexicon, plausibility, config.minCompoundPart)
-            else -> compound(head = stem.substring(0, inner + 1), tail = stem.substring(inner + 1), next = cut.next)
+            else -> rejoinHyphenated(
+                prev = "${stem.substring(inner + 1)}-",
+                next = if (outer > 0) cut.next.substring(0, outer) else cut.next,
+                lexicon = lexicon,
+                plausibility = plausibility,
+                minCompoundPart = config.minCompoundPart,
+            )
         }
-    }
-
-    /** [head] («franco-») delante de lo que dicen las reglas de [tail] («ale») con [next] («mán»). */
-    private fun compound(
-        head: String,
-        tail: String,
-        next: String,
-    ): Rejoin = when (val last = rejoinHyphenated("$tail-", next, lexicon, plausibility, config.minCompoundPart)) {
-        is Rejoin.Join -> last.copy(joined = head + last.joined)
-        is Rejoin.Keep -> last.copy(hyphenated = head + last.hyphenated)
-        else -> last
     }
 
     private fun resolve(

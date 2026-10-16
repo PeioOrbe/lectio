@@ -175,7 +175,7 @@ class BaselineRounds(private val sessions: SessionRepository) {
         from: Instant,
         to: Instant,
     ): Boolean = sessions.observeAll().first().any {
-        (it.plannedBy == SessionOrigin.FREE || it.plannedBy == SessionOrigin.LEVEL_PROGRAM) &&
+        it.plannedBy in TRAINING_SESSION_ORIGINS &&
             it.startedAt.isAfter(from) &&
             it.startedAt.isBefore(to)
     }

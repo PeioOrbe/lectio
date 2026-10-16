@@ -1,14 +1,19 @@
 package app.lectio.feature.drills.run
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.model.DrillType
 import app.lectio.engine.drills.DrillConfig
 import app.lectio.feature.drills.Bound
 import app.lectio.feature.drills.DrillFixtures
+import app.lectio.feature.drills.R
 import app.lectio.feature.drills.Screenshots
 import app.lectio.feature.drills.Screenshots.capture
 import app.lectio.feature.drills.ThresholdKind
@@ -62,6 +67,20 @@ class DrillRunScreenshotTest {
     @Test
     fun introduccionDeUnoDeProcesamientoEnUnaSesion() {
         compose.capture("drills_intro_processing") { DrillRunScreen(PROCESSING_INTRO, null, onIntent = {}) }
+    }
+
+    /**
+     * Con un lector de pantalla que explora al tacto, la nota de que no puede decir los estímulos, justo antes
+     * de «Empezar» (docs/07 §10): tiene que estar, y la captura la enseña. Sin él, las demás introducciones
+     * no cambian.
+     */
+    @Test
+    fun introduccionConLectorDePantalla() {
+        val note = ApplicationProvider.getApplicationContext<Context>()
+            .getString(R.string.drills_screen_reader)
+        compose.capture("drills_intro_screen_reader", before = { onNodeWithText(note).performScrollTo() }) {
+            DrillRunScreen(PROCESSING_INTRO, null, screenReaderActive = true, onIntent = {})
+        }
     }
 
     @Test

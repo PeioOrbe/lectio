@@ -8,7 +8,7 @@
     <string name="settings_chunk_min">Minimum words per chunk</string>
     <string name="settings_chunk_min_desc">Each session reads one chunk. Chunks of similar size make one session more comparable to another.</string>
     <string name="settings_chunk_max">Maximum words per chunk</string>
-    <string name="settings_chunk_max_desc">The cut looks for a paragraph end inside the range; only a sentence that cannot be split goes past it.</string>
+    <string name="settings_chunk_max_desc">The cut looks for a paragraph end inside the range; only a sentence that cannot be split goes past it. If you use the model on your PC, a chunk of more than about a thousand words does not fit in it and is not sent to it.</string>
     <string name="settings_score_formula_note">Every session records which formula measured it, so changing it recomputes your history instead of invalidating it.</string>
     <string name="settings_score_formula">Effective speed formula</string>
     <string name="settings_score_formula_desc">How speed and comprehension combine. It is an internal metric of this app.</string>
@@ -79,14 +79,15 @@
     <string name="settings_data_restored_written">Written, by table: %1$s</string>
     <string name="settings_data_restored_skipped">Already there, by table: %1$s</string>
     <string name="settings_data_restored_nothing_left_out">Nothing was left out.</string>
-    <string name="settings_data_notice_duplicate_texts">%1$s text(s) do not go in: they were already here under another identifier with the same content, so your library is not duplicated. Whatever hung from them stays out too.</string>
+    <string name="settings_data_notice_duplicate_texts">%1$s text(s) do not go in: they were already here under another identifier with the same content, but their chunks do not match the ones here, so they cannot be linked and your library is not duplicated. Whatever hung from them stays out too.</string>
     <string name="settings_data_notice_orphans">Left out because what they hang from will not be there: %1$s. A row pointing at a text or a session that is missing can be neither opened nor analysed.</string>
     <string name="settings_data_notice_already_present">Already in the database and untouched: %1$s. This is not an error: it is the proof that restoring overwrites nothing.</string>
     <string name="settings_data_notice_different_device">The backup comes from another device (%1$s; now, %2$s): the timing and the screen are not the same, so what came before and what comes after are not one series. Measuring the baseline again is worth it, and this version does not replace it: the reference is written only once, and the reserved texts are spent as you read them.</string>
     <string name="settings_data_notice_missing_text_bodies">%1$s restored text(s) without their body on disk: the dump does not carry it, and neither does the cloud backup, which leaves imported texts out. The library will show them and they cannot be opened until you import the original document again: it is the same content, so nothing is duplicated and the body comes back without touching the entry or its chunks.</string>
     <string name="settings_data_notice_profile_not_overwritten">The profile and the levels from the backup were NOT restored: this phone already has progress of its own and it is not overwritten. The baseline, the level and the totals are still the ones from here.</string>
     <string name="settings_data_notice_discontinuity_marked">A discontinuity is now recorded, dated with this restore (%1$s): what came before and what comes after were not measured on the same device. Nothing in your history was excluded or deleted.</string>
-    <string name="settings_data_notice_discontinuity_not_marked">No discontinuity is recorded: no session from that backup went in, so the series do not change and there is no break to point at.</string>
+    <string name="settings_data_notice_texts_relinked">%1$s text(s) were already here under another identifier, with the same content and the same chunks: they are linked to the ones here, so whatever the backup has of them points at the ones here and is not lost, and your library is not duplicated. Each text keeps its entry from here: the last-opened date, whether it was removed and a changed genre are not taken from the backup.</string>
+    <string name="settings_data_notice_discontinuity_not_marked">No further discontinuity is recorded: no session from that backup went in, and there is already one recorded towards this device.</string>
     <string name="settings_data_notice_experiments_in_progress">%1$s experiment(s) come in still open. While one is running you cannot preregister another: two at once would interleave their conditions and ruin both. None has been closed for you, because closing one says that it finished.</string>
     <string name="settings_data_notice_slots_without_session">%1$s experiment slot(s) come in already read and without their reading: that session is not in this database. The slot stays as it was —treating its text as unread would say it is free when it has already been spent—, so that experiment cannot be analysed in full here.</string>
     <string name="settings_data_refusal_not_a_backup">Nothing was restored: the file is not a Lectio dump. Check that you picked a lectio-full.json and not another file.</string>
@@ -112,4 +113,51 @@
     <string name="settings_guide_level_point">Point only</string>
     <string name="settings_guide_level_zone">Zone highlighted</string>
     <string name="settings_guide_level_zone_dim">Zone, rest dimmed</string>
+    <!--
+      Advanced / experimental (docs/07 §9, section 8), phase 9. Same keys and the same content as
+      values/strings.xml, not a softer translation: P1 holds in both languages. The dialog and the switch
+      say that the chunks already read from a book you keep reading are sent too, and «does not respond»
+      carries the OLLAMA_HOST=0.0.0.0 hint.
+    -->
+    <string name="settings_section_advanced">Advanced / experimental</string>
+    <string name="settings_remote_note">A model running on your PC with Ollama writes questions about what you finish reading in your own texts, for you to answer when you finish the book or from its page. They are questions generated by a model: they are not a measurement and they do not change your speed, your level or your statistics.</string>
+    <string name="settings_remote_enabled">Book questions from the model on my PC</string>
+    <string name="settings_remote_enabled_desc">Each chunk you finish reading is sent, if it fits the model, with a summary of what came before in its chapter; from a book you had already started, the chunks you read before are sent too. Never the whole book, never while you read and never the corpus texts.</string>
+    <string name="settings_remote_server">Server address</string>
+    <string name="settings_remote_server_desc">Your PC\'s address on your network, for example http://192.168.1.20:11434. From the emulator, http://10.0.2.2:11434.</string>
+    <string name="settings_remote_server_empty">Write your PC\'s address first.</string>
+    <string name="settings_remote_server_invalid">This address cannot be understood. Write something like http://192.168.1.20:11434.</string>
+    <string name="settings_remote_server_cleartext">An unencrypted http address is only allowed inside your local network. Outside it, use https.</string>
+    <string name="settings_remote_model">Model</string>
+    <string name="settings_remote_model_desc">Its name in Ollama. By default, %1$s.</string>
+    <string name="settings_remote_save">Save</string>
+    <string name="settings_remote_ready">On, and confirmed for %1$s.</string>
+    <string name="settings_remote_not_confirmed">Sending to %1$s is not confirmed: nothing is sent until you confirm it.</string>
+    <string name="settings_remote_no_server">On, but without an address that can be understood: nothing is sent.</string>
+    <string name="settings_remote_cleartext_refused">On, but the saved address is http outside your local network: nothing is sent. Use https or an address on your network.</string>
+    <string name="settings_remote_confirm">Confirm</string>
+    <string name="settings_remote_probe_note">Testing the connection sends no text: it only asks the server for its version and which models it has.</string>
+    <string name="settings_remote_probe">Test connection</string>
+    <string name="settings_remote_probe_running">Testing the connection…</string>
+    <string name="settings_remote_probe_ready">Connected to Ollama %1$s, with the model %2$s.</string>
+    <string name="settings_remote_probe_model_missing">The server responds, but it does not have the model %1$s. On the PC: ollama pull %1$s</string>
+    <string name="settings_remote_probe_available">The ones it has: %1$s</string>
+    <string name="settings_remote_probe_unreachable">The server does not respond. Check that the PC is on, on the same network and running Ollama, and that Ollama listens on the network and not only on the PC itself (OLLAMA_HOST=0.0.0.0).</string>
+    <string name="settings_remote_probe_not_ollama">That address responds, but not like an Ollama server.</string>
+    <string name="settings_remote_probe_detail">Detail: %1$s</string>
+    <string name="settings_remote_dialog_title">Send text to your PC?</string>
+    <string name="settings_remote_dialog_body">The chunks you finish reading from your texts will be sent to %1$s so that a model can write questions about them; from a book you keep reading, the chunks you had already read are sent too. Do not turn this on for confidential documents.</string>
+    <string name="settings_remote_dialog_cleartext">Over http the text travels unencrypted, inside your local network.</string>
+    <string name="settings_remote_dialog_confirm">Send to %1$s</string>
+    <string name="settings_remote_dialog_cancel">Don\'t send</string>
+    <!--
+      Diagnostics: the local failure log (docs/10 §30b). Same keys and the same content as
+      values/strings.xml: it records instants, tags, exception types and stack frames, never the message.
+      Only failures that close the app and those of background tasks reach it; the empty text also covers
+      a log that could not be read, which the port does not tell apart.
+    -->
+    <string name="settings_failure_log">Failure log</string>
+    <string name="settings_failure_log_desc">Failures that close the app and those of background tasks are recorded on this phone with their type and the place in the code where they happened, never with text from your books. Errors shown on a screen are not recorded here. The log does not leave the phone unless you share it.</string>
+    <string name="settings_failure_log_empty">The log is empty or could not be read.</string>
+    <string name="settings_failure_log_share">Share</string>
 </resources>

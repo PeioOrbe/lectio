@@ -3,34 +3,46 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-      Sin android.permission.INTERNET, a propósito (CLAUDE.md, regla 7). El permiso vive solo
-      en :qgen:remote, el generador opcional con la clave del usuario. Si alguna vez aparece
-      en este fichero, es un error.
+      Sin android.permission.INTERNET ni android:usesCleartextTraffic, a propósito (CLAUDE.md, regla 7).
+      Los dos viven solo en el manifiesto de :qgen:remote, el cliente del modelo que corre en el PC del
+      usuario con Ollama (docs/10 §145–§148), y llegan al fusionado porque :app depende de ese módulo
+      (app/build.gradle.kts). Si alguna vez aparecen en este fichero, es un error, y
+      NetworkPermissionOriginTest (src/test) lo dice: ese test lee el informe del fusionado de manifiestos
+      y falla si el permiso o el atributo llegan de cualquier otro sitio que no sea :qgen:remote, o si no
+      llegan de ninguno.
     -->
 
     <!--
-      PERMISOS DEL MANIFIESTO FUSIONADO, uno por uno y con quién los pide. La regla 7 se comprueba
-      **a mano** sobre el fusionado —no hay guarda automática y ponerla es una decisión del proyecto,
-      no de este fichero—, así que esta lista existe para que la próxima comprobación no tenga que
-      investigar de dónde sale cada línea:
+      PERMISOS DEL MANIFIESTO FUSIONADO, uno por uno y con quién los pide. La regla 7 ya no se comprueba
+      a mano: la guarda es NetworkPermissionOriginTest, que corre en testDebugUnitTest. Esta lista sigue
+      existiendo para que quien lea el fusionado no tenga que investigar de dónde sale cada línea:
 
         · POST_NOTIFICATIONS — declarado aquí abajo y también en :feature:settings, que es donde se
           pide. Lo publica AndroidProbeNotifier (:data:sessions), a quien despierta
           RetentionProbeWorker cuando vence una sonda. Las dos declaraciones son idénticas y el
           fusionado las une en una.
+        · INTERNET — solo desde :qgen:remote: lo usa para enviar al PC del usuario los trozos ya leídos de
+          sus textos, y solo con la función encendida y el aviso de §147b confirmado para esa dirección. Con
+          él llega android:usesCleartextTraffic="true" a <application>, que vale para toda la app porque
+          un network_security_config no sabe nombrar rangos de direcciones; la barrera frente al http en
+          claro fuera de la red local es RemoteEndpoint (:core:model), que se comprueba antes de cada
+          conexión, y la guarda de fuentes del mismo test vigila que nadie más abra conexiones.
+        · WAKE_LOCK, ACCESS_NETWORK_STATE, RECEIVE_BOOT_COMPLETED y FOREGROUND_SERVICE — de WorkManager
+          (androidx.work:work-runtime), que los declara él para programar y ejecutar los trabajos: las
+          sondas, la copia diaria y la cola del modelo del PC. Esta app no pide ninguno por su cuenta.
+        · DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION — de androidx.core, para sus receptores internos.
 
       Y lo que NO sale en el fusionado, para que su ausencia se pueda comprobar en vez de suponerse:
 
-        · INTERNET — solo :qgen:remote, y ese módulo no está en el grafo de esta app (su dependencia
-          no la declara :app ni ningún módulo que sí esté, ver la nota de :data:sessions sobre
-          :qgen:local). Mientras no entre, aquí no hay nada que excluir.
         · WRITE_EXTERNAL_STORAGE — la copia diaria escribe en Documents/Lectio por MediaStore
           (docs/03 §5.1), que desde la API 29 no lo necesita, y por debajo de la 29 no hay copia y se
           dice (DailyBackupOutcome.NotSupported).
-        · RECEIVE_BOOT_COMPLETED — las citas de las sondas las repone RetentionQueueGate al arrancar
-          la app, leyendo las filas de retention_probe; no hace falta despertar al reiniciar el móvil.
         · CAMERA — la distancia a la pantalla se introduce a mano (docs/10 §115); la cámara frontal
           espera a la fase 10.
+
+      RECEIVE_BOOT_COMPLETED sí sale, pero es de WorkManager y no de esta app: las citas de las sondas no
+      dependen de él, porque las repone RetentionQueueGate al arrancar la app leyendo las filas de
+      retention_probe.
     -->
 
     <!--
@@ -48,12 +60,23 @@
     -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!--
+      android:localeConfig: los idiomas de la app (docs/07 §10), para que Android 13+ ofrezca el idioma
+      por app en sus ajustes. Se escribe a mano, sin generateLocaleConfig, que también podría recoger los
+      idiomas de las dependencias; AppResourcesTest comprueba que coincide con los values-xx de :core:i18n.
+      android:icon y android:roundIcon: el icono adaptativo en vector, provisional (mipmap-anydpi).
+      android:label sale de appLabel (app/build.gradle.kts): @string/app_name en la de publicación y
+      «Lectio dev» en la de depuración, que es otra app y puede estar en el mismo móvil (docs/02 §7.3).
+    -->
     <application
         android:name=".LectioApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:label="${appLabel}"
+        android:localeConfig="@xml/locales_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Lectio">
 

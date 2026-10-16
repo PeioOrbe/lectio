@@ -21,6 +21,7 @@ import app.lectio.domain.ExperimentReport
 import app.lectio.domain.ExperimentRow
 import app.lectio.domain.FramePeriodNote
 import app.lectio.domain.LeftOutReadings
+import app.lectio.domain.OtherDeviceNote
 import app.lectio.domain.PlannedStep
 import app.lectio.domain.PlannedText
 import app.lectio.engine.metrics.ArmSeries
@@ -100,6 +101,7 @@ internal object RunSamples {
         divergence: ConfigDivergence = ConfigDivergence(),
         framePeriod: FramePeriodNote = FramePeriodNote(),
         chunkFit: ChunkFitNote? = null,
+        otherDevice: OtherDeviceNote = OtherDeviceNote(),
     ): ExperimentReport {
         val judged = rows.map { if (it.metric == run.prediction.metric) it.copy(verdict = verdict) else it }
         return ExperimentReport(
@@ -115,6 +117,7 @@ internal object RunSamples {
             configDivergence = divergence,
             framePeriod = framePeriod,
             chunkFit = chunkFit,
+            otherDevice = otherDevice,
         )
     }
 

@@ -123,4 +123,14 @@ data class TextEntity(
      * [pipelineVersion].
      */
     val genreSuggested: TextGenre?,
+
+    // --- páginas (v11, fase 9) ---
+    /**
+     * El mapa de páginas de un PDF (`PageMap.encode`, «pm1:página,palabra;…»), por índice de palabra
+     * global; los tres estados, en `TextRecord.pageMap`. null = sin páginas (pegado, TXT, MD, curado),
+     * que es un hecho; `"UNKNOWN"` = un PDF anterior a la v11, que tenía páginas y no se le calcularon.
+     * La migración 10 → 11 escribe el centinela **solo en los PDF**: marcar también los pegados diría
+     * que tuvieron páginas y no se sabe cuáles. Sin `defaultValue`, como las columnas de la v3.
+     */
+    val pageMap: String? = null,
 )

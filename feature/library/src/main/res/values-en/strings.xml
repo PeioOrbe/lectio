@@ -71,6 +71,10 @@
     <string name="library_continue">Continue: chunk %1$d of %2$d</string>
     <string name="library_repeat">Repeat chunk %1$d</string>
     <string name="library_repeat_hint">Repeating a chunk does not count as a new one: your progress stays the same.</string>
+    <!-- Continuous reading (phase 9), own texts only: the reader picks the chunk from the bookmark. -->
+    <string name="library_continue_reading">Continue reading</string>
+    <string name="library_start_reading">Start reading</string>
+    <string name="library_continue_reading_hint">Continuously: when a chunk ends the next one starts, with no summary or questions in between. To measure comprehension, open a chunk from the list.</string>
     <string name="library_read">Read</string>
     <string name="library_chapters">Chapters</string>
     <string name="library_chunks">Chunks</string>
@@ -131,4 +135,44 @@
     <string name="library_mode_chunked">Word groups</string>
     <string name="library_mode_guided">Guided fixations</string>
     <string name="library_mode_other">Other mode</string>
+
+    <!--
+      The "Book questions" card (phase 9, docs/08 §8). They are not a measurement and the card always
+      says so; the result is a count, never a percentage and never next to a WPM (CLAUDE.md, rule 2).
+    -->
+    <string name="library_book_quiz_title">Book questions</string>
+    <string name="library_book_quiz_label">A model on your PC writes them. They are not a comprehension measurement: they do not count in your statistics or change your training.</string>
+    <plurals name="library_book_quiz_ready">
+        <item quantity="one">%1$d question ready</item>
+        <item quantity="other">%1$d questions ready</item>
+    </plurals>
+    <string name="library_book_quiz_none_ready">No questions are ready yet.</string>
+    <string name="library_book_quiz_pick_note">A quiz started now would have %1$d: each one picks at most %2$d, and of those no more than %3$d about any one whole chapter and no more than %4$d about the whole book.</string>
+    <plurals name="library_book_quiz_pending_chunks">
+        <item quantity="one">%1$d chunk is still to be processed on your PC.</item>
+        <item quantity="other">%1$d chunks are still to be processed on your PC.</item>
+    </plurals>
+    <plurals name="library_book_quiz_pending_chapters">
+        <item quantity="one">%1$d chapter is still to be summarised on your PC.</item>
+        <item quantity="other">%1$d chapters are still to be summarised on your PC.</item>
+    </plurals>
+    <string name="library_book_quiz_pending_book">The whole-book questions are still missing.</string>
+    <string name="library_book_quiz_unreachable">The last attempt could not reach your PC.</string>
+    <string name="library_book_quiz_server_error">The last time, your PC answered with an error; it is tried again on its own.</string>
+    <string name="library_book_quiz_server_incompatible">The address or the model in Settings does not answer like an Ollama that understands the request. Check both (the model has to be a chat model) or update Ollama: version 0.5 or later is needed.</string>
+    <string name="library_book_quiz_model_missing">Your PC does not have the model %1$s. On the PC: ollama pull %1$s, or change the model in Settings.</string>
+    <string name="library_book_quiz_content_missing">The text of this book is missing from the phone (a restore does not bring it back): import the original again.</string>
+    <string name="library_book_quiz_no_server">The address of your PC is missing or cannot be read, so nothing is sent to it. You enter it in Settings, in the Advanced / experimental section.</string>
+    <string name="library_book_quiz_cleartext">The address of your PC is outside your local network and unencrypted (http), so nothing is sent to it. You change it in Settings, in the Advanced / experimental section.</string>
+    <string name="library_book_quiz_not_confirmed">The sending notice for the address of your PC has not been confirmed yet, in Settings, in the Advanced / experimental section. Until then nothing is sent to it.</string>
+    <string name="library_book_quiz_disabled">Turned off in Settings: while it stays off, nothing you read is sent to your PC.</string>
+    <string name="library_book_quiz_nothing_read">You have not read any chunk of this book in full yet.</string>
+    <string name="library_book_quiz_not_sent">Nothing from this book has been sent to your PC yet: what you read with the feature turned on is sent.</string>
+    <string name="library_book_quiz_held">What you read of this book before confirming the notice in Settings is not sent to your PC until you read the book again: then it goes along with the new reading.</string>
+    <string name="library_book_quiz_no_questions">Your PC processed what you read and no usable question was left.</string>
+    <string name="library_book_quiz_not_sendable">The latest part of this book was not sent to your PC: it did not fit the model, or the text changed. If your chunks are very long, lower their size in Settings and import the text again.</string>
+    <string name="library_book_quiz_last">Last quiz: %1$d of %2$d</string>
+    <string name="library_book_quiz_answer_book">Answer the book questions</string>
+    <string name="library_book_quiz_answer_read">Answer questions on what you have read</string>
+    <string name="library_book_quiz_resume">Continue the quiz you started</string>
 </resources>

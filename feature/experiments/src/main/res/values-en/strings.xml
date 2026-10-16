@@ -210,6 +210,8 @@
     <string name="run_cell_no_sessions">no sessions</string>
     <string name="run_cell_wpm">%1$d WPM</string>
     <string name="run_cell_percent">%1$d %%</string>
+    <string name="run_cell_percent_decimal">%1$s %%</string>
+    <string name="run_cell_percent_below">less than %1$s %%</string>
     <string name="run_cell_fatigue">%1$s out of 10</string>
 
     <string name="run_amount_effective_wpm">%1$s effective WPM</string>
@@ -252,6 +254,10 @@
     <string name="run_limits_title">What this report cannot promise</string>
     <string name="run_left_out">Left out of the averages: %1$d with no comprehension measured, %2$d excluded from analysis, %3$d as a count because they had fewer than four questions, and %4$d with no effective speed.</string>
     <string name="run_left_out_none">No reading of this experiment was left out of the averages.</string>
+    <plurals name="run_other_device">
+        <item quantity="one">%1$d reading was made away from the preregistration phone, on %2$s, and is not part of the comparison: an experiment holds on one phone only. Nor is it counted among those left out of the averages.</item>
+        <item quantity="other">%1$d readings were made away from the preregistration phone, on %2$s, and are not part of the comparison: an experiment holds on one phone only. Nor are they counted among those left out of the averages.</item>
+    </plurals>
     <string name="run_score_formula">The effective speed here was measured with the %1$s formula. Two formulas give different numbers from the same speed and the same comprehension, so they are not mixed here.</string>
     <string name="run_score_formula_left_out">Left out by their effective speed formula: %1$d measured with another one and %2$d whose row does not say which. They are not zeros: they cannot be put next to the others.</string>
     <string name="run_score_formula_chance_corrected">chance-corrected</string>
@@ -260,10 +266,15 @@
     <string name="run_score_formula_unknown">this version does not recognise</string>
     <string name="run_divergence">Presented with a configuration other than the first of their condition: %1$d readings of %2$s and %3$d of %4$s. None is excluded and which setting changed is not said: what you need to know before believing a difference is that the condition was not the same.</string>
     <string name="run_divergence_none">No reading was presented with a configuration other than the first of its condition, in what the session freezes. That does not say everything was the same: the screen size or the brightness are stored nowhere.</string>
-    <string name="run_frame_period">%1$d of %2$d readings say at what refresh rate they were presented. This report does not filter by the measured frame period and does not invent any threshold: leaving out half a run over a threshold nobody has measured would be worse than giving the figure.</string>
-    <string name="run_frame_period_unknown">For none of the %1$d readings is the refresh rate known. It does not mean they went well: it means it was not measured.</string>
-    <string name="run_frame_period_deviation">The largest observed deviation from the declared refresh rate was %1$s.</string>
-    <string name="run_chunk_fit">The preregistration checked that %1$d WPM does not exceed the ceiling of %2$d WPM for the grouped condition, and this report does not check reading by reading whether each block fitted its text. The ceiling rejects the impossible; below it, a text of very short sentences may still not fit, because the pauses come out of the same budget.</string>
+    <string name="run_frame_period">%1$d of %2$d readings carry the frame period measured while they were presented. This report does not filter by it and does not invent any threshold: leaving out half a run over a threshold nobody has measured would be worse than giving the figure. Conventional reading without a pacer presents nothing and does not measure it, so there its absence is not a fault.</string>
+    <string name="run_frame_period_unknown">For none of the %1$d readings was the frame period measured. It does not mean they went well: it means it was not measured. Conventional reading without a pacer never measures it, because it presents nothing, and readings from old versions of the app do not carry it either.</string>
+    <string name="run_frame_period_deviation">The largest deviation of the measured period from the one the declared refresh rate implies was %1$s.</string>
+    <string name="run_chunk_fit">With the fixed appearance cost of %3$d ms, the grouped condition has a ceiling of %2$d WPM, and the frozen target is %1$d WPM. The preregistration does not freeze the group timing: each reading stores its own. This report does not check reading by reading whether each block fitted its text. The ceiling rejects the impossible; below it, a text of very short sentences may still not fit, because the pauses come out of the same budget.</string>
+    <string name="run_chunk_fit_over">The target is above the ceiling: with a fixed cost no text fits at that WPM, so the readings presented with it lasted longer than the nominal WPM says.</string>
+    <plurals name="run_chunk_fit_proportional">
+        <item quantity="one">%1$d reading of the grouped condition was presented with proportional timing, which has no fixed cost: the ceiling does not apply to it.</item>
+        <item quantity="other">%1$d readings of the grouped condition were presented with proportional timing, which has no fixed cost: the ceiling does not apply to them.</item>
+    </plurals>
     <plurals name="run_chunk_fit_words">
         <item quantity="one">The grouped condition reads in groups of %1$d word.</item>
         <item quantity="other">The grouped condition reads in groups of %1$d words.</item>

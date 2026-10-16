@@ -63,6 +63,48 @@ de la máquina, no del código.
 
 Son los pasos que ejecuta el CI. La lista completa de comandos está en `CLAUDE.md`.
 
+### Instalar en el móvil
+
+La de depuración es otra app, `app.lectio.trainer.debug`, para el emulador y las pruebas: se llama
+«Lectio dev» en el lanzador y deja su copia diaria en `Documents/Lectio-dev`. La que va al móvil es
+la de publicación, firmada con la clave propia de Lectio, y la pone un script que nunca desinstala ni
+baja de versión: Android solo actualiza una app con un APK firmado con la misma clave, y desinstalar
+borra los datos. Los dos scripts son de bash (en Windows, Git Bash). El detalle, en `docs/02` §7.
+
+**Una vez en la vida de la app**, en una terminal, porque la contraseña es tuya:
+
+```bash
+bash scripts/movil/crear-clave.sh
+```
+
+Deja la clave en `~/lectio-clave/lectio-release.jks`, su ruta en `~/.gradle/gradle.properties` y su
+huella en `scripts/movil/huella-clave.txt`, que sí se commitea: es pública y no sirve para firmar.
+**La clave no está en el repositorio ni debe estarlo** (`.gitignore` ignora `*.jks` y `*.keystore`).
+Cópiala fuera del PC y guarda la contraseña en un gestor: sin las dos, la app del móvil no se puede
+actualizar sin borrar sus datos. El script se niega a crear una segunda.
+
+**Cada vez**, con el móvil conectado por USB y la depuración USB activada, sin cambios en los ficheros
+versionados ni ficheros nuevos sin seguimiento en lo que se compila, y desde un commit que contenga la
+última versión instalada (cada versión que va al móvil es un commit, con su etiqueta):
+
+```bash
+bash scripts/movil/instalar.sh                   # instala la versión de app/build.gradle.kts
+bash scripts/movil/instalar.sh --nueva-version   # con código nuevo: sube la versión en un commit propio
+bash scripts/movil/instalar.sh -s SERIE          # elige el dispositivo; un emulador, solo así o con ANDROID_SERIAL
+bash scripts/movil/instalar.sh --sin-copia       # sin copiar antes Documents/Lectio del móvil al PC
+```
+
+Pide la contraseña —salvo que la guardaras al crear la clave—, comprueba el commit, el dispositivo, la
+versión y las firmas antes de tocar nada, copia a `~/lectio-copias/` lo que hay en `Documents/Lectio`
+del móvil —la copia diaria, y la exportación a mano si la guardas ahí— y dice de cuándo es lo más
+reciente, compila, instala con `adb install -r` y, en cuanto Android dice que está, deja la etiqueta
+`movil-vN` en el commit. Al terminar, súbelos: `git push origin HEAD movil-vN`. Si la Lectio del móvil
+lleva otra firma, se para sin tocarla. Si no es de depuración, no la desinstales: desinstalar borra sus
+datos, y `docs/02` §7.6 dice qué volcado puedes llevarte antes. Si lo es, como la de la fase 1, antes de
+pararse copia sus datos al PC tal cual, y qué hacer con ella lo decides tú (`docs/02` §7.6). No lee
+`local.properties`: busca el SDK en `ANDROID_HOME`, `ANDROID_SDK_ROOT` o la carpeta por defecto de
+Android Studio.
+
 ## Estructura
 
 ```
@@ -87,10 +129,10 @@ No son convenciones: si se incumplen, el build falla.
 - Cada motor tiene al menos un **85 % de líneas cubiertas** por tests.
 - Ninguna cadena de la app contiene las afirmaciones que `docs/00` §4 prohíbe, y todas existen
   en español y en inglés.
-
-Una regla más todavía se comprueba a mano: el manifiesto de la app no pide acceso a internet
-(`CLAUDE.md`, regla 7). Hay que mirarlo en el manifiesto **fusionado** del APK, no solo en el
-fuente, porque cualquier dependencia puede añadir el permiso.
+- El permiso de acceso a internet solo llega al APK desde `:qgen:remote`, el cliente del modelo del
+  PC (`CLAUDE.md`, regla 7), y ningún código de producción fuera de ese módulo abre conexiones. Lo
+  comprueba `NetworkPermissionOriginTest` sobre el informe del fusionado de manifiestos, que dice de
+  dónde viene cada permiso.
 
 ## Licencia
 

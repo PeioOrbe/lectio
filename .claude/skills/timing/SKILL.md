@@ -16,8 +16,12 @@ en `%LOCALAPPDATA%\Android\Sdk\platform-tools` (`docs/11` §12).
 
 Sigue `docs/timing-verification.md`, que es `docs/08` §7 con los mandos de la app:
 1. Avisa si el ahorro de batería está activo (limita la tasa de refresco) y no sigas hasta que
-   se desactive. Recuerda que hace falta un segundo móvil grabando a 240 fps.
-2. Instala el APK de debug si hace falta (`./gradlew :app:installDebug`), limpia el registro
+   se desactive. La grabación a 240 fps con un segundo móvil **es opcional y el usuario la descartó el 19-09-2026** (`docs/08` §7): sin ella la verificación es la **interna**, no se mide la latencia variable entre el reloj de fotogramas y la pantalla, y eso se escribe en la fila de la hoja de resultados. No pares por no tener cámara. Pide también Lectio **sin restricciones** de batería, que es distinto del ahorro general (`docs/timing-verification.md`, «Preparación»).
+2. Se verifica la compilación que mide, la de publicación (`docs/02` §7). En el móvil del usuario
+   **no instales nada**: la pone `scripts/movil/instalar.sh`, que lo hace el usuario, y un
+   `installDebug` no sirve —es otra app, `app.lectio.trainer.debug`, depurable y más lenta—. Si no
+   está instalada, para y díselo. En el emulador, la de depuración se lanza con
+   `-n app.lectio.trainer.debug/app.lectio.trainer.MainActivity`. Limpia el registro
    (`adb logcat -c`) y lanza el bloque de calibración, 200 palabras a 400 WPM:
    `adb shell am start -a android.intent.action.VIEW -d lectio://calibration --activity-clear-task -n app.lectio.trainer/.MainActivity`
    (sin `--activity-clear-task`, Navigation rearranca la actividad y el bloque empieza con un tirón;

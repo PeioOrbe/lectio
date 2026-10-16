@@ -53,11 +53,14 @@ fun ComprehensionScreen(
                 .padding(horizontal = 24.dp, vertical = 16.dp),
         ) {
             when (state) {
-                ComprehensionUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                // Gone no se queda en pantalla: la ruta vuelve al anfitrión en cuanto llega
+                ComprehensionUiState.Loading, ComprehensionUiState.Gone ->
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+
                 is ComprehensionUiState.Unmeasured -> UnmeasuredBody(state, onDone)
                 is ComprehensionUiState.Answering -> AnsweringBody(state, onIntent)
                 is ComprehensionUiState.Reviewed -> ReviewedBody(state, onDone)
-                is ComprehensionUiState.Failed -> FailedBody(state.failure, onDone)
+                is ComprehensionUiState.Failed -> FailedBody(state, onDone)
             }
         }
     }
@@ -141,20 +144,30 @@ private fun RetentionUnmeasuredNote(step: StepContext?) {
     Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
 }
 
+/**
+ * El fallo, con su frase. En un paso, que el paso sigue pendiente y se vuelve a la sesión; en el libre no hay
+ * paso ni sesión que siga, y el botón es «Terminar», que sigue a la fatiga como desde «sin medir». Al guardar,
+ * el libre dice que la comprensión de esa lectura queda sin medir, porque no se escribió. Al cargar, solo si no
+ * se había corregido antes: el fallo puede ser el de leer una corrección ya guardada, y negar esa medida sería
+ * el error simétrico de P1.
+ */
 @Composable
 private fun FailedBody(
-    failure: StepFailure,
+    state: ComprehensionUiState.Failed,
     onDone: () -> Unit,
 ) {
-    val text = when (failure) {
-        StepFailure.PREPARE -> R.string.comprehension_step_failed
-        StepFailure.SAVE -> R.string.comprehension_step_save_failed
+    val text = when (state.failure) {
+        StepFailure.PREPARE ->
+            if (state.ofStep) R.string.comprehension_step_failed else R.string.comprehension_free_failed
+
+        StepFailure.SAVE ->
+            if (state.ofStep) R.string.comprehension_step_save_failed else R.string.comprehension_free_save_failed
     }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize()) {
         Text(stringResource(text), style = MaterialTheme.typography.bodyLarge)
         Box(Modifier.weight(1f))
         Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.comprehension_step_back))
+            Text(stringResource(if (state.ofStep) R.string.comprehension_step_back else R.string.comprehension_done))
         }
     }
 }

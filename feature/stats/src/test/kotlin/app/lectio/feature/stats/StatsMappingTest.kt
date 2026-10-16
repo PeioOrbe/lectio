@@ -11,6 +11,7 @@ import app.lectio.domain.ConventionalColumns
 import app.lectio.domain.conventionalPage
 import app.lectio.engine.drills.staircase.Censoring
 import app.lectio.engine.drills.staircase.ParameterUnit
+import app.lectio.engine.metrics.ScoreFormula
 import app.lectio.feature.stats.StatsFixtures.pass
 import io.kotest.assertions.withClue
 import io.kotest.common.ExperimentalKotest
@@ -40,8 +41,160 @@ class StatsMappingTest : StringSpec({
         val mirrored = readingsOf(session, emptyList())
         val stored = readingsOf(session, listOf(SessionStepRecord.mirrorOf(session)))
 
-        mirrored shouldContainExactly listOf(ReadingRow(ReadingMode.RSVP, 420.0, 0.83, session.effectiveWpm, false))
+        mirrored shouldContainExactly listOf(
+            ReadingRow(
+                ReadingMode.RSVP,
+                420.0,
+                0.83,
+                session.effectiveWpm,
+                false,
+                scoreFormulaId = ScoreFormula.CHANCE_CORRECTED,
+            ),
+        )
         withClue("leer el paso 0 de la base o tomar el espejo da lo mismo") { stored shouldBe mirrored }
+    }
+
+    "cada lectura lleva la fórmula de su velocidad efectiva, la de su paso: dos fórmulas no se promedian (G331)" {
+        val other = StatsFixtures.reading("p", 8, ReadingMode.GUIDED_FIXATIONS, 298.0, 0.83, forLevel = true)
+            .copy(scoreFormulaId = ScoreFormula.THRESHOLDED)
+        val steps = StatsFixtures.fullSteps("p").map { if (it.forLevel) other else it }
+        val readings = readingsOf(StatsFixtures.session("p", kind = SessionPlanKind.FULL), steps)
+
+        withClue("las fijaciones y los grupos no tienen comprensión, y su fórmula es el centinela") {
+            readings.map { it.scoreFormulaId } shouldContainExactly listOf(
+                ScoreFormula.NONE,
+                ScoreFormula.CHANCE_CORRECTED,
+                ScoreFormula.CHANCE_CORRECTED,
+                ScoreFormula.NONE,
+                ScoreFormula.THRESHOLDED,
+            )
+        }
+    }
+
+    "una lectura de un texto que no presentó ninguna palabra no tiene números ni cuenta como lectura (P1)" {
+        // Se abrió y se salió: `achievedWpm` es el 0 de dividir cero entre cero. Un «WPM real 0» se leería
+        // como una medida (docs/00 P1, regla 2), y las lecturas son las que empezaron (docs/07 §8.3).
+        val empty = StatsFixtures.session("z", wpm = 0.0, comprehension = null, words = 0)
+        empty.achievedWpm shouldBe 0.0
+        val row = sessionRowOf(empty, emptyList(), mapOf("t-z" to "Cartas desde el faro"))
+
+        row.achievedWpm.shouldBeNull()
+        row.comprehension.shouldBeNull()
+        row.effectiveWpm.shouldBeNull()
+        withClue("la fila sigue saliendo, con su título y su modo: no se borra nada") {
+            row.title shouldBe "Cartas desde el faro"
+            row.mode shouldBe ReadingMode.RSVP
+        }
+        readingsOf(empty, emptyList()).shouldBeEmpty()
+        readingsOf(empty, listOf(SessionStepRecord.mirrorOf(empty))).shouldBeEmpty()
+        withClue("y no entra en el total de lecturas del resumen") {
+            summaryOf(readingsOf(empty, emptyList()), sessions = 1).total shouldBe 0
+        }
+    }
+
+    "la fila de un experimento lleva los números, el título y el modo de su única lectura (docs/08 §3)" {
+        // Un experimento no tiene texto del nivel —no cuenta para ninguno, docs/04 §6.6— pero lee un solo
+        // texto, en la condición de su brazo: esa lectura resume la sesión.
+        val steps = StatsFixtures.experimentSteps("e", mode = ReadingMode.RSVP_ORP)
+        val read = steps.single { it.textId != null }
+        val row = sessionRowOf(
+            StatsFixtures.session("e", kind = SessionPlanKind.EXPERIMENT, wpm = 0.0, comprehension = null),
+            steps,
+            mapOf("exp-1" to "El suelo que baja"),
+        )
+
+        row.planKind shouldBe SessionPlanKind.EXPERIMENT
+        row.title shouldBe "El suelo que baja"
+        row.mode shouldBe ReadingMode.RSVP_ORP
+        withClue("los números de la lectura, con su comprensión al lado (regla 2), y no los de la fila") {
+            row.achievedWpm shouldBe 410.0
+            row.comprehension shouldBe 0.75
+            row.effectiveWpm.shouldNotBeNull()
+            row.effectiveWpm shouldBe read.effectiveWpm
+        }
+        row.excluded shouldBe false
+    }
+
+    "un experimento cerrado antes de empezar su lectura sale sin números: ni un 0 WPM" {
+        val steps = StatsFixtures.experimentSteps("e", started = false)
+        val row = sessionRowOf(
+            StatsFixtures.session("e", kind = SessionPlanKind.EXPERIMENT, wpm = 0.0, comprehension = null),
+            steps,
+            mapOf("exp-1" to "El suelo que baja"),
+        )
+
+        row.achievedWpm.shouldBeNull()
+        row.comprehension.shouldBeNull()
+        row.effectiveWpm.shouldBeNull()
+        row.mode shouldBe ReadingMode.RSVP_ORP
+        readingsOf(StatsFixtures.session("e", kind = SessionPlanKind.EXPERIMENT), steps).shouldBeEmpty()
+    }
+
+    "una ronda de transferencia no tiene números en su fila; sus pruebas cuentan cada una en su modo" {
+        // docs/08 §4.1: lee varias pruebas, y ninguna resume la sesión.
+        val session = StatsFixtures.session("t", kind = SessionPlanKind.TRANSFER, wpm = 0.0, comprehension = null)
+        val steps = StatsFixtures.transferSteps("t")
+        val row = sessionRowOf(session, steps, mapOf("tr-1" to "Uno", "tr-2" to "Dos"))
+
+        row.planKind shouldBe SessionPlanKind.TRANSFER
+        withClue("lee varias pruebas y ninguna resume la sesión: sin título y sin números") {
+            row.title shouldBe ""
+            row.achievedWpm.shouldBeNull()
+            row.comprehension.shouldBeNull()
+            row.effectiveWpm.shouldBeNull()
+        }
+        withClue("sus lecturas siguen en las medias, cada una en el modo en que se leyó") {
+            readingsOf(session, steps).map { it.mode to it.achievedWpm } shouldContainExactly listOf(
+                ReadingMode.RSVP to 380.0,
+                ReadingMode.CONVENTIONAL to 250.0,
+            )
+            summaryOf(readingsOf(session, steps), sessions = 1, hasPlans = true).measured shouldBe 2
+        }
+    }
+
+    "un experimento abierto y abandonado sin presentar ninguna palabra sale sin números: su 0 no es una medida" {
+        // La lectura se marca al abrirse (`markStepStarted`): empezada, pero sin una sola palabra presentada.
+        // Su «WPM real 0» es el mismo que B5 quita de una lectura vacía (docs/00 P1, regla 2).
+        val steps = StatsFixtures.experimentSteps("e").map {
+            if (it.textId == null) {
+                it
+            } else {
+                it.copy(wordsPresented = 0, achievedWpm = 0.0, comprehension = null, effectiveWpm = null)
+            }
+        }
+        val row = sessionRowOf(
+            StatsFixtures.session("e", kind = SessionPlanKind.EXPERIMENT, wpm = 0.0, comprehension = null),
+            steps,
+            mapOf("exp-1" to "El suelo que baja"),
+        )
+
+        row.achievedWpm.shouldBeNull()
+        row.comprehension.shouldBeNull()
+        row.effectiveWpm.shouldBeNull()
+        withClue("la fila sigue diciendo de qué texto y en qué modo: solo faltan los números") {
+            row.title shouldBe "El suelo que baja"
+            row.mode shouldBe ReadingMode.RSVP_ORP
+        }
+    }
+
+    "una ronda de transferencia de una sola prueba tampoco tiene números: no es un experimento" {
+        // Una ronda parcial existe —una prueba sin texto no impide las otras, `TransferPlan.Ready` solo pide
+        // una—, y leer un solo texto no la convierte en la lectura que resume la sesión: eso es del experimento.
+        val session = StatsFixtures.session("t", kind = SessionPlanKind.TRANSFER, wpm = 0.0, comprehension = null)
+        val steps = StatsFixtures.transferSteps("t").filter { it.stepIndex < 2 }
+        val row = sessionRowOf(session, steps, mapOf("tr-1" to "Uno", "tr-2" to "Dos"))
+
+        withClue("sin título y sin números, como la ronda de dos pruebas") {
+            row.title shouldBe ""
+            row.achievedWpm.shouldBeNull()
+            row.comprehension.shouldBeNull()
+            row.effectiveWpm.shouldBeNull()
+        }
+        withClue("su prueba sigue contando en las medias de su modo") {
+            readingsOf(session, steps).map { it.mode to it.achievedWpm } shouldContainExactly listOf(
+                ReadingMode.RSVP to 380.0,
+            )
+        }
     }
 
     "una sesión con plan aporta cada lectura a su modo, con su propia comprensión y exclusión" {

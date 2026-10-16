@@ -22,6 +22,14 @@
 
 > **Decisiones de la fase 8 (26-09-2026):** con la propuesta de la fase se aprobaron las que la bloqueaban —**§129a** (el preregistro bloqueado al empezar, y sin borrador: la fila nace en «Empezar»), **§131b** (sin valor p: la diferencia se compara con la dispersión propia) y **§179c** a partir de esta fase (el WPM del lector se oculta durante los bloques de un experimento)— y cinco que este documento no tiene: que **D compara el modo 4 contra el modo 2** y no contra el 1, resolviendo la contradicción que doc. 09 §11 dejó abierta; que el **WPM de los brazos con marcapasos se congela en el preregistro**; que **superar la prueba del nivel 7** es una prueba de transferencia número 2 medida con comprensión bruta ≥ 0,80; que si ningún texto cumple las **tolerancias de equiparación** de doc. 08 §4.2 se usa el más cercano y la fila lo dice; y que **C se retira de la v1**. Se aplicaron con su recomendación §132b y §134c. Cada una lleva su línea ✅. El criterio de aceptación de la fase, que no lo traía, y sus cuatro capas, en doc. 08 §8; las decisiones que tomó el código, en doc. 09 §15.
 
+> **Decisiones de la fase 9 (30-09-2026):** la fase se reduce, por decisión tuya al abrirla, a una sola función: **leer un libro de corrido y, al terminarlo, responder preguntas que genera un modelo local que corre en tu PC con Ollama**. Salen del plan el EPUB (§66), el LLM en el dispositivo (§149c), la promoción de conjuntos a calidad A (doc. 06 §4) y cualquier API de pago. §145 queda en un generador que apunta a tu propio PC, apagado por defecto y aislado en `:qgen:remote`; §146 en la API propia de Ollama con dirección y modelo en Ajustes; §147b; y §148b, que envía el trozo y el resumen de lo anterior. Tres que este documento no tiene: el modelo trabaja **por niveles** —trozo, capítulo y libro— porque su contexto es pequeño; **nunca mientras el lector presenta palabras** (regla 4); y las preguntas del libro **no mueven el adaptativo ni son una medida**. Cada una lleva su línea ✅. El criterio de aceptación, en doc. 08 §8.
+>
+> **Al cerrar la fase 9 (30-09-2026)**, con el código integrado: las doce decisiones que se tomaron al integrar, en doc. 08 §8, y las que tomó el código, **G439–G502** en doc. 09 §16. Aquí, las líneas ✅ de lo que eso precisa o cambia: §28, §70, §79 —el cuestionario del libro **no pide la seguridad**, a propósito—, §103 —las continuaciones—, §133, §137 y §145–§148.
+>
+> **Auditoría posterior a la fase 9 (02-10-2026).** No añade ninguna función: arregla defectos sobre lo que ya había, en seis oleadas, y por eso **no decide nada nuevo** salvo lo que hacía falta para arreglar. Aquí, las líneas ✅ de las preguntas a las que llega: **§25** (hecha una parte de la d: la marca del cambio de móvil tras Auto Backup; lo que falta, dicho), **§30** (hecha la b: el registro local de fallos), **§103** (la ventana de 30 minutos también al retomar y tras matar el proceso), **§104** (la pausa es por perder el foco, no solo por el segundo plano), **§119** (el texto en dos columnas fuera de la serie de transferencia) y **§147** (el consentimiento por esquema y `host:puerto`, y las filas retenidas). Cinco decisiones de producto que la auditoría tomó **en su forma mínima** —la relectura de un paso del modo 1 fuera de la medida, el tope del editor de la revisión, el PDF mixto, el menú de la barra del inicio con la letra grande y la frase del tamaño del trozo— y lo que dejó abierto, en doc. 08 §8; las cifras nuevas, en doc. 01 §2.17.
+>
+> **Instalación en el móvil (07-10-2026; instalada en tu móvil el 09-10-2026).** No sale de ninguna pregunta ni es una fase: pediste poder usar la app en tu móvil y actualizarla, y aprobaste con «hazlo» la propuesta. Cinco decisiones que este documento no tenía: la compilación de publicación se firma con **una clave propia**, que se crea una sola vez con `scripts/movil/crear-clave.sh` y vive fuera del repositorio, con su huella en git; el **`versionCode` sube con cada versión que va al móvil**, desde el 2 —el 1 lo llevan todas las compilaciones hasta ese día—, y cada número sale de un solo commit, con su etiqueta `movil-vN`; al móvil se llega con **`scripts/movil/instalar.sh`**, que compila, comprueba la clave y la versión e instala con `adb install -r`; ese script **nunca desinstala ni baja de versión**, y se para antes de tocar el móvil si algo no cuadra; y la compilación de depuración pasa a **otro paquete, `app.lectio.trainer.debug`**, para que conviva con la del móvil sin poder borrarla; en el lanzador se llama «Lectio dev» y deja su copia diaria en `Documents/Lectio-dev`. Aquí, las líneas ✅ de **§2** (la clave de firma es tan irreversible como el paquete), **§14** (tu móvil es el dispositivo de referencia, con su verificación de timing pendiente) y **§163** (decía «d al publicar» y es la c). El procedimiento, en doc. 02 §7; lo que queda por hacer, que es tuyo, en doc. 08 §8; las decisiones que tomó el código, **G543–G570** y, de la primera instalación de verdad el 09-10-2026, **G573–G575**, en doc. 09 §18, las doce últimas de la revisión adversarial que vino después, que no cambia ninguna de las cinco: las aprieta —un commit que no contenga lo último instalado no se instala, ni uno con ficheros sin seguimiento en lo que se compila— y corrige cuatro decisiones del código. Si en tu móvil siguiera la Lectio de depuración de la fase 1, no habría camino escrito que pase sus sesiones a la de publicación: el script copia sus datos al PC y se para, y qué hacer con ella lo decides tú (G564). El 09-10-2026 **no estaba**: no había ninguna Lectio en el móvil, así que la primera instalación fue limpia.
+
 ---
 
 ## §1 · Identidad y alcance
@@ -45,6 +53,8 @@
 → *Recomiendo **d** si no tienes dominio: es el convenio para proyectos abiertos y no depende de que renueves nada.*
 
 ✅ **Decidido: a** (17-09-2026).
+
+✅ **Lo que arrastra al instalar en el móvil** (07-10-2026): la **clave de firma** es tan irreversible como el paquete, y lo es antes, desde la primera instalación con datos dentro. Android solo instala una versión encima de otra si las dos llevan la misma clave; si no coincide, la única salida es desinstalar, que borra `lectio.db`, y pasar lo que se pueda con un volcado que no lo trae todo (doc. 09 G555). Por eso hay **una sola**: la crea una vez `scripts/movil/crear-clave.sh`, que se niega a crear otra; vive fuera del repositorio, en `~/lectio-clave/`, y su huella va a `scripts/movil/huella-clave.txt`, contra la que `instalar.sh` comprueba cada APK y la app instalada (G543, G544). Cópiala fuera del PC y guarda la contraseña en tu gestor: sin las dos, la app del móvil no se actualiza sin borrar sus datos. **Al publicar en Google Play (§163), a Play App Signing se sube esta clave**, no una que genere Google: con otra, la versión de Play no actualizaría la que instalaste a mano. El paquete sigue siendo `app.lectio.trainer`; la compilación de depuración va aparte, a `app.lectio.trainer.debug` (G550).
 
 **3. 🔴 Licencia**
 - a) **GPL-3.0** — quien lo derive debe abrirlo también
@@ -172,6 +182,8 @@
 
 ✅ **Decidido: a** (17-09-2026).
 
+✅ **Al instalar en el móvil** (07-10-2026): ese dispositivo es **tu móvil**, con la compilación de publicación que pone `scripts/movil/instalar.sh`. **Su verificación de timing está pendiente** (doc. 08 §7). La del 19-09-2026 se hizo en tu móvil con una compilación de depuración —hasta el 07-10-2026 la de publicación no se firmaba y no se podía instalar— y sus valores no se registraron (`docs/timing-verification.md`); y la de depuración es ahora otra app, depurable y más lenta en Compose, que no mide lo mismo que la que va a medir (doc. 09 G550). Se hace la primera vez, antes de medir nada, con un bloque de prueba antes y el ahorro de batería apagado; el script lo recuerda al terminar la primera instalación (G552). La que se hizo en el emulador el 07-10-2026, con el APK de antes de la revisión adversarial (doc. 09 G552), no dice nada de tu móvil.
+
 ---
 
 ## §3 · Arquitectura y código
@@ -289,6 +301,8 @@
 
 ✅ **Decidido: d** (17-09-2026).
 
+✅ **Hecha una parte en la auditoría del 02-10-2026, y dicho qué parte falta.** La marca se escribe ahora **también cuando no entra ninguna sesión**, que es justo el caso del cambio de móvil: con Auto Backup las sesiones del volcado ya están en la base, así que la regla anterior —marcar solo si se escribió alguna— no marcaba nunca precisamente cuando sí había corte. No se marca dos veces el mismo cambio: si de la restauración no entra ninguna sesión y la última marca ya apunta a este móvil, no se escribe otra, y restaurar dos veces el mismo fichero deja una sola fila y lo dice (`RestoreNotice.DiscontinuityNotMarked`). Y **restaurar en el mismo móvil ya no marca un corte falso**: el importador comparaba `Build.MODEL` a secas contra el «fabricante espacio modelo» que guardan las sesiones, así que cualquier restauración parecía venir de otro móvil; ahora el formato sale de un solo sitio (`DeviceModel.of`) y lo vigila una guarda en `:app` (`DeviceModelOriginTest`). **Lo que sigue sin hacer de la d**, que es lo que esta decisión promete: nadie marca el cambio **al arrancar** —cambiar de móvil por Auto Backup o por transferencia, sin restaurar un volcado a mano, no deja ninguna marca—, ninguna serie del panel se corta por una marca —`DiscontinuityDao.observeAll` existe y ninguna pantalla la lee, y su KDoc lo dice en condicional— y nada propone remedir la línea base. Anotado como pendiente en doc. 08 §8.
+
 **26. Cifrado de la base de datos**
 - a) Sin cifrar
 - b) SQLCipher con clave en Keystore
@@ -319,6 +333,8 @@
 
 ✅ **Decidido: a** (17-09-2026).
 
+✅ **Lo que arrastra en la fase 9** (30-09-2026): el mapa de páginas de un PDF —en qué página del original cae cada palabra— **solo se puede calcular al importar**, porque después no hay original contra el que alinear. Un PDF importado desde la v11 lo tiene; uno anterior se queda sin páginas para siempre (`pageMap = 'UNKNOWN'`, doc. 03 §2.1, doc. 09 G456), y el lector y la ficha dicen su capítulo y su porcentaje, pero no su página. La decisión no cambia: guardar el original seguiría duplicando el almacenamiento por un dato de orientación.
+
 **29. Retención de datos**
 - a) Todo para siempre
 - b) Las muestras de timing se podan a los 6 meses, los agregados se quedan
@@ -338,6 +354,8 @@
 → *Recomiendo **a + b**: los fallos se escriben en un fichero local que puedes leer y adjuntar si quieres.*
 
 ✅ **Decidido: a + b** (17-09-2026).
+
+✅ **Hecha la b en la auditoría del 02-10-2026.** Hasta entonces la **a** estaba cumplida por no hacer nada y la **b** no existía: los fallos iban a logcat, que se borra al reiniciar y no se puede leer desde el móvil. Ahora `FailureLog` escribe en `filesDir/logs/failures.log` y Ajustes → **Diagnóstico** lo abre en su ventana, con «Compartir» solo si hay algo registrado —compartir un registro vacío mandaría un mensaje en blanco— y la frase «El registro está vacío o no se ha podido leer» si no. Lo escriben el manejador global de excepciones de `LectioApplication` —que apunta el fallo y después lo pasa siempre al de Android, para no dejar la app viva y rota—, el mantenimiento del arranque, las dos puertas de las colas y la pasada de la cola que el sistema corta por tiempo. **Solo el tipo y el sitio:** el nombre de la clase de la excepción, el de cada causa y los marcos de pila (`clase.método:línea`); **nunca `message`, `localizedMessage`, `toString()` ni `stackTraceToString()`**, porque el mensaje de un analizador de JSON puede llevar un trozo de la respuesta del modelo, y esa respuesta habla del texto de tus libros —hay un test con un centinela que lo comprueba—. Lo que se avisa en una pantalla no se apunta aquí, y la línea de Ajustes lo dice antes de que compartas nada. Tope de 128 KiB, conservando la mitad más reciente (🟦, doc. 01 §2.17). `logs/` queda **fuera de Auto Backup y de la transferencia entre dispositivos**: el registro de otro móvil no dice nada de este (`BackupRulesTest`). La **a** no cambia: no se envía nada a ninguna parte.
 
 ---
 
@@ -719,6 +737,8 @@
 
 ✅ **Decidido: d** (19-09-2026, por recomendación). Llega con el EPUB, en la fase 9.
 
+✅ **Revisado al abrir la fase 9** (30-09-2026): el EPUB **sale del plan** por decisión tuya. El analizador propio queda descrito en doc. 05 §2.2 y sin hacer; si algún día hace falta, esta decisión sigue valiendo.
+
 **67. ¿Compartir texto desde otras apps?** (`ACTION_SEND` / `PROCESS_TEXT`)
 - a) No
 - b) **Sí, desde la fase 1**
@@ -762,6 +782,8 @@
 → *Recomiendo **d**: releer lo de ayer es una prueba de retención gratis.*
 
 ✅ **Decidido: d** (19-09-2026, por recomendación).
+
+✅ **Precisado en la fase 9** (30-09-2026), al leer libros de corrido. «Dónde te quedaste» es ahora **una palabra**, no solo un trozo: la siguiente a la última que se vio de ese trozo, sacada de los fragmentos ya guardados y no de una columna nueva (doc. 09 G450). Y **releer a medias un trozo que ya estaba leído no mueve el marcador**: no es dónde te quedaste en el libro, y se sigue por el primer trozo sin leer tras el último leído (G451). «Repetir el trozo anterior» sigue a un toque en la ficha, trozo a trozo y con sus preguntas.
 
 **71. Etiquetado de género**
 - a) Automático siempre
@@ -856,6 +878,8 @@
 → *Recomiendo **b**. Alarga el test unos segundos y permite distinguir saber de acertar.*
 
 ✅ **Decidido: b** (20-09-2026, por recomendación): activada por defecto y desactivable. El ajuste es `optional` en el proto, así que «sin valor» se distingue de «desactivada» y cambiar el valor por defecto no pisa una elección ya hecha.
+
+✅ **Excepción deliberada, desde la fase 9** (30-09-2026): **el cuestionario del libro no pide la seguridad**, esté como esté este ajuste. La escala existe para separar el azar dentro de una **medida**, y las preguntas del libro no lo son: no entran en ninguna media, no mueven el adaptativo y viven en sus propias tablas, fuera de `answer` (doc. 08 §8, doc. 09 G489 y G494). Pedirla alargaría cada pregunta para filtrar algo que no se usa. El tiempo de cada respuesta sí se guarda.
 
 **80. Si el generador local no consigue ítems suficientes**
 - a) Se muestran los que haya
@@ -1115,6 +1139,10 @@
 
 ✅ **Hecho el 24-09-2026, y es algo más:** cuentan desde la **última actividad guardada**, que es el mayor de tres instantes —el comienzo de la sesión, el cierre de un fragmento y el final de un paso—, con una subconsulta en `latestOpenSince` y `openBefore` y sin columna nueva (doc. 03 §2.3). Hacía falta: una sesión con plan cuyo último paso terminado es un ejercicio o el calentamiento no deja ningún fragmento, así que «desde el último bloque guardado» la habría dejado sin retomar. `canResume` admite las sesiones con plan, que se retoman por su **primer paso pendiente** desde su anfitrión (doc. 07 §7); una del modo 1 sigue sin retomarse nunca.
 
+✅ **Precisado en la fase 9** (30-09-2026), para leer un libro de corrido: **la ventana no cambia, y lo que pasa fuera de ella tiene nombre**. Dentro de los 30 minutos, «Seguir leyendo» retoma **la misma** sesión abierta de ese trozo, que todavía puede completarse. Fuera, la sesión vieja se cierra incompleta, como siempre, y se abre otra que **empieza en la palabra exacta** donde te quedaste: una **continuación**. Una continuación hereda como vistas las palabras de antes sin contarlas, así que puede terminar el trozo, pero **nunca es completa** —`completed` sigue siendo «vio el trozo entero en esta sesión»—: si llega al final se cierra con `continuedToEnd` (v11), que deja el trozo leído para el libro y fuera de toda medida, porque sus preguntas serían sobre palabras leídas otro día (doc. 03 §2.3, doc. 09 G447). Ampliar la ventana se descartó: una sesión que dura días no describe ni un dispositivo ni una sentada. Una continuación abierta que no llegó a guardar ningún fragmento se retoma en la palabra del marcador, no en la primera (G449).
+
+✅ **Arreglado el 02-10-2026, en la auditoría posterior a la fase 9: la ventana se mira también donde no se miraba.** Lo decidido era esto desde el primer día y el código lo cumplía solo al entrar por el inicio. Lo que faltaba, y ya está: (1) hay **una sola función** que cierra lo caducado, `SessionLifecycle.closeExpired()` —las abiertas sin actividad desde hace más de 30 minutos, cerradas con `completed = false`—, y la llaman ahora el anfitrión de una sesión con plan, los ejercicios, el cuestionario de un paso, el lector en los modos 2–5 y el modo 1, y no solo `resumable()`; (2) **una pantalla restaurada tras matar el proceso ya no retoma sin mirar el reloj**: antes, volver a la app seis horas después seguía la sesión como si no hubiera pasado nada y la guardaba completa; (3) una sesión **cerrada por caducidad** se trata como un paso que ya no está —el lector sale con `StepDone`, el cuestionario con `Gone`— y no como un error; y (4) **al retomar se relee el mismo trozo con su modo y su nivel**: «Retomar» desde el inicio no lleva ni la guía ni el nivel, así que una sesión del programa caducada se releía como libre en RSVP. Y el lector restaurado recuerda **qué sesión abrió** (`"reader.openedSessionId"` en el `SavedStateHandle`): sin esa clave, morir en el resumen de un trozo abría otra lectura en la palabra 0 y dejaba la anterior abierta.
+
 **104. Si llega una llamada o la app pasa a segundo plano**
 - a) Pausa automática
 - b) **Pausa automática y, al volver, cuenta atrás de 3**
@@ -1122,6 +1150,10 @@
 - d) Termina el bloque
 
 → *Recomiendo **b**, con el tiempo en segundo plano descontado del tiempo activo.*
+
+✅ **Aplicada su recomendación desde la fase 1** (b): pausa automática, 3 · 2 · 1 al volver y el tiempo en segundo plano fuera del tiempo activo (doc. 07 §2.7, G17 y G87).
+
+✅ **Precisado el 02-10-2026, en la auditoría posterior a la fase 9: lo que pausa es perder el foco, no solo pasar a segundo plano.** Con la cortina de notificaciones bajada, un diálogo del sistema encima o la pantalla partida, la app **no** pasa a segundo plano: el lector seguía presentando palabras detrás de la cortina y contándolas como leídas, y en el modo 1 ese rato contaba como tiempo de lectura de la condición de control. Ahora los dos leen el foco de la ventana (`LocalWindowInfo.isWindowFocused`) y lo tratan como el segundo plano: en el lector, la misma pausa automática —con 3 · 2 · 1 al volver, y sin punto de guardado, que ese sigue siendo del segundo plano—, y un diálogo propio o el panel no cuentan, porque ya pararon el reloj al abrirse. En el modo 1, las causas de ausencia son tres —segundo plano, **el diálogo de salir** y la ventana sin foco—, van en un conjunto y el cronómetro y el marcapasos corren solo cuando no hay ninguna; antes, el rato con el diálogo de salir abierto se cronometraba como lectura. Lo que queda, dicho: una ausencia que empieza entre `start()` y el primer fotograma —una ventana de un fotograma— se sigue descontando de más.
 
 **105. La pantalla durante la lectura**
 - a) Se mantiene encendida
@@ -1284,6 +1316,8 @@
 ✅ **Decidido: c** (23-09-2026, al abrir la fase 6, preguntado por ser compuesta): las palabras sueltas son el ejercicio con escalera —ritmo y separación—, y el texto continuo en dos columnas estrechas es una variante cronometrada como el modo 1, con sus preguntas al final. Las dos están disponibles desde el principio.
 
 *Estado (24-09-2026, fase 6): **hechas las dos, y no son la misma cosa**. Las palabras sueltas son un ejercicio con escalera sobre el **ritmo** —la separación la fija el nivel, porque una escalera de dos dimensiones no tiene un umbral único (doc. 04 §8.1)—, con la guía saltando de casilla y solo la guiada enseñando su palabra; su umbral se enseña en **ms por salto y nunca en WPM** (regla 2). El texto continuo es el modo 1 con `columnCount = 2`, se abre desde **Ejercicios** y **no es un paso de ningún plan**; va sin marcapasos, **no alimenta la curva** del adaptativo y en las estadísticas va separado de la lectura convencional, porque con renglones de unos 18 caracteres no es la misma condición (doc. 07 §2.4, §4.1 y §8).*
+
+✅ **Precisado el 02-10-2026, en la auditoría posterior a la fase 9:** «separado de la lectura convencional» vale también para la tarjeta **«Transferencia»** del panel, que hasta ahora metía en una sola serie la prueba 1 —RSVP al objetivo— y las lecturas en dos columnas. Ahora filtra por el modo 1 **a una columna** (`transferOf`), que es la condición de control de doc. 08 §4.2, y el KDoc de la tarjeta explica por qué. Y la pausa sin foco de §104 también para el texto continuo: lo cronometra el mismo `ConventionalViewModel` que el modo 1.
 
 **120. Duración del calentamiento visual**
 - a) 1 min
@@ -1448,6 +1482,8 @@ interpretación se puede cambiar al volver a mirar los números, y no es una med
 
 ✅ **Decidido: d** (17-09-2026, por recomendación).
 
+✅ **Precisado en la fase 9** (30-09-2026): **una tanda de lectura de corrido cuenta como una sesión**, aunque deje una por trozo. Sin eso, un libro leído en una tarde dispararía la ronda de «cada 10». Las sesiones de una tanda comparten `session.sittingId` (v11) y el recuento las cuenta una vez; es el mismo recuento en el calendario, en el eje del gráfico y en la tarjeta de Experimentos (doc. 08 §4.1 y §4.3, doc. 09 G442).
+
 **134. ¿Se avisa al usuario de que la prueba de transferencia es la importante?**
 - a) Sí
 - b) **No, para no provocar un esfuerzo extra solo en esa**
@@ -1496,6 +1532,8 @@ ya no puede cambiar cómo se leyó.
 ✅ **Decidido: c, escalando a d** (21-09-2026, al abrir la fase 5, preguntado por ser compuesta). La racha cuenta sesiones **seguidas** cuya fatiga visual **supera** 7 (> 7, la muestra de cada sesión y no una media; una sesión sin informe la corta) y es de la persona, no del bucket (`user_profile.fatigueStreak`, doc. 03 §2.8): con tres, la app propone acortar la sesión antes que bajar la velocidad, con el dato de Benedetto et al. (2015); con seis (🟦: «si continúa» no daba cifra, y se tomó el doble), dos días de descanso. Propone, no bloquea. El freno de doc. 04 §6.4 es otra cosa y sigue sobre la media de las tres últimas (≥ 7).
 
 ✅ **Precisado el 24-09-2026, con la fase 6:** «proponer acortar la sesión» tiene ya un efecto concreto, y no solo un consejo de texto. Con la racha ≥ 3, **«Entrenar» ofrece primero la sesión corta** en lugar de la que diga Ajustes (doc. 07 §6 y §7.2); las dos siguen a un toque y **la elegida a mano manda**, porque la app propone y no impone. La racha se lee después del barrido de sesiones pendientes que «Entrenar» ejecuta, no antes: leída antes, la sesión que acababa de cerrar la racha no contaba todavía y la corta no llegaba a ofrecerse.
+
+✅ **Lo que le hace la lectura de corrido, desde la fase 9** (30-09-2026): de corrido no se pregunta la fatiga, y una sesión sin informe corta la racha, así que **cada trozo encadenado la pone a cero**. Tras una tanda, «Entrenar» deja de ofrecer primero la corta aunque las tres sesiones anteriores superaran 7. Se decidió **no tocar el motor** y dejarlo escrito (doc. 04 §6.7, doc. 09 G446): que una sesión sin informe conservara la racha cambiaría la regla para todas las sesiones sin informe, no solo para estas.
 
 **138. Límite diario de entrenamiento**
 - a) Ninguno
@@ -1578,6 +1616,10 @@ ya no puede cambiar cómo se leyó.
 
 → *Recomiendo **c**.*
 
+✅ **Decidido: c, con otro destino** (30-09-2026): el generador de `:qgen:remote` existe, apagado por defecto y aislado en su módulo —el único que declara `INTERNET`—, pero no llama a un proveedor de pago: llama a **tu propio PC**, a un modelo local que sirve Ollama en tu red. Solo trabaja para el cuestionario del libro y **no entra en el `QuestionResolver`**: las preguntas inmediatas de cada trozo siguen siendo las del heurístico local, y así ninguna sonda de retención reenvía un trozo.
+
+✅ **Hecho** (30-09-2026, fase 9). `:qgen:remote` es el módulo 43 y el único que declara `INTERNET`, comprobado por una guarda automática (`NetworkPermissionOriginTest`, CLAUDE.md regla 7). Que no entre en el resolutor no depende solo de no cablearlo —su parámetro sigue sin proveerse—: sus preguntas se guardan con la marca del libro, y la caché del resolutor las deja fuera **antes** de quedarse con el primer conjunto, porque siendo calidad B le ganarían al heurístico local y moverían el adaptativo (doc. 09 G483). Los textos del corpus y los reservados para una medida no se envían nunca.
+
 **146. Proveedor**
 - a) Solo uno, fijo
 - b) **Interfaz genérica compatible con OpenAI, para que valga cualquiera**
@@ -1585,6 +1627,10 @@ ya no puede cambiar cómo se leyó.
 - d) Que el usuario ponga la URL base y el modelo
 
 → *Recomiendo **b + d**.*
+
+✅ **Decidido: d, sin b** (30-09-2026): la dirección del servidor y el modelo los pones tú en Ajustes, pero el cliente habla la **API propia de Ollama** y no la compatible con OpenAI, porque es la que deja fijar el contexto en cada llamada, apagar el razonamiento de los modelos que lo tienen y exigir un esquema JSON. Va detrás de una interfaz: otro servidor sería otro adaptador. Modelo de partida, **`qwen3.5:9b`**, elegido con una prueba real sobre tres textos del corpus: unos 10 s por trozo y las seis claves bien marcadas, mientras que `gemma4` marcó mal la respuesta correcta en tres de sus seis preguntas. De esa prueba sale también que cada pregunta pasa por una **segunda llamada que comprueba su clave**.
+
+✅ **Hecho** (30-09-2026, fase 9), con lo que la API propia pide: **Ollama 0.5 o posterior**, que es el que acepta un esquema JSON en `format`; uno anterior no se toma por un fallo de cada trozo sino por un servidor que no entiende la petición, y la pantalla dice que hay que actualizarlo (doc. 09 G465). El cliente va sobre `HttpURLConnection`, sin biblioteca de red nueva, no sigue redirecciones y no pasa por el proxy del sistema con `http` (G473). **La dirección nace vacía** —`10.0.2.2` solo sirve en el emulador— y el modelo, `qwen3.5:9b` salvo que escribas otro. «Probar conexión» pregunta la versión y los modelos que tiene el servidor, sin enviar texto (G487).
 
 **147. Aviso antes de la primera llamada**
 - a) Aviso breve
@@ -1594,6 +1640,12 @@ ya no puede cambiar cómo se leyó.
 
 → *Recomiendo **b**.*
 
+✅ **Decidido: b** (30-09-2026, por recomendación): el aviso nombra el servidor —la dirección de tu PC— y se confirma al activar la función y cada vez que cambia la dirección.
+
+✅ **Hecho** (30-09-2026, fase 9), y con tres precisiones. **El consentimiento vale para un `host:puerto`**: cambiar la dirección, o solo el puerto, deja la función **encendida y sin enviar nada** hasta que confirmes el aviso para la nueva, que se abre al guardarla (doc. 09 G486). **El aviso dice también que, de un libro que sigas leyendo, se envían los trozos que ya habías leído**, porque sin ellos su primer capítulo no se resumiría nunca; y **encender la función no envía los libros leídos antes y no tocados después**: solo lo que se lee desde que confirmaste (G467, G488). Y «Probar conexión» no pasa por el aviso, porque no envía ningún texto (G487).
+
+✅ **Arreglado el 02-10-2026, en la auditoría posterior a la fase 9: dos cosas que el aviso prometía y el código no cumplía.** (1) **El consentimiento vale para un esquema y un `host:puerto`**, no solo para el `host:puerto`: pasar de `https://` a `http://` con el mismo host y el mismo puerto conservaba el servidor aceptado y el trozo salía en claro **sin** el aviso que nombra el texto sin cifrar. Ahora ese cambio borra el servidor aceptado y vuelve a pedirlo (`downgradedToCleartext`); al revés, de `http` a `https`, no hace falta. (2) **Las filas que ya estaban en la cola no salen por volver a confirmar el aviso.** Apagar la función deja sus filas donde estaban —no se borran— y una restauración puede traer filas PENDING de otro móvil; al confirmar, todas salían, que es justo lo que el aviso promete no hacer. Ahora una fila encolada **antes** del instante confirmado solo se envía si el libro se ha leído desde ese instante (`SummaryConsent.sendable`), y una fila retenida **no se cuenta como algo que espera al PC**: la ficha y el cuestionario dicen que espera a que vuelvas a leer el libro (`BookQuizUnavailable.HELD`), porque contarla como «esperando al PC» sería falso (P1). El límite queda escrito: si se restauran sesiones de otro móvil cuya última lectura es posterior al instante confirmado aquí, sus filas sí salen; y un libro retenido que no se vuelve a leer deja filas PENDING para siempre sin que nada las enseñe (doc. 08 §8).
+
 **148. ¿Qué se envía?**
 - a) El documento entero
 - b) **Solo el segmento**
@@ -1602,6 +1654,10 @@ ya no puede cambiar cómo se leyó.
 
 → *Recomiendo **b/d**.*
 
+✅ **Decidido: b** (30-09-2026): al modelo le llega un trozo y el resumen de lo anterior de su capítulo; al nivel del capítulo y del libro, solo resúmenes. **Nunca el libro entero.** La **d** se descarta: revisar un trozo antes de enviarlo es leerlo antes de leerlo.
+
+✅ **Hecho** (30-09-2026, fase 9). «El resumen de lo anterior» son **los de hasta tres trozos anteriores del mismo capítulo** (🟦, doc. 01 §2.16), y si el trozo no cabe en el contexto del modelo se quitan de uno en uno, el más antiguo primero. **El trozo no se recorta nunca**: si ni solo cabe —pasa a partir de unas mil palabras de prosa—, no se envía y la fila se cierra sin preguntas. Si fue lo último que se intentó y de ese libro no hay ninguna pregunta, la ficha dice por qué y remite al tamaño del trozo; en otro caso, el trozo que no cupo no se nombra. Un capítulo o el libro cuyos resúmenes no caben se **condensan por lotes**, con llamadas que juntan resúmenes y siguen sin ver ningún texto (doc. 09 G477). Solo se envía un trozo **leído entero**, de un texto propio, y una sola vez: releerlo no lo reenvía (G460).
+
 **149. LLM en el dispositivo**
 - a) Se implementa en la fase 9
 - b) **Se evalúa en 20 textos y se decide con los resultados**
@@ -1609,6 +1665,8 @@ ya no puede cambiar cómo se leyó.
 - d) Se implementa más adelante, si el generador local se queda corto
 
 → *Recomiendo **b**. Son cientos de megabytes y calidad irregular en español: conviene medir la mejora real antes de pagarla.*
+
+✅ **Decidido: c** (30-09-2026): no hay LLM en el dispositivo; el modelo local corre en tu PC (§145). La biblioteca que citaba doc. 02 §1.3, MediaPipe `tasks-genai`, está además en modo de solo mantenimiento, y Google remite a LiteRT-LM.
 
 ---
 
@@ -1741,7 +1799,9 @@ ya no puede cambiar cómo se leyó.
 
 → *Recomiendo **d**. F-Droid encaja con "código abierto, local, sin cuentas"; Play exige política de privacidad, ficha y cuota.*
 
-✅ **Decidido: a ahora, d al publicar** (17-09-2026). Durante el desarrollo, APK en GitHub Releases. Al publicar, Google Play (§4d), que obliga a cuenta de desarrollador, ficha, formulario de datos y política de privacidad —trivial de escribir aquí: la app no recoge nada—. Con la GPL-3.0 de §3, F-Droid queda disponible como añadido, no como alternativa.
+✅ **Decidido: a ahora, c (Google Play) al publicar** (17-09-2026). Durante el desarrollo, APK en GitHub Releases. Al publicar, Google Play (§4d), que obliga a cuenta de desarrollador, ficha, formulario de datos y política de privacidad —trivial de escribir aquí: la app no recoge nada—. Con la GPL-3.0 de §3, F-Droid queda disponible como añadido, no como alternativa.
+
+✅ **Corregido al instalar en el móvil** (07-10-2026): la línea de arriba decía «d al publicar», y la d es «a ahora, b si se publica», con F-Droid; lo que describe es Google Play, la **c** (doc. 09 G557). Y mientras se desarrolla, la compilación de publicación llega a tu móvil con `scripts/movil/instalar.sh`, con el móvil conectado y `adb install -r`: cada versión instalada queda con su etiqueta `movil-vN` en el commit y su APK en `~/lectio-copias/apk/`. El script no sube nada a GitHub Releases. Al publicar en Play, a Play App Signing se sube **la misma clave** (§2).
 
 **164. Documentación del repositorio**
 - a) Solo README

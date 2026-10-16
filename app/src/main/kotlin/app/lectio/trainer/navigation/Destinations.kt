@@ -52,6 +52,19 @@ data class Reader(
      */
     val levelId: Int? = null,
     val stepIndex: Int? = null,
+    /**
+     * **Leer de corrido** (fase 9): al acabar un trozo empieza el siguiente dentro del mismo lector, sin
+     * resumen ni preguntas, y al parar sale el resumen de la tanda. Es lo que hace «Seguir leyendo» sobre un
+     * texto **propio** —la tarjeta del inicio, «Retomar» de una lectura libre suya y el botón principal de la
+     * ficha— y lo que abre un texto recién importado o pegado. No es un ajuste ni va al snapshot: encadenar no
+     * cambia cómo se presenta ninguna sesión, y cada trozo sigue siendo su propia sesión.
+     *
+     * Es una **petición**, y quien decide si vale es el lector (`ContinuousReading.applies`): nunca va de
+     * corrido un texto curado —su primera lectura gasta variantes que solo sirven para medir—, una sesión
+     * del programa con [levelId], ni un paso de una sesión con plan. Con ella el lector elige el trozo por el
+     * marcador del libro y no mira [segmentId], así que quien la pide no tiene que saber por dónde va.
+     */
+    val continuous: Boolean = false,
 )
 
 /**
@@ -127,6 +140,23 @@ data class Adjustment(val sessionId: String)
  */
 @Serializable
 data class RetentionProbe(val probeId: String)
+
+/**
+ * **El cuestionario del libro** (fase 9, docs/08 §8): hasta unas quince preguntas sobre lo leído de [textId]
+ * (`BookQuizSelection`), de trozos, de capítulos y del libro entero, que escribe un modelo de lenguaje en el PC.
+ *
+ * **No es una medida**, y por eso es un destino propio y no `Comprehension` con otro `purpose`: sus
+ * respuestas viven en `book_quiz_item` y no en `answer`, ni cuelgan de ninguna sesión, así que ninguna media,
+ * serie, racha ni adaptativo puede contarlas aunque alguien se olvide de filtrarlas. Tampoco abre ni cierra
+ * nada: salir sin entregar deja el cuestionario empezado, y volver con el mismo alcance lo retoma.
+ *
+ * Se llega desde la ficha del texto, **cuando quieras** —es la entrada que `ReachableDestinationsTest` ata por
+ * su nombre—, y desde el resumen de la tanda al terminar el libro, que lo pone en lugar del lector.
+ * `BookQuizViewModel` lee [textId] del `SavedStateHandle` **con esta misma clave**: renombrarla compila y deja
+ * la pantalla sin saber de qué libro preguntar, y lo que lo nota es `LectioNavGraphTest`.
+ */
+@Serializable
+data class BookQuiz(val textId: String)
 
 /** El bloque de calibración de docs/08 §7; también por el deep link `lectio://calibration`, que usa `/timing`. */
 @Serializable

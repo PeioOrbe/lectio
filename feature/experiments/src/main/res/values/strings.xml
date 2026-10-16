@@ -262,6 +262,10 @@
     <string name="run_cell_no_sessions">sin sesiones</string>
     <string name="run_cell_wpm">%1$d WPM</string>
     <string name="run_cell_percent">%1$d %%</string>
+    <!-- Un porcentaje con un decimal, ya formateado en el idioma de la app: «0,3 %». -->
+    <string name="run_cell_percent_decimal">%1$s %%</string>
+    <!-- Una desviación que no es cero y redondearía a «0,0 %»: un «0,0 %» diría que cuadró exacto (P1). -->
+    <string name="run_cell_percent_below">menos de %1$s %%</string>
     <string name="run_cell_fatigue">%1$s de 10</string>
 
     <!--
@@ -311,6 +315,11 @@
     <string name="run_limits_title">Lo que este informe no puede prometer</string>
     <string name="run_left_out">Fuera de las medias: %1$d sin comprensión medida, %2$d excluidas del análisis, %3$d en recuento porque tuvieron menos de cuatro preguntas y %4$d sin velocidad efectiva.</string>
     <string name="run_left_out_none">Ninguna lectura de este experimento se quedó fuera de las medias.</string>
+    <!-- Un experimento vale en un solo móvil (docs/10 §14a): las lecturas de otro no se comparan. -->
+    <plurals name="run_other_device">
+        <item quantity="one">%1$d lectura se hizo fuera del móvil del preregistro, en %2$s, y no entra en la comparación: un experimento vale en un solo móvil. Tampoco se cuenta entre las que quedaron fuera de las medias.</item>
+        <item quantity="other">%1$d lecturas se hicieron fuera del móvil del preregistro, en %2$s, y no entran en la comparación: un experimento vale en un solo móvil. Tampoco se cuentan entre las que quedaron fuera de las medias.</item>
+    </plurals>
     <string name="run_score_formula">La velocidad efectiva de aquí está medida con la fórmula %1$s. Dos fórmulas dan números distintos de la misma velocidad y la misma comprensión, así que aquí no se mezclan.</string>
     <string name="run_score_formula_left_out">Fuera por su fórmula de velocidad efectiva: %1$d medidas con otra y %2$d de las que la fila no dice cuál. No son ceros: es que no se pueden poner al lado de las demás.</string>
     <string name="run_score_formula_chance_corrected">corregida por azar</string>
@@ -319,10 +328,15 @@
     <string name="run_score_formula_unknown">que esta versión no reconoce</string>
     <string name="run_divergence">Se presentaron con una configuración distinta de la primera de su condición %1$d lecturas de %2$s y %3$d de %4$s. No se excluye ninguna y no se dice qué ajuste cambió: lo que hay que saber antes de creerse una diferencia es que la condición no fue la misma.</string>
     <string name="run_divergence_none">Ninguna lectura se presentó con una configuración distinta de la primera de su condición, en lo que la sesión congela. Eso no dice que todo fuera igual: el tamaño de la pantalla o el brillo no se guardan en ningún sitio.</string>
-    <string name="run_frame_period">%1$d de %2$d lecturas dicen a qué refresco se presentaron. Este informe no filtra por el periodo de fotograma medido ni se inventa ningún umbral: dejar fuera media ejecución por un umbral que nadie ha medido sería peor que dar el dato.</string>
-    <string name="run_frame_period_unknown">De ninguna de las %1$d lecturas se sabe a qué refresco se presentó. No quiere decir que fueran bien: quiere decir que no se midió.</string>
-    <string name="run_frame_period_deviation">La mayor desviación observada respecto del refresco declarado fue de %1$s.</string>
-    <string name="run_chunk_fit">El preregistro comprobó que %1$d WPM no pasa del tope de %2$d WPM de la condición agrupada, y este informe no comprueba lectura a lectura si cada bloque cuadró con su texto. El tope rechaza lo imposible; por debajo, un texto de frases muy cortas puede no cuadrar igual, porque las pausas salen del mismo presupuesto.</string>
+    <string name="run_frame_period">%1$d de %2$d lecturas traen el periodo de fotograma medido mientras se presentaban. Este informe no filtra por él ni se inventa ningún umbral: dejar fuera media ejecución por un umbral que nadie ha medido sería peor que dar el dato. La lectura convencional sin marcapasos no presenta nada y no lo mide, así que en ella que falte no es un fallo.</string>
+    <string name="run_frame_period_unknown">De ninguna de las %1$d lecturas se midió el periodo de fotograma. No quiere decir que fueran bien: quiere decir que no se midió. La lectura convencional sin marcapasos no lo mide nunca, porque no presenta nada, y las lecturas de versiones antiguas de la app tampoco lo traen.</string>
+    <string name="run_frame_period_deviation">La mayor desviación del periodo medido respecto del que corresponde al refresco declarado fue de %1$s.</string>
+    <string name="run_chunk_fit">Con el coste fijo de aparición de %3$d ms, la condición agrupada tiene un tope de %2$d WPM, y el objetivo congelado es de %1$d WPM. La temporización de los grupos no la congela el preregistro: la guarda cada lectura. Este informe no comprueba lectura a lectura si cada bloque cuadró con su texto. El tope rechaza lo imposible; por debajo, un texto de frases muy cortas puede no cuadrar igual, porque las pausas salen del mismo presupuesto.</string>
+    <string name="run_chunk_fit_over">El objetivo pasa del tope: con coste fijo ningún texto cuadra a ese WPM, así que las lecturas que se presentaron con él duraron más de lo que dice el WPM nominal.</string>
+    <plurals name="run_chunk_fit_proportional">
+        <item quantity="one">%1$d lectura de la condición agrupada se presentó con la temporización proporcional, que no tiene coste fijo: para ella el tope no aplica.</item>
+        <item quantity="other">%1$d lecturas de la condición agrupada se presentaron con la temporización proporcional, que no tiene coste fijo: para ellas el tope no aplica.</item>
+    </plurals>
     <plurals name="run_chunk_fit_words">
         <item quantity="one">La condición agrupada lee en grupos de %1$d palabra.</item>
         <item quantity="other">La condición agrupada lee en grupos de %1$d palabras.</item>

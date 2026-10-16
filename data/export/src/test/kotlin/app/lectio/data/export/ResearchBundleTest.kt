@@ -73,6 +73,22 @@ class ResearchBundleTest : StringSpec({
         }
     }
 
+    "el schema.json declara el bloque cfg_* al final de sessions.csv y de steps.csv" {
+        // El esquema es lo que lee quien escribe el análisis antes de abrir ningún CSV: si el bloque
+        // de la configuración congelada no sale ahí, las columnas están y nadie las busca. Y va al
+        // final en los dos, porque el orden es contrato y se lee por posición.
+        val files = read(pack()).toMap()
+        val schema = Json.parseToJsonElement(files.getValue(ResearchBundle.SCHEMA))
+            .jsonObject.getValue("tables").jsonObject
+
+        listOf("sessions.csv", "steps.csv").forEach { fichero ->
+            withClue(fichero) {
+                val declaradas = schema.getValue(fichero).jsonArray.map { it.jsonPrimitive.content }
+                declaradas.takeLast(ConfigCsv.HEADER.size) shouldContainExactly ConfigCsv.HEADER
+            }
+        }
+    }
+
     "una tabla vacía viaja con su cabecera y sin filas, que no es lo mismo que no viajar" {
         // Un fichero ausente se lee como «esta versión no exportaba eso»; uno con cabecera y cero
         // filas, como «no hubo ninguno». Con el corpus recién instalado, lo segundo es la verdad.
@@ -84,6 +100,45 @@ class ResearchBundleTest : StringSpec({
             files.getValue("slots.csv") shouldBe SlotCsv.HEADER.joinToString(",") + "\n"
             files.getValue("transfers.csv") shouldBe TransferCsv.HEADER.joinToString(",") + "\n"
             files.getValue(ResearchBundle.README) shouldContain "experiments.csv"
+        }
+    }
+
+    "el cuestionario del libro viaja con su cabecera y sin filas cuando no hay ninguno" {
+        // Las dos de la v11. Con la función del modelo apagada, que es como se instala, es la verdad:
+        // no se ha hecho ningún cuestionario, y eso tiene que distinguirse de «esta versión no lo exportaba».
+        val files = read(pack()).toMap()
+
+        files.getValue("book_quizzes.csv") shouldBe BookQuizCsv.HEADER.joinToString(",") + "\n"
+        files.getValue("book_quiz_items.csv") shouldBe BookQuizItemCsv.HEADER.joinToString(",") + "\n"
+        withClue("y el schema.json los describe con esas mismas cabeceras, porque sale de ellas") {
+            val schema = Json.parseToJsonElement(files.getValue(ResearchBundle.SCHEMA))
+                .jsonObject.getValue("tables").jsonObject
+            schema.getValue("book_quizzes.csv").jsonArray.map { it.jsonPrimitive.content } shouldContainExactly
+                BookQuizCsv.HEADER
+            schema.getValue("book_quiz_items.csv").jsonArray.map { it.jsonPrimitive.content } shouldContainExactly
+                BookQuizItemCsv.HEADER
+        }
+        withClue("y el diccionario los nombra") {
+            files.getValue(ResearchBundle.README) shouldContain "book_quiz_items.csv"
+        }
+    }
+
+    "con un cuestionario, sus dos ficheros traen sus filas, y la cola del modelo no viaja" {
+        // `text_summary` va solo al volcado: no es una medida sino la salida de un modelo y el estado de
+        // una cola (docs/03 §5). Aunque ExportData la traiga, el paquete no tiene dónde ponerla.
+        val datos = ExportData(
+            bookQuizzes = listOf(FullExport.bookQuiz()),
+            bookQuizItems = listOf(FullExport.answeredItem(), FullExport.blankItem()),
+            summaries = listOf(FullExport.doneSummary()),
+        )
+
+        val files = read(pack(datos)).toMap()
+
+        files.getValue("book_quizzes.csv").trimEnd('\n').lines().size shouldBe 2
+        files.getValue("book_quiz_items.csv").trimEnd('\n').lines().size shouldBe 3
+        withClue("ningún fichero de resúmenes, y el texto del resumen en ninguno") {
+            files.keys.none { "summar" in it } shouldBe true
+            files.values.none { "Las mareas suben y bajan" in it } shouldBe true
         }
     }
 

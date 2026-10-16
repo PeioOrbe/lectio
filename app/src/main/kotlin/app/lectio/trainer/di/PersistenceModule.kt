@@ -1,6 +1,7 @@
 package app.lectio.trainer.di
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.dataStoreFile
@@ -9,6 +10,7 @@ import app.lectio.core.database.TimingDatabase
 import app.lectio.core.database.dao.AdaptiveDao
 import app.lectio.core.database.dao.AnswerDao
 import app.lectio.core.database.dao.BlockDao
+import app.lectio.core.database.dao.BookQuizDao
 import app.lectio.core.database.dao.DrillDao
 import app.lectio.core.database.dao.FatigueDao
 import app.lectio.core.database.dao.LevelDao
@@ -16,8 +18,10 @@ import app.lectio.core.database.dao.ProfileDao
 import app.lectio.core.database.dao.QuestionDao
 import app.lectio.core.database.dao.RetentionDao
 import app.lectio.core.database.dao.SessionDao
+import app.lectio.core.database.dao.SummaryDao
 import app.lectio.core.database.dao.TextDao
 import app.lectio.core.database.dao.TimingDao
+import app.lectio.core.datastore.CorruptionSetAside
 import app.lectio.core.datastore.DataStoreSettingsRepository
 import app.lectio.core.datastore.UserSettings
 import app.lectio.core.datastore.UserSettingsSerializer
@@ -80,6 +84,20 @@ object PersistenceModule {
     @Provides
     fun retentionDao(db: LectioDatabase): RetentionDao = db.retentionDao()
 
+    /**
+     * La cola de resúmenes del modelo del PC (`text_summary`, v11). La recibe `RoomSummaryRepository`, que
+     * se monta en `:data:sessions` junto a la cola; aquí solo se abre desde la base.
+     */
+    @Provides
+    fun summaryDao(db: LectioDatabase): SummaryDao = db.summaryDao()
+
+    /**
+     * El cuestionario del libro (`book_quiz` y `book_quiz_item`, v11). Lo recibe `RoomBookQuizRepository`,
+     * también en `:data:sessions`.
+     */
+    @Provides
+    fun bookQuizDao(db: LectioDatabase): BookQuizDao = db.bookQuizDao()
+
     @Provides
     @Singleton
     fun timingDatabase(@ApplicationContext context: Context): TimingDatabase = TimingDatabase.build(context)
@@ -87,14 +105,27 @@ object PersistenceModule {
     @Provides
     fun timingDao(db: TimingDatabase): TimingDao = db.timingDao()
 
+    /**
+     * Los ajustes, con su manejador de fichero roto: un `user_settings.pb` ilegible se aparta a
+     * `user_settings.pb.corrupt` y se sigue con los valores de fábrica, en lugar de tumbar la app en cada
+     * arranque (`CorruptionSetAside`). Los valores de fábrica son seguros: el modelo del PC se queda sin
+     * dirección y su aviso sin confirmar, y lo medido no cambia, porque cada sesión guarda su configuración
+     * congelada. El aviso va a logcat y nunca a la pantalla.
+     */
     @Provides
     @Singleton
-    fun userSettingsStore(@ApplicationContext context: Context): DataStore<UserSettings> = DataStoreFactory.create(
-        serializer = UserSettingsSerializer,
-        produceFile = { context.dataStoreFile(DataStoreSettingsRepository.FILE_NAME) },
-    )
+    fun userSettingsStore(@ApplicationContext context: Context): DataStore<UserSettings> {
+        val file = context.dataStoreFile(DataStoreSettingsRepository.FILE_NAME)
+        return DataStoreFactory.create(
+            serializer = UserSettingsSerializer,
+            corruptionHandler = CorruptionSetAside.userSettings(file = file, warn = { Log.w(TAG, it) }),
+            produceFile = { file },
+        )
+    }
 
     @Provides
     @Singleton
     fun settingsRepository(store: DataStore<UserSettings>): SettingsRepository = DataStoreSettingsRepository(store)
+
+    private const val TAG = "LectioSettings"
 }

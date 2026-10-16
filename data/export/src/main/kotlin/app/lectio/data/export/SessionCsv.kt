@@ -22,6 +22,25 @@ import app.lectio.core.model.SessionRecord
  *
  * El orden de las columnas es el de aquí y **no cambia**: un script que lee por posición se rompería
  * en silencio. Columnas nuevas, al final.
+ *
+ * Detrás de todo va el bloque `cfg_*` de [ConfigCsv]: las columnas de la configuración congelada que
+ * deciden a qué condición pertenece la fila, y que el modo por sí solo no distingue —la lectura en dos
+ * columnas se guarda con el modo de la condición de control—. El snapshot entero sigue viajando solo
+ * en `lectio-full.json`.
+ *
+ * Las dos anteriores a ese bloque son de la v11 (fase 9, la lectura de corrido), y las dos se leen mal
+ * si se leen solas:
+ *
+ *  - `continued_to_end` marca la **continuación** —una lectura que empezó a mitad de su trozo,
+ *    siguiendo otra— que llegó al final con todo visto. Un trozo está leído si `completed` **o**
+ *    `continued_to_end`; `completed` sigue diciendo solo «vio el trozo entero en esta sesión», que es lo
+ *    único que puede medir comprensión. El `0` de las filas anteriores a la v11 es la regla de la v10,
+ *    que no dejaba a ninguna continuación terminar su trozo, y no un valor por defecto.
+ *  - `sitting_id` es la **tanda**: el mismo en cada sesión de trozo que abrió una tanda. Vacío es «no la
+ *    abrió una tanda» (una sesión retomada al empezarla conserva el suyo, vacío o de otra tanda), y en
+ *    las filas anteriores a la v11 también es el hecho: la v10 no leía de corrido. Contar filas de este
+ *    fichero no cuenta sesiones de entrenamiento: una tanda de cuarenta trozos son cuarenta filas y **una**
+ *    sesión (docs/08 §4.1).
  */
 object SessionCsv {
     val HEADER = listOf(
@@ -65,7 +84,9 @@ object SessionCsv {
         "app_version_code",
         "experiment_run_id",
         "experiment_arm",
-    )
+        "continued_to_end",
+        "sitting_id",
+    ) + ConfigCsv.HEADER
 
     fun row(session: SessionRecord): List<String> = CsvRow()
         .text(session.id)
@@ -109,7 +130,10 @@ object SessionCsv {
         .int(session.appVersionCode)
         .text(session.experimentRunId)
         .text(session.experimentArm)
-        .build()
+        // Las dos de la v11, al final para no mover ninguna de las que ya leen los scripts. Ver el KDoc.
+        .flag(session.continuedToEnd)
+        .text(session.sittingId)
+        .build() + ConfigCsv.cells(session.config)
 
     fun file(sessions: List<SessionRecord>): String = Csv.file(HEADER, sessions.map { row(it) })
 }

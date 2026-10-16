@@ -762,6 +762,8 @@ En `.claude/settings.json`. El objetivo es que no te pregunte por lo que haces c
     ],
     "deny": [
       "Read(**/*.keystore)",
+      "Read(**/*.jks)",
+      "Read(~/lectio-clave/**)",
       "Read(**/keystore.properties)",
       "Read(**/local.properties)",
       "Read(**/.env)",
@@ -773,11 +775,12 @@ En `.claude/settings.json`. El objetivo es que no te pregunte por lo que haces c
 }
 ```
 
-Tres decisiones que conviene entender:
+Cuatro decisiones que conviene entender:
 
 - **`Edit(**/schemas/**)` en deny.** Los esquemas exportados de Room son el registro histórico contra el que se prueban las migraciones. Se generan compilando, no editando. Si Claude los "arregla" a mano, los tests de migración pasan y la app se rompe en el móvil.
 - **`AndroidManifest.xml` en ask.** Ahí es donde se colaría el permiso `INTERNET` en el módulo equivocado.
 - **El catálogo de versiones en ask.** Subir una dependencia de menor a mayor a mitad de una fase es una forma barata de perder una tarde.
+- **La clave de publicación en deny** (`Read(**/*.jks)` y `Read(~/lectio-clave/**)`, desde el 07-10-2026). La clave con que se firma Lectio para el móvil la crea una vez `scripts/movil/crear-clave.sh` en `~/lectio-clave/`, fuera del repositorio, y una sesión no tiene nada que hacer con ella: firmar es cosa de Gradle, que la encuentra por la ruta anotada en `~/.gradle/gradle.properties`. Y perderla cuesta caro: sin ella, ninguna versión nueva entra encima de la instalada sin desinstalar, que borra los datos. Una regla de deny es una barrera de la configuración y no del sistema de ficheros; lo que de verdad protege la clave es que la contraseña no esté escrita en ningún fichero, que es lo que `crear-clave.sh` hace por defecto. Si eliges guardarla en `~/.gradle/gradle.properties`, `instalar.sh` deja de pedirla y una sesión de Claude puede instalar versiones sola (doc. 09 G554). **Con `instalar.sh` tampoco va a la caché de configuración de Gradle**, que el proyecto tiene encendida (`org.gradle.configuration-cache=true`): la variable de entorno de la contraseña es una entrada de esa caché, que la guardaba cifrada con una clave que está en el mismo PC, así que «no queda en claro» era cierto y no protegía nada. Por eso `instalar.sh` compila la de publicación con `--no-configuration-cache` (doc. 09 G565); un `assembleRelease` lanzado a mano, con la contraseña en la variable y la caché encendida, la volvería a dejar ahí. Y si la guardaste en `~/.gradle/gradle.properties`, cualquier compilación con la caché encendida —`assembleDebug`, los tests, un «Run» de Android Studio— la lee al configurar y la deja en la caché; da igual, porque ya está en claro en ese fichero.
 
 Y en `.claude/settings.local.json` (no versionado) van tus preferencias personales: modelo, `defaultMode`, permisos extra tuyos.
 
@@ -865,10 +868,25 @@ Cuando tu configuración se estabilice, `claude plugin init lectio-dev` la convi
 
 5. Verificar de verdad
    ./gradlew testDebugUnitTest detekt verifyRoborazziDebug
-   /timing      (fase 1 y cada dispositivo nuevo)
+   → en el emulador, la de depuración (app.lectio.trainer.debug,
+     «Lectio dev» en el lanzador)
 
-6. Fusionar y actualizar el "Estado" de CLAUDE.md
+6. Llevarla al móvil (desde el 07-10-2026)
+   bash scripts/movil/instalar.sh --nueva-version
+   → lo ejecutas tú: mira el móvil, pide la contraseña de la clave,
+     sube la versión en un commit propio (si la actual no tiene
+     etiqueta ni está en el móvil, instala esa), compila la de
+     publicación sin la caché de configuración, la instala con
+     adb install -r sin desinstalar ni bajar nunca y, en cuanto
+     Android dice Success, etiqueta el commit movil-vN
+   /timing      con la de publicación que dejó instalar.sh
+                (cada dispositivo nuevo; en el móvil, nunca con la
+                de depuración, que en el emulador sí se usa)
+
+7. Fusionar y actualizar el "Estado" de CLAUDE.md
 ```
+
+`instalar.sh` exige el árbol limpio —sin cambios en lo versionado y sin ficheros sin seguimiento en lo que se compila, como un esquema de Room recién generado— y un commit que contenga la última etiqueta `movil-vN`, así que va después de commitear la fase y desde una rama que tenga lo último instalado (doc. 09 G559 y G561). Se para antes de tocar el móvil si algo no cuadra —la firma de la instalada, la versión, Lectio en primer plano, un emulador que no se nombró con `-s` ni con `ANDROID_SERIAL`—, y también si otra sesión cambia de commit o de rama en el mismo checkout mientras compila; el detalle, en `docs/08` §8 («Instalación en el móvil») y en doc. 09 §18. En el móvil, la verificación de timing se hace con la de publicación porque es la que mide: la de depuración es otra app, depurable y más lenta en Compose (`docs/timing-verification.md`). En el emulador, cuyas cifras no dicen nada de un móvil, se lanza la de depuración.
 
 ### Trucos concretos
 
@@ -902,9 +920,9 @@ Esto es lo que más valor tiene de toda la guía. Claude Code hará todo lo que 
 | Qué | Por qué | En Windows |
 |---|---|---|
 | `jq` en el `PATH` | Los hooks leen su entrada con él (§7) | `winget install jqlang.jq` |
-| `adb` en el `PATH` | Skill `/timing`, permisos `Bash(adb *)`, monitor de logcat | Añadir `%LOCALAPPDATA%\Android\Sdk\platform-tools` al `PATH` |
-| JDK 17–21 para Gradle | El Android Gradle Plugin no garantiza JDK más nuevos | El JBR de Android Studio: `JAVA_HOME=C:\Program Files\Android\Android Studio\jbr` |
-| Git Bash | Claude Code ejecuta los hooks con `bash`; sin Git Bash, con PowerShell, y los `.sh` no correrían | Viene con Git for Windows |
+| `adb` en el `PATH` | Skill `/timing`, permisos `Bash(adb *)`, monitor de logcat y las órdenes sueltas de `docs/timing-verification.md`. `scripts/movil/instalar.sh` no lo necesita: busca el SDK él solo (`ANDROID_HOME`, `ANDROID_SDK_ROOT` o `%LOCALAPPDATA%\Android\Sdk`) y toma de ahí `adb` y `apksigner` | Añadir `%LOCALAPPDATA%\Android\Sdk\platform-tools` al `PATH` |
+| JDK 17–21 para Gradle | El Android Gradle Plugin no garantiza JDK más nuevos. Los scripts de `scripts/movil/` usan el `java` y el `keytool` de `JAVA_HOME`, o los del `PATH` si no está definido, y si falta `keytool` lo dicen | El JBR de Android Studio: `JAVA_HOME=C:\Program Files\Android\Android Studio\jbr` |
+| Git Bash | Claude Code ejecuta los hooks con `bash`; sin Git Bash, con PowerShell, y los `.sh` no correrían | Viene con Git for Windows, y **tenerlo no basta**: desde PowerShell, `bash` resuelve a `C:\Windows\System32\bash.exe`, el lanzador de WSL, así que los `.sh` del proyecto —los de `scripts/movil/` entre ellos— se lanzan con `'C:\Program Files\Git\bin\bash.exe'` o desde una ventana de Git Bash. PowerShell tampoco acepta `&&` como separador (doc. 09 G575) |
 
 ```bash
 mkdir lectio-trainer && cd lectio-trainer

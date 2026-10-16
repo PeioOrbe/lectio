@@ -5,6 +5,8 @@ import app.lectio.domain.BlockOutcome
 import app.lectio.domain.BlockSpec
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.EnsureSegments
+import app.lectio.domain.ObserveBookProgress
+import app.lectio.domain.ObserveBookQuizOffer
 import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.PrepareReading
 import app.lectio.domain.ReadingMaterial
@@ -12,6 +14,7 @@ import app.lectio.domain.RecordBlock
 import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SuggestedStart
+import app.lectio.domain.TextBodyMissingException
 import app.lectio.engine.adaptive.LevelTable
 import app.lectio.feature.reader.block.Presented
 import kotlinx.coroutines.CancellationException
@@ -26,7 +29,8 @@ import kotlinx.coroutines.CancellationException
  *
  * Hay dos casos:
  * - [FreeSession], la lectura que abre su propia sesión, libre o del programa, y la cierra al terminar
- *   el texto: la de las fases 1 a 5.
+ *   el texto: la de las fases 1 a 5. Desde la fase 9 también la de corrido, que encadena una sesión por
+ *   trozo sin salir del lector.
  * - [StepSession], el **paso de una sesión con plan** (`docs/02` §4): se engancha a la
  *   sesión ya abierta, lee el texto y el snapshot congelados del paso, guarda sus fragmentos con su
  *   `stepIndex`, no deja cambiar nada congelado y al terminar marca el paso y lo dice a la navegación,
@@ -50,6 +54,13 @@ internal sealed interface SessionBinding : FragmentSink {
      * paso en que el ahorro de batería la marca. Vale después de [open].
      */
     val warnsAtStart: Boolean
+
+    /**
+     * Si [prepare] devolvió null porque el texto tiene fila y no cuerpo ([TextBodyMissingException]): lo que
+     * deja restaurar desde la nube sin reimportar (docs/03 §5.1). Vale después de [prepare]. La pantalla lo
+     * dice así, y no «la sesión se cerró» ni «el texto ya no existe», que serían falsos (docs/00 P1).
+     */
+    val bodyMissing: Boolean get() = false
 
     /** El texto que se lee, con su snapshot ya congelado; null si no existe. Es trabajo de CPU. */
     suspend fun prepare(): ReadingMaterial?
@@ -114,6 +125,16 @@ internal class ReaderUseCases(
     val levelTable: LevelTable,
     /** Leer un paso de una sesión con plan (fase 6): [StepSession]. */
     val steps: StepUseCases,
+    /**
+     * Dónde sigue el libro —el trozo y la palabra del marcador— al empezar una tanda de corrido (fase 9):
+     * lo mismo que dicen el inicio y la ficha, porque sale del mismo sitio.
+     */
+    val bookProgress: ObserveBookProgress,
+    /**
+     * Si el resumen de la tanda ofrece el cuestionario del libro (fase 9): con la misma regla que la tarjeta
+     * de la ficha. Solo lee; el lector no despierta la cola del modelo ni escribe nada del cuestionario.
+     */
+    val bookQuizOffer: ObserveBookQuizOffer,
 )
 
 /**
@@ -125,3 +146,25 @@ internal class ReaderUseCases(
 internal suspend fun <T> tolerantly(block: suspend () -> T): T? = runCatching { block() }
     .onFailure { if (it !is Exception || it is CancellationException) throw it }
     .getOrNull()
+
+/**
+ * Como [tolerantly], y además dice si el fallo fue que el texto no tiene cuerpo ([TextBodyMissingException],
+ * directa o como causa de otro fallo): llama a [onBodyMissing] antes de tragárselo. Es lo único que la
+ * pantalla distingue de un fallo cualquiera, porque tiene arreglo y el arreglo es de quien lee (reimportar).
+ */
+internal suspend fun <T> tolerantly(
+    onBodyMissing: () -> Unit,
+    block: suspend () -> T,
+): T? = runCatching { block() }
+    .onFailure {
+        if (it !is Exception || it is CancellationException) throw it
+        if (it.isBodyMissing()) onBodyMissing()
+    }
+    .getOrNull()
+
+/** Si este fallo, o alguna de sus causas, es que el texto no tiene cuerpo. Acotado por si las causas dan la vuelta. */
+internal fun Throwable.isBodyMissing(): Boolean =
+    generateSequence(this) { it.cause }.take(MAX_CAUSES).any { it is TextBodyMissingException }
+
+/** Cuántas causas se miran como mucho: una cadena que vuelve sobre sí misma no se recorre sin fin. */
+private const val MAX_CAUSES = 16

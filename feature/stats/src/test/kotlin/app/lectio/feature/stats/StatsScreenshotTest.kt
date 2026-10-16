@@ -1,12 +1,16 @@
 package app.lectio.feature.stats
 
+import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.model.DrillType
@@ -15,8 +19,11 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.testing.LectioScreenshots
 import app.lectio.engine.drills.staircase.Censoring
 import app.lectio.engine.drills.staircase.ParameterUnit
+import app.lectio.engine.metrics.ScoreFormula
 import app.lectio.feature.stats.StatsFixtures.pass
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.kotest.assertions.withClue
+import io.kotest.matchers.shouldBe
 import java.time.Instant
 import org.junit.Rule
 import org.junit.Test
@@ -38,6 +45,11 @@ class StatsScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    /** Cuántos nodos dicen exactamente esto: 0 es «no aparece». */
+    private fun nodes(text: String): Int = compose.onAllNodesWithText(text).fetchSemanticsNodes().size
+
     @Suppress("LongParameterList") // una fila con lo que cada captura cambia, cada cosa con su nombre
     private fun row(
         id: String,
@@ -58,9 +70,16 @@ class StatsScreenshotTest {
         inColumns = inColumns,
     )
 
-    /** Una sesión de un texto es una lectura: la suya. */
-    private fun SessionRow.reading() =
-        ReadingRow(mode, checkNotNull(achievedWpm), comprehension, effectiveWpm, excluded, inColumns)
+    /** Una sesión de un texto es una lectura: la suya, con la fórmula de por defecto si se midió. */
+    private fun SessionRow.reading() = ReadingRow(
+        mode = mode,
+        achievedWpm = checkNotNull(achievedWpm),
+        comprehension = comprehension,
+        effectiveWpm = effectiveWpm,
+        excluded = excluded,
+        inColumns = inColumns,
+        scoreFormulaId = if (comprehension == null) ScoreFormula.NONE else ScoreFormula.CHANCE_CORRECTED,
+    )
 
     private fun capture(
         name: String,
@@ -173,6 +192,75 @@ class StatsScreenshotTest {
                 tab = StatsTab.SESSIONS,
             ),
         )
+    }
+
+    /**
+     * Las filas que no son ni una lectura de un texto ni una completa o una corta: un **experimento** medido,
+     * con los números de su única lectura (docs/08 §3) y sin la nota del texto del nivel, que no tiene; una
+     * **ronda de transferencia**, sin números y con su propia frase, que no dice qué prueba es cada una
+     * (docs/10 §134c); y una lectura de un texto que **no presentó ninguna palabra**, sin un «WPM real 0» que
+     * parezca una medida (docs/00 P1). Antes las dos primeras decían «se cerró antes del texto del nivel».
+     */
+    @Test
+    @Config(qualifiers = "es-rES-w411dp-h1300dp-normal-long-notround-any-420dpi-keyshidden-nonav")
+    fun elExperimentoLaTransferenciaYUnaLecturaVaciaDicenCadaUnaLoSuyo() {
+        val experiment = StatsFixtures.session("e", kind = SessionPlanKind.EXPERIMENT, wpm = 0.0, comprehension = null)
+        val transfer = StatsFixtures.session("t", kind = SessionPlanKind.TRANSFER, wpm = 0.0, comprehension = null)
+        val empty = StatsFixtures.session("z", wpm = 0.0, comprehension = null, words = 0)
+        val steps = mapOf("e" to StatsFixtures.experimentSteps("e"), "t" to StatsFixtures.transferSteps("t"))
+        val titles = mapOf("exp-1" to "El suelo que baja", "t-z" to "Cartas desde el faro")
+        val sessions = listOf(experiment, transfer, empty)
+        capture(
+            "stats_plan_rows",
+            StatsUiState(
+                loading = false,
+                sessions = sessions.map { sessionRowOf(it, steps[it.id].orEmpty(), titles) },
+                summary = summaryOf(
+                    readings = sessions.flatMap { readingsOf(it, steps[it.id].orEmpty()) },
+                    sessions = sessions.size,
+                    hasPlans = true,
+                ),
+                tab = StatsTab.SESSIONS,
+            ),
+        )
+
+        // La captura enseña cómo queda; esto prueba lo que dice cada fila. La lectura vacía es la última: si su
+        // frase está, las tres filas están compuestas y las ausencias de abajo significan algo.
+        withClue("la transferencia dice su propia frase, y la lectura vacía la suya") {
+            compose.onNodeWithText(context.getString(R.string.stats_transfer_row)).assertExists()
+            compose.onNodeWithText(context.getString(R.string.stats_row_not_read)).assertExists()
+        }
+        withClue("ninguna habla de un texto del nivel, que ninguna de las tres tiene") {
+            nodes(context.getString(R.string.stats_plan_row_note)) shouldBe 0
+            nodes(context.getString(R.string.stats_plan_row_not_read)) shouldBe 0
+        }
+        compose.onNodeWithText("3 lecturas en 3 sesiones; 3 con la comprensión medida").assertExists()
+    }
+
+    /**
+     * Los dos recuentos de la cabecera con su plural (B4): con una lectura en una sesión, «1 lectura en 1
+     * sesión», y no «1 lecturas en 1 sesiones».
+     */
+    @Test
+    fun unaLecturaEnUnaSesionVaEnSingular() {
+        val rows = listOf(row("a", 420.0, 0.83))
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                StatsScreen(
+                    state = StatsUiState(
+                        loading = false,
+                        sessions = rows,
+                        summary = summaryOf(rows.map { it.reading() }, rows.size),
+                        tab = StatsTab.SESSIONS,
+                    ),
+                    onIntent = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("1 lectura en 1 sesión; 1 con la comprensión medida").assertExists()
     }
 
     /**

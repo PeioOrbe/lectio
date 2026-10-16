@@ -11,6 +11,7 @@ import app.lectio.data.export.ExistingKeys
 import app.lectio.data.export.ExportData
 import app.lectio.data.export.FullJsonReader
 import app.lectio.data.export.RestorePlan
+import app.lectio.data.export.textSegmentKey
 import app.lectio.data.library.toEntity
 import app.lectio.domain.DataImporter
 import app.lectio.domain.RestoreNotice
@@ -34,9 +35,15 @@ import java.time.Instant
  *
  * **El orden importa** y no es el de las tablas: lo fijan las claves ajenas. Primero los textos y sus
  * trozos, porque de ellos cuelgan las sesiones; luego los conjuntos de preguntas antes que sus ítems
- * y que las respuestas; **los experimentos antes que sus plazas**, porque `experiment_slot.runId` es
- * clave ajena con CASCADE; y al final el estado del adaptativo, los niveles y el perfil, que no cuelgan
- * de nada.
+ * y que las respuestas; detrás de ellos la cola del modelo del PC y **los cuestionarios del libro antes
+ * que sus preguntas**, porque `book_quiz_item.quizId` es clave ajena con CASCADE; **los experimentos
+ * antes que sus plazas**, por lo mismo con `experiment_slot.runId`; y al final el estado del
+ * adaptativo, los niveles y el perfil, que no cuelgan de nada.
+ *
+ * **Un volcado de la v10 también entra** (fase 9): `FullJsonReader` lo sube a la v11 con los mismos
+ * valores que la migración de la base —`pageMap` a `"UNKNOWN"` en los PDF, ninguna continuación
+ * terminada, ninguna tanda y las tablas nuevas vacías— y aquí llega como uno de la v11. Cualquier otra
+ * versión se sigue rechazando.
  *
  * **Y escribe una fila que no viene del volcado**: la marca de discontinuidad por cambio de
  * dispositivo (docs/10 §25d), cuando el volcado trae sesiones de otro móvil. Ver [markDiscontinuity].
@@ -85,7 +92,14 @@ class RoomDataImporter(
         val texts = lectio.textDao().allForExport()
         return ExistingKeys(
             textIds = texts.map { it.id }.toSet(),
-            textContentHashes = texts.map { it.contentHash }.toSet(),
+            // De cada contenido, el texto de aquí que lo tiene, y de cada trozo, su identificador por la
+            // misma clave que arma el plan: con las dos, un texto de la copia con el mismo contenido y otro
+            // identificador —los curados, siempre— se enlaza con el de aquí en vez de caerse con todo lo
+            // que colgaba de él (`RestorePlan`). Las retiradas cuentan: su contenido sigue aquí.
+            textIdsByContentHash = texts.associate { it.contentHash to it.id },
+            segmentIdsByKey = lectio.textDao().allSegmentsForExport().associate {
+                textSegmentKey(it.textId, it.kind, it.orderIndex, it.contentHash) to it.id
+            },
             sessionIds = lectio.sessionDao().allForExport().map { it.id }.toSet(),
             blockIds = lectio.blockDao().allForExport().map { it.id }.toSet(),
             drillIds = lectio.drillDao().allForExport().map { it.id }.toSet(),
@@ -104,6 +118,9 @@ class RoomDataImporter(
             // esta línea**: sin ella una plaza cuyo experimento solo está en la base se descartaría como
             // huérfana (informe de la capa C).
             experimentRunIds = lectio.experimentDao().allRunsForExport().map { it.id }.toSet(),
+            // Lo mismo con el cuestionario del libro (v11): una pregunta entra si su cuestionario va a
+            // estar, y «ya estaba» cuenta. Tampoco hay guarda que obligue a pasar esta línea.
+            bookQuizIds = lectio.bookQuizDao().allQuizzesForExport().map { it.id }.toSet(),
         )
     }
 
@@ -131,6 +148,22 @@ class RoomDataImporter(
                     data.questions.map { it.second }.distinctBy { it.id }.map { it.toEntity() },
                 ).inserted(),
                 "questions" to questions.restoreQuestions(data.questions.map { it.first.toEntity() }).inserted(),
+                // Detrás de los textos y de los conjuntos: su `questionSetId` apunta a un conjunto ya
+                // escrito. `IGNORE`: una fila DONE que ya está no se pisa, y releer un trozo no lo reenvía
+                // al PC (docs/10 §145); la clave única (texto, nivel, orden) hace lo mismo con otro id.
+                "summaries" to lectio.summaryDao()
+                    .restoreSummaries(data.summaries.map { it.toEntity() })
+                    .inserted(),
+                // **El cuestionario antes que sus preguntas, y este orden es el contrato**: `quizId` es clave
+                // ajena con CASCADE, así que una pregunta escrita antes que su cuestionario haría fallar la
+                // transacción entera. Y `IGNORE` en los dos: un cuestionario ya entregado aquí no vuelve a
+                // estar sin entregar porque la copia sea de antes, y sus respuestas se quedan.
+                "bookQuizzes" to lectio.bookQuizDao()
+                    .restoreQuizzes(data.bookQuizzes.map { it.toEntity() })
+                    .inserted(),
+                "bookQuizItems" to lectio.bookQuizDao()
+                    .restoreItems(data.bookQuizItems.map { it.toEntity() })
+                    .inserted(),
                 "sessions" to sessions.restoreSessions(data.sessions.map { it.toEntity() }).inserted(),
                 "steps" to sessions.restoreSteps(data.steps.map { it.toEntity() }).inserted(),
                 "blocks" to blocks.restoreBlocks(data.blocks.map { it.toEntity() }).inserted(),
@@ -199,23 +232,40 @@ class RoomDataImporter(
      * o null si no ha habido ninguna que marcar. Va **dentro** de la transacción de la restauración: si
      * algo falla y el historial del otro móvil no entra, la marca tampoco se queda.
      *
-     * **Dos condiciones, y la segunda es la que evita afirmar de más** (docs/00 P1):
-     * 1. el volcado trae sesiones de otro móvil, que es lo que detecta `RestorePlan`;
-     * 2. **entró al menos una sesión**. Restaurar dos veces el mismo fichero cumple la primera y no la
-     *    segunda: las series no han cambiado, no hay corte, y una segunda línea vertical en el gráfico
+     * **La regla** (docs/03 §5.1: «al restaurar en un dispositivo distinto se marca una discontinuidad»):
+     * 1. si el volcado no trae sesiones de otro móvil —lo que detecta `RestorePlan`—, nada;
+     * 2. si **no entró ninguna sesión y la última marca ya apunta a este móvil**, nada: es restaurar dos
+     *    veces el mismo fichero, las series no han cambiado y una segunda línea vertical en el gráfico
      *    diría que el hardware cambió dos veces. No basta con que la clave primaria sea el instante,
-     *    porque el segundo intento ocurre en otro instante.
+     *    porque el segundo intento ocurre en otro instante;
+     * 3. en cualquier otro caso, se marca con la hora de ahora.
+     *
+     * **Que no entre ninguna sesión no basta para no marcar**, y antes bastaba: tras un cambio de móvil
+     * con Auto Backup, `lectio.db` llega entera, las sesiones del móvil viejo ya están y no entra ninguna;
+     * restaurar después el volcado del móvil viejo es entonces el único camino que hoy escribe la marca, y
+     * aquella condición la callaba justo ahí. Lo que distingue «restaurar dos veces» es que **ya hay una
+     * marca hacia este dispositivo** (`DiscontinuityDao.latest`), que puede ser la de la restauración
+     * anterior o una que traía el propio fichero, escrita un poco antes en esta misma transacción. La
+     * comparación es de cadenas con el formato único del modelo (fabricante, espacio y modelo), así que
+     * solo tiene sentido si las dos salen de él.
+     *
+     * **Un caso que la marca deja mal colocada**: si este móvil ya tiene sesiones propias y ninguna marca
+     * —un cambio por Auto Backup, leer unos días y restaurar después el volcado—, la marca de ahora queda
+     * **detrás** de esas sesiones y no en el cambio de verdad. Lo resolvería marcar el cambio al arrancar,
+     * que hoy no hace nadie (abajo).
      *
      * Lo que **no** hace: no toca ninguna sesión ni excluye nada del análisis. §25d dice que el
      * histórico no se descarta; la marca solo dice dónde está el corte, y quien pinte las series por
-     * tiempo dibuja ahí su línea (docs/07 §8.2).
+     * tiempo tendría que dibujar ahí su línea (docs/07 §8.2), que hoy no dibuja nadie: está pendiente.
      *
      * **Y lo que no cubre, que es el camino más frecuente**: un cambio de móvil resuelto con el
      * respaldo del sistema —Auto Backup o la transferencia entre dispositivos (docs/03 §5.1, punto 1)—
-     * no pasa por aquí, porque `lectio.db` llega entera y nadie importa ningún volcado. Ese caso
-     * necesita mirar al arrancar si `Build.MODEL` es el de la última sesión, que no es una deducción del
-     * histórico sino un hecho observado en vivo, y hoy **nadie lo hace**. La tabla vacía no dice «no hubo
-     * cambio de móvil», dice «no se registró ninguno» (KDoc de `DeviceDiscontinuityEntity`).
+     * no pasa por aquí, porque `lectio.db` llega entera y nadie importa ningún volcado. Marcarlo haría
+     * falta al arrancar, comparando el modelo de este móvil con el que se vio por última vez, y **está
+     * pendiente**: ni lo hace nadie ni está decidido con qué criterio, porque el KDoc de
+     * `DeviceDiscontinuityEntity` explica por qué el modelo de las sesiones no basta para deducir un
+     * cambio de móvil (no distingue «cambié de móvil» de «leí una sesión en la tablet»). La tabla vacía
+     * no dice «no hubo cambio de móvil», dice «no se registró ninguno».
      *
      * La segunda mitad de §25d —**proponer volver a medir la línea base**— no está aquí y **no está en
      * ninguna parte todavía**: hace falta comparar esta fecha con `user_profile.baselineMeasuredAt` y
@@ -226,7 +276,11 @@ class RoomDataImporter(
         deviceChange: RestoreNotice.DifferentDevice?,
         sessionsWritten: Int,
     ): Instant? {
-        if (deviceChange == null || sessionsWritten == 0) return null
+        // Restaurar dos veces el mismo fichero: no entra ninguna sesión y la última marca ya es hacia aquí.
+        val alreadyMarked = deviceChange != null &&
+            sessionsWritten == 0 &&
+            lectio.discontinuityDao().latest()?.toDeviceModel == deviceChange.current
+        if (deviceChange == null || alreadyMarked) return null
         val at = clock.instant()
         lectio.discontinuityDao().insert(
             DeviceDiscontinuityEntity(
@@ -315,6 +369,10 @@ class RoomDataImporter(
         "experiments" to data.experiments.size,
         "experimentSlots" to data.experimentSlots.size,
         "transfers" to data.transfers.size,
+        // Las tres de la v11, con las mismas claves que `write` y que `Orphans.byTable`.
+        "summaries" to data.summaries.size,
+        "bookQuizzes" to data.bookQuizzes.size,
+        "bookQuizItems" to data.bookQuizItems.size,
         "adaptiveStates" to data.adaptiveStates.size,
         "adaptiveUpdates" to data.adaptiveUpdates.size,
         "levels" to data.levels.size,

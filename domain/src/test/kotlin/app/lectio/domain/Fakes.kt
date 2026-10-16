@@ -18,6 +18,7 @@ import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.model.finishedChunk
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -281,8 +282,9 @@ class FakeSessionRepository(
         all.values.filter { it.textId == textId }.sortedByDescending { it.startedAt }
     }.distinctUntilChanged()
 
+    /** Como `FINISHED_CHUNK` en Room (v11): completados o continuaciones terminadas. */
     override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> = steps.map { all ->
-        all.values.filter { it.textId == textId && it.completed }.mapNotNull { it.segmentId }.toSet()
+        all.values.filter { it.textId == textId && it.finishedChunk }.mapNotNull { it.segmentId }.toSet()
     }.distinctUntilChanged()
 
     /** Como `SessionDao.observeStartedStepsOfText`: los pasos empezados del texto, el más reciente primero. */
@@ -290,6 +292,16 @@ class FakeSessionRepository(
         all.values.filter { it.textId == textId && it.startedAt != null }
             .sortedWith(compareByDescending<SessionStepRecord> { it.startedAt }.thenByDescending { it.stepIndex })
     }.distinctUntilChanged()
+
+    /**
+     * Como `BlockDao.lastEndWordOfSegment`: los fragmentos cuyo **paso** leyó [segmentId] —de cualquier
+     * sesión, con plan o sin él—, sin los que no llegaron a ninguna palabra; el `endWordIndex` del más
+     * reciente por su cierre y, con el mismo instante, por su orden.
+     */
+    override suspend fun lastWordReadIn(segmentId: String): Int? = blocks
+        .filter { b -> b.endWordIndex >= 0 && steps.value[b.sessionId to b.stepIndex]?.segmentId == segmentId }
+        .maxWithOrNull(compareBy<BlockRecord> { it.endedAt }.thenBy { it.orderIndex })
+        ?.endWordIndex
 
     override suspend fun hasSessions(textId: String): Boolean =
         steps.value.values.any { it.textId == textId && protectsItsText(it) } ||
@@ -300,7 +312,8 @@ class FakeSessionRepository(
             .mapValues { (_, ofText) ->
                 TextReadingSummary(
                     lastReadAt = ofText.maxOf { it.startedAt!! },
-                    completedChunks = ofText.filter { it.completed }.mapNotNull { it.segmentId }.distinct().size,
+                    completedChunks = ofText.filter { it.finishedChunk }.mapNotNull { it.segmentId }.distinct().size,
+                    // solo `completed`, como Room: describe las lecturas de la fase 1, sin continuaciones
                     readWholeBeforeChunks = ofText.any { it.completed && it.segmentId == null },
                 )
             }

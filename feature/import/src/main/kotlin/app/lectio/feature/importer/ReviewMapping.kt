@@ -71,8 +71,17 @@ internal object ReviewMapping {
             preview = preview(snapshot.composed),
             edited = snapshot.choices.editedText != null,
             showPages = showPages,
+            editableChars = snapshot.editable.length,
+            editorTooLong = editorTooLong(snapshot),
         )
     }
+
+    /**
+     * Si el texto pasa del tope del editor (`ImportFileViewModel.EDITOR_MAX_CHARS`, docs/05 §4): por
+     * encima no se abre. Es la misma cuenta que mira el ViewModel al pedir el editor.
+     */
+    fun editorTooLong(snapshot: ReviewSnapshot): Boolean =
+        snapshot.editable.length > ImportFileViewModel.EDITOR_MAX_CHARS
 
     /**
      * Lo que quitó o apartó un limpiador, y los cambios que aplicó (las uniones), en el orden en que

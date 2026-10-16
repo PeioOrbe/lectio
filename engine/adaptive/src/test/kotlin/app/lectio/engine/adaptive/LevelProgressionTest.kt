@@ -113,6 +113,33 @@ class LevelProgressionTest : StringSpec({
         }
     }
 
+    "la racha para bajar es la que pasa quien llama: una sesión del programa en otro nivel la corta" {
+        // docs/10 §91 ✅ y docs/07 §6 «Bajar»: «tres sesiones del programa seguidas». Las tres malas
+        // siguen en el acumulado del nivel, pero si después se leyó en otro nivel la cola seguida está
+        // vacía y no se propone bajar.
+        val tresMalas = listOf(s(0.6), s(0.6), s(0.6))
+
+        withClue("racha cortada por una sesión de otro nivel: no se propone bajar") {
+            progression.evaluate(3, tresMalas, false, streak = emptyList()).proposeDemotion shouldBe false
+        }
+        withClue("con dos seguidas tras la vuelta, tampoco: hacen falta tres") {
+            progression.evaluate(3, tresMalas, false, streak = tresMalas.takeLast(2)).proposeDemotion shouldBe false
+        }
+        withClue("con la racha entera, sí") {
+            progression.evaluate(3, tresMalas, false, streak = tresMalas).proposeDemotion shouldBe true
+        }
+        withClue("por defecto la racha son las propias sesiones, como antes (docs/10 §91b)") {
+            progression.evaluate(3, tresMalas, false).proposeDemotion shouldBe true
+        }
+        withClue("la racha no toca el acumulado para subir: sigue sobre las sesiones del nivel") {
+            progression.evaluate(3, List(3) { s(0.9) }, false, streak = emptyList()).let {
+                it.qualifying shouldBe 3
+                it.unlockNext shouldBe true
+                it.proposeDemotion shouldBe false
+            }
+        }
+    }
+
     "un nivel que no existe se rechaza" {
         shouldThrow<IllegalArgumentException> { progression.evaluate(0, emptyList(), false) }
         shouldThrow<IllegalArgumentException> { progression.evaluate(10, emptyList(), false) }

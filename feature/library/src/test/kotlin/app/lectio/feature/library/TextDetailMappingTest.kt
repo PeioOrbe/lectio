@@ -2,13 +2,20 @@ package app.lectio.feature.library
 
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.ui.text.BookPlaceLabel
+import app.lectio.domain.BookProgresses
+import app.lectio.domain.ChapterEntry
+import app.lectio.domain.ReadingSuggestion
 import app.lectio.domain.Removal
 import app.lectio.domain.SessionLifecycle
+import app.lectio.domain.TextOverview
 import app.lectio.domain.TextReading
 import app.lectio.engine.ingest.QualityConfig
 import io.kotest.assertions.withClue
@@ -23,7 +30,8 @@ import java.time.ZoneId
 /**
  * El mapeo de la ficha (docs/05 §6): seguir o repetir (docs/10 §70d), los capítulos con sus trozos
  * (§65b), el aviso de calidad de la extracción (docs/05 §7), qué se dice al quitar un texto
- * (docs/03 §2.1) y sus lecturas con su comprensión (fase 6).
+ * (docs/03 §2.1), sus lecturas con su comprensión (fase 6) y, en un texto propio, seguir de corrido con
+ * el lugar en el libro (fase 9).
  */
 class TextDetailMappingTest : StringSpec({
 
@@ -329,6 +337,111 @@ class TextDetailMappingTest : StringSpec({
         withClue("sin respuestas que contar, lo que se guardó: «0 de 0» no diría nada") {
             scoreOf(base.copy(step = base.step.copy(comprehension = 0.5), scoredItems = 0, correctItems = 0)) shouldBe
                 ReadingScore.Percent(50)
+        }
+    }
+
+    "una continuación que llegó al final dejó el trozo leído: no sale «sin terminar» aunque no sea completa" {
+        val overview = Fixtures.overview(chapters = listOf(Fixtures.chapter(null, "", listOf(Fixtures.chunk("s1", 0)))))
+        val continued = reading("c", 0, "s1", SessionPlanKind.READING, 1, ReadingMode.RSVP, completed = false)
+            .let { it.copy(step = it.step.copy(continuedToEnd = true)) }
+
+        overview.toContent(expanded = null, readings = listOf(continued)).readings.single().finished shouldBe true
+    }
+
+    "un texto propio va de corrido y lleva su lugar en el libro; uno curado sigue trozo a trozo, sin lugar" {
+        val chunks = listOf(Fixtures.chunk("s1", 0, read = true), Fixtures.chunk("s2", 1))
+        val place = BookPlaceLabel("2. Lo que se sabe", page = 132, pageCount = 300, percent = 44, finished = false)
+        fun contentOf(curated: Boolean) = Fixtures.overview(
+            text = Fixtures.text(isCurated = curated),
+            chapters = listOf(Fixtures.chapter("c1", "2. Lo que se sabe", chunks)),
+            chunksRead = 1,
+            continueWith = chunks[1],
+        ).toContent(expanded = null, place = place)
+
+        val own = contentOf(curated = false)
+        own.continuous shouldBe true
+        own.place shouldBe place
+
+        val curated = contentOf(curated = true)
+        curated.continuous shouldBe false
+        curated.place.shouldBeNull()
+        withClue("el curado sigue abriendo el trozo, con su número") {
+            curated.continueWith shouldBe ChunkTarget("s2", number = 2, total = 2, chapterLabel = "")
+        }
+    }
+
+    "con trozos leídos detrás del de seguir no hay lugar: su porcentaje sería una posición y no lo leído" {
+        // se leyeron el 2 y el 3 desde la lista; seguir vuelve al 1, que está al 0 % del libro
+        val chunks = listOf(
+            Fixtures.chunk("s1", 0),
+            Fixtures.chunk("s2", 1, read = true),
+            Fixtures.chunk("s3", 2, read = true),
+        )
+        val content = Fixtures.overview(
+            chapters = listOf(Fixtures.chapter(null, "", chunks)),
+            chunksRead = 2,
+            continueWith = chunks[0],
+            repeat = chunks[2],
+        ).toContent(expanded = null, place = BookPlaceLabel("", null, null, percent = 0, finished = false))
+
+        content.continuous shouldBe true
+        content.continueWith?.segmentId shouldBe "s1"
+        withClue("«Vas por el 0 %» con dos de tres trozos leídos se leería como avance") {
+            content.place.shouldBeNull()
+        }
+    }
+
+    "terminado no hay lugar bajo «Seguir leyendo»: no hay por dónde seguir y lo dice «Terminado»" {
+        val done = listOf(Fixtures.chunk("s1", 0, read = true))
+        val content = Fixtures.overview(chapters = listOf(Fixtures.chapter(null, "", done)), chunksRead = 1)
+            .toContent(expanded = null, place = BookPlaceLabel("", null, null, percent = 100, finished = true))
+
+        content.continuous shouldBe true
+        content.finished shouldBe true
+        content.place.shouldBeNull()
+    }
+
+    "sin ninguna lectura se empieza a leer; con un trozo leído o una lectura empezada, se sigue" {
+        val chunks = listOf(Fixtures.chunk("s1", 0), Fixtures.chunk("s2", 1))
+        val fresh = Fixtures.overview(chapters = listOf(Fixtures.chapter(null, "", chunks)), continueWith = chunks[0])
+        val started = reading("a", 0, "s1", SessionPlanKind.READING, 1, ReadingMode.RSVP, completed = false)
+
+        fresh.toContent(expanded = null).anyReading shouldBe false
+        fresh.toContent(expanded = null, readings = listOf(started)).anyReading shouldBe true
+        withClue("con las lecturas sin poder leerse, el trozo leído basta") {
+            fresh.copy(chunksRead = 1).toContent(expanded = null).anyReading shouldBe true
+        }
+    }
+
+    "el lugar sale del marcador: capítulo, página del PDF y porcentaje por palabras en la palabra siguiente" {
+        // dos trozos de 500 palabras en un capítulo; se leyó el primero y 200 palabras del segundo
+        val chapter = Fixtures.segment("c1", SegmentKind.CHAPTER, label = "2. Lo que se sabe").copy(charEnd = 5_000)
+        val first = Fixtures.chunk("s1", 0, read = true)
+        val second = Fixtures.chunk("s2", 1)
+        fun progressOf(text: TextRecord) = BookProgresses.of(
+            TextOverview(
+                text = text,
+                chapters = listOf(ChapterEntry(chapter, listOf(first, second))),
+                chunkCount = 2,
+                chunksRead = 1,
+                suggestion = ReadingSuggestion(continueWith = second, repeat = first),
+                lastSession = null,
+                noteCount = 0,
+            ),
+            lastWord = 199,
+        )
+        // cuatro páginas del PDF, cada una 300 palabras después de la anterior
+        val pdf = Fixtures.text(source = TextSource.PDF)
+            .copy(pageMap = "pm1:0,0;1,300;2,600;3,900", sourcePageCount = 4)
+        val pasted = Fixtures.text(source = TextSource.PASTED)
+
+        withClue("la palabra 700 de 1.000 está en la tercera página, que empieza en la 600") {
+            progressOf(pdf).toContent(expanded = null).place shouldBe
+                BookPlaceLabel("2. Lo que se sabe", page = 3, pageCount = 4, percent = 70, finished = false)
+        }
+        withClue("sin mapa de páginas, el capítulo y el porcentaje") {
+            progressOf(pasted).toContent(expanded = null).place shouldBe
+                BookPlaceLabel("2. Lo que se sabe", page = null, pageCount = null, percent = 70, finished = false)
         }
     }
 })

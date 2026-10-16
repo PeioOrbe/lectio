@@ -15,6 +15,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -38,6 +39,10 @@ import org.junit.Test
  *
  * Y del defecto menor que iba con ellas: cambiar la hora del aviso no reprogramaba lo ya encolado, así que
  * el aviso seguía llegando a la hora vieja hasta que algo más lo moviera.
+ *
+ * Y de un tercero, que es el de la puerta de la cola de la fase 9 (R5, docs/09 §16 G471) en esta puerta:
+ * una excepción en una pasada terminaba `keepInSync` y dejaba la cola de sondas **sin vigilar** el resto
+ * del proceso, sin que nada lo dijera.
  *
  * **Sin Room y sin WorkManager**, al contrario que `WorkManagerRetentionSchedulerTest`: lo que se prueba
  * aquí son las decisiones del portero —a quién se le pide encolar y a quién cancelar—, y con las filas y la
@@ -177,6 +182,29 @@ class RetentionQueueGateTest {
     }
 
     @Test
+    fun unFalloEnUnaPasadaSeInformaConSuTipoYLaPuertaSigueMirando() = runTest {
+        // El mismo arreglo que R5 hizo en `SummaryQueueGate` y que dejó esta puerta sin tocar: sin él la
+        // excepción terminaba `keepInSync`, y entonces apagar las pruebas diferidas no cancelaba lo encolado
+        // y encenderlas o cambiar la hora no lo volvía a poner, hasta el siguiente arranque.
+        val preferencias = ajustes(hora = 9)
+        val cola = arranca(preferencias, cola = Cola(fallos = 1))
+
+        withClue("solo el tipo, nunca el mensaje; y lo que no terminó no se cuenta a medias") {
+            informes shouldContainExactly listOf(
+                RetentionQueueOutcome(RetentionAlertState.ALERTING, 0, failure = "java.io.IOException"),
+            )
+        }
+
+        preferencias.update { it.copy(deferredRetentionEnabled = false) }
+        dejaCorrerAlPortero()
+
+        withClue("la emisión siguiente sí se atiende: apagar el interruptor cancela las citas") {
+            cola.canceladas shouldContainExactly listOf("p1", "p2")
+            informes.last() shouldBe RetentionQueueOutcome(RetentionAlertState.OFF_BY_READER, 2)
+        }
+    }
+
+    @Test
     fun unaSondaYaRespondidaNoVuelveALaCola() = runTest {
         // Se mira lo que está sin responder y no la tabla entera: una sonda respondida no se reabre, y
         // avisar de ella preguntaría otra vez por lo que el lector ya contestó.
@@ -197,8 +225,8 @@ class RetentionQueueGateTest {
     private fun TestScope.arranca(
         preferencias: Ajustes,
         filas: RetentionRepository = sondas,
+        cola: Cola = Cola(),
     ): Cola {
-        val cola = Cola()
         val portero = RetentionQueueGate(preferencias, filas, cola, RescheduleRetention(filas, cola))
         backgroundScope.launch { portero.keepInSync { informes += it } }
         dejaCorrerAlPortero()
@@ -253,8 +281,14 @@ class RetentionQueueGateTest {
         notifiedAt = null,
     )
 
-    /** La cola del sistema, sustituida: apunta a quién se le puso cita y a quién se le quitó. */
-    private class Cola : RetentionScheduler {
+    /**
+     * La cola del sistema, sustituida: apunta a quién se le puso cita y a quién se le quitó.
+     *
+     * Las primeras [fallos] citas fallan **después** de apuntarse, como falla WorkManager con la base del
+     * sistema llena: la pasada se interrumpe a medias, que es el caso que la guarda de la puerta tiene que
+     * cubrir.
+     */
+    private class Cola(private var fallos: Int = 0) : RetentionScheduler {
         val puestas = mutableListOf<String>()
         val canceladas = mutableListOf<String>()
 
@@ -264,6 +298,10 @@ class RetentionQueueGateTest {
             at: Instant,
         ) {
             puestas += probeId
+            if (fallos > 0) {
+                fallos--
+                throw IOException("sin espacio")
+            }
         }
 
         override suspend fun cancel(probeId: String) {

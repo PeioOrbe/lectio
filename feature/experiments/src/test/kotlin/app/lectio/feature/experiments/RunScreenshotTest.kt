@@ -11,6 +11,7 @@ import app.lectio.domain.ConfigDivergence
 import app.lectio.domain.ExperimentReport
 import app.lectio.domain.FramePeriodNote
 import app.lectio.domain.LeftOutReadings
+import app.lectio.domain.OtherDeviceNote
 import app.lectio.engine.metrics.CannotSayReason
 import app.lectio.engine.metrics.PredictionVerdict
 import app.lectio.engine.metrics.ScoreFormula
@@ -25,6 +26,9 @@ import org.robolectric.annotation.GraphicsMode
  * El experimento con su informe (docs/10 §156b): recién preregistrado y sin nada medido, con las cinco
  * filas llenas, con una fila que no compara nada, con sesiones en una sola condición, con la plaza que
  * toca ya cumplida por otra lectura, cerrado con su conclusión, y con la letra al 200 % (docs/07 §10).
+ * Y dos de lo que el informe no puede prometer: lecturas hechas en otro móvil (docs/10 §14a), y la
+ * condición agrupada con un objetivo por encima del tope, lecturas con la temporización proporcional y la
+ * desviación del periodo de fotograma medido (docs/08 §3.1 y §3.2).
  *
  * **Lo que estas capturas vigilan** es justo lo que la pantalla no puede hacer mal sin faltar a la
  * verdad: que el WPM real no salga nunca sin la comprensión al lado (regla 2), que ninguna cadena diga
@@ -96,6 +100,42 @@ class RunScreenshotTest {
         capture("run_report_slot_taken", state(full(), slotTaken = true))
     }
 
+    /** Dos lecturas se hicieron en otro móvil: no entran en la comparación, y se dice en qué móviles. */
+    @Test
+    @Config(qualifiers = TALL)
+    fun conLecturasDeOtroMovil() {
+        capture(
+            "run_report_other_device",
+            state(full().copy(otherDevice = OtherDeviceNote(count = 2, models = listOf("Google Pixel 6")))),
+        )
+    }
+
+    /**
+     * La condición agrupada con el objetivo por encima del tope del coste fijo, una lectura con la
+     * temporización proporcional y la mayor desviación del periodo medido, que va con un decimal.
+     */
+    @Test
+    @Config(qualifiers = TALL)
+    fun laCondicionAgrupadaPorEncimaDelTope() {
+        capture(
+            "run_report_chunk_over",
+            state(
+                full().copy(
+                    run = full().run.copy(targetWpm = 800),
+                    framePeriod = FramePeriodNote(measured = 5, readings = 6, worstRelativeDeviation = 0.003),
+                    chunkFit = ChunkFitNote(
+                        targetWpm = 800,
+                        maxWpm = 750,
+                        wordsPerFixation = 2,
+                        fixedCostMillis = 80,
+                        proportionalReadings = 1,
+                        fixedCostReadings = 2,
+                    ),
+                ),
+            ),
+        )
+    }
+
     @Test
     fun noEstaGuardado() {
         capture("run_report_not_found", RunUiState(RunContent.NotFound))
@@ -122,7 +162,7 @@ class RunScreenshotTest {
         otherScoreFormula = 1,
         divergence = ConfigDivergence(divergentFirst = 1),
         framePeriod = FramePeriodNote(measured = 5, readings = 6),
-        chunkFit = ChunkFitNote(targetWpm = 350, maxWpm = 750, wordsPerFixation = 2),
+        chunkFit = ChunkFitNote(targetWpm = 350, maxWpm = 750, wordsPerFixation = 2, fixedCostReadings = 3),
     )
 
     /** Con una fila que no compara nada entre estas dos condiciones, y su predicción sobre ella. */

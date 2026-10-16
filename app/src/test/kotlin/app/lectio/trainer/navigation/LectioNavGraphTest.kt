@@ -6,10 +6,13 @@ import androidx.navigation.NavGraph
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.createGraph
+import androidx.navigation.toRoute
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.kotest.assertions.withClue
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import java.io.File
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,7 +21,9 @@ import org.robolectric.annotation.Config
 /**
  * El grafo de la navegación tal como lo arma [lectioGraph], sin pintar ninguna pantalla: **están todos los
  * destinos de Destinations.kt**, el de arranque es el inicio y la calibración sigue abriéndose por su deep
- * link. Qué pantalla pinta cada uno lo comprueba `NavHostWiringTest`; cómo se mueve la pila, `SessionNavigationTest`.
+ * link. Qué pantalla pinta cada uno lo comprueba `NavHostWiringTest`; cómo se mueve la pila en una sesión con
+ * plan, `SessionNavigationTest`, y aquí, cómo se llega a leer de corrido (fase 9), que un doble toque en una
+ * entrada al lector o al modo 1 no deja dos y que las pantallas entran por esas funciones, leído en el fuente.
  *
  * Un destino declarado y sin registrar no se nota hasta que alguien navega a él, y entonces la app se cae:
  * la lista de destinos y la de registros se comparan aquí, las dos sacadas de lo que hay y no de una copia.
@@ -103,6 +108,261 @@ class LectioNavGraphTest {
         }
     }
 
+    /**
+     * **Leer de corrido viaja en la ruta del lector** (fase 9), y sin pedirlo no se lee así.
+     *
+     * `continuous` es una petición que el lector decide si vale, pero tiene que llegarle: un parámetro de la
+     * ruta que se cae por el camino no rompe nada visible —el lector abre el primer trozo suelto y se comporta
+     * como antes— y deja el «Seguir leyendo» de un texto propio leyendo trozo a trozo.
+     */
+    @Test
+    fun leerDeCorridoViajaEnLaRutaDelLectorYSinPedirloVaTrozoATrozo() {
+        nav.navigate(Reader(TEXT, continuous = true))
+        val continuous = checkNotNull(nav.currentBackStackEntry)
+        routeName(continuous.destination.route) shouldBe NavigationClasspath.serialName(Reader::class.java)
+        withClue("de corrido no se pide trozo: lo elige el lector por el marcador del libro") {
+            continuous.toRoute<Reader>() shouldBe Reader(TEXT, segmentId = null, continuous = true)
+        }
+
+        nav.navigate(Reader(TEXT, CHUNK))
+        withClue("un trozo abierto de la lista va trozo a trozo, con su resumen y sus preguntas") {
+            checkNotNull(nav.currentBackStackEntry).toRoute<Reader>().continuous shouldBe false
+        }
+
+        // «Retomar» una lectura libre de un texto propio: la sesión y la petición viajan juntas
+        nav.navigate(Reader(TEXT, sessionId = SESSION, continuous = true))
+        checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe
+            Reader(TEXT, sessionId = SESSION, continuous = true)
+    }
+
+    /**
+     * El cuestionario del libro lleva su texto **con la clave que lee su modelo**: `BookQuizViewModel` pide
+     * `savedState["textId"]`, y el `SavedStateHandle` se indexa por texto, así que renombrar la propiedad de la
+     * ruta compila y deja la pantalla sin saber de qué libro preguntar. Mismo motivo que el del preregistro.
+     */
+    @Test
+    fun elCuestionarioDelLibroLlevaSuTextoConLaClaveQueLeeSuModelo() {
+        nav.navigate(BookQuiz(textId = "text-9"))
+        val entry = checkNotNull(nav.currentBackStackEntry)
+        routeName(entry.destination.route) shouldBe NavigationClasspath.serialName(BookQuiz::class.java)
+        withClue("BookQuizViewModel lee savedState[\"textId\"]") {
+            entry.arguments?.getString("textId") shouldBe "text-9"
+        }
+    }
+
+    /**
+     * **Un fichero importado se lee de corrido** (fase 9): es el recorrido del criterio 6 de docs/08 §8,
+     * importar un PDF y leerlo sin decidir a mano cuánto. Antes el lector abría el primer trozo suelto, con su
+     * resumen y sus preguntas, y nada fallaba: el lector de corrido existía y la llamada de importar no lo pedía.
+     *
+     * La ficha queda debajo y las pantallas de importar salen de la pila: atrás desde el lector vuelve a ella.
+     */
+    @Test
+    fun unFicheroImportadoSeLeeDeCorridoConSuFichaDebajo() {
+        nav.navigate(ImportFile())
+        nav.readImportedText(TEXT)
+
+        stack() shouldBe listOf("Home", "TextDetail", "Reader")
+        withClue("tras importar se lee de corrido, y el trozo lo elige el lector") {
+            checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe Reader(TEXT, continuous = true)
+        }
+    }
+
+    /** **Un texto pegado, también de corrido**: el lector sustituye a la pantalla de pegar, y atrás va al inicio. */
+    @Test
+    fun unTextoPegadoSeLeeDeCorridoYAtrásVuelveAlInicio() {
+        nav.navigate(Import())
+        nav.readPastedText(TEXT)
+
+        stack() shouldBe listOf("Home", "Reader")
+        checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe Reader(TEXT, continuous = true)
+    }
+
+    /** «Seguir leyendo» de corrido desde la ficha: el lector encima, y atrás vuelve a ella. */
+    @Test
+    fun seguirLeyendoDeCorridoDejaDebajoLaPantallaDesdeLaQueSeTocó() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readContinuously(TEXT)
+
+        stack() shouldBe listOf("Home", "TextDetail", "Reader")
+        checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe Reader(TEXT, continuous = true)
+    }
+
+    /*
+     * **Nunca hay dos lectores, ni con un doble toque** (docs/02 §4). Un doble toque en una entrada al lector o
+     * al modo 1 son dos llamadas seguidas: la segunda llega con la pantalla de debajo todavía compuesta y el
+     * lector ya arriba. Sin `launchSingleTop` apilaba un segundo lector, con su ViewModel y su sesión abierta, y
+     * la pila quedaba `[Home, Reader, Reader]`. Con él, la segunda reutiliza la entrada de arriba: el mismo
+     * identificador, y por tanto el mismo ViewModel, que no arranca otra vez.
+     */
+
+    @Test
+    fun unTrozoTocadoDosVecesDesdeElInicioDejaUnSoloLector() {
+        nav.readChunk(TEXT, CHUNK)
+        val first = topId()
+        nav.readChunk(TEXT, CHUNK)
+
+        withClue("un doble toque en un trozo no deja dos lectores con dos sesiones (docs/02 §4)") {
+            stack() shouldBe listOf("Home", "Reader")
+        }
+        withClue("es la misma entrada, así que el mismo ViewModel: no se abre otra sesión") {
+            topId() shouldBe first
+        }
+        checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe Reader(TEXT, CHUNK)
+    }
+
+    @Test
+    fun unTrozoTocadoDosVecesDesdeLaFichaDejaUnSoloLectorConLaFichaDebajo() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readChunk(TEXT, CHUNK)
+        nav.readChunk(TEXT, CHUNK)
+
+        stack() shouldBe listOf("Home", "TextDetail", "Reader")
+    }
+
+    @Test
+    fun retomarDosVecesDejaUnSoloLector() {
+        nav.resumeReading(SESSION, TEXT, continuous = true)
+        val first = topId()
+        nav.resumeReading(SESSION, TEXT, continuous = true)
+
+        withClue("un doble toque en «Retomar» no deja dos lectores sobre la misma sesión") {
+            stack() shouldBe listOf("Home", "Reader")
+        }
+        topId() shouldBe first
+        checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe
+            Reader(TEXT, sessionId = SESSION, continuous = true)
+    }
+
+    @Test
+    fun seguirLeyendoDeCorridoDosVecesDesdeElInicioDejaUnSoloLector() {
+        nav.readContinuously(TEXT)
+        val first = topId()
+        nav.readContinuously(TEXT)
+
+        stack() shouldBe listOf("Home", "Reader")
+        topId() shouldBe first
+    }
+
+    @Test
+    fun seguirLeyendoDeCorridoDosVecesDesdeLaFichaDejaUnSoloLector() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readContinuously(TEXT)
+        nav.readContinuously(TEXT)
+
+        stack() shouldBe listOf("Home", "TextDetail", "Reader")
+    }
+
+    @Test
+    fun laLecturaGuiadaTocadaDosVecesDejaUnSoloLector() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readGuided(TEXT, CHUNK)
+        val first = topId()
+        nav.readGuided(TEXT, CHUNK)
+
+        stack() shouldBe listOf("Home", "TextDetail", "Reader")
+        topId() shouldBe first
+        checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe Reader(TEXT, CHUNK, guided = true)
+    }
+
+    @Test
+    fun elModo1TocadoDosVecesDejaUnaSolaLectura() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readConventional(TEXT, CHUNK, paced = false)
+        val first = topId()
+        nav.readConventional(TEXT, CHUNK, paced = false)
+
+        withClue("un doble toque en el modo 1 no deja dos lecturas cronometradas, cada una con su sesión") {
+            stack() shouldBe listOf("Home", "TextDetail", "Conventional")
+        }
+        topId() shouldBe first
+        checkNotNull(nav.currentBackStackEntry).toRoute<Conventional>() shouldBe Conventional(TEXT, CHUNK)
+    }
+
+    @Test
+    fun elModo1ConMarcapasosTocadoDosVecesDejaUnaSolaLectura() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readConventional(TEXT, CHUNK, paced = true)
+        nav.readConventional(TEXT, CHUNK, paced = true)
+
+        stack() shouldBe listOf("Home", "TextDetail", "Conventional")
+        checkNotNull(nav.currentBackStackEntry).toRoute<Conventional>() shouldBe
+            Conventional(TEXT, CHUNK, paced = true)
+    }
+
+    /**
+     * **Dos toques distintos casi a la vez** caen en el mismo caso, y es lo que dice el KDoc de las entradas
+     * en LectioNavHost.kt: un solo lector, la entrada reutilizada con los argumentos del **segundo**. Su
+     * ViewModel ya arrancó con los del primero y es eso lo que se lee; la ruta solo manda si el sistema mata
+     * el proceso y lo restaura. Se prefiere a dos lectores con dos sesiones abiertas.
+     */
+    @Test
+    fun dosEntradasDistintasCasiALaVezDejanUnSoloLectorConLaRutaDeLaSegunda() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readChunk(TEXT, CHUNK)
+        val first = topId()
+        nav.readGuided(TEXT, CHUNK)
+
+        stack() shouldBe listOf("Home", "TextDetail", "Reader")
+        topId() shouldBe first
+        checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe Reader(TEXT, CHUNK, guided = true)
+    }
+
+    /*
+     * **Y las pantallas entran por esas funciones.** Los tests de arriba las llaman directamente, así que no
+     * ven si una lambda del grafo vuelve a escribir su propio `navigate(Reader(…))` sin `launchSingleTop`: el
+     * doble toque volvería a dejar dos lectores con todo en verde. Lo compilado no lo distingue
+     * (`NavHostWiringTest` mira qué pantalla pinta cada destino, no qué llaman sus lambdas), así que se lee el
+     * fuente de `:app`, como `ReachableDestinationsTest` con las entradas al cuestionario del libro.
+     */
+
+    @Test
+    fun lasPantallasEntranAlLectorYAlCuestionarioPorLasFuncionesQueNoApilanDos() {
+        withClue("cada entrada de la tabla WIRING tiene que llamar a su función, sin un navigate propio") {
+            miswired(navigationSource()).shouldBeEmpty()
+        }
+    }
+
+    @Test
+    fun ningunaEntradaAlLectorAlModo1NiAlCuestionarioSeEscribeFueraDeEsasFunciones() {
+        withClue("una entrada nueva escrita a mano no lleva launchSingleTop: que pase por ENTRY_FUNCTIONS") {
+            unguardedEntries(navigationSource()).shouldBeEmpty()
+        }
+    }
+
+    /**
+     * La única excepción, y a propósito: el trozo siguiente desde el propio lector **sustituye** al leído con
+     * una entrada nueva, sin `launchSingleTop` (el KDoc de `ReaderRoute`). Reutilizar la entrada conservaría el
+     * ViewModel ya arrancado, y el trozo nuevo no llegaría a leerse.
+     */
+    @Test
+    fun elTrozoSiguienteDesdeElLectorSigueSiendoUnaEntradaNuevaQueSustituyeALaLeída() {
+        val next = navigationSource().destinationBlock("Reader").argument("onReadChunk")
+        next.contains("popUpTo<Reader>") shouldBe true
+        withClue("con launchSingleTop el lector de arriba se reutilizaría y el trozo siguiente no se leería") {
+            SINGLE_TOP.containsMatchIn(next) shouldBe false
+        }
+    }
+
+    /** Las dos guardas de arriba cazan las lambdas de antes del arreglo, en el inicio y en el «Medir» del lector. */
+    @Test
+    fun lasGuardasCazanUnaEntradaQueVuelveASuLambdaDeAntes() {
+        val source = navigationSource()
+        val chunk = source.mutated(
+            "onReadChunk = navController::readChunk",
+            "onReadChunk = { t, s -> navController.navigate(Reader(t, s)) }",
+        )
+        miswired(chunk) shouldBe listOf("Home.onReadChunk")
+        unguardedEntries(chunk).size shouldBe 1
+
+        val measure = source.mutated(
+            "onMeasure = navController::readerToQuestions",
+            "onMeasure = { navController.navigate(Comprehension(it)) { popUpTo<Reader> { inclusive = true } } }",
+        )
+        miswired(measure) shouldBe listOf("Reader.onMeasure")
+        unguardedEntries(measure).size shouldBe 1
+    }
+
     @Test
     fun laCalibraciónSigueAbriéndosePorSuDeepLink() {
         // `adb shell am start -a android.intent.action.VIEW -d lectio://calibration` (docs/08 §7)
@@ -113,4 +373,143 @@ class LectioNavGraphTest {
 
     /** El nombre del destino sin sus argumentos: `…navigation.Reader`, no su patrón con `{textId}`. */
     private fun routeName(route: String?): String = checkNotNull(route).substringBefore('/').substringBefore('?')
+
+    /** La pila de destinos por su nombre corto, sin el grafo: `Reader`, no su patrón con argumentos. */
+    private fun stack(): List<String> = nav.currentBackStack.value
+        .filter { it.destination !is NavGraph }
+        .map { routeName(it.destination.route).substringAfterLast('.') }
+
+    /** El identificador de la entrada de arriba: si es el mismo, es la misma entrada y el mismo ViewModel. */
+    private fun topId(): String = checkNotNull(nav.currentBackStackEntry).id
+
+    /** Las entradas de [WIRING] que no llaman a su función, como `Destino.argumento`. */
+    private fun miswired(source: String): List<String> = WIRING
+        .filterNot { source.wiredThrough(it) }
+        .map { "${it.destination}.${it.argument}" }
+
+    /**
+     * La entrada de [wire] llama a su función: por referencia (`navController::readChunk`) o desde una lambda
+     * que no navega por su cuenta, y con lo que pida [Wire.mustContain].
+     */
+    private fun String.wiredThrough(wire: Wire): Boolean {
+        val value = destinationBlock(wire.destination).argument(wire.argument)
+        val byReference = value == "navController::${wire.entry}"
+        val byLambda = value.startsWith("{") && "navController.${wire.entry}(" in value && "navigate(" !in value
+        return (byReference || byLambda) && wire.mustContain.all { it in value }
+    }
+
+    /**
+     * Los `navigate(Reader(`, `navigate(Conventional(` y `navigate(Comprehension(` que quedan fuera de las
+     * funciones de [ENTRY_FUNCTIONS] y del trozo siguiente del propio lector, que es la excepción a propósito.
+     */
+    private fun unguardedEntries(source: String): List<String> {
+        val outside = ENTRY_FUNCTIONS.fold(source) { text, name -> text.replace(text.functionBody(name), "") }
+        val rest = outside.replace(outside.destinationBlock("Reader").argument("onReadChunk"), "")
+        return GUARDED_DESTINATION.findAll(rest).map { it.value }.toList()
+    }
+
+    /** El contenido de `composable<[name]>`, de su llave de apertura a la que la cierra. */
+    private fun String.destinationBlock(name: String): String {
+        val at = indexOf("composable<$name>")
+        check(at >= 0) { "no está composable<$name>" }
+        return braceBlockFrom(at)
+    }
+
+    /** El cuerpo de `fun NavController.[name](…)`, con sus llaves. */
+    private fun String.functionBody(name: String): String {
+        val at = indexOf("fun NavController.$name(")
+        check(at >= 0) { "no está la función $name" }
+        return braceBlockFrom(at)
+    }
+
+    /** Lo que se pasa a [name]: una lambda entera, con sus llaves, o una referencia hasta la coma. */
+    private fun String.argument(name: String): String {
+        val match = checkNotNull(Regex("""\b$name\s*=\s*""").find(this)) { "falta el argumento $name" }
+        val start = match.range.last + 1
+        return if (this[start] == '{') {
+            braceBlockFrom(start)
+        } else {
+            substring(start).substringBefore(',').substringBefore('\n').trim()
+        }
+    }
+
+    /** Desde la primera llave a partir de [from] hasta la que la cierra, las dos incluidas. */
+    private fun String.braceBlockFrom(from: Int): String {
+        val open = indexOf('{', from)
+        check(open >= 0) { "no hay ninguna llave desde $from" }
+        var depth = 0
+        for (i in open until length) {
+            when (this[i]) {
+                '{' -> depth++
+                '}' -> if (--depth == 0) return substring(open, i + 1)
+            }
+        }
+        error("llave sin cerrar desde $open")
+    }
+
+    /** Una mutación del fuente: si el texto de partida ya no está, la mutación no prueba nada y se dice. */
+    private fun String.mutated(
+        from: String,
+        to: String,
+    ): String {
+        check(from in this) { "el fuente ya no tiene «$from»: hay que actualizar la mutación" }
+        return replace(from, to)
+    }
+
+    /** Todo el Kotlin de `:app`, concatenado, como en `ReachableDestinationsTest`. */
+    private fun navigationSource(): String {
+        var dir = File("").absoluteFile
+        while (!File(dir, "settings.gradle.kts").isFile) {
+            dir = dir.parentFile ?: error("no se encontró settings.gradle.kts desde ${File("").absolutePath}")
+        }
+        return File(dir, "app/src/main/kotlin").walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .joinToString(separator = "\n") { it.readText() }
+    }
+
+    /** En `composable<[destination]>`, [argument] llama a [entry] y lleva lo de [mustContain] (el marcapasos). */
+    private data class Wire(
+        val destination: String,
+        val argument: String,
+        val entry: String,
+        val mustContain: List<String> = emptyList(),
+    )
+
+    private companion object {
+        const val TEXT = "t1"
+        const val CHUNK = "k2"
+        const val SESSION = "s1"
+
+        /** Cada entrada al lector, al modo 1 o al cuestionario desde una pantalla, con la función que le toca. */
+        val WIRING = listOf(
+            Wire("Home", "onReadChunk", "readChunk"),
+            Wire("Home", "onReadContinuously", "readContinuously"),
+            Wire("Home", "onResumeSession", "resumeReading"),
+            Wire("TextDetail", "onRead", "readChunk"),
+            Wire("TextDetail", "onReadContinuously", "readContinuously"),
+            Wire("TextDetail", "onReadGuided", "readGuided"),
+            Wire("TextDetail", "onReadConventional", "readConventional", listOf("paced = false")),
+            Wire("TextDetail", "onReadPaced", "readConventional", listOf("paced = true")),
+            Wire("Reader", "onMeasure", "readerToQuestions"),
+            Wire("Conventional", "onMeasure", "conventionalToQuestions"),
+            Wire("Drills", "onOpenColumnsText", "openColumnsText"),
+        )
+
+        /** Las únicas funciones que pueden navegar a esos tres destinos; `readPastedText` sustituye a pegar. */
+        val ENTRY_FUNCTIONS = listOf(
+            "readChunk",
+            "resumeReading",
+            "readGuided",
+            "readConventional",
+            "readContinuously",
+            "readPastedText",
+            "openColumnsText",
+            "readerToQuestions",
+            "conventionalToQuestions",
+        )
+
+        val GUARDED_DESTINATION = Regex("""navigate\s*\(\s*(?:Reader|Conventional|Comprehension)\s*\(""")
+
+        val SINGLE_TOP = Regex("""launchSingleTop\s*=\s*true""")
+    }
 }

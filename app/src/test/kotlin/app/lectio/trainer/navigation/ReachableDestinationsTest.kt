@@ -6,6 +6,7 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import java.io.File
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -113,6 +114,138 @@ class ReachableDestinationsTest {
     }
 
     /**
+     * **El cuestionario del libro se abre desde la ficha, cuando quieras** (fase 9), y no solo al terminar el
+     * libro.
+     *
+     * Tiene dos entradas y solo una sirve para esto: la del resumen de la tanda existe **al llegar al final
+     * del libro leyendo de corrido**, así que con ella sola el cuestionario sería alcanzable —la comprobación
+     * de huérfanos pasaría— y no usable: para ver las preguntas de lo leído habría que acabar el libro. Es
+     * [elPanelSeAbreDesdeElInicioYNoSoloAlTerminarUnaSesión] con otro destino.
+     *
+     * Las dos se escriben con el mismo nombre, `onOpenBookQuiz`, así que buscar solo el nombre no las
+     * distingue; se busca **dentro del bloque de la ficha** ([TEXT_DETAIL_TO_BOOK_QUIZ]), y
+     * [sinLaEntradaDeLaFichaElCuestionarioSigueAlcanzablePeroEstoLoVe] comprueba que la del lector no la tapa.
+     */
+    @Test
+    fun elCuestionarioDelLibroSeAbreDesdeLaFichaYNoSoloAlTerminarElLibro() {
+        withClue("la ficha se quedó sin su entrada al cuestionario del libro: habría que acabar el libro para verlo") {
+            TEXT_DETAIL_TO_BOOK_QUIZ.containsMatchIn(navigationSource()) shouldBe true
+        }
+    }
+
+    /**
+     * La comprobación de arriba **no la satisface la entrada del lector**: se borra del fuente solo la de la
+     * ficha y se exige que el cuestionario siga alcanzable —la del lector sigue ahí, y la guarda de huérfanos
+     * no ve nada— y que la comprobación con nombre deje de casar. Si casara, se podría borrar la entrada de la
+     * ficha sin que nada fallara.
+     */
+    @Test
+    fun sinLaEntradaDeLaFichaElCuestionarioSigueAlcanzablePeroEstoLoVe() {
+        val source = navigationSource()
+        val withoutDetailEntry = DETAIL_BOOK_QUIZ_ENTRY.replace(source, "\$1")
+        withClue("no se encontró la entrada de la ficha que borrar: esto no estaría probando nada") {
+            withoutDetailEntry shouldNotBe source
+        }
+        withClue("la entrada del lector sigue: la guarda de huérfanos no lo nota, y por eso hace falta esta") {
+            orphansOf(withoutDetailEntry) shouldBe UNREACHABLE.keys.toSortedSet()
+        }
+        withClue("la entrada del final del libro no puede pasar por la de la ficha") {
+            TEXT_DETAIL_TO_BOOK_QUIZ.containsMatchIn(withoutDetailEntry) shouldBe false
+        }
+    }
+
+    /**
+     * Y sin **ninguna** de sus dos entradas, el cuestionario del libro vuelve a salir huérfano, y solo él: la
+     * frontera de palabra evita arrastrar a otro destino cuyo nombre empiece igual.
+     */
+    @Test
+    fun laGuardaCazaElCuestionarioDelLibroSinSusEntradas() {
+        val withoutEntries = Regex("""navigate\s*\(\s*BookQuiz\b""").replace(navigationSource(), "navigate(Removed")
+        withClue("sin sus entradas, BookQuiz tiene que volver a salir huérfano: si no, esto no mira") {
+            orphansOf(withoutEntries) shouldBe sortedSetOf(BookQuiz::class.java.simpleName)
+        }
+    }
+
+    /**
+     * **Un solo cuestionario del libro aunque se toque dos veces, por cualquiera de sus dos entradas** (R6 de
+     * la revisión adversarial). `StartBookQuiz` no tiene cerrojo: dos `BookQuiz` en la pila son dos
+     * cuestionarios del mismo alcance, y quien entrega el de arriba cae en el de abajo. La ficha ya navegaba
+     * con `launchSingleTop`; la del final del libro, no, y su `popUpTo<Reader>` no la protegía: el segundo toque
+     * llega con el lector ya fuera de la pila y no encuentra nada que quitar.
+     *
+     * Se mira **cada** `onOpenBookQuiz` de `:app`, no uno: las dos se llaman igual y una comprobación que se
+     * conformara con encontrar `launchSingleTop` en alguna pasaría con la del lector sin él, que es el defecto.
+     */
+    @Test
+    fun lasDosEntradasAlCuestionarioDelLibroNoApilanDosAunqueSeToqueDosVeces() {
+        val entries = bookQuizEntries(navigationSource())
+        withClue("se esperaban las dos entradas, la de la ficha y la del final del libro: $entries") {
+            entries.size shouldBe 2
+            entries.count { READER_POP_UP in it } shouldBe 1
+        }
+        entries.forEach { entry ->
+            withClue("sin launchSingleTop, un doble toque apila dos cuestionarios del libro:\n$entry") {
+                SINGLE_TOP.containsMatchIn(entry) shouldBe true
+            }
+        }
+    }
+
+    /**
+     * Y que la comprobación de arriba **ve** una entrada sin la protección: se le quita `launchSingleTop` solo a
+     * la del final del libro —la que no lo tenía— y tiene que quedar exactamente una protegida, la de la ficha.
+     */
+    @Test
+    fun laGuardaDelDobleToqueCazaLaEntradaDelLectorSinLaunchSingleTop() {
+        val source = navigationSource()
+        val reader = bookQuizEntries(source).single { READER_POP_UP in it }
+        val unprotected = source.replace(reader, SINGLE_TOP.replace(reader, ""))
+        withClue("no se encontró el launchSingleTop del lector que quitar: esto no estaría probando nada") {
+            unprotected shouldNotBe source
+        }
+        withClue("sin él, la del lector tiene que salir desprotegida y la de la ficha seguir protegida") {
+            bookQuizEntries(unprotected).map { SINGLE_TOP.containsMatchIn(it) } shouldBe listOf(true, false)
+        }
+    }
+
+    /**
+     * El cuerpo de cada `onOpenBookQuiz = { … }` del fuente, en su orden, con las llaves emparejadas: una regex
+     * con `[^}]*` se pararía en la llave del `popUpTo { … }` de dentro y no vería lo que va detrás.
+     */
+    private fun bookQuizEntries(source: String): List<String> = BOOK_QUIZ_LAMBDA.findAll(source).map { match ->
+        val open = match.range.last
+        var depth = 0
+        var end = open
+        do {
+            when (source[end]) {
+                '{' -> depth++
+                '}' -> depth--
+            }
+            end++
+        } while (depth > 0 && end < source.length)
+        source.substring(match.range.first, end)
+    }.toList()
+
+    /**
+     * **Importar un fichero y pegar un texto llevan a leer de corrido** (fase 9): es el recorrido del criterio 6
+     * de docs/08 §8, importar un PDF y leerlo sin decidir a mano cuánto.
+     *
+     * El lector era alcanzable antes y lo sigue siendo, así que la guarda de huérfanos no distingue un lector que
+     * encadena trozos de uno que abre el primero suelto: la diferencia está en **qué llamada** hacen las dos
+     * pantallas al terminar. Cómo deja la pila cada una lo prueba `LectioNavGraphTest`; esto, que son esas y no
+     * otras las que se llaman.
+     */
+    @Test
+    fun importarYPegarLlevanALeerDeCorrido() {
+        val source = navigationSource()
+        withClue("importar un fichero volvió a abrir el lector trozo a trozo") {
+            IMPORT_TO_CONTINUOUS.containsMatchIn(source) shouldBe true
+        }
+        withClue("pegar un texto volvió a abrir el lector trozo a trozo") {
+            PASTE_TO_CONTINUOUS.containsMatchIn(source) shouldBe true
+        }
+    }
+
+    /**
      * Los destinos registrados a los que no llega nadie: ni un `navigate`, ni un deep link, ni ser el de
      * arranque. Se saca del **fuente** que se le pase, que es lo que permite comprobar la guarda en negativo.
      */
@@ -171,6 +304,43 @@ class ReachableDestinationsTest {
          * vez de colgando de otra pantalla.
          */
         val HOME_TO_EXPERIMENTS = Regex("""onOpenExperiments\s*=\s*\{[^}]*navigate\s*\(\s*Experiments\s*\)""")
+
+        /**
+         * La entrada al cuestionario del libro **desde la ficha**: `onOpenBookQuiz` con `navigate(BookQuiz(…))`
+         * dentro del bloque `composable<TextDetail>`, sin pasar al destino siguiente.
+         *
+         * El nombre solo no basta: `composable<Reader>` escribe ese mismo parámetro para la oferta del final del
+         * libro, que existe solo al acabarlo. Lo que las distingue es **dónde están**, así que el recorrido desde
+         * `composable<TextDetail>` no puede cruzar otro `composable<`.
+         */
+        val TEXT_DETAIL_TO_BOOK_QUIZ =
+            Regex("""$IN_TEXT_DETAIL$BOOK_QUIZ_ARGUMENT\{[^}]*navigate\s*\(\s*BookQuiz\s*\(""")
+
+        /**
+         * La entrada de la ficha, con lo que la precede en su bloque en el grupo 1: borrarla es sustituir todo por
+         * ese grupo. Solo la usa [sinLaEntradaDeLaFichaElCuestionarioSigueAlcanzablePeroEstoLoVe].
+         */
+        val DETAIL_BOOK_QUIZ_ENTRY = Regex("""($IN_TEXT_DETAIL)$BOOK_QUIZ_ARGUMENT\{[^}]*\},?""")
+
+        /** Desde `composable<TextDetail>` hasta lo que siga, sin cruzar el `composable<` del destino siguiente. */
+        const val IN_TEXT_DETAIL = """composable<TextDetail>(?:(?!composable<)[\s\S])*?"""
+
+        const val BOOK_QUIZ_ARGUMENT = """onOpenBookQuiz\s*=\s*"""
+
+        /** El comienzo de una entrada al cuestionario del libro, hasta su llave de apertura incluida. */
+        val BOOK_QUIZ_LAMBDA = Regex("""$BOOK_QUIZ_ARGUMENT\{""")
+
+        /** La opción que impide apilar un segundo `BookQuiz` encima del primero. */
+        val SINGLE_TOP = Regex("""launchSingleTop\s*=\s*true""")
+
+        /** Lo que distingue la entrada del final del libro: sustituye al lector. */
+        const val READER_POP_UP = "popUpTo<Reader>"
+
+        /** Tras revisar un fichero importado, el lector de corrido (`readImportedText`, en LectioNavHost.kt). */
+        val IMPORT_TO_CONTINUOUS = Regex("""onOpenReader\s*=\s*\{[^}]*\breadImportedText\s*\(""")
+
+        /** Tras guardar un texto pegado, el lector de corrido (`readPastedText`, en LectioNavHost.kt). */
+        val PASTE_TO_CONTINUOUS = Regex("""onSaved\s*=\s*\{[^}]*\breadPastedText\s*\(""")
 
         /**
          * Los registrados a los que hoy no llega nadie, con su motivo. **Hoy está vacía**, y no por

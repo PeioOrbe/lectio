@@ -30,8 +30,11 @@ object VariableDictionary {
         CONVENTIONS,
         WARNINGS,
         COMPARISONS,
+        FROZEN_CONFIG,
         DEFERRED_DELAY,
+        CONTINUOUS_READING,
         EXPERIMENTS,
+        BOOK_QUIZ,
         ANSWER_KEY,
         NOT_INCLUDED,
         FILES,
@@ -111,6 +114,9 @@ object VariableDictionary {
         |- **Los modos no son intercambiables.** Cada fila lleva su `mode`: la lectura por páginas sin
         |  marcapasos no tiene WPM pedido (`nominal_wpm = 0`), porque nadie le impuso una velocidad; lo
         |  que midió es `achieved_wpm`. Promediar los seis modos juntos no describe ninguno.
+        |- **Y el modo no siempre basta**: dentro de un mismo `mode` hay condiciones distintas, y las
+        |  separan las columnas `cfg_*`. La más importante, `cfg_column_count`: ver «La configuración
+        |  congelada» más abajo antes de agrupar por `mode`.
         |- **La comprensión viaja en dos escalas.** `comprehension` es la bruta, la que ve el lector;
         |  `comprehension_corrected` descuenta el acierto por azar. La curva se ajusta sobre la
         |  corregida; los umbrales se comparan en la bruta.
@@ -148,6 +154,93 @@ object VariableDictionary {
         |(`completed_at` vacío). Sin ellas, una curva de retención se dibuja solo con las citas a las
         |que se acudió, y sale mejor de lo que fue. `notified_at` separa la sonda que avisó y no se
         |contestó de la que nunca llegó a avisar: la primera dice algo del lector, la segunda de la app.
+    """.trimMargin()
+
+    private val FROZEN_CONFIG = """
+        |## La configuración congelada: las columnas `cfg_*`
+        |
+        |Cada sesión y cada paso guardan una copia inmutable de todo lo que influyó en cómo se presentó
+        |el texto, y **no cambia aunque se cambien los ajustes después**. De esa copia van al final de
+        |`sessions.csv` y de `steps.csv` once columnas: las que deciden **a qué condición pertenece la
+        |fila** y que no se deducen de ninguna otra. El resto de la copia —la letra, el tema, los
+        |colores, los márgenes y los parámetros de la temporización natural— está en
+        |`lectio-full.json`, el otro fichero de la exportación.
+        |
+        |**Empieza por esta, que es la que más se puede equivocar:**
+        |
+        |- **`cfg_column_count`**: cuántas columnas tenía la página. El **texto continuo en dos
+        |  columnas** es un ejercicio de entrenamiento y se guarda con `mode = CONVENTIONAL`, el mismo
+        |  de la condición de control, porque nunca llegó a tener modo propio. Lo único que los separa
+        |  es esta columna: control es `mode = CONVENTIONAL` **y** `cfg_column_count = 1`. La app los
+        |  trata aparte —no promedia los dos juntos ni alimenta la curva con el segundo—, así que una
+        |  media del modo 1 calculada aquí sin filtrar **no es la que enseña la app**, y mezcla dos
+        |  condiciones. Los demás modos congelan el `column_count` de los ajustes y no maquetan
+        |  columnas: ahí la columna no dice nada.
+        |
+        |El resto, por lo que separan:
+        |
+        |- **`cfg_timing_mode`**: `NATURAL` (cada palabra dura según su longitud y su puntuación) o
+        |  `CONSTANT` (todas lo mismo), que es una condición de control. Dos filas del mismo modo al
+        |  mismo `nominal_wpm` con distinto valor aquí no presentaron lo mismo.
+        |- **`cfg_words_per_fixation`**: el tamaño del grupo. `mode = CHUNKED` dice que hubo grupos, no
+        |  de cuántas palabras, y la diferencia entre 2 y 3 es la dosis del experimento D.
+        |- **`cfg_fixations_per_line`**: las zonas por renglón del modo 5 (3 → 2 → 1). Es su palanca de
+        |  nivel, y el modo tampoco la dice.
+        |- **`cfg_guide_level`**: cuánta ayuda visual, de `0` (nada) a `3` (zona con fondo, punto de
+        |  fijación y resto atenuado). En la sesión completa, el paso del nivel y el de las fijaciones
+        |  son el mismo modo con distinta guía.
+        |- **`cfg_orp_strategy_id`** (`GEOMETRIC`, `LEFT_OF_CENTER`, `PROPORTIONAL`, `CUSTOM` o `AB`) y
+        |  **`cfg_orp_proportion`**, la *p* de la proporcional. `mode = RSVP_ORP` dice que el ancla
+        |  estaba puesta, no dónde. `cfg_orp_proportion` va **vacía** cuando la estrategia no es la
+        |  proporcional: no hay proporción que mirar, no es una proporción de cero.
+        |- **`cfg_chunk_timing_id`** y **`cfg_chunk_fixed_cost_millis`**: cómo se calculó la duración de
+        |  un grupo —`FIXED_PLUS_LINEAR`, un coste fijo de tantos milisegundos más uno por carácter, o
+        |  `PROPORTIONAL`— y cuánto valía ese coste fijo. Son dos modelos distintos de lo mismo y sus
+        |  duraciones no se comparan entre sí. Van aquí, y no en el volcado como el resto de los
+        |  parámetros, porque **el reparto del tiempo de un bloque agrupado no está guardado en ninguna
+        |  tabla: se recalcula desde estas dos, el texto y el WPM**. De ese recálculo sale la
+        |  precondición del experimento D —si el bloque cupo exacto al WPM pedido—, y sin ellas no se
+        |  puede repetir fuera de la app.
+        |- **`cfg_questions_per_block`** y **`cfg_option_count`**: cuántos ítems puntuaban y con cuántas
+        |  opciones cada uno. No son condiciones de presentación sino **de la medida**: `cfg_option_count`
+        |  es la *k* de la corrección por azar, y sin ella `comprehension_corrected` no se puede volver a
+        |  calcular a partir de `comprehension`.
+        |
+        |En el paso 0 de una sesión de un solo texto las diez son espejo de las de la sesión, como el
+        |resto de ese paso. Y en las filas de una sesión con plan **pueden cambiar de un paso al
+        |siguiente**: es justo para lo que está `steps.csv`.
+    """.trimMargin()
+
+    private val CONTINUOUS_READING = """
+        |## La lectura de corrido: `continued_to_end` y `sitting_id`
+        |
+        |Las dos columnas están al final de `sessions.csv` y de `steps.csv` desde la versión 11 de
+        |`lectio.db`. Leer un libro de corrido deja **una sesión por trozo**, sin preguntas por trozo, y
+        |estas dos columnas son las que permiten leer esas filas sin equivocarse.
+        |
+        |- **`continued_to_end`**: la lectura empezó a mitad de su trozo, continuando otra lectura de
+        |  ese mismo trozo, y llegó al final con todas las palabras vistas. **Un trozo está leído si
+        |  `completed = 1` o `continued_to_end = 1`**; las dos a la vez no se dan nunca. `completed`
+        |  sigue significando «vio el trozo entero en esta sesión», y por eso una continuación no mide
+        |  comprensión: preguntaría por palabras leídas otro día. Las filas anteriores a la versión 11
+        |  dan `0`, y ese `0` no es un valor por defecto: es la regla de entonces, que no dejaba a
+        |  ninguna continuación terminar su trozo.
+        |- **`sitting_id`**: la **tanda**, el mismo valor en cada sesión de trozo que **abrió** una misma
+        |  lectura de corrido, sin parar entre un trozo y el siguiente. Es el id de la primera sesión que
+        |  abrió la tanda. Una sesión que ya estaba abierta al empezarla —la que se retoma con «Retomar» o
+        |  dentro de los 30 minutos— conserva el que tenía, vacío o el de otra tanda, aunque se lea
+        |  encadenada con las siguientes. Así que vacío es «no la abrió una tanda», no «no se leyó
+        |  encadenada». En las filas anteriores a la versión 11 también es un hecho y no un dato que
+        |  falte: entonces no se podía leer de corrido.
+        |
+        |**Contar filas de `sessions.csv` no cuenta sesiones de entrenamiento.** Una tanda de cuarenta
+        |trozos son cuarenta filas y una sola sesión, que es como la cuenta la app para el calendario de
+        |las pruebas de transferencia. Para contar como ella, cuenta los `sitting_id` distintos y, en
+        |las filas sin tanda, cada `session_id`.
+        |
+        |Las sesiones de una tanda **no miden comprensión** (`comprehension_measured = 0`): de corrido
+        |no hay preguntas por trozo. Su `achieved_wpm` es una velocidad sin comprensión, con lo que dice
+        |el aviso 3 de arriba.
     """.trimMargin()
 
     private val EXPERIMENTS = """
@@ -223,6 +316,41 @@ object VariableDictionary {
         |`steps.csv`, 24 horas como una sonda en `probes.csv`—.
     """.trimMargin()
 
+    private val BOOK_QUIZ = """
+        |## El cuestionario del libro (no es una medida)
+        |
+        |`book_quizzes.csv` trae un cuestionario por fila y `book_quiz_items.csv` sus preguntas, **tal
+        |como se enseñaron**, con su respuesta. Las preguntas las escribió un **modelo de lenguaje en tu
+        |PC** a partir de lo que leíste de un texto propio —de cada trozo, de cada capítulo y del libro
+        |entero, estas dos últimas sobre resúmenes y no sobre el texto—, con calidad B y sin la revisión
+        |humana que pide una medida.
+        |
+        |- **No entran en ninguna comprensión.** Sus respuestas no están en `answers.csv` y no cambian
+        |  ninguna columna de `sessions.csv` ni de `steps.csv`: ninguna media, serie ni velocidad
+        |  efectiva las cuenta. No las sumes a las respuestas del cuestionario de siempre.
+        |- **En blanco no es lo mismo que sin corregir.** `is_correct` vacío es una pregunta de un
+        |  cuestionario que no se entregó (`completed_at` vacío en `book_quizzes.csv`); `selected_index`
+        |  vacío con `is_correct = 0` es una pregunta que se dejó en blanco al entregar. Contar las
+        |  vacías como falladas sumaría como errores lo que nadie corrigió.
+        |- **`correct_index` y `selected_index` están en el orden enseñado**, el de `option_0` a
+        |  `option_4` de este fichero, que sale de un sorteo. No los compares con el `correct_index` de
+        |  `questions.csv`: `option_order` es la permutación —su posición `i` es el índice, en las opciones
+        |  de la pregunta original (`question_id`), de la que se enseñó en la posición `i`—, separada por
+        |  `${BookQuizItemCsv.OPTION_ORDER_SEPARATOR}`.
+        |- **Lo enseñado manda.** El enunciado y las opciones se copiaron al crear el cuestionario; si
+        |  `questions.csv` trae otro texto para ese `question_id`, lo que se preguntó es lo de aquí.
+        |- `level` es `CHUNK`, `CHAPTER` o `BOOK`. `chapter_segment_id` vacío es una pregunta del libro
+        |  entero o de un texto sin capítulos; con él puesto, un `chapter_label` vacío es un capítulo
+        |  sin título, no un dato que falte. Los offsets de la evidencia son sobre el trozo
+        |  `evidence_segment_id` y van vacíos en las de capítulo y de libro, y siempre en `MAIN_IDEA`.
+        |- La app da el resultado **en recuento** («11 de 15»), nunca en porcentaje: con una a tres
+        |  preguntas por capítulo, un porcentaje fingiría una resolución que no hay.
+        |
+        |Las preguntas originales están también en `questions.csv`, con `generator_id = REMOTE_LLM` y
+        |una `generator_version` que contiene `+book-`. Los resúmenes de los que salieron **no** están en
+        |este paquete: ver «Lo que este paquete no trae».
+    """.trimMargin()
+
     private val ANSWER_KEY = """
         |## Este paquete lleva las respuestas correctas
         |
@@ -249,6 +377,18 @@ object VariableDictionary {
         |  la meseta están en `lectio-full.json`, que es el otro fichero de la exportación y el que se
         |  restaura; aquí no, porque la lista de ficheros de este paquete la fija el documento de
         |  diseño. Las observaciones de las que salieron sí están: son las sesiones.
+        |- **La configuración congelada entera.** De ella viajan las diez columnas `cfg_*` de
+        |  `sessions.csv` y `steps.csv`, que son las que dicen de qué condición es cada fila. Lo que no
+        |  viaja es la apariencia —letra, tamaño, espaciado, tema, colores, márgenes, guía central— y
+        |  los parámetros de la temporización natural: los milisegundos mínimos de una palabra, los
+        |  pesos de longitud y de sílabas, las pausas de coma, punto y párrafo, el extra de palabra
+        |  rara y el léxico que decidió cuáles lo eran. Están todos en `lectio-full.json`, sesión a
+        |  sesión y paso a paso, si hace falta comprobar que una serie de meses no cambió de letra a
+        |  la mitad.
+        |- **Los resúmenes del modelo del PC y su cola.** Tampoco son una medida ni un hecho del
+        |  entrenamiento: son la salida de un modelo y el estado de una cola de trabajo. Van solo en
+        |  `lectio-full.json`, para que restaurar no vuelva a enviar al PC lo que ya resumió. Las
+        |  preguntas que dejaron sí están, en `questions.csv`.
     """.trimMargin()
 
     private val FILES = """
@@ -272,5 +412,7 @@ object VariableDictionary {
         || `experiments.csv` | experimento preregistrado | `experiment_run_id`, contra `sessions.csv` |
         || `slots.csv` | plaza del reparto de un experimento | `experiment_run_id`, `session_id` |
         || `transfers.csv` | prueba de transferencia | `session_id`, `step_index` |
+        || `book_quizzes.csv` | cuestionario del libro (no es una medida) | `text_id` |
+        || `book_quiz_items.csv` | pregunta de un cuestionario del libro | `book_quiz_id`, `question_id` |
     """.trimMargin()
 }

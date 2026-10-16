@@ -36,7 +36,9 @@ import app.lectio.core.model.PredictedOutcome
 import app.lectio.core.model.PredictionDirection
 import app.lectio.core.ui.claim.ClaimNote
 import app.lectio.core.ui.text.genreLabel
+import app.lectio.domain.ChunkFitNote
 import app.lectio.domain.ExperimentSlotProblem
+import app.lectio.domain.OtherDeviceNote
 import app.lectio.engine.metrics.CannotSayReason
 import app.lectio.engine.metrics.PredictionVerdict
 import app.lectio.engine.metrics.ScoreFormula
@@ -350,13 +352,32 @@ private fun Limits(content: RunContent.Ready) {
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SectionTitle(stringResource(R.string.run_limits_title))
+            OtherDevice(content.otherDevice)
             LeftOut(content)
             ScoreFormulaNote(content)
             Divergence(content)
             FramePeriod(content)
-            content.chunkFit?.let { ChunkFit(it.targetWpm, it.maxWpm, it.wordsPerFixation) }
+            content.chunkFit?.let { ChunkFit(it) }
         }
     }
+}
+
+/**
+ * Las lecturas hechas en otro móvil que el del preregistro (docs/10 §14a), que no entran en ninguna fila.
+ * Va la primera porque cambia lo que significan todas las demás cuentas: ninguna las incluye. Sin ninguna
+ * no se dice nada, porque el móvil del preregistro ya está escrito arriba, con lo que congeló.
+ */
+@Composable
+private fun OtherDevice(note: OtherDeviceNote) {
+    if (!note.any) return
+    Note(
+        pluralStringResource(
+            R.plurals.run_other_device,
+            note.count,
+            note.count,
+            note.models.joinToString(MODELS_SEPARATOR),
+        ),
+    )
 }
 
 /** Cuántas lecturas se quedaron fuera de las medias, y por qué cada una (docs/09 G57). */
@@ -420,8 +441,11 @@ private fun Divergence(content: RunContent.Ready) {
 }
 
 /**
- * Lo que se sabe del periodo de fotograma (G172): **no se filtra y no se inventa ningún umbral**. Con
- * ninguna lectura medida no se dice que fueran bien, se dice que no se midió.
+ * Lo que se sabe del periodo de fotograma **medido** (G172, docs/08 §3.2): **no se filtra y no se inventa
+ * ningún umbral**. Con ninguna lectura medida no se dice que fueran bien, se dice que no se midió.
+ *
+ * La desviación va **con un decimal**: redondeada a entero, una de 0,3 % se leería «0 %», que diría que se
+ * midió y cuadró exacto (P1). Por lo mismo, una que redondea a «0,0 %» sin ser cero sale «menos de 0,1 %».
  */
 @Composable
 private fun FramePeriod(content: RunContent.Ready) {
@@ -432,19 +456,51 @@ private fun FramePeriod(content: RunContent.Ready) {
         Note(stringResource(R.string.run_frame_period, frame.measured, frame.readings))
     }
     frame.worstRelativeDeviation?.let { deviation ->
-        Note(stringResource(R.string.run_frame_period_deviation, percentText(deviation)))
+        Note(stringResource(R.string.run_frame_period_deviation, deviationText(deviation)))
     }
 }
 
-/** Por qué el informe no filtra por la precondición de duración de la condición agrupada (G63, G93). */
+/**
+ * La desviación relativa [deviation] como porcentaje con un decimal. Una que no es cero y redondea a
+ * «0,0 %» se escribe «menos de 0,1 %»: el declarado es `1e9 / hz`, que casi nunca es un número entero de
+ * nanosegundos, así que una pantalla sana da justo eso, y un «0,0 %» diría que cuadró exacto (P1). Solo
+ * una desviación de verdad nula se escribe «0,0 %».
+ */
 @Composable
-private fun ChunkFit(
-    targetWpm: Int,
-    maxWpm: Int,
-    wordsPerFixation: Int?,
-) {
-    Note(stringResource(R.string.run_chunk_fit, targetWpm, maxWpm))
-    wordsPerFixation?.let { words ->
+private fun deviationText(deviation: Double): String {
+    val percent = deviation * PERCENT_SCALE
+    return if (percent > 0.0 && percent < ROUNDS_TO_ZERO_PERCENT) {
+        stringResource(R.string.run_cell_percent_below, decimalText(SMALLEST_SHOWN_PERCENT))
+    } else {
+        stringResource(R.string.run_cell_percent_decimal, decimalText(percent))
+    }
+}
+
+/**
+ * Por qué el informe no filtra por la precondición de duración de la condición agrupada (G63, G93).
+ *
+ * **No le atribuye la comprobación al preregistro**: la temporización de los grupos no se congela en la
+ * fila (docs/08 §3.1), y lo que se presentó de verdad lo dice cada lectura. Cuenta las que fueron con la
+ * temporización proporcional, para las que el tope no aplica, y avisa si el objetivo pasa del tope y hay
+ * lecturas con coste fijo. **No declara ganador** (docs/10 §132b): habla de cómo se presentó una de las dos
+ * condiciones, no de cuál fue mejor.
+ */
+@Composable
+private fun ChunkFit(note: ChunkFitNote) {
+    Note(stringResource(R.string.run_chunk_fit, note.targetWpm, note.maxWpm, note.fixedCostMillis))
+    if (note.overCeiling && note.fixedCostReadings > 0) {
+        Note(stringResource(R.string.run_chunk_fit_over))
+    }
+    if (note.proportionalReadings > 0) {
+        Note(
+            pluralStringResource(
+                R.plurals.run_chunk_fit_proportional,
+                note.proportionalReadings,
+                note.proportionalReadings,
+            ),
+        )
+    }
+    note.wordsPerFixation?.let { words ->
         Note(pluralStringResource(R.plurals.run_chunk_fit_words, words, words))
     }
 }
@@ -870,6 +926,18 @@ private const val COMPARED_ARMS = 2
 
 /** De 0..1 a porcentaje y a puntos de comprensión, que es como se leen las dos. */
 private const val PERCENT_SCALE = 100.0
+
+/** El porcentaje más pequeño que se escribe con un decimal: por debajo, la desviación sale «menos de 0,1 %». */
+private const val SMALLEST_SHOWN_PERCENT = 0.1
+
+/** Por debajo de esto, un porcentaje con un decimal redondea a «0,0». */
+private const val ROUNDS_TO_ZERO_PERCENT = 0.05
+
+/**
+ * Entre los nombres de dos móviles distintos del del preregistro. Son nombres propios («Google Pixel 6»),
+ * no se traducen, y la coma separa igual en los dos idiomas de la app.
+ */
+private const val MODELS_SEPARATOR = ", "
 
 /** Cuántas líneas se ven de la conclusión sin rodar: es prosa, y una sola línea invita a una frase. */
 private const val CONCLUSION_LINES = 3

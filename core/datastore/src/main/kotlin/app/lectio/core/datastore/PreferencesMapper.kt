@@ -91,6 +91,17 @@ internal object PreferencesMapper {
             scoreFormulaId = if (s.hasScoreFormulaId()) s.scoreFormulaId else d.scoreFormulaId,
             questionTypeWeights = questionTypeWeights(s, d),
             remoteLlmEnabled = if (s.hasRemoteLlmEnabled()) s.remoteLlmEnabled else d.remoteLlmEnabled,
+            // el modelo del PC (fase 9, grupo 110): tal cual; normalizar la dirección, devolver un
+            // modelo en blanco al de por defecto y borrar el host al apagar es de coherent()
+            remoteLlmServerUrl = if (s.hasRemoteLlmServerUrl()) s.remoteLlmServerUrl else d.remoteLlmServerUrl,
+            remoteLlmModel = if (s.hasRemoteLlmModel()) s.remoteLlmModel else d.remoteLlmModel,
+            remoteLlmAcceptedHost = if (s.hasRemoteLlmAcceptedHost()) {
+                s.remoteLlmAcceptedHost
+            } else {
+                d.remoteLlmAcceptedHost
+            },
+            // null cuando falta, que es «nunca se confirmó»: leerlo como 0 enviaría lo leído desde 1970
+            remoteLlmAcceptedAt = instant(s.remoteLlmAcceptedAtMillis, s.hasRemoteLlmAcceptedAtMillis()),
             ondeviceLlmEnabled = if (s.hasOndeviceLlmEnabled()) s.ondeviceLlmEnabled else d.ondeviceLlmEnabled,
             gazeTrackingEnabled = if (s.hasGazeTrackingEnabled()) s.gazeTrackingEnabled else d.gazeTrackingEnabled,
             timingSampleRate = if (s.hasTimingSampleRate()) s.timingSampleRate else d.timingSampleRate,
@@ -181,6 +192,12 @@ internal object PreferencesMapper {
         scoreFormulaId = p.scoreFormulaId
         questionTypeWeights.putAll(p.questionTypeWeights.mapKeys { it.key.name })
         remoteLlmEnabled = p.remoteLlmEnabled
+        // los tres textos, siempre: no hay null que omitir, y "" ya dice «sin servidor» o «ninguno
+        // aceptado», igual que en UserPreferences. La marca, solo si la hay, como las del grupo 100
+        remoteLlmServerUrl = p.remoteLlmServerUrl
+        remoteLlmModel = p.remoteLlmModel
+        remoteLlmAcceptedHost = p.remoteLlmAcceptedHost
+        p.remoteLlmAcceptedAt?.let { remoteLlmAcceptedAtMillis = it.toEpochMilli() }
         ondeviceLlmEnabled = p.ondeviceLlmEnabled
         gazeTrackingEnabled = p.gazeTrackingEnabled
         timingSampleRate = p.timingSampleRate
@@ -208,7 +225,8 @@ internal object PreferencesMapper {
     /**
      * Epoch millis a [Instant]. **Ausente es null y no 0**: el 0 es el 1 de enero de 1970, una fecha
      * perfectamente válida, y confundirla con «no ha pasado» haría que Ajustes contara que la app apagó
-     * las sondas hace medio siglo.
+     * las sondas hace medio siglo. En la confirmación del modelo del PC el daño sería peor: es el instante
+     * desde el que se envían los libros leídos, y un «nunca» leído como 1970 los enviaría todos.
      */
     private fun instant(
         millis: Long,

@@ -12,6 +12,7 @@ import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.model.finishedChunk
 import app.lectio.domain.QuestionRepository
 import app.lectio.domain.ScoringAnswer
 import app.lectio.domain.SessionRepository
@@ -127,12 +128,16 @@ internal class FakeTextRepository(
 
 /**
  * Las sesiones de la ficha. Sin [readings], todo falla, como antes. Con ellas, el texto no tiene sesiones en
- * su fila ni trozos leídos enteros, sus lecturas son [readings] y sus sesiones, [sessions].
+ * su fila, sus lecturas son [readings] y sus sesiones, [sessions]; sus trozos leídos son los de las lecturas
+ * que los dejaron leídos —completadas o continuaciones terminadas (`finishedChunk`, v11)—, como los cuenta
+ * Room; y la última palabra leída de cada trozo (`lastWordReadIn`, el marcador de «Seguir leyendo»), la de
+ * [lastWords], por el id del trozo, en lugar de sacarla de unos fragmentos que la ficha no lee.
  */
 @Suppress("TooManyFunctions") // el puerto los tiene; una implementación de mentira los tiene todos
 internal class FakeSessionRepository(
     private val readings: List<SessionStepRecord>? = null,
     private val sessions: List<SessionRecord> = emptyList(),
+    private val lastWords: Map<String, Int> = emptyMap(),
 ) : SessionRepository {
     override suspend fun create(session: SessionRecord) = unused()
 
@@ -168,11 +173,17 @@ internal class FakeSessionRepository(
     override fun observeOfText(textId: String): Flow<List<SessionRecord>> =
         if (readings == null) unused() else flowOf(emptyList())
 
-    override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> =
-        if (readings == null) unused() else flowOf(emptySet())
+    override fun observeCompletedSegmentIds(textId: String): Flow<Set<String>> = if (readings == null) {
+        unused()
+    } else {
+        flowOf(readings.filter { it.textId == textId && it.finishedChunk }.mapNotNull { it.segmentId }.toSet())
+    }
 
     override fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>> =
         if (readings == null) unused() else flowOf(readings.filter { it.textId == textId })
+
+    override suspend fun lastWordReadIn(segmentId: String): Int? =
+        if (readings == null) unused() else lastWords[segmentId]
 
     override suspend fun hasSessions(textId: String): Boolean = unused()
 

@@ -30,6 +30,7 @@ import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.RecordBlock
 import app.lectio.domain.TextReadingSummary
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -59,6 +60,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
+// Un caso por operación del repositorio sobre la misma base: partir la clase repartiría el helper y la
+// siembra que comparten.
+@Suppress("LargeClass")
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
 class RoomSessionRepositoryTest {
@@ -317,17 +321,22 @@ class RoomSessionRepositoryTest {
      * bloque, cerrarla con `close`— deja su paso 0 igual a ella, campo a campo, y sin ningún otro paso.
      * Sobre una base sembrada, porque `close` suma la sesión al perfil (revisión de cierre de la fase 5)
      * y sin su fila falla; y la suma es la de las veces que `close` encontró la fila abierta.
+     *
+     * Desde la v11 (fase 9) también las dos columnas de la lectura de corrido: cada escritura deja el trozo
+     * sin terminar, visto entero o terminado por una continuación, y una de cada cuatro sesiones es de una
+     * tanda.
      */
     @Test
+    @Suppress("CyclomaticComplexMethod") // una rama por forma de escribir la sesión, a propósito en un solo recorrido
     fun cadaEscrituraDeUnaSesionDeUnTextoDejaSuPasoCeroIgualAElla() = runTest {
         val change = Arb.bind(
             Arb.boolean(),
-            Arb.boolean(),
+            Arb.element(Ending.entries),
             Arb.int(0..5_000),
             Arb.double(0.0, 1.0, includeNaNs = false).orNull(),
             Arb.element(Via.entries),
-        ) { close, completed, words, comprehension, via ->
-            Write(close || via == Via.CLOSE, completed, words, comprehension, via)
+        ) { close, ending, words, comprehension, via ->
+            Write(close || via == Via.CLOSE, ending, words, comprehension, via)
         }
         withSeededDatabase { repository, seeded ->
             var run = 0
@@ -339,6 +348,8 @@ class RoomSessionRepositoryTest {
                     levelId = if (run % 2 == 0) 1 else null,
                     // un sondeo también: STANDARD es el valor por defecto del paso y no probaría que se copia
                     role = if (run % 3 == 0) SessionRole.PROBE.name else SessionRole.STANDARD.name,
+                    // una libre de una tanda: null es el valor por defecto y tampoco probaría que se copia
+                    sittingId = if (run % 4 == 1) "tanda-$run" else null,
                 )
                 repository.create(current)
                 repository.stepsOf(current.id).single().shouldMirror(current)
@@ -346,13 +357,14 @@ class RoomSessionRepositoryTest {
                     val wasOpen = repository.get(current.id)!!.isOpen
                     current = current.copy(
                         endedAt = if (write.close) Instant.ofEpochMilli(9_000) else null,
-                        completed = write.completed,
+                        completed = write.ending == Ending.COMPLETED,
+                        continuedToEnd = write.ending == Ending.CONTINUED_TO_END,
                         wordsPresented = write.words,
                         comprehension = write.comprehension,
                         comprehensionCorrected = write.comprehension?.let { it * 0.9 },
                         effectiveWpm = write.comprehension?.let { it * 250 },
                         scoreFormulaId = if (write.comprehension == null) "NONE" else "chance_corrected_v1",
-                        excludedFromAnalysis = !write.completed,
+                        excludedFromAnalysis = write.ending != Ending.COMPLETED,
                     )
                     when (write.via) {
                         Via.BLOCK -> repository.saveBlock(
@@ -587,6 +599,136 @@ class RoomSessionRepositoryTest {
         repository.openBefore(Instant.ofEpochMilli(3_401)).map { it.id } shouldContainExactly listOf("s1")
     }
 
+    // --- v11: la lectura de corrido (fase 9) ---
+
+    /**
+     * Los cuatro traductores llevan las dos columnas de la v11 en las dos direcciones, con los valores que
+     * no son los de por defecto también: la continuación terminada y la tanda, en una sesión, en su paso 0
+     * y en el paso de un plan. Un traductor que se dejara una pasaría con los de por defecto.
+     */
+    @Test
+    fun losTraductoresLlevanLaContinuacionYLaTandaEnLasDosDirecciones() = runTest {
+        checkAll(
+            PropTestConfig(seed = 20_260_930, iterations = 30),
+            Arb.boolean(),
+            Arb.element(sittingIds).orNull(),
+        ) { continued, sittingId ->
+            val read = session.copy(textId = "t1", segmentId = "c0", continuedToEnd = continued, sittingId = sittingId)
+            read.toEntity().continuedToEnd shouldBe continued
+            read.toEntity().sittingId shouldBe sittingId
+            read.toEntity().toRecord() shouldBe read
+
+            val planStep = planSteps[1].copy(continuedToEnd = continued, sittingId = sittingId)
+            listOf(SessionStepRecord.mirrorOf(read), planStep).forEach { step ->
+                step.toEntity().continuedToEnd shouldBe continued
+                step.toEntity().sittingId shouldBe sittingId
+                step.toEntity().toRecord() shouldBe step
+            }
+        }
+    }
+
+    /**
+     * Una continuación que llega al final de su trozo (`docs/fase-9-contratos/lectura.md` D9 y D10): la
+     * sesión y su paso 0 guardan `continuedToEnd` sin `completed`, y la tanda que la encadenó; un `update`
+     * posterior no pierde ninguna de las dos; y el trozo queda leído para la biblioteca aunque la sesión
+     * no sea completa ni se pueda medir.
+     */
+    @Test
+    fun unaContinuacionTerminadaSeGuardaEnLaSesionYEnSuPasoCeroYUnUpdateNoLaPierde() = runTest {
+        val open = ofText("cont", "t1", segmentId = "c2").copy(
+            sittingId = "tanda-1",
+            activeMillis = 30_000,
+            wordsPresented = 200,
+        )
+        // sin completed: una continuación nunca lo es (G18), y queda fuera del análisis (D9)
+        val closed = open.copy(endedAt = Instant.ofEpochMilli(9_000), continuedToEnd = true)
+        withSeededDatabase { sessions, _ ->
+            sessions.create(open)
+            sessions.step("cont", 0)!!.shouldMirror(open)
+            sessions.observeCompletedSegmentIds("t1").first().shouldBeEmpty()
+
+            sessions.close(closed).shouldBeTrue()
+            sessions.get("cont") shouldBe closed
+            sessions.step("cont", 0)!!.let {
+                it.shouldMirror(closed)
+                it.continuedToEnd.shouldBeTrue()
+                it.completed.shouldBeFalse()
+                it.sittingId shouldBe "tanda-1"
+            }
+
+            // un update posterior, por otra cosa, no las pierde
+            val later = closed.copy(pauseCount = 2)
+            sessions.update(later)
+            sessions.get("cont") shouldBe later
+            sessions.step("cont", 0)!!.shouldMirror(later)
+
+            // el trozo está leído: completados o continuaciones terminadas
+            sessions.observeCompletedSegmentIds("t1").first() shouldBe setOf("c2")
+            sessions.observeReadingSummaries().first().getValue("t1").completedChunks shouldBe 1
+        }
+    }
+
+    /**
+     * El marcador de «Seguir leyendo» (`docs/fase-9-contratos/lectura.md` D11): la última palabra del
+     * fragmento más reciente **por su cierre** que leyó el trozo, también si es el de un paso de una sesión
+     * con plan, cuya fila no nombra ningún trozo. Ni el orden en que se escribieron ni la palabra mayor
+     * mandan; un fragmento sin palabra no dice dónde se quedó nadie; null sin fragmentos.
+     */
+    @Test
+    fun laUltimaPalabraLeidaDeUnTrozoEsLaDelFragmentoMasRecienteAunqueSeaDeUnPlan() = runTest {
+        repository.lastWordReadIn("c1").shouldBeNull()
+        val reading = ofText("r", "t1", segmentId = "c1")
+        repository.create(reading)
+        // leerlo sin haber guardado ningún fragmento todavía no deja marcador
+        repository.lastWordReadIn("c1").shouldBeNull()
+        repository.saveBlock(reading, block.copy(id = "r0", sessionId = "r"), emptyList(), emptyList(), emptyList())
+        repository.lastWordReadIn("c1") shouldBe 9
+
+        // el paso 1 de una sesión completa sigue leyendo c1 después, desde la palabra 10
+        repository.createWithSteps(full, planSteps)
+        val step = planSteps[1].copy(startedAt = Instant.ofEpochMilli(5_000))
+        repository.saveStepBlock(
+            step,
+            fragment("f0", "f", stepIndex = 1, endedAt = 8_000, words = 10..140),
+            emptyList(),
+            emptyList(),
+            emptyList(),
+        )
+        repository.lastWordReadIn("c1") shouldBe 140
+
+        // un fragmento de la primera lectura que se cerró antes y se guarda después, aunque llegue más
+        // lejos, no mueve el marcador; uno sin palabra, más reciente, tampoco
+        repository.saveBlock(
+            reading,
+            fragment("r1", "r", stepIndex = 0, endedAt = 4_000, words = 10..300).copy(orderIndex = 1),
+            emptyList(),
+            emptyList(),
+            emptyList(),
+        )
+        repository.saveStepBlock(
+            step,
+            fragment("f1", "f", stepIndex = 1, endedAt = 9_000, words = null).copy(orderIndex = 1),
+            emptyList(),
+            emptyList(),
+            emptyList(),
+        )
+        repository.lastWordReadIn("c1") shouldBe 140
+
+        // el de otro trozo, más reciente todavía, tampoco: es el marcador de ese trozo
+        val other = ofText("o", "t1", segmentId = "c0", startedAt = 9_500)
+        repository.create(other)
+        repository.saveBlock(
+            other,
+            fragment("o0", "o", stepIndex = 0, endedAt = 10_000, words = 0..400),
+            emptyList(),
+            emptyList(),
+            emptyList(),
+        )
+        repository.lastWordReadIn("c1") shouldBe 140
+        repository.lastWordReadIn("c0") shouldBe 400
+        repository.lastWordReadIn("c9").shouldBeNull()
+    }
+
     /** Cada campo que el paso 0 copia de su sesión, uno a uno. */
     private fun SessionStepRecord.shouldMirror(s: SessionRecord) {
         sessionId shouldBe s.id
@@ -621,12 +763,14 @@ class RoomSessionRepositoryTest {
         comprehensionCorrected shouldBe s.comprehensionCorrected
         effectiveWpm shouldBe s.effectiveWpm
         scoreFormulaId shouldBe s.scoreFormulaId
+        continuedToEnd shouldBe s.continuedToEnd
+        sittingId shouldBe s.sittingId
     }
 
     /** Una escritura al azar de [cadaEscrituraDeUnaSesionDeUnTextoDejaSuPasoCeroIgualAElla]. */
     private data class Write(
         val close: Boolean,
-        val completed: Boolean,
+        val ending: Ending,
         val words: Int,
         val comprehension: Double?,
         val via: Via,
@@ -634,6 +778,12 @@ class RoomSessionRepositoryTest {
 
     /** Por dónde entra la escritura: las tres vías que escriben una sesión ya creada. */
     private enum class Via { UPDATE, BLOCK, CLOSE }
+
+    /**
+     * Cómo deja el trozo una escritura: sin terminar, visto entero (`completed`) o terminado por una
+     * continuación (`continuedToEnd`, v11). Excluyentes, como en `SessionLifecycle.finish`.
+     */
+    private enum class Ending { UNFINISHED, COMPLETED, CONTINUED_TO_END }
 
     /**
      * Una base como la del móvil, con el perfil `local` y los niveles sembrados: la de [open] nace sin
@@ -699,6 +849,29 @@ class RoomSessionRepositoryTest {
         completed = completed,
         startedAt = Instant.ofEpochMilli(startedAt),
     )
+
+    /**
+     * Un fragmento como [block] —el primero de su sesión, `orderIndex` 0—, de la sesión y el paso dados, que
+     * se cerró en [endedAt] (ms) y cubrió las palabras [words] del trozo; null = ninguna (`RecordBlock.NO_WORD`).
+     */
+    private fun fragment(
+        id: String,
+        sessionId: String,
+        stepIndex: Int,
+        endedAt: Long,
+        words: IntRange?,
+    ) = block.copy(
+        id = id,
+        sessionId = sessionId,
+        stepIndex = stepIndex,
+        startedAt = Instant.ofEpochMilli(endedAt - 500),
+        endedAt = Instant.ofEpochMilli(endedAt),
+        startWordIndex = words?.first ?: RecordBlock.NO_WORD,
+        endWordIndex = words?.last ?: RecordBlock.NO_WORD,
+    )
+
+    /** Tandas de lectura de corrido: como las escribe el lector, un identificador por tanda. */
+    private val sittingIds = listOf("tanda-1", "0b7c9e2a-4f1d-4c3b-9a8e-5d6f7a8b9c0d")
 
     private val snapshot = SessionConfigSnapshot.of(
         UserPreferences(readerTheme = ReaderTheme.LIGHT, orpEnabled = true),

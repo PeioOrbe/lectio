@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.ExperimentRunRecord
 import app.lectio.core.model.ExperimentSlotRecord
 import app.lectio.core.model.FatigueReportRecord
@@ -149,7 +150,11 @@ class RunViewModel @Inject constructor(
         // que hace que el informe vea las mismas lecturas que el panel y que el adaptativo
         val steps: List<SessionStepRecord> = records.flatMap { sessions.stepsFor(it) }
         val reports: List<FatigueReportRecord> = sessionIds.mapNotNull { fatigue.get(it) }
-        return experimentReportOf(run, slots, records, steps, reports)
+        // los fragmentos traen el periodo de fotograma **medido** (`session_block.framePeriodNanos`): sin
+        // ellos el informe diría que no se midió en ninguna lectura. Son una consulta por plaza cumplida,
+        // 24 como mucho, al abrir el informe
+        val blocks: List<BlockRecord> = records.flatMap { sessions.blocksOf(it.id) }
+        return experimentReportOf(run, slots, records, steps, reports, blocks)
     }
 
     /**

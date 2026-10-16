@@ -11,6 +11,7 @@ import androidx.sqlite.execSQL
 import app.lectio.core.database.dao.AdaptiveDao
 import app.lectio.core.database.dao.AnswerDao
 import app.lectio.core.database.dao.BlockDao
+import app.lectio.core.database.dao.BookQuizDao
 import app.lectio.core.database.dao.DashboardDao
 import app.lectio.core.database.dao.DiscontinuityDao
 import app.lectio.core.database.dao.DrillDao
@@ -21,12 +22,15 @@ import app.lectio.core.database.dao.ProfileDao
 import app.lectio.core.database.dao.QuestionDao
 import app.lectio.core.database.dao.RetentionDao
 import app.lectio.core.database.dao.SessionDao
+import app.lectio.core.database.dao.SummaryDao
 import app.lectio.core.database.dao.TextDao
 import app.lectio.core.database.dao.TransferDao
 import app.lectio.core.database.entity.AdaptiveStateEntity
 import app.lectio.core.database.entity.AdaptiveUpdateEntity
 import app.lectio.core.database.entity.AnswerEntity
 import app.lectio.core.database.entity.BlockSegmentEntity
+import app.lectio.core.database.entity.BookQuizEntity
+import app.lectio.core.database.entity.BookQuizItemEntity
 import app.lectio.core.database.entity.DeviceDiscontinuityEntity
 import app.lectio.core.database.entity.DrillResultEntity
 import app.lectio.core.database.entity.DrillTrialEntity
@@ -43,6 +47,7 @@ import app.lectio.core.database.entity.SessionEntity
 import app.lectio.core.database.entity.SessionStepEntity
 import app.lectio.core.database.entity.TextEntity
 import app.lectio.core.database.entity.TextSegmentEntity
+import app.lectio.core.database.entity.TextSummaryEntity
 import app.lectio.core.database.entity.TransferTestEntity
 import app.lectio.core.database.entity.UserProfileEntity
 import java.time.Clock
@@ -87,6 +92,13 @@ import java.time.Clock
  * cada brazo y qué trozos reserva; y `transfer_test`, las cuatro pruebas de **lectura** del
  * calendario de docs/08 §4.1—, con [MIGRATION_9_10]. Las tres nacen vacías y no tocan ninguna tabla
  * anterior.
+ *
+ * Versión 11 (fase 9): leer un libro de corrido y responder sus preguntas, con [MIGRATION_10_11]. Columnas
+ * nuevas en tablas que ya había —`text.pageMap`, el mapa de páginas de un PDF; y `continuedToEnd`, la
+ * continuación que termina su trozo, y `sittingId`, la tanda de lectura de corrido, las dos en `session`
+ * y en su espejo `session_step`— y tres tablas que nacen vacías: `text_summary`, la cola y el resultado
+ * de los resúmenes del modelo del PC, y `book_quiz` y `book_quiz_item`, el cuestionario de un libro. Es
+ * **una** migración para las tres áreas de la fase: una base, una versión.
  */
 @Database(
     entities = [
@@ -112,6 +124,9 @@ import java.time.Clock
         ExperimentRunEntity::class,
         ExperimentSlotEntity::class,
         TransferTestEntity::class,
+        TextSummaryEntity::class,
+        BookQuizEntity::class,
+        BookQuizItemEntity::class,
     ],
     version = LectioDatabase.VERSION,
     exportSchema = true,
@@ -166,6 +181,20 @@ abstract class LectioDatabase : RoomDatabase() {
     abstract fun transferDao(): TransferDao
 
     /**
+     * La cola de los resúmenes del modelo del PC y lo que devolvió (`text_summary`), que estrena la v11:
+     * una fila por trozo, capítulo o libro, que es a la vez el trabajo pendiente y su resultado. Una fila
+     * ya resuelta no se reescribe.
+     */
+    abstract fun summaryDao(): SummaryDao
+
+    /**
+     * El cuestionario de un libro (`book_quiz` y `book_quiz_item`), que estrena la v11. Las preguntas que
+     * enseñó se congelan al crearlo, y no hay por dónde reescribirlas: lo único que cambia después son
+     * las respuestas y la entrega.
+     */
+    abstract fun bookQuizDao(): BookQuizDao
+
+    /**
      * Las lecturas del panel de docs/07 §8 (fase 7). **No añade tablas ni columnas**: son dos consultas
      * de lectura sobre `session_step`, `answer` y `question`, así que el esquema exportado no cambia y
      * `MigrationTest` sigue valiendo igual.
@@ -173,7 +202,7 @@ abstract class LectioDatabase : RoomDatabase() {
     abstract fun dashboardDao(): DashboardDao
 
     companion object {
-        const val VERSION = 10
+        const val VERSION = 11
         const val NAME = "lectio.db"
 
         /** El perfil que todas las sesiones llevan desde la v1 (hueco G7): `SessionLifecycle.LOCAL_PROFILE`. */
@@ -459,6 +488,42 @@ abstract class LectioDatabase : RoomDatabase() {
         }
 
         /**
+         * La v11 (fase 9): leer un libro de corrido y responder sus preguntas. **Una sola migración para
+         * las tres áreas de la fase**, en este orden: las columnas nuevas de tablas que ya había
+         * ([ALTER_V11]), la cola de resúmenes del modelo del PC (`CREATE_V11_SUMMARY` e
+         * `INDEX_V11_SUMMARY`, en `SummarySchema.kt`) y el cuestionario del libro
+         * (`CREATE_V11_BOOK_QUIZ` e `INDEX_V11_BOOK_QUIZ`, en `BookQuizSchema.kt`). Cada área escribe
+         * el SQL de sus tablas al lado de sus entidades, y este es el único sitio que las junta.
+         *
+         * Lo que llega a las filas que ya había, columna a columna:
+         *
+         * - `text.pageMap` es **`'UNKNOWN'` solo en los PDF** y nulo en todo lo demás. Un PDF de la v10
+         *   tenía páginas y el mapa no se calculó, y no se puede calcular ya, porque el original no se
+         *   guarda (docs/10 §28a): eso es un «no lo sabemos» y lleva centinela (docs/03 §4). Un texto
+         *   pegado, un TXT, un MD o uno curado **no tienen páginas**, y el nulo lo dice: marcarlos
+         *   también diría que tuvieron páginas y se perdieron, que es falso.
+         * - `continuedToEnd` llega a 0 en `session` y en `session_step`, y ese 0 **no es un valor por
+         *   defecto sino el hecho de la v10**, cuya regla no dejaba que ninguna continuación terminara
+         *   su trozo: una lectura retomada otro día empezaba a mitad y nunca era completa.
+         * - `sittingId` llega nulo en las dos, y también es el hecho: la v10 no leía de corrido, así que
+         *   no hubo ninguna tanda.
+         *
+         * Las tres tablas nuevas nacen vacías: no hubo resúmenes ni cuestionarios antes de la v11.
+         *
+         * Pensada para el SQLite de la API 26 (3.18): solo `ALTER TABLE … ADD COLUMN`, un `UPDATE`
+         * simple y `CREATE`, sin recrear ninguna tabla —de `session` cuelgan en CASCADE sus pasos y sus
+         * fragmentos, y de `text` sus segmentos, y un `DROP` se los llevaría—. Los `DEFAULT` del SQL
+         * están solo para poder añadir una columna NOT NULL a una tabla con filas: las entidades no
+         * declaran `defaultValue`, como en la v2 → v3.
+         */
+        val MIGRATION_10_11: Migration = object : Migration(10, 11) {
+            override fun migrate(connection: SQLiteConnection) {
+                (ALTER_V11 + CREATE_V11_SUMMARY + INDEX_V11_SUMMARY + CREATE_V11_BOOK_QUIZ + INDEX_V11_BOOK_QUIZ)
+                    .forEach(connection::execSQL)
+            }
+        }
+
+        /**
          * Todas las migraciones, en orden, una por salto de versión, con la v5 → v6 sobre [clock].
          * Es la **única** lista: [build] registra esta y [MIGRATIONS] es esta con el reloj del
          * sistema. Hubo dos copias a mano y la guarda de la regla 3 (`cadaSaltoDeVersionTieneSuMigracion`)
@@ -475,6 +540,7 @@ abstract class LectioDatabase : RoomDatabase() {
             MIGRATION_7_8,
             MIGRATION_8_9,
             MIGRATION_9_10,
+            MIGRATION_10_11,
         )
 
         /** [migrations] con el reloj del sistema: lo que corre en el móvil. */
@@ -1041,6 +1107,22 @@ private val INDEX_V10 = listOf(
     "CREATE UNIQUE INDEX IF NOT EXISTS `index_experiment_slot_sessionId` ON `experiment_slot` (`sessionId`)",
     "CREATE UNIQUE INDEX IF NOT EXISTS `index_transfer_test_sessionId_stepIndex` " +
         "ON `transfer_test` (`sessionId`, `stepIndex`)",
+)
+
+/**
+ * Las columnas de la v11 en tablas que ya había, y el centinela de `pageMap` en los PDF (el porqué de
+ * cada valor, en el KDoc de `MIGRATION_10_11`). `pageMap` y `sittingId` son `TEXT` que admite nulo, así
+ * que se añaden sin `DEFAULT` y nacen nulas; `continuedToEnd` es un booleano NOT NULL, y su `DEFAULT 0`
+ * solo está para poder añadirlo a una tabla con filas. Ningún índice nuevo: `sittingId` se cuenta en
+ * memoria, y las consultas del progreso ya van por `session_step(textId)`.
+ */
+private val ALTER_V11 = listOf(
+    "ALTER TABLE `text` ADD COLUMN `pageMap` TEXT",
+    "UPDATE `text` SET `pageMap` = 'UNKNOWN' WHERE `source` = 'PDF'",
+    "ALTER TABLE `session` ADD COLUMN `continuedToEnd` INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE `session` ADD COLUMN `sittingId` TEXT",
+    "ALTER TABLE `session_step` ADD COLUMN `continuedToEnd` INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE `session_step` ADD COLUMN `sittingId` TEXT",
 )
 
 private val INDEX_V7 = listOf(

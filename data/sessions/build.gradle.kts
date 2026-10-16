@@ -30,9 +30,12 @@ dependencies {
     // Solo por los dos traductores de `text` y `text_segment`, que el volcado de copia de
     // seguridad necesita y que no se duplican aquí (docs/03 §5).
     implementation(project(":data:library"))
-    // Fase 3: la política de docs/06 §1 se monta aquí, que es donde está el grafo de Hilt. El
-    // remoto y el del dispositivo no entran: son de otra fase, y no estar en el grafo es lo que
-    // mantiene la regla 7 (INTERNET solo en :qgen:remote) sin tener que vigilarla.
+    // Fase 3: la política de docs/06 §1 se monta aquí, que es donde está el grafo de Hilt. Ni el
+    // remoto ni el del dispositivo entran en el resolutor (docs/10 §145). El modelo del PC de la
+    // fase 9 sí está en el grafo, pero entra por :app, con el `RemoteModelModule` de :qgen:remote, y
+    // este módulo solo ve su puerto `BookQuestionModel`, de :qgen:api, que le llega por :domain: no
+    // depende de :qgen:remote, el único módulo con INTERNET (regla 7). Que el permiso no venga de
+    // otro sitio ya no se vigila a mano: lo comprueba NetworkPermissionOriginTest, en :app.
     implementation(project(":qgen:local"))
     // `withTransaction`: la restauración cruza once DAO y tiene que ir en una sola transacción,
     // y `@Transaction` solo alcanza a los métodos de su propio DAO. room-ktx es `implementation`
@@ -42,9 +45,10 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
-    // La cola de las sondas de retención y el trabajo periódico de la copia diaria (docs/09 G294: el
-    // trabajador vive aquí, sin módulo nuevo). `androidx.work` solo llega hasta este módulo y :app: :domain
-    // lo ve como el puerto `RetentionScheduler` (regla 1).
+    // La cola de las sondas de retención, el trabajo periódico de la copia diaria y, desde la fase 9,
+    // la cola del modelo del PC (docs/09 G294: los trabajadores viven aquí, sin módulo nuevo).
+    // `androidx.work` solo llega hasta este módulo y :app: :domain lo ve como los puertos
+    // `RetentionScheduler` y `SummaryQueueScheduler` (regla 1).
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.hilt.work)
     // `@HiltWorker` necesita **dos** procesadores: el de Dagger, arriba, y éste, que genera la fábrica

@@ -1,5 +1,7 @@
 package app.lectio.feature.reader
 
+import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.FixationLimits
@@ -12,6 +14,8 @@ import app.lectio.domain.CalibrationText
 import app.lectio.domain.CompleteReadingStep
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.EnsureSegments
+import app.lectio.domain.ObserveBookProgress
+import app.lectio.domain.ObserveBookQuizOffer
 import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.PrepareReading
 import app.lectio.domain.PrepareStepReading
@@ -32,6 +36,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -72,6 +78,13 @@ sealed interface ReaderEvent {
      * abierta. La navegación vuelve al anfitrión de la sesión, que pregunta por el paso siguiente.
      */
     data class StepDone(val sessionId: String) : ReaderEvent
+
+    /**
+     * El cuestionario del libro de [textId] (fase 9), desde el resumen de una tanda de corrido. Sale por la
+     * navegación porque es otra pantalla con su propio ViewModel, y lo natural es que sustituya al lector:
+     * la tanda ya está cerrada y no queda nada que hacer en él.
+     */
+    data class OpenBookQuiz(val textId: String) : ReaderEvent
 }
 
 /**
@@ -94,6 +107,31 @@ sealed interface ReaderEvent {
  *
  * El bloque de calibración (docs/08 §7) recorre el mismo camino sin sesión —sin binding—: lo que se
  * mide es la presentación, y por eso no se presenta por otro sitio.
+ *
+ * **De corrido** (fase 9) es una [FreeSession] que encadena: al acabar un trozo no hay resumen, sino otra
+ * pasada sobre el trozo siguiente a la velocidad que se llevaba, sin navegar —navegar crearía una entrada
+ * de la pila y un ViewModel por trozo, y perdería la suma de la tanda—. Parar, o llegar al final del libro,
+ * enseña el resumen de la tanda ([ReaderUiState.SittingEnded]) sin salir del lector, con «Seguir leyendo»
+ * y, al final, el cuestionario del libro. Entre dos trozos solo la cuenta atrás de siempre: ningún `delay`
+ * nuevo (regla 4), y el trozo siguiente se prepara cuando el anterior ya no presenta (docs/02 §5).
+ *
+ * **Lo que falla al escribir** (docs/07 §8) no se lleva el proceso: todo lo que escribe en la base —abrir la
+ * sesión, cada fragmento, cerrarla, salir— corre en [guarded], cuyo manejador lo registra y deja la pantalla
+ * en [ErrorReason.SAVE_FAILED], que dice que lo no guardado se ha perdido. También corren ahí las pocas
+ * lecturas que no son tolerantes —los ajustes al volver, el texto de calibración—, para que nada del lector
+ * quede sin red; por eso la frase dice «leer o guardar» y no nombra solo un guardado. Nunca se enseña el
+ * mensaje de la excepción. Un paso ya hecho, o de una sesión cerrada, no es un error: sigue con la sesión
+ * ([ReaderEvent.StepDone], docs/02 §4). Y un texto sin cuerpo tras restaurar desde la nube lo dice así
+ * ([ErrorReason.BODY_MISSING], docs/03 §5.1).
+ *
+ * **Tras matar el proceso** (docs/10 §103d, docs/07 §7) la ruta vuelve a llamar a [start] con sus mismos
+ * argumentos, que no dicen qué sesión abrió esta entrada. Por eso el lector la apunta en su
+ * [SavedStateHandle] ([OPENED_SESSION_KEY]) cada vez que una lectura libre abre o retoma una —la primera,
+ * la de cada trozo de corrido, la de «Leer otra vez» y la de G12—, y al volver manda esa: abierta, se
+ * retoma por sus fragmentos y en su palabra, con la ventana de 30 minutos; cerrada —la muerte llegó en el
+ * resumen—, el lector sale sin empezar otra lectura, que gastaría otra variante o volvería al primer
+ * trozo de un libro ya terminado. Un paso lleva su sesión en la ruta, y la calibración no abre ninguna:
+ * ninguno de los dos la apunta.
  */
 @Suppress("TooManyFunctions") // una función por transición de la pantalla; la lógica está en la pasada y la sesión
 @HiltViewModel
@@ -104,6 +142,16 @@ class ReaderViewModel internal constructor(
     private val clock: Clock,
     /** Donde se trocea y se tokeniza (docs/02 §5): [Dispatchers.Default] en la app; el del test en las pruebas. */
     private val work: CoroutineDispatcher,
+    /**
+     * Dónde va lo que falla en [guarded]: `Log.w` en la app. Es una costura porque los tests del
+     * lector corren en la JVM sin Robolectric, donde `Log` no existe, y para que puedan ver qué se registró.
+     */
+    private val warn: (String, Throwable) -> Unit = { message, error -> Log.w(TAG, message, error) },
+    /**
+     * Lo que sobrevive a la muerte del proceso en esta entrada de la navegación: la sesión libre que abrió
+     * ([OPENED_SESSION_KEY]). En la app lo da Hilt; en el arnés, uno vacío o el de un lector anterior.
+     */
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
     @Inject
     @Suppress("LongParameterList") // un caso de uso por dependencia, como los inyecta Hilt
@@ -121,7 +169,10 @@ class ReaderViewModel internal constructor(
         recordStep: RecordStepBlock,
         completeStep: CompleteReadingStep,
         abandonSession: AbandonTrainingSession,
+        bookProgress: ObserveBookProgress,
+        bookQuizOffer: ObserveBookQuizOffer,
         clock: Clock,
+        savedState: SavedStateHandle,
     ) : this(
         ReaderUseCases(
             prepareReading,
@@ -133,14 +184,30 @@ class ReaderViewModel internal constructor(
             suggestedStart,
             levelTable,
             StepUseCases(prepareStep, recordStep, completeStep, abandonSession),
+            bookProgress,
+            bookQuizOffer,
         ),
         settings,
         clock,
         Dispatchers.Default,
+        savedState = savedState,
     )
 
     private val _uiState = MutableStateFlow<ReaderUiState>(ReaderUiState.Loading)
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
+
+    /**
+     * El ámbito de todo lo que escribe en la base (docs/07 §8): el de [viewModelScope] —su trabajo supervisor
+     * y su hilo— con un manejador que recoge lo que una escritura lance. Como los hijos de un trabajo
+     * supervisor son raíz para el manejador, una escritura que falla no cancela a las demás ni se lleva el
+     * proceso; la cancelación no lo dispara. La pantalla pasa a [ErrorReason.SAVE_FAILED]: lo que no llegó a
+     * guardarse se ha perdido, y el «Volver» de siempre sale de la lectura. Van también aquí `load` y
+     * `syncSettings`, que solo leen: un fallo suyo es raro —la preparación ya es tolerante, y queda leer los
+     * ajustes—, y la frase de [ErrorReason.SAVE_FAILED] lo cubre sin afirmar un guardado fallido.
+     */
+    private val guarded = CoroutineScope(
+        viewModelScope.coroutineContext + CoroutineExceptionHandler { _, error -> saveFailed(error) },
+    )
 
     /**
      * Por un canal y no por un flujo compartido, como en el modo 1 (docs/02 §1.1: `Channel` para los eventos
@@ -175,6 +242,15 @@ class ReaderViewModel internal constructor(
     private var pendingReading: Reading? = null
     private var device: DeviceContext? = null
 
+    /** El cuestionario del libro ya se pidió a la navegación: no se vuelve a pedir ([openBookQuiz]). */
+    private var bookQuizRequested = false
+
+    /**
+     * La sesión cuyo cuestionario ya se pidió a la navegación ([requestMeasure]): «Medir» no se vuelve a
+     * pedir para ella. Es por sesión y no un booleano para que «Leer otra vez», que abre otra, pueda medir.
+     */
+    private var measureRequestedFor: String? = null
+
     /**
      * [segmentId] es el trozo que se quiere leer; sin él, el primero del texto (docs/05 §5). Con
      * [sessionId], la sesión que se retoma. Con [levelId], una sesión del programa de ese nivel
@@ -183,8 +259,17 @@ class ReaderViewModel internal constructor(
      *
      * Con [stepIndex] (y [sessionId]) se lee **ese paso** de esa sesión con plan ([StepSession]): el
      * texto, el trozo, el modo y la configuración salen del paso, y lo demás que llegue se ignora.
+     *
+     * Con [continuous] se pide leer **de corrido** (fase 9): el trozo y la palabra salen del marcador del
+     * libro y [segmentId] no cuenta; con [sessionId] se retoma esa sesión y después se sigue encadenando. Es
+     * una petición: un texto curado o una lectura con nivel se leen como siempre (`ContinuousReading.applies`).
+     *
+     * Si esta entrada ya abrió una sesión libre antes de que el sistema matara el proceso
+     * ([OPENED_SESSION_KEY]), manda ella sobre [sessionId] ([restoreOpened]).
      */
-    @Suppress("LongParameterList") // los argumentos de la ruta del lector, uno a uno
+    // Los argumentos de la ruta del lector, uno a uno; y tres salidas: ya empezado, restaurado tras matar el
+    // proceso, o empezar de verdad.
+    @Suppress("LongParameterList", "ReturnCount")
     fun start(
         textId: String?,
         segmentId: String?,
@@ -192,12 +277,32 @@ class ReaderViewModel internal constructor(
         guided: Boolean = false,
         levelId: Int? = null,
         stepIndex: Int? = null,
+        continuous: Boolean = false,
     ) {
         if (startedOnce) return
         startedOnce = true
+        fun free(
+            text: String,
+            resume: String?,
+        ) = FreeSession(
+            use = use,
+            textId = text,
+            requestedSegmentId = segmentId,
+            resumeSessionId = resume,
+            requestedGuided = guided,
+            levelId = levelId,
+            requestedContinuous = continuous,
+            onOpened = ::rememberOpened,
+        )
+        val opened = savedState.get<String>(OPENED_SESSION_KEY)
+        if (stepIndex == null && textId != null && opened != null) {
+            val restored = free(textId, resume = opened)
+            guarded.launch { restoreOpened(opened, restored) }
+            return
+        }
         binding = when {
             stepIndex != null && sessionId != null -> StepSession(use, sessionId, stepIndex)
-            stepIndex == null && textId != null -> FreeSession(use, textId, segmentId, sessionId, guided, levelId)
+            stepIndex == null && textId != null -> free(textId, resume = sessionId)
             else -> null
         }
         if (binding == null) {
@@ -209,6 +314,33 @@ class ReaderViewModel internal constructor(
         beginPass()
     }
 
+    /**
+     * La entrada se restaura tras matar el proceso con la sesión libre que había abierto, [sessionId]
+     * (docs/10 §103d). Si sigue abierta, se retoma ([restored] la pide como sesión que retomar): por sus
+     * fragmentos, en su palabra y con la ventana de 30 minutos, que [FreeSession.prepare] aplica. Si ya está
+     * cerrada, la muerte llegó en el resumen —el de un trozo o el de la tanda, que no se guardan—: el lector
+     * sale sin empezar ninguna lectura. El resumen y su «Medir» se pierden, pero la sesión queda como se
+     * cerró, sin gastar otra variante ni releer el primer trozo de un libro terminado. Si no se puede leer,
+     * se pide igual, y la preparación, tolerante, lo trata como no tener sesión que retomar.
+     */
+    private suspend fun restoreOpened(
+        sessionId: String,
+        restored: FreeSession,
+    ) {
+        val saved = tolerantly { use.sessions.get(sessionId) }
+        if (saved != null && !saved.isOpen) {
+            emit(ReaderEvent.Exit)
+            return
+        }
+        binding = restored
+        beginPass()
+    }
+
+    /** Apunta la sesión libre que esta entrada acaba de abrir o retomar, para encontrarla tras matar el proceso. */
+    private fun rememberOpened(sessionId: String) {
+        savedState[OPENED_SESSION_KEY] = sessionId
+    }
+
     /** El bloque de calibración de docs/08 §7: texto fijo a 400 WPM, sin sesión; el informe va a logcat. */
     fun startCalibration() {
         if (startedOnce) return
@@ -216,10 +348,15 @@ class ReaderViewModel internal constructor(
         beginPass()
     }
 
-    /** Una pasada nueva y el texto preparado para ella. */
-    private fun beginPass() {
-        pass = ReadingPass(viewModelScope, _uiState, clock, binding)
-        viewModelScope.launch { load() }
+    /**
+     * Una pasada nueva y el texto preparado para ella. [carried] es lo que lleva a la sesión que se abra:
+     * de corrido, la palabra del marcador del trozo siguiente (0 si nadie lo empezó) y la velocidad que se
+     * llevaba.
+     */
+    private fun beginPass(carried: Carried? = null) {
+        pass = ReadingPass(guarded, _uiState, clock, binding)
+        pass.carried = carried
+        guarded.launch { load() }
     }
 
     /**
@@ -231,31 +368,67 @@ class ReaderViewModel internal constructor(
         val m = withContext(work) { if (b == null) use.prepareReading.calibration() else b.prepare() }
         _guided.value = b?.guided ?: false
         when {
-            m == null -> _uiState.value = ReaderUiState.Error(
-                if (b is StepSession) ErrorReason.STEP_UNAVAILABLE else ErrorReason.TEXT_NOT_FOUND,
-            )
+            // un paso ya hecho, o de una sesión cerrada: se sigue con la sesión, sin escribir nada (docs/02 §4)
+            m == null && b is StepSession && b.gone -> stepGone(b)
+            m == null -> _uiState.value = ReaderUiState.Error(unavailable(b))
             m.tokens.none { it.isWord } -> _uiState.value = ReaderUiState.Error(ErrorReason.EMPTY_TEXT)
             else -> _material.value = m
         }
     }
 
     /**
+     * Por qué no hay nada que leer: el texto sin cuerpo tras restaurar desde la nube (docs/03 §5.1), un paso
+     * que no es para este lector o un texto que no está. Cada uno con su frase, y ninguna dice lo que no pasó.
+     */
+    private fun unavailable(b: SessionBinding?): ErrorReason = when {
+        b?.bodyMissing == true -> ErrorReason.BODY_MISSING
+        b is StepSession -> ErrorReason.STEP_UNAVAILABLE
+        else -> ErrorReason.TEXT_NOT_FOUND
+    }
+
+    /**
+     * El paso pedido ya no es para leer (lo cerró una pasada anterior, o la sesión está cerrada): como al
+     * terminarlo, la navegación vuelve al anfitrión, que pregunta a la base qué paso toca. Como en el
+     * ejercicio (`DrillRunViewModel`), no es un error que enseñar.
+     */
+    private fun stepGone(b: StepSession) {
+        _uiState.value = ReaderUiState.StepDone
+        emit(ReaderEvent.StepDone(b.sessionId))
+    }
+
+    /**
+     * Algo de [guarded] falló (docs/07 §8), casi siempre una escritura: se registra —el tipo y la traza van al
+     * registro, nunca a la pantalla— y la lectura se deja en [ErrorReason.SAVE_FAILED]. Lo que no llegó a
+     * guardarse no se recupera, y la pantalla no lo promete.
+     */
+    private fun saveFailed(error: Throwable) {
+        warn("el lector no pudo leer o guardar sus datos (${error::class.simpleName})", error)
+        _uiState.value = ReaderUiState.Error(ErrorReason.SAVE_FAILED)
+    }
+
+    /**
      * La pantalla ya midió el texto con la geometría real: ahora sí hay sesión, y la pasada empieza. La
      * sesión se abre antes de los avisos y de la cuenta atrás.
+     *
+     * Los avisos previos son tres, y los tres los mira la ruta: el ahorro de batería ([device]), las
+     * animaciones desactivadas y [screenReaderActive], un lector de pantalla que explora al tacto, que durante
+     * la presentación no puede decir las palabras (docs/07 §10).
      */
     fun onCompiled(
         compiled: Presented,
         device: DeviceContext,
         animationsDisabled: Boolean,
+        screenReaderActive: Boolean = false,
     ) {
         val m = _material.value ?: return
         this.device = device
-        viewModelScope.launch {
+        guarded.launch {
             val prefs = m.preferences.coherent()
             val carried = pass.carried
             val opening = binding?.open(m, compiled, device, carried)
                 ?: Opening(CalibrationText.WPM.coerceIn(prefs.minWpm, prefs.maxWpm), carried?.word ?: 0)
             val runner = pass.begin(m, compiled, frameNanosOf(device.displayRefreshHz), opening)
+            val continuous = (binding as? FreeSession)?.continuous == true
             val reading = Reading(
                 compiled = compiled,
                 runner = runner,
@@ -278,15 +451,22 @@ class ReaderViewModel internal constructor(
                 speedLocked = (binding as? StepSession)?.speedLocked == true,
                 // docs/10 §179c: en un bloque de un experimento el WPM no se pinta ni se cambia
                 experiment = (binding as? StepSession)?.experiment == true,
+                // de corrido (fase 9): el lugar en el libro y, si el trozo abre un capítulo, su título
+                continuous = continuous,
+                book = m.book,
+                chapterCard = if (continuous) ContinuousReading.chapterCard(m.book, opening.word) else null,
             )
             // una vez por lectura; en una sesión con plan, una vez por sesión y en el paso en que el ahorro
             // de batería la marca (StepSession.warnsAtStart)
-            val warn = !warningsShown &&
-                binding?.warnsAtStart != false &&
-                (device.powerSaveActive || animationsDisabled)
+            val anyWarning = device.powerSaveActive || animationsDisabled || screenReaderActive
+            val warn = !warningsShown && binding?.warnsAtStart != false && anyWarning
             warningsShown = true
             pendingReading = reading
-            _uiState.value = if (warn) ReaderUiState.Warnings(device.powerSaveActive, animationsDisabled) else reading
+            _uiState.value = if (warn) {
+                ReaderUiState.Warnings(device.powerSaveActive, animationsDisabled, screenReaderActive)
+            } else {
+                reading
+            }
         }
     }
 
@@ -300,9 +480,34 @@ class ReaderViewModel internal constructor(
             // pediría el destino que ya está abierto y podría no llegar a ninguna parte
             ReaderIntent.ReadAgain, ReaderIntent.RepeatChunk -> readAgain()
             ReaderIntent.NextChunk -> nextChunk()
-            else -> if (state is Reading && !pass.closing && binding?.locks(intent) != true) {
-                pass.onIntent(state, intent) || onReadingIntent(state, intent)
-            }
+            ReaderIntent.ContinueReading -> continueReading()
+            ReaderIntent.OpenBookQuiz -> openBookQuiz(state)
+            else -> onPassIntent(state, intent)
+        }
+    }
+
+    /**
+     * «Responder las preguntas del libro» desde el resumen de la tanda (fase 9): se pide a la navegación
+     * **una sola vez** (R6, hallazgo 23). El resumen sigue en pantalla, y el lector compuesto y
+     * escuchando, mientras dura el fundido hacia el cuestionario: un doble toque, Intro con teclado o una
+     * segunda activación de TalkBack emitían otro evento, y la navegación apilaba un segundo cuestionario
+     * encima del primero —`StartBookQuiz` no tiene cerrojo—. La navegación sustituye el lector por el
+     * cuestionario, así que una vez por lector es una vez por resumen.
+     */
+    private fun openBookQuiz(state: ReaderUiState) {
+        val summary = (state as? ReaderUiState.SittingEnded)?.summary ?: return
+        if (bookQuizRequested) return
+        bookQuizRequested = true
+        emit(ReaderEvent.OpenBookQuiz(summary.textId))
+    }
+
+    /** Lo que llega con una lectura en marcha: primero la pasada, y si no es suyo, [onReadingIntent]. */
+    private fun onPassIntent(
+        state: ReaderUiState,
+        intent: ReaderIntent,
+    ) {
+        if (state is Reading && !pass.closing && binding?.locks(intent) != true) {
+            pass.onIntent(state, intent) || onReadingIntent(state, intent)
         }
     }
 
@@ -318,14 +523,19 @@ class ReaderViewModel internal constructor(
             }
             ReaderIntent.BlockEnded -> {
                 pass.close()
-                viewModelScope.launch { finish(s) }
+                guarded.launch { finish(s) }
             }
             ReaderIntent.ConfirmExit -> {
                 pass.close()
-                viewModelScope.launch {
+                guarded.launch {
                     pass.closeFragment(s)
-                    binding?.abandon()
-                    emit(ReaderEvent.Exit)
+                    val b = binding
+                    if (b is FreeSession && b.continuous) {
+                        stopSitting(b)
+                    } else {
+                        b?.abandon()
+                        emit(ReaderEvent.Exit)
+                    }
                 }
             }
             else -> return onFrozenChange(s, intent)
@@ -396,7 +606,7 @@ class ReaderViewModel internal constructor(
         pass.interrupt(s)
         _material.value = null
         _uiState.value = ReaderUiState.Loading
-        viewModelScope.launch {
+        guarded.launch {
             pass.closeFragment(s)
             binding?.abandon()
             settings.update(change)
@@ -421,7 +631,7 @@ class ReaderViewModel internal constructor(
      */
     private fun syncSettings() {
         val b = binding ?: return
-        viewModelScope.launch {
+        guarded.launch {
             val prefs = settings.preferences.first().coherent()
             pass.whenSaved { applySettings(b, prefs) }
         }
@@ -472,12 +682,18 @@ class ReaderViewModel internal constructor(
      * sesión del programa completa no se queda en él: el cuestionario es parte de ella (docs/07 §7.1)
      * y la navegación sustituye al lector por él. Si lo leído era un trozo, el resumen ofrece el
      * siguiente cuando llega la propuesta de la biblioteca, sin esperarla para enseñarse.
+     *
+     * De corrido (fase 9) no hay resumen del trozo: sigue la tanda ([continueSitting]).
      */
     private suspend fun finishFree(
         b: FreeSession,
         s: Reading,
     ) {
         val (closed, next) = b.finish() ?: return
+        if (next == ReaderProgram.AfterClose.CONTINUE) {
+            continueSitting(b, s)
+            return
+        }
         _uiState.value = ReaderUiState.Finished(
             BlockSummary(
                 wordsPresented = closed.wordsPresented,
@@ -494,7 +710,7 @@ class ReaderViewModel internal constructor(
             ),
         )
         when (next) {
-            ReaderProgram.AfterClose.MEASURE -> emit(ReaderEvent.Measure(closed.id))
+            ReaderProgram.AfterClose.MEASURE -> requestMeasure(closed.id)
             ReaderProgram.AfterClose.OFFER_NEXT_CHUNK -> if (b.offerNextChunk(closed)) {
                 _uiState.update { state ->
                     (state as? ReaderUiState.Finished)
@@ -502,8 +718,85 @@ class ReaderViewModel internal constructor(
                         ?: state
                 }
             }
-            ReaderProgram.AfterClose.SUMMARY -> Unit
+            // CONTINUE ya salió arriba, sin pintar el resumen del trozo
+            ReaderProgram.AfterClose.SUMMARY, ReaderProgram.AfterClose.CONTINUE -> Unit
         }
+    }
+
+    /**
+     * De corrido, con el trozo ya cerrado (fase 9): el siguiente sin leer se prepara en otra pasada, a la
+     * velocidad que se llevaba al acabar este y desde su marcador —su primera palabra si nadie lo empezó; si
+     * se leyó a medias, la siguiente a la última leída (R7)—, con la cuenta atrás de siempre y sin resumen;
+     * los avisos previos no vuelven a salir. Sin trozo detrás, el resumen de la tanda con el final del libro;
+     * si no se sabe qué sigue, el resumen de la tanda como si se hubiera parado.
+     */
+    private suspend fun continueSitting(
+        b: FreeSession,
+        s: Reading,
+    ) {
+        when (val step = b.advance()) {
+            is ContinuousStep.Next -> {
+                _uiState.value = ReaderUiState.Loading
+                _material.value = null
+                beginPass(b.carriedToNext(s.wpm))
+            }
+            is ContinuousStep.BookEnd -> endSitting(b, step)
+            ContinuousStep.Unavailable -> _uiState.value = ReaderUiState.SittingEnded(
+                ContinuousReading.summary(b.textId, b.sittingSessions(), b.stoppedPlace(), bookFinished = false),
+            )
+        }
+    }
+
+    /**
+     * Parar de corrido (fase 9): la sesión del trozo se cierra incompleta con el fragmento ya guardado, y
+     * sale el resumen de la tanda sin salir del lector. Ni salida ni cuestionario: la palabra queda para
+     * «Seguir leyendo», y de corrido no se mide nada.
+     */
+    private suspend fun stopSitting(b: FreeSession) {
+        b.stop()
+        _uiState.value = ReaderUiState.SittingEnded(
+            ContinuousReading.summary(b.textId, b.sittingSessions(), b.stoppedPlace(), bookFinished = false),
+        )
+    }
+
+    /**
+     * El final del libro de corrido: el resumen de la tanda con el final del trozo como lugar, terminado solo
+     * si no queda ningún trozo sin leer (H13). La oferta del cuestionario del libro llega después, como el
+     * trozo siguiente del resumen de un trozo: el resumen no la espera para enseñarse.
+     */
+    private suspend fun endSitting(
+        b: FreeSession,
+        end: ContinuousStep.BookEnd,
+    ) {
+        _uiState.value = ReaderUiState.SittingEnded(
+            ContinuousReading.summary(
+                textId = b.textId,
+                sessions = b.sittingSessions(),
+                place = b.endPlace(),
+                bookFinished = end.bookFinished,
+                reachedBookEnd = true,
+                chunksLeft = end.chunksLeft,
+            ),
+        )
+        val offer = b.bookQuizOffer()
+        _uiState.update { state ->
+            (state as? ReaderUiState.SittingEnded)
+                ?.let { it.copy(summary = ContinuousReading.withBookQuiz(it.summary, offer)) }
+                ?: state
+        }
+    }
+
+    /**
+     * «Seguir leyendo» desde el resumen de la tanda: otra tanda, por la palabra guardada, en una sesión
+     * nueva y sin salir del lector. Solo desde ese resumen, y solo en una lectura de corrido.
+     */
+    private fun continueReading() {
+        val b = binding as? FreeSession ?: return
+        if (_uiState.value !is ReaderUiState.SittingEnded) return
+        b.restartFromBookmark()
+        _uiState.value = ReaderUiState.Loading
+        _material.value = null
+        beginPass()
     }
 
     /** Sin sesión que guardar: el informe entero va a logcat y el resumen enseña los dos números del criterio. */
@@ -536,7 +829,20 @@ class ReaderViewModel internal constructor(
      */
     private fun measure() {
         val summary = (_uiState.value as? ReaderUiState.Finished)?.summary ?: return
-        summary.sessionId?.let { emit(ReaderEvent.Measure(it)) }
+        summary.sessionId?.let(::requestMeasure)
+    }
+
+    /**
+     * Pide a la navegación el cuestionario de [sessionId] **una sola vez** (docs/07 §5 y §7.4: sustituye al
+     * lector, una vez). El resumen sigue en pantalla durante el fundido, y un doble toque, Intro con teclado
+     * o una segunda activación de TalkBack emitían otro evento; en una sesión del programa, el toque manual
+     * llegaba además después del que el lector ya había pedido solo. Como en [openBookQuiz], pero por
+     * sesión: «Leer otra vez» abre otra, y esa sí se puede medir.
+     */
+    private fun requestMeasure(sessionId: String) {
+        if (sessionId == measureRequestedFor) return
+        measureRequestedFor = sessionId
+        emit(ReaderEvent.Measure(sessionId))
     }
 
     /** El trozo siguiente del mismo texto: lo abre la navegación, con su sesión nueva (docs/10 §70d). */
@@ -571,8 +877,17 @@ class ReaderViewModel internal constructor(
         viewModelScope.launch { _events.send(event) }
     }
 
-    private companion object {
-        const val MIN_SP = 18f
-        const val MAX_SP = 64f
+    internal companion object {
+        private const val MIN_SP = 18f
+        private const val MAX_SP = 64f
+
+        /**
+         * La clave propia del [SavedStateHandle] con la sesión libre que abrió esta entrada: no pisa los
+         * argumentos de la ruta, que van en el mismo sitio.
+         */
+        const val OPENED_SESSION_KEY = "reader.openedSessionId"
     }
 }
+
+/** La etiqueta de lo que el lector registra, la misma que el resto de la app. */
+private const val TAG = "Lectio"

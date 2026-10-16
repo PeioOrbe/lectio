@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Monocromo del icono adaptativo, PROVISIONAL, para los iconos temáticos de Android 13+: la misma silueta
+  que ic_launcher_foreground, en blanco opaco. El sistema solo mira el canal alfa y lo tiñe con el color
+  del tema del usuario.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M28,62h52v6h-52z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M43.2,40h6v18h-6z" />
+</vector>

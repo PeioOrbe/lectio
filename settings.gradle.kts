@@ -61,6 +61,9 @@ include(":engine:ingest")
 include(":qgen:api")
 include(":qgen:local")
 include(":qgen:curated")
+// Fase 9: el modelo que corre en el PC del usuario con Ollama (docs/10 §145–§148); el único módulo con
+// INTERNET (regla 7).
+include(":qgen:remote")
 
 include(":tracking:api")
 

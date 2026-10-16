@@ -31,6 +31,7 @@ import app.lectio.domain.RetentionScheduler
 import app.lectio.domain.ScheduleRetention
 import app.lectio.domain.ScoreAnswers
 import app.lectio.domain.ScoreStepQuestions
+import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SessionWriteRules
 import app.lectio.domain.SettingsRepository
@@ -222,7 +223,8 @@ internal class MovableClock(var now: Instant) : Clock() {
 /**
  * El cuestionario con los casos de uso de verdad sobre los dobles de este fichero: el de un paso con
  * [stepIndex], el libre sin él. El libre prepara con el corpus curado, que da [StepFixtures.SET] para
- * cualquier trozo.
+ * cualquier trozo. [clock] es también el de [SessionLifecycle], que cierra las sesiones caducadas antes de
+ * un paso (docs/10 §103): moverlo más de 30 minutos tras la última actividad caduca la sesión.
  */
 @Suppress("LongParameterList") // los dobles que el cuestionario necesita, cada uno con su nombre
 internal fun stepViewModel(
@@ -252,6 +254,7 @@ internal fun stepViewModel(
         prepareStep = PrepareStepQuestions(sessions, texts, questions, prepare, clock),
         scoreStep = ScoreStepQuestions(sessions, questions, settings, clock),
         scheduleRetention = ScheduleRetention(probes, probes, probes.ids),
+        lifecycle = SessionLifecycle(sessions, clock, IdSource { error("cerrar una sesión no abre ninguna") }),
         clock = clock,
     )
 }
@@ -259,21 +262,44 @@ internal fun stepViewModel(
 /**
  * La sesión y sus pasos en memoria, con la regla de escritura de Room para completar un paso de
  * preguntas (`SessionWriteRules.requireQuestionStep`) y sus respuestas, que lee [StepQuestionRepository].
- * Con [failWrites], completar un paso falla sin escribir nada, como una transacción que no se hizo.
+ * Con [failWrites], completar un paso falla sin escribir nada, como una transacción que no se hizo; con
+ * [failUpdates], escribir la fila de la sesión falla igual (el cuestionario libre, que escribe ahí su
+ * comprensión). Con [failAnswerReads], leer sus respuestas guardadas falla, como una consulta de Room que no
+ * llega.
+ *
+ * [openBefore] y [close] son lo que `SessionLifecycle.closeExpired` necesita (docs/10 §103): la actividad de
+ * la sesión es la de Room —su comienzo y el final de sus pasos; aquí no hay fragmentos—, y [close] solo cierra
+ * la que sigue abierta, como `RoomSessionRepository`.
  */
 internal class StepSessions(
     var session: SessionRecord? = StepFixtures.session(),
     steps: List<SessionStepRecord>,
     var failWrites: Boolean = false,
+    var failUpdates: Boolean = false,
 ) : SessionRepository by unexpected<SessionRepository>() {
     val steps: MutableMap<Int, SessionStepRecord> = steps.associateBy { it.stepIndex }.toMutableMap()
     val answers = mutableListOf<AnswerRecord>()
+    var failAnswerReads: Boolean = false
 
     override suspend fun get(id: String): SessionRecord? = session?.takeIf { it.id == id }
 
     override suspend fun update(session: SessionRecord) {
+        check(!failUpdates) { "la base no escribe la sesión" }
         this.session = session
     }
+
+    override suspend fun openBefore(before: Instant): List<SessionRecord> =
+        listOfNotNull(session).filter { it.isOpen && activityOf(it) < before }
+
+    override suspend fun close(closed: SessionRecord): Boolean {
+        if (session?.takeIf { it.id == closed.id }?.isOpen != true) return false
+        session = closed
+        return true
+    }
+
+    /** La última actividad guardada (docs/10 §103): el comienzo de la sesión o el final de un paso suyo. */
+    private fun activityOf(session: SessionRecord): Instant =
+        (steps.values.filter { it.sessionId == session.id }.mapNotNull { it.completedAt } + session.startedAt).max()
 
     override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> =
         steps.values.filter { it.sessionId == sessionId }.sortedBy { it.stepIndex }
@@ -308,7 +334,8 @@ internal class StepSessions(
 /**
  * El conjunto guardado —[StepFixtures.SET] si no se dice otro— y las respuestas guardadas en [sessions]:
  * las de un paso, con él (`completeQuestionStep`); las del cuestionario libre, sueltas (`saveAnswers`), y
- * sin clave natural, como en Room: guardarlas dos veces las duplica.
+ * sin clave natural, como en Room: guardarlas dos veces las duplica. Es `ScoreAnswers` quien no las guarda
+ * dos veces, mirando antes [answersOf]; [load] de otro conjunto es null, como un conjunto que ya no está.
  */
 internal class StepQuestionRepository(
     private val sessions: StepSessions,
@@ -325,8 +352,10 @@ internal class StepQuestionRepository(
         sessions.answers += answers
     }
 
-    override suspend fun answersOf(sessionId: String): List<AnswerRecord> =
-        sessions.answers.filter { it.sessionId == sessionId }
+    override suspend fun answersOf(sessionId: String): List<AnswerRecord> {
+        check(!sessions.failAnswerReads) { "la base no lee las respuestas" }
+        return sessions.answers.filter { it.sessionId == sessionId }
+    }
 }
 
 /**

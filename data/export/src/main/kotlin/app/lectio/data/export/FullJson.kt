@@ -46,6 +46,14 @@ import kotlinx.serialization.json.encodeToJsonElement
  * serie de transferencia sin saber qué prueba era cada punto ni contra qué se equiparó. Lo que la
  * restauración hace con ellas —y en qué se desvía de «entra todo»— está en [RestorePlan].
  *
+ * **Y las tres de la v11** (fase 9). `book_quiz` y `book_quiz_item`, el cuestionario del libro, van a
+ * los dos ficheros: sus respuestas no están en `answer`, a propósito, y sin ellas restaurar perdería lo
+ * que se preguntó y cómo salió. `text_summary`, la cola y los resúmenes del modelo del PC, va **solo
+ * aquí**: no es una medida y el paquete no la lleva, pero de aquí se restaura, y sin ella una
+ * restauración volvería a enviar al PC cada trozo ya resumido (docs/10 §145). Las columnas nuevas de
+ * `text`, `session` y `session_step` —el mapa de páginas, la continuación terminada y la tanda— no
+ * necesitan nada: viajan dentro de sus registros, que son `@Serializable`.
+ *
  * Restaurar solo con este JSON deja las filas de `text` con un `contentPath`
  * que apunta a un fichero que no está, y la biblioteca enseñaría textos que no se pueden abrir —que
  * es justo lo que docs/03 §5.1 advierte—. Quien restaure tiene que comprobarlo y decirlo; el volcado
@@ -102,6 +110,11 @@ object FullJson {
                 "experiments" to array(data.experiments),
                 "experimentSlots" to array(data.experimentSlots),
                 "transfers" to array(data.transfers),
+                // Las dos del cuestionario del libro (v11), a los dos ficheros: sus respuestas no están
+                // en `answer`. Los cuestionarios **antes** que sus preguntas, que es el orden en que hay
+                // que escribirlas: `book_quiz_item.quizId` es clave ajena con CASCADE.
+                "bookQuizzes" to array(data.bookQuizzes),
+                "bookQuizItems" to array(data.bookQuizItems),
                 // Las seis que el paquete de investigación no lleva y el volcado sí, porque es de
                 // aquí de donde se restaura: sin `text` y `text_segment` cada sesión apuntaría a un
                 // texto que no existe, y sin las tres del adaptativo se perdería la curva, la
@@ -112,6 +125,9 @@ object FullJson {
                 "adaptiveUpdates" to array(data.adaptiveUpdates),
                 "levels" to array(data.levels),
                 "profiles" to array(data.profiles),
+                // La séptima que el paquete no lleva (v11): la cola del modelo del PC. Sin ella, restaurar
+                // volvería a enviar al PC los trozos ya resumidos (docs/10 §145).
+                "summaries" to array(data.summaries),
             ),
         )
         return FORMAT.encodeToString(

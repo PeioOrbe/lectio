@@ -10,11 +10,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -26,6 +29,7 @@ import app.lectio.core.designsystem.theme.LocalReaderColors
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.ui.presentation.PresentationWindowEffects
 import app.lectio.core.ui.presentation.deviceContext
+import app.lectio.core.ui.presentation.screenReaderActive
 import app.lectio.domain.ReadingMaterial
 import app.lectio.feature.reader.block.BlockCompiler
 import app.lectio.feature.reader.block.Presented
@@ -57,6 +61,19 @@ import kotlinx.coroutines.withContext
  * y [levelId] no cuentan. Al terminar el texto el paso queda cerrado y la sesión abierta, y se llama a
  * [onStepDone] —ni resumen, ni trozo siguiente, ni cuestionario, que son otros pasos—. Salir, confirmado,
  * cierra la sesión entera como incompleta y llama a [onExit], que tiene que llevar al inicio.
+ *
+ * Con [continuous] se pide **leer de corrido** (fase 9): al acabar un trozo empieza el siguiente dentro de
+ * este mismo lector, sin navegar, sin resumen y sin preguntas, cada trozo en su propia sesión. Es una
+ * petición y la decide el lector (`ContinuousReading.applies`): un texto curado, una sesión del programa
+ * con [levelId] o un paso se leen como siempre. De corrido el trozo lo elige el marcador del libro, así que
+ * [segmentId] no cuenta; con [sessionId] se retoma esa sesión y se sigue encadenando después. Parar pasa
+ * por el diálogo «¿Parar aquí?» y enseña el resumen de la tanda sin salir del lector, y al llegar al final
+ * del libro ese resumen puede ofrecer el cuestionario del libro, que se abre con [onOpenBookQuiz]: lo
+ * natural es que **sustituya** al lector (`popUpTo(<ruta del lector>) { inclusive = true }`), como el
+ * cuestionario de un trozo, para que atrás no vuelva a un lector que ya llegó al final.
+ *
+ * [onStepDone] y [onOpenBookQuiz] no tienen valor por defecto, como los demás destinos: un destino olvidado
+ * tiene que ser un error de compilación y no un botón que no lleva a ninguna parte (docs/09 §13).
  */
 @Composable
 fun ReaderRoute(
@@ -75,13 +92,17 @@ fun ReaderRoute(
     /** El paso de la sesión con plan [sessionId] que se lee; null en una lectura de un texto. */
     stepIndex: Int? = null,
     /** El paso está hecho: la navegación vuelve al anfitrión de la sesión. */
-    onStepDone: (sessionId: String) -> Unit = {},
+    onStepDone: (sessionId: String) -> Unit,
+    /** Leer de corrido (fase 9); una petición que el lector puede no atender. */
+    continuous: Boolean = false,
+    /** «Responder las preguntas del libro», del resumen de la tanda al terminar el libro de corrido. */
+    onOpenBookQuiz: (textId: String) -> Unit,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(textId, segmentId, sessionId, guided, levelId, stepIndex) {
-        viewModel.start(textId, segmentId, sessionId, guided, levelId, stepIndex)
+    LaunchedEffect(textId, segmentId, sessionId, guided, levelId, stepIndex, continuous) {
+        viewModel.start(textId, segmentId, sessionId, guided, levelId, stepIndex, continuous = continuous)
     }
-    ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk, onMeasure, onStepDone)
+    ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk, onMeasure, onStepDone, onOpenBookQuiz)
 }
 
 /**
@@ -103,6 +124,7 @@ fun CalibrationRoute(
         onReadChunk = { _, _, _ -> },
         onMeasure = {},
         onStepDone = {},
+        onOpenBookQuiz = {},
     )
 }
 
@@ -111,6 +133,13 @@ fun CalibrationRoute(
  * para medir el texto, el dispositivo (modelo, refresco, ahorro de batería), y las obligaciones
  * de docs/02 §2.3: pantalla encendida, modo inmersivo y el modo de pantalla más alto durante el
  * bloque (hueco G8), que hace `PresentationWindowEffects` de `:core:ui`.
+ *
+ * Y el foco de la ventana (docs/10 §104b, docs/07 §2.7): la cortina de notificaciones bajada, o una ventana
+ * del sistema encima, quitan el foco sin dar `ON_PAUSE`, y sin escucharlo el lector seguiría presentando
+ * palabras que nadie ve ([ReaderIntent.FocusChanged]), como ya hacen el modo 1 y los ejercicios.
+ *
+ * Los avisos previos los decide el ViewModel con lo que solo la interfaz sabe: el ahorro de batería, las
+ * animaciones y si hay un lector de pantalla que explora al tacto ([screenReaderActive], docs/07 §10).
  *
  * El tema es el del lector con los colores del tema congelado ([LectioReaderTheme]), como en el modo 1:
  * el de la app sin color dinámico dejaba el texto de un botón relleno —«Siguiente trozo»— en el morado
@@ -125,6 +154,7 @@ private fun ReaderHost(
     onReadChunk: (textId: String, segmentId: String, guided: Boolean) -> Unit,
     onMeasure: (sessionId: String) -> Unit,
     onStepDone: (sessionId: String) -> Unit,
+    onOpenBookQuiz: (textId: String) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val material by viewModel.material.collectAsStateWithLifecycle()
@@ -138,11 +168,14 @@ private fun ReaderHost(
                 is ReaderEvent.ReadChunk -> onReadChunk(event.textId, event.segmentId, event.guided)
                 is ReaderEvent.Measure -> onMeasure(event.sessionId)
                 is ReaderEvent.StepDone -> onStepDone(event.sessionId)
+                is ReaderEvent.OpenBookQuiz -> onOpenBookQuiz(event.textId)
             }
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onIntent(ReaderIntent.WentToBackground) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onIntent(ReaderIntent.CameToForeground) }
+    // sin foco —la cortina bajada— no hay ON_PAUSE: sin esto se seguiría presentando (docs/10 §104b)
+    WindowFocusEffect { viewModel.onIntent(ReaderIntent.FocusChanged(it)) }
     PresentationWindowEffects()
 
     val theme = (state as? ReaderUiState.Reading)?.theme ?: material?.snapshot?.readerTheme ?: ReaderTheme.DARK
@@ -151,12 +184,32 @@ private fun ReaderHost(
             val m = material
             if (state == ReaderUiState.Loading && m != null) {
                 MeasureAndCompile(m, guided) { compiled ->
-                    viewModel.onCompiled(compiled, deviceContext(context), animationsDisabled(context))
+                    viewModel.onCompiled(
+                        compiled,
+                        deviceContext(context),
+                        animationsDisabled(context),
+                        screenReaderActive(context),
+                    )
                 }
             } else {
                 ReaderScreen(state, viewModel::onIntent, onOpenSettings)
             }
         }
+    }
+}
+
+/**
+ * Avisa con [onChange] de cada cambio del foco de la ventana, empezando por el que tiene al componerse. La
+ * cortina de notificaciones o una ventana del sistema encima quitan el foco sin dar `ON_PAUSE` (docs/10
+ * §104b); el lector lo convierte en [ReaderIntent.FocusChanged]. Va aparte para poder probar, con una
+ * ventana falsa, que la escucha llega: sin ella el lector seguiría presentando con la cortina bajada.
+ */
+@Composable
+internal fun WindowFocusEffect(onChange: (focused: Boolean) -> Unit) {
+    val windowInfo = LocalWindowInfo.current
+    val latest by rememberUpdatedState(onChange)
+    LaunchedEffect(windowInfo) {
+        snapshotFlow { windowInfo.isWindowFocused }.collect { latest(it) }
     }
 }
 

@@ -12,6 +12,7 @@ import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.TransferTestRecord
 import app.lectio.core.model.corpus.CorpusReservation
@@ -253,6 +254,71 @@ class PlanTransferSessionTest : StringSpec({
             withClue("el más cercano de los dos que incumplen") { test.text.text.id shouldBe "menos" }
             withClue("un false no invalida la prueba: dice que la comparación con la anterior es más débil") {
                 test.match.matched shouldBe false
+            }
+        }
+    }
+
+    "los bordes de las tolerancias están dentro: ±10 % de palabras y ±0,05 de dificultad (docs/08 §4.2)" {
+        // en coma flotante 550/500 y 0,65 − 0,60 quedan a 1,0000000000000009 tolerancias y salían fuera,
+        // mientras 450 entraba: el borde se decide en decimal exacto
+        fun segment(
+            id: String,
+            words: Int = 500,
+            difficulty: Double = 0.60,
+        ) = TestRecords.segment(id, "t", SegmentKind.CHUNK, 0, 0, 100)
+            .copy(wordCount = words, difficultyScore = difficulty)
+
+        val reference = segment("ref")
+
+        fun matched(candidate: TextSegmentRecord) = TransferMatch.of(candidate, reference).matched
+
+        withClue("550 frente a 500, el +10 % justo") { matched(segment("a", words = 550)) shouldBe true }
+        withClue("450 frente a 500, el −10 % justo") { matched(segment("b", words = 450)) shouldBe true }
+        withClue("551 ya no") { matched(segment("c", words = 551)) shouldBe false }
+        withClue("449 tampoco") { matched(segment("d", words = 449)) shouldBe false }
+        withClue("0,65 frente a 0,60, el +0,05 justo") { matched(segment("e", difficulty = 0.65)) shouldBe true }
+        withClue("0,55 frente a 0,60, el −0,05 justo") { matched(segment("f", difficulty = 0.55)) shouldBe true }
+        withClue("0,66 ya no") { matched(segment("g", difficulty = 0.66)) shouldBe false }
+        withClue("una referencia sin palabras no se cumple nunca") {
+            TransferMatch.of(segment("h", words = 0), segment("ref0", words = 0)).matched shouldBe false
+        }
+    }
+
+    "entre uno justo en el borde y otro apenas fuera gana el que cumple, aunque la distancia los empate" {
+        runTest {
+            // 0,65 y 0,5499999999999999 quedan los dos a 1,0000000000000009 tolerancias de 0,60 en coma
+            // flotante; solo el primero cumple ±0,05. Ordenando solo por la distancia ganaba «ab», que va
+            // antes por identificador, y la fila decía que no cumplía habiendo uno que sí (docs/08 §4.2)
+            val h = TransferHarness(signed = listOf("aaa", "ab", "borde"))
+            val reference = h.corpus("vieja", words = 700, difficulty = 0.60)
+            h.corpus("aaa")
+            h.corpus("ab", words = 700, difficulty = 0.5499999999999999)
+            h.corpus("borde", words = 700, difficulty = 0.65)
+            h.previous(reference, TransferProbe.CONVENTIONAL_TEXT)
+            h.trained(10)
+
+            val test = h.ready().tests.single { it.probe == TransferProbe.CONVENTIONAL_TEXT }
+
+            test.text.text.id shouldBe "borde"
+            test.match.matched shouldBe true
+        }
+    }
+
+    "en el borde exacto de palabras también se elige el que cumple frente al que se pasa por una" {
+        runTest {
+            val h = TransferHarness(signed = listOf("aaa", "borde", "fuera"))
+            val reference = h.corpus("vieja", words = 500, difficulty = normal)
+            h.corpus("aaa")
+            h.corpus("borde", words = 550, difficulty = normal)
+            h.corpus("fuera", words = 551, difficulty = normal)
+            h.previous(reference, TransferProbe.CONVENTIONAL_TEXT)
+            h.trained(10)
+
+            val test = h.ready().tests.single { it.probe == TransferProbe.CONVENTIONAL_TEXT }
+
+            test.text.text.id shouldBe "borde"
+            withClue("550 frente a 500 cumple el ±10 %: la fila no puede decir que se usó el más cercano") {
+                test.match.matched shouldBe true
             }
         }
     }

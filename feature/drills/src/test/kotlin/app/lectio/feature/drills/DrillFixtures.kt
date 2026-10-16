@@ -4,8 +4,14 @@ import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillTrialRecord
 import app.lectio.core.model.DrillType
+import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionConfigSnapshot
+import app.lectio.core.model.SessionOrigin
+import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
+import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.DrillRepository
@@ -90,6 +96,30 @@ object DrillFixtures {
         return checkNotNull(record(FinishedDrillRun(pass, Instant.ofEpochSecond(second - 1), 1L, DEVICE)))
     }
 
+    /**
+     * Una sesión completa ([SessionPlanKind.FULL]) abierta en [startedAt], como la escribe
+     * `StartTrainingSession`: la fila de la sesión de un ejercicio en una sesión con plan. [endedAt] la da
+     * por cerrada.
+     */
+    fun session(
+        id: String,
+        startedAt: Instant = CLOCK.instant(),
+        endedAt: Instant? = null,
+    ) = SessionRecord(
+        id = id, profileId = "local", startedAt = startedAt, endedAt = endedAt,
+        mode = ReadingMode.ADAPTIVE, textId = null, segmentId = null, levelId = 1,
+        plannedBy = SessionOrigin.LEVEL_PROGRAM, role = "STANDARD", experimentRunId = null, experimentArm = null,
+        textGenre = TextGenre.DIVULGACION, textDifficultyScore = 0.4, difficultyFormulaId = "inflesz_v1",
+        wordsPresented = 0, charsPresented = 0, syllablesPresented = 0, activeMillis = 0L, nominalWpm = 260,
+        nominalMillis = 0L, achievedWpm = 0.0, comprehension = null, comprehensionCorrected = null,
+        effectiveWpm = null, scoreFormulaId = "NONE", retentionImmediate = null, backtrackCount = 0,
+        pauseCount = 0, speedAdjustCount = 0, completed = false, timingValid = true, extractionQualityLow = false,
+        powerSaveActive = false, excludedFromAnalysis = true, timingJitterP95Nanos = 0L, displayRefreshHz = 60f,
+        deviceModel = "test", appVersionCode = 1,
+        config = SessionConfigSnapshot.of(UserPreferences(), "NONE", orpAbSeed = null),
+        planKind = SessionPlanKind.FULL,
+    )
+
     /** Una respuesta equivocada: la que daría quien se confunde. */
     fun wrong(answer: AnswerSpec): String = when (answer.format) {
         AnswerFormat.CHOICE, AnswerFormat.POSITION -> answer.options.first { it != answer.expected }
@@ -143,12 +173,51 @@ class FakeDrills(private val sessions: FakeSessions? = null) : DrillRepository {
     }
 }
 
-/** Los pasos de las sesiones, lo único de [SessionRepository] que tocan los ejercicios y el calentamiento. */
+/**
+ * Las sesiones y sus pasos, lo único de [SessionRepository] que tocan los ejercicios y el calentamiento.
+ *
+ * Cada sesión que nombran los [steps] está **abierta** desde el instante del reloj de los tests, salvo que
+ * [sessions] diga otra cosa. [openBefore] sigue la regla de actividad de docs/10 §103 (b+d, precisada en la
+ * fase 6), como Room y los dobles del dominio y del lector: la última actividad es el mayor de su comienzo,
+ * el cierre de sus fragmentos y el final de sus pasos. [close] guarda la fila cerrada, como el puerto, y
+ * [closes] cuenta las que estaban abiertas.
+ */
 class FakeSessions(
     steps: List<SessionStepRecord> = emptyList(),
+    sessions: List<SessionRecord> = steps.map { it.sessionId }.distinct().map { DrillFixtures.session(it) },
 ) : SessionRepository by untouched<SessionRepository>() {
     val steps: MutableMap<Pair<String, Int>, SessionStepRecord> =
         steps.associateBy { it.sessionId to it.stepIndex }.toMutableMap()
+
+    val sessions: MutableMap<String, SessionRecord> = sessions.associateBy { it.id }.toMutableMap()
+
+    /** Los fragmentos guardados, para la actividad de [openBefore]; los escribe quien los necesite. */
+    val blocks = mutableListOf<BlockRecord>()
+
+    var closes = 0
+        private set
+
+    override suspend fun get(id: String): SessionRecord? = sessions[id]
+
+    override suspend fun openBefore(before: Instant): List<SessionRecord> =
+        sessions.values.filter { it.isOpen && lastActivity(it).isBefore(before) }
+
+    override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> =
+        steps.values.filter { it.sessionId == sessionId }.sortedBy { it.stepIndex }
+
+    override suspend fun close(closed: SessionRecord): Boolean {
+        val wasOpen = sessions[closed.id]?.isOpen == true
+        sessions[closed.id] = closed
+        if (wasOpen) closes++
+        return wasOpen
+    }
+
+    /** El mayor de su comienzo, el cierre de sus fragmentos y el final de sus pasos (docs/10 §103). */
+    private fun lastActivity(session: SessionRecord): Instant = (
+        listOf(session.startedAt) +
+            blocks.filter { it.sessionId == session.id }.map { it.endedAt } +
+            steps.values.filter { it.sessionId == session.id }.mapNotNull { it.completedAt }
+        ).max()
 
     override suspend fun step(
         sessionId: String,
@@ -160,7 +229,7 @@ class FakeSessions(
         steps[step.sessionId to step.stepIndex] = step
     }
 
-    override suspend fun blocksOf(sessionId: String): List<BlockRecord> = emptyList()
+    override suspend fun blocksOf(sessionId: String): List<BlockRecord> = blocks.filter { it.sessionId == sessionId }
 }
 
 class FakeSettings(initial: UserPreferences = UserPreferences()) : SettingsRepository {

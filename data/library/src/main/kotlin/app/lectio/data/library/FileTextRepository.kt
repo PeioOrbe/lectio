@@ -8,6 +8,7 @@ import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
+import app.lectio.domain.TextBodyMissingException
 import app.lectio.domain.TextRepository
 import java.io.File
 import java.time.Instant
@@ -116,9 +117,15 @@ class FileTextRepository(
 
     override suspend fun get(id: String): TextRecord? = dao.get(id)?.toRecord()
 
+    /**
+     * Sin fila, el fallo de siempre; con fila y sin fichero, [TextBodyMissingException], que es lo que deja
+     * restaurar desde la nube (docs/03 §5.1) y lo que la pantalla tiene que poder decir tal cual.
+     */
     override suspend fun content(id: String): String = withContext(io) {
         val record = requireNotNull(dao.get(id)) { "no existe el texto $id" }
-        File(filesDir, record.contentPath).readText(Charsets.UTF_8)
+        val file = File(filesDir, record.contentPath)
+        if (!file.exists()) throw TextBodyMissingException(id)
+        file.readText(Charsets.UTF_8)
     }
 
     /** Sin fichero de notas, ninguna: un texto pegado o uno sin notas no lo tiene. */
@@ -241,13 +248,17 @@ fun TextRecord.toEntity() = TextEntity(
     hyphenJoinsRejected = hyphenJoinsRejected, manuallyEdited = manuallyEdited,
     pipelineVersion = pipelineVersion, sourcePages = sourcePages, sourcePageCount = sourcePageCount,
     qualityFormulaId = qualityFormulaId, difficultyFormulaId = difficultyFormulaId,
-    genreSuggested = genreSuggested,
+    genreSuggested = genreSuggested, pageMap = pageMap,
 )
 
 /**
  * Público y no `internal` porque lo usa también el volcado de copia de seguridad, que vive en
  * `:data:sessions` (docs/03 §5): es el único traductor de `text` que hay, y tener dos copias es
  * como se separan sin que nadie lo note.
+ *
+ * El mapa de páginas (`pageMap`, v11) viaja tal cual en las dos direcciones, en sus tres estados —null,
+ * `"UNKNOWN"` y `"pm1:…"`—: quien lo entiende es `PageMap.decode`, no el repositorio. Como la
+ * restauración usa estos mismos traductores, una copia lo devuelve igual que salió.
  */
 fun TextEntity.toRecord() = TextRecord(
     id = id, title = title, author = author, source = source, originalUri = originalUri,
@@ -264,7 +275,7 @@ fun TextEntity.toRecord() = TextRecord(
     hyphenJoinsRejected = hyphenJoinsRejected, manuallyEdited = manuallyEdited,
     pipelineVersion = pipelineVersion, sourcePages = sourcePages, sourcePageCount = sourcePageCount,
     qualityFormulaId = qualityFormulaId, difficultyFormulaId = difficultyFormulaId,
-    genreSuggested = genreSuggested,
+    genreSuggested = genreSuggested, pageMap = pageMap,
 )
 
 /** Público por lo mismo que [TextRecord.toEntity]. */

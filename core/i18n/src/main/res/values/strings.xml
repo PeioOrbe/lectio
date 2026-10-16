@@ -147,6 +147,7 @@
     <string name="reader_warning_title">Antes de empezar</string>
     <string name="reader_warning_power_save">El ahorro de batería está activo. Limita la tasa de refresco de la pantalla, así que esta sesión cuenta como entrenamiento pero no vale para análisis.</string>
     <string name="reader_warning_animations">Las animaciones están desactivadas en Opciones de desarrollador. Puede afectar a la medición del tiempo de cada palabra.</string>
+    <string name="reader_warning_screen_reader">Hay un lector de pantalla activo, como TalkBack. Durante la presentación las palabras cambian en una fracción de segundo y el lector de pantalla no puede decirlas: las dos cosas no se pueden usar a la vez. Fuera de la presentación, la app sí se puede usar con él.</string>
     <string name="reader_warning_ok">Entendido</string>
     <string name="reader_summary_title">Texto terminado</string>
     <string name="reader_summary_title_partial">Lectura interrumpida</string>
@@ -299,4 +300,21 @@
     <string name="plan_step_name_questions">Preguntas</string>
     <string name="plan_step_name_retention">Retención</string>
     <string name="plan_step_name_drill">Ejercicio</string>
+
+    <!-- fase 9, área 1: lugar en el libro -->
+    <!--
+      Dónde va la lectura de un libro (bookPlaceText, en :core:ui): lo dicen el lector de corrido, la
+      ficha y el inicio, así que vive aquí. El capítulo es la etiqueta del libro tal cual; la página, la
+      del PDF original, que no es la numeración impresa; el porcentaje, por palabras y hacia abajo.
+      «Terminado» solo con todos los trozos leídos. Es un lugar y no un resultado: sin WPM. El porcentaje
+      va con espacio duro (&#160;) para que no se parta de línea.
+      El porcentaje es una **posición**, por dónde va la palabra en el libro, y no cuánto se ha leído: con
+      trozos leídos fuera de orden no coinciden, y «4 % leído» con nueve de diez trozos leídos sería
+      falso (P1). Por eso la plantilla sin capítulo ni página dice «Vas por el», y no «leído».
+    -->
+    <string name="book_place_chapter_page_percent">%1$s · página %2$d de %3$d · %4$d&#160;%%</string>
+    <string name="book_place_page_percent">Página %1$d de %2$d · %3$d&#160;%%</string>
+    <string name="book_place_chapter_percent">%1$s · %2$d&#160;%%</string>
+    <string name="book_place_percent">Vas por el %1$d&#160;%%</string>
+    <string name="book_place_finished">Terminado</string>
 </resources>

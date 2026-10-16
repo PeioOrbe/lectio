@@ -129,4 +129,19 @@ data class TextRecord(
      * tres que el usuario confirmó.
      */
     val hyphenJoinsApplied: Int = ImportProvenance.UNKNOWN_COUNT,
+    /**
+     * Dónde empieza cada página del documento original, por índice de **palabra** global (v11, fase 9):
+     * lo que el lector, la ficha y el inicio necesitan para decir «página N de M» sin cargar el cuerpo.
+     * Lo escribe y lo lee `PageMap` (`:engine:ingest`); aquí es solo su forma guardada. Tres estados:
+     *
+     * - null = el texto no tiene páginas: pegado, TXT, MD, curado. Es un hecho y no un «no se sabe».
+     * - [ImportProvenance.UNKNOWN] = un PDF importado antes de la v11: tenía páginas, pero el mapa no
+     *   se calculó y el original no se guarda (docs/10 §28a), así que no se puede calcular después.
+     * - `"pm1:p,w;p,w…"` = el mapa de un PDF importado desde la v11. `"pm1:"` vacío es un PDF en el que
+     *   no se encontró ninguna ancla, que tampoco es lo mismo que no saberlo.
+     *
+     * La página es la del PDF original, no la numeración impresa, y en las zonas editadas en la revisión
+     * puede errar en ±1 (conjetura 🟦, docs/01).
+     */
+    val pageMap: String? = null,
 )

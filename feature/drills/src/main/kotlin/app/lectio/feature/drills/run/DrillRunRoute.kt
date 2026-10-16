@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lectio.core.model.DrillType
 import app.lectio.core.ui.presentation.PresentationWindowEffects
 import app.lectio.core.ui.presentation.deviceContext
+import app.lectio.core.ui.presentation.screenReaderActive
 import app.lectio.engine.drills.field.FieldGeometry
 import app.lectio.feature.drills.DrillDensity
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +44,8 @@ import kotlinx.coroutines.withContext
  * la presentación (`PresentationWindowEffects`) durante toda la pantalla, para que el refresco que se lee
  * al empezar sea ya el del modo pedido. Pasar a segundo plano abandona la pasada; atrás pregunta; y perder
  * el foco de la ventana sin pasar a segundo plano —la cortina de notificaciones baja con la actividad aún
- * en marcha, y `ON_PAUSE` no llega— detiene el ensayo en pantalla, que se repite.
+ * en marcha, y `ON_PAUSE` no llega— detiene el ensayo en pantalla, que se repite. Con un lector de pantalla
+ * que explora al tacto ([screenReaderActive]), la introducción lo dice antes de empezar (docs/07 §10).
  */
 @Composable
 fun DrillRunRoute(
@@ -106,7 +108,8 @@ fun DrillRunRoute(
                 compiled = withContext(Dispatchers.Default) { compiler.compile(trial) }
             }
         }
-        DrillRunScreen(state, compiled) { intent ->
+        // se mira al recomponer la ruta: es barato, y no es una medida
+        DrillRunScreen(state, compiled, screenReaderActive(context)) { intent ->
             when (intent) {
                 DrillRunIntent.Start -> viewModel.onIntent(DrillRunIntent.Begin(deviceContext(context)))
                 else -> viewModel.onIntent(intent)

@@ -40,6 +40,12 @@ import kotlinx.coroutines.withContext
  * **Sin restricciones de red ni de batería**: escribe en el almacenamiento del propio móvil. Una
  * restricción de red haría esperar a una copia que no necesita red, y con `setRequiresBatteryNotLow` un
  * móvil que vive por debajo del umbral se quedaría sin copias sin decírselo a nadie.
+ *
+ * **Pero no escribe mientras alguien lee.** Ninguna restricción de WorkManager sabe si hay una pantalla
+ * midiendo, así que el trabajo puede despertar en mitad de una lectura; lo que lo impide es la puerta de
+ * la presentación, que `RunDailyExport` mira por dentro (`PresentationGate.awaitIdle`, docs/02 §2.3)
+ * después de decidir que toca y antes de volcar las bases. Si WorkManager para el trabajo mientras
+ * espera, no se escribe ni se anota nada, y la pasada siguiente vuelve a ver que toca.
  */
 @HiltWorker
 class DailyExportWorker @AssistedInject constructor(

@@ -32,6 +32,9 @@ import kotlinx.coroutines.launch
  *   presentaba, o estaba en la cuenta atrás o en el punto de fijación, se pausa, y al volver hay 3·2·1.
  *   Solo se guarda un fragmento que llegó a mostrar algo, y nunca dos veces (`BlockRunner.closed`).
  *   Sin [sink] —el bloque de calibración— no hay punto de guardado.
+ * - **Sin foco** (docs/10 §104b, docs/07 §2.7): la cortina bajada no da segundo plano, pero nadie ve la
+ *   pantalla. Se pausa igual que en segundo plano y al volver hay 3·2·1, sin punto de guardado: la
+ *   actividad sigue viva, y si después llega el segundo plano, el guardado lo hace él.
  * - **Mientras se guarda o se cierra** ([closing]) no se atiende ningún intent: nada toca el runner. Lo
  *   que llega de fuera mientras se guarda —los ajustes leídos al volver de Ajustes— espera a que termine
  *   el punto de guardado ([whenSaved]).
@@ -119,6 +122,7 @@ internal class ReadingPass(
             }
             ReaderIntent.ClosePanel -> setPhase(Phase.COUNTDOWN)
             ReaderIntent.WentToBackground -> wentToBackground(s)
+            is ReaderIntent.FocusChanged -> if (intent.focused) cameBack(s) else lostFocus(s)
             // los diálogos paran el bucle (Reading.presenting); al cerrarse, cuenta atrás como tras el panel
             ReaderIntent.ToggleShortcuts -> {
                 val opening = !s.showShortcuts
@@ -137,7 +141,10 @@ internal class ReadingPass(
         return true
     }
 
-    /** La app volvió (docs/10 §104b): si la pausa fue automática, cuenta atrás y sigue. */
+    /**
+     * La app volvió, o la ventana recuperó el foco (docs/10 §104b): si la pausa fue automática, cuenta atrás y
+     * sigue. Las dos llegan al volver de segundo plano, y la segunda ya no encuentra nada que reanudar.
+     */
     fun cameBack(s: Reading) {
         if (s.phase == Phase.PAUSED && pausedByBackground) resume(s.runner, Phase.COUNTDOWN)
     }
@@ -213,6 +220,27 @@ internal class ReadingPass(
      * también, para que al volver haya 3·2·1 y no arranque de golpe. Y en todo caso un punto de guardado.
      */
     private fun wentToBackground(s: Reading) {
+        pauseAutomatically(s)
+        checkpoint(s)
+    }
+
+    /**
+     * La ventana perdió el foco sin pasar a segundo plano (docs/10 §104b, docs/07 §2.7): la misma pausa
+     * automática, sin punto de guardado. Con un diálogo del lector encima no se hace nada: el diálogo es una
+     * ventana, quita el foco al abrirse y ya paró el reloj, y al cerrarse da su cuenta atrás. En el panel,
+     * tampoco: su hoja es otra ventana, y al cerrarlo hay 3·2·1.
+     */
+    private fun lostFocus(s: Reading) {
+        if (s.modal) return
+        pauseAutomatically(s)
+    }
+
+    /**
+     * La pausa que no pidió quien lee: presentando, el reloj se para; en la cuenta atrás o la fijación,
+     * también, para que al volver haya 3·2·1 y no arranque de golpe. Pausado o en el panel, nada, y así un
+     * segundo plano que llega tras perder el foco no registra otra pausa.
+     */
+    private fun pauseAutomatically(s: Reading) {
         val r = s.runner
         when (s.phase) {
             Phase.PRESENTING -> pause(r, byBackground = true)
@@ -223,7 +251,6 @@ internal class ReadingPass(
             }
             Phase.PAUSED, Phase.PANEL -> Unit
         }
-        checkpoint(s)
     }
 
     /** Cierra el fragmento en curso y sigue con otro en el mismo ítem, si hay algo que guardar (G17). */

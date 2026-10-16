@@ -6,6 +6,7 @@ import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextRecord
 import app.lectio.engine.ingest.QualityConfig
 import java.time.Clock
@@ -23,7 +24,7 @@ import java.time.Instant
  *
  * Desde la fase 6 también las sesiones con plan (`FULL`, `SHORT`): las abre [StartTrainingSession] con
  * todos sus pasos, y se cierran por aquí igual —al terminar ([FinishTrainingSession]), al abandonarlas
- * ([AbandonTrainingSession]) o al caducar ([resumable])—, con su fila sacada de sus pasos
+ * ([AbandonTrainingSession]) o al caducar ([closeExpired])—, con su fila sacada de sus pasos
  * ([closedWithSteps]).
  */
 class SessionLifecycle(
@@ -69,6 +70,17 @@ class SessionLifecycle(
             levelId = levelId,
         ).record(ids.newId(), clock.instant(), device)
         sessions.create(session)
+        // La dificultad del trozo es lo que la sesión no guarda y su paso 0 sí (docs/03 §2.4): con ella
+        // se equiparan dos lecturas en «Comparación de modos» (docs/07 §8.2). Se congela aquí, en el
+        // espejo recién escrito, y las escrituras siguientes de la sesión la conservan por `previous`
+        // ([SessionStepRecord.mirrorOf]). Va en una segunda escritura y no en la transacción de `create`:
+        // si el proceso muere entre las dos, el paso 0 se queda con null, que dice «no se congeló» y no
+        // falsea nada. En el texto entero (fase 1) no hay trozo y se queda nula.
+        material.segment?.let { segment ->
+            sessions.updateStep(
+                SessionStepRecord.mirrorOf(session).copy(segmentDifficultyScore = segment.difficultyScore),
+            )
+        }
         return session
     }
 
@@ -89,14 +101,31 @@ class SessionLifecycle(
      * leyó: este cierre corre fuera del cerrojo del barrido del adaptativo, que escribe la misma
      * fila. Sin fila del perfil —una base sin sembrar— falla en vez de callar: los totales son lo
      * que el inicio enseña, y un silencio aquí los dejaría a cero para siempre.
+     *
+     * [continuedToEnd] es el cierre de una **continuación** que llegó al final (fase 9): una sesión que
+     * empezó en la palabra N > 0 de su trozo, siguiendo otra lectura —la de «Seguir leyendo» otro día,
+     * la de G12 o la de un cambio de refresco (G18)—, y que vio todas las palabras desde ahí. Hereda
+     * como vistas las de antes sin contarlas, así que no puede ser [completed], que sigue significando
+     * «vio el trozo entero en esta sesión»: las dos a la vez se rechazan. Deja leído el trozo para el
+     * progreso del libro (`SessionRecord.finishedChunk`) y nada más: queda fuera del análisis, porque
+     * no se completó ([withExclusion]), y no puede medir comprensión inmediata, que preguntaría por
+     * palabras leídas otro día. Solo lo tiene una sesión de un texto: un paso de una sesión con plan
+     * nunca continúa otra lectura, y en ella se rechaza en vez de perderse.
      */
     suspend fun finish(
         session: SessionRecord,
         completed: Boolean,
+        continuedToEnd: Boolean = false,
     ): SessionRecord {
+        require(!(completed && continuedToEnd)) {
+            "una continuación no es completa: completed y continuedToEnd se excluyen"
+        }
+        require(!continuedToEnd || session.planKind == SessionPlanKind.READING) {
+            "una sesión ${session.planKind} no continúa otra lectura: continuedToEnd es de una sesión de un texto"
+        }
         val now = clock.instant()
         val closed = if (session.planKind == SessionPlanKind.READING) {
-            session.copy(endedAt = now, completed = completed).withExclusion()
+            session.copy(endedAt = now, completed = completed, continuedToEnd = continuedToEnd).withExclusion()
         } else {
             val steps = sessions.stepsOf(session.id)
             session.closedWithSteps(steps, now, completed || abandonedIn(steps).isEmpty())
@@ -125,10 +154,25 @@ class SessionLifecycle(
     }
 
     /**
+     * Cierra como incompletas, por [finish], todas las sesiones abiertas sin actividad guardada desde
+     * hace más de [RESUME_WINDOW]: su comienzo, el cierre de un fragmento o el final de un paso, no solo
+     * `startedAt` (docs/10 §103 b+d, precisado al abrir la fase 6). Las demás no se tocan.
+     *
+     * Es la mitad de [resumable] que no depende de qué se ofrece, sacada para que la llame también
+     * quien retoma sin pasar por el inicio —una pantalla restaurada encima de él, un paso de una sesión
+     * con plan—, **antes** de leer la sesión: pasados los 30 minutos, una sesión no se retoma por ningún
+     * camino. Con plan, [finish] la cierra completa si ningún paso quedó abandonado (regla D1a).
+     */
+    suspend fun closeExpired() {
+        sessions.openBefore(clock.instant().minus(RESUME_WINDOW)).forEach { finish(it, completed = false) }
+    }
+
+    /**
      * La sesión que se ofrece retomar, si la hay: abierta y con actividad guardada hace menos de
      * [RESUME_WINDOW] —su comienzo, el cierre de un fragmento o el final de un paso, no solo
      * `startedAt` (docs/10 §103, precisado al abrir la fase 6)—. Las que llevan más sin actividad se
-     * cierran aquí como incompletas (§103b+d), por [finish], que cierra con ellas su paso 0.
+     * cierran aquí como incompletas (§103b+d) con [closeExpired], que pasa por [finish] y cierra con
+     * ellas su paso 0.
      *
      * Una del modo 1 no se ofrece nunca, con o sin marcapasos: lo que mide es el tiempo de un tirón
      * hasta «he terminado», y ese cronómetro no se puede retomar. Si quedó abierta —la app murió a
@@ -139,8 +183,8 @@ class SessionLifecycle(
      * lleva el suyo—: se retoma por su primer paso pendiente ([NextStep], docs/02 §4 y docs/10 §103).
      */
     suspend fun resumable(): SessionRecord? {
+        closeExpired()
         val limit = clock.instant().minus(RESUME_WINDOW)
-        sessions.openBefore(limit).forEach { finish(it, completed = false) }
         var open = sessions.latestOpenSince(limit)
         while (open != null && !open.canResume) {
             finish(open, completed = false)

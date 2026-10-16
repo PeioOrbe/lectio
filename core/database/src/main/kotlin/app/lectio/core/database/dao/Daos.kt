@@ -55,6 +55,15 @@ private const val STEP_READ_OR_RESUMABLE =
         "OR EXISTS (SELECT 1 FROM session AS s WHERE s.id = st.sessionId AND s.endedAt IS NULL))"
 
 /**
+ * Un paso que dejó **leído** su trozo (v11, fase 9): lo vio entero de una vez (`completed`) o lo terminó
+ * una continuación (`continuedToEnd`), que es como queda leído un trozo retomado otro día. Es la regla de
+ * `SessionStepRecord.finishedChunk` escrita en SQL, sobre las columnas de `session_step` sin alias. Las
+ * dos son excluyentes, así que el `OR` no cuenta nada dos veces. Lo que se puede **medir** sigue siendo
+ * solo `completed`: esto es el progreso del libro, no la comprensión.
+ */
+private const val FINISHED_CHUNK = "(completed = 1 OR continuedToEnd = 1)"
+
+/**
  * Lo común de `SessionDao.close` y `closeMirrored`, que lo llaman dentro de su transacción: mira si la
  * fila guardada seguía abierta, escribe la sesión con [write] y, si lo estaba, la suma a los totales de
  * su perfil. Fuera de la interfaz para que Room no lo tome por un método del DAO.
@@ -410,31 +419,33 @@ interface SessionDao {
     fun observeOfText(textId: String): Flow<List<SessionEntity>>
 
     /**
-     * El último **paso** completado de un texto que leyó un trozo: el que se propone repetir, y desde
-     * el que se busca el siguiente sin leer (docs/10 §70d; la regla, en `ReadingSuggestion`). Es un
-     * paso y no una sesión desde la v7: el trozo de una sesión con plan es el de cada paso, no el de
-     * su fila. El más reciente por su comienzo y, dentro de una sesión, el de índice mayor.
+     * El último **paso** que dejó leído un trozo de un texto ([FINISHED_CHUNK]: completado, o una
+     * continuación que llegó al final): el que se propone repetir, y desde el que se busca el siguiente
+     * sin leer (docs/10 §70d; la regla, en `ReadingSuggestion`). Es un paso y no una sesión desde la v7:
+     * el trozo de una sesión con plan es el de cada paso, no el de su fila. El más reciente por su
+     * comienzo y, dentro de una sesión, el de índice mayor.
      */
     @Query(
-        "SELECT * FROM session_step WHERE textId = :textId AND completed = 1 AND segmentId IS NOT NULL " +
+        "SELECT * FROM session_step WHERE textId = :textId AND " + FINISHED_CHUNK + " AND segmentId IS NOT NULL " +
             "ORDER BY startedAt DESC, stepIndex DESC LIMIT 1",
     )
     suspend fun latestCompletedOfText(textId: String): SessionStepEntity?
 
     /**
-     * Los trozos leídos enteros de un texto, sin repetir y sin orden: el progreso dentro del libro.
-     * Los de los pasos completados que los leyeron, sean de la sesión que sean.
+     * Los trozos leídos de un texto, sin repetir y sin orden: el progreso dentro del libro. Los de los
+     * pasos que los dejaron leídos ([FINISHED_CHUNK]: completados o continuaciones terminadas), sean de
+     * la sesión que sean.
      */
     @Query(
         "SELECT DISTINCT segmentId FROM session_step " +
-            "WHERE textId = :textId AND completed = 1 AND segmentId IS NOT NULL",
+            "WHERE textId = :textId AND " + FINISHED_CHUNK + " AND segmentId IS NOT NULL",
     )
     suspend fun completedSegmentIds(textId: String): List<String>
 
     /** [completedSegmentIds], al día. */
     @Query(
         "SELECT DISTINCT segmentId FROM session_step " +
-            "WHERE textId = :textId AND completed = 1 AND segmentId IS NOT NULL",
+            "WHERE textId = :textId AND " + FINISHED_CHUNK + " AND segmentId IS NOT NULL",
     )
     fun observeCompletedSegmentIds(textId: String): Flow<List<String>>
 
@@ -465,15 +476,17 @@ interface SessionDao {
 
     /**
      * Para la biblioteca, en una sola consulta: por cada texto que algún paso empezó a leer, cuándo
-     * empezó la última lectura, acabada o no, cuántos trozos distintos se leyeron enteros
-     * ([completedSegmentIds]: pasos completados con `segmentId`) y si algún paso completado leyó el
-     * texto entero sin trozo (las sesiones de la fase 1). Un texto sin pasos no sale; los pasos que
-     * no leen (sin `textId`) tampoco, ni los que todavía no han empezado (sin `startedAt`): un texto
-     * que solo está en el plan de una sesión no se ha leído.
+     * empezó la última lectura, acabada o no, cuántos trozos distintos quedaron leídos
+     * ([completedSegmentIds]: pasos con `segmentId` completados o continuaciones terminadas,
+     * [FINISHED_CHUNK]) y si algún paso completado leyó el texto entero sin trozo (las sesiones de la
+     * fase 1). Esa última sigue mirando solo `completed`: describe las lecturas de la fase 1, y no hubo
+     * continuaciones terminadas hasta la v11. Un texto sin pasos no sale; los pasos que no leen (sin
+     * `textId`) tampoco, ni los que todavía no han empezado (sin `startedAt`): un texto que solo está en
+     * el plan de una sesión no se ha leído.
      */
     @Query(
         "SELECT textId, MAX(startedAt) AS lastReadAt, " +
-            "COUNT(DISTINCT CASE WHEN completed = 1 THEN segmentId END) AS completedSegments, " +
+            "COUNT(DISTINCT CASE WHEN " + FINISHED_CHUNK + " THEN segmentId END) AS completedSegments, " +
             "MAX(CASE WHEN completed = 1 AND segmentId IS NULL THEN 1 ELSE 0 END) AS readWholeBeforeChunks " +
             "FROM session_step WHERE textId IS NOT NULL AND startedAt IS NOT NULL GROUP BY textId",
     )
@@ -697,10 +710,31 @@ interface SessionDao {
  * Lecturas de bloques, segmentos y eventos. Se escriben con [SessionDao.saveBlock]; las muestras
  * de timing y su poda están en [TimingDao], sobre `timing.db`.
  */
+@Suppress("TooManyFunctions") // un DAO por agregado: los fragmentos y lo que cuelga de ellos
 @Dao
 interface BlockDao {
     @Query("SELECT * FROM session_block WHERE sessionId = :sessionId ORDER BY orderIndex")
     suspend fun blocksOf(sessionId: String): List<SessionBlockEntity>
+
+    /**
+     * La última palabra a la que llegó el fragmento **más reciente** que leyó [segmentId], de cualquier
+     * paso de cualquier sesión (v11, fase 9): de aquí sale el marcador de «Seguir leyendo», que no es una
+     * columna sino lo que ya se guarda (docs/10 §70d). El más reciente por su cierre (`endedAt`, reloj de
+     * pared) y, con el mismo instante, el de orden mayor dentro de su sesión. Los fragmentos sin palabra
+     * (`endWordIndex` = -1, `RecordBlock.NO_WORD`) no cuentan: no dicen dónde se quedó nadie. null si no
+     * hay ninguno.
+     *
+     * El trozo es el del **paso** y no el de la sesión: así también lo encuentra en el paso de una sesión
+     * con plan, cuya fila no nombra ningún trozo. Va por el índice `session_step(segmentId)` y, de ahí,
+     * por `session_block(sessionId, stepIndex)`.
+     */
+    @Query(
+        "SELECT b.endWordIndex FROM session_block AS b " +
+            "JOIN session_step AS st ON st.sessionId = b.sessionId AND st.stepIndex = b.stepIndex " +
+            "WHERE st.segmentId = :segmentId AND b.endWordIndex >= 0 " +
+            "ORDER BY b.endedAt DESC, b.orderIndex DESC LIMIT 1",
+    )
+    suspend fun lastEndWordOfSegment(segmentId: String): Int?
 
     @Query("SELECT * FROM block_segment WHERE blockId = :blockId ORDER BY segmentIndex")
     suspend fun segmentsOf(blockId: String): List<BlockSegmentEntity>

@@ -5,6 +5,8 @@ import app.lectio.core.model.AdaptiveUpdateRecord
 import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
+import app.lectio.core.model.BookQuizItemRecord
+import app.lectio.core.model.BookQuizRecord
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillTrialRecord
 import app.lectio.core.model.ExperimentRunRecord
@@ -20,6 +22,7 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
+import app.lectio.core.model.TextSummaryRecord
 import app.lectio.core.model.TransferTestRecord
 import app.lectio.core.model.UserProfileRecord
 
@@ -79,6 +82,24 @@ data class ExportData(
     val experiments: List<ExperimentRunRecord> = emptyList(),
     val experimentSlots: List<ExperimentSlotRecord> = emptyList(),
     val transfers: List<TransferTestRecord> = emptyList(),
+    /**
+     * Los cuestionarios del libro (`book_quiz`, la v11; fase 9) y sus preguntas **congeladas tal como se
+     * enseñaron**, con su respuesta (`book_quiz_item`). Las dos van a los **dos** ficheros, y el motivo
+     * es el de las marcas y los experimentos: **el hecho no está en ningún otro sitio**. Sus respuestas
+     * no viven en `answer` —a propósito: el cuestionario del libro no es una medida y así ninguna media
+     * puede contarlas—, y lo que se enseñó no se puede reconstruir de `question`: el orden de las
+     * opciones sale de un sorteo y el conjunto se puede reescribir mientras nadie lo haya respondido en
+     * `answer`.
+     *
+     * Al volcado, porque sin ellas restaurar pierde lo respondido y el recuento de la ficha, y una
+     * pregunta ya preguntada volvería a salir como nueva. Al paquete de investigación, porque es la
+     * única forma de mirar fuera de la app qué se preguntó del libro y cómo salió; el diccionario dice
+     * con todas las letras que **no es una medida** y que no entra en ninguna comprensión. Los
+     * cuestionarios van **antes** que sus preguntas, que es el orden en que se escriben:
+     * `book_quiz_item.quizId` es clave ajena con CASCADE.
+     */
+    val bookQuizzes: List<BookQuizRecord> = emptyList(),
+    val bookQuizItems: List<BookQuizItemRecord> = emptyList(),
     // --- Solo para `lectio-full.json`: el paquete de investigación NO las lleva ---
     //
     // La lista de ficheros del paquete la fija docs/03 §5 y estas no están en ella. Pero el volcado
@@ -92,6 +113,17 @@ data class ExportData(
     val adaptiveUpdates: List<AdaptiveUpdateRecord> = emptyList(),
     val levels: List<LevelProgressRecord> = emptyList(),
     val profiles: List<UserProfileRecord> = emptyList(),
+    /**
+     * La cola y los resúmenes del modelo del PC (`text_summary`, la v11; fase 9). **Solo al volcado.**
+     *
+     * Fuera del paquete porque **no es una medida ni un hecho del entrenamiento**: es la salida de un
+     * modelo más el estado de una cola, y las preguntas que dejó ya viajan en `questions.csv` con su
+     * generador. Dentro del volcado porque es de donde se restaura, y sin ella una restauración volvería
+     * a encolar y a **enviar al PC** todos los trozos ya resumidos, que rompe la promesa de docs/10 §145
+     * de enviar cada trozo una sola vez; y los conjuntos del libro perderían su enlace con el capítulo
+     * del que salieron.
+     */
+    val summaries: List<TextSummaryRecord> = emptyList(),
 )
 
 /** De dónde salió la exportación: lo que el diccionario y el `schema.json` tienen que decir. */
@@ -113,6 +145,12 @@ data class ExportContext(
  * la excepción mientras sus tablas no existían, y con la v10 existen, así que viajan como las demás.
  * Hoy viajan con cero filas, que es la verdad: ninguna pantalla preregistra todavía un experimento
  * (eso es la capa D), y una fila de cero es lo que hay que poder distinguir de un fichero que falta.
+ *
+ * **La v11 añade dos y deja una fuera, a propósito** (fase 9): `book_quizzes.csv` y
+ * `book_quiz_items.csv`, el cuestionario del libro, viajan porque lo que se preguntó y cómo se respondió
+ * no está en ningún otro fichero; `text_summary` no viaja, porque no es una medida sino la salida de un
+ * modelo y el estado de su cola, y sus preguntas ya están en `questions.csv`. El motivo de cada una, en
+ * los campos `bookQuizzes` y `summaries` de [ExportData].
  */
 object ResearchBundleWriter {
     /** Fichero → cabecera, en el orden en que se escriben. Es de donde sale el `schema.json`. */
@@ -133,6 +171,8 @@ object ResearchBundleWriter {
         "experiments.csv" to ExperimentCsv.HEADER,
         "slots.csv" to SlotCsv.HEADER,
         "transfers.csv" to TransferCsv.HEADER,
+        "book_quizzes.csv" to BookQuizCsv.HEADER,
+        "book_quiz_items.csv" to BookQuizItemCsv.HEADER,
     )
 
     fun entries(
@@ -175,5 +215,11 @@ object ResearchBundleWriter {
         BundleEntry("experiments.csv", ExperimentCsv.file(data.experiments)),
         BundleEntry("slots.csv", SlotCsv.file(data.experimentSlots)),
         BundleEntry("transfers.csv", TransferCsv.file(data.transfers)),
+        // Las dos de la v11 (fase 9), por el mismo argumento: lo que se preguntó del libro, en el orden
+        // en que se enseñó, y cómo se respondió no está en ninguna otra tabla —sus respuestas no están
+        // en `answers.csv`, a propósito—. `text_summary` no está aquí, y tampoco es un olvido: ver el
+        // campo `summaries` de [ExportData].
+        BundleEntry("book_quizzes.csv", BookQuizCsv.file(data.bookQuizzes)),
+        BundleEntry("book_quiz_items.csv", BookQuizItemCsv.file(data.bookQuizItems)),
     )
 }

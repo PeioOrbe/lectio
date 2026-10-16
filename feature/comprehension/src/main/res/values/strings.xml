@@ -89,6 +89,8 @@
     <string name="comprehension_step_failed">No se pudieron preparar las preguntas de este paso. Vuelve a la sesión para intentarlo otra vez.</string>
     <string name="comprehension_step_back">Volver a la sesión</string>
     <string name="comprehension_step_save_failed">No se pudieron guardar tus respuestas, así que el paso sigue pendiente. Vuelve a la sesión para responderlo otra vez.</string>
+    <string name="comprehension_free_failed">No se pudo cargar el cuestionario de esta lectura. Si no se había corregido antes, su comprensión queda sin medir.</string>
+    <string name="comprehension_free_save_failed">No se pudo guardar la corrección de tus respuestas, así que la comprensión de esta lectura queda sin medir.</string>
     <string name="comprehension_step_retention_not_enough">Las preguntas de retención sobre esta lectura, las de dentro de unos minutos, quedan sin medir: al repartirlas no quedaron dos para ellas, y con una sola no se mide nada.</string>
     <string name="comprehension_step_retention_unmeasured_too">Las preguntas de retención sobre esta lectura, las de dentro de unos minutos, tampoco se harán: quedan sin medir por lo mismo.</string>
 
@@ -336,4 +338,84 @@
     <string name="adjustment_mode_comprehension_test">Test de comprensión</string>
     <string name="adjustment_mode_adaptive">Entrenamiento adaptativo</string>
     <string name="adjustment_mode_skimming">Exploración</string>
+
+    <!--
+      El cuestionario del libro (fase 9): preguntas que escribe un modelo en el PC sobre lo ya leído. No son
+      una medida y se dice en todos los estados; el resultado va en recuento, nunca en porcentaje ni junto a
+      un WPM (regla 2). Lo que falta se dice según a qué espera, a tu PC o a Ajustes, y cada motivo de «no
+      hay preguntas» con su frase, porque se arreglan en sitios distintos (P1). No se pide la seguridad 1-4:
+      aquí no hay medida que filtrar.
+    -->
+    <string name="book_quiz_title">Preguntas del libro</string>
+    <string name="book_quiz_not_a_measure">Preguntas generadas por un modelo en tu PC. No son una medida: no cuentan en tus estadísticas ni cambian tu entrenamiento.</string>
+    <string name="book_quiz_scope_book">Sobre el libro entero.</string>
+    <plurals name="book_quiz_scope_read">
+        <item quantity="one">Sobre lo leído hasta ahora: %1$d de %2$d trozo.</item>
+        <item quantity="other">Sobre lo leído hasta ahora: %1$d de %2$d trozos.</item>
+    </plurals>
+    <string name="book_quiz_resumed">Sigues el cuestionario que empezaste: son las mismas preguntas.</string>
+    <plurals name="book_quiz_ready">
+        <item quantity="one">%1$d pregunta lista</item>
+        <item quantity="other">%1$d preguntas listas</item>
+    </plurals>
+    <string name="book_quiz_none_ready">Todavía no hay ninguna pregunta lista.</string>
+    <string name="book_quiz_pick_note">Cada cuestionario elige como mucho %1$d, y entre ellas no más de %2$d sobre un mismo capítulo entero ni más de %3$d sobre el libro entero.</string>
+    <plurals name="book_quiz_waiting_chunks">
+        <item quantity="one">%1$d trozo espera a que tu PC lo procese.</item>
+        <item quantity="other">%1$d trozos esperan a que tu PC los procese.</item>
+    </plurals>
+    <plurals name="book_quiz_waiting_chapters">
+        <item quantity="one">%1$d capítulo espera su resumen y sus preguntas.</item>
+        <item quantity="other">%1$d capítulos esperan su resumen y sus preguntas.</item>
+    </plurals>
+    <string name="book_quiz_waiting_book">Faltan las preguntas sobre el libro entero.</string>
+    <string name="book_quiz_unreachable">La última vez no se pudo conectar con tu PC. Lo pendiente se vuelve a intentar más tarde por su cuenta.</string>
+    <!-- R1: el PC aceptó la conexión y contestó un 5xx, o no terminó a tiempo; no es «no se pudo conectar» -->
+    <string name="book_quiz_server_error">La última vez tu PC contestó con un error; se vuelve a intentar solo.</string>
+    <string name="book_quiz_waiting_note">Esta pantalla se pone al día sola. Puedes esperar o empezar ya con las que están listas; las que lleguen después entrarán en el cuestionario siguiente.</string>
+    <string name="book_quiz_waiting_note_empty">Esta pantalla se pone al día sola: podrás empezar en cuanto haya alguna pregunta lista.</string>
+    <string name="book_quiz_waiting_settings">Lo que falta no espera a tu PC sino a Ajustes: tal como están, no se envía nada.</string>
+    <string name="book_quiz_all_processed">Ya no queda nada de este libro esperando a tu PC.</string>
+    <plurals name="book_quiz_start_with">
+        <item quantity="one">Empezar con %1$d pregunta</item>
+        <item quantity="other">Empezar con %1$d preguntas</item>
+    </plurals>
+    <string name="book_quiz_resume">Seguir con el cuestionario empezado</string>
+    <string name="book_quiz_back">Volver</string>
+    <string name="book_quiz_open_settings">Abrir Ajustes</string>
+    <string name="book_quiz_unavailable_title">No hay preguntas que responder</string>
+    <string name="book_quiz_unavailable_missing">Este texto ya no está en la app.</string>
+    <string name="book_quiz_unavailable_nothing_read">Todavía no has leído entero ningún trozo de este libro.</string>
+    <string name="book_quiz_unavailable_not_eligible">Este texto no se envía a tu PC: es del corpus, está reservado para una medida o se quitó de la biblioteca.</string>
+    <string name="book_quiz_unavailable_disabled">Las preguntas del libro las escribe un modelo en tu PC, y la función está apagada. Se enciende en Ajustes, en la sección Avanzado / experimental.</string>
+    <string name="book_quiz_unavailable_no_server">La función está encendida, pero falta la dirección de tu PC o no se entiende. Se escribe en Ajustes, en la sección Avanzado / experimental.</string>
+    <string name="book_quiz_unavailable_cleartext">La dirección de tu PC está fuera de tu red local y no va cifrada (http), así que no se envía nada. Se cambia en Ajustes, en la sección Avanzado / experimental.</string>
+    <string name="book_quiz_unavailable_not_confirmed">Falta confirmar el aviso de envío para la dirección de tu PC, en Ajustes, en la sección Avanzado / experimental. Hasta entonces no se envía nada.</string>
+    <string name="book_quiz_unavailable_settings">Con los ajustes como están no se envía nada a tu PC. Se revisan en Ajustes, en la sección Avanzado / experimental.</string>
+    <string name="book_quiz_unavailable_waiting">Tu PC todavía no ha terminado de procesar lo leído.</string>
+    <string name="book_quiz_unavailable_not_sent">Todavía no se ha enviado nada de este libro a tu PC: se envía lo que leas con la función encendida.</string>
+    <string name="book_quiz_unavailable_held">Lo que leíste de este libro antes de confirmar el aviso de Ajustes no se envía a tu PC hasta que vuelvas a leerlo: entonces se enviará junto con lo nuevo.</string>
+    <string name="book_quiz_unavailable_none">Tu PC procesó lo leído y no quedó ninguna pregunta utilizable.</string>
+    <!--
+      R1: lo que la cola no puede arreglar sola. La dirección que no responde como Ollama y el modelo que el
+      PC no tiene se arreglan en el PC o en Ajustes, y ofrecen abrirlos; nunca «se pone al día sola». El texto
+      que falta en el móvil se arregla volviendo a importarlo, y lo que el móvil no envió porque no cabía, en
+      el tamaño del trozo: en ninguno de los dos «tu PC procesó lo leído» sería verdad.
+    -->
+    <string name="book_quiz_unavailable_server_incompatible">La dirección o el modelo de Ajustes no responden como un Ollama que entienda la petición. Revisa los dos —el modelo tiene que ser de conversación— o actualiza Ollama: hace falta la 0.5 o posterior.</string>
+    <string name="book_quiz_unavailable_model_missing">Tu PC no tiene el modelo %1$s. En el PC: ollama pull %1$s, o cambia el modelo en Ajustes.</string>
+    <string name="book_quiz_unavailable_content_missing">Falta el texto de este libro en el móvil (una restauración no lo trae): vuelve a importar el original.</string>
+    <string name="book_quiz_unavailable_not_sendable">Lo último de este libro no se envió a tu PC: no cabía en el modelo o el texto cambió. Si tus trozos son muy largos, baja su tamaño en Ajustes y vuelve a importar el texto.</string>
+    <string name="book_quiz_about">Sobre: %1$s</string>
+    <string name="book_quiz_group_book">El libro entero</string>
+    <string name="book_quiz_group_whole_text">Todo el texto</string>
+    <string name="book_quiz_group_untitled_start">Antes del primer título</string>
+    <string name="book_quiz_result_title">Resultado por capítulo</string>
+    <string name="book_quiz_result_total">En total</string>
+    <string name="book_quiz_result_counts_note">Se dan los aciertos y no un porcentaje: son pocas preguntas por capítulo, y no son una medida de tu comprensión.</string>
+    <string name="book_quiz_scope_item_chapter">sobre el capítulo entero</string>
+    <string name="book_quiz_scope_item_book">sobre el libro entero</string>
+    <string name="book_quiz_no_passage_note">Las preguntas sobre un capítulo o sobre el libro entero se escribieron con resúmenes, no con el texto: no señalan un pasaje.</string>
+    <string name="book_quiz_failed_prepare">No se pudieron preparar las preguntas del libro. No se ha guardado nada.</string>
+    <string name="book_quiz_failed_save">No se pudieron guardar tus respuestas. El cuestionario sigue sin entregar: si vuelves antes de leer más, verás las mismas preguntas.</string>
 </resources>

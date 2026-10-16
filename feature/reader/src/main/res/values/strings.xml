@@ -37,11 +37,45 @@
     <string name="reader_panel_speed_locked">En este paso la velocidad no se cambia: los dos pasos palabra a palabra, con ORP y sin él, se leen al mismo WPM para poder compararlos.</string>
     <string name="reader_panel_plan_note">Este paso se presenta como lo fijó el plan al empezar la sesión. Lo que cambies en Ajustes valdrá para la próxima sesión.</string>
     <string name="reader_exit_step_body">Se cerrará la sesión de entrenamiento entera como incompleta. Lo que ya has hecho se guarda, y los pasos ya medidos cuentan.</string>
-    <string name="reader_error_step_unavailable">Este paso ya no se puede leer: la sesión de entrenamiento se cerró o el paso ya está hecho.</string>
+    <!-- un paso ya hecho, o de una sesión cerrada, no llega aquí: sigue con la sesión (docs/02 §4) -->
+    <string name="reader_error_step_unavailable">Este paso no se puede leer aquí: no está en la sesión de entrenamiento, no tiene texto que leer o se lee en otra pantalla.</string>
+    <!-- la copia de la nube no se lleva filesDir/texts (docs/03 §5.1): se dice qué pasa y cómo se arregla -->
+    <string name="reader_error_body_missing">El texto de esta lectura no está en el móvil: la copia de la nube no se lleva los textos. Vuelve a importar el documento original y se repone. Lo que ya habías leído sigue guardado y, si es un paso de un entrenamiento, la sesión sigue abierta.</string>
+    <!-- falló leer o guardar en el móvil (docs/07 §8), casi siempre una escritura: no dice cuál, ni promete recuperar lo que no se guardó -->
+    <string name="reader_error_save_failed">Esta lectura se ha detenido: no se pudieron leer o guardar sus datos en el móvil. Lo que no llegó a guardarse se ha perdido. Vuelve atrás para seguir.</string>
 
     <!-- un bloque de un experimento (docs/10 §179c): el WPM no se ve mientras se mide -->
     <!-- la línea de abajo del lector se queda con la palanca sola: no es un WPM, es un control (§179a) -->
     <string name="reader_readout_words_per_fixation">%d palabras/fijación</string>
     <string name="reader_readout_fixations_per_line">%d fijaciones/renglón</string>
     <string name="reader_panel_speed_experiment">La velocidad de este bloque la fijó el preregistro del experimento: no se cambia, y el WPM no se muestra mientras el experimento mide.</string>
+
+    <!--
+      leer de corrido (fase 9): parar es el diálogo de salida con su propio texto. La promesa es condicional
+      porque el marcador no es una columna: sale de la última lectura del texto (ReadingSuggestion.continueWith),
+      así que leer otro trozo por otro camino —la lista, «Repetir», un paso de un entrenamiento— lo mueve (R6).
+    -->
+    <string name="reader_continuous_stop_title">¿Parar aquí?</string>
+    <string name="reader_continuous_stop_body">Se guarda la palabra por la que vas: «Seguir leyendo» te devuelve a ella, también otro día, mientras no leas otro trozo de este libro fuera de la lectura de corrido, como al abrirlo desde la lista. Leyendo de corrido no se mide la comprensión, así que parar no cambia ninguna medida.</string>
+    <string name="reader_continuous_stop_confirm">Parar</string>
+
+    <!-- el resumen de la tanda: el WPM real va siempre con «Comprensión: sin medir» al lado (regla 2) -->
+    <string name="reader_sitting_title_stopped">Has parado aquí</string>
+    <string name="reader_sitting_title_book_end">Has llegado al final del libro</string>
+    <plurals name="reader_sitting_chunks">
+        <item quantity="one">%d trozo terminado</item>
+        <item quantity="other">%d trozos terminados</item>
+    </plurals>
+    <!-- al llegar al último trozo con otros sin terminar: el libro no está terminado y no se dice «Terminado» -->
+    <plurals name="reader_sitting_chunks_left">
+        <item quantity="one">Te falta %d trozo por leer: el libro no está terminado.</item>
+        <item quantity="other">Te faltan %d trozos por leer: el libro no está terminado.</item>
+    </plurals>
+    <string name="reader_sitting_unmeasured_note">Leyendo de corrido no hay preguntas, así que esta velocidad va sin comprensión medida. Para medirla, abre un trozo desde la ficha del texto.</string>
+    <string name="reader_sitting_nothing_read">No se llegó a presentar ninguna palabra: no hay velocidad que dar.</string>
+    <string name="reader_sitting_continue">Seguir leyendo</string>
+    <string name="reader_sitting_book_questions">Responder las preguntas del libro</string>
+    <string name="reader_sitting_book_questions_note">Las escribe un modelo de lenguaje en tu PC a partir de lo que has leído. No son una medida: no cambian tu entrenamiento ni tus estadísticas.</string>
+    <!-- la oferta no se ve porque la función está apagada: se dice dónde se enciende, sin prometer preguntas -->
+    <string name="reader_sitting_book_questions_off">Las preguntas del libro, que escribe un modelo de lenguaje en tu PC, están apagadas. Se encienden en Ajustes, en la sección Avanzado / experimental.</string>
 </resources>

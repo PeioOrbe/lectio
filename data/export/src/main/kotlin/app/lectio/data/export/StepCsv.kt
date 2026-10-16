@@ -10,6 +10,11 @@ import app.lectio.core.model.SessionStepRecord
  * bloques, porque cada paso lleva su texto, su modo y su configuración congelada. Quien quiera
  * comparar el par con y sin ORP (el experimento D) compara **pasos**, no sesiones.
  *
+ * De esa configuración congelada viajan aquí las columnas `cfg_*` de [ConfigCsv] —las que deciden a
+ * qué condición pertenece la fila—, y **solo esas**: el snapshot entero, con la apariencia y los
+ * parámetros de la temporización natural, va en `lectio-full.json`. Antes no viajaba ninguna, y este
+ * mismo párrafo lo daba por hecho.
+ *
  * Dos columnas que solo se entienden juntas y que el diccionario explica:
  *
  *  - `delay_bucket` es la **etiqueta de plan** de un paso de preguntas, no un retraso medido. El
@@ -21,6 +26,12 @@ import app.lectio.core.model.SessionStepRecord
  *
  * `skip_reason` viaja aunque casi siempre esté vacío: un paso saltado por falta de ítems y uno que
  * el lector saltó a mano son cosas distintas, y sin la columna los dos se leerían como «no hay dato».
+ *
+ * `continued_to_end` y `sitting_id` son de la v11 y van **antes del bloque `cfg_*`**, que se añadió
+ * después: toda columna nueva va al final, así que un script que lee por posición no se entera de
+ * ninguna de las dos tandas de añadidos. Significan lo mismo que en `sessions.csv` —la continuación
+ * que terminó su trozo y la tanda de lectura de corrido—, y en el paso 0 de una sesión de un texto son
+ * espejo de la sesión. Un trozo está leído si `completed` o `continued_to_end`.
  */
 object StepCsv {
     val HEADER = listOf(
@@ -67,7 +78,9 @@ object StepCsv {
         "effective_wpm",
         "score_formula_id",
         "accuracy",
-    )
+        "continued_to_end",
+        "sitting_id",
+    ) + ConfigCsv.HEADER
 
     @Suppress("LongMethod")
     fun row(step: SessionStepRecord): List<String> = CsvRow()
@@ -115,7 +128,9 @@ object StepCsv {
         .number(step.effectiveWpm, decimals = 1)
         .text(step.scoreFormulaId)
         .number(step.accuracy)
-        .build()
+        .flag(step.continuedToEnd)
+        .text(step.sittingId)
+        .build() + ConfigCsv.cells(step.config)
 
     fun file(steps: List<SessionStepRecord>): String = Csv.file(HEADER, steps.map { row(it) })
 }

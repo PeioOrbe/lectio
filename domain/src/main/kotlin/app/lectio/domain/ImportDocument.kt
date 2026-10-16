@@ -8,11 +8,14 @@ import app.lectio.core.model.TextSource
 import app.lectio.engine.ingest.CleanerIds
 import app.lectio.engine.ingest.DocumentModel
 import app.lectio.engine.ingest.LineRole
+import app.lectio.engine.ingest.PageAligner
+import app.lectio.engine.ingest.PageMap
 import app.lectio.engine.ingest.PageRanges
 import app.lectio.engine.ingest.ScanConfig
 import app.lectio.engine.ingest.ScanVerdict
 import app.lectio.engine.ingest.ScannedDetector
 import app.lectio.engine.tokenizer.LanguageProfile
+import app.lectio.engine.tokenizer.Tokenizer
 import java.time.Clock
 import kotlinx.coroutines.flow.first
 
@@ -99,7 +102,8 @@ data class ImportDetails(
  *   de importar: se llama justo después de [open] y antes del selector de rangos (docs/05 §5).
  * - [extract]: extrae las páginas pedidas y devuelve una [DocumentReview] con el tamaño de trozo de
  *   los ajustes (`UserPreferences.coherent()`, `chunkMinWords` y `chunkMaxWords`) y el perfil de
- *   lengua de la app. Si el documento parece escaneado, [ExtractOutcome.LooksScanned] y nada más.
+ *   lengua de la app. Si el documento parece escaneado, [ExtractOutcome.LooksScanned] y nada más (con
+ *   un rango elegido, solo si además el rango no tiene texto de cuerpo: ver abajo).
  * - [save]: guarda el texto de la instantánea revisada. Mismo `contentHash` que uno existente: no se
  *   duplica; si estaba quitado de la biblioteca se devuelve a ella (`restore`), y se devuelve el que
  *   había con `alreadyExisted`. Si no, un [app.lectio.core.model.TextRecord] con la fuente del
@@ -107,8 +111,9 @@ data class ImportDetails(
  *   `extractionQuality` = la puntuación de la instantánea, `ocrUsed` = false, las métricas del
  *   cuerpo, el léxico en uso y la procedencia de la revisión (los limpiadores apagados, las uniones
  *   aplicadas y las que el usuario decidió, el editor, las páginas elegidas y los identificadores de
- *   fórmula); con sus segmentos ([SegmentPlan.toRecords]), sus notas y su bibliografía, todo o nada.
- *   Devuelve también el primer trozo, que es por donde se empieza a leer.
+ *   fórmula) y, en un PDF, su mapa de páginas ([pageMapOf]); con sus segmentos
+ *   ([SegmentPlan.toRecords]), sus notas y su bibliografía, todo o nada. Devuelve también el primer
+ *   trozo, que es por donde se empieza a leer.
  *
  * Tres precisiones sobre cuándo y con qué se juzga que un documento está escaneado:
  *
@@ -119,6 +124,14 @@ data class ImportDetails(
  *   [extract] extrae solo esas tres, y un escaneado de 300 páginas se descarta en lo que tarda
  *   extraer tres (el KDoc de `ScannedDetector` pide justo este orden). Cuando el rango incluye esas
  *   páginas se extraen dos veces, un 1 % de un libro de 300; juzgar al final costaba las 300.
+ *   Ese corte temprano vale solo para el documento entero (`pages` null).
+ * - Con un rango elegido, el veredicto de las muestras no basta para rechazarlo: el rango se extrae y
+ *   se da por escaneado solo si además ninguna de sus líneas de cuerpo tiene una letra. Es el PDF
+ *   mixto —texto digital en las páginas 1-8 y un anexo escaneado en 9-48—, cuyas muestras caen en el
+ *   anexo: sin esto no se podía importar de ninguna forma, ni eligiendo las páginas con texto. El
+ *   falso positivo de «1-3» que el primer punto evita no vuelve, porque en un libro digital las
+ *   muestras no salen escaneadas. Un escaneado entero con un rango cuesta extraer ese rango antes de
+ *   decirlo; se acepta.
  * - Con tantas páginas como muestras o menos (un TXT, un folleto), extraer el original ya es extraer
  *   las muestras: se juzga con lo extraído, y solo si el rango elegido las dejó fuera se piden
  *   aparte.
@@ -185,7 +198,8 @@ class ImportDocument(
                 // escaneado de 300 páginas no se extrae entero para decir que no tiene capa de texto
                 val info = opened.info
                 val sampled = if (info.pageCount > scanConfig.samplePages) sampleVerdict(request, info) else null
-                if (sampled != null && sampled.scanned) {
+                // con un rango elegido no se corta aquí: se juzga también su contenido (judge)
+                if (sampled != null && sampled.scanned && pages == null) {
                     ExtractOutcome.LooksScanned(sampled)
                 } else {
                     extractOpened(request, info, sampled, onProgress)
@@ -276,10 +290,35 @@ class ImportDocument(
             // null = el documento entero, o un formato sin páginas (docs/05 §5)
             sourcePages = review.pages?.let { PageRanges.format(it) },
             sourcePageCount = review.info?.pageCount,
+            pageMap = pageMapOf(review, snapshot),
             qualityFormulaId = ImportProvenance.QUALITY_FORMULA,
             difficultyFormulaId = ImportProvenance.DIFFICULTY_FORMULA,
             genreSuggested = snapshot.suggestedGenre,
         )
+    }
+
+    /**
+     * El mapa de páginas del texto (fase 9, `TextRecord.pageMap`): dónde empieza cada página del
+     * original, por índice de palabra global del cuerpo que se guarda. Solo de un PDF con geometría, y
+     * solo ahora: el original no se guarda (docs/10 §28a), y lo único que queda de él es el documento
+     * limpio de la revisión, cuyas páginas conservan su índice ([PageAligner]). null en todo lo demás
+     * —TXT, Markdown, texto que llega como texto—, que no tiene páginas.
+     *
+     * Las palabras son las del tokenizador de la app sobre el cuerpo entero (`Token.isWord`), las
+     * mismas que cuentan los trozos del plan, así que el lector sitúa una palabra con su trozo y los que
+     * lo preceden, sin cargar el cuerpo. Se alinea contra el cuerpo final, editado o no: una página
+     * cuyo comienzo se borró en el editor no entra y sus palabras quedan en la anterior (±1 página, y
+     * solo ahí). Un texto que ya existía y se vuelve a importar ([TextImports.reimported]) no se toca:
+     * reimportar no rellena el mapa de un PDF anterior a la v11.
+     */
+    private fun pageMapOf(
+        review: DocumentReview,
+        snapshot: ReviewSnapshot,
+    ): String? {
+        if (review.info?.source != TextSource.PDF || !review.extracted.meta.hasGeometry) return null
+        val body = snapshot.composed.body
+        val wordStarts = Tokenizer(profile).tokenize(body).filter { it.isWord }.map { it.start }.toIntArray()
+        return PageMap.of(PageAligner.align(snapshot.pipeline.cleaned, body), wordStarts).encode()
     }
 
     private fun extractorFor(ref: DocumentRef): DocumentExtractor? = extractors.firstOrNull { it.canRead(ref) }
@@ -305,7 +344,11 @@ class ImportDocument(
             is ExtractResult.Unreadable -> ExtractOutcome.Unreadable(r.reason)
         }
 
-    /** Escaneado, vacío o listo para revisar. */
+    /**
+     * Escaneado, vacío o listo para revisar. Del documento entero decide el veredicto de las muestras;
+     * de un rango elegido, el veredicto y además que el rango no tenga ninguna línea de cuerpo con
+     * letras (el PDF mixto del KDoc de la clase).
+     */
     private suspend fun judge(
         request: Request,
         info: DocumentInfo,
@@ -313,10 +356,11 @@ class ImportDocument(
         sampled: ScanVerdict?,
     ): ExtractOutcome {
         val verdict = sampled ?: scanVerdict(request, info, doc)
+        val hasBody = doc.allLines().any { line -> line.role == LineRole.BODY && line.text.any { it.isLetter() } }
+        val scanned = verdict?.takeIf { it.scanned && (request.pages == null || !hasBody) }
         return when {
-            verdict != null && verdict.scanned -> ExtractOutcome.LooksScanned(verdict)
-            doc.allLines().none { line -> line.role == LineRole.BODY && line.text.any { it.isLetter() } } ->
-                ExtractOutcome.Empty
+            scanned != null -> ExtractOutcome.LooksScanned(scanned)
+            !hasBody -> ExtractOutcome.Empty
             else -> ExtractOutcome.Ready(
                 DocumentReview(
                     extracted = doc,

@@ -2,6 +2,8 @@ package app.lectio.feature.home
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,8 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -23,16 +28,29 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
+import app.lectio.core.ui.text.BookPlaceLabel
+import app.lectio.core.ui.text.bookPlaceText
 import app.lectio.core.ui.text.difficultyLabel
 import app.lectio.core.ui.text.genreLabel
 import app.lectio.core.ui.text.levelLabel
@@ -42,13 +60,15 @@ import app.lectio.engine.adaptive.LevelTable
  * El inicio (docs/07 §8), sin estado: recibe el estado y devuelve intents (docs/02 §3.1).
  *
  * Arriba «Entrenar», con el nivel vigente y su palanca (fase 5); después la sesión sin terminar —una
- * lectura de un texto o una sesión con plan, con el paso por el que va—, el trozo con el que seguir, las
+ * lectura de un texto o una sesión con plan, con el paso por el que va—, el trozo con el que seguir —o,
+ * en un texto propio, el lugar del libro por el que sigue de corrido (fase 9)—, las
  * entradas —biblioteca, ejercicios, **experimentos** (desde la fase 8), importar un archivo, pegar un
  * texto— y los textos más recientes, que
  * abren su ficha. En la barra, el perfil, las **estadísticas** (el panel de §8.1–8.3, desde la fase 7) y los
- * ajustes. Ningún WPM **aquí**: un WPM de resultado sin su comprensión no se enseña (CLAUDE.md, regla 2), y
- * el inicio no enseña ninguno en absoluto; los que hay viven en el panel, con su comprensión al lado, y se
- * llega a él desde esta barra.
+ * ajustes, recogidos en «⋮» cuando no caben junto al nombre, que es lo que pasa con la letra grande
+ * ([HomeTopBar]). Ningún WPM **aquí**: un WPM de resultado sin su comprensión no se enseña (CLAUDE.md,
+ * regla 2), y el inicio no enseña ninguno en absoluto; los que hay viven en el panel, con su comprensión
+ * al lado, y se llega a él desde esta barra.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,26 +77,7 @@ fun HomeScreen(
     onIntent: (HomeIntent) -> Unit,
 ) {
     Scaffold(
-        topBar = {
-            TopAppBar(
-                // con la letra al 200 % las tres acciones se comen casi la barra entera: el nombre se corta, no
-                // se parte, y puede quedarse en nada. Se prefiere eso a esconder una entrada, porque el nombre
-                // de la app no lleva a ninguna parte y las tres sí. El orden importa: un Row mide a sus hijos
-                // por turno con lo que queda, así que «Ajustes», la más corta, va la última.
-                title = { Text(stringResource(I18nR.string.app_name), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                actions = {
-                    TextButton(onClick = { onIntent(HomeIntent.OpenProfile) }) {
-                        Text(stringResource(R.string.home_profile))
-                    }
-                    TextButton(onClick = { onIntent(HomeIntent.OpenStats) }) {
-                        Text(stringResource(I18nR.string.nav_stats))
-                    }
-                    TextButton(onClick = { onIntent(HomeIntent.OpenSettings) }) {
-                        Text(stringResource(I18nR.string.nav_settings))
-                    }
-                },
-            )
-        },
+        topBar = { HomeTopBar(onIntent) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -155,6 +156,115 @@ fun HomeScreen(
             }
             items(state.recent, key = { it.textId }) { text ->
                 TextCard(text, onClick = { onIntent(HomeIntent.OpenText(text.textId)) })
+            }
+        }
+    }
+}
+
+/**
+ * La barra del inicio: el nombre de la app y las tres entradas de primer nivel —el perfil, las estadísticas
+ * y los ajustes—, en ese orden.
+ *
+ * **Si las tres no caben junto al nombre, se recogen en «⋮»**, que abre un menú con las tres en el mismo
+ * orden: con la letra al 200 % no caben en el ancho de un teléfono, y antes la barra cortaba el nombre
+ * hasta dejarlo en nada, partía «Ajustes» sílaba a sílaba y crecía hasta meterse en la barra de estado.
+ * Se mide con [rememberTextMeasurer], con la misma letra que dibuja la barra (`titleLarge` el nombre,
+ * `labelLarge` cada botón), los 24 dp de relleno de cada botón de texto —o su ancho mínimo— y los márgenes
+ * de la barra, 16 dp delante del nombre y 4 dp detrás de las acciones. Con la letra normal en un teléfono
+ * caben y no cambia nada. Ninguna etiqueta se parte: todas son de una línea, sin ajuste de línea.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeTopBar(onIntent: (HomeIntent) -> Unit) {
+    val title = stringResource(I18nR.string.app_name)
+    val actions = listOf(
+        TopAction(stringResource(R.string.home_profile), HomeIntent.OpenProfile),
+        TopAction(stringResource(I18nR.string.nav_stats), HomeIntent.OpenStats),
+        TopAction(stringResource(I18nR.string.nav_settings), HomeIntent.OpenSettings),
+    )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val inline = barWidth(title, actions.map { it.label }) <= maxWidth
+        TopAppBar(
+            title = { Text(title, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+            actions = {
+                if (inline) {
+                    actions.forEach { action ->
+                        TextButton(onClick = { onIntent(action.intent) }) {
+                            Text(action.label, maxLines = 1, softWrap = false)
+                        }
+                    }
+                } else {
+                    OverflowActions(actions, onIntent)
+                }
+            },
+        )
+    }
+}
+
+/** Una entrada de la barra: su etiqueta y lo que emite. */
+private data class TopAction(
+    val label: String,
+    val intent: HomeIntent,
+)
+
+/**
+ * Lo que ocupa la barra con el nombre y las tres acciones a la vista, con la escala de letra vigente: el
+ * medidor toma la densidad de la composición, la misma con la que se dibuja.
+ */
+@Composable
+private fun barWidth(
+    title: String,
+    labels: List<String>,
+): Dp {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val typography = MaterialTheme.typography
+
+    fun widthOf(
+        text: String,
+        style: TextStyle,
+    ): Dp = with(density) {
+        measurer.measure(text, style = style, softWrap = false, maxLines = 1).size.width.toDp()
+    }
+
+    val buttons = labels.fold(0.dp) { sum, label ->
+        sum + maxOf(widthOf(label, typography.labelLarge) + TEXT_BUTTON_PADDING_DP.dp, ButtonDefaults.MinWidth)
+    }
+    return BAR_START_DP.dp + widthOf(title, typography.titleLarge) + buttons + BAR_END_DP.dp
+}
+
+/**
+ * Las tres entradas recogidas en «⋮». El glifo no se lee en voz alta: el botón lleva su descripción
+ * («Más opciones»), y cada elemento del menú, su etiqueta de una línea.
+ */
+@Composable
+private fun OverflowActions(
+    actions: List<TopAction>,
+    onIntent: (HomeIntent) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val description = stringResource(R.string.home_more_actions)
+    Box {
+        TextButton(
+            onClick = { open = true },
+            modifier = Modifier.semantics { contentDescription = description },
+        ) {
+            Text(
+                stringResource(R.string.home_more_actions_glyph),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            actions.forEach { action ->
+                DropdownMenuItem(
+                    text = { Text(action.label, maxLines = 1, softWrap = false) },
+                    onClick = {
+                        open = false
+                        onIntent(action.intent)
+                    },
+                )
             }
         }
     }
@@ -270,18 +380,24 @@ private fun ResumeFrame(
     }
 }
 
-/** El trozo que toca del último texto leído (docs/10 §70d): su título y dónde se quedó. */
+/**
+ * El trozo que toca del último texto leído (docs/10 §70d): su título y dónde se quedó. De corrido (un
+ * texto propio, fase 9) dónde se quedó es un lugar en el libro, «La memoria · página 132 de 300 · 44 %»,
+ * porque «Seguir» no abre ese trozo desde el principio sino desde la palabra del marcador; trozo a trozo,
+ * el trozo que se va a leer, «Capítulo 3 · trozo 2 de 5». Un lugar, no un resultado: ningún WPM.
+ */
 @Composable
 private fun ContinueCardView(
     next: ContinueCard,
     onContinue: () -> Unit,
 ) {
+    val place = next.place?.takeIf { next.continuous }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(R.string.home_continue_title), style = MaterialTheme.typography.titleMedium)
             Text(next.title, style = MaterialTheme.typography.bodyLarge)
             Text(
-                chunkLabel(next),
+                if (place != null) bookPlaceText(place) else chunkLabel(next),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -357,6 +473,13 @@ private fun TextCard(
 /** Tamaño táctil mínimo (docs/07 §10). */
 private const val TOUCH_TARGET_DP = 48
 
+/** El relleno horizontal de un botón de texto de Material 3: 12 dp a cada lado de la etiqueta. */
+private const val TEXT_BUTTON_PADDING_DP = 24
+
+/** Los márgenes de la barra superior sin icono de navegación: delante del nombre y detrás de las acciones. */
+private const val BAR_START_DP = 16
+private const val BAR_END_DP = 4
+
 @Preview(name = "es", locale = "es", showBackground = true)
 @Preview(name = "en, oscuro", locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
@@ -373,6 +496,8 @@ private fun HomeScreenPreview() {
                     chapter = "Capítulo 3",
                     chunkNumber = 2,
                     chunkCount = 5,
+                    continuous = true,
+                    place = BookPlaceLabel("Capítulo 3", page = 41, pageCount = 180, percent = 22, finished = false),
                 ),
                 recent = listOf(
                     sampleText("1", "El aprendizaje rápido", 1_240, 0.35),

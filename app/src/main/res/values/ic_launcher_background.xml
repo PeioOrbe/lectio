@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Fondo del icono adaptativo (provisional): el fondo del tema oscuro del lector,
+      ReaderTheme.DARK.backgroundArgb (docs/07 §1.1). Es una copia, y AppResourcesTest
+      comprueba que no se separe de la paleta.
+    -->
+    <color name="ic_launcher_background">#FF101014</color>
+</resources>

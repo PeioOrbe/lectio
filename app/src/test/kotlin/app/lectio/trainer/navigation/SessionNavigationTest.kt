@@ -69,14 +69,14 @@ class SessionNavigationTest {
 
         // una lectura del paso 3: atrás, «Volver» en un error o salir, confirmado, que la cierra
         nav.navigate(Reader("t1", "k2", sessionId = SESSION, stepIndex = 3))
-        nav.leaveStep()
+        nav.leaveStep<Reader>()
         stack() shouldBe listOf("Home", "Train", "TrainingSession")
         withClue("es el mismo anfitrión: él decide si sigue con el paso o, si la sesión se cerró, va al inicio") {
             nav.currentBackStackEntry?.id shouldBe host
         }
 
         nav.navigate(Conventional("t1", "k2", sessionId = SESSION, stepIndex = 3))
-        nav.leaveStep()
+        nav.leaveStep<Conventional>()
         stack() shouldBe listOf("Home", "Train", "TrainingSession")
     }
 
@@ -120,6 +120,58 @@ class SessionNavigationTest {
         nav.currentBackStackEntry?.toRoute<Comprehension>()?.purpose shouldBe Purpose.TRAINING.name
     }
 
+    /**
+     * **«Medir» dos veces deja un solo cuestionario** (docs/02 §4: nunca hay dos pantallas iguales, ni con un
+     * doble toque; docs/07 §5 y §7.4: el cuestionario sustituye al lector). El segundo llega con el lector ya
+     * fuera de la pila: su `popUpTo<Reader>` no encuentra nada que quitar y, sin `launchSingleTop`, apilaba un
+     * segundo `Comprehension` de la misma sesión encima del primero.
+     */
+    @Test
+    fun medirDosVecesDesdeElLectorDejaUnSoloCuestionarioQueLoSustituye() {
+        nav.navigate(Reader("t1", "k0"))
+        stack() shouldBe listOf("Home", "Reader")
+
+        nav.readerToQuestions(SESSION)
+        val first = nav.currentBackStackEntry?.id
+        nav.readerToQuestions(SESSION)
+
+        withClue("dos cuestionarios de la misma sesión: quien entrega el de arriba cae en el de abajo") {
+            stack() shouldBe listOf("Home", "Comprehension")
+        }
+        nav.currentBackStackEntry?.id shouldBe first
+        withClue("el cuestionario del lector RSVP libre mide para entrenar, como antes") {
+            nav.currentBackStackEntry?.toRoute<Comprehension>() shouldBe Comprehension(SESSION)
+        }
+    }
+
+    /** Lo mismo desde el modo 1, con el `purpose` de su origen: un solo cuestionario, que sustituye a la lectura. */
+    @Test
+    fun medirDosVecesDesdeElModo1DejaUnSoloCuestionarioQueLoSustituye() {
+        nav.navigate(Conventional("t1", "k0", origin = SessionOrigin.BASELINE.name))
+        stack() shouldBe listOf("Home", "Conventional")
+
+        nav.conventionalToQuestions(SESSION, SessionOrigin.BASELINE)
+        val first = nav.currentBackStackEntry?.id
+        nav.conventionalToQuestions(SESSION, SessionOrigin.BASELINE)
+
+        stack() shouldBe listOf("Home", "Comprehension")
+        nav.currentBackStackEntry?.id shouldBe first
+        nav.currentBackStackEntry?.toRoute<Comprehension>() shouldBe
+            Comprehension(SESSION, purpose = Purpose.BASELINE.name)
+    }
+
+    /** Un doble toque en el texto en dos columnas de Ejercicios tampoco deja dos lecturas, cada una con su sesión. */
+    @Test
+    fun elTextoEnDosColumnasTocadoDosVecesDejaUnaSolaLectura() {
+        nav.navigate(Drills)
+        nav.openColumnsText("t1", "k0")
+        val first = nav.currentBackStackEntry?.id
+        nav.openColumnsText("t1", "k0")
+
+        stack() shouldBe listOf("Home", "Drills", "Conventional")
+        nav.currentBackStackEntry?.id shouldBe first
+    }
+
     @Test
     fun ejerciciosAbreElTextoEnDosColumnasYNoElModo1DeSiempre() {
         nav.navigate(Drills)
@@ -140,6 +192,54 @@ class SessionNavigationTest {
         stack() shouldBe listOf("Home")
     }
 
+    @Test
+    fun dosAtrásSeguidosDejanElInicioEnPieYNoUnaPilaVacía() {
+        nav.navigate(Settings)
+        stack() shouldBe listOf("Home", "Settings")
+
+        nav.goBackFrom<Settings>()
+        nav.goBackFrom<Settings>()
+
+        withClue("con la pila vacía el NavHost no pinta nada: la app se queda en blanco y viva") {
+            stack() shouldBe listOf("Home")
+        }
+    }
+
+    @Test
+    fun dosAtrásSeguidosDesdeUnaPantallaHondaSoloDesapilanEsaPantalla() {
+        nav.navigate(Library)
+        nav.navigate(TextDetail(TEXT))
+        stack() shouldBe listOf("Home", "Library", "TextDetail")
+
+        nav.goBackFrom<TextDetail>()
+        nav.goBackFrom<TextDetail>()
+
+        withClue("el segundo toque pide desapilar algo que ya no está: la biblioteca no se salta") {
+            stack() shouldBe listOf("Home", "Library")
+        }
+    }
+
+    @Test
+    fun atrásDesdeElInicioNoDesapilaNada() {
+        nav.goBackFrom<Home>()
+        stack() shouldBe listOf("Home")
+    }
+
+    @Test
+    fun salirDosVecesDelMismoPasoNoSeLlevaAlAnfitrión() {
+        nav.navigate(Train)
+        nav.showSessionHost(SESSION)
+        nav.navigate(DrillRun("VISUAL_FIELD", sessionId = SESSION, stepIndex = 2))
+        stack() shouldBe listOf("Home", "Train", "TrainingSession", "DrillRun")
+
+        nav.leaveStep<DrillRun>()
+        nav.leaveStep<DrillRun>()
+
+        withClue("el segundo toque llega antes de que el paso deje de estar compuesto") {
+            stack() shouldBe listOf("Home", "Train", "TrainingSession")
+        }
+    }
+
     /** La pila de destinos, por el nombre de su ruta: `TrainingSession`, no su patrón con argumentos. */
     private fun stack(): List<String> = nav.currentBackStack.value
         .filter { it.destination !is NavGraph }
@@ -149,5 +249,6 @@ class SessionNavigationTest {
 
     private companion object {
         const val SESSION = "s1"
+        const val TEXT = "t1"
     }
 }

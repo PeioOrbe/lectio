@@ -11,6 +11,7 @@ import app.lectio.domain.DeviceContext
 import app.lectio.domain.IdSource
 import app.lectio.domain.RecordDrillRun
 import app.lectio.domain.SeedSource
+import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.WordPoolSource
 import app.lectio.engine.drills.StopReason
 import app.lectio.engine.drills.stimulus.WordRowStimulus
@@ -35,6 +36,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
+import java.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -79,6 +81,7 @@ class DrillRunViewModelTest : StringSpec({
         val vm = DrillRunViewModel(
             drills = drills,
             sessions = sessions,
+            lifecycle = SessionLifecycle(sessions, DrillFixtures.CLOCK, IdSource { "cierre" }),
             settings = settings,
             wordPools = WordPoolSource { DrillFixtures.WORDS },
             record = RecordDrillRun(drills, sessions, IdSource { "pasada" }, DrillFixtures.CLOCK),
@@ -484,12 +487,72 @@ class DrillRunViewModelTest : StringSpec({
         h.state shouldBe DrillRunUiState.Loading
     }
 
+    "un ejercicio de una sesión caducada no se hace: la cierra incompleta y sale como un paso hecho, sin guardar" {
+        // docs/10 §103 b+d: pasados 30 minutos sin actividad la sesión no se retoma por ningún camino, y una
+        // pantalla restaurada tras matar el proceso no pasa por el inicio, que es donde se miraba
+        val lastActivity = DrillFixtures.CLOCK.instant().minus(Duration.ofMinutes(31))
+        val sessions = FakeSessions(
+            steps = listOf(step(DrillType.ODD_ONE_OUT)),
+            sessions = listOf(DrillFixtures.session("s", startedAt = lastActivity)),
+        )
+        val h = Harness(FakeDrills(sessions), sessions, FakeSettings())
+        h.vm.start(DrillType.ODD_ONE_OUT, sessionId = "s", stepIndex = 2)
+
+        withTimeout(1_000) { h.vm.events.first() } shouldBe DrillRunEvent.StepDone("s")
+        withClue("no enseña la introducción: no hay pasada que empezar") { h.state shouldBe DrillRunUiState.Loading }
+        h.drills.all.shouldBeEmpty()
+        h.drills.trials.shouldBeEmpty()
+        sessions.closes shouldBe 1
+        sessions.sessions.getValue("s").let {
+            it.isOpen.shouldBeFalse()
+            withClue("con un paso pendiente, caducar es quedar incompleta") { it.completed.shouldBeFalse() }
+        }
+        sessions.steps.getValue("s" to 2).status shouldBe StepStatus.PENDING
+    }
+
+    "con actividad de hace menos de 30 minutos (el final de otro paso), el ejercicio de la sesión se abre" {
+        // la ventana cuenta desde la última actividad guardada, no desde el comienzo de la sesión
+        val now = DrillFixtures.CLOCK.instant()
+        val earlier = step(DrillType.VISUAL_FIELD).copy(
+            stepIndex = 1,
+            status = StepStatus.DONE,
+            completed = true,
+            completedAt = now.minus(Duration.ofMinutes(29)),
+        )
+        val sessions = FakeSessions(
+            steps = listOf(earlier, step(DrillType.ODD_ONE_OUT)),
+            sessions = listOf(DrillFixtures.session("s", startedAt = now.minus(Duration.ofMinutes(45)))),
+        )
+        val h = Harness(FakeDrills(sessions), sessions, FakeSettings())
+        h.vm.start(DrillType.ODD_ONE_OUT, sessionId = "s", stepIndex = 2)
+
+        h.state.shouldBeInstanceOf<DrillRunUiState.Intro>().inSession.shouldBeTrue()
+        sessions.sessions.getValue("s").isOpen.shouldBeTrue()
+        sessions.closes shouldBe 0
+    }
+
+    "un paso de una sesión que ya se cerró no se hace: sale como un paso hecho, sin guardar ni volver a cerrar" {
+        val now = DrillFixtures.CLOCK.instant()
+        val sessions = FakeSessions(
+            steps = listOf(step(DrillType.ODD_ONE_OUT)),
+            sessions = listOf(DrillFixtures.session("s", startedAt = now.minusSeconds(600), endedAt = now)),
+        )
+        val h = Harness(FakeDrills(sessions), sessions, FakeSettings())
+        h.vm.start(DrillType.ODD_ONE_OUT, sessionId = "s", stepIndex = 2)
+
+        withTimeout(1_000) { h.vm.events.first() } shouldBe DrillRunEvent.StepDone("s")
+        h.state shouldBe DrillRunUiState.Loading
+        h.drills.all.shouldBeEmpty()
+        sessions.closes shouldBe 0
+    }
+
     "si no se pueden leer las palabras, se dice" {
         val sessions = FakeSessions()
         val drills = FakeDrills(sessions)
         val vm = DrillRunViewModel(
             drills = drills,
             sessions = sessions,
+            lifecycle = SessionLifecycle(sessions, DrillFixtures.CLOCK, IdSource { "cierre" }),
             settings = FakeSettings(),
             wordPools = WordPoolSource { error("sin lista") },
             record = RecordDrillRun(drills, sessions, IdSource { "x" }, DrillFixtures.CLOCK),

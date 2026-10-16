@@ -19,7 +19,10 @@ data class TextReadingRow(
     val textId: String,
     /** Cuándo empezó su última sesión, acabada o no. */
     val lastReadAt: Instant,
-    /** Trozos distintos leídos enteros: `segmentId` de sus sesiones completadas. */
+    /**
+     * Trozos distintos leídos: `segmentId` de sus pasos completados o de las continuaciones que
+     * llegaron al final (v11, `continuedToEnd`).
+     */
     val completedSegments: Int,
     /**
      * Si alguna sesión completada leyó el texto entero sin trozo (`segmentId` nulo): así se leían en

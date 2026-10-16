@@ -1,0 +1,3 @@
+# Huella SHA-256 del certificado con que se firma Lectio (crear-clave.sh, 2026-10-09).
+# instalar.sh no instala un APK firmado con otro. Es pública: no sirve para firmar nada.
+0a4ee942041fc3cd9df2e8af210662bd2234805905fafa9327cd8e912445172b

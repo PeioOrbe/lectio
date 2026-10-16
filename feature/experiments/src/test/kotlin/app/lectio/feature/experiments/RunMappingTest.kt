@@ -4,6 +4,7 @@ import app.lectio.core.model.ExperimentMetric
 import app.lectio.core.model.ReadingMode
 import app.lectio.domain.ExperimentPlan
 import app.lectio.domain.ExperimentSlotProblem
+import app.lectio.domain.OtherDeviceNote
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -145,6 +146,17 @@ class RunMappingTest : StringSpec({
         frozen.targetWpm shouldBe run.targetWpm
         frozen.chunkWordsPerFixation shouldBe run.chunkWordsPerFixation
         frozen.deviceModel shouldBe run.deviceModel
+    }
+
+    // docs/10 §14a: un experimento vale en un solo móvil. Lo que el informe apartó llega a la pantalla tal
+    // cual, para que la línea que lo dice salga; sin lecturas de otro móvil no llega nada que pintar.
+    "las lecturas de otro móvil llegan a la pantalla, y sin ninguna no hay nada que decir" {
+        val other = OtherDeviceNote(count = 2, models = listOf("Google Pixel 6"))
+        val withOther = RunMapping.content(RunSamples.report(otherDevice = other), ExperimentSamples.slots(), null)
+        withOther.otherDevice shouldBe other
+        withOther.otherDevice.any.shouldBeTrue()
+        val without = RunMapping.content(RunSamples.report(), ExperimentSamples.slots(), null)
+        without.otherDevice.any.shouldBeFalse()
     }
 })
 

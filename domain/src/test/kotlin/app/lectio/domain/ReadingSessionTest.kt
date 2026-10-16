@@ -1,10 +1,13 @@
 package app.lectio.domain
 
 import app.lectio.core.model.BlockKind
+import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionRole
+import app.lectio.core.model.SessionStepRecord
+import app.lectio.core.model.StepStatus
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.engine.difficulty.TextMetrics
@@ -19,6 +22,7 @@ import app.lectio.engine.scheduling.PresentationClock
 import app.lectio.engine.scheduling.PresentationScheduler
 import app.lectio.engine.scheduling.TimingRecorder
 import app.lectio.engine.tokenizer.SpanishProfile
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -33,6 +37,9 @@ import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.test.runTest
 
+// El ciclo de una lectura entero —abrir, guardar fragmentos, retomar, caducar y cerrar— sobre los mismos dobles:
+// partirlo separaría casos que se leen uno detrás de otro.
+@Suppress("LargeClass")
 class ReadingSessionTest : StringSpec({
     val text = "Uno dos tres. Cuatro cinco seis.\n\nSiete ocho nueve diez."
     val device = DeviceContext("test", 1, 60f, powerSaveActive = false)
@@ -97,6 +104,54 @@ class ReadingSessionTest : StringSpec({
             interactions = interactions,
             anchors = AnchorTrace(anchors, strategies, BooleanArray(items.size)),
         )
+    }
+
+    /**
+     * Presenta desde el ítem [from] con fotogramas perfectos hasta el final o hasta que se vea [untilItem],
+     * que queda visto: un fragmento cortado ahí, como el que deja el proceso al morir. Con [skip], al ver
+     * su primer ítem salta al segundo (→), y los de entre medias no se ven. Siempre a 300 WPM.
+     */
+    @Suppress("LongParameterList") // dónde empieza, dónde se corta, qué salta y qué bloque es, con su nombre
+    fun presentRun(
+        m: ReadingMaterial,
+        items: RsvpItems,
+        from: Int,
+        untilItem: Int? = null,
+        skip: Pair<Int, Int>? = null,
+        spec: BlockSpec = BlockSpec(ReadingMode.RSVP, BlockKind.RSVP),
+    ): BlockOutcome {
+        val wpm = 300
+        val recorder = TimingRecorder(items.size, frame)
+        val clock = PresentationClock(recorder)
+        val opening = RsvpPlan.build(m.tokens, items, wpm, from)
+        clock.startTramo(PresentationScheduler(opening.durationsNanos(), frame, from))
+        var pendingSkip = skip
+        var t = 0L
+        while (true) {
+            val item = clock.onFrame(t)
+            if (item < 0 || (untilItem != null && item >= untilItem)) break
+            pendingSkip?.takeIf { item >= it.first }?.let { (_, to) ->
+                val plan = RsvpPlan.build(m.tokens, items, wpm, to)
+                clock.startTramo(PresentationScheduler(plan.durationsNanos(), frame, to))
+                pendingSkip = null
+            }
+            t += frame
+        }
+        return BlockOutcome(
+            spec = spec,
+            items = items,
+            recorder = recorder,
+            startedAt = blockStart,
+            activeNanos = clock.elapsedNanos,
+            segments = listOf(SegmentDraft(0, wpm, from, 0L)),
+            interactions = emptyList(),
+            anchors = AnchorTrace(IntArray(items.size) { -1 }, arrayOfNulls(items.size), BooleanArray(items.size)),
+        )
+    }
+
+    /** Lo que vio [outcome], sumado al progreso sin guardar nada: una lectura que sigue en memoria. */
+    fun SessionProgress.see(outcome: BlockOutcome) {
+        addBlock(outcome.recorder, outcome.segments, outcome.activeNanos, jitterP95Nanos = 0L, valid = true)
     }
 
     "preparar la lectura congela los ajustes y solo sortea semilla con A/B" {
@@ -545,4 +600,336 @@ class ReadingSessionTest : StringSpec({
             lifecycle.finish(session, completed = true).excludedFromAnalysis.shouldBeTrue()
         }
     }
+    // --- caducar (docs/10 §103 b+d, precisado al abrir la fase 6) ---
+
+    "closeExpired cierra incompletas las abiertas sin actividad desde hace más de 30 minutos y deja las demás" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val m = material()
+            val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
+            val t0 = Instant.ofEpochMilli(0)
+            val ids = CountingIds("s")
+            fun clockAt(minutes: Long): Clock = Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC)
+            fun at(minutes: Long) = SessionLifecycle(sessions, clockAt(minutes), ids)
+
+            // sin más actividad que su comienzo, en el minuto 0
+            val idle = at(0).start(m, ReadingMode.RSVP, device, 300)
+            // empezó en el 0 y cerró un fragmento en el 20: cuenta desde el 20, no desde startedAt
+            val saved = at(0).start(m, ReadingMode.RSVP, device, 300)
+            RecordBlock(sessions, CountingIds("b"), clockAt(20))(
+                saved,
+                SessionProgress(m.tokens, items, m.content),
+                present(m, items, 300),
+            )
+            // empezó en el 15
+            val recent = at(15).start(m, ReadingMode.RSVP, device, 300)
+            // con plan, empezada en el 0, con un paso terminado en el 25: el final de un paso también cuenta
+            sessions.createWithSteps(StepPlans.session(), StepPlans.steps())
+            val warmup = checkNotNull(sessions.step(StepPlans.SESSION, StepPlans.WARMUP))
+            sessions.updateStep(
+                warmup.copy(
+                    status = StepStatus.DONE,
+                    startedAt = t0.plusSeconds(24 * 60),
+                    completedAt = t0.plusSeconds(25 * 60),
+                    completed = true,
+                ),
+            )
+
+            at(40).closeExpired()
+            sessions.get(idle.id)!!.let {
+                it.isOpen.shouldBeFalse()
+                it.completed.shouldBeFalse()
+                it.excludedFromAnalysis.shouldBeTrue()
+                it.endedAt shouldBe t0.plusSeconds(40 * 60)
+            }
+            withClue("las que tuvieron actividad hace menos de 30 minutos siguen abiertas") {
+                sessions.get(saved.id)!!.isOpen.shouldBeTrue()
+                sessions.get(recent.id)!!.isOpen.shouldBeTrue()
+                sessions.get(StepPlans.SESSION)!!.isOpen.shouldBeTrue()
+            }
+
+            withClue("resumable no cambia: de las que quedan, la de actividad más reciente (el paso del 25)") {
+                at(40).resumable()!!.id shouldBe StepPlans.SESSION
+                sessions.get(saved.id)!!.isOpen.shouldBeTrue()
+                sessions.get(recent.id)!!.isOpen.shouldBeTrue()
+            }
+
+            // pasados 30 minutos desde la última actividad de cada una, todas
+            at(56).closeExpired()
+            listOf(saved.id, recent.id).forEach { id ->
+                sessions.get(id)!!.let {
+                    it.isOpen.shouldBeFalse()
+                    it.completed.shouldBeFalse()
+                }
+            }
+            sessions.get(StepPlans.SESSION)!!.isOpen.shouldBeFalse()
+            at(56).resumable().shouldBeNull()
+        }
+    }
+
+    // --- la dificultad del trozo en el paso 0 (docs/03 §2.4, docs/07 §8.2) ---
+
+    "start congela la dificultad del trozo en el paso 0, y la sesión la conserva al guardar y al cerrar" {
+        runTest {
+            val texts = FakeTextRepository()
+            texts.put(
+                TestRecords.text("a", difficulty = 0.5),
+                StepPlans.CONTENT_A,
+                listOf(StepPlans.a1.copy(difficultyScore = 0.42), StepPlans.a2),
+            )
+            val m = PrepareReading(texts, FakeSettingsRepository(), SpanishProfile(), CountingSeeds())("a", "a1")
+            val sessions = FakeSessionRepository()
+            val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"))
+            val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
+
+            sessions.step(session.id, SessionStepRecord.MIRROR_STEP)!!.let {
+                it.segmentDifficultyScore shouldBe 0.42
+                // la del texto entero sigue siendo la del texto: son dos cosas
+                it.textDifficultyScore shouldBe 0.5
+                it.segmentId shouldBe "a1"
+            }
+
+            // un fragmento reescribe la sesión, y con ella su espejo: lo que la sesión no tiene se conserva
+            val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
+            val progress = SessionProgress(m.tokens, items, m.content)
+            val updated = recordBlock(sessions)(session, progress, present(m, items, 300))
+            sessions.step(session.id, SessionStepRecord.MIRROR_STEP)!!.let {
+                it.segmentDifficultyScore shouldBe 0.42
+                it.wordsPresented shouldBe updated.wordsPresented
+            }
+
+            lifecycle.finish(updated, completed = true)
+            sessions.step(session.id, SessionStepRecord.MIRROR_STEP)!!.let {
+                it.segmentDifficultyScore shouldBe 0.42
+                it.status shouldBe StepStatus.DONE
+                it.completed.shouldBeTrue()
+            }
+        }
+    }
+
+    "una sesión del texto entero no tiene trozo: su paso 0 se queda sin dificultad del trozo" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val m = material()
+            m.segment.shouldBeNull()
+            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+                .start(m, ReadingMode.RSVP, device, 300)
+            sessions.step(session.id, SessionStepRecord.MIRROR_STEP)!!.segmentDifficultyScore.shouldBeNull()
+        }
+    }
+
+    // --- retomar y ver todo (G18, docs/04 §7.3) ---
+
+    "un salto dentro de un fragmento deja la lectura sin terminar al retomarla, aunque luego se vea hasta el final" {
+        runTest {
+            val m = material(content = longText(LONG_WORDS))
+            val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
+            fun progress() = SessionProgress(m.tokens, items, m.content)
+            val open = TestRecords.session("s1", "t1", null, startedAtMillis = 0, completed = false, open = true)
+            progress().wordCount shouldBe LONG_WORDS
+
+            // 0..300 con un salto de la 100 a la 115: los extremos cubren 301 palabras y se vieron 286
+            val skipped = listOf(wordFragment("s1", from = 0, to = 300, words = 286))
+            val restored = progress()
+            restored.restore(open.copy(wordsPresented = 286), skipped) shouldBe 301
+            restored.sawEverything.shouldBeFalse()
+            // y se lee el resto, hasta la última: no falta ninguna que se pueda situar, pero el hueco sigue
+            restored.see(presentRun(m, items, from = items.firstItemOfWord(301)))
+            restored.firstUnseenWord shouldBe -1
+            restored.sawEverything.shouldBeFalse()
+
+            // sin salto, las 301: retomada y leída hasta el final, está toda vista
+            val whole = listOf(wordFragment("s1", from = 0, to = 300, words = 301))
+            val complete = progress()
+            complete.restore(open.copy(wordsPresented = 301), whole) shouldBe 301
+            complete.sawEverything.shouldBeFalse() // aún faltan las de después
+            complete.see(presentRun(m, items, from = items.firstItemOfWord(301)))
+            complete.sawEverything.shouldBeTrue()
+        }
+    }
+
+    // G18: solo las palabras sin ver sacan la lectura del análisis. Un fragmento retomado que retrocede con ←
+    // a palabras del anterior y luego salta con → por encima de otras que también vio aquel tiene saltos
+    // dentro (su `wordsPresented` es menor que su tramo), pero no deja ninguna palabra sin ver: la cuenta de
+    // la sesión cuadra con lo que marcan los extremos, y eso es lo que decide.
+    "un salto por encima de palabras que ya vio otro fragmento no es un hueco" {
+        runTest {
+            val m = material(content = longText(LONG_WORDS))
+            val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
+            val open = TestRecords.session("s1", "t1", null, startedAtMillis = 0, completed = false, open = true)
+            // el primero, 0..200 sin saltos; el segundo, 190..300, saltó 196..200, que ya había visto el primero
+            val fragments = listOf(
+                wordFragment("s1", from = 0, to = 200, words = 201),
+                wordFragment("s1", from = 190, to = 300, words = 106, order = 1),
+            )
+
+            val restored = SessionProgress(m.tokens, items, m.content)
+            restored.restore(open.copy(wordsPresented = 301), fragments) shouldBe 301
+            restored.see(presentRun(m, items, from = items.firstItemOfWord(301)))
+            restored.firstUnseenWord shouldBe -1
+            withClue("las 301 de los extremos se vieron todas: el salto no dejó ninguna sin ver") {
+                restored.sawEverything.shouldBeTrue()
+            }
+
+            // con los mismos fragmentos, una cuenta que no llega a 301 sí es un hueco: hubo palabras sin ver
+            val gap = SessionProgress(m.tokens, items, m.content)
+            gap.restore(open.copy(wordsPresented = 296), fragments) shouldBe 301
+            gap.see(presentRun(m, items, from = items.firstItemOfWord(301)))
+            gap.firstUnseenWord shouldBe -1
+            gap.sawEverything.shouldBeFalse()
+        }
+    }
+
+    "el salto se nota al retomar también grabado de verdad, y sin él la misma lectura queda vista" {
+        runTest {
+            val m = material(content = longText(LONG_WORDS))
+            val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
+            for (skip in listOf(true, false)) {
+                val sessions = FakeSessionRepository()
+                val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+                    .start(m, ReadingMode.RSVP, device, 300)
+                // de la 0 a la 300, con → tras la 99 hasta la 115 si toca, y el proceso muere
+                val first = presentRun(
+                    m,
+                    items,
+                    from = 0,
+                    untilItem = items.firstItemOfWord(300),
+                    skip = (items.firstItemOfWord(99) to items.firstItemOfWord(115)).takeIf { skip },
+                )
+                val saved = recordBlock(sessions)(session, SessionProgress(m.tokens, items, m.content), first)
+                saved.wordsPresented shouldBe if (skip) 286 else 301
+
+                val again = SessionProgress(m.tokens, items, m.content)
+                val next = again.restore(sessions.get(session.id)!!, sessions.blocksOf(session.id))
+                next shouldBe 301
+                recordBlock(sessions)(saved, again, presentRun(m, items, from = items.firstItemOfWord(next)))
+                again.firstUnseenWord shouldBe -1
+                withClue("con el salto, el proceso muerto no da la lectura por completa (skip = $skip)") {
+                    again.sawEverything shouldBe !skip
+                }
+            }
+        }
+    }
+
+    // `wordsPresented` cuenta una palabra cuando se ve el ítem que la empieza y, con grupos, un ítem trae
+    // varias. Si los extremos de un fragmento cortado a mitad cubrieran palabras que la cuenta no sumó, toda
+    // lectura agrupada retomada saldría sin terminar: un error sistemático, no conservador. Las dos cuentas
+    // salen de los mismos ítems vistos (`wasShown` y `wordsOf`), y aquí se comprueba.
+    "una lectura agrupada sin saltos, cortada a mitad de grupo y retomada varias veces, queda vista entera" {
+        runTest {
+            val m = material(content = longText(LONG_WORDS))
+            // el modo 4 con grupos de 1 a 3 palabras, y el 5, cuyas zonas son grupos de 4 o 5
+            val layouts = listOf(
+                ReadingMode.CHUNKED to listOf(2, 3, 1, 3, 2),
+                ReadingMode.GUIDED_FIXATIONS to listOf(4, 5),
+            )
+            for ((mode, sizes) in layouts) {
+                val grouping = Grouping(groupsOf(m.tokens.size, sizes), ChunkTiming.FixedPlusLinear(), m.content)
+                val items = RsvpItems.layoutGroups(
+                    m.tokens,
+                    m.snapshot.timingMode(),
+                    m.snapshot.naturalParams(),
+                    grouping,
+                )
+                val spec = BlockSpec(mode, SessionStepRecord.kindFor(mode))
+                val sessions = FakeSessionRepository()
+                var session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s")).start(m, mode, device, 300)
+                var progress = SessionProgress(m.tokens, items, m.content)
+                var from = 0
+                // tres cortes, cada uno con un grupo a la vista, y el proceso muere tras cada uno
+                for (cutWord in listOf(58, 161, 298)) {
+                    val cutItem = items.firstItemOfWord(cutWord)
+                    withClue("$mode: el corte cae en un grupo") { items.kinds[cutItem] shouldBe ItemKind.GROUP }
+                    val cut = presentRun(m, items, from = from, untilItem = cutItem, spec = spec)
+                    session = recordBlock(sessions)(session, progress, cut)
+                    progress = SessionProgress(m.tokens, items, m.content)
+                    val next = progress.restore(sessions.get(session.id)!!, sessions.blocksOf(session.id))
+                    withClue("$mode: la palabra del corte y el resto de su grupo ya se vieron") {
+                        (next > cutWord).shouldBeTrue()
+                        progress.wordsPresented shouldBe next
+                    }
+                    from = items.firstItemOfWord(next)
+                }
+                session = recordBlock(sessions)(session, progress, presentRun(m, items, from = from, spec = spec))
+                session.wordsPresented shouldBe LONG_WORDS
+                withClue("$mode: sin saltos y retomada tres veces, está vista entera") {
+                    progress.sawEverything.shouldBeTrue()
+                }
+                withClue("$mode: y repuesta una vez más con todo guardado, también") {
+                    SessionProgress(m.tokens, items, m.content).let {
+                        it.restore(sessions.get(session.id)!!, sessions.blocksOf(session.id))
+                        it.sawEverything.shouldBeTrue()
+                    }
+                }
+            }
+        }
+    }
+
+    "una continuación que empezó dentro de un grupo no se toma por un salto al retomarla" {
+        runTest {
+            val m = material(content = longText(LONG_WORDS))
+            val grouping = Grouping(groupsOf(m.tokens.size, listOf(5)), ChunkTiming.FixedPlusLinear(), m.content)
+            val items = RsvpItems.layoutGroups(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams(), grouping)
+            val spec = BlockSpec(ReadingMode.CHUNKED, SessionStepRecord.kindFor(ReadingMode.CHUNKED))
+            val sessions = FakeSessionRepository()
+            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+                .start(m, ReadingMode.CHUNKED, device, 300)
+            // el marcador dice 102 y el grupo que la contiene empieza en la 100: la sesión hereda 0..101
+            val live = SessionProgress(m.tokens, items, m.content).also { it.markSeen(0, 101) }
+            val start = items.firstItemOfWord(102)
+            items.wordsOf(start).first shouldBe 100
+            val saved = recordBlock(sessions)(
+                session,
+                live,
+                presentRun(m, items, from = start, untilItem = items.firstItemOfWord(200), spec = spec),
+            )
+            val again = SessionProgress(m.tokens, items, m.content)
+            val next = again.restore(sessions.get(session.id)!!, sessions.blocksOf(session.id))
+            recordBlock(sessions)(saved, again, presentRun(m, items, from = items.firstItemOfWord(next), spec = spec))
+            again.firstUnseenWord shouldBe -1
+            again.sawEverything.shouldBeTrue()
+        }
+    }
 })
+
+/** Las palabras del texto largo de los casos de retomar: más de las 301 que cubre el fragmento del salto. */
+private const val LONG_WORDS = 400
+
+/** Un párrafo de [words] palabras en frases de diez: cada palabra es un token y no hay saltos de párrafo. */
+private fun longText(words: Int): String = (1..words).joinToString(" ") { if (it % 10 == 0) "final." else "palabra" }
+
+/** Grupos de tokens consecutivos con los tamaños de [sizes], en ciclo, que cubren los [tokens] en orden. */
+private fun groupsOf(
+    tokens: Int,
+    sizes: List<Int>,
+): List<IntRange> {
+    val groups = mutableListOf<IntRange>()
+    var start = 0
+    while (start < tokens) {
+        val end = minOf(tokens, start + sizes[groups.size % sizes.size])
+        groups += start until end
+        start = end
+    }
+    return groups
+}
+
+/**
+ * El fragmento número [order] (el primero por defecto) de la sesión [sessionId], con sus extremos
+ * [from]..[to] y las palabras distintas que vio él ([words]): menos que las de sus extremos es un salto
+ * dentro de él.
+ */
+private fun wordFragment(
+    sessionId: String,
+    from: Int,
+    to: Int,
+    words: Int,
+    order: Int = 0,
+) = BlockRecord(
+    id = "$sessionId-b$order", sessionId = sessionId, orderIndex = order, kind = BlockKind.RSVP,
+    mode = ReadingMode.RSVP, startedAt = Instant.ofEpochMilli(0),
+    endedAt = Instant.ofEpochMilli(500), nominalWpm = 300, achievedWpm = 290.0,
+    wordsPresented = words, charsPresented = 0, syllablesPresented = 0, itemsPresented = 0, activeMillis = 500,
+    nominalMillis = 500, backtrackCount = 0, timingErrorMeanNanos = 0, timingJitterP95Nanos = 0, timingValid = true,
+    timingErrorSignedNanos = 0, timingEventCount = 0, comprehension = null, comprehensionCorrected = null,
+    accuracy = null, startWordIndex = from, endWordIndex = to, stepIndex = SessionStepRecord.MIRROR_STEP,
+)

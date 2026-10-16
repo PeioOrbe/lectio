@@ -49,8 +49,16 @@ object ExportStateSerializer : Serializer<ExportState> {
  *   aquí una guarda que no está.
  *
  * **Lo que esta clase no hace**: no compara con lo que ya había. Una marca se escribe tal cual,
- * también si fuera anterior a la guardada. Pasa si se restaura el fichero de otro móvil, y lo peor
- * que provoca es una copia de más; comprobarlo escondería una corrección legítima del reloj.
+ * también si fuera anterior a la guardada; comprobarlo escondería una corrección legítima del reloj.
+ *
+ * **El fichero no viaja a otro móvil.** `export_state.pb` queda fuera de Auto Backup y de la
+ * transferencia entre dispositivos (`backup_rules.xml` y `data_extraction_rules.xml`, en `:app`), por el
+ * mismo motivo que la base de WorkManager (docs/03 §5.1): un hecho del almacenamiento de otro móvil no
+ * significa nada en este. Si viajara, lo que provocaría **no** sería una copia de más sino una de menos:
+ * con la marca del móvil viejo, `DecideDailyExport` vería «ya se copió hoy» o «nada nuevo desde la última
+ * copia» —la actividad que trae `lectio.db` es anterior a esa marca— y el móvil nuevo no escribiría su
+ * copia, mientras Ajustes enseñaría una fecha que en él nunca pasó. Sin el fichero, la primera pasada ve
+ * `null` y copia, que es la verdad en ese móvil.
  */
 class DataStoreDailyExportMark(private val dataStore: DataStore<ExportState>) : DailyExportMark {
     override suspend fun lastSuccessfulExportAt(): Instant? = dataStore.data.first().let { state ->

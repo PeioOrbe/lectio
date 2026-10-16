@@ -35,6 +35,12 @@ class ReadingMaterial(
     val segment: TextSegmentRecord? = null,
     /** Dónde cae [segment] entre los trozos del texto, para enseñarlo antes de empezar. */
     val chunkPosition: ChunkPosition? = null,
+    /**
+     * Dónde cae [segment] en el libro —capítulo, palabras de antes y mapa de páginas (fase 9)—, para
+     * situar cualquier palabra del trozo con [BookContext.placeAt] sin volver a la base. null en el texto
+     * entero y en el bloque de calibración, que no son un trozo de ningún libro.
+     */
+    val book: BookContext? = null,
 ) {
     init {
         /*
@@ -56,7 +62,7 @@ class ReadingMaterial(
      * del RSVP—, para que la sesión congele lo que de verdad se aplicó (regla 6).
      */
     fun withSnapshot(snapshot: SessionConfigSnapshot): ReadingMaterial =
-        ReadingMaterial(text, content, tokens, snapshot, preferences, segment, chunkPosition)
+        ReadingMaterial(text, content, tokens, snapshot, preferences, segment, chunkPosition, book)
 
     val sentenceIndices: IntArray = OrpResolver.sentenceIndices(tokens)
     val sentenceCount: Int = if (tokens.isEmpty()) 0 else sentenceIndices.last() + 1
@@ -82,7 +88,9 @@ data class ChunkPosition(
  * snapshot [frozen] y no se congela nada nuevo: lo que se presenta es lo que la sesión guarda.
  *
  * Desde la fase 2 se lee por trozos (docs/05 §5, docs/10 §68d): con [segmentId], el material es solo
- * ese trozo y la sesión lo guarda en `segmentId`. Sin él, el texto entero, como en la fase 1.
+ * ese trozo y la sesión lo guarda en `segmentId`. Sin él, el texto entero, como en la fase 1. Con el
+ * trozo va también su lugar en el libro ([ReadingMaterial.book], fase 9), que cuesta una consulta más:
+ * la de los capítulos.
  *
  * [adjust] retoca el snapshot **recién congelado** antes de devolverlo: es por donde el programa de
  * niveles impone la presentación de su nivel (docs/07 §6, `LevelPresentation.applyTo`) sin que el
@@ -111,9 +119,13 @@ class PrepareReading(
         // El texto del trozo, sin el salto que lo separa del siguiente: el mismo cada vez, que es lo
         // que permite retomar una sesión por el índice de palabra (G17).
         val content = segment?.let { whole.substring(it.charStart, it.charEnd).trim() } ?: whole
+        val chunks = segment?.let { texts.segments(textId, SegmentKind.CHUNK) }.orEmpty()
         val position = segment?.let { seg ->
-            val chunks = texts.segments(textId, SegmentKind.CHUNK)
             ChunkPosition(index = chunks.indexOfFirst { it.id == seg.id }, total = chunks.size, label = seg.label)
+        }
+        // el lugar en el libro sale de los mismos segmentos que la ficha (BookProgresses): los dos dicen lo mismo
+        val book = segment?.let { seg ->
+            BookContext.of(text, chunks, texts.segments(textId, SegmentKind.CHAPTER), seg)
         }
         // coherentes también aquí: el lector compara con lo coherente, y un fichero de ajustes viejo
         // que no lo fuera haría reabrir la sesión (G12) cada vez que la app vuelve al primer plano
@@ -130,6 +142,7 @@ class PrepareReading(
             preferences = prefs,
             segment = segment,
             chunkPosition = position,
+            book = book,
         )
     }
 

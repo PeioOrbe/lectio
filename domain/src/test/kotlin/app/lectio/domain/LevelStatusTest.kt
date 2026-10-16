@@ -125,6 +125,46 @@ class LevelStatusTest : StringSpec({
         }
     }
 
+    "seguidas en el programa: las sesiones en otro nivel cortan la racha para bajar" {
+        // docs/10 §91 ✅ y docs/07 §6 «Bajar»: «tres sesiones del programa seguidas». Tres malas en el 3,
+        // después el programa en el 2 y la vuelta a mano al 3: las tres de antes no son seguidas de nada.
+        runTest {
+            val h = Harness()
+            repeat(3) { h.closed(level = 3, raw = 0.5) }
+            withClue("antes de leer en otro nivel, las tres seguidas proponen bajar") {
+                h.observe().first().shouldNotBeNull().levels[2].verdict.proposeDemotion.shouldBeTrue()
+            }
+            repeat(2) { h.closed(level = 2, raw = 0.9) }
+            val third = h.observe().first().shouldNotBeNull().levels[2].verdict
+            withClue("las sesiones del 2 cortan la racha del 3") { third.proposeDemotion.shouldBeFalse() }
+            withClue("pero siguen contando para su nivel: el acumulado no cambia") {
+                third.qualifying shouldBe 0
+                h.observe().first().shouldNotBeNull().levels[1].verdict.qualifying shouldBe 2
+            }
+
+            h.closed(level = 3, raw = 0.5)
+            withClue("la primera mala tras la vuelta no se suma a las de antes de bajar") {
+                h.observe().first().shouldNotBeNull().levels[2].verdict.proposeDemotion.shouldBeFalse()
+            }
+            repeat(2) { h.closed(level = 3, raw = 0.5) }
+            withClue("tres seguidas tras la vuelta, sí") {
+                h.observe().first().shouldNotBeNull().levels[2].verdict.proposeDemotion.shouldBeTrue()
+            }
+        }
+    }
+
+    "una sesión que no cuenta en otro nivel no corta la racha: no es una sesión que el nivel lea" {
+        runTest {
+            val h = Harness()
+            repeat(2) { h.closed(level = 3, raw = 0.5) }
+            h.closed(level = 2, raw = null)
+            h.closed(level = 2, raw = 0.9, excluded = true)
+            h.closed(level = 2, raw = 0.9, role = SessionRole.PROBE)
+            h.closed(level = 3, raw = 0.5)
+            h.observe().first().shouldNotBeNull().levels[2].verdict.proposeDemotion.shouldBeTrue()
+        }
+    }
+
     "sin fila del perfil no hay resumen" {
         runTest {
             Harness(seeded = false).observe().first().shouldBeNull()

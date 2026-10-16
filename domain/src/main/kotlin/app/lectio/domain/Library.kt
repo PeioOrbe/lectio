@@ -6,6 +6,7 @@ import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
+import app.lectio.core.model.finishedChunk
 import app.lectio.engine.ingest.ComposedText
 import app.lectio.engine.tokenizer.LanguageProfile
 import app.lectio.engine.tokenizer.Tokenizer
@@ -28,7 +29,7 @@ import kotlinx.coroutines.flow.flow
 data class LibraryEntry(
     val text: TextRecord,
     val chunkCount: Int,
-    /** Trozos distintos leídos enteros. */
+    /** Trozos distintos leídos: de una vez o terminados por una continuación (`finishedChunk`, v11). */
     val chunksRead: Int,
     /** Cuándo empezó su última sesión; null si nunca se leyó. */
     val lastReadAt: Instant?,
@@ -129,11 +130,15 @@ internal object SearchKey {
         .trim()
 }
 
-/** Un trozo de un texto y si ya se leyó entero. */
+/** Un trozo de un texto y si ya se leyó. */
 data class ChunkEntry(
     val segment: TextSegmentRecord,
     /** Posición entre todos los trozos del texto, desde 0. */
     val position: Int,
+    /**
+     * Leído: algún paso lo vio entero de una vez (`completed`) o lo terminó una continuación que empezó a
+     * mitad (`continuedToEnd`, v11). Es el progreso del libro; que se pueda medir es otra cosa.
+     */
     val read: Boolean,
 )
 
@@ -148,16 +153,26 @@ data class ChapterEntry(
  * Seguir o repetir (docs/10 §70d: "releer lo de ayer es una prueba de retención gratis"). Esta es la
  * regla, y el único sitio donde se escribe:
  *
- * - [continueWith]: el trozo de la última lectura si quedó a medias (se recuerda dónde te quedaste);
- *   si se completó, el siguiente **sin leer** por `orderIndex` y, si detrás no queda ninguno, el
- *   primero sin leer desde el principio; sin lecturas con trozo, el primero. null cuando el texto está
- *   terminado.
- * - [repeat]: el último trozo leído entero; null si no hay ninguno.
+ * - [continueWith]: el trozo de la última lectura si quedó a medias **y el trozo sigue sin leer** (se
+ *   recuerda dónde te quedaste); si no, el siguiente **sin leer** por `orderIndex` tras el último
+ *   leído y, si detrás no queda ninguno, el primero sin leer desde el principio; sin lecturas con
+ *   trozo, el primero. Nunca un trozo ya leído. null cuando el texto está terminado.
+ * - [repeat]: el último trozo leído; null si no hay ninguno.
+ *
+ * **Leído** es `finishedChunk` (v11, fase 9): lo vio entero una lectura de una vez (`completed`) o lo
+ * terminó una continuación que empezó a mitad (`continuedToEnd`), que es como queda leído un trozo que
+ * se retoma otro día. Sin la segunda, leer de corrido dejaría cada trozo retomado sin leer para siempre.
  *
  * «Sin leer» en lugar de «el siguiente» sin más es la precisión que pide repetir: quien relee el trozo
  * de ayer deja esa relectura como última lectura completada, y proponerle entonces el siguiente a ella
  * lo mandaría a un trozo que ya leyó en lugar de a donde se quedó. En una lectura en orden las dos
  * reglas dan lo mismo.
+ *
+ * La misma precisión vale para la relectura **a medias** (fase 9, docs/05 §5.3): releer a medias un
+ * trozo que ya estaba leído no mueve el marcador, porque no es «dónde te quedaste» en el libro, y se
+ * sigue por el primer trozo sin leer tras el último leído. Hasta la fase 9 esa relectura era
+ * [continueWith], y el lector de corrido y los planes la habrían vuelto a leer; docs/07 §7.1 ya decía
+ * que ningún paso relee.
  *
  * **Una lectura es un paso que empezó** (`SessionRepository.observeReadingsOf`), no una sesión (fase 6,
  * revisión de la tarea D1a). En una lectura libre es lo mismo —su paso 0 es espejo de la sesión—, pero
@@ -232,7 +247,7 @@ internal data class ApartCounts(
  * Lo que se sabe de las lecturas de un texto: [sessions], sus sesiones (`session.textId`), para la
  * última y para las de la fase 1; [readings], los pasos que empezaron a leerlo, el más reciente primero
  * (`SessionRepository.observeReadingsOf`), para seguir o repetir; y [completedSegmentIds], sus trozos
- * leídos enteros.
+ * leídos (completados o terminados por una continuación).
  */
 internal class TextHistory(
     val sessions: List<SessionRecord>,
@@ -304,7 +319,7 @@ internal object TextProgress {
     ): ReadingSuggestion {
         val latestFirst = readings.sortedWith(LATEST_FIRST)
         val byId = entries.associateBy { it.segment.id }
-        val lastCompleted = latestFirst.firstOrNull { it.completed && it.segmentId != null }
+        val lastCompleted = latestFirst.firstOrNull { it.finishedChunk && it.segmentId != null }
             ?.segmentId
             ?.let { byId[it] }
         val finished = entries.isNotEmpty() && entries.all { it.read }
@@ -316,9 +331,10 @@ internal object TextProgress {
     }
 
     /**
-     * La última lectura, si quedó a medias sobre un trozo, dice dónde te quedaste. Si no (completa, o
-     * sin trozo, como las de la fase 1), el siguiente sin leer tras el último leído entero; sin ninguno,
-     * el primero sin leer. La regla entera y por qué, en [ReadingSuggestion].
+     * La última lectura, si quedó a medias sobre un trozo que sigue sin leer, dice dónde te quedaste. Si
+     * no (lo dejó leído, es la relectura a medias de uno ya leído o no tiene trozo, como las de la fase
+     * 1), el siguiente sin leer tras el último leído; sin ninguno, el primero sin leer. La regla entera y
+     * por qué, en [ReadingSuggestion].
      */
     private fun continueWith(
         entries: List<ChunkEntry>,
@@ -327,9 +343,10 @@ internal object TextProgress {
         lastCompleted: ChunkEntry?,
     ): ChunkEntry? {
         val unfinished = latest
-            ?.takeIf { !it.completed }
+            ?.takeIf { !it.finishedChunk }
             ?.segmentId
             ?.let { byId[it] }
+            ?.takeIf { !it.read } // releer a medias uno ya leído no mueve el marcador (fase 9)
         val afterLast = lastCompleted?.let { done ->
             entries.subList(done.position + 1, entries.size).firstOrNull { !it.read }
         }
@@ -347,10 +364,12 @@ internal val TextOverview.chunks: List<ChunkEntry>
 
 /**
  * El trozo **sin leer** que se propone leer ahora ([ReadingSuggestion.continueWith]) sin los de
- * [reserved], que ya leen otros pasos de la misma sesión con plan: si el propuesto está reservado o ya
- * leído —una relectura que quedó a medias—, el siguiente sin leer ni reservar tras él y, si detrás no
- * queda ninguno, el primero desde el principio, como la regla de seguir. Es el orden de
- * [unreadQueue]: el paso del nivel y los demás pasos leen con la misma regla, y ninguno relee.
+ * [reserved], que ya leen otros pasos de la misma sesión con plan: si el propuesto está reservado, el
+ * siguiente sin leer ni reservar tras él y, si detrás no queda ninguno, el primero desde el principio,
+ * como la regla de seguir. Es el orden de [unreadQueue]: el paso del nivel y los demás pasos leen con
+ * la misma regla, y ninguno relee. El propuesto ya nunca es un trozo leído —una relectura a medias no
+ * mueve el marcador desde la fase 9—, pero se sigue filtrando aquí: la regla que lo garantiza está en
+ * [ReadingSuggestion] y esta no depende de ella.
  */
 internal fun TextOverview.nextUnread(reserved: Set<String>): ChunkEntry? {
     val start = suggestion.continueWith ?: return null
@@ -359,10 +378,26 @@ internal fun TextOverview.nextUnread(reserved: Set<String>): ChunkEntry? {
 }
 
 /**
+ * El primer trozo **sin leer** detrás de [segmentId], en el orden del texto: el que el lector de corrido
+ * abre al terminar uno (fase 9). null si detrás no queda ninguno —el final del libro, aunque haya
+ * trozos sin leer **antes**: de corrido no se vuelve al principio— o si [segmentId] no es un trozo de
+ * este texto.
+ *
+ * Pública porque la llama `:feature:reader`. Se pide sobre una ficha leída **después** de cerrar la
+ * sesión del trozo: así ese trozo ya cuenta como leído y no hay que saltarlo a mano.
+ */
+fun TextOverview.nextToReadAfter(segmentId: String): ChunkEntry? {
+    val all = chunks
+    val current = all.firstOrNull { it.segment.id == segmentId } ?: return null
+    return all.firstOrNull { it.position > current.position && !it.read }
+}
+
+/**
  * Los trozos sin leer de un texto, sin los de [reserved], en el orden en que una sesión con plan los
  * leería (docs/07 §7.1): desde el propuesto ([ReadingSuggestion.continueWith]) hasta el
- * final y, detrás, los que quedaron sin leer antes de él, como la regla de seguir y [nextUnread]. Si el
- * propuesto ya está leído —una relectura que quedó a medias—, la cola empieza en el siguiente sin leer.
+ * final y, detrás, los que quedaron sin leer antes de él, como la regla de seguir y [nextUnread]. El
+ * propuesto está siempre sin leer desde la fase 9; si estuviera reservado, la cola empieza en el
+ * siguiente libre.
  *
  * Un trozo leído en medio —uno que se leyó desde la ficha, fuera de orden— **no corta** la cola: los que
  * siguen tras él también son de este texto, y los pasos los leen antes de pasar a otro, que puede ser del

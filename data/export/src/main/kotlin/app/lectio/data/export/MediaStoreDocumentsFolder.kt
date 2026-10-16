@@ -10,14 +10,15 @@ import java.io.OutputStream
 import java.time.Instant
 
 /**
- * `Documents/Lectio/` por MediaStore (docs/03 §5.2). Es la mitad que toca Android y **no tiene
- * política**: la política —el nombre del día, qué pasa si ya hay copia, el orden de publicación— está
- * en [MediaStoreDailyBackup], que es la mitad que se puede probar.
+ * `Documents/Lectio/` por MediaStore (docs/03 §5.2), o `Documents/Lectio-dev/` en la compilación de
+ * depuración ([folderFor]). Es la mitad que toca Android y **no tiene política**: la política —el
+ * nombre del día, qué pasa si ya hay copia, el orden de publicación— está en [MediaStoreDailyBackup],
+ * que es la mitad que se puede probar.
  *
- * Esta clase **no se prueba con tests**: ni Robolectric ni ningún JVM emulan el proveedor de
- * MediaStore, así que un test de aquí probaría el doble y no el proveedor. Lo que la cubre es la prueba
- * en el dispositivo, y por eso se ha dejado tan fina que apenas hay dónde equivocarse: cuatro llamadas
- * al `ContentResolver` y ninguna decisión.
+ * Esta clase **no se prueba con tests**, salvo [folderFor], que es pura: ni Robolectric ni ningún JVM
+ * emulan el proveedor de MediaStore, así que un test de aquí probaría el doble y no el proveedor. Lo que
+ * la cubre es la prueba en el dispositivo, y por eso se ha dejado tan fina que apenas hay dónde
+ * equivocarse: cuatro llamadas al `ContentResolver` y ninguna decisión.
  *
  * **Se construye en cualquier versión de Android y solo se usa desde la 29.** El guardián es
  * [MediaStoreDailyBackup], que devuelve `NotSupported` antes de llamar aquí: `RELATIVE_PATH` e
@@ -41,14 +42,17 @@ internal class MediaStoreDocumentsFolder(private val context: Context) : Documen
      */
     private val collection: Uri get() = MediaStore.Files.getContentUri("external")
 
-    override val displayPath: String = RELATIVE_PATH.trimEnd('/')
+    /** Con barra final: es como MediaStore guarda y compara `RELATIVE_PATH`. */
+    private val relativePath = "${Environment.DIRECTORY_DOCUMENTS}/${folderFor(context.packageName)}/"
+
+    override val displayPath: String = relativePath.trimEnd('/')
 
     override fun findPublished(name: String): PublishedFile? {
         val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} = ? " +
             "AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ? " +
             // Un pendiente no cuenta como copia: es una escritura que no terminó (o no ha terminado).
             "AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
-        return read(collection, selection, arrayOf(RELATIVE_PATH, name), fallbackName = name)
+        return read(collection, selection, arrayOf(relativePath, name), fallbackName = name)
     }
 
     /**
@@ -80,13 +84,13 @@ internal class MediaStoreDocumentsFolder(private val context: Context) : Documen
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, MIME_JSON)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, RELATIVE_PATH)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
             // Invisible hasta que la escritura termine. MediaStore caduca solo los pendientes que
             // nadie publica, así que un corte de corriente no deja basura para siempre.
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = resolver.insert(collection, values)
-            ?: throw IOException("MediaStore no dio sitio en $RELATIVE_PATH para $name")
+            ?: throw IOException("MediaStore no dio sitio en $relativePath para $name")
         return MediaStorePendingFile(uri, name)
     }
 
@@ -112,10 +116,20 @@ internal class MediaStoreDocumentsFolder(private val context: Context) : Documen
         }
     }
 
-    private companion object {
-        /** Con barra final: es como MediaStore guarda y compara `RELATIVE_PATH`. */
-        val RELATIVE_PATH = "${Environment.DIRECTORY_DOCUMENTS}/Lectio/"
+    internal companion object {
+        /**
+         * La carpeta de cada compilación (docs/02 §7.3). La de depuración es otra app,
+         * `app.lectio.trainer.debug`, que puede convivir en el mismo móvil con la de publicación: con la
+         * misma carpeta y el mismo nombre de fichero, sus copias se mezclarían con las de verdad, el aviso de
+         * fecha de `scripts/movil/instalar.sh` tomaría una por otra y al restaurar nada diría de cuál es cada
+         * una. Se decide por el paquete instalado y no por una bandera de compilación, que la app no tiene.
+         */
+        fun folderFor(packageName: String): String = if (packageName.endsWith(DEBUG_SUFFIX)) DEBUG_FOLDER else FOLDER
 
-        const val MIME_JSON = "application/json"
+        const val FOLDER = "Lectio"
+        const val DEBUG_FOLDER = "Lectio-dev"
+        private const val DEBUG_SUFFIX = ".debug"
+
+        private const val MIME_JSON = "application/json"
     }
 }

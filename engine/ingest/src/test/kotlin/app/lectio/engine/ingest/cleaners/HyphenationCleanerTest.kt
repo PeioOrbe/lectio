@@ -151,6 +151,42 @@ class HyphenationCleanerTest : StringSpec({
         result.affected shouldBe 2
     }
 
+    "un compuesto cortado por una sílaba de su primera parte se une igual (docs/05 §3.4)" {
+        // «teó-» / «rico-práctico»: las reglas ven «teó-» / «rico», la 1 une «teórico» y el resto del
+        // compuesto se añade detrás. Con la palabra entera, «teórico-práctico» no está en la lista de
+        // frecuencias, ninguna regla la reconocía y se quedaba «teó-rico-práctico» con confianza 0,4.
+        val doc = Docs.doc(Docs.page(0, "un curso teó-", "rico-práctico de memoria."))
+        val result = cleaner().clean(doc)
+        body(result.doc) shouldBe "un curso teórico-práctico de memoria."
+        val change = result.changed.single()
+        change.before shouldBe "teó-|rico-práctico"
+        change.after shouldBe "teórico-práctico"
+        change.confidence shouldBe 1.0
+        change.applied shouldBe true
+        result.affected shouldBe 1
+    }
+
+    "un compuesto cortado en su guion conserva los dos, y uno cortado entre dos guiones se une por dentro" {
+        val doc = Docs.doc(
+            Docs.page(
+                0,
+                // el corte cae en el guion del compuesto: la regla 3 conserva, y «-ruso» va detrás
+                "un curso teórico-",
+                "práctico-ruso y el acuerdo franco-ale-",
+                // las dos partes compuestas: «franco-» delante y «-ruso» detrás de «alemán»
+                "mán-ruso de ella.",
+            ),
+        )
+        val result = cleaner().clean(doc)
+        body(result.doc) shouldBe "un curso teórico-práctico-ruso y el acuerdo franco-alemán-ruso de ella."
+        result.changed.map { it.after } shouldContainExactly listOf("teórico-práctico-ruso", "franco-alemán-ruso")
+        result.changed.forAll {
+            it.confidence shouldBe 1.0
+            it.applied shouldBe true
+        }
+        result.affected shouldBe 1
+    }
+
     "un guion que cierra un inciso abierto con « -» no es un corte, salvo que la unión sea una palabra" {
         listOf(
             Docs.doc(Docs.page(0, "—Ven aquí -dijo él-", "y no tardes.")),

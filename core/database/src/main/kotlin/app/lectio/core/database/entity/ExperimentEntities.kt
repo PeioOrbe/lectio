@@ -140,13 +140,16 @@ data class ExperimentRunEntity(
      */
     val chunkWordsPerFixation: Int?,
     /**
-     * El móvil en que se preregistró (`Build.MODEL`). **Un experimento vale en un solo dispositivo**
-     * (docs/10 §14a): el timing y la pantalla forman parte de la condición, y comparar dos brazos
-     * leídos en dos móviles mide también el cambio de móvil.
+     * El móvil en que se preregistró, tal como lo describe `deviceContext` (`:core:ui`): fabricante, un
+     * espacio y modelo (`DeviceModel.of`, «Google Pixel 7»), el mismo formato que `session.deviceModel`.
+     * **Un experimento vale en un solo dispositivo** (docs/10 §14a): el timing y la pantalla forman
+     * parte de la condición, y comparar dos brazos leídos en dos móviles mide también el cambio de móvil.
      *
-     * Que las sesiones sean de este móvil lo tiene que comprobar quien las analice: aquí solo consta
-     * en qué móvil se preregistró, y nada en esta tabla lo impide. Es la misma división de trabajo que
-     * con los snapshots: prevención donde define la condición, detección en el informe.
+     * Nada en esta tabla impide que una sesión del experimento se lea en otro móvil: aquí solo consta
+     * en qué móvil se preregistró. La detección le toca al informe, que tiene que dejar fuera de las
+     * series las lecturas de otro móvil y contarlas aparte (`ExperimentReport.otherDevice`). Es la misma
+     * división de trabajo que con los snapshots: prevención donde define la condición, detección en el
+     * informe.
      */
     val deviceModel: String,
     /** La versión de la app al preregistrar: un cambio del lector a mitad del experimento se puede ver. */

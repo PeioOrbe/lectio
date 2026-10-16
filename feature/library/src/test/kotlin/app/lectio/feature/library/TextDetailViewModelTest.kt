@@ -3,27 +3,25 @@ package app.lectio.feature.library
 import app.cash.turbine.test
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
-import app.lectio.domain.ChangeGenre
-import app.lectio.domain.EnsureSegments
-import app.lectio.domain.IdSource
-import app.lectio.domain.ObserveTextOverview
-import app.lectio.domain.ObserveTextReadings
-import app.lectio.domain.RemoveText
+import app.lectio.core.ui.text.BookPlaceLabel
+import app.lectio.domain.BookGenerationStatus
+import app.lectio.domain.QueueProblem
+import app.lectio.domain.RemoteModelAccess
 import app.lectio.domain.ScoringAnswer
-import app.lectio.engine.tokenizer.SpanishProfile
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import java.time.Clock
 import java.time.Instant
-import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -32,16 +30,17 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
 /**
- * Lo que la ficha hace cuando algo sale mal (docs/05 §6).
+ * Lo que la ficha hace cuando algo sale mal (docs/05 §6), y de dónde saca lo que enseña.
  *
  * Una excepción en un hijo de `viewModelScope` no la absorbe el `SupervisorJob`: sube al manejador
  * por defecto y se lleva el proceso. Y leer el texto, trocearlo o quitarlo son justo las llamadas
  * que pueden fallar. Lo que se prueba aquí es que ninguna se lleve la app por delante y que la
- * pantalla se quede utilizable y diciendo lo que pasó.
+ * pantalla se quede utilizable y diciendo lo que pasó. Los puertos de mentira fallan al llamar lo que
+ * no tienen, que para estas pruebas es un fallo como cualquier otro.
  *
- * Los casos de uso que en esta rama son `TODO("oleada 2")` fallan al invocarlos, que para estas
- * pruebas es un fallo como cualquier otro; los puertos de mentira fallan igual, así que lo que se
- * comprueba seguirá comprobándose cuando esos cuerpos estén escritos.
+ * Desde la fase 9 la ficha sale del marcador (`ObserveBookProgress`) —el lugar del libro por el que
+ * sigue la lectura de corrido— y lleva la tarjeta de las preguntas del libro (`ObserveBookQuizOffer`),
+ * que si no se puede leer no tumba la ficha.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TextDetailViewModelTest : StringSpec({
@@ -286,6 +285,168 @@ class TextDetailViewModelTest : StringSpec({
             }
         }
     }
+
+    "la ficha sale del marcador: un texto propio sigue de corrido con su capítulo, su página y su porcentaje" {
+        runTest {
+            val viewModel = viewModel(
+                texts = pdfBook(),
+                sessions = FakeSessionRepository(
+                    readings = listOf(
+                        step("s1", "k1", "2026-09-20T08:00:00Z", completed = true),
+                        step("s2", "k2", "2026-09-21T08:00:00Z", completed = false),
+                    ),
+                    sessions = listOf(Fixtures.session("s1"), Fixtures.session("s2")),
+                    // la última palabra vista del trozo 2: se sigue por la 200, la 700 del libro
+                    lastWords = mapOf("k2" to 199),
+                ),
+            )
+
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.open(TEXT_ID)
+
+                val content = awaitUntil { it.content?.place != null }.content.shouldNotBeNull()
+                content.continuous shouldBe true
+                content.anyReading shouldBe true
+                content.continueWith?.segmentId shouldBe "k2"
+                content.place shouldBe BookPlaceLabel(
+                    "2. Lo que se sabe",
+                    page = 3,
+                    pageCount = 4,
+                    percent = 70,
+                    finished = false,
+                )
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    "«Seguir leyendo» de corrido y abrir el cuestionario los resuelve la navegación: el estado no cambia" {
+        runTest {
+            val viewModel = viewModel(
+                texts = readableText(),
+                sessions = FakeSessionRepository(emptyList()),
+                generation = generationOf(RemoteModelAccess.READY),
+            )
+
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.open(TEXT_ID)
+                awaitUntil { it.content != null && it.bookQuiz != null }
+                testScheduler.advanceUntilIdle()
+                val before = viewModel.uiState.value
+
+                viewModel.onIntent(TextDetailIntent.ReadContinuously)
+                viewModel.onIntent(TextDetailIntent.OpenBookQuiz)
+                testScheduler.advanceUntilIdle()
+
+                viewModel.uiState.value shouldBe before
+                before.openSegmentId.shouldBeNull()
+                before.error.shouldBeNull()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    "la oferta del cuestionario del libro llega a la ficha como su tarjeta" {
+        runTest {
+            val viewModel = viewModel(
+                texts = readableText(),
+                sessions = FakeSessionRepository(listOf(readingStep()), listOf(Fixtures.session("s1"))),
+                quizzes = FakeBookQuizRepository(stored = listOf(chunkQuestion("q1", "k1"))),
+                generation = generationOf(RemoteModelAccess.READY),
+            )
+
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.open(TEXT_ID)
+
+                val card = awaitUntil { it.bookQuiz != null }.bookQuiz.shouldNotBeNull()
+                card.ready shouldBe 1
+                card.canOpen shouldBe true
+                withClue("el único trozo está leído: el libro está terminado y se responde sobre él entero") {
+                    card.bookFinished shouldBe true
+                    card.action shouldBe R.string.library_book_quiz_answer_book
+                }
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    "con el modelo sin descargar en tu PC, la tarjeta dice cuál: el de Ajustes, y al día si se cambia" {
+        // R1: el aviso nombra el modelo que la cola envía, que es el de Ajustes; la oferta dice que falta, no cuál
+        runTest {
+            val settings = ModelSettings("llama3.1:8b")
+            val viewModel = viewModel(
+                texts = readableText(),
+                sessions = FakeSessionRepository(listOf(readingStep()), listOf(Fixtures.session("s1"))),
+                generation = generationOf(
+                    pending(RemoteModelAccess.READY, chunks = 1, problem = QueueProblem.MODEL_MISSING),
+                ),
+                settings = settings,
+            )
+
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.open(TEXT_ID)
+
+                val card = awaitUntil { it.bookQuiz != null }.bookQuiz.shouldNotBeNull()
+                card.missingModel shouldBe "llama3.1:8b"
+                withClue("lo pendiente no se cuenta como espera a tu PC") { card.chunksPending shouldBe 0 }
+
+                settings.state.value = settings.state.value.copy(remoteLlmModel = "gemma4:latest")
+                awaitUntil { it.bookQuiz?.missingModel == "gemma4:latest" }
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    "si la oferta no se puede leer, la ficha carga igual, sin tarjeta" {
+        runTest {
+            val viewModel = viewModel(
+                texts = readableText(),
+                sessions = FakeSessionRepository(listOf(readingStep()), listOf(Fixtures.session("s1"))),
+                quizzes = FakeBookQuizRepository(fail = true),
+                // encendida: sin el fallo, la tarjeta saldría
+                generation = generationOf(RemoteModelAccess.READY),
+            )
+
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.open(TEXT_ID)
+
+                awaitUntil { it.content?.readings?.isNotEmpty() == true }
+                testScheduler.advanceUntilIdle()
+                val state = viewModel.uiState.value
+                state.failed shouldBe false
+                state.content.shouldNotBeNull()
+                state.bookQuiz.shouldBeNull()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    "un texto que no se pudo leer no tiene tarjeta, aunque la función esté encendida" {
+        runTest {
+            val viewModel = viewModel(generation = generationOf(RemoteModelAccess.READY))
+
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.open(TEXT_ID)
+
+                val state = awaitUntil { !it.loading }
+                state.failed shouldBe true
+                state.bookQuiz.shouldBeNull()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
 })
 
 private const val TEXT_ID = "t1"
@@ -307,22 +468,46 @@ private fun readingStep() = SessionStepRecord(
     comprehension = 2.0 / 3,
 )
 
-/** La ficha con los puertos de mentira; los casos de uso son los de verdad. */
+/**
+ * Un paso libre de [segmentId] en su sesión [sessionId], empezado en [startedAt]: terminado si [completed],
+ * y si no, a medias, que es la lectura por la que sigue el marcador.
+ */
+private fun step(
+    sessionId: String,
+    segmentId: String,
+    startedAt: String,
+    completed: Boolean,
+) = readingStep().copy(
+    sessionId = sessionId,
+    segmentId = segmentId,
+    startedAt = Instant.parse(startedAt),
+    completed = completed,
+    comprehension = null,
+)
+
+/**
+ * Un libro propio de un PDF de cuatro páginas: un capítulo, «2. Lo que se sabe», con dos trozos de 500
+ * palabras. Cada página empieza 300 palabras después de la anterior.
+ */
+private fun pdfBook() = FakeTextRepository(
+    record = Fixtures.text(source = TextSource.PDF).copy(pageMap = "pm1:0,0;1,300;2,600;3,900", sourcePageCount = 4),
+    segments = listOf(
+        Fixtures.segment("c1", SegmentKind.CHAPTER, label = "2. Lo que se sabe").copy(charEnd = 5_000),
+        Fixtures.segment("k1", orderIndex = 0),
+        Fixtures.segment("k2", orderIndex = 1),
+    ),
+)
+
+/** La ficha con los puertos de mentira; los casos de uso son los de verdad ([textDetailViewModel]). */
+@Suppress("LongParameterList") // un puerto por parámetro; cada prueba cambia solo los suyos
 private fun viewModel(
     texts: FakeTextRepository = FakeTextRepository(),
     sessions: FakeSessionRepository = FakeSessionRepository(),
     questions: FakeQuestionRepository = FakeQuestionRepository(),
-): TextDetailViewModel {
-    val clock = Clock.fixed(Instant.parse("2026-09-20T09:00:00Z"), ZoneOffset.UTC)
-    return TextDetailViewModel(
-        observeOverview = ObserveTextOverview(texts, sessions),
-        observeReadings = ObserveTextReadings(sessions, questions),
-        ensureSegments = EnsureSegments(texts, FakeSettingsRepository(), SpanishProfile(), IdSource { "s1" }),
-        changeGenre = ChangeGenre(texts),
-        removeText = RemoveText(texts, sessions, clock),
-        texts = texts,
-    )
-}
+    quizzes: FakeBookQuizRepository = FakeBookQuizRepository(),
+    generation: BookGenerationStatus = generationOf(RemoteModelAccess.OFF),
+    settings: ModelSettings = ModelSettings(),
+): TextDetailViewModel = textDetailViewModel(texts, sessions, questions, quizzes, generation, settings)
 
 /** El primer estado que cumple [predicate]; los de paso no importan, importa dónde se queda. */
 private suspend fun app.cash.turbine.TurbineTestContext<TextDetailUiState>.awaitUntil(

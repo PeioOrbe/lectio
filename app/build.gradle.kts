@@ -7,21 +7,82 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// La versión que va al móvil (docs/02 §7.2). Sube cada vez que se instala código nuevo —lo hace
+// `scripts/movil/instalar.sh --nueva-version`, en un commit propio— y la etiqueta `movil-v<N>` dice de qué
+// commit salió. Cada sesión guarda el número con que se abrió en `appVersionCode` (docs/03 §2.3), y es lo que
+// separa después lo medido con un código de lo medido con otro: por eso no se reutiliza nunca. El 1 lo llevan
+// todas las compilaciones hasta el 07-10-2026, también la de depuración de la fase 1 que se instaló en el móvil
+// del usuario, así que un 1 no dice ni con qué código ni con qué compilación se midió.
+val releaseNumber = 2
+
+// La clave de publicación (docs/02 §7.1) vive fuera del repositorio: `scripts/movil/crear-clave.sh` la crea y
+// anota su ruta en ~/.gradle/gradle.properties. La contraseña llega por LECTIO_SIGNING_PASSWORD, que pide
+// instalar.sh, o por `lectio.signing.storePassword` si se eligió guardarla allí. Android solo actualiza una app
+// con un APK firmado con la misma clave, y la única salida cuando no coincide es desinstalar, que borra los datos.
+val signingStoreFile: String? = providers.gradleProperty("lectio.signing.storeFile").orNull
+val signingPassword: String? = providers
+    .environmentVariable("LECTIO_SIGNING_PASSWORD")
+    .orElse(providers.gradleProperty("lectio.signing.storePassword"))
+    .orNull
+val signingAlias: String = providers.gradleProperty("lectio.signing.keyAlias").getOrElse("lectio")
+
 android {
     namespace = "app.lectio.trainer"
 
     defaultConfig {
         applicationId = "app.lectio.trainer"
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = releaseNumber
+        versionName = "0.$releaseNumber"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
+    }
+
+    signingConfigs {
+        if (signingStoreFile != null && signingPassword != null) {
+            create("release") {
+                storeFile = file(signingStoreFile)
+                storeType = "PKCS12"
+                storePassword = signingPassword
+                keyAlias = signingAlias
+                // En PKCS12 la clave no tiene contraseña propia: es la del almacén.
+                keyPassword = signingPassword
+            }
+        }
     }
 
     buildTypes {
+        // Otra app, para que nunca choque con la del móvil. Con el mismo paquete, la de depuración (firmada con la
+        // clave del PC) y la de publicación serían una app con dos firmas, y un «Run» de Android Studio con el móvil
+        // conectado acabaría ofreciendo desinstalar la de publicación, que borra sus datos (docs/02 §7.3). Así
+        // conviven con su propia base, y lo medido con una compilación depurable —más lenta en Compose— no cae en la
+        // de verdad. Para que no se confundan en el mismo móvil, la de depuración se llama «Lectio dev» y deja su
+        // copia diaria en Documents/Lectio-dev (MediaStoreDocumentsFolder.folderFor).
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-dev"
+            manifestPlaceholders["appLabel"] = "Lectio dev"
+        }
         release {
             // La minificación se afina al preparar la primera publicación; hoy solo
             // estorbaría a la lectura de trazas.
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
+    }
+}
+
+// Sin clave, `packageRelease` dejaría un `app-release-unsigned.apk` que Android no instala: se para aquí y dice
+// qué falta. Solo el empaquetado: compilar la variante de publicación, y su `lintVitalRelease`, sigue funcionando
+// sin la clave, y la de depuración se firma como siempre, con la clave de depuración del PC.
+if (signingStoreFile == null || signingPassword == null) {
+    val missing = if (signingStoreFile == null) {
+        "la ruta de la clave (lectio.signing.storeFile en ~/.gradle/gradle.properties); " +
+            "si Lectio no tiene clave todavía, la crea scripts/movil/crear-clave.sh"
+    } else {
+        "la contraseña de la clave (LECTIO_SIGNING_PASSWORD); scripts/movil/instalar.sh la pide"
+    }
+    val message = "La compilación de publicación se firma con la clave de Lectio y falta $missing."
+    tasks.matching { it.name == "packageRelease" }.configureEach {
+        doFirst { throw GradleException(message) }
     }
 }
 
@@ -42,6 +103,11 @@ dependencies {
     // de :app, y por `implementation` de :data:sessions no llega. Sin esto, el día que alguien inyecte
     // `RunDailyExport` —el trabajador periódico del grupo 3— :app no compila.
     implementation(project(":data:export"))
+    // El único módulo con INTERNET (CLAUDE.md, regla 7): el cliente del modelo que corre en el PC del
+    // usuario con Ollama (docs/10 §145–§148). Entra por su `RemoteModelModule`, que provee
+    // `BookQuestionModel` al grafo, y por su manifiesto, que trae el permiso y el texto en claro al
+    // fusionado; la app no lo nombra. Que los dos vengan solo de aquí lo vigila NetworkPermissionOriginTest.
+    implementation(project(":qgen:remote"))
     // Los extractores de la ingesta (docs/05 §2) entran en el grafo por su @IntoSet; la app no los nombra.
     implementation(project(":data:ingest-pdf"))
     implementation(project(":data:ingest-text"))
@@ -93,4 +159,51 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.robolectric)
     testRuntimeOnly(libs.junit.vintage.engine)
+}
+
+// La guarda automática de la regla 7 (NetworkPermissionOriginTest) lee dos cosas que Gradle no ve como
+// entradas de los tests de :app, y aquí se declaran a mano:
+//
+//  - El **informe del fusionado de manifiestos**, que dice de qué módulo o biblioteca viene cada permiso y
+//    cada atributo; el manifiesto fusionado solo dice qué hay. Lo escribe `process<Variante>MainManifest`
+//    (su `reportFile`, en `outputs/logs/manifest-merger-<variante>-report.txt`), y de ahí la dependencia.
+//    La ruta llega al test por una propiedad del sistema: sin ella el test falla, nunca pasa en vacío. Se
+//    configura para cualquier variante con tests, aunque con AGP 9 solo la de depuración los tiene
+//    (`android.onlyEnableUnitTestForTheTestedBuildType`): la guarda mira el informe de depuración, y el de
+//    publicación sale de las mismas fuentes, sin `src/release` ni `src/debug` en ningún módulo.
+//  - Las **fuentes de producción de todos los módulos**, donde busca quién abre conexiones. Sin
+//    declararlas, un `import java.net.URL` sin usar en otro módulo no cambia ningún `.class` del classpath
+//    de :app y el test saldría de la caché sin volver a mirarlas, también en el CI (el mismo motivo que
+//    las cadenas de :core:i18n).
+//
+// El CI no cambia: ya ejecuta testDebugUnitTest.
+val productionSources = fileTree(rootDir) {
+    include("**/src/main/**/*.kt", "**/src/main/**/*.java")
+    exclude("**/build/**", "**/.*/**")
+}
+// AppResourcesTest y BackupRulesTest leen del disco el manifiesto y los recursos de :app y las carpetas de
+// idioma de :core:i18n. Sin declararlos, cambiar solo el icono, `locales_config.xml` o una regla de respaldo
+// dejaba el test en la caché sin volver a mirarlos, por lo mismo que las fuentes de arriba.
+val appResourceSources = fileTree(rootDir) {
+    include("app/src/main/AndroidManifest.xml", "app/src/main/res/**", "core/i18n/src/main/res/**")
+}
+tasks.withType<Test>().configureEach {
+    val variant = Regex("""test(\w+)UnitTest""").matchEntire(name)?.groupValues?.get(1) ?: return@configureEach
+    val report = layout.buildDirectory.file(
+        "outputs/logs/manifest-merger-${variant.replaceFirstChar { it.lowercase() }}-report.txt",
+    )
+    dependsOn("process${variant}MainManifest")
+    inputs
+        .file(report)
+        .withPropertyName("manifestMergerReport")
+        .withPathSensitivity(PathSensitivity.NONE)
+    inputs
+        .files(productionSources)
+        .withPropertyName("productionSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs
+        .files(appResourceSources)
+        .withPropertyName("appResourceSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("lectio.manifestMergerReport", report.get().asFile.absolutePath)
 }

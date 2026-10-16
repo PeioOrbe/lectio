@@ -3,8 +3,12 @@ package app.lectio.feature.library
 import androidx.annotation.StringRes
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.finishedChunk
+import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.core.ui.text.difficultyLabel
 import app.lectio.core.ui.text.extractionQualityPercent
+import app.lectio.core.ui.text.toLabel
+import app.lectio.domain.BookProgress
 import app.lectio.domain.ChapterEntry
 import app.lectio.domain.ChunkEntry
 import app.lectio.domain.Removal
@@ -15,23 +19,47 @@ import java.time.ZoneId
 import kotlin.math.roundToInt
 
 /**
+ * La ficha con el marcador de la lectura (fase 9, `ObserveBookProgress`): la de [TextOverview.toContent]
+ * con el lugar del libro en la palabra por la que sigue «Seguir leyendo».
+ */
+internal fun BookProgress.toContent(
+    expanded: Set<String>?,
+    presentation: LibraryPresentation = LibraryPresentation.DEFAULT,
+    readings: List<TextReading> = emptyList(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): TextDetailContent = overview.toContent(expanded, presentation, readings, zone, place = place?.toLabel())
+
+/**
  * De lo que sabe el dominio a lo que pinta la ficha. Todo es función pura: es lo que se puede
  * probar sin base de datos y sin pantalla, y lo que hace que la pantalla no decida nada.
+ *
+ * Un texto propio va de corrido (fase 9, [TextDetailContent.continuous]) y lleva su lugar en el libro;
+ * uno curado, no: su «Seguir» sigue abriendo un trozo con sus preguntas, como siempre.
  *
  * @param expanded los capítulos que el usuario ha desplegado; null mientras no ha tocado ninguno,
  *   y entonces se despliega el del trozo por el que toca seguir, que es el que va a mirar.
  * @param readings las lecturas del texto (`ObserveTextReadings`), la más reciente primero.
  * @param zone la del dispositivo: el día de una lectura es el del usuario.
+ * @param place dónde va la lectura del libro (`BookProgress.place`); solo se enseña de corrido, con algo
+ *   que seguir y sin trozos leídos detrás del de seguir (ver abajo).
  */
 internal fun TextOverview.toContent(
     expanded: Set<String>?,
     presentation: LibraryPresentation = LibraryPresentation.DEFAULT,
     readings: List<TextReading> = emptyList(),
     zone: ZoneId = ZoneId.systemDefault(),
+    place: BookPlaceLabel? = null,
 ): TextDetailContent {
-    val continueWith = suggestion.continueWith?.toTarget(chunkCount)
-    val openByDefault = setOfNotNull(chapterIdOf(suggestion.continueWith))
+    val next = suggestion.continueWith
+    val continueWith = next?.toTarget(chunkCount)
+    val openByDefault = setOfNotNull(chapterIdOf(next))
     val open = expanded ?: openByDefault
+    val continuous = !text.isCurated
+    // Con trozos leídos detrás del de seguir —se leyó saltando y la regla de seguir volvió al primero sin
+    // leer—, el porcentaje del lugar es la posición de ese trozo y no lo leído: «Vas por el 4 %» con nueve de
+    // diez trozos leídos. La plantilla ya dice que es una posición (R6), pero aquí, bajo la cabecera de lo
+    // leído, se leería como avance: la línea no se enseña (P1); lo leído lo dicen la cabecera y la lista.
+    val readPastNext = next != null && chapters.any { c -> c.chunks.any { it.read && it.position > next.position } }
     return TextDetailContent(
         header = header(presentation),
         chapters = chapters.map { it.toSection(open) },
@@ -42,6 +70,12 @@ internal fun TextOverview.toContent(
         bibliographyCount = bibliographyCount,
         needsSegments = chunkCount == 0,
         readings = readings.map { it.toRow(this, zone) },
+        continuous = continuous,
+        // terminado no hay por dónde seguir: lo dice «Terminado», no una línea de lugar al 100 %
+        place = place.takeIf { continuous && continueWith != null && !readPastNext },
+        // algo leído o empezado: un trozo, una lectura —también un paso de un plan—, una sesión del texto o
+        // su lectura entera de la fase 1. Las lecturas pueden no haberse podido leer, y no son lo único.
+        anyReading = chunksRead > 0 || readings.isNotEmpty() || lastSession != null || readWholeBeforeChunks,
     )
 }
 
@@ -68,7 +102,8 @@ internal fun TextReading.toRow(
         plan = planKind,
         stepNumber = (step.stepIndex + 1).takeIf { planned },
         stepCount = stepCount.takeIf { planned },
-        finished = step.completed,
+        // una continuación que llegó al final dejó el trozo leído aunque no sea `completed` (v11)
+        finished = step.finishedChunk,
         comprehension = scoreOf(this),
     )
 }

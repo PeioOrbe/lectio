@@ -88,6 +88,9 @@ class SessionStepRecordTest : StringSpec({
                 wordsPresented = words,
                 activeMillis = active,
                 excludedFromAnalysis = !completed,
+                // v11: una continuación que llegó al final no es `completed`, y la tanda es de la sesión cerrada
+                continuedToEnd = !completed && closed,
+                sittingId = if (closed) "tanda" else null,
             )
             val step = SessionStepRecord.mirrorOf(s)
             step.shouldMirror(s)
@@ -210,6 +213,8 @@ private fun SessionStepRecord.shouldMirror(s: SessionRecord) {
     comprehensionCorrected shouldBe s.comprehensionCorrected
     effectiveWpm shouldBe s.effectiveWpm
     scoreFormulaId shouldBe s.scoreFormulaId
+    continuedToEnd shouldBe s.continuedToEnd
+    sittingId shouldBe s.sittingId
 }
 
 private val session = SessionRecord(

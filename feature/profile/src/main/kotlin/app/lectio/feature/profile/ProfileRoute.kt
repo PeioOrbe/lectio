@@ -19,11 +19,15 @@ import app.lectio.core.ui.presentation.deviceContext
  *
  * El estado de la línea base se vuelve a pedir cada vez que la pantalla pasa a primer plano, que es
  * cuando se vuelve de su sesión.
+ *
+ * Los dos callbacks no tienen valor por defecto, a propósito: un `= {}` dejaba compilar una navegación
+ * que se olvidaba de pasar [onStartSession], y «Hacer la línea base» escribía la sesión sin llevar a
+ * ella (docs/09 §13, punto 5). La guarda es el compilador.
  */
 @Composable
 fun ProfileRoute(
     onBack: () -> Unit,
-    onStartSession: (sessionId: String) -> Unit = {},
+    onStartSession: (sessionId: String) -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

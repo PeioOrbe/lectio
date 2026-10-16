@@ -6,6 +6,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,10 +52,13 @@ import app.lectio.core.designsystem.theme.ReaderColors
 import app.lectio.core.designsystem.theme.colors
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.GuideLevel
+import app.lectio.core.ui.text.toLabel
 import app.lectio.domain.groupsWords
 import app.lectio.feature.reader.block.CompiledBlock
 import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.components.BlockSummaryScreen
+import app.lectio.feature.reader.components.BookPlaceLine
+import app.lectio.feature.reader.components.ChapterCard
 import app.lectio.feature.reader.components.ChunkPositionLabel
 import app.lectio.feature.reader.components.ControlSheet
 import app.lectio.feature.reader.components.Countdown
@@ -62,6 +66,7 @@ import app.lectio.feature.reader.components.FixationHold
 import app.lectio.feature.reader.components.PagedSurface
 import app.lectio.feature.reader.components.ReaderGeometry
 import app.lectio.feature.reader.components.RsvpSurface
+import app.lectio.feature.reader.components.SittingSummaryScreen
 import app.lectio.feature.reader.components.readerGeometry
 import app.lectio.feature.reader.components.readerTextStyle
 import kotlin.math.abs
@@ -69,6 +74,10 @@ import kotlin.math.abs
 /**
  * La pantalla de lectura (docs/07 §2): texto sobre fondo y nada más. Sin estado propio salvo lo
  * efímero de la interfaz (marcador atenuado, destello); recibe el estado y devuelve intents.
+ *
+ * Leyendo de corrido (fase 9) cambia poco y fuera del bloque: antes de cada trozo, el lugar en el libro en
+ * vez del trozo, y el título del capítulo si el trozo lo abre; salir es «¿Parar aquí?», y al parar o al
+ * acabar el libro, el resumen de la tanda ([SittingSummaryScreen]).
  */
 @Composable
 fun ReaderScreen(
@@ -81,6 +90,7 @@ fun ReaderScreen(
         is ReaderUiState.Warnings -> WarningsDialog(state, onIntent)
         is ReaderUiState.Reading -> ReadingSurface(state, onIntent, onOpenSettings)
         is ReaderUiState.Finished -> BlockSummaryScreen(state.summary, onIntent)
+        is ReaderUiState.SittingEnded -> SittingSummaryScreen(state.summary, onIntent)
         // el paso ya está cerrado y la navegación sustituye al lector: el fondo, sin nada que tocar
         ReaderUiState.StepDone -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderUiState.Error -> ErrorScreen(state.reason, onIntent)
@@ -133,9 +143,7 @@ private fun ReadingSurface(
             when (state.phase) {
                 Phase.COUNTDOWN -> {
                     // solo en la cuenta atrás del principio: después ya es «durante el bloque» (§2.1)
-                    state.chunk?.takeIf { !state.started }?.let { chunk ->
-                        ChunkPositionLabel(chunk, colors.onBackground, Modifier.align(Alignment.TopStart))
-                    }
+                    if (!state.started) StartLabels(state, colors.onBackground, geometry)
                     Countdown(
                         key = state.runner to state.phase,
                         style = readerTextStyle(state.snapshot),
@@ -156,8 +164,32 @@ private fun ReadingSurface(
                 Phase.PRESENTING -> Unit
             }
         }
-        if (state.confirmExit) ExitDialog(state.planned, onIntent)
+        if (state.confirmExit) ExitDialog(state.planned, state.continuous, onIntent)
         if (state.showShortcuts) ShortcutsDialog(onIntent)
+    }
+}
+
+/**
+ * Lo que se dice antes de empezar, sobre la cuenta atrás del principio y nunca después (docs/07 §2.1).
+ *
+ * Trozo a trozo, qué trozo es ([ChunkPositionLabel]), como siempre. Leyendo de corrido (fase 9) el trozo
+ * deja de ser la unidad que importa: arriba, dónde va la lectura en el libro —capítulo, página y
+ * porcentaje, en la palabra por la que empieza— y, si el trozo abre un capítulo con título, el título en
+ * grande encima del ancla ([ChapterCard]), que es la única señal de un capítulo nuevo cuando no hay
+ * resumen entre trozos. Se lee una vez al componer la cuenta atrás: el runner no se mueve en ella.
+ */
+@Composable
+private fun BoxScope.StartLabels(
+    state: ReaderUiState.Reading,
+    color: Color,
+    geometry: ReaderGeometry,
+) {
+    val book = state.book
+    if (state.continuous && book != null) {
+        BookPlaceLine(book.placeAt(state.runner.currentWord).toLabel(), color, Modifier.align(Alignment.TopStart))
+        state.chapterCard?.let { title -> ChapterCard(title, color, geometry, readerTextStyle(state.snapshot)) }
+    } else {
+        state.chunk?.let { chunk -> ChunkPositionLabel(chunk, color, Modifier.align(Alignment.TopStart)) }
     }
 }
 
@@ -473,22 +505,36 @@ private fun keyIntent(
     program = state.programLevel != null,
 )?.takeUnless(state::refuses)
 
-/** Salir sin terminar. En un paso de una sesión con plan, lo que se cierra es la sesión entera. */
+/**
+ * Salir sin terminar. En un paso de una sesión con plan, lo que se cierra es la sesión entera.
+ *
+ * Leyendo de corrido (fase 9) es **parar**, con su propio texto: no se sale del lector sino al resumen de la
+ * tanda, la palabra por la que vas queda guardada para «Seguir leyendo», y no hay medida que perder. El
+ * texto de salir de siempre diría que la sesión «queda fuera de las estadísticas», que leyendo de corrido
+ * no es lo que importa. Un paso nunca va de corrido (`ContinuousReading.applies`), y aun así manda el paso.
+ */
 @Composable
 private fun ExitDialog(
     planned: Boolean,
+    continuous: Boolean,
     onIntent: (ReaderIntent) -> Unit,
 ) {
+    val stop = continuous && !planned
+    val title = if (stop) R.string.reader_continuous_stop_title else I18nR.string.reader_exit_title
+    val body = when {
+        planned -> R.string.reader_exit_step_body
+        stop -> R.string.reader_continuous_stop_body
+        else -> I18nR.string.reader_exit_body
+    }
+    val confirm = if (stop) R.string.reader_continuous_stop_confirm else I18nR.string.reader_exit_confirm
     AlertDialog(
         onDismissRequest = { onIntent(ReaderIntent.CancelExit) },
-        title = { Text(stringResource(I18nR.string.reader_exit_title)) },
-        text = {
-            Text(stringResource(if (planned) R.string.reader_exit_step_body else I18nR.string.reader_exit_body))
-        },
+        title = { Text(stringResource(title)) },
+        text = { Text(stringResource(body)) },
         confirmButton = {
             TextButton(onClick = {
                 onIntent(ReaderIntent.ConfirmExit)
-            }) { Text(stringResource(I18nR.string.reader_exit_confirm)) }
+            }) { Text(stringResource(confirm)) }
         },
         dismissButton = {
             TextButton(onClick = {
@@ -512,7 +558,11 @@ private fun ShortcutsDialog(onIntent: (ReaderIntent) -> Unit) {
     )
 }
 
-/** Avisos previos: ahorro de batería (docs/10 §106d) y animaciones desactivadas (docs/02 §2.3). */
+/**
+ * Avisos previos: ahorro de batería (docs/10 §106d), animaciones desactivadas (docs/02 §2.3) y un lector de
+ * pantalla que explora al tacto, que durante la presentación no puede decir las palabras (docs/07 §10). Uno
+ * por párrafo, en ese orden; el del lector de pantalla describe la incompatibilidad y nada más.
+ */
 @Composable
 private fun WarningsDialog(
     state: ReaderUiState.Warnings,
@@ -527,6 +577,11 @@ private fun WarningsDialog(
                 listOfNotNull(
                     if (state.powerSaveActive) stringResource(I18nR.string.reader_warning_power_save) else null,
                     if (state.animationsDisabled) stringResource(I18nR.string.reader_warning_animations) else null,
+                    if (state.screenReaderActive) {
+                        stringResource(I18nR.string.reader_warning_screen_reader)
+                    } else {
+                        null
+                    },
                 ).joinToString("\n\n"),
             )
         },
@@ -544,19 +599,23 @@ private fun ErrorScreen(
     onIntent: (ReaderIntent) -> Unit,
 ) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Text(
-            stringResource(
-                when (reason) {
-                    ErrorReason.TEXT_NOT_FOUND -> I18nR.string.reader_error_not_found
-                    ErrorReason.EMPTY_TEXT -> I18nR.string.reader_error_empty
-                    ErrorReason.STEP_UNAVAILABLE -> R.string.reader_error_step_unavailable
-                },
-            ),
-        )
+        Text(stringResource(reason.messageRes()))
         TextButton(onClick = { onIntent(ReaderIntent.Leave) }, modifier = Modifier.align(Alignment.BottomCenter)) {
             Text(stringResource(I18nR.string.common_back))
         }
     }
+}
+
+/**
+ * La frase de cada [ErrorReason], que dice lo que pasó y nunca el mensaje de una excepción. La comparten
+ * el lector y el modo 1, para que el mismo fallo se diga igual en las dos pantallas.
+ */
+internal fun ErrorReason.messageRes(): Int = when (this) {
+    ErrorReason.TEXT_NOT_FOUND -> I18nR.string.reader_error_not_found
+    ErrorReason.EMPTY_TEXT -> I18nR.string.reader_error_empty
+    ErrorReason.STEP_UNAVAILABLE -> R.string.reader_error_step_unavailable
+    ErrorReason.BODY_MISSING -> R.string.reader_error_body_missing
+    ErrorReason.SAVE_FAILED -> R.string.reader_error_save_failed
 }
 
 private const val DIMMED_ALPHA = 0.3f

@@ -183,6 +183,31 @@ class ProgramPlanTest : StringSpec({
         }
     }
 
+    // D12 de la fase 9 (docs/05 §5.3): la regla de seguir es la de la ficha, y el programa la hereda por
+    // `nextUnread`. Antes, la relectura a medias de ak0 era «Seguir leyendo» y el nivel seguía tras ella.
+    "una relectura a medias de un trozo ya leído no mueve el trozo del nivel: sigue tras el último leído" {
+        runTest {
+            val h = Harness()
+            h.chunked("a", chunks = 5)
+            h.read("a", "ak0", at = 1_000)
+            h.read("a", "ak3", at = 2_000) // un salto desde la ficha
+            h.read("a", "ak0", at = 3_000, completed = false) // releer ak0, a medias
+            val ready = h.plan().ready()
+            ready.segmentId shouldBe "ak4"
+            ready.chunkPosition shouldBe ChunkPosition(index = 4, total = 5, label = "")
+        }
+    }
+
+    "un trozo que una continuación dejó leído no se vuelve a proponer (fase 9)" {
+        runTest {
+            val h = Harness()
+            h.chunked("a")
+            h.read("a", "ak0", at = 1_000)
+            h.sessions.create(session("c", "a", "ak1", 2_000, completed = false).copy(continuedToEnd = true))
+            h.plan().ready().segmentId shouldBe "ak2"
+        }
+    }
+
     "los no empezados van después de los empezados, y entre ellos el importado más recientemente" {
         runTest {
             val h = Harness()

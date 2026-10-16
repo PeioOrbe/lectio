@@ -1,6 +1,7 @@
 package app.lectio.feature.experiments
 
 import androidx.lifecycle.SavedStateHandle
+import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.ExperimentRunRecord
 import app.lectio.core.model.ExperimentSlotRecord
 import app.lectio.core.model.FatigueReportRecord
@@ -145,14 +146,27 @@ internal class FakeExperiments(
     ): ExperimentWriteOutcome = error("el arnés no escribe conclusiones")
 }
 
-/** Las sesiones que se escriben, tal cual: es lo que el test mira para saber qué se guardó. */
+/**
+ * Las sesiones que se escriben, tal cual: es lo que el test mira para saber qué se guardó.
+ *
+ * Los fragmentos los lee el informe para el periodo de fotograma medido (`blocksOf`): [blocks] dice los de
+ * cada sesión, vacío si no se pone nada, y [blocksAsked] apunta de qué sesiones se pidieron, que es lo que
+ * prueba que el informe los recibe.
+ */
 internal class FakeSessions : SessionRepository by untouched<SessionRepository>() {
     val created = mutableListOf<Pair<SessionRecord, List<SessionStepRecord>>>()
+    val blocks = mutableMapOf<String, List<BlockRecord>>()
+    val blocksAsked = mutableListOf<String>()
 
     override suspend fun get(id: String): SessionRecord? = created.firstOrNull { it.first.id == id }?.first
 
     override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> =
         created.firstOrNull { it.first.id == sessionId }?.second.orEmpty()
+
+    override suspend fun blocksOf(sessionId: String): List<BlockRecord> {
+        blocksAsked += sessionId
+        return blocks[sessionId].orEmpty()
+    }
 
     override suspend fun createWithSteps(
         session: SessionRecord,

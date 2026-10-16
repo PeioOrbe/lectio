@@ -82,10 +82,39 @@ data class SessionRecord(
      * ([SessionStepRecord.mirrorOf]).
      */
     val planKind: SessionPlanKind = SessionPlanKind.READING,
+    /**
+     * Una **continuación** —una lectura que empezó a mitad de su trozo, siguiendo otra— que llegó al
+     * final con todas sus palabras vistas (v11, fase 9). Es lo que deja leído un trozo que se terminó
+     * otro día: [completed] no cambia de significado («vio el trozo entero en esta sesión», G18), así
+     * que una continuación nunca es completa, y sin esto cada tanda dejaría para siempre un trozo sin
+     * leer. **Excluye [completed]**: las dos a la vez no las escribe nadie (`SessionLifecycle.finish`).
+     *
+     * false en las filas anteriores a la v11, y no es un centinela sino un hecho: la regla de la v10 no
+     * dejaba que ninguna continuación terminara un trozo. El trozo leído lo dice [finishedChunk].
+     */
+    val continuedToEnd: Boolean = false,
+    /**
+     * La **tanda** de lectura de corrido de la que forma parte (v11, fase 9): el mismo identificador en
+     * cada sesión de trozo que se leyó encadenada con las demás, sin parar entre un trozo y el
+     * siguiente. Lo escribe el lector una vez por tanda. Sirve para contar una tanda como **una** sesión
+     * de entrenamiento y no como tantas como trozos (`TransferSchedule`, docs/08 §4.1).
+     *
+     * null = no la abrió una tanda: una sesión retomada al empezarla conserva el suyo, vacío o de otra
+     * tanda. En las filas anteriores a la v11 es también un hecho, «no hubo tanda»: la v10 no sabía
+     * leer de corrido.
+     */
+    val sittingId: String? = null,
 ) {
     /** Sin cerrar: ni terminada ni abandonada. Es la que se puede retomar (docs/10 §103). */
     val isOpen: Boolean get() = endedAt == null
 }
+
+/**
+ * Si la sesión dejó **leído** su trozo: lo vio entero de una vez ([SessionRecord.completed]) o lo
+ * terminó una continuación ([SessionRecord.continuedToEnd]). Es lo que cuenta el progreso del libro;
+ * lo que se puede medir sigue siendo solo [SessionRecord.completed].
+ */
+val SessionRecord.finishedChunk: Boolean get() = completed || continuedToEnd
 
 /**
  * Un fragmento (docs/03 §2.4): lo leído en un paso entre dos puntos de guardado (G17).
@@ -204,8 +233,9 @@ data class SessionStepRecord(
      * puede ser un diálogo y el 9 una digresión técnica del mismo libro.
      *
      * null = **no se congeló la del trozo**, y lo que hay es la del texto ([textDifficultyScore]): los
-     * pasos migrados a la v7, y el paso 0 espejo de una sesión de un texto, que sale de la fila de la
-     * sesión y esa no la guarda. No es un cero ni «da igual»: es que no se sabe.
+     * pasos migrados a la v7, el paso 0 de una sesión que leyó el texto entero (fase 1) y el de las
+     * sesiones de un texto abiertas antes de que `SessionLifecycle.start` la congelara —la fila de la
+     * sesión no la guarda, y el historial no se rellena—. No es un cero ni «da igual»: es que no se sabe.
      */
     val segmentDifficultyScore: Double? = null,
     /** Con qué fórmula se midieron las dos dificultades: el texto y su trozo se miden con la misma. */
@@ -276,6 +306,19 @@ data class SessionStepRecord(
     val scoreFormulaId: String = NO_SCORE,
     /** Aciertos de un ejercicio, 0..1; null en los pasos que no son ejercicios. */
     val accuracy: Double? = null,
+    /**
+     * La lectura empezó a mitad de su trozo, continuando otra, y llegó al final con todo visto (v11,
+     * fase 9). Excluye [completed]. En el paso 0 de una sesión de un texto es espejo de la sesión
+     * (`SessionRecord.continuedToEnd`, donde está el porqué); false en las filas anteriores a la v11, que
+     * es la regla de la v10 y no un centinela.
+     */
+    val continuedToEnd: Boolean = false,
+    /**
+     * La tanda de lectura de corrido del paso (v11, fase 9); null si no se leyó encadenado, que en las
+     * filas anteriores a la v11 es un hecho. En el paso 0 de una sesión de un texto, espejo de la sesión
+     * (`SessionRecord.sittingId`).
+     */
+    val sittingId: String? = null,
 ) {
     /**
      * Los minutos que el plan le puso al paso (docs/07 §7.1–7.2), redondeados al minuto y nunca menos de
@@ -330,13 +373,16 @@ data class SessionStepRecord(
          * De la sesión salen el modo, el estado (`DONE` si está cerrada, `PENDING` si no), `forLevel`
          * (`plannedBy = LEVEL_PROGRAM`), el papel, el texto con su género y su dificultad, la
          * configuración, el dispositivo (refresco y ahorro de batería), `startedAt`, `completedAt` (su
-         * `endedAt`) y todos los resultados. Lo único que no puede salir de ella es la dificultad del
-         * **trozo** ([segmentDifficultyScore]), que la fila de la sesión no guarda: queda nula, que es
-         * «no se congeló la del trozo». Lo que la
-         * sesión no tiene —el tipo, los minutos, el WPM del plan, el ejercicio, las preguntas y los
-         * aciertos— se conserva de [previous] si ya había un paso 0, y si no toma el valor de un paso
-         * sin plan: el tipo por [kindFor], los minutos a 0 y lo demás nulo o vacío. Por eso escribir
-         * la sesión no borra lo que otro haya guardado en su paso 0 (unas preguntas, por ejemplo).
+         * `endedAt`), todos los resultados —[continuedToEnd] incluido, que es lo que las consultas del
+         * progreso leen en el paso desde la v11— y la tanda ([sittingId]). Lo único que no puede salir
+         * de ella es la dificultad del **trozo** ([segmentDifficultyScore]), que la fila de la sesión no
+         * guarda: la escribe `SessionLifecycle.start` sobre el espejo recién creado, con el trozo que
+         * tiene a mano, y de ahí en adelante se conserva de [previous] como lo demás que la sesión no
+         * tiene. Sin [previous] queda nula, que es «no se congeló la del trozo». Lo que la sesión no
+         * tiene —el tipo, los minutos, el WPM del plan, el ejercicio, las preguntas y los aciertos— se
+         * conserva de [previous] si ya había un paso 0, y si no toma el valor de un paso sin plan: el tipo por
+         * [kindFor], los minutos a 0 y lo demás nulo o vacío. Por eso escribir la sesión no borra lo que
+         * otro haya guardado en su paso 0 (unas preguntas, por ejemplo).
          */
         fun mirrorOf(
             session: SessionRecord,
@@ -384,10 +430,15 @@ data class SessionStepRecord(
                 comprehensionCorrected = session.comprehensionCorrected,
                 effectiveWpm = session.effectiveWpm,
                 scoreFormulaId = session.scoreFormulaId,
+                continuedToEnd = session.continuedToEnd,
+                sittingId = session.sittingId,
             )
         }
     }
 }
+
+/** [SessionRecord.finishedChunk] de un paso: el trozo que lee quedó leído, de una vez o por una continuación. */
+val SessionStepRecord.finishedChunk: Boolean get() = completed || continuedToEnd
 
 /**
  * Por qué un paso quedó [StepStatus.SKIPPED] (`session_step.skipReason`, v7). Se guarda por su

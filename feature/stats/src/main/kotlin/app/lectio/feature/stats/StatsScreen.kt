@@ -337,8 +337,14 @@ private fun SummaryCard(
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Los dos recuentos van con su plural: «1 lectura en 1 sesión», no «1 lecturas en 1 sesiones».
             Text(
-                stringResource(R.string.stats_sessions, summary.total, summary.sessions, summary.measured),
+                stringResource(
+                    R.string.stats_sessions,
+                    pluralStringResource(R.plurals.stats_sessions_readings, summary.total, summary.total),
+                    pluralStringResource(R.plurals.stats_sessions_sessions, summary.sessions, summary.sessions),
+                    summary.measured,
+                ),
                 style = MaterialTheme.typography.titleMedium,
             )
             // P2: la velocidad efectiva es una hipótesis de esta app. Va **antes** del retorno de abajo:
@@ -353,6 +359,11 @@ private fun SummaryCard(
                 return@Column
             }
             summary.byMode.forEach { ModeFigures(it) }
+            // G331: la velocidad efectiva media sale de una sola fórmula. Se dice cuál y qué se deja fuera solo
+            // cuando hay algo fuera: con una sola fórmula no hay nada que avisar y la tarjeta no cambia.
+            if (summary.otherScoreFormula + summary.unknownScoreFormula > 0) {
+                ScoreFormulaNote(summary.scoreFormulaId, summary.otherScoreFormula, summary.unknownScoreFormula)
+            }
             Text(
                 stringResource(R.string.stats_by_mode_note),
                 style = MaterialTheme.typography.bodySmall,
@@ -421,19 +432,10 @@ private fun SessionCard(row: SessionRow) {
             HorizontalDivider()
             val wpm = row.achievedWpm
             if (wpm == null) {
-                // Una sesión con plan sin lectura que la resuma: ni un «0 WPM» que parezca medida. La
-                // **línea base** está siempre aquí, y no porque se cerrara antes: lee dos textos y
-                // ninguno de los dos resume la sesión (docs/07 §6.2).
-                Text(
-                    stringResource(
-                        if (row.planKind == SessionPlanKind.BASELINE) {
-                            R.string.stats_baseline_row
-                        } else {
-                            R.string.stats_plan_row_not_read
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                // Sin lectura que resuma la fila: ni un «0 WPM» que parezca medida. Cada clase dice su motivo,
+                // porque no es el mismo: la línea base y la transferencia no se resumen en una lectura
+                // (docs/07 §6.2, docs/08 §4.1); las demás se cerraron antes de leer.
+                Text(stringResource(row.planKind.notReadRes()), style = MaterialTheme.typography.bodyMedium)
                 return@Column
             }
             Figure(I18nR.string.reader_summary_wpm_real, wpm.roundToInt().toString())
@@ -446,7 +448,9 @@ private fun SessionCard(row: SessionRow) {
                 row.effectiveWpm?.roundToInt()?.toString()
                     ?: stringResource(I18nR.string.reader_summary_comprehension_unmeasured),
             )
-            if (row.planKind != SessionPlanKind.READING) {
+            // Solo la completa y la corta tienen un texto del nivel y otras lecturas: el experimento lee un texto y
+            // sus números son los de ese, sin más lecturas que repartir.
+            if (row.planKind == SessionPlanKind.FULL || row.planKind == SessionPlanKind.SHORT) {
                 Text(
                     stringResource(R.string.stats_plan_row_note),
                     style = MaterialTheme.typography.bodySmall,
@@ -553,6 +557,20 @@ private fun ModeFigures(mode: ModeSummary) {
 private fun StatsTab.label(): Int = when (this) {
     StatsTab.DASHBOARD -> R.string.stats_tab_dashboard
     StatsTab.SESSIONS -> R.string.stats_tab_sessions
+}
+
+/**
+ * Por qué una fila no tiene números, según su clase (B2). La línea base y la ronda de transferencia no los
+ * tienen nunca: ninguna de sus lecturas resume la sesión, y cada una cuenta en las medias de su modo. La
+ * frase de la transferencia vale también para una ronda parcial de una sola prueba y **no dice qué prueba es
+ * cada una** (docs/10 §134c). Una completa o una corta se cerraron antes de su texto del nivel; una lectura
+ * de un texto o un experimento, antes de presentar su texto.
+ */
+private fun SessionPlanKind.notReadRes(): Int = when (this) {
+    SessionPlanKind.BASELINE -> R.string.stats_baseline_row
+    SessionPlanKind.TRANSFER -> R.string.stats_transfer_row
+    SessionPlanKind.FULL, SessionPlanKind.SHORT -> R.string.stats_plan_row_not_read
+    SessionPlanKind.READING, SessionPlanKind.EXPERIMENT -> R.string.stats_row_not_read
 }
 
 /** La clase de una sesión con plan; null en una lectura de un texto, que no necesita decirlo. */

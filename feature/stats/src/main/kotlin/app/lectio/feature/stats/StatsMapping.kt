@@ -23,7 +23,12 @@ import app.lectio.domain.readsInColumns
  * enseñar.
  *
  * Cada lectura lleva cuántos ítems puntuaron en sus inmediatas ([ReadingRow.items]): las del par tienen
- * tres, que no son una medida por sí solos (G51), y las medias las dejan fuera.
+ * tres, que no son una medida por sí solos (G51), y las medias las dejan fuera. Y lleva su fórmula de
+ * velocidad efectiva ([ReadingRow.scoreFormulaId]), porque dos fórmulas no se promedian (G331).
+ *
+ * Una sesión de un texto que **no presentó ninguna palabra** —se abrió y se salió, o se cerró por caducidad
+ * sin leer— no tiene lectura: las lecturas son las que empezaron, y su «WPM real 0» no es una medida
+ * (docs/00 P1, regla 2). La fila sigue en la base, que no se toca; aquí solo no cuenta.
  */
 fun readingsOf(
     session: SessionRecord,
@@ -31,6 +36,7 @@ fun readingsOf(
 ): List<ReadingRow> {
     val reads = when {
         session.isOpen -> emptyList()
+        session.planKind == SessionPlanKind.READING && !session.presentedAnything -> emptyList()
         session.planKind == SessionPlanKind.READING ->
             listOf(steps.firstOrNull { it.stepIndex == MIRROR } ?: SessionStepRecord.mirrorOf(session))
         else -> steps.filter { it.textId != null && it.startedAt != null }
@@ -44,6 +50,7 @@ fun readingsOf(
             excluded = it.excludedFromAnalysis,
             inColumns = it.readsInColumns,
             items = immediateItemsOf(it, steps),
+            scoreFormulaId = it.scoreFormulaId,
         )
     }
 }
@@ -68,12 +75,26 @@ private fun immediateItemsOf(
  * texto del nivel —el paso que su fila resume (`closedWithSteps`)—: su modo, su título, sus números y su
  * exclusión, leídos del paso, porque la fila de la sesión no nombra texto, su modo, `ADAPTIVE`, no es el
  * de ninguna lectura, y su exclusión es la de la sesión entera (docs/04 §6.6). Si ese paso no
- * llegó a empezar, sin números: no hubo lectura que resumir.
+ * llegó a empezar, o se abrió sin presentar ninguna palabra, sin números: no hubo lectura que resumir, y su
+ * «WPM real 0» se leería como una medida (docs/00 P1).
  *
  * La **línea base** no tiene paso del nivel a propósito (docs/10 §83b) y cae en ese caso: sin números y
  * sin título, porque lee dos textos y ninguno de los dos resume la sesión. Lo que sí sale de su primera
  * lectura es el **modo**: decir «entrenamiento adaptativo» de dos lecturas del modo 1 sería nombrar una
- * condición que no existió.
+ * condición que no existió. Una **ronda de transferencia** tampoco tiene paso del nivel
+ * (`PlanTransferSession`) y cae en el mismo caso: no se resume en una fila, y cada prueba cuenta en las
+ * medias de su modo. Vale también para una ronda **de una sola prueba**, que existe —una ronda parcial,
+ * porque una prueba sin texto no impide las otras (`TransferPlan.Ready` solo pide una)—: por eso la
+ * excepción del experimento va atada a su clase y no a «lee un solo texto».
+ *
+ * Un **experimento** no tiene paso del nivel —no cuenta para ninguno (docs/04 §6.6)— pero lee **un solo**
+ * texto por construcción (`ExperimentPlan.Ready`: una lectura en la condición de su brazo, docs/08 §3), así
+ * que esa lectura sí resume la sesión: la fila lleva su título, su modo y sus números. Si no llegó a
+ * empezar o no presentó ninguna palabra, sin números, como un plan cerrado antes de su texto del nivel.
+ *
+ * Una sesión de un texto que **no presentó ninguna palabra** sale sin números: un «WPM real 0» se leería
+ * como una medida (docs/00 P1, regla 2), y no hubo lectura que resumir. No se borra nada: es la pantalla la
+ * que no lo enseña.
  */
 fun sessionRowOf(
     session: SessionRecord,
@@ -81,23 +102,27 @@ fun sessionRowOf(
     titles: Map<String, String>,
 ): SessionRow {
     if (session.planKind == SessionPlanKind.READING) {
+        val presented = session.presentedAnything
         return SessionRow(
             id = session.id,
             title = session.textId?.let { titles[it] }.orEmpty(),
             startedAt = session.startedAt,
             mode = session.mode,
-            achievedWpm = session.achievedWpm,
-            comprehension = session.comprehension,
-            effectiveWpm = session.effectiveWpm,
+            achievedWpm = session.achievedWpm.takeIf { presented },
+            comprehension = session.comprehension.takeIf { presented },
+            effectiveWpm = session.effectiveWpm.takeIf { presented },
             excluded = session.excludedFromAnalysis,
             inColumns = session.readsInColumns,
         )
     }
     val principal = steps.firstOrNull { it.forLevel }
-    val read = principal?.takeIf { it.startedAt != null }
-    // Sin paso del nivel —la línea base— el modo sale de su primera lectura: el de la fila es `ADAPTIVE`, que
-    // no leyó nadie (`StartTrainingSession`). Sus números y su título siguen fuera: lee dos textos y ninguno
-    // la resume (docs/07 §6.2), y la fila lo dice con su propia frase.
+        ?: steps.singleOrNull { it.textId != null }?.takeIf { session.planKind == SessionPlanKind.EXPERIMENT }
+    // Empezado no basta: un paso se marca al abrirse (`markStepStarted`), y uno abierto y abandonado sin
+    // presentar nada tiene `startedAt` y un WPM 0 que no es una medida (docs/00 P1), como la lectura vacía.
+    val read = principal?.takeIf { it.startedAt != null && it.wordsPresented > 0 }
+    // Sin paso que la resuma —la línea base, una ronda de transferencia— el modo sale de su primera lectura:
+    // el de la fila es `ADAPTIVE`, que no leyó nadie (`StartTrainingSession`). Sus números y su título siguen
+    // fuera: ninguna de sus lecturas la resume (docs/07 §6.2), y la fila lo dice con su propia frase.
     val first = principal ?: steps.sortedBy { it.stepIndex }.firstOrNull { it.textId != null }
     return SessionRow(
         id = session.id,
@@ -112,5 +137,11 @@ fun sessionRowOf(
         inColumns = first?.readsInColumns == true,
     )
 }
+
+/**
+ * La sesión presentó alguna palabra. Sin ninguna, su WPM real es el 0 de dividir cero entre cero, y no una
+ * velocidad: no hay lectura que resumir ni que contar.
+ */
+private val SessionRecord.presentedAnything: Boolean get() = wordsPresented > 0
 
 private const val MIRROR = SessionStepRecord.MIRROR_STEP

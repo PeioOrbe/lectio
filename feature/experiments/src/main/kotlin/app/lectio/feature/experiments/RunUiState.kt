@@ -14,6 +14,7 @@ import app.lectio.domain.ExperimentRow
 import app.lectio.domain.ExperimentSlotProblem
 import app.lectio.domain.FramePeriodNote
 import app.lectio.domain.LeftOutReadings
+import app.lectio.domain.OtherDeviceNote
 import app.lectio.domain.SettingsDrift
 import app.lectio.engine.metrics.ArmSeries
 import app.lectio.engine.metrics.PredictionVerdict
@@ -142,6 +143,8 @@ sealed interface RunContent {
      * @property anySession si alguna condición tiene ya alguna sesión medida. Con [hasData] a false y
      *   esto a true, lo que falta es la **otra** condición, que es otra frase: decir «no hay datos» de
      *   unas lecturas que sí se midieron sería el error simétrico de P1 (G315).
+     * @property otherDevice las lecturas hechas en otro móvil que el del preregistro, que no entran en
+     *   ninguna fila (docs/10 §14a). Con `count` a 0 no se pinta nada.
      */
     data class Ready(
         val runId: String,
@@ -166,6 +169,7 @@ sealed interface RunContent {
         val framePeriod: FramePeriodNote,
         val chunkFit: ChunkFitNote?,
         val next: NextSession?,
+        val otherDevice: OtherDeviceNote = OtherDeviceNote(),
     ) : RunContent {
         val closed: Boolean get() = endedAt != null
     }
@@ -272,6 +276,7 @@ internal object RunMapping {
             framePeriod = report.framePeriod,
             chunkFit = report.chunkFit,
             next = next,
+            otherDevice = report.otherDevice,
         )
     }
 

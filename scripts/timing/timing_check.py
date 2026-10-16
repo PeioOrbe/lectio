@@ -5,7 +5,8 @@ Cuatro órdenes:
     python scripts/timing/timing_check.py logcat timing.log
         Lee el informe del bloque de calibración (adb logcat -d -s LectioTiming > timing.log),
         recalcula el error medio y el jitter p95 sobre instantes absolutos, lista los ítems que
-        no llegaron a verse y da el veredicto interno.
+        no llegaron a verse, enseña el periodo de fotograma medido frente al declarado y da el
+        veredicto interno.
 
     python scripts/timing/timing_check.py video grabacion.mp4 --capture-fps 240 --out cambios.csv
         Busca en la grabación a cámara lenta la marca de la esquina (el cuadrado que alterna
@@ -29,7 +30,9 @@ dividir por --capture-fps, nunca de las marcas de tiempo del contenedor.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
+import io
 import math
 import random
 import re
@@ -52,6 +55,11 @@ SUMMARY_RE = re.compile(
 )
 INTERACTIONS_RE = re.compile("interactions=([0-9]+)")
 PAUSES_RE = re.compile("pauses=([0-9]+)")
+# El periodo de fotograma medido durante el bloque (fase 6). Opcionales, como los dos de arriba: un
+# registro anterior no los trae. measuredFrameNanos=-1 es «no se midió».
+MEASURED_RE = re.compile("measuredFrameNanos=(-?[0-9]+)")
+INTERVALS_RE = re.compile("intervals=([0-9]+)")
+VALID_RE = re.compile("framePeriodValid=(true|false)")
 ITEM_RE = re.compile("item=" + NUM + " segment=" + NUM + " word=" + NUM + " (.*)")
 FIELD_RE = re.compile("([A-Za-z]+)=" + NUM)
 
@@ -79,6 +87,12 @@ class Run:
     item_count: int
     interactions: int = 0
     pauses: int = 0
+    # La mediana de los intervalos entre fotogramas, ns. None si el registro no la trae o vale -1.
+    measured_frame_nanos: int | None = None
+    # Cuántos intervalos se midieron. None si el registro no lo trae.
+    intervals: int | None = None
+    # Si el periodo medido cuadra con el declarado (FramePeriodCheck). None si el registro no lo trae.
+    frame_period_valid: bool | None = None
     summary: dict = field(default_factory=dict)
     items: list = field(default_factory=list)
 
@@ -95,6 +109,13 @@ def parse_logcat(lines) -> Run:
             run.interactions = int(touched.group(1)) if touched else 0
             stopped = PAUSES_RE.search(line)
             run.pauses = int(stopped.group(1)) if stopped else 0
+            measured = MEASURED_RE.search(line)
+            if measured and int(measured.group(1)) >= 0:
+                run.measured_frame_nanos = int(measured.group(1))
+            counted = INTERVALS_RE.search(line)
+            run.intervals = int(counted.group(1)) if counted else None
+            valid = VALID_RE.search(line)
+            run.frame_period_valid = (valid.group(1) == "true") if valid else None
             continue
         if run is None:
             continue
@@ -185,9 +206,35 @@ def measured_items(run: Run):
     return out
 
 
+def report_frame_period(run: Run):
+    """El periodo de fotograma medido frente al declarado (docs/timing-verification.md, cabecera).
+    No cambia el veredicto: framePeriodValid no entra en timingValid. Pero si el refresco declarado
+    no es el real, frameNanos miente, y con él todos los milisegundos y fotogramas del informe.
+    Un registro anterior a la fase 6 no trae los campos y no se dice nada."""
+    frame = run.frame_nanos
+    if run.measured_frame_nanos is not None:
+        measured = run.measured_frame_nanos
+        deviation = f" ({(measured - frame) / frame:+.1%})" if frame > 0 else ""
+        intervals = "?" if run.intervals is None else run.intervals
+        print(
+            f"Periodo de fotograma medido: {measured / 1e6:.3f} ms frente a {frame / 1e6:.3f} ms declarados"
+            f"{deviation}, sobre {intervals} intervalos"
+        )
+    elif run.frame_period_valid is not None or run.intervals is not None:
+        print("Periodo de fotograma medido: no se midió (measuredFrameNanos=-1)")
+    if run.frame_period_valid is False:
+        if run.measured_frame_nanos is None:
+            print("AVISO: sin periodo medido no se puede comprobar que el refresco declarado sea el real.")
+        else:
+            print("AVISO: framePeriodValid=false: el periodo medido se separa más de un 2 % del declarado o se")
+            print("midieron menos de 20 intervalos. Si el refresco declarado no es el real, los milisegundos y")
+            print("los fotogramas de este informe están en otra escala. No cambia el veredicto interno.")
+
+
 def report_logcat(run: Run) -> bool:
     frame = run.frame_nanos
     print(f"Dispositivo: {run.device}   refresco {run.refresh_hz:.2f} Hz   fotograma {frame / 1e6:.3f} ms")
+    report_frame_period(run)
     print(f"Bloque: {run.item_count} ítems a {run.wpm} WPM; {len(run.items)} apariciones registradas")
     if run.interactions or run.pauses:
         print(f"AVISO: {run.interactions} interacciones y {run.pauses} pausas del reloj (toque, panel, diálogo de")
@@ -518,6 +565,37 @@ def selftest():
     assert [i.actual for i in parsed.items] == [0, 150000001, 300000001, 300000001]
     assert parsed.summary["p95Abs"] == 1
     assert parsed.pauses == 1 and parsed.interactions == 0
+    # una cabecera anterior a la fase 6, sin el periodo medido: los tres campos son None
+    assert parsed.measured_frame_nanos is None, parsed.measured_frame_nanos
+    assert parsed.intervals is None and parsed.frame_period_valid is None
+    old_report = quiet_report(parsed)
+    assert "Periodo de fotograma" not in old_report[1] and "framePeriodValid" not in old_report[1]
+
+    # la cabecera completa, como la escribe CalibrationReport
+    header = lines[0] + " measuredFrameNanos=16700000 intervals=180 framePeriodValid=true"
+    full = parse_logcat([header] + lines[1:])
+    assert full.measured_frame_nanos == 16_700_000, full.measured_frame_nanos
+    assert full.intervals == 180 and full.frame_period_valid is True
+    ok, text = quiet_report(full)
+    assert "16.700 ms frente a 16.667 ms declarados (+0.2%), sobre 180 intervalos" in text, text
+    assert "AVISO: framePeriodValid" not in text
+
+    # un display al doble del ritmo declarado: aviso, pero el veredicto no cambia
+    doubled = parse_logcat([lines[0] + " measuredFrameNanos=8333333 intervals=180 framePeriodValid=false"] + lines[1:])
+    assert doubled.frame_period_valid is False
+    doubled_ok, doubled_text = quiet_report(doubled)
+    assert "AVISO: framePeriodValid=false" in doubled_text, doubled_text
+    assert "(-50.0%)" in doubled_text, doubled_text
+    assert doubled_ok == ok
+
+    # -1 es «no se midió»: None, y el informe lo dice sin inventar una desviación
+    unmeasured = parse_logcat([lines[0] + " measuredFrameNanos=-1 intervals=0 framePeriodValid=false"] + lines[1:])
+    assert unmeasured.measured_frame_nanos is None, unmeasured.measured_frame_nanos
+    assert unmeasured.intervals == 0 and unmeasured.frame_period_valid is False
+    unmeasured_ok, unmeasured_text = quiet_report(unmeasured)
+    assert "no se midió" in unmeasured_text, unmeasured_text
+    assert "frente a" not in unmeasured_text
+    assert unmeasured_ok == ok
 
     # el registro volcado desde PowerShell 5.1 (UTF-16 con BOM), con BOM UTF-8 o sin nada
     text = chr(10).join(lines)
@@ -527,6 +605,14 @@ def selftest():
             path.write_bytes(text.encode(encoding))
             assert len(parse_logcat(read_log(path)).items) == 4, encoding
     print("selftest: todo bien")
+
+
+def quiet_report(run: Run):
+    """report_logcat sin escribir en la consola: el veredicto y lo que habría impreso."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        ok = report_logcat(run)
+    return ok, out.getvalue()
 
 
 # ---------------------------------------------------------------------------- órdenes

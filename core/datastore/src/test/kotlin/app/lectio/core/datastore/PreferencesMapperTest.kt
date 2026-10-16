@@ -10,10 +10,12 @@ import app.lectio.core.model.UserPreferences
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
 import io.kotest.property.arbitrary.boolean
+import io.kotest.property.arbitrary.choice
 import io.kotest.property.arbitrary.double
 import io.kotest.property.arbitrary.enum
 import io.kotest.property.arbitrary.int
@@ -21,6 +23,7 @@ import io.kotest.property.arbitrary.long
 import io.kotest.property.arbitrary.map
 import io.kotest.property.arbitrary.of
 import io.kotest.property.arbitrary.orNull
+import io.kotest.property.arbitrary.string
 import io.kotest.property.checkAll
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -219,6 +222,106 @@ class PreferencesMapperTest : StringSpec({
         prefs.deferredRetentionNotificationHour shouldBe 0
         prefs.deferredRetentionAutoDisabledAt shouldBe Instant.EPOCH
         prefs.deferredRetentionSkipsCountedFrom shouldBe Instant.EPOCH
+    }
+
+    // Fase 9 (docs/10 §145–§148): el grupo 110, el modelo del PC
+    "un Proto vacío no tiene servidor, usa qwen3.5:9b y no tiene host aceptado ni fecha de confirmación" {
+        val prefs = PreferencesMapper.toPreferences(UserSettings.getDefaultInstance())
+        prefs.remoteLlmServerUrl shouldBe ""
+        prefs.remoteLlmModel shouldBe "qwen3.5:9b"
+        prefs.remoteLlmAcceptedHost shouldBe ""
+        prefs.remoteLlmAcceptedAt shouldBe null
+    }
+
+    "el modelo del PC va y vuelve sin pérdidas: https, un modelo con ':' y '/', un host IPv6 entre corchetes" {
+        val prefs = UserPreferences(
+            remoteLlmEnabled = true,
+            remoteLlmServerUrl = "https://ollama.example.com:8443",
+            remoteLlmModel = "hf.co/bartowski/Qwen3-8B-GGUF:Q4_K_M",
+            remoteLlmAcceptedHost = "[::1]:11434",
+            remoteLlmAcceptedAt = Instant.parse("2026-09-30T18:42:07.123Z"),
+        )
+        val back = PreferencesMapper.toPreferences(PreferencesMapper.toProto(prefs))
+        back.remoteLlmServerUrl shouldBe "https://ollama.example.com:8443"
+        back.remoteLlmModel shouldBe "hf.co/bartowski/Qwen3-8B-GGUF:Q4_K_M"
+        back.remoteLlmAcceptedHost shouldBe "[::1]:11434"
+        back.remoteLlmAcceptedAt shouldBe Instant.parse("2026-09-30T18:42:07.123Z")
+        back shouldBe prefs
+    }
+
+    "el modelo del PC va y vuelve tal cual, también lo que coherent() arreglaría" {
+        // Direcciones sin normalizar, modelos en blanco y un host aceptado con el interruptor apagado:
+        // arreglarlos es de coherent(), que es de quien lee (docs/10 §147b), no de la traducción.
+        val texts = Arb.choice(
+            Arb.of(
+                "",
+                "   ",
+                "192.168.1.20",
+                "http://10.0.2.2:11434/",
+                "http://portátil-de-ñandú.local:11434",
+                "qwen3.5:9b",
+                "192.168.1.20:11434",
+            ),
+            Arb.string(0..60, "abcxyzñáéíóúü0123456789:/.-_[]@ ¿?"),
+        )
+        val instants = Arb.long().map(Instant::ofEpochMilli)
+        checkAll(seeded, Arb.boolean(), texts, texts, texts, instants.orNull()) { enabled, url, model, host, at ->
+            val prefs = UserPreferences(
+                remoteLlmEnabled = enabled,
+                remoteLlmServerUrl = url,
+                remoteLlmModel = model,
+                remoteLlmAcceptedHost = host,
+                remoteLlmAcceptedAt = at,
+            )
+            PreferencesMapper.toPreferences(PreferencesMapper.toProto(prefs)) shouldBe prefs
+        }
+    }
+
+    "un Proto de antes de la fase 9 no tiene servidor ni host aceptado, usa qwen3.5:9b y nunca se confirmó" {
+        val old = PreferencesMapper.toProto(
+            UserPreferences(
+                remoteLlmEnabled = true,
+                remoteLlmServerUrl = "http://192.168.1.20:11434",
+                remoteLlmModel = "llama3.2:3b",
+                remoteLlmAcceptedHost = "192.168.1.20:11434",
+                remoteLlmAcceptedAt = Instant.ofEpochMilli(1_790_000_000_000),
+            ),
+        )
+            .toBuilder()
+            .clearRemoteLlmServerUrl()
+            .clearRemoteLlmModel()
+            .clearRemoteLlmAcceptedHost()
+            .clearRemoteLlmAcceptedAtMillis()
+            .build()
+        old.hasRemoteLlmServerUrl().shouldBeFalse()
+        old.hasRemoteLlmModel().shouldBeFalse()
+        old.hasRemoteLlmAcceptedHost().shouldBeFalse()
+        old.hasRemoteLlmAcceptedAtMillis().shouldBeFalse()
+        val prefs = PreferencesMapper.toPreferences(old)
+        prefs.remoteLlmServerUrl shouldBe ""
+        prefs.remoteLlmModel shouldBe "qwen3.5:9b"
+        prefs.remoteLlmAcceptedHost shouldBe ""
+        prefs.remoteLlmAcceptedAt shouldBe null
+    }
+
+    "los tres textos del modelo del PC se escriben siempre, y la confirmación solo si la hubo" {
+        // "" ya dice «sin servidor» o «ninguno aceptado»: no hay null que omitir. La fecha sí se omite,
+        // porque en el fichero su ausencia es la única forma de decir «nunca se confirmó».
+        val proto = PreferencesMapper.toProto(UserPreferences())
+        proto.hasRemoteLlmServerUrl().shouldBeTrue()
+        proto.hasRemoteLlmModel().shouldBeTrue()
+        proto.hasRemoteLlmAcceptedHost().shouldBeTrue()
+        proto.hasRemoteLlmAcceptedAtMillis().shouldBeFalse()
+        PreferencesMapper.toProto(UserPreferences(remoteLlmAcceptedAt = Instant.ofEpochMilli(1_790_000_000_000)))
+            .remoteLlmAcceptedAtMillis shouldBe 1_790_000_000_000
+    }
+
+    // El `since` de lo que se envía al PC: un «nunca» leído como 1970 enviaría todo lo leído antes de
+    // encender la función, que es justo lo que no se envía; y un 1970 guardado es una fecha, no un «nunca».
+    "una confirmación ausente es null y una guardada a 0 es 1970: ninguna se lee como la otra" {
+        PreferencesMapper.toPreferences(userSettings { remoteLlmEnabled = true }).remoteLlmAcceptedAt shouldBe null
+        PreferencesMapper.toPreferences(userSettings { remoteLlmAcceptedAtMillis = 0L })
+            .remoteLlmAcceptedAt shouldBe Instant.EPOCH
     }
 
     "un peso de pregunta que falta toma el valor por defecto" {

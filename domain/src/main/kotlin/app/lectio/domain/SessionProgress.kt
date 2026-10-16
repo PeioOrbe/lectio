@@ -1,5 +1,6 @@
 package app.lectio.domain
 
+import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.InteractionType
 import app.lectio.engine.rsvp.RsvpItems
 import app.lectio.engine.scheduling.TimingRecorder
@@ -81,6 +82,24 @@ class SessionProgress(
     /** Palabras del texto entero que aún no se han visto; -1 si se vieron todas. */
     val firstUnseenWord: Int get() = shown.indexOfFirst { !it }
 
+    /**
+     * Que al reponer una sesión o un paso ([restore], [restoreStep]) los extremos de sus fragmentos
+     * cubrían palabras que no se vieron: un salto hacia delante (→) dentro de un fragmento, que solo
+     * guarda su primera y su última palabra (docs/03 §2.4). No se sabe **cuáles** son, así que
+     * [firstUnseenWord] no las ve y se sigue retomando donde se retomaba; pero la lectura ya no se puede
+     * dar por completa ([sawEverything]). Solo lo pone [noteRestoredCoverage]: una sesión que no se
+     * repuso lo sabe palabra a palabra por [shown].
+     */
+    private var unlocatedGap = false
+
+    /**
+     * Si se vieron todas las palabras del texto: ninguna sin ver ([firstUnseenWord] < 0) y ningún hueco
+     * sin situar de lo repuesto. Es lo que decide si una lectura se cierra completa o, en una
+     * continuación, terminada (G18): un salto hacia delante deja palabras sin ver y la saca del
+     * análisis, también si entre medias el sistema mató el proceso (docs/04 §7.3, docs/00 P1).
+     */
+    val sawEverything: Boolean get() = firstUnseenWord < 0 && !unlocatedGap
+
     /** Índice de la última palabra que se ha visto, o -1. */
     val lastSeenWord: Int get() = shown.indexOfLast { it }
 
@@ -93,6 +112,33 @@ class SessionProgress(
         to: Int,
     ) {
         for (w in from.coerceAtLeast(0)..to.coerceAtMost(words.size - 1)) shown[w] = true
+    }
+
+    /**
+     * Comprueba lo que acaba de marcar la reposición ([restore], [restoreStep]) contra lo que se vio de
+     * verdad, y anota el hueco que no se puede situar ([unlocatedGap]).
+     *
+     * [counted] es cuántas palabras dice lo guardado que se vieron: las heredadas sin contar de una
+     * continuación más el `wordsPresented` de la fila, que cuenta palabras **distintas** con la misma
+     * regla que [TallyBuilder] —todas las de cada ítem que llegó a verse—, la misma con que un fragmento
+     * fija sus extremos. Si los extremos marcaron más, hubo palabras dentro de ellos que nadie vio.
+     *
+     * Antes se mira cada fragmento por separado ([fragments]): su `wordsPresented` son las palabras
+     * distintas que vio **él**, así que un fragmento que vio todas las de sus extremos no tiene saltos
+     * dentro. Si ninguno los tiene, no hay hueco, aunque la cuenta de arriba no cuadre: es lo que pasa
+     * cuando una continuación empezó dentro de un grupo, o retrocedió por debajo de su palabra de
+     * partida, y la reposición hereda menos palabras de las que la sesión dio por vistas al abrirse. Las
+     * dos condiciones a la vez dejan un error, y es el conservador: un salto que otro fragmento volvió a
+     * ver por un retroceso sigue contando como hueco si la cuenta tampoco cuadra (docs/00 P1).
+     */
+    internal fun noteRestoredCoverage(
+        counted: Int,
+        fragments: List<BlockRecord>,
+    ) {
+        val skippedInside = fragments.any {
+            it.startWordIndex >= 0 && it.wordsPresented < it.endWordIndex - it.startWordIndex + 1
+        }
+        if (skippedInside && shown.count { it } > counted) unlocatedGap = true
     }
 
     /** Repone los agregados guardados de una sesión que se retoma. */

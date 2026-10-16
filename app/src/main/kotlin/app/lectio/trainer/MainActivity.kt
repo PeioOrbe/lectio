@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lectio.core.designsystem.theme.LectioTheme
@@ -21,6 +22,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // para el primer fotograma, antes de Compose; luego manda applySystemBars con el tema de la app
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // lo compartido llega una vez: al recrear la Activity ya se abrió
@@ -28,8 +30,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val mode by viewModel.appThemeMode.collectAsStateWithLifecycle()
             val shared by viewModel.shared.collectAsStateWithLifecycle()
-            // alto contraste fuera del lector: el esquema oscuro fijo, sin colores dinámicos del sistema
-            LectioTheme(darkTheme = mode.isDark(), dynamicColor = mode != AppThemeMode.HIGH_CONTRAST) {
+            AppChrome(activity = this@MainActivity, mode = mode) {
                 LectioNavHost(
                     shared = shared,
                     onSharedOpened = viewModel::consumeShared,
@@ -45,6 +46,29 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         viewModel.offer(SharedContent.from(intent))
     }
+}
+
+/**
+ * **El tema de la app fuera del lector y el aspecto de las barras del sistema, con una sola decisión**
+ * (docs/10 §108c): [mode] dice si la app va en oscuro, y eso mismo va a [LectioTheme] y a [applySystemBars],
+ * así que los iconos de la barra de estado siguen al tema de Ajustes y no al modo nocturno del sistema.
+ * Alto contraste cuenta como oscuro y va con el esquema oscuro fijo, sin colores dinámicos del sistema.
+ *
+ * Sale de `setContent` para que se pueda probar sin Hilt ni la navegación (SystemBarsTest): si las barras
+ * volvieran a decidirse por el sistema, o alto contraste dejara de contar como oscuro, el test lo ve.
+ */
+@Composable
+internal fun AppChrome(
+    activity: ComponentActivity,
+    mode: AppThemeMode,
+    content: @Composable () -> Unit,
+) {
+    val dark = mode.isDark()
+    DisposableEffect(activity, dark) {
+        activity.applySystemBars(dark)
+        onDispose {}
+    }
+    LectioTheme(darkTheme = dark, dynamicColor = mode != AppThemeMode.HIGH_CONTRAST, content = content)
 }
 
 /** El tema fuera del lector (docs/10 §108c): el del sistema por defecto; dentro del lector manda el snapshot. */

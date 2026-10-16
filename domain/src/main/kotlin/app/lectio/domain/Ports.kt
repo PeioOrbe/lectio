@@ -46,7 +46,12 @@ interface TextRepository {
     /** También los quitados: una sesión antigua tiene que poder decir qué leyó. */
     suspend fun get(id: String): TextRecord?
 
-    /** El texto limpio entero. */
+    /**
+     * El texto limpio entero. Si la fila está y el cuerpo no —lo que deja restaurar desde la nube, que no
+     * se lleva `filesDir/texts/` (docs/03 §5.1)—, lanza [TextBodyMissingException]: quien lee puede decir
+     * entonces qué pasa y cómo se arregla (reimportar el original, [restoreContent]), en lugar de un fallo
+     * cualquiera. Un texto que no existe sigue siendo otro fallo.
+     */
     suspend fun content(id: String): String
 
     /** Las notas al pie apartadas al importar (docs/10 §63b), una por elemento; vacío si no hay. */
@@ -131,6 +136,18 @@ interface TextRepository {
         genre: TextGenre,
     )
 }
+
+/**
+ * La fila del texto [textId] está y su cuerpo no ([TextRepository.content]). Es lo que queda tras
+ * restaurar desde la nube: `lectio.db` vuelve entera y `filesDir/texts/` no, porque con treinta libros
+ * pasaría el límite de Auto Backup (docs/03 §5.1). Se arregla reimportando el documento original, que da
+ * el mismo `contentHash` y repone el cuerpo ([TextRepository.restoreContent]).
+ *
+ * Tiene tipo propio para que la pantalla diga eso y no algo falso —«la sesión se cerró», «el texto ya no
+ * existe»— (docs/00 P1): quien lo capture lo reconoce directo o como causa de otro fallo. El mensaje es
+ * técnico y nunca se enseña.
+ */
+class TextBodyMissingException(val textId: String) : IllegalStateException("el texto $textId no tiene cuerpo")
 
 /**
  * Las sesiones y todo lo que cuelga de ellas (docs/03 §2.3 y §2.4).
@@ -231,7 +248,11 @@ interface SessionRepository {
     /** Las sesiones de un texto (`session.textId`), la más reciente primero. */
     fun observeOfText(textId: String): Flow<List<SessionRecord>>
 
-    /** Los trozos leídos enteros de un texto (`segmentId` de sus pasos completados), al día. */
+    /**
+     * Los trozos leídos de un texto, al día: el `segmentId` de sus pasos completados o de las
+     * continuaciones terminadas (`continuedToEnd`, v11), que es como queda leído un trozo que se terminó
+     * otro día (`SessionStepRecord.finishedChunk`). Es el progreso del libro, no lo que se puede medir.
+     */
     fun observeCompletedSegmentIds(textId: String): Flow<Set<String>>
 
     /**
@@ -242,6 +263,18 @@ interface SessionRepository {
      * y su fila no dice cuáles (fase 6, revisión de la tarea D1a).
      */
     fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>>
+
+    /**
+     * La última palabra a la que llegó la lectura de un trozo (v11, fase 9): el `endWordIndex` del
+     * fragmento más reciente —por su `endedAt` y, con el mismo instante, por su orden— de cualquier paso
+     * de cualquier sesión que leyó [segmentId], el de un paso de una sesión con plan incluido. null sin
+     * fragmentos con palabra: los que no llegaron a ninguna (`RecordBlock.NO_WORD`) no dicen dónde se
+     * quedó nadie.
+     *
+     * Es el marcador de «Seguir leyendo» (`ObserveBookProgress`), que no es una columna sino lo que ya se
+     * guarda: una sola fuente de verdad, que viaja en el respaldo con las sesiones.
+     */
+    suspend fun lastWordReadIn(segmentId: String): Int?
 
     /**
      * Si el texto tiene alguna sesión, o algún paso que lo nombre y que empezó o cuya sesión sigue
@@ -368,7 +401,10 @@ interface SessionRepository {
 data class TextReadingSummary(
     /** Cuándo empezó su última sesión, acabada o no. */
     val lastReadAt: Instant,
-    /** Trozos distintos leídos enteros (sesiones completadas con `segmentId`). */
+    /**
+     * Trozos distintos leídos: pasos con `segmentId` completados o continuaciones terminadas
+     * (`SessionStepRecord.finishedChunk`, v11).
+     */
     val completedChunks: Int,
     /**
      * Si alguna sesión completada leyó el texto entero, sin trozo: así se leía en la fase 1. No suma

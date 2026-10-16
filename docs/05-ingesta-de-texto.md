@@ -1,4 +1,4 @@
-# 05 — Ingesta de texto: PDF, TXT, Markdown (EPUB en la fase 9)
+# 05 — Ingesta de texto: PDF, TXT y Markdown
 
 > Esta es la parte del proyecto que más determina la experiencia diaria y la que más fácilmente se subestima. Un PDF mal limpiado convierte una sesión de entrenamiento en un desfile de `12`, `Capítulo 3`, `concen-` y `tración`. Y como cada uno de esos fragmentos cuenta como palabra, **también corrompe el WPM**.
 
@@ -6,6 +6,11 @@ Implementado en la fase 2 (19 y 20-09-2026). Los limpiadores y el análisis vive
 (Kotlin puro, sin Android); los extractores, en `:data:ingest-pdf` y `:data:ingest-text`; los casos de
 uso (revisión, importación, biblioteca) en `:domain`; las pantallas, en `:feature:import` y
 `:feature:library`.
+
+**La fase 9 (30-09-2026)** añade a la ingesta dos cosas y le quita una. Añade el **mapa de páginas** de un
+PDF, que se calcula al importar y es lo que deja decir «página 132 de 300» mientras se lee (§5.4), y que lo
+importado y lo pegado **se abran de corrido** (§4.1, doc. 07 §2.8). Le quita el **EPUB**, que el plan le
+asignaba y que salió de él al abrirla, por decisión del usuario (§2.2, doc. 10 §66).
 
 ---
 
@@ -192,6 +197,8 @@ data class Heading(val text: String, val level: Int, val bodyOffset: Int)
   las dos líneas de cuerpo que la rodean.
 - De cada línea se quitan los espacios de los extremos y se deja uno solo donde había varios; las
   líneas vacías se descartan y cuentan como fin de párrafo.
+- **El guion blando (U+00AD) no llega al texto final.** El que acaba una línea se escribe como un guion
+  visible «-» y los demás se quitan.
 
 El mismo texto se puede escribir para editarlo a mano y volver a leerlo (`EditableText`): un párrafo por
 línea y los títulos en su propia línea empezando por `#`, uno por nivel (`# Capítulo 3`, `## La
@@ -199,10 +206,14 @@ memoria`), como en Markdown. Es el formato del editor de la revisión (§4) y el
 de los fixtures (§7). `EditableText.parse` reconstruye el cuerpo y los títulos; las notas y la
 bibliografía no pasan por el editor y se conservan tal como las dejó la cadena.
 
-**Límite conocido.** El guion blando (U+00AD) que §3.1 conserva al final de una línea es el corte
-seguro de §3.4; si el usuario **apaga** el limpiador de uniones, nadie lo quita y llega al fichero del
-texto, donde el tokenizador lo mete en la puntuación de la palabra. Pendiente de arreglar en la
-composición.
+**El guion blando, arreglado en la composición** (auditoría del 02-10-2026). El guion blando (U+00AD)
+que §3.1 conserva al final de una línea es el corte seguro de §3.4, y con el limpiador de uniones
+**apagado** nadie lo quitaba: llegaba al fichero del texto, donde el tokenizador lo metía en la
+puntuación de la palabra, invisible. Ahora lo trata la composición, que es quien escribe el texto final
+y corre siempre: el que acaba una línea se escribe como un guion normal «-», que es la convención que ya
+seguía el limpiador cuando el usuario decide **no** unir un guion blando —el corte se ve igual que uno
+duro, «pala-»—, y cualquier otro se quita, porque es invisible y partiría una palabra en dos para el
+tokenizador sin que se viera. Deja de ser un límite conocido.
 
 ---
 
@@ -301,7 +312,13 @@ cuáles: los motivos se quedan en el registro del sistema (`Log.w("LectioIngest"
 puede avisar «no se pudo leer la página 47» ni proponer excluirla con el selector de §5. Se arreglaría
 añadiendo `failedPages` a `ExtractResult.Extracted`.
 
-### 2.2 EPUB (fase 9)
+### 2.2 EPUB (sin hacer)
+
+**Fuera del plan desde el 30-09-2026.** Estaba asignado a la fase 9, y al abrirla el usuario la redujo a
+leer un libro de corrido y responder sus preguntas (doc. 08 §8): el EPUB salió con el LLM en el dispositivo
+y la promoción a calidad A. No hay extractor de EPUB, ni Jsoup en el catálogo de versiones, y la pantalla de
+importar no lo ofrece. Lo que sigue es el diseño tal como quedó, **sin implementar**, para cuando haga falta:
+la decisión de doc. 10 §66d (un analizador propio) sigue valiendo.
 
 Un EPUB es un ZIP. No hace falta un toolkit de lectura completo:
 
@@ -315,8 +332,8 @@ Ventaja enorme sobre el PDF: **la estructura ya está marcada**. Los capítulos,
 párrafos vienen dados y no hay que adivinarlos. Si el usuario puede elegir entre el EPUB y el PDF de un
 libro, la app le recomendará el EPUB.
 
-Queda para la fase 9 (doc. 08 §8), y con él entra Jsoup, que hasta entonces no está en el catálogo de
-versiones. Por eso el mensaje del PDF escaneado no manda al usuario a buscar el EPUB (§4).
+El día que entre, entra con él Jsoup, que no está en el catálogo de versiones. Mientras no entre, el mensaje
+del PDF escaneado no manda al usuario a buscar el EPUB (§4): le mandaría a un formato que la app no lee.
 
 ### 2.3 TXT y Markdown
 
@@ -644,14 +661,19 @@ no lo hacía nadie.
 
 Cinco casos que las cinco reglas no ven:
 
-- **Compuesto cortado por una sílaba** (`franco-ale-` / `mán`): la primera parte se parte por su último
-  guion y las reglas deciden sobre los tramos pegados al corte (`ale-`/`mán`); el resto (`franco-`) se
-  antepone al resultado. La lista de frecuencias no trae formas con guion, así que con el compuesto
-  entero ninguna regla reconocería la unión. **Límite conocido:** solo se recorta el lado izquierdo. Si
-  el compuesto queda en la segunda parte (`teó-` / `rico-práctico`), la unión se juzga con
-  `rico-práctico` entero: la regla 1 no la encuentra en la lista, la 3 tampoco encuentra las dos partes
-  y la 4 descarta cualquier cadena con un guion, así que se conserva con confianza 0,4 y queda
-  «teó-rico-práctico», una palabra rota (comprobado el 20-09-2026; doc. 08 §8).
+- **Compuesto cortado por una sílaba** (`franco-ale-` / `mán`, `teó-` / `rico-práctico`): las reglas
+  deciden solo sobre **los dos tramos pegados al corte**, y los guiones del compuesto se quedan donde
+  estaban, a un lado, al otro o a los dos: la primera palabra se parte por su último guion y la segunda
+  por el primero, así que se juzga `ale-`/`mán` y `teó-`/`rico`, y salen «franco-alemán» y
+  «teórico-práctico». La lista de frecuencias no trae formas con guion, así que con el compuesto entero
+  ninguna regla reconocería la unión. De la propuesta se leen solo el tipo —unir o conservar— y la
+  confianza: las palabras unidas se arman desde el corte entero, quitando o conservando únicamente el
+  guion del corte, así que nadie tiene que volver a pegar los del compuesto. **Recortar por la derecha
+  dejó de ser un límite conocido en la auditoría del 02-10-2026**: hasta entonces solo se recortaba el
+  lado izquierdo, `teó-` / `rico-práctico` se juzgaba con `rico-práctico` entero —la regla 1 no lo
+  encuentra en la lista, la 3 no encuentra las dos partes y la 4 descarta cualquier cadena con un
+  guion—, se conservaba con confianza 0,4 y llegaba a la lectura como «teó-rico-práctico», una palabra
+  rota (comprobado el 20-09-2026).
 - **Guion que cierra un inciso**, en los textos que escriben la raya como guion (`—Ven aquí -dijo él-` /
   `y no tardes`): no corta ninguna palabra, y el salto queda para §3.5. Solo se toma por corte si la
   unión se aplicaría sola. Los incisos se cuentan sobre el **párrafo** y no sobre la línea, porque el
@@ -973,8 +995,14 @@ Obligatoria antes de empezar a leer. Es lo que separa esta app de un extractor c
   se recalcula o se guarda: con el editor vaciado, o con un documento cuyo cuerpo entero acabe siendo
   título, nota o bibliografía, el botón queda deshabilitado en lugar de fallar al aceptar. Al guardar, si
   el contenido ya estaba en la biblioteca se dice («Ya estaba en tu biblioteca», «Ha vuelto a tu
-  biblioteca») y se abre el lector en el primer trozo; volver desde el lector lleva a la ficha del texto,
-  no a la pantalla de importar.
+  biblioteca») y se abre el lector; volver desde el lector lleva a la ficha del texto, no a la pantalla de
+  importar. **Desde la fase 9 el lector se abre de corrido** (doc. 07 §2.8): lo importado es siempre un
+  texto propio, y el trozo y la palabra los elige el marcador del libro (§5.3), que en un texto nuevo es la
+  primera palabra del primer trozo y en uno que ya estaba es donde se dejó. Hasta la fase 9 se abría el
+  primer trozo suelto, con su resumen y sus preguntas al acabarlo, y el recorrido del criterio de la fase
+  —importar un PDF y leerlo sin decidir a mano cuánto (doc. 08 §8)— se habría quedado sin hacer sin que nada
+  fallara. **Lo mismo al pegar un texto** (§2.4): el lector de corrido sustituye a la pantalla de pegar, y
+  atrás vuelve al inicio.
 
 **Volver a evaluar.** Encender o apagar un limpiador, o aplicar uniones, vuelve a componer el texto desde
 el documento extraído y a evaluar la revisión entera fuera del hilo principal, cancelando la evaluación
@@ -990,12 +1018,19 @@ en un libro dejaría cuatro cadenas completas corriendo para quedarse con una, c
 multiplicado por cuatro. Aun así es cancelable en sus fronteras (tras la cadena, tras componer, tras medir
 y segmento a segmento al trocear); la etapa que no se interrumpe es la cadena de limpiadores.
 
-**Decisión pendiente: el editor de un libro entero.** El editor abre el texto completo en un solo campo.
-Con el capítulo de un libro (unos 50 KB) ya se nota la maquetación, y con un libro de 300 páginas (unos
-600 KB) la pantalla se queda colgada al abrirlo, porque el campo de texto maqueta todo el contenido y no
-solo lo visible. Queda por decidir si el editor pasa a trabajar por capítulo o por trozo —la unidad que
-ya se usa para leer— o si se pone un tope de caracteres por encima del cual se ofrezca por segmentos.
-Conviene medirlo con el PDF real del criterio de aceptación antes de dar la pantalla por buena.
+**El editor de un libro entero, resuelto con un tope** (auditoría del 02-10-2026). El editor abría el
+texto completo en un solo campo. Con el capítulo de un libro (unos 50 KB) ya se notaba la maquetación, y
+con un libro de 300 páginas (unos 600 KB) la pantalla se quedaba colgada al abrirlo, porque el campo de
+texto maqueta todo el contenido y no solo lo visible. De las dos salidas que esta sección dejaba
+abiertas se tomó la segunda, en su forma mínima: un tope de **60.000 caracteres** (🟦 conjetura de la
+app, sin medir con un PDF real; son aproximadamente un capítulo largo, el tamaño en el que esta sección
+ya decía que «se nota»). Por encima del tope el editor **no abre nada** —se comprueba antes de abrirlo—,
+el botón sale **desactivado** y debajo se dice por qué, con el número de caracteres formateado según el
+idioma: el texto es demasiado largo para editarlo aquí, y la salida es editarlo fuera antes de
+importarlo o, si es un PDF, elegir menos páginas (un TXT no tiene páginas que elegir). La otra salida
+—editar por capítulo o por trozo, la unidad que ya se usa para leer— sigue sin elegirse, y el tope se
+retira quitando la constante. Conviene medirlo con el PDF real del criterio de aceptación antes de dar
+la pantalla por buena.
 
 ---
 
@@ -1007,7 +1042,7 @@ Como pide el punto 17 del encargo:
 |---|---|
 | Todo el documento | Por defecto |
 | Páginas concretas | Campo de rangos (`12-18, 25, 40-`) y miniaturas de `PdfRenderer`, dos vistas de la misma selección |
-| Un capítulo | Lista de capítulos detectados, en la ficha del texto: en PDF salen de los títulos de §3.7, en EPUB vendrán del índice |
+| Un capítulo | Lista de capítulos detectados, en la ficha del texto: en PDF salen de los títulos de §3.7 (en EPUB vendrían del índice, si algún día entra: §2.2) |
 | Una selección libre | El editor de la pantalla de revisión (§4): se borra lo que no se vaya a leer |
 | Trozo de entrenamiento | La app propone cortes de 400–600 palabras (unos 90 s a 400 WPM) en frontera de párrafo — es la unidad natural de un bloque de lectura |
 
@@ -1054,6 +1089,20 @@ la portadilla lleva solo el título y detrás suele haber una página en blanco,
 llega a 50 caracteres en ninguna de las tres. Con tantas páginas como muestras o menos se juzga con lo ya
 extraído, y si el rango dejó las muestras fuera se piden aparte. Sin geometría (TXT, Markdown) no se
 afirma nada. Un documento sin ninguna línea de cuerpo con letras se rechaza como vacío.
+
+**Pero el veredicto de las muestras ya no rechaza un rango elegido** (auditoría del 02-10-2026). El
+corte temprano —descartar el documento con solo las tres muestras extraídas— vale únicamente cuando no
+se eligió rango. Con un rango, el rango se extrae y se da por escaneado solo si **además** ninguna de
+sus líneas de cuerpo tiene una letra; si tiene texto, pasa a la revisión como cualquier otro. El caso
+es el **PDF mixto**: texto digital en las páginas 1-8 y un anexo escaneado en 9-48. Las tres muestras
+caen en el anexo, así que el veredicto del documento entero se imponía al rango y ese documento **no se
+podía importar de ninguna forma**, ni eligiendo las páginas con texto, que es justo lo que esta decisión
+no contemplaba. El falso positivo de «1-3» que el juicio sobre el documento entero evita no vuelve,
+porque en un libro digital las muestras no salen escaneadas. Lo que cuesta, dicho en voz alta: un
+escaneado entero con un rango elegido se extrae antes de poder decirlo, y se acepta. Y la salida que el
+caso mixto necesita está en la pantalla: un fallo por escaneado de un PDF de varias páginas ofrece
+volver al selector («Elegir páginas con texto»), con una frase que habla de las páginas que se miraron y
+no del documento entero, porque lo que se miró fueron tres páginas de muestra.
 
 ### 5.2 Capítulos y trozos
 
@@ -1111,7 +1160,15 @@ si ninguna sesión leyó todavía un trozo.
 
 Cada lectura es un trozo, con su `segmentId` (doc. 10 §68d, §69b). Antes de empezar, sobre la cuenta atrás,
 una línea dice qué se va a leer: «Capítulo 3 · trozo 2 de 5», o «Trozo 2 de 12» si el texto no tiene
-títulos. Solo en la primera cuenta atrás de cada lectura (doc. 07 §2.1).
+títulos. Solo en la primera cuenta atrás de cada lectura (doc. 07 §2.1). Leyendo de corrido (fase 9) esa
+línea dice en cambio dónde va la lectura en el libro —capítulo, página y porcentaje—, porque el trozo deja
+de ser la unidad que importa a quien lee (doc. 07 §2.8).
+
+**Leer de corrido no cambia la unidad** (fase 9). Sigue habiendo **una sesión por trozo**: encadenar es
+cerrar la del trozo y abrir la del siguiente dentro del mismo lector, sin resumen y sin preguntas. La sesión
+es la unidad de medida y el trozo la del libro (doc. 03 §2.3); meter varios trozos en una sesión rompería su
+`segmentId` y su `completed`. Lo que añade la fase es cómo se sabe por dónde seguir —el **marcador**, abajo— y
+cuándo queda leído un trozo que se terminó otro día.
 
 **Desde la v7, la unidad del progreso es el paso, no la sesión** (fase 6, doc. 03 §2.1 y §2.4). Una sesión
 completa lee cuatro o cinco trozos, de textos distintos, en pasos distintos, y **su fila no nombra ninguno**:
@@ -1122,17 +1179,61 @@ sesión, así que para ellas sale exactamente lo que salía; la regla, entera, s
 `ReadingSuggestion` (`:domain`).
 
 **Seguir o repetir** (doc. 10 §70d). *Seguir* sale del avance del libro, no de la última lectura: es el
-trozo de la última lectura si quedó a medias; si se completó, el siguiente **sin leer**, y si detrás no
-queda ninguno sin leer, el primero sin leer desde el principio; sin ninguna lectura con trozo, el primero;
-nada, si el texto está terminado. «Sin leer» en lugar de «el siguiente» es lo que pide *repetir*: quien relee
-el trozo de ayer deja esa relectura como última lectura completada, y proponerle el siguiente a ella lo
-mandaría a un trozo ya leído. *Repetir* es el trozo de la última lectura completada. Una sesión de la fase
+trozo de la última lectura si quedó a medias **y ese trozo sigue sin leer** (la precisión de la fase 9, más
+abajo); si no, el siguiente **sin leer** tras el último leído, y si detrás no queda ninguno sin leer, el
+primero sin leer desde el principio; sin ninguna lectura con trozo, el primero; nada, si el texto está
+terminado. «Sin leer» en lugar de «el siguiente» es lo que pide *repetir*: quien relee el trozo de ayer deja
+esa relectura como última lectura completada, y proponerle el siguiente a ella lo mandaría a un trozo ya
+leído. *Repetir* es el trozo de la última lectura que dejó leído el suyo. Una sesión de la fase
 1, sin trozo, cuenta como si no hubiera última lectura. Para decidir por dónde seguir cuentan las lecturas
 de una sesión de un texto y también las de una sesión con plan: leer un trozo en el paso 3 de una completa
 avanza el libro igual.
 
-Al terminar un trozo, el resumen ofrece **Siguiente trozo** —el que propone la ficha, salvo que sea el que
-se acaba de leer— y **Repetir este trozo**, cada uno en una sesión nueva. El título del resumen dice
+**Qué es un trozo leído, desde la v11** (fase 9). Lo vio entero una lectura de una vez (`completed`) **o** lo
+terminó una **continuación** (`continuedToEnd`, doc. 03 §2.3). Una continuación es una sesión que empieza en
+la palabra N > 0 de su trozo, siguiendo otra lectura: la de «Seguir leyendo» otro día, la de un ajuste que
+reabre la sesión en la misma palabra (G12) o la de un cambio de refresco (G18). Hereda como vistas las
+palabras 0..N−1 sin contarlas, así que puede llegar al final del trozo, pero **nunca es completa**:
+`completed` sigue significando «vio el trozo entero en esta sesión», y las dos se excluyen. Una continuación
+queda fuera del análisis y no puede medir comprensión inmediata, que preguntaría por palabras leídas otro
+día. Sin `continuedToEnd`, cada tanda de corrido que se para a mitad de un trozo dejaría ese trozo sin leer
+para siempre, y los planes de la sesión completa lo leerían como si fuera virgen (doc. 07 §7.1). Todo lo que
+cuenta trozos leídos —seguir o repetir, el progreso de la biblioteca, la cola de los planes, la cola del
+modelo del PC (doc. 06 §4.3)— lee `completed OR continuedToEnd`; las filas anteriores a la v11 tienen
+`continuedToEnd = 0`, que es el hecho de la v10, cuya regla no dejaba que una continuación terminara un
+trozo.
+
+**Una relectura a medias no mueve el marcador** (fase 9, precisión de doc. 10 §70d). Releer a medias un trozo
+que **ya estaba leído** no es «dónde te quedaste» en el libro: si esa relectura es la última lectura,
+*seguir* no la propone y se va al primer trozo sin leer tras el último leído, como si la relectura no
+estuviera. Una lectura a medias de un trozo **sin leer** sí sigue siendo *seguir*. Hasta la fase 9 la
+relectura a medias ganaba, y el lector de corrido y los planes la habrían vuelto a leer; doc. 07 §7.1 ya
+decía que ningún paso relee. Con esto *seguir* **nunca propone un trozo leído**. La regla entera sigue en
+`ReadingSuggestion` (`:domain`).
+
+**El marcador** (fase 9) es por dónde sigue la lectura del libro: un **trozo** —el de *seguir*— y una
+**palabra** dentro de él, la primera sin leer. No es una columna: la palabra sale de lo que ya se guarda, el
+`endWordIndex` del fragmento más reciente de cualquier paso que leyó ese trozo (`lastWordReadIn`), más uno,
+acotado a la última palabra del trozo; sin fragmentos, la 0. Así hay una sola fuente de verdad, que viaja en
+la copia de seguridad con las sesiones. Lo leen el inicio, la ficha y el lector de corrido, los tres con
+`ObserveBookProgress`, para decir lo mismo.
+
+Como el trozo del marcador es el de *seguir*, **leer otro trozo del mismo libro por otro camino lo mueve**:
+abrir uno a medias desde la lista de la ficha, o que un paso de un entrenamiento lea uno. Por eso el diálogo
+de parar de corrido promete volver a la palabra «mientras no leas otro trozo de este libro» fuera de la
+lectura de corrido (doc. 07 §2.8), y no sin condiciones.
+
+**El trozo siguiente de corrido** lo decide `TextOverview.nextToReadAfter`: el primero **sin leer detrás**
+del que se acaba de cerrar, en el orden del texto, preguntado con la sesión ya guardada para que ese trozo
+cuente ya como leído. Si detrás no queda ninguno, es el final del libro **aunque queden trozos sin leer
+antes**: de corrido no se vuelve al principio, y el resumen de la tanda dice cuántos faltan en lugar de
+«Terminado» (doc. 07 §7.4). El trozo siguiente empieza en su propia palabra del marcador si alguien lo dejó a
+medias —abierto desde la lista, o una tanda anterior parada en él—; empezarlo en la 0 haría releer lo leído
+y retroceder su marcador.
+
+Al terminar un trozo leído trozo a trozo, el resumen ofrece **Siguiente trozo** —el que propone la ficha,
+salvo que sea el que se acaba de leer— y **Repetir este trozo**, cada uno en una sesión nueva. De corrido no
+hay resumen de trozo: el siguiente empieza solo (doc. 07 §2.8). El título del resumen dice
 «Trozo terminado», no «Texto terminado». Cuál es el siguiente se consulta **después** de pintar el
 resumen, para que lo leído no espere a una consulta; el botón ocupa su sitio desde el principio, vacío e
 invisible mientras no se sepa, para no empujar hacia abajo a los otros con el dedo ya en camino.
@@ -1143,6 +1244,84 @@ a preparar el mismo material y abre una sesión nueva. El trozo elegido al abrir
 elegir mientras dure esa pantalla, ni siquiera cuando lo elegido fue el texto entero (un texto de la fase
 1, sin trocear): volver a elegirlo trocearía el texto y la palabra guardada para retomar no existiría en
 el trozo nuevo (hueco G12).
+
+### 5.4 El mapa de páginas (fase 9)
+
+Dónde empieza cada página del PDF original en el cuerpo que se lee. Es lo que deja al lector de corrido, a
+la ficha y al inicio decir «La memoria · página 132 de 300 · 44 %» (doc. 07 §2.8).
+
+**Solo de un PDF, y solo al importarlo.** El original no se guarda (doc. 10 §28a), y lo único que queda de
+él cuando se guarda el texto es el documento limpio de la revisión (`PipelineResult.cleaned`), cuyas
+páginas conservan su índice del original: el mapa se calcula entonces o no se calcula nunca. Todos los PDF
+traen geometría (§2.1), y el cálculo la exige; TXT, Markdown y lo pegado no tienen páginas. Se guarda en
+`text.pageMap` (doc. 03 §2.1), con cuatro formas:
+
+| `pageMap` | Qué es |
+|---|---|
+| `null` | Un texto sin páginas: pegado, compartido, TXT, Markdown o curado |
+| `UNKNOWN` | Un PDF importado antes de la v11, cuando el mapa no se calculaba. Lo escriben la migración 10 → 11 y la subida de un volcado de la v10 (doc. 03 §4 y §5); no se deduce nada más |
+| `pm1:` | Un PDF en el que no se localizó ninguna página |
+| `pm1:p,w;p,w…` | Página del original (desde 0) y primera palabra del cuerpo por la que empieza |
+
+**Volver a importar un PDF viejo no rellena el mapa**: si el contenido ya estaba, el texto que había no se
+toca (`TextImports.reimported`), y se queda en `UNKNOWN`. Quedó fuera de la fase por decisión del usuario.
+
+**Cómo se alinea** (`PageAligner`, en `:engine:ingest`, Kotlin puro). No se pueden contar caracteres: el
+cuerpo final no es la concatenación de las páginas —los limpiadores unen palabras y renglones, la
+composición aparta títulos y notas, y el usuario puede haber editado el texto en la revisión—. Se buscan
+**anclas**:
+
+- **El ancla de una página** son sus primeras **40 letras o cifras** de las líneas de cuerpo
+  (`LineRole.BODY`), en minúscula y sin nada más. Se busca en el cuerpo reducido igual, con el offset de
+  cada letra guardado para volver al cuerpo. Así no cuentan ni los guiones unidos, ni los saltos, ni la
+  puntuación, ni los espacios. No hay normalización propia: el cuerpo y las líneas ya pasaron por §3.1.
+- **En el orden del documento y dentro de una ventana**: desde el final del ancla anterior, y empezando
+  como mucho a **4 veces** la distancia que predice el documento limpio. Esa distancia cuenta las letras de
+  cuerpo de la última página localizada **y las de todas las que se saltaron desde entonces**, más las de la
+  página que se busca: sin las saltadas, una página larga perdida en una zona editada dejaría fuera de la
+  ventana a la siguiente, que sí está.
+- **Una página con menos de 12 letras de cuerpo no entra**: el ancla de una lámina con su pie o de un «Fin»
+  aparecería en cualquier sitio. Sus letras siguen contando para la ventana de la siguiente.
+- **Una página localizada empieza al principio del token** donde cae su ancla: una palabra cortada entre
+  dos páginas —«concen-» / «tración», unida por §3.4— lleva la página siguiente al comienzo de
+  «concentración», que es donde el lector la ve empezar. Solo se registra detrás de la anterior registrada,
+  en offset y en índice: dos páginas que caen en el mismo token se quedan con la primera.
+- **De offsets a palabras** (`PageMap.of`): cada offset va a la primera palabra (`Token.isWord`) que empieza
+  en él o después, así que un offset delante de un «¿» o de una raya va a la palabra que abre; si dos
+  páginas caen en la misma palabra se queda la posterior, que es la que el lector ve empezar ahí, y un offset
+  detrás de la última palabra no entra.
+
+**Por palabra y no por carácter**, con el índice **global** de palabra del cuerpo entero. Así el lector, la
+ficha y el inicio sitúan una palabra con los segmentos y sin cargar el cuerpo: la palabra global es la suma
+de las palabras de los trozos anteriores más la palabra dentro del trozo. Vale porque `SegmentPlanner`
+cuenta en cada trozo las mismas palabras que el tokenizador del lector cuando lo lee aparte y los trozos
+cubren el cuerpo sin huecos, y lo vigila una propiedad de `SegmentPlannerTest`. Corre una vez, al guardar
+el texto, y no por fotograma.
+
+**Qué página se dice.** La del PDF original —su índice más uno— «de» `sourcePageCount`, que es el total del
+PDF entero aunque se importara un rango. **No es la numeración impresa** del libro, que puede empezar en
+romanos o saltarse las portadillas. Una palabra cae en la última página que empieza en ella o antes; antes
+de la primera localizada no hay página. Una página que se pasara del total no se dice («página 301 de
+300»): es mejor no decir página. Sin mapa, con `UNKNOWN`, con `pm1:` vacío o sin página para esa palabra, la
+línea del lugar se queda con el capítulo y el porcentaje (doc. 07 §2.8).
+
+**Límites**, dichos para que nadie los descubra:
+
+- **Los tres números son conjeturas 🟦** (doc. 01 §2.16): las 40 letras del ancla —unas siete palabras,
+  raras de repetir tal cual fuera de un estribillo—, el mínimo de 12 y la ventana de 4. No se calibraron
+  contra ningún PDF real.
+- **±1 página alrededor de lo editado.** Una página cuya ancla cae en lo que se borró o se cambió en el
+  editor no entra, y sus palabras quedan en la anterior. Y al revés: un ancla tocada por la edición puede
+  seguir apareciendo **por casualidad** —lo que queda detrás empieza con las mismas letras—, y esa página
+  entra en otro sitio, más adelante y a veces ya dentro de la siguiente: las palabras de alrededor caen una
+  página antes o después. En los dos casos el error es de una página y solo en las zonas editadas. Sin
+  edición y sin un arranque de página que se repita dentro de la ventana, la alineación es exacta en toda
+  página de 12 letras o más: lo comprueba una propiedad de `PageAlignerTest` sobre documentos generados, y
+  otra, que la monotonía aguanta cualquier cuerpo.
+- **El índice de palabra depende del tokenizador**: si cambiara cómo cuenta, las páginas de los PDF ya
+  importados se moverían. El prefijo del formato, `pm1`, es lo que deja reconocerlos y rehacerlos.
+- **Con un rango con huecos**, las páginas de fuera no están en el documento limpio y no se buscan: ninguna
+  palabra se les atribuye.
 
 ---
 
@@ -1164,7 +1343,9 @@ lectura. Sustituye al inicio de la fase 1, que hacía de biblioteca (doc. 07 §8
   igualdad, por título. No hay control de ordenación: con la búsqueda y los filtros, un selector más
   sería un ajuste que nadie toca.
 - **Progreso** por trozos: «4 de 12 trozos», «Terminado» o «Sin trocear todavía», contando los **pasos**
-  que completaron un trozo y no las filas de sesión (§5.3, doc. 03 §2.1). La última lectura es la del último
+  que dejaron leído un trozo —completo, o terminado por una continuación desde la fase 9— y no las filas de
+  sesión (§5.3, doc. 03 §2.1). La lista no enseña el porcentaje del libro: es de la ficha, del inicio y del
+  lector. La última lectura es la del último
   paso que empezó a leerlo, sea de una lectura de un texto o de una sesión con plan, y se
   cuenta en días mientras es reciente («Leído hoy», «Leído hace 3 días») y con su fecha a partir de 30.
   Un texto **leído entero antes de que hubiera trozos** (fase 1) no está terminado: ningún trozo está
@@ -1191,6 +1372,21 @@ La **ficha de cada texto** es desde la fase 2 la que decide por qué trozo se le
   La línea que acompaña a repetir dice lo que se sabe y nada más: «Repetir un trozo no cuenta como trozo
   nuevo: el progreso no cambia». La versión anterior decía que servía para ver qué recuerdas, y sin
   preguntas no hay retención medida (doc. 00 P1; corregido el 20-09-2026);
+- **en un texto propio, desde la fase 9, seguir va de corrido** (doc. 07 §2.8): el botón principal es
+  **«Seguir leyendo»** —«Empezar a leer» si nunca se empezó a leer— y no nombra ningún trozo,
+  porque el trozo y la palabra los elige el lector por el marcador (§5.3). Debajo, **dónde está eso en el
+  libro**, con la palabra del marcador —«La memoria · página 132 de 300 · 44 %», con lo que se sepa: sin
+  mapa de páginas (§5.4), capítulo y porcentaje—, y una nota que dice qué significa leer así: «De corrido:
+  al acabar un trozo empieza el siguiente, sin resumen ni preguntas entre uno y otro. Para medir la
+  comprensión, abre un trozo de la lista». La línea del lugar **no sale con trozos leídos detrás del de
+  seguir**: si se leyó saltando y *seguir* volvió al primero sin leer, el porcentaje es la posición de ese
+  trozo y no lo leído, y bajo la cabecera del progreso «Vas por el 4 %» con nueve de diez trozos leídos se
+  leería como avance (P1). Repetir, el modo 1, el marcapasos y el modo 5 siguen sobre un trozo, con sus
+  preguntas: medir sigue a un toque. En un texto **curado** no cambia nada: su primera lectura gasta
+  variantes que solo sirven como medida (doc. 06 §2.5), y se lee trozo a trozo;
+- en un texto que puede ir al modelo del PC, la tarjeta **«Preguntas del libro»** (fase 9): cuántas hay
+  listas, qué falta y a qué espera, el último resultado y la entrada al cuestionario del libro **cuando
+  quieras**. Qué dice y cuándo sale, en doc. 07 §8.5;
 - los **capítulos desplegables** con sus trozos y su marca de leído. Un capítulo es desplegable cuando
   tiene título: el tramo anterior al primero —el prólogo, la dedicatoria— no tiene cabecera que tocar, así
   que sus trozos se enseñan siempre, igual que en un texto sin capítulos;
@@ -1207,6 +1403,12 @@ La **ficha de cada texto** es desde la fase 2 la que decide por qué trozo se le
 - un texto sin trozos (fase 1) muestra «Leer», que lo trocea y abre el primero.
 
 **En ninguna de las dos pantallas aparece un WPM**: no hay comprensión medida que lo acompañe (doc. 00 P1).
+El lugar en el libro es un lugar y no un resultado, y el cuestionario del libro se cuenta en aciertos, nunca
+en porcentaje.
+
+En la lista de **lecturas** de la ficha (doc. 07 §8), una continuación que llegó al final se enseña como
+trozo terminado, aunque no sea `completed`; y cada trozo leído de corrido sale como una lectura más, «sin
+medir», porque de corrido no hay preguntas.
 
 **El género.** La heurística vive en `:domain` (`GenreHeuristic`, con sus umbrales en
 `GenreHeuristicConfig`) y es 🟦 una **hipótesis de la app** (doc. 01 §2.11), no evidencia: se recalibra con los géneros

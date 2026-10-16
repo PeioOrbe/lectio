@@ -167,6 +167,34 @@ class ReaderProgramTest : StringSpec({
         }
     }
 
+    "de corrido se sigue con el trozo siguiente, salvo una sesión del programa completa, que va al cuestionario" {
+        // programa, completa, trozo, de corrido → siguiente paso (fase 9)
+        val rows = listOf(
+            listOf(false, true, true, true) to ReaderProgram.AfterClose.CONTINUE,
+            // sin terminar el trozo, tampoco hay resumen: la tanda sigue o se para desde el diálogo
+            listOf(false, false, true, true) to ReaderProgram.AfterClose.CONTINUE,
+            listOf(false, true, false, true) to ReaderProgram.AfterClose.CONTINUE,
+            listOf(true, false, true, true) to ReaderProgram.AfterClose.CONTINUE,
+            // la medida no se pierde nunca, aunque una lectura con nivel no vaya de corrido
+            listOf(true, true, true, true) to ReaderProgram.AfterClose.MEASURE,
+            listOf(true, true, false, true) to ReaderProgram.AfterClose.MEASURE,
+        )
+        rows.forEach { (input, expected) ->
+            val program = input[0]
+            val completed = input[1]
+            val chunk = input[2]
+            val continuous = input[3]
+            withClue("programa $program, completa $completed, trozo $chunk, de corrido $continuous") {
+                ReaderProgram.afterClose(program, completed, chunk, continuous) shouldBe expected
+            }
+        }
+        // sin pedirlo, lo de siempre: el valor por defecto no es de corrido
+        ReaderProgram.afterClose(program = false, completed = true, readChunk = true) shouldBe
+            ReaderProgram.AfterClose.OFFER_NEXT_CHUNK
+        ReaderProgram.afterClose(program = false, completed = true, readChunk = true, continuous = false) shouldBe
+            ReaderProgram.AfterClose.OFFER_NEXT_CHUNK
+    }
+
     "en una sesión del programa la guía y las palabras por fijación son del nivel; lo demás, no" {
         val locked = listOf(
             ReaderIntent.SetGuideLevel(GuideLevel.ZONE.level),

@@ -4,10 +4,12 @@ import androidx.annotation.StringRes
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
+import app.lectio.core.ui.text.BookPlaceLabel
 
 /**
  * La ficha de un texto (docs/05 §6): de dónde salió, cuánto se ha leído, qué toca ahora —seguir o
- * repetir (docs/10 §70d)—, sus capítulos con sus trozos y sus lecturas, cada una con su comprensión.
+ * repetir (docs/10 §70d), de corrido si es propio (fase 9)—, sus capítulos con sus trozos, sus lecturas,
+ * cada una con su comprensión, y la tarjeta de las preguntas del libro.
  *
  * Valores de presentación, no objetos del dominio (docs/02 §3.1). Sin WPM: la ficha no enseña ninguno
  * (docs/05 §6), y así ninguno puede quedarse sin su comprensión al lado (CLAUDE.md, regla 2).
@@ -40,6 +42,12 @@ data class TextDetailUiState(
     val openSegmentId: String? = null,
     /** La última acción que falló, hasta que el usuario cierra el aviso. */
     val error: TextDetailError? = null,
+    /**
+     * La tarjeta «Preguntas del libro» (fase 9, [BookQuizCard]); null si no sale —un texto del corpus o
+     * reservado, o la función apagada sin nada que enseñar— y también si la oferta no se pudo leer: eso
+     * no tumba la ficha, que sigue sirviendo para leer.
+     */
+    val bookQuiz: BookQuizCardUi? = null,
 )
 
 /** Lo que pudo salir mal, con lo que se le dice al usuario. */
@@ -66,6 +74,23 @@ data class TextDetailContent(
     val needsSegments: Boolean,
     /** Las lecturas del texto, la más reciente primero: las libres y los pasos de las sesiones con plan. */
     val readings: List<ReadingRow> = emptyList(),
+    /**
+     * «Seguir leyendo» va **de corrido** (fase 9): al acabar un trozo empieza el siguiente, sin resumen ni
+     * preguntas por trozo. Solo en un texto propio: el primer uso de un texto curado gasta variantes que
+     * solo sirven como medida (docs/06 §2.5, regla 8), así que ese sigue trozo a trozo. Repetir, el modo
+     * 1, el marcapasos, el modo 5 y los trozos de la lista van siempre trozo a trozo, con sus preguntas.
+     */
+    val continuous: Boolean = false,
+    /**
+     * Dónde va la lectura del libro —capítulo, página y porcentaje— en la palabra por la que sigue
+     * «Seguir leyendo». Solo de corrido y con algo que seguir: terminado, lo dice «Terminado».
+     */
+    val place: BookPlaceLabel? = null,
+    /**
+     * Hay alguna lectura del texto —un trozo leído o una lectura empezada—: el botón de corrido dice
+     * entonces «Seguir leyendo»; sin ninguna, «Empezar a leer».
+     */
+    val anyReading: Boolean = false,
 )
 
 /**
@@ -77,7 +102,9 @@ data class TextDetailContent(
  * @property chunkNumber su trozo, desde 1; null si leyó el texto entero (fase 1) o el trozo ya no está.
  * @property plan la clase de su sesión; en una lectura de un texto no se dice, basta el modo.
  * @property stepNumber en una sesión con plan, su paso, desde 1, de [stepCount]; null en una de un texto.
- * @property finished llegó al final de lo que leía; si no, se dice «sin terminar».
+ * @property finished dejó el trozo leído: lo vio entero de una vez o lo terminó una continuación que
+ *   empezó a mitad (`finishedChunk`, v11); si no, se dice «sin terminar». Una continuación que llegó al
+ *   final no está sin terminar, aunque no sea `completed`.
  */
 data class ReadingRow(
     val key: String,
@@ -199,6 +226,15 @@ sealed interface TextDetailIntent {
 
     /** Un texto sin trozos: se trocea y se abre el primero. */
     data object ReadWholeText : TextDetailIntent
+
+    /**
+     * «Seguir leyendo» de corrido (fase 9): el lector elige el trozo y la palabra por el marcador, así que
+     * no lleva trozo. Lo resuelve la navegación, como [OpenChunk].
+     */
+    data object ReadContinuously : TextDetailIntent
+
+    /** Abrir el cuestionario del libro desde su tarjeta. Lo resuelve la navegación. */
+    data object OpenBookQuiz : TextDetailIntent
 
     /** La navegación ya abrió [TextDetailUiState.openSegmentId]: no hay que volver a abrirlo. */
     data object ChunkOpened : TextDetailIntent

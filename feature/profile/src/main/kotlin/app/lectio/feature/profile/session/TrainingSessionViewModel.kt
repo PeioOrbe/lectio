@@ -11,6 +11,7 @@ import app.lectio.domain.FatigueRepository
 import app.lectio.domain.FinishTrainingSession
 import app.lectio.domain.NextStep
 import app.lectio.domain.NextStepResult
+import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.StepDestination
 import app.lectio.domain.TextRepository
@@ -48,17 +49,25 @@ import kotlinx.coroutines.withContext
  * al inicio sin más: la pantalla del paso vuelve aquí con atrás, y este anfitrión, que había abierto el
  * paso, la ve cerrada con pasos pendientes. Uno que la encuentra ya cerrada sin haber abierto nada lo dice.
  *
+ * **Pasados los 30 minutos sin actividad la sesión no se retoma por aquí** (docs/10 §103 b+d): antes de
+ * cada pregunta a la base cierra las caducadas ([SessionLifecycle.closeExpired]). Esa ventana solo se
+ * aplicaba al ofrecer retomar desde el inicio, y un anfitrión restaurado encima de él tras matar el proceso
+ * se la saltaba y seguía por el paso siguiente. Si la que cierra es la suya, con pasos pendientes, va al
+ * inicio, igual que si se hubiera retomado desde allí; si no le quedaba ningún paso, se cerró completa
+ * (regla D1a) y sigue hacia la fatiga. No es el barrido de G124: cierra, no aplica ningún ajuste.
+ *
  * Las escrituras —saltar, cerrar, salir— corren sin cancelación: salir de la pantalla a mitad no las deja
  * a medias. Un fallo se dice y va al registro con su excepción (docs/07 §8).
  */
 @HiltViewModel
-@Suppress("LongParameterList") // los cuatro casos de uso de la sesión y los tres puertos que lee, con su nombre
+@Suppress("LongParameterList") // los casos de uso, el ciclo de vida y los tres puertos que lee, con su nombre
 class TrainingSessionViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val nextStep: NextStep,
     private val completeWarmup: CompleteWarmup,
     private val finish: FinishTrainingSession,
     private val abandon: AbandonTrainingSession,
+    private val lifecycle: SessionLifecycle,
     private val sessions: SessionRepository,
     private val texts: TextRepository,
     private val fatigue: FatigueRepository,
@@ -137,10 +146,13 @@ class TrainingSessionViewModel @Inject constructor(
     private suspend fun load() {
         shown = null
         val loaded = attempt("no se pudo leer la sesión $sessionId") {
+            // abierta antes de cerrar las caducadas: si [NextStep] la ve cerrada, la cerró la ventana de §103
+            val wasOpen = sessions.get(sessionId)?.isOpen == true
+            lifecycle.closeExpired()
             when (val next = nextStep(sessionId)) {
                 is NextStepResult.Next -> ready(next.destination)
                 NextStepResult.AllDone -> finishing()
-                NextStepResult.Closed -> closed()
+                NextStepResult.Closed -> closed(expiredNow = wasOpen)
             }
         }
         _uiState.value = if (loaded is TrainingSessionUiState.Ready && exitPending) {
@@ -152,13 +164,14 @@ class TrainingSessionViewModel @Inject constructor(
     }
 
     /**
-     * La sesión está cerrada. Sin pasos pendientes y sin fatiga ni ajuste, se cerró al terminar y el proceso
-     * murió antes de la fatiga: se sigue hacia ella ([finishedBefore]). Con pasos pendientes, se abandonó: si
-     * fue con el paso que abrió este anfitrión encima, al salir de él, se va al inicio; si no, se dice.
+     * La sesión está cerrada. Sin pasos pendientes y sin fatiga ni ajuste, se cerró al terminar —o caducó con
+     * todo hecho— y el proceso murió antes de la fatiga: se sigue hacia ella ([finishedBefore]). Con pasos
+     * pendientes, se abandonó o caducó: si fue con el paso que abrió este anfitrión encima, al salir de él, o
+     * la acaba de cerrar la ventana de 30 minutos ([expiredNow]), se va al inicio; si no, se dice.
      */
-    private suspend fun closed(): TrainingSessionUiState {
+    private suspend fun closed(expiredNow: Boolean): TrainingSessionUiState {
         if (finishedBefore()) return finishing()
-        if (openedStep && sessions.stepsOf(sessionId).any { it.status == StepStatus.PENDING }) {
+        if ((openedStep || expiredNow) && sessions.stepsOf(sessionId).any { it.status == StepStatus.PENDING }) {
             eventChannel.send(TrainingSessionEvent.Left)
         }
         return TrainingSessionUiState.Closed

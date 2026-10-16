@@ -55,7 +55,9 @@ sealed interface CorpusLoad {
 
     /**
      * El texto ya estaba y el fichero traía algo que la base no tenía: conjuntos nuevos, o los
-     * mismos con **otra calidad**. Se ha escrito eso y nada más (docs/06 §2.2).
+     * mismos con **otra calidad**. Se ha escrito eso y nada más (docs/06 §2.2). También llega aquí,
+     * con `added` y `requalified` a 0, el texto cuya fila estaba y cuyo cuerpo no
+     * ([contentRestored]): se escribió el fichero del cuerpo, así que no es un [Skipped].
      *
      * Son los dos casos previstos, y los dos llegan con el cuerpo intacto —no puede cambiar, los
      * offsets de cada ítem apuntan a él—, así que el texto se reconoce por el hash:
@@ -83,15 +85,25 @@ sealed interface CorpusLoad {
         val tierA: Int,
         /** Las del fichero entero, no solo las de los añadidos: es lo que hay que enseñar. */
         val demotions: List<String>,
+        /**
+         * Si en esta carga se repuso el cuerpo del texto: la fila estaba y `filesDir/texts/` no, que
+         * es lo que deja restaurar desde la nube, porque los textos no van en el respaldo (docs/03
+         * §5.1). Un texto del corpus no se puede reimportar a mano —viaja dentro del APK—, así que
+         * sin esto se quedaría para siempre con la fila y sin cuerpo.
+         */
+        val contentRestored: Boolean = false,
     ) : CorpusLoad {
-        /** Lo que de verdad se escribió. 0 significa que todo lo pendiente estaba ya respondido. */
+        /**
+         * Cuántos conjuntos se escribieron de verdad. 0 sin [contentRestored] significa que todo lo
+         * pendiente estaba ya respondido; con él, puede ser además que no hubiera nada pendiente.
+         */
         val changed: Int get() = added + requalified
     }
 
     /**
-     * Ya estaba cargado y el fichero no trae ningún conjunto que no esté **con esa misma calidad**.
-     * Es el caso normal a partir del segundo arranque, y el único en el que la carga ni siquiera
-     * intenta escribir.
+     * Ya estaba cargado, con su cuerpo en su sitio, y el fichero no trae ningún conjunto que no esté
+     * **con esa misma calidad**. Es el caso normal a partir del segundo arranque, y el único en el
+     * que la carga no escribe nada.
      */
     data class Skipped(override val id: String) : CorpusLoad
 
@@ -122,14 +134,20 @@ sealed interface CorpusLoad {
  *     dejaría las dos cosas fuera para siempre en un móvil que ya arrancó una vez. Lo respondido
  *     no se toca ni para subirle la calidad: los ítems que alguien contestó se quedan como
  *     estaban, que es lo que sostienen las respuestas guardadas (docs/06 §2.2).
- *  4. **El cuerpo y los metadatos del texto no se refrescan: solo se miran los conjuntos.**
- *     `reservedFor`, `title`, `author`, `genre` y la atribución se escriben una vez, en [load], y
- *     una recarga no vuelve a mirarlos; hoy `TextRepository` no tiene actualización y esta clase
- *     no la inventa. La consecuencia con nombre es [TextRecord.reservedFor]: si un fichero cambia
- *     su reserva de línea base (docs/06 §2.2), un móvil que ya lo importó se queda con la de
- *     antes, y una sesión de entrenamiento podría gastar un texto que la línea base necesitaba
- *     virgen. Se asume a sabiendas y queda escrito aquí: la alternativa era inventarse un
- *     `update` de texto sin especificar, y la reserva solo cambia al reescribir el corpus.
+ *  4. **Los metadatos del texto no se refrescan, y el cuerpo solo se repone si falta.** La recarga
+ *     mira los conjuntos y, antes, si el fichero del cuerpo sigue ahí: tras restaurar desde la
+ *     nube la fila vuelve y `filesDir/texts/` no (docs/03 §5.1, «los textos se excluyen porque se
+ *     pueden recuperar»), y un texto del corpus no se puede reimportar a mano porque viaja dentro
+ *     del APK. [TextRepository.restoreContent] lo escribe solo si la fila está y el fichero falta, y
+ *     no toca la fila ni el segmento, cuyos offsets valen porque el hash coincide; un cuerpo que
+ *     ya está no se reescribe nunca. `reservedFor`, `title`, `author`, `genre` y la atribución se
+ *     escriben una vez, en [load], y una recarga no vuelve a mirarlos; hoy `TextRepository` no tiene
+ *     actualización y esta clase no la inventa. La consecuencia con nombre es
+ *     [TextRecord.reservedFor]: si un fichero cambia su reserva de línea base (docs/06 §2.2), un
+ *     móvil que ya lo importó se queda con la de antes, y una sesión de entrenamiento podría gastar
+ *     un texto que la línea base necesitaba virgen. Se asume a sabiendas y queda escrito aquí: la
+ *     alternativa era inventarse un `update` de texto sin especificar, y la reserva solo cambia al
+ *     reescribir el corpus.
  */
 class ImportCuratedText(
     private val texts: TextRepository,
@@ -145,7 +163,14 @@ class ImportCuratedText(
 
         val hash = ContentHash.sha256(corpus.text)
         val existing = texts.findByHash(hash)
-        return if (existing == null) load(corpus, hash) else addOrRequalifySets(corpus, existing, hash)
+        return if (existing == null) {
+            load(corpus, hash)
+        } else {
+            // Antes que los conjuntos: un texto cuya fila volvió de la copia sin su cuerpo no se
+            // podría leer, y esta es la única vía para recuperarlo (punto 4 del KDoc de la clase).
+            val contentRestored = texts.restoreContent(existing.id, corpus.text)
+            addOrRequalifySets(corpus, existing, hash, contentRestored)
+        }
     }
 
     /**
@@ -177,17 +202,35 @@ class ImportCuratedText(
      * esquema —las respuestas guardadas apuntan a los ítems que había— y para servirlos no hay
      * duda: `QuestionDao.setsForSegment` y `QuestionDao.findUnused` devuelven, dentro de cada
      * variante, **el más reciente primero**, que es la revisión que corrigió a la anterior.
+     *
+     * [contentRestored] dice si [invoke] acaba de reponer el cuerpo. Con él, una pasada sin nada
+     * pendiente es un [CorpusLoad.Updated] vacío y no un [CorpusLoad.Skipped], que significa «no se
+     * escribió nada».
      */
     private suspend fun addOrRequalifySets(
         corpus: CorpusText,
         existing: TextRecord,
         hash: String,
+        contentRestored: Boolean,
     ): CorpusLoad {
         val storedTiers = questions.setsFor(hash).associate { it.set.id to it.set.qualityTier }
         // Lo que falta y lo que está con otra calidad, de una sola pasada: un conjunto que no está
         // tiene `null` por calidad guardada, y `null` nunca es la calidad que trae el fichero.
         val pending = reader.setsOf(corpus, hash).filter { storedTiers[stableIdOf(it)] != it.qualityTier }
-        if (pending.isEmpty()) return CorpusLoad.Skipped(corpus.id)
+        if (pending.isEmpty()) {
+            return if (contentRestored) {
+                CorpusLoad.Updated(
+                    id = corpus.id,
+                    added = 0,
+                    requalified = 0,
+                    tierA = 0,
+                    demotions = reader.demotionsOf(corpus),
+                    contentRestored = true,
+                )
+            } else {
+                CorpusLoad.Skipped(corpus.id)
+            }
+        }
 
         // El segmento es el texto entero y lleva su mismo hash (ver [wholeTextSegment]). Si faltara
         // —una fila restaurada a medias—, el conjunto entra sin segmento: se sigue encontrando por
@@ -203,6 +246,7 @@ class ImportCuratedText(
             requalified = changed.count { it.set.id in storedTiers },
             tierA = changed.count { it.set.qualityTier == QualityTier.A },
             demotions = reader.demotionsOf(corpus),
+            contentRestored = contentRestored,
         )
     }
 

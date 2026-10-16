@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -61,9 +62,13 @@ private typealias Change = ((UserPreferences) -> UserPreferences) -> Unit
 /**
  * Ajustes (docs/07 §9): secciones plegadas con valores por defecto sensatos, una línea de
  * explicación por ajuste, el aviso de comparabilidad en cada ajuste que congela el snapshot y
- * «Restaurar» por sección, que restaura lo que la sección tiene en pantalla. Avanzado llega con su fase;
- * «Datos» llega con la fase 7. Los límites de velocidad, el suelo de palabra y los dos
- * tamaños de trozo se acotan entre sí, y el ViewModel guarda siempre ajustes coherentes.
+ * «Restaurar» por sección, que restaura lo que la sección tiene en pantalla. «Datos» llega con la fase 7 y
+ * «Avanzado / experimental», con el modelo del PC, con la fase 9. Los límites de velocidad, el suelo de
+ * palabra y los dos tamaños de trozo se acotan entre sí, y el ViewModel guarda siempre ajustes coherentes.
+ *
+ * El aviso de docs/10 §147b se pinta aquí y no dentro de su sección, porque es un diálogo: vive en su
+ * propia ventana y tiene que salir aunque la sección esté plegada. El registro de fallos de Diagnóstico,
+ * por lo mismo.
  *
  * [notifications] **no tiene valor por defecto a propósito**: cada quien que pinte esta pantalla tiene
  * que decir qué sabe del permiso de avisar. Un defecto como «no hace falta» se quedaría puesto el día que
@@ -120,9 +125,14 @@ fun SettingsScreen(
             Section(SettingsSection.DATA, R.string.settings_section_data, state, onIntent) {
                 DataSection(state.data, onIntent)
             }
+            Section(SettingsSection.ADVANCED, R.string.settings_section_advanced, state, onIntent) {
+                AdvancedSection(state.advanced, onIntent)
+            }
             DiagnosticsSection(onIntent)
         }
     }
+    state.advanced.confirmation?.let { RemoteHostDialog(it, onIntent) }
+    state.failureLog?.let { FailureLogDialog(it, onIntent) }
 }
 
 @Composable
@@ -719,7 +729,7 @@ private fun RestoreReportNote(report: RestoreReport) {
 }
 
 /**
- * Los diez casos de [RestoreNotice], cada uno con su cadena en los dos idiomas (docs/03 §5).
+ * Los once casos de [RestoreNotice], cada uno con su cadena en los dos idiomas (docs/03 §5).
  *
  * **El `when` es exhaustivo y eso es el mecanismo, no un detalle de estilo**: el día que la capa de datos
  * tenga algo nuevo que contar de una restauración, esto no compila hasta que ese hecho tenga su frase en
@@ -746,6 +756,12 @@ private fun noticeText(
 ): String = when (notice) {
     is RestoreNotice.DuplicateTexts -> stringResource(
         R.string.settings_data_notice_duplicate_texts,
+        formatCount(notice.count, locale),
+    )
+    // Dice también lo que no se ha hecho: la ficha del texto es la de aquí y no se funde con la de la copia
+    // (ver el KDoc del caso). Lo que sale de las lecturas sí queda bien, y eso no hace falta decirlo.
+    is RestoreNotice.TextsRelinked -> stringResource(
+        R.string.settings_data_notice_texts_relinked,
         formatCount(notice.count, locale),
     )
     is RestoreNotice.Orphans -> stringResource(
@@ -830,7 +846,11 @@ private fun refusalText(refusal: RestoreRefusal): String = when (refusal) {
     )
 }
 
-/** Diagnóstico: el bloque de calibración de docs/08 §7, que no es un ajuste ni deja sesión. */
+/**
+ * Diagnóstico: el bloque de calibración de docs/08 §7, que no es un ajuste ni deja sesión, y el registro
+ * local de fallos (docs/10 §30b: «los fallos a un fichero local», sin telemetría), que se abre en su
+ * diálogo.
+ */
 @Composable
 private fun DiagnosticsSection(onIntent: (SettingsIntent) -> Unit) {
     HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -839,6 +859,52 @@ private fun DiagnosticsSection(onIntent: (SettingsIntent) -> Unit) {
     OutlinedButton(onClick = { onIntent(SettingsIntent.OpenTimingCheck) }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(I18nR.string.settings_timing_check))
     }
+    Text(stringResource(R.string.settings_failure_log_desc), style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = { onIntent(SettingsIntent.OpenFailureLog) }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.settings_failure_log))
+    }
+}
+
+/**
+ * El registro de fallos, en su ventana: el texto en un área que rueda —puede ocupar 128 KiB—, o la frase de
+ * que no hay nada registrado.
+ *
+ * «Compartir» solo sale con algo que compartir: un registro vacío no dice nada a nadie, y el botón
+ * mandaría un mensaje en blanco. Compartir lo inicia siempre el lector, y lo que sale son instantes,
+ * etiquetas, tipos de excepción y marcos de pila, nunca el mensaje de un fallo (lo garantiza quien escribe
+ * el registro).
+ */
+@Composable
+private fun FailureLogDialog(
+    log: FailureLogView,
+    onIntent: (SettingsIntent) -> Unit,
+) {
+    val dismiss = { onIntent(SettingsIntent.DismissFailureLog) }
+    val close: @Composable () -> Unit = {
+        TextButton(onClick = dismiss) { Text(stringResource(I18nR.string.common_close)) }
+    }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.settings_failure_log)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                when (log) {
+                    FailureLogView.Empty -> Text(stringResource(R.string.settings_failure_log_empty))
+                    is FailureLogView.Recorded -> Text(log.text, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            when (log) {
+                FailureLogView.Empty -> close()
+                is FailureLogView.Recorded ->
+                    TextButton(onClick = { onIntent(SettingsIntent.ShareFailureLog(log.text)) }) {
+                        Text(stringResource(R.string.settings_failure_log_share))
+                    }
+            }
+        },
+        dismissButton = if (log is FailureLogView.Recorded) close else null,
+    )
 }
 
 /** Una sección plegable con su «Restaurar» (docs/07 §9). */
@@ -882,8 +948,11 @@ private fun Section(
     if (open) content()
 }
 
-/** Un ajuste: su etiqueta, su línea de explicación y si lo congela el snapshot (docs/07 §9). */
-private class Setting(
+/**
+ * Un ajuste: su etiqueta, su línea de explicación y si lo congela el snapshot (docs/07 §9). Interno, como
+ * [SwitchRow], porque la sección «Avanzado / experimental» vive en su propio fichero y usa los dos.
+ */
+internal class Setting(
     val label: Int,
     val description: Int,
     val frozen: Boolean = false,
@@ -976,7 +1045,7 @@ private fun StepperRow(
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     setting: Setting,
     checked: Boolean,
     onChange: (Boolean) -> Unit,

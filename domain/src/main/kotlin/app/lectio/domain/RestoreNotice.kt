@@ -24,10 +24,35 @@ import java.time.Instant
  */
 sealed interface RestoreNotice {
     /**
-     * Textos que ya estaban con **otro identificador**: mismo `contentHash`, misma lectura. Se dejan
-     * fuera para no duplicar la biblioteca, y con ellos se cae todo lo que colgaba de ellos.
+     * Textos que ya estaban con **otro identificador** —mismo `contentHash`, misma lectura— y que **no se
+     * han podido enlazar** con el de aquí, porque sus trozos no coinciden con los de aquí (otro tamaño de
+     * trozo al importar, por ejemplo). Se dejan fuera para no duplicar la biblioteca, y con ellos se cae
+     * todo lo que colgaba de ellos. Quien lo pinte tiene que dar **esa** causa, la de los trozos: el mismo
+     * contenido con otro identificador lo tienen también los que sí se enlazan, y si salen los dos avisos
+     * juntos el mismo motivo no puede explicar dos resultados opuestos.
+     *
+     * Los que sí se enlazan no cuentan aquí: los dice [TextsRelinked], y no se pierde nada de ellos.
      */
     data class DuplicateTexts(val count: Int) : RestoreNotice
+
+    /**
+     * Textos de la copia que ya estaban aquí con **otro identificador**, el mismo contenido y los mismos
+     * trozos, y que se han **enlazado** con los de aquí: lo que la copia tenga de ellos —sesiones, pasos,
+     * preguntas, pruebas de transferencia, resúmenes y cuestionarios— apunta a los de aquí en vez de
+     * perderse, y la biblioteca no se duplica (docs/03 §5). Es el caso normal de los textos curados, que
+     * reciben un identificador nuevo en cada instalación.
+     *
+     * **No dice que entre nada**, y quien lo pinte tampoco puede decirlo: restaurar dos veces el mismo
+     * fichero vuelve a enlazar los mismos textos —el de la copia nunca se escribe aquí, así que su
+     * identificador sigue sin estar— y de la segunda no entra ninguna fila. Lo que es verdad en las dos
+     * pasadas es que nada de lo que colgaba de ellos se pierde.
+     *
+     * Quien lo pinte tiene que decir también lo que **no** se ha hecho: la ficha del texto es la de aquí, y
+     * lo que la copia decía de ella —cuándo se abrió por última vez, si estaba quitado, un género cambiado—
+     * no se toma, porque una restauración no es una fusión. Lo que sale de las lecturas, como cuándo se
+     * leyó por última vez, sí queda bien: sale de los pasos, que sí entran.
+     */
+    data class TextsRelinked(val count: Int) : RestoreNotice
 
     /**
      * Filas que se quedan fuera porque **aquello de lo que cuelgan** no va a estar: una sesión de un
@@ -92,12 +117,17 @@ sealed interface RestoreNotice {
     data class DiscontinuityMarked(val at: Instant) : RestoreNotice
 
     /**
-     * El volcado era de otro móvil y **no** se ha marcado ninguna discontinuidad, porque de esa copia
-     * no entró ninguna sesión: las series no cambian y no hay corte que señalar.
+     * El volcado era de otro móvil y **no** se ha marcado otra discontinuidad, porque de esa copia no
+     * entró ninguna sesión **y ya hay una registrada hacia este dispositivo**: es lo que pasa al restaurar
+     * dos veces el mismo fichero, y una segunda marca diría que el hardware cambió dos veces.
+     *
+     * Que no entre ninguna sesión **no basta** para no marcar: tras un cambio de móvil con Auto Backup
+     * todas las sesiones ya están aquí, y es justo el caso que hay que marcar (docs/03 §5.1, docs/10 §25d).
      *
      * Existe para que no se pueda callar (P1, en la dirección que G315 añade): sin este caso, quien
-     * restaura dos veces el mismo fichero vería el aviso de «otro dispositivo» y creería que hay una
-     * línea en el gráfico que no está.
+     * restaura dos veces el mismo fichero vería el aviso de «otro dispositivo» y no sabría si se ha
+     * registrado un corte nuevo. Quien lo pinte no puede decir que no hay ningún corte: lo hay, y es el
+     * que ya estaba.
      */
     data object DiscontinuityNotMarked : RestoreNotice
 

@@ -52,6 +52,12 @@ class DecideDailyExport(
             // no haya nada nuevo, que es lo normal —copiar deja la actividad por detrás de la copia—.
             // Al revés, el motivo sonaría a que la app lleva un día sin verte.
             sameLocalDay(last, now) -> DailyExportDecision.AlreadyToday(last)
+            // Una marca de un día posterior a hoy no es de fiar —el reloj estaba adelantado al copiar, o
+            // se cambió la fecha a mano— y se trata como si no hubiera marca: ya se sabe que hay datos.
+            // Sin esta rama, cada pasada daría NoNewActivity hasta que el reloj la alcanzara, y la marca
+            // solo se reescribe al copiar, así que esos días con actividad no acabarían copiados
+            // (docs/03 §5.1). Va después de AlreadyToday: una marca futura del mismo día local es hoy.
+            last.isAfter(now) -> DailyExportDecision.Export
             !activity.isAfter(last) -> DailyExportDecision.NoNewActivity(last)
             else -> DailyExportDecision.Export
         }
@@ -90,6 +96,18 @@ sealed interface DailyExportReport {
  * **La zona se recibe una vez y se usa dos**: para el día del calendario de la decisión y para el día
  * del nombre del fichero. Con dos zonas distintas, la copia del día 26 podría llamarse «25».
  *
+ * **Espera a la puerta de la presentación antes de escribir** ([PresentationGate], docs/02 §2.3). El
+ * volcado lee las dos bases enteras —`presentation_sample` incluida— y escribe megabytes: es CPU y
+ * entrada y salida que se le quitan a una línea temporal medida con `System.nanoTime`, y un fotograma
+ * perdido por eso se anotaría como un fallo de timing. [PresentationGate.awaitIdle] va **después** de
+ * decidir —si no toca copiar no se espera a nadie— y justo antes de [DailyBackupStore.write]. Si
+ * WorkManager para el trabajo mientras espera, la cancelación sale por aquí sin escribir ni anotar, y
+ * la pasada siguiente vuelve a ver que toca. Lo que no hace: cancelar una copia ya empezada si después
+ * se abre una lectura; la pasada es breve y se anota como cualquier otra.
+ *
+ * La puerta llega por constructor y **sin valor por defecto**, como los puertos de la capa C: un sitio
+ * que construya esto sin decidir qué puerta mira no compila.
+ *
  * **Lo que esto no hace: dispararse.** Quién lo llama cada día es WorkManager, y ese trabajador no es
  * de esta pieza. Tampoco reintenta: si sale [DailyBackupOutcome.Failed], la marca se queda como
  * estaba y la siguiente pasada vuelve a ver que hoy toca. Eso es el reintento.
@@ -99,12 +117,15 @@ class RunDailyExport(
     private val exporter: DataExporter,
     private val backups: DailyBackupStore,
     private val zone: ZoneId,
+    private val gate: PresentationGate,
 ) {
     private val decide = DecideDailyExport(state, zone)
 
     suspend operator fun invoke(now: Instant): DailyExportReport {
         val decision = decide(now)
         if (decision !is DailyExportDecision.Export) return DailyExportReport.NotNeeded(decision)
+        // Con alguien presentando, se espera a que salga: la copia no corre mientras se mide un tiempo.
+        gate.awaitIdle()
         val outcome = backups.write(now.atZone(zone).toLocalDate()) { out ->
             // El mismo volcado que `lectio-full.json` de la exportación manual: mismo contenido, otro
             // nombre (docs/03 §5). `writeTo` no cierra el flujo; lo cierra quien lo abrió.

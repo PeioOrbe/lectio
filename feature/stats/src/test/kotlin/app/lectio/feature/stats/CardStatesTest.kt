@@ -293,7 +293,7 @@ class CardStatesTest {
         show { CardModeComparison(card = card) }
 
         compose.onNodeWithText(context.getString(R.string.stats_card_unmeasured)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.stats_card_readings, 3)).assertExists()
+        compose.onNodeWithText(context.resources.getQuantityString(R.plurals.stats_card_readings, 3, 3)).assertExists()
         compose.onNodeWithText(
             context.getString(R.string.stats_card_modes_left_out, 0, 0, 0, 0, 2),
         ).assertExists()

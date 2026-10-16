@@ -24,6 +24,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import kotlinx.coroutines.flow.first
 
 /**
@@ -196,6 +197,63 @@ class ImportCuratedTextTest : StringSpec({
         f.questions.persisted.shouldBeEmpty()
     }
 
+    "un curado cuya fila volvió de la copia sin su cuerpo lo recupera al recargar (docs/03 §5.1)" {
+        // Auto Backup trae `lectio.db` y deja fuera `filesDir/texts/`: la fila está y el fichero no.
+        // Un texto del corpus no se puede reimportar a mano —viaja dentro del APK—, así que si la
+        // recarga no lo repone, el texto se queda sin cuerpo para siempre.
+        val f = CorpusFixture()
+        f.import(corpusText())
+        f.texts.contents.remove(TEXT_ID)
+        f.questions.persisted.clear()
+
+        val load = f.import(corpusText())
+
+        f.texts.content(TEXT_ID) shouldBe BODY
+        load shouldBe CorpusLoad.Updated(
+            id = FILE_ID,
+            added = 0,
+            requalified = 0,
+            tierA = 0,
+            demotions = emptyList(),
+            contentRestored = true,
+        )
+        withClue("se repuso el cuerpo y nada más: ni conjuntos, ni otra fila") {
+            f.questions.persisted.shouldBeEmpty()
+            f.texts.observeAll().first().size shouldBe 1
+            f.texts.segments(TEXT_ID, SegmentKind.CHUNK).single().id shouldBe SEGMENT_ID
+        }
+    }
+
+    "el cuerpo repuesto no impide que entre lo pendiente en la misma recarga" {
+        val f = CorpusFixture()
+        f.import(corpusText())
+        f.texts.contents.remove(TEXT_ID)
+        f.questions.persisted.clear()
+
+        val load = f.import(corpusText(variants = listOf("A", "B", "C")))
+
+        f.texts.content(TEXT_ID) shouldBe BODY
+        load shouldBe CorpusLoad.Updated(
+            id = FILE_ID,
+            added = 1,
+            requalified = 0,
+            tierA = 0,
+            demotions = emptyList(),
+            contentRestored = true,
+        )
+        f.storedVariants() shouldBe listOf("A", "B", "C")
+    }
+
+    "con el cuerpo en su sitio la recarga sigue siendo Skipped y no lo reescribe" {
+        // `Skipped` sigue significando «no se escribió nada» (punto 3 del KDoc de la clase).
+        val f = CorpusFixture()
+        f.import(corpusText())
+
+        f.import(corpusText()) shouldBe CorpusLoad.Skipped(FILE_ID)
+
+        f.texts.content(TEXT_ID) shouldBe BODY
+    }
+
     "un fichero descartado por el filtro 1 no añade nada, aunque su texto ya esté cargado" {
         val f = CorpusFixture()
         f.import(corpusText())
@@ -235,6 +293,24 @@ class ImportCuratedTextTest : StringSpec({
         // subirlas y `persist` se niega. Sin esta coletilla, el registro parecería un fallo.
         summary shouldContain "actualizado div-001: 0 conjunto(s) nuevos, 0 recalificado(s)"
         summary shouldContain "(lo pendiente ya estaba respondido)"
+    }
+
+    "el resumen dice «cuerpo repuesto» cuando solo se repuso el cuerpo" {
+        val summary = listOf(
+            CorpusLoad.Updated(
+                "div-001",
+                added = 0,
+                requalified = 0,
+                tierA = 0,
+                demotions = emptyList(),
+                contentRestored = true,
+            ),
+        ).summary()
+
+        summary shouldContain "1 actualizados"
+        summary shouldContain "actualizado div-001: 0 conjunto(s) nuevos, 0 recalificado(s) (cuerpo repuesto)"
+        // No había nada pendiente: decir que lo pendiente ya estaba respondido sería falso.
+        summary shouldNotContain "ya estaba respondido"
     }
 })
 

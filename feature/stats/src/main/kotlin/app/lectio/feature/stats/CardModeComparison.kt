@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lectio.domain.ModeComparisonCard
@@ -97,8 +98,14 @@ private fun ModeBar(
     val effective = row.meanEffectiveWpm
     val comprehension = row.meanComprehensionRaw
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        CardFigure(
+        // El modo encima y la cifra debajo, y no en la misma fila como en CardFigure: la cifra de esta tarjeta
+        // es larga («velocidad efectiva 248 WPM, comprensión 88 %»), y en una fila dejaba al nombre del modo
+        // sin sitio, partido sílaba a sílaba («Lect / ura / con / ven / cion / al»).
+        Text(
             stringResource(cardReadingModeLabel(row.mode, row.inColumns)),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
             if (effective == null || comprehension == null) {
                 unmeasuredText()
             } else {
@@ -108,6 +115,7 @@ private fun ModeBar(
                     percentText(comprehension),
                 )
             },
+            style = MaterialTheme.typography.titleSmall,
         )
         if (effective != null && top > 0.0) {
             Box(Modifier.fillMaxWidth()) {
@@ -120,7 +128,7 @@ private fun ModeBar(
                 )
             }
         }
-        CardNote(stringResource(R.string.stats_card_readings, row.readings))
+        CardNote(pluralStringResource(R.plurals.stats_card_readings, row.readings, row.readings))
     }
 }
 

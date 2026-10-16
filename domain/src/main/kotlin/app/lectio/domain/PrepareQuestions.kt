@@ -129,6 +129,13 @@ data class ScoredBlock(
     /** `null` = sin medir. Ver [PrepareQuestions]. */
     val comprehension: Comprehension?,
     val answers: List<AnswerRecord>,
+    /**
+     * Si esta llamada guardó [answers]. `false` cuando ya estaban guardadas —otro cuestionario sobre la
+     * misma sesión corrigió antes, o el proceso murió después de guardar—: entonces [answers] son las que
+     * había y [comprehension] sale de ellas, no de lo que se acaba de responder. Quien escribe la
+     * comprensión de la sesión no tiene que volver a escribirla (docs/06 §6: se guarda todo **una** vez).
+     */
+    val recorded: Boolean = true,
 )
 
 /**
@@ -146,6 +153,17 @@ data class ScoredBlock(
  * escalas distintas dentro de la misma curva.
  */
 class ScoreAnswers(private val questions: QuestionRepository) {
+    /**
+     * Corrige [selections] y las guarda, **una sola vez por sesión, conjunto y ventana**: si la sesión ya
+     * tiene respuestas de [stored] con ese [delayBucket], no guarda nada y devuelve la corrección de las que
+     * había, con [ScoredBlock.recorded] a `false`. `answer` no tiene clave natural (su fila es un
+     * autoincremento), así que sin esta comprobación un segundo cuestionario sobre la misma sesión —el que
+     * se restaura tras la muerte del proceso, o un segundo ViewModel— duplicaría la tanda y contaría dos
+     * veces cada ítem (docs/06 §6, docs/03 §2.5).
+     *
+     * Mirar y después guardar no es atómico: protege de lo que ocurre uno detrás de otro, que es lo que
+     * pasa en la app, no de dos escrituras simultáneas.
+     */
     @Suppress("LongParameterList") // lo respondido, de qué sesión y bloque, con qué pesos y con qué retraso
     suspend operator fun invoke(
         stored: StoredQuestionSet,
@@ -155,6 +173,11 @@ class ScoreAnswers(private val questions: QuestionRepository) {
         weights: Map<QuestionType, Double>,
         delayBucket: DelayBucket = DelayBucket.IMMEDIATE,
     ): ScoredBlock {
+        val saved = questions.answersOf(sessionId).filter {
+            it.delayBucket == delayBucket && questionSetIdOf(it.questionId) == stored.set.id
+        }
+        if (saved.isNotEmpty()) return rescored(stored, saved, weights)
+
         val byId = stored.questions.associateBy { it.id }
         val answered = selections.mapNotNull { selection ->
             byId[selection.questionId]?.let { it to selection }
@@ -175,6 +198,60 @@ class ScoreAnswers(private val questions: QuestionRepository) {
         questions.saveAnswers(answers)
         val optionCount = AnswerScoring.optionCountOf(stored.questions)
         return ScoredBlock(AnswerScoring.comprehensionOf(answered, optionCount, weights), answers)
+    }
+
+    /**
+     * La corrección que ya se hizo en [sessionId], si se hizo: el conjunto de sus respuestas **inmediatas**
+     * y su comprensión recalculada sobre ellas con [weights], los que congeló la sesión (docs/10 §81d), con
+     * [ScoredBlock.recorded] a `false`. Es lo que enseña el cuestionario libre cuando se restaura sobre una
+     * sesión que ya respondió, en vez de preguntar otra vez (docs/07 §5).
+     *
+     * `null` si la sesión no tiene respuestas inmediatas —las de retención (`HOURS_24`, `DAYS_7`) no
+     * cuentan: preguntan por la misma lectura otro día y van a su propia fila— o si su conjunto ya no se
+     * puede cargar. Para distinguir esos dos casos está [hasImmediateAnswers]: en el segundo no hay qué
+     * enseñar, pero tampoco se puede volver a preguntar.
+     */
+    suspend fun previous(
+        sessionId: String,
+        weights: Map<QuestionType, Double>,
+    ): Pair<StoredQuestionSet, ScoredBlock>? {
+        val immediate = immediateAnswersOf(sessionId)
+        val stored = immediate.firstOrNull()?.let { questions.load(questionSetIdOf(it.questionId)) } ?: return null
+        return stored to rescored(stored, immediate.filter { questionSetIdOf(it.questionId) == stored.set.id }, weights)
+    }
+
+    /** Si [sessionId] tiene alguna respuesta inmediata guardada, se pueda cargar su conjunto o no. */
+    suspend fun hasImmediateAnswers(sessionId: String): Boolean = immediateAnswersOf(sessionId).isNotEmpty()
+
+    private suspend fun immediateAnswersOf(sessionId: String): List<AnswerRecord> =
+        questions.answersOf(sessionId).filter { it.delayBucket == DelayBucket.IMMEDIATE }
+
+    /**
+     * La comprensión de respuestas ya guardadas, con las preguntas de [stored]: lo elegido en cada fila es la
+     * selección, y el acierto se vuelve a calcular con la misma regla que al guardarlas.
+     */
+    private fun rescored(
+        stored: StoredQuestionSet,
+        saved: List<AnswerRecord>,
+        weights: Map<QuestionType, Double>,
+    ): ScoredBlock {
+        val byId = stored.questions.associateBy { it.id }
+        val answered = saved.mapNotNull { answer ->
+            byId[answer.questionId]?.let { question ->
+                question to Selection(
+                    questionId = answer.questionId,
+                    selectedIndex = answer.selectedIndex,
+                    responseMillis = answer.responseMillis,
+                    confidence = answer.confidence,
+                )
+            }
+        }
+        val optionCount = AnswerScoring.optionCountOf(stored.questions)
+        return ScoredBlock(
+            comprehension = AnswerScoring.comprehensionOf(answered, optionCount, weights),
+            answers = saved,
+            recorded = false,
+        )
     }
 }
 

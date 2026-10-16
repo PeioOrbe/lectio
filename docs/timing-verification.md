@@ -27,21 +27,52 @@ composición, modo de pantalla, ahorro de batería).
 
 1. En el dispositivo a verificar: Opciones de desarrollador → **Perfilar renderizado GPU** («En
    pantalla como barras»), para ver los fotogramas que se pasan de plazo mientras dura el bloque.
-2. **Ahorro de batería desactivado.** Limita la tasa de refresco y arruina la medición; la app avisa
+2. **Ahorro de batería desactivado, y Lectio sin restricciones.** Limita la tasa de refresco y arruina la
+   medición, y son dos cosas: el ahorro general del móvil, y Lectio en Ajustes del móvil → Aplicaciones →
+   Lectio → Batería → **Sin restricciones**, que el 09-10-2026 no lo está. La app avisa
    antes de empezar si está activo. Escala de animaciones a 1× (con 0× la app también avisa).
 3. Brillo alto y la pantalla limpia; ninguna otra app en primer plano ni superposiciones.
 4. Un segundo móvil que grabe a **240 fps** (cámara lenta), en trípode, encuadrando la esquina
    superior izquierda de la pantalla (donde va la marca) y la palabra. Con menos de 240 fps no se
    pueden contar fotogramas de una pantalla de 120 Hz.
 
+## Qué compilación se verifica
+
+En el móvil, **la de publicación**: la que instala `scripts/movil/instalar.sh` (`docs/02` §7), que es
+la que mide. La de depuración es otra app, `app.lectio.trainer.debug`, que en el lanzador se llama
+**«Lectio dev»** (`docs/09` G563), con sus datos aparte, depurable y más lenta en Compose, así que sus
+cifras no dicen nada de la de publicación (`docs/09` G550). En un móvil con las dos, se verifica la que
+se llama «Lectio». En el móvil no se instala nada para verificar: si la de publicación no está, se instala antes con `instalar.sh`, que
+lo ejecuta el usuario, y `/timing` se para y lo dice. **Desde el 09-10-2026 está**: la 0.2 (`versionCode` 2, desde
+`3bfc60bc`) es la única Lectio del móvil del usuario, así que la verificación pendiente ya tiene con qué hacerse, y
+el `device=` de su fila lo escribirá la propia app al medir, con `DeviceModel.of`, y
+todavía no se ha leído; el móvil es un Pixel 7 con Android 17 (API 37). **Nada se ha medido todavía**: la app no
+se ha abierto allí, y el ahorro de batería sigue sin tocarse —Lectio no está hoy en la lista blanca del sistema—.
+
+La verificación interna del 19-09-2026 en el móvil del usuario se hizo con una compilación de
+depuración, que era la única que se podía instalar entonces: la de publicación no se firmaba. La próxima
+en ese móvil, con la de publicación, es la que vale para ella.
+
 ## Lanzar el bloque
 
 - Desde la app: **Ajustes → Diagnóstico → Verificación de timing**.
-- Por `adb`, que es lo que hace `/timing`:
+- Por `adb`, que es lo que hace `/timing`. Para la de publicación, la del móvil:
 
 ```bash
 adb shell am start -a android.intent.action.VIEW -d lectio://calibration --activity-clear-task -n app.lectio.trainer/.MainActivity
 ```
+
+En el emulador, con la de depuración («Lectio dev»), cambia el paquete y no la clase, así que la forma corta
+`.MainActivity` no sirve y el componente va entero:
+
+```bash
+adb shell am start -a android.intent.action.VIEW -d lectio://calibration --activity-clear-task -n app.lectio.trainer.debug/app.lectio.trainer.MainActivity
+```
+
+Estas órdenes piden `adb` en el `PATH` (`docs/11` §12): `instalar.sh` lo encuentra solo, ellas no.
+Comprobado el 07-10-2026 en el emulador con la de publicación, con el APK de antes de la revisión
+adversarial (`docs/09` G559–G570): el enlace lanza el bloque y el registro sale en logcat (0,251 y 0,478
+fotogramas, que no dicen nada de un móvil). Con el APK de después no se ha repetido.
 
 `--activity-clear-task` no es opcional: sin él, Navigation recibe el enlace con `NEW_TASK` y sin
 `CLEAR_TASK`, cierra la actividad y la vuelve a abrir, y ese rearranque deja un tirón de varios
@@ -111,8 +142,13 @@ item=<i> segment=<s> word=<palabra> nominalOnsetNanos=<ns> actualOnsetNanos=<ns>
   en `timingValid` (`docs/03` §2.4)—, pero sí el informe: con el refresco equivocado, `frameNanos` miente
   y todos los fotogramas de las cuentas están mal en la misma proporción. En los ejercicios la misma
   comprobación **sí** decide (`drill_result.timingValid`, `docs/04` §8.1).
-- `timing_check.py` **no lee estos tres campos**: los imprime el informe y los lee una persona. El resto
-  del formato no ha cambiado y el script sigue funcionando igual.
+- `timing_check.py logcat` **lee los tres campos y los enseña**: imprime el periodo medido frente al
+  declarado con su desviación y cuántos intervalos lo midieron, «no se midió» cuando
+  `measuredFrameNanos = -1`, y un AVISO con `framePeriodValid = false` que explica que entonces los
+  milisegundos y los fotogramas del informe están en otra escala. **No cambia el veredicto**, que sigue
+  saliendo del p95 interno. Un registro anterior a la fase 6 no trae los campos y el script no dice nada
+  de ellos: el resto del formato no ha cambiado. `compare` no los imprime; el periodo de fotograma se
+  mira en la pasada de `logcat`.
 
 ## Comparar con la grabación
 
