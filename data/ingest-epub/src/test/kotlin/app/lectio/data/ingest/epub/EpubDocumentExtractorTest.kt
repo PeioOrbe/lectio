@@ -414,7 +414,7 @@ class EpubDocumentExtractorTest {
         const val AES = "http://www.w3.org/2001/04/xmlenc#aes128-cbc"
         const val ITEM_A = """<item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>"""
 
-        /** El texto de los libros de [laOfuscacionDeFuentesNoEsDrmYCifrarConEllaLoQueSeLeeComoTextoSi] cuando se leen. */
+        /** Lo que se lee de los libros con fuentes ofuscadas: el índice da el título, y el capítulo, su texto. */
         const val CLEAR_TEXT = "# Uno\nTexto en claro."
 
         /** Un `toc.ncx` con una entrada, «Uno», al capítulo `a.xhtml`. */
