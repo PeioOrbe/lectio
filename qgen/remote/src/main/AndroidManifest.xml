@@ -2,9 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      El ÚNICO sitio del proyecto que declara INTERNET (CLAUDE.md, regla 7). Lo pide el cliente del
-      modelo que corre en el PC del usuario con Ollama (docs/10 §145–§148), que solo envía un trozo ya
-      leído, una vez, y solo si el lector ha encendido la función y confirmado el aviso de §147b.
+      Uno de los DOS módulos del proyecto que declaran INTERNET (CLAUDE.md, regla 7); el otro, desde la
+      fase 12, es :data:strength-remote, el enlace con el servicio de la fuerza del PC. Aquí lo pide el
+      cliente del modelo que corre en el PC del usuario con Ollama (docs/10 §145–§148), que solo envía un
+      trozo ya leído, una vez, y solo si el lector ha encendido la función y confirmado el aviso de §147b.
 
       usesCleartextTraffic: un Ollama en casa se sirve por http (http://192.168.1.20:11434), y Android
       bloquea el texto en claro por defecto desde la API 28. Se permite para toda la app porque un
@@ -14,7 +15,8 @@
       Así que esa regla no vive aquí, sino en el código: RemoteEndpoint (:core:model) decide qué host es
       de la red local por su forma, sin resolver ningún nombre, y el transporte la vuelve a aplicar antes
       de abrir cada conexión (UrlConnectionTransport). Con https se admite cualquier host; con http, solo
-      la red local. Ningún otro módulo declara el permiso ni abre sockets, y comprobarlo sobre el
+      la red local. Fuera de los dos módulos de red nadie declara el permiso —salvo okhttp-android, la
+      biblioteca de :data:strength-remote, y solo junto a él— ni abre sockets, y comprobarlo sobre el
       manifiesto fusionado y sobre las fuentes es el trabajo de NetworkPermissionOriginTest, en :app.
     -->
     <uses-permission android:name="android.permission.INTERNET" />

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  English strings for the strength section (phase 12, layer B; layer B contract §6.1, G750). Same keys as
+  values/strings.xml (TranslationsTest); none of them makes the claims listed in docs/00 §4 (ForbiddenClaimsTest).
+  In this layer the PC only receives and stores: nothing is counted live and nothing is analysed, and the strings say
+  so instead of promising it. The percentages, the free space and the port arrive as arguments from the domain.
+-->
+<resources>
+
+    <string name="strength_title">Strength</string>
+    <string name="strength_viewfinder_label">Front camera · what gets recorded</string>
+    <string name="strength_viewfinder_opening">Opening the camera…</string>
+    <string name="strength_viewfinder_unavailable">The front camera could not be opened.</string>
+    <string name="strength_retry">Try again</string>
+    <string name="strength_camera_denied">Without permission to use the camera, Lectio cannot record the session.</string>
+    <string name="strength_camera_allow">Allow the camera</string>
+    <string name="strength_camera_blocked">Android will not ask again: the camera permission is granted in Lectio\'s settings.</string>
+    <string name="strength_camera_open_settings">Open Lectio\'s settings</string>
+
+    <string name="strength_pc_checking">Checking the PC…</string>
+    <string name="strength_pc_responds">The PC responds</string>
+    <string name="strength_pc_responds_detail">If the link opens when recording starts, the session is sent to it live. It does not count anything live yet: in this version the PC only stores the recording.</string>
+    <string name="strength_pc_unreachable">The PC does not respond</string>
+    <string name="strength_pc_unreachable_detail">It will record anyway, and the recording will be uploaded to it when it responds with this section open.</string>
+    <string name="strength_pc_not_paired">Not paired</string>
+    <string name="strength_pc_not_paired_detail">Without a paired PC, the session is recorded only on the tablet.</string>
+    <string name="strength_pc_wrong_token">Wrong token</string>
+    <string name="strength_pc_wrong_token_detail">The PC responds but does not accept the saved token: it will record without sending it anything.</string>
+    <string name="strength_pc_not_lectio">Not Lectio\'s service</string>
+    <string name="strength_pc_not_lectio_detail">Something else answers at that address: it will record without sending it anything. Check the port in «The PC».</string>
+    <string name="strength_pc_other_protocol">It is another version</string>
+    <string name="strength_pc_other_protocol_detail">The PC service speaks another version of the protocol, and this app speaks version %1$d. The session is recorded on the tablet anyway.</string>
+    <string name="strength_pc_not_local">That address is not on your local network</string>
+    <string name="strength_pc_not_local_detail">Lectio only talks to the PC over http and inside your local network: it will record without sending it anything.</string>
+    <string name="strength_pc_pair">Pair the PC</string>
+    <string name="strength_pc_review">Check the address and the token</string>
+
+    <string name="strength_battery">Battery at %1$d %%</string>
+    <string name="strength_battery_charging">Battery at %1$d %%, charging</string>
+    <string name="strength_battery_unknown">Battery: the system does not say how much is left</string>
+    <string name="strength_battery_detail">How much a session uses is not measured.</string>
+    <string name="strength_battery_low_detail">Below %1$d %%: plug it in if you can; if not, it records anyway. At %2$d %% and not charging, the recording stops by itself and what was recorded is kept.</string>
+    <string name="strength_storage_low">Less than %1$d GB free. If the tablet fills up, the recording stops and what was recorded up to then is kept.</string>
+
+    <string name="strength_record">Record</string>
+    <string name="strength_record_without_pc">Record without the PC</string>
+    <string name="strength_record_starting">Starting…</string>
+    <string name="strength_record_hint">One tap to start; to stop, press and hold. Nothing is entered before recording.</string>
+    <string name="strength_record_no_camera">Without the camera permission it cannot record.</string>
+    <string name="strength_start_failed_camera">Could not start: the front camera did not respond.</string>
+    <string name="strength_start_failed_storage">Could not start: the recording could not be written on the tablet.</string>
+    <string name="strength_start_failed">Could not start recording.</string>
+
+    <string name="strength_recent_title">Recent sessions</string>
+    <string name="strength_recent_empty">No session has been recorded yet.</string>
+    <string name="strength_recent_error">The sessions could not be read.</string>
+    <string name="strength_row_not_analyzed">%1$s · not analysed</string>
+    <string name="strength_state_recording">Recording</string>
+    <string name="strength_state_open">Not closed</string>
+    <string name="strength_state_received">Received by the PC</string>
+    <string name="strength_state_pending">Waiting to upload · %1$s</string>
+    <string name="strength_state_pending_no_size">Waiting to upload</string>
+    <string name="strength_state_uploading">Uploading · %1$s of %2$s</string>
+    <string name="strength_state_lost">Recording lost</string>
+    <string name="strength_state_interrupted">Interrupted · %1$s</string>
+
+    <string name="strength_pc_entry">The PC</string>
+    <string name="strength_pc_entry_detail">The address and token of Lectio\'s service on the PC</string>
+    <string name="strength_pc_entry_paired">Paired</string>
+    <string name="strength_pc_entry_not_paired">Not paired</string>
+
+    <string name="strength_duration_seconds">%1$d s</string>
+    <string name="strength_duration_minutes">%1$d min</string>
+    <string name="strength_duration_hours">%1$d h %2$02d min</string>
+    <string name="strength_duration_unknown">duration not measured</string>
+    <string name="strength_size_mb">%1$s MB</string>
+    <string name="strength_size_gb">%1$s GB</string>
+
+    <string name="strength_recording">Recording</string>
+    <string name="strength_stopping">Stopping the recording…</string>
+    <string name="strength_link_offline">No link with the PC: recording anyway</string>
+    <string name="strength_link_sending">Sending to the PC</string>
+    <string name="strength_link_dropping">The live link with the PC has dropped: recording anyway, and sending again as soon as it can</string>
+    <string name="strength_link_storage_full">The PC has no space left: recording anyway, and the whole recording stays waiting to upload</string>
+    <plurals name="strength_link_gaps">
+        <item quantity="one">The link with the PC has dropped %d time.</item>
+        <item quantity="other">The link with the PC has dropped %d times.</item>
+    </plurals>
+    <string name="strength_no_live_count">There is no live count yet: the PC only stores the recording.</string>
+    <string name="strength_failure_camera">The camera stopped giving a picture: the recording is stopping.</string>
+    <string name="strength_failure_storage">The tablet cannot keep writing: the recording is stopping.</string>
+    <string name="strength_back_hint">Back does not stop the recording: to stop it, press and hold the button below.</string>
+    <string name="strength_hold_to_stop">Press and hold to stop</string>
+    <string name="strength_stop_action">Stop the recording</string>
+
+    <string name="strength_stopped_title">Session ended</string>
+    <string name="strength_stopped_missing">This session could not be read.</string>
+    <string name="strength_stopped_reason_battery">It stopped by itself: the battery reached %1$d %% while not charging.</string>
+    <string name="strength_stopped_reason_camera">It stopped by itself: the camera stopped giving a picture.</string>
+    <string name="strength_stopped_reason_storage">It stopped by itself: the tablet could not keep writing.</string>
+    <string name="strength_stopped_reason_process">It did not close in order: the app closed in the middle of the recording, or the camera would not stop.</string>
+    <string name="strength_stopped_pc_title">The recording and the PC</string>
+    <string name="strength_stopped_not_needed">The PC has all of it: it received it live, without gaps, and its copy is identical to the tablet\'s.</string>
+    <string name="strength_stopped_done">The PC has all of it: it was uploaded and the PC confirmed it is the same as the tablet\'s.</string>
+    <string name="strength_stopped_lost">Recording lost: there is no recording on the tablet to upload.</string>
+    <string name="strength_stopped_pending">The whole recording still has to be uploaded to the PC.</string>
+    <string name="strength_stopped_pending_size">The whole recording still has to be uploaded to the PC: %1$s.</string>
+    <string name="strength_stopped_reason_offline">It was recorded without a link with the PC.</string>
+    <plurals name="strength_stopped_reason_gaps">
+        <item quantity="one">The link with the PC dropped %d time during the session.</item>
+        <item quantity="other">The link with the PC dropped %d times during the session.</item>
+    </plurals>
+    <string name="strength_stopped_reason_unclosed">Since it did not close in order, the PC could not confirm it had all of it.</string>
+    <string name="strength_stopped_reason_unconfirmed">The PC did not confirm in time that it had all of it.</string>
+    <string name="strength_stopped_uploading">Uploading to the PC · %1$s of %2$s</string>
+    <string name="strength_stopped_preparing">Preparing the upload…</string>
+    <string name="strength_stopped_queued">Waiting: the PC is receiving another recording, and they are uploaded one at a time.</string>
+    <string name="strength_stopped_needs_pc">It will be uploaded with the Strength section open and the PC responding.</string>
+    <string name="strength_stopped_last_error">The last upload did not finish: %1$s.</string>
+    <string name="strength_upload_error_network">the PC stopped responding</string>
+    <string name="strength_upload_error_conflict">the PC and the tablet did not agree on how much it had</string>
+    <string name="strength_upload_error_mismatch">what was received did not match the recording, and the PC discarded it to start again</string>
+    <string name="strength_upload_error_no_file">the recording was not on the tablet</string>
+    <string name="strength_upload_error_other">the reason is not known</string>
+    <string name="strength_not_analyzed_note">Nothing is analysed yet: in this version the PC only stores the recording.</string>
+    <string name="strength_stopped_kept">The recording stays on the tablet: this version deletes none.</string>
+    <string name="strength_back_to_strength">Back to Strength</string>
+
+    <string name="strength_pairing_title">The PC</string>
+    <string name="strength_pairing_intro">The address and token of Lectio\'s service running on your PC. They are kept only on this tablet, with the token encrypted, and they do not travel in the backup: after restoring on another tablet you have to pair again.</string>
+    <string name="strength_pairing_address">PC address</string>
+    <string name="strength_pairing_address_hint">With the port; if it is missing, %1$d. For example, 192.168.1.20:%1$d</string>
+    <string name="strength_pairing_token">Token</string>
+    <string name="strength_pairing_test">Test connection</string>
+    <string name="strength_pairing_testing">Testing…</string>
+    <string name="strength_pairing_save">Save</string>
+    <string name="strength_test_responds">The PC responds, and the token is valid.</string>
+    <string name="strength_test_responds_without_token">It is Lectio\'s service. Without a token there is no way to know whether the one you save will be valid: type it and test again.</string>
+    <string name="strength_test_wrong_token">Wrong token: the PC responds but does not accept that token.</string>
+    <string name="strength_test_not_lectio">Not Lectio\'s service: something else answers at that address. Check the port.</string>
+    <string name="strength_test_other_protocol">It is another version: the PC service speaks another version of the protocol.</string>
+    <string name="strength_test_unreachable">The PC does not respond: check that it is on, with the service running and on the same network as the tablet.</string>
+    <string name="strength_test_not_local">That address is not on your local network.</string>
+    <string name="strength_test_invalid_address">That address cannot be understood.</string>
+    <string name="strength_test_missing_token">The token is missing.</string>
+    <string name="strength_test_save_failed">It could not be saved.</string>
+    <string name="strength_pairing_where_title">Where to see them on the PC</string>
+    <string name="strength_pairing_where_ip">The IP: in a Windows console, «ipconfig» gives it as the «IPv4 Address» of the home connection.</string>
+    <string name="strength_pairing_where_token">The token: the console of Lectio\'s service shows it the first time it starts, and «python -m fuerza token» shows it again.</string>
+
+    <string name="strength_shortcut_short">Strength</string>
+    <string name="strength_shortcut_long">Strength: record a session</string>
+</resources>

@@ -1,0 +1,528 @@
+package app.lectio.feature.strength
+
+import androidx.camera.core.SurfaceRequest
+import app.lectio.core.model.CaptureFormat
+import app.lectio.core.model.RemoteEndpoint
+import app.lectio.core.model.StrengthEndReason
+import app.lectio.core.model.StrengthLinkMode
+import app.lectio.core.model.StrengthPreferences
+import app.lectio.core.model.StrengthRegistryState
+import app.lectio.core.model.StrengthSessionRecord
+import app.lectio.core.model.StrengthUploadState
+import app.lectio.domain.DeviceContext
+import app.lectio.domain.IdSource
+import app.lectio.domain.strength.BatteryGuard
+import app.lectio.domain.strength.CaptureFailure
+import app.lectio.domain.strength.CloseInterruptedStrengthSessions
+import app.lectio.domain.strength.CompleteResult
+import app.lectio.domain.strength.DeviceStatus
+import app.lectio.domain.strength.LfzScan
+import app.lectio.domain.strength.LiveAck
+import app.lectio.domain.strength.LiveChannel
+import app.lectio.domain.strength.LiveState
+import app.lectio.domain.strength.MonotonicClock
+import app.lectio.domain.strength.PairPc
+import app.lectio.domain.strength.PcHello
+import app.lectio.domain.strength.PcPairing
+import app.lectio.domain.strength.PcPairingStore
+import app.lectio.domain.strength.PcStatus
+import app.lectio.domain.strength.RecordListener
+import app.lectio.domain.strength.RecordingFiles
+import app.lectio.domain.strength.RecordingOutcome
+import app.lectio.domain.strength.StartStrengthSession
+import app.lectio.domain.strength.StopStrengthSession
+import app.lectio.domain.strength.StrengthCamera
+import app.lectio.domain.strength.StrengthPcLink
+import app.lectio.domain.strength.StrengthRecorder
+import app.lectio.domain.strength.StrengthSessionRepository
+import app.lectio.domain.strength.StrengthSettingsRepository
+import app.lectio.domain.strength.StrengthTimer
+import app.lectio.domain.strength.UploadPendingRecording
+import app.lectio.domain.strength.UploadResult
+import app.lectio.domain.strength.VideoRequest
+import app.lectio.domain.strength.lfz.Lfz1
+import java.io.ByteArrayOutputStream
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeout
+
+/*
+ * Una tableta de mentira para las pantallas de la fuerza: los casos de uso de `:domain` **de verdad**, cableados como
+ * en la app (`StrengthModule`), sobre dobles en memoria de cada puerto. Así lo que se prueba de un ViewModel es lo que
+ * hace con los casos de uso que tiene de verdad, no con un doble que diga lo que el test espera.
+ *
+ * Todo corre en el hilo del test (`Dispatchers.Unconfined` en el ámbito del proceso y en el disco, y el `Main` de
+ * `UnconfinedTestDispatcher` que pone cada test), y el tiempo de los plazos solo pasa cuando el test lo dice
+ * ([TestTimer.elapse]): sin `delay`, como en los tests de `:domain`.
+ */
+
+val T0: Instant = Instant.parse("2026-10-16T18:00:00Z")
+
+val DEVICE = DeviceContext(
+    deviceModel = "samsung SM-X620",
+    appVersionCode = 3,
+    displayRefreshHz = 60f,
+    powerSaveActive = false,
+)
+
+/** Un PC emparejado en la red local, en el puerto de la fuerza. */
+val LAN_PAIRING = PcPairing(RemoteEndpoint("http", "192.168.1.20", 11435), "token-de-prueba")
+
+/** Una sesión cerrada a mano, `PENDING`, con su fichero por nombre; `startedAt` a [minutes] minutos de [T0]. */
+fun closedSession(
+    id: String,
+    minutes: Long = 0,
+    uploadState: StrengthUploadState = StrengthUploadState.PENDING,
+    endReason: StrengthEndReason = StrengthEndReason.USER_STOPPED,
+): StrengthSessionRecord = openSession(id, minutes).copy(
+    endedAt = T0.plusSeconds(minutes * 60 + 2_460),
+    endReason = endReason,
+    recordedDurationMicros = 2_460_000_000L,
+    uploadState = uploadState,
+)
+
+/** Una sesión sin cerrar: la que dejó el proceso al morir, si no es la que se graba. */
+fun openSession(
+    id: String,
+    minutes: Long = 0,
+): StrengthSessionRecord = StrengthSessionRecord(
+    id = id,
+    startedAt = T0.plusSeconds(minutes * 60),
+    endedAt = null,
+    endReason = null,
+    recordedDurationMicros = null,
+    linkMode = StrengthLinkMode.OFFLINE,
+    liveGapCount = 0,
+    registryState = StrengthRegistryState.PROVISIONAL,
+    definitiveAt = null,
+    analyzerId = null,
+    analyzerThresholdsHash = null,
+    unreliable = false,
+    uploadState = StrengthUploadState.PENDING,
+    uploadAttempts = 0,
+    uploadLastError = null,
+    uploadLastAttemptAt = null,
+    videoFileName = "$id.lfz",
+    videoDeletedAt = null,
+    deviceModel = DEVICE.deviceModel,
+    appVersionCode = DEVICE.appVersionCode,
+    config = StrengthPreferences().snapshot(CaptureFormat(1080, 1920, 30, 8_000_000, StrengthPreferences.FRONT_LENS)),
+)
+
+/**
+ * El primer valor de [this] que cumple [predicate], esperando como mucho un segundo **de reloj**: el estado de las
+ * pantallas pasa por `combine` y `flowOn`, y el test no supone en qué vuelta del planificador llega. Si no llega, falla
+ * con el plazo, que es la forma de decir que la pantalla no llegó nunca a ese estado.
+ */
+suspend fun <T> Flow<T>.awaitValue(predicate: (T) -> Boolean): T = withTimeout(AWAIT_MILLIS) { first(predicate) }
+
+private const val AWAIT_MILLIS = 1_000L
+
+/** Los plazos de la fuerza, que solo pasan cuando el test lo dice: cada espera vence al llegar a su plazo. */
+class TestTimer : StrengthTimer {
+    private var now = 0L
+    private val waiting = mutableListOf<Pair<Long, CompletableDeferred<Unit>>>()
+
+    /** Cuántas esperas siguen sin vencer. */
+    val pending: Int
+        get() = waiting.size
+
+    override suspend fun await(millis: Long) {
+        val entry = (now + millis) to CompletableDeferred<Unit>()
+        waiting += entry
+        try {
+            entry.second.await()
+        } finally {
+            waiting.remove(entry)
+        }
+    }
+
+    fun elapse(millis: Long) {
+        now += millis
+        waiting.filter { it.first <= now }.sortedBy { it.first }.forEach { it.second.complete(Unit) }
+    }
+}
+
+class FakeMonotonic(
+    var now: Long = 1_000_000_000L,
+) : MonotonicClock {
+    override fun nanoTime(): Long = now
+}
+
+class FakeDevice(
+    var battery: Int? = 78,
+    var charging: Boolean = false,
+    var freeBytes: Long = 50_000_000_000L,
+) : DeviceStatus {
+    override fun batteryPercent(): Int? = battery
+
+    override fun isCharging(): Boolean = charging
+
+    override fun freeBytesForRecordings(): Long = freeBytes
+}
+
+class FakeSettings : StrengthSettingsRepository {
+    private val state = MutableStateFlow(StrengthPreferences())
+    override val preferences: Flow<StrengthPreferences> = state
+
+    override suspend fun update(transform: (StrengthPreferences) -> StrengthPreferences) {
+        state.value = transform(state.value).coherent()
+    }
+}
+
+class FakeSessions : StrengthSessionRepository {
+    private val rows = MutableStateFlow<Map<String, StrengthSessionRecord>>(emptyMap())
+
+    fun put(vararg sessions: StrengthSessionRecord) {
+        sessions.forEach { rows.value += it.id to it }
+    }
+
+    fun row(id: String): StrengthSessionRecord = rows.value.getValue(id)
+
+    fun all(): List<StrengthSessionRecord> = rows.value.values.toList()
+
+    override suspend fun create(session: StrengthSessionRecord) {
+        rows.value += session.id to session
+    }
+
+    override suspend fun session(id: String): StrengthSessionRecord? = rows.value[id]
+
+    override suspend fun openSessions(): List<StrengthSessionRecord> = rows.value.values.filter { it.endedAt == null }
+
+    override fun observeRecent(limit: Int): Flow<List<StrengthSessionRecord>> =
+        rows.map { all -> all.values.sortedByDescending { it.startedAt }.take(limit) }
+
+    override suspend fun setLiveGapCount(
+        id: String,
+        count: Int,
+    ) = change(id) { it.copy(liveGapCount = count) }
+
+    override suspend fun finish(
+        id: String,
+        endedAt: Instant,
+        endReason: StrengthEndReason,
+        recordedDurationMicros: Long?,
+        uploadState: StrengthUploadState,
+    ) = change(id) {
+        it.copy(
+            endedAt = endedAt,
+            endReason = endReason,
+            recordedDurationMicros = recordedDurationMicros,
+            uploadState = uploadState,
+        )
+    }
+
+    override suspend fun setUpload(
+        id: String,
+        state: StrengthUploadState,
+        attempts: Int,
+        lastError: String?,
+        lastAttemptAt: Instant?,
+    ) = change(id) {
+        it.copy(
+            uploadState = state,
+            uploadAttempts = attempts,
+            uploadLastError = lastError,
+            uploadLastAttemptAt = lastAttemptAt,
+        )
+    }
+
+    private fun change(
+        id: String,
+        transform: (StrengthSessionRecord) -> StrengthSessionRecord,
+    ) {
+        rows.value += id to transform(rows.value.getValue(id))
+    }
+}
+
+/** Los ficheros de las grabaciones: lo que escribe la cámara, y lo que dice `scan` de cada uno. */
+class FakeFiles : RecordingFiles {
+    val contents = mutableMapOf<String, ByteArrayOutputStream>()
+    val scans = mutableMapOf<String, LfzScan>()
+
+    /** Un fichero de [size] bytes con [frames] fotogramas enteros, como lo leería `Lfz1.scan`. */
+    fun put(
+        fileName: String,
+        size: Int,
+        frames: Long = 3,
+    ) {
+        contents[fileName] = ByteArrayOutputStream().apply { write(ByteArray(size)) }
+        scans[fileName] = LfzScan(header = null, frames = frames, lastPtsMicros = 66_667L, tailBytesIgnored = 0)
+    }
+
+    fun append(
+        fileName: String,
+        bytes: ByteArray,
+    ) {
+        contents.getOrPut(fileName) { ByteArrayOutputStream() }.write(bytes)
+    }
+
+    override fun fileNameFor(sessionId: String): String = "$sessionId.lfz"
+
+    override fun sizeOf(fileName: String): Long? = contents[fileName]?.size()?.toLong()
+
+    override suspend fun scan(fileName: String): LfzScan? = if (fileName in contents) scans[fileName] else null
+
+    override suspend fun sha256(fileName: String): String? = contents[fileName]?.let { "sha-$fileName-${it.size()}" }
+
+    override suspend fun read(
+        fileName: String,
+        offset: Long,
+        length: Int,
+    ): ByteArray = ByteArray(length)
+}
+
+class FakePairings(
+    var pairing: PcPairing? = null,
+) : PcPairingStore {
+    override suspend fun read(): PcPairing? = pairing
+
+    override suspend fun save(pairing: PcPairing) {
+        this.pairing = pairing
+    }
+
+    override suspend fun clear() {
+        pairing = null
+    }
+}
+
+/** Un directo que acepta todo lo que se le manda y no contesta el `ack` final. */
+class FakeChannel(
+    initial: LiveState = LiveState.Open,
+) : LiveChannel {
+    override val state = MutableStateFlow(initial)
+    override val acks: Flow<LiveAck> = MutableSharedFlow()
+    val sent = mutableListOf<ByteArray>()
+
+    override fun queuedBytes(): Long = 0
+
+    override fun send(bytes: ByteArray): Boolean = (state.value == LiveState.Open).also { if (it) sent += bytes }
+
+    override fun sendGap(afterPtsMicros: Long) = Unit
+
+    override suspend fun stop(
+        recordedDurationMicros: Long?,
+        records: Long,
+        bytes: Long,
+        timeoutMillis: Long,
+    ): LiveAck? = null
+
+    override fun cancel() {
+        if (state.value == LiveState.Open || state.value == LiveState.Connecting) {
+            state.value = LiveState.Failed("cancelado", storageFull = false)
+        }
+    }
+}
+
+/**
+ * El servicio del PC: `hello` con la respuesta que se le diga, el directo con los canales que se le den (sin ninguno,
+ * uno que no abre: el PC no responde) y las subidas como `pc/fuerza/protocol.md` §2.3, sin mirar los bytes.
+ */
+class FakeLink : StrengthPcLink {
+    var helloAnswer: PcHello = PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = true)
+    val hellos = mutableListOf<Pair<RemoteEndpoint, String?>>()
+    val channels = ArrayDeque<FakeChannel>()
+    var reachable = true
+
+    /** Lo que tiene de cada sesión, en bytes. */
+    val received = mutableMapOf<String, Long>()
+
+    /** Cada sesión a la que llegó un `PUT`, en orden. */
+    val uploads = mutableListOf<String>()
+
+    /** Si no es null, cada `PUT` espera a que se complete: una subida a medias. */
+    var putGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun hello(
+        endpoint: RemoteEndpoint,
+        token: String?,
+    ): PcHello {
+        hellos += endpoint to token
+        return if (reachable) helloAnswer else PcHello.Unreachable
+    }
+
+    override fun openLive(
+        pairing: PcPairing,
+        sessionId: String,
+    ): LiveChannel = channels.removeFirstOrNull() ?: FakeChannel(LiveState.Failed("el PC no responde", false))
+
+    override suspend fun uploadedBytes(
+        pairing: PcPairing,
+        sessionId: String,
+    ): Long? = if (reachable) received[sessionId] ?: 0 else null
+
+    override suspend fun upload(
+        pairing: PcPairing,
+        sessionId: String,
+        offset: Long,
+        bytes: ByteArray,
+    ): UploadResult {
+        if (uploads.lastOrNull() != sessionId) uploads += sessionId
+        putGate?.await()
+        val have = received[sessionId] ?: 0
+        return when {
+            !reachable -> UploadResult.Failed("sin red")
+            offset != have -> UploadResult.Conflict(have)
+            else -> UploadResult.Received((have + bytes.size).also { received[sessionId] = it })
+        }
+    }
+
+    override suspend fun complete(
+        pairing: PcPairing,
+        sessionId: String,
+        bytes: Long,
+        sha256: String,
+    ): CompleteResult = if (received[sessionId] == bytes) CompleteResult.Ok else CompleteResult.Mismatch
+}
+
+/** La cámara: escribe lo que el test le pide en el fichero de la sesión y se lo da al oyente, como pide §4.1. */
+class FakeCamera(
+    private val files: FakeFiles,
+) : StrengthCamera {
+    var prepareFailure: Throwable? = null
+
+    /** Si no es null, `stop` lo lanza: la cámara que no se deja parar. */
+    var stopFailure: Throwable? = null
+    var stops = 0
+        private set
+
+    override val failures = MutableSharedFlow<CaptureFailure>(extraBufferCapacity = 8)
+
+    private var listener: RecordListener? = null
+    private var fileName: String? = null
+    private var records = 0L
+    private var lastFramePts: Long? = null
+
+    override suspend fun prepare(request: VideoRequest): CaptureFormat {
+        prepareFailure?.let { throw it }
+        return CaptureFormat(
+            widthPx = 1080,
+            heightPx = 1920,
+            fps = request.fps,
+            bitrateBps = request.bitrateBps,
+            lens = StrengthPreferences.FRONT_LENS,
+        )
+    }
+
+    override suspend fun begin(
+        sessionId: String,
+        fileName: String,
+        startedAt: Instant,
+        listener: RecordListener,
+    ): ByteArray {
+        val header = "LFZ1-$sessionId".toByteArray()
+        files.append(fileName, header)
+        this.listener = listener
+        this.fileName = fileName
+        return header
+    }
+
+    /** El registro de configuración y un fotograma clave en [ptsMicros]: lo primero que saca el códec. */
+    fun firstFrame(ptsMicros: Long = 0) {
+        val config = Lfz1.encodeRecord(Lfz1.KIND_CONFIG, 0, 0, byteArrayOf(0, 0, 0, 1, 0x67))
+        write(config, key = false, ptsMicros = 0)
+        val frame = Lfz1.encodeRecord(Lfz1.KIND_FRAME, Lfz1.FLAG_KEY_FRAME, ptsMicros, byteArrayOf(0, 0, 0, 1, 0x65))
+        write(frame, key = true, ptsMicros = ptsMicros)
+    }
+
+    override fun requestKeyFrame() = Unit
+
+    override suspend fun stop(): RecordingOutcome {
+        stops++
+        stopFailure?.let { throw it }
+        val size = fileName?.let { files.sizeOf(it) } ?: 0
+        return RecordingOutcome(lastFramePts, records, size, "sha-del-fichero")
+    }
+
+    override suspend fun release() = Unit
+
+    override suspend fun abandonPrepared() = Unit
+
+    private fun write(
+        bytes: ByteArray,
+        key: Boolean,
+        ptsMicros: Long,
+    ) {
+        files.append(checkNotNull(fileName) { "un registro antes de begin" }, bytes)
+        records++
+        if (Lfz1.kindOf(bytes) == Lfz1.KIND_FRAME) lastFramePts = ptsMicros
+        checkNotNull(listener).onRecord(bytes, key, ptsMicros)
+    }
+}
+
+/** El encuadre: cuenta lo que se le pide, y el test dice si está abierto o si falló. */
+class FakeViewfinder : StrengthViewfinder {
+    override val request = MutableStateFlow<SurfaceRequest?>(null)
+    override val failed = MutableStateFlow(false)
+    val wishes = mutableListOf<Boolean>()
+
+    val opens: Int
+        get() = wishes.count { it }
+
+    val closes: Int
+        get() = wishes.count { !it }
+
+    override fun open() {
+        wishes += true
+    }
+
+    override fun close() {
+        wishes += false
+    }
+}
+
+/**
+ * La tableta entera, cableada como en la app. De fábrica el PC está emparejado en la red local y responde; los canales
+ * del directo se le dan con [liveChannel].
+ */
+class StrengthWorld(
+    pairing: PcPairing? = LAN_PAIRING,
+) {
+    val sessions = FakeSessions()
+    val files = FakeFiles()
+    val pairings = FakePairings(pairing)
+    val link = FakeLink()
+    val camera = FakeCamera(files)
+    val device = FakeDevice()
+    val monotonic = FakeMonotonic()
+    val timer = TestTimer()
+    val viewfinder = FakeViewfinder()
+    val clock: Clock = Clock.fixed(T0.plusSeconds(86_400), ZoneOffset.UTC)
+    private var ids = 0
+    val recorder = StrengthRecorder(camera, sessions, pairings, link, monotonic, timer)
+    val stop = StopStrengthSession(recorder, clock)
+    val uploads = UploadPendingRecording(sessions, files, pairings, link, clock)
+    val pcStatus = PcStatus(pairings, link)
+    val pairPc = PairPc(pairings, link)
+    val processScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    val host = StrengthRecordingHost(
+        recorder = recorder,
+        startSession = StartStrengthSession(FakeSettings(), files, recorder, clock, IdSource { "nueva-${++ids}" }),
+        stopSession = stop,
+        battery = BatteryGuard(device, stop, timer),
+        closeInterruptedSessions = CloseInterruptedStrengthSessions(sessions, files, clock),
+        scope = processScope,
+    )
+    val recordings = StrengthRecordings(sessions, files, uploads, Dispatchers.Unconfined)
+
+    /** El canal que dará el próximo `openLive`. */
+    fun liveChannel(): FakeChannel = FakeChannel(LiveState.Open).also { link.channels += it }
+
+    fun strengthViewModel(): StrengthViewModel = StrengthViewModel(host, recordings, pcStatus, device, viewfinder)
+
+    fun recordingViewModel(): RecordingViewModel = RecordingViewModel(host, timer)
+
+    fun stoppedViewModel(): StoppedViewModel = StoppedViewModel(host, recordings, pcStatus)
+
+    fun pairingViewModel(): PairingViewModel = PairingViewModel(pairPc)
+}

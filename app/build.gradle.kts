@@ -103,17 +103,24 @@ dependencies {
     // de :app, y por `implementation` de :data:sessions no llega. Sin esto, el día que alguien inyecte
     // `RunDailyExport` —el trabajador periódico del grupo 3— :app no compila.
     implementation(project(":data:export"))
-    // El único módulo con INTERNET (CLAUDE.md, regla 7): el cliente del modelo que corre en el PC del
-    // usuario con Ollama (docs/10 §145–§148). Entra por su `RemoteModelModule`, que provee
-    // `BookQuestionModel` al grafo, y por su manifiesto, que trae el permiso y el texto en claro al
-    // fusionado; la app no lo nombra. Que los dos vengan solo de aquí lo vigila NetworkPermissionOriginTest.
+    // Uno de los dos módulos con INTERNET (CLAUDE.md, regla 7; el otro, :data:strength-remote, más abajo): el
+    // cliente del modelo que corre en el PC del usuario con Ollama (docs/10 §145–§148). Entra por su
+    // `RemoteModelModule`, que provee `BookQuestionModel` al grafo, y por su manifiesto, que trae el permiso y
+    // el texto en claro al fusionado; la app no lo nombra. Que los dos lleguen solo de esos dos módulos —y de
+    // la biblioteca de red del de la fuerza— lo vigila NetworkPermissionOriginTest.
     implementation(project(":qgen:remote"))
     // Los extractores de la ingesta (docs/05 §2) entran en el grafo por su @IntoSet; la app no los nombra.
     implementation(project(":data:ingest-pdf"))
     implementation(project(":data:ingest-text"))
     // La fuerza (fase 12): `strength.db`, sus ajustes y el puerto con que la exportación y la restauración la leen y
-    // escriben entran en el grafo por su `StrengthDataModule`; la app no los nombra (docs/09 G718).
+    // escriben entran en el grafo por su `StrengthDataModule`; la app no los nombra (docs/09 G718). Desde la capa B
+    // trae también la cámara, y con ella CAMERA, que solo puede llegar de aquí (CameraPermissionOriginTest).
     implementation(project(":data:strength"))
+    // El segundo módulo con INTERNET (fase 12, capa B; G745): el enlace con el servicio de la fuerza del PC, sobre
+    // OkHttp. Entra por su módulo de Hilt, que pone `StrengthPcLink` en el grafo, y por su manifiesto, con el permiso
+    // y el texto en claro; el de OkHttp (`okhttp-android`) trae otro INTERNET, que la guarda admite solo junto a este
+    // módulo (NetworkPermissionOriginTest). La app no lo nombra.
+    implementation(project(":data:strength-remote"))
     implementation(project(":tracking:api"))
     implementation(project(":feature:home"))
     implementation(project(":feature:comprehension"))
@@ -127,6 +134,9 @@ dependencies {
     implementation(project(":feature:reader"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:stats"))
+    // El módulo 49 (fase 12, capa B; provisional, G703): las cuatro pantallas de la fuerza, que registra
+    // StrengthNavigation.kt; hasta la capa G, solo se llega a ellas en Lectio dev (G704).
+    implementation(project(":feature:strength"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -165,7 +175,8 @@ dependencies {
 }
 
 // La guarda automática de la regla 7 (NetworkPermissionOriginTest) lee dos cosas que Gradle no ve como
-// entradas de los tests de :app, y aquí se declaran a mano:
+// entradas de los tests de :app, y aquí se declaran a mano (la de CAMERA, CameraPermissionOriginTest, lee la
+// primera con el mismo analizador, ManifestMergerReport):
 //
 //  - El **informe del fusionado de manifiestos**, que dice de qué módulo o biblioteca viene cada permiso y
 //    cada atributo; el manifiesto fusionado solo dice qué hay. Lo escribe `process<Variante>MainManifest`

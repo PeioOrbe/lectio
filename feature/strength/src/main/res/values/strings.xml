@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cadenas de la sección de la fuerza (fase 12, capa B; contrato de la capa B §6.1, G750). Las mismas claves están en
+  values-en (TranslationsTest) y ninguna hace las afirmaciones de docs/00 §4 (ForbiddenClaimsTest).
+
+  Tres reglas mandan sobre todo lo de aquí:
+   - **En esta capa el PC solo recibe y guarda.** Nada cuenta en vivo, nada se analiza y no hay registro: donde la
+     maqueta prometía recuento, pitidos o preguntas en el descanso, aquí se dice que todavía no los hay, y cada sesión
+     lleva «sin analizar» (CLAUDE.md regla 2, docs/00 P1).
+   - **Ninguna promesa**: ni de fuerza, ni de técnica, ni de cargas, ni de lo que hará el análisis cuando exista. Lo
+     que se dice que «pasará» es lo que el código hace: subir con la sección abierta y el PC respondiendo, parar al 2 %
+     de batería sin cargar.
+   - **Las cifras no se copian**: los porcentajes de la batería, el espacio y el puerto llegan como argumentos desde
+     `StrengthPreflight`, `BatteryGuard` y `StrengthDefinitions`.
+-->
+<resources>
+
+    <!-- ===================================================================================
+         Fuerza (destino `Strength`): el encuadre, el PC, la batería, «Grabar» y las últimas sesiones.
+         =================================================================================== -->
+
+    <string name="strength_title">Fuerza</string>
+    <string name="strength_viewfinder_label">Cámara frontal · lo que se graba</string>
+    <string name="strength_viewfinder_opening">Abriendo la cámara…</string>
+    <string name="strength_viewfinder_unavailable">La cámara frontal no se pudo abrir.</string>
+    <string name="strength_retry">Volver a probar</string>
+    <string name="strength_camera_denied">Sin permiso para usar la cámara, Lectio no puede grabar la sesión.</string>
+    <string name="strength_camera_allow">Permitir la cámara</string>
+    <string name="strength_camera_blocked">Android ya no vuelve a preguntar: el permiso de la cámara se da en los ajustes de Lectio.</string>
+    <string name="strength_camera_open_settings">Abrir los ajustes de Lectio</string>
+
+    <!-- La tarjeta del PC: sus títulos son las frases de «Probar conexión» (§4.5). -->
+    <string name="strength_pc_checking">Comprobando el PC…</string>
+    <string name="strength_pc_responds">El PC responde</string>
+    <string name="strength_pc_responds_detail">Si el enlace se abre al empezar, la sesión se le manda en directo. Todavía no cuenta nada en vivo: en esta versión el PC solo guarda la grabación.</string>
+    <string name="strength_pc_unreachable">El PC no responde</string>
+    <string name="strength_pc_unreachable_detail">Se grabará igual, y la grabación se le subirá cuando responda con esta sección abierta.</string>
+    <string name="strength_pc_not_paired">Sin emparejar</string>
+    <string name="strength_pc_not_paired_detail">Sin un PC emparejado, la sesión se graba solo en la tableta.</string>
+    <string name="strength_pc_wrong_token">Token incorrecto</string>
+    <string name="strength_pc_wrong_token_detail">El PC responde, pero no acepta el token guardado: se grabará sin enviarle nada.</string>
+    <string name="strength_pc_not_lectio">No es el servicio de Lectio</string>
+    <string name="strength_pc_not_lectio_detail">En esa dirección contesta otra cosa: se grabará sin enviarle nada. Revisa el puerto en «El PC».</string>
+    <string name="strength_pc_other_protocol">Es de otra versión</string>
+    <string name="strength_pc_other_protocol_detail">El servicio del PC habla otra versión del protocolo, y esta app habla la %1$d. La sesión se graba igual en la tableta.</string>
+    <string name="strength_pc_not_local">Esa dirección no es de tu red local</string>
+    <string name="strength_pc_not_local_detail">Lectio solo habla con el PC por http y dentro de tu red local: se grabará sin enviarle nada.</string>
+    <string name="strength_pc_pair">Emparejar el PC</string>
+    <string name="strength_pc_review">Revisar la dirección y el token</string>
+
+    <!-- Avisos que no impiden grabar (§4.1). Los porcentajes, de StrengthPreflight y BatteryGuard. -->
+    <string name="strength_battery">Batería al %1$d %%</string>
+    <string name="strength_battery_charging">Batería al %1$d %%, cargando</string>
+    <string name="strength_battery_unknown">Batería: el sistema no dice cuánta queda</string>
+    <string name="strength_battery_detail">Lo que gasta una sesión está sin medir.</string>
+    <string name="strength_battery_low_detail">Por debajo del %1$d %%: si puedes, enchúfala; si no, se graba igual. Al %2$d %% sin cargar, la grabación se para sola y lo grabado se guarda.</string>
+    <string name="strength_storage_low">Quedan menos de %1$d GB libres. Si la tableta se llena, la grabación se para y lo grabado hasta ahí se guarda.</string>
+
+    <string name="strength_record">Grabar</string>
+    <string name="strength_record_without_pc">Grabar sin PC</string>
+    <string name="strength_record_starting">Empezando…</string>
+    <string name="strength_record_hint">Un toque para empezar; para parar, mantener pulsado. No se apunta nada antes de grabar.</string>
+    <string name="strength_record_no_camera">Sin permiso de cámara no se puede grabar.</string>
+    <string name="strength_start_failed_camera">No se pudo empezar: la cámara frontal no respondió.</string>
+    <string name="strength_start_failed_storage">No se pudo empezar: la grabación no se pudo escribir en la tableta.</string>
+    <string name="strength_start_failed">No se pudo empezar a grabar.</string>
+
+    <!-- Las últimas sesiones: fecha, duración del vídeo con «sin analizar», y dónde está la grabación. -->
+    <string name="strength_recent_title">Últimas sesiones</string>
+    <string name="strength_recent_empty">Todavía no hay ninguna sesión grabada.</string>
+    <string name="strength_recent_error">No se pudieron leer las sesiones.</string>
+    <string name="strength_row_not_analyzed">%1$s · sin analizar</string>
+    <string name="strength_state_recording">Grabando</string>
+    <string name="strength_state_open">Sin cerrar</string>
+    <string name="strength_state_received">Recibida por el PC</string>
+    <string name="strength_state_pending">Pendiente de subir · %1$s</string>
+    <string name="strength_state_pending_no_size">Pendiente de subir</string>
+    <string name="strength_state_uploading">Subiendo · %1$s de %2$s</string>
+    <string name="strength_state_lost">Grabación perdida</string>
+    <string name="strength_state_interrupted">Interrumpida · %1$s</string>
+
+    <string name="strength_pc_entry">El PC</string>
+    <string name="strength_pc_entry_detail">La dirección y el token del servicio de Lectio en el PC</string>
+    <string name="strength_pc_entry_paired">Emparejado</string>
+    <string name="strength_pc_entry_not_paired">Sin emparejar</string>
+
+    <!-- Duraciones y tamaños: hacia abajo, nunca más de lo que hay (StrengthFormat.kt). -->
+    <string name="strength_duration_seconds">%1$d s</string>
+    <string name="strength_duration_minutes">%1$d min</string>
+    <string name="strength_duration_hours">%1$d h %2$02d min</string>
+    <string name="strength_duration_unknown">duración sin medir</string>
+    <string name="strength_size_mb">%1$s MB</string>
+    <string name="strength_size_gb">%1$s GB</string>
+
+    <!-- ===================================================================================
+         Grabando (destino `StrengthRecording`), en oscuro. Sin recuento en vivo, y se dice.
+         =================================================================================== -->
+
+    <string name="strength_recording">Grabando</string>
+    <string name="strength_stopping">Parando la grabación…</string>
+    <string name="strength_link_offline">Sin enlace con el PC: se graba igual</string>
+    <string name="strength_link_sending">Enviando al PC</string>
+    <string name="strength_link_dropping">El directo con el PC se ha cortado: se graba igual, y se vuelve a enviar en cuanto se pueda</string>
+    <string name="strength_link_storage_full">El PC no tiene espacio: se graba igual, y la grabación entera queda pendiente de subir</string>
+    <plurals name="strength_link_gaps">
+        <item quantity="one">El enlace con el PC se ha cortado %d vez.</item>
+        <item quantity="other">El enlace con el PC se ha cortado %d veces.</item>
+    </plurals>
+    <string name="strength_no_live_count">Todavía no hay recuento en vivo: el PC solo guarda la grabación.</string>
+    <string name="strength_failure_camera">La cámara dejó de dar imagen: se para la grabación.</string>
+    <string name="strength_failure_storage">No se puede seguir escribiendo en la tableta: se para la grabación.</string>
+    <string name="strength_back_hint">Atrás no para la grabación: para pararla, mantén pulsado el botón de abajo.</string>
+    <string name="strength_hold_to_stop">Mantén pulsado para parar</string>
+    <string name="strength_stop_action">Parar la grabación</string>
+
+    <!-- ===================================================================================
+         Sesión terminada (destino `StrengthStopped`): lo que duró, dónde está la grabación y que no se analiza.
+         =================================================================================== -->
+
+    <string name="strength_stopped_title">Sesión terminada</string>
+    <string name="strength_stopped_missing">No se pudo leer esta sesión.</string>
+    <string name="strength_stopped_reason_battery">Se paró sola: la batería llegó al %1$d %% sin cargar.</string>
+    <string name="strength_stopped_reason_camera">Se paró sola: la cámara dejó de dar imagen.</string>
+    <string name="strength_stopped_reason_storage">Se paró sola: no se pudo seguir escribiendo en la tableta.</string>
+    <string name="strength_stopped_reason_process">No se cerró en orden: la app se cerró a mitad de la grabación, o la cámara no se dejó parar.</string>
+    <string name="strength_stopped_pc_title">La grabación y el PC</string>
+    <string name="strength_stopped_not_needed">El PC la tiene entera: la recibió en directo, sin cortes, y su copia es idéntica a la de la tableta.</string>
+    <string name="strength_stopped_done">El PC la tiene entera: se le subió y confirmó que es la misma que la de la tableta.</string>
+    <string name="strength_stopped_lost">Grabación perdida: en la tableta no hay ninguna grabación que subir.</string>
+    <string name="strength_stopped_pending">Falta subirla entera al PC.</string>
+    <string name="strength_stopped_pending_size">Falta subirla entera al PC: %1$s.</string>
+    <string name="strength_stopped_reason_offline">Se grabó sin enlace con el PC.</string>
+    <plurals name="strength_stopped_reason_gaps">
+        <item quantity="one">El enlace con el PC se cortó %d vez durante la sesión.</item>
+        <item quantity="other">El enlace con el PC se cortó %d veces durante la sesión.</item>
+    </plurals>
+    <string name="strength_stopped_reason_unclosed">Como no se cerró en orden, el PC no pudo confirmar que la tenía entera.</string>
+    <string name="strength_stopped_reason_unconfirmed">El PC no confirmó a tiempo que la tenía entera.</string>
+    <string name="strength_stopped_uploading">Subiendo al PC · %1$s de %2$s</string>
+    <string name="strength_stopped_preparing">Preparando la subida…</string>
+    <string name="strength_stopped_queued">En espera: el PC está recibiendo otra grabación, y se suben de una en una.</string>
+    <string name="strength_stopped_needs_pc">Se subirá con la sección de Fuerza abierta y el PC respondiendo.</string>
+    <string name="strength_stopped_last_error">La última subida no terminó: %1$s.</string>
+    <string name="strength_upload_error_network">el PC dejó de responder</string>
+    <string name="strength_upload_error_conflict">el PC y la tableta no coincidían en cuánto llevaba</string>
+    <string name="strength_upload_error_mismatch">lo recibido no coincidía con la grabación, y el PC lo descartó para empezar de cero</string>
+    <string name="strength_upload_error_no_file">la grabación no estaba en la tableta</string>
+    <string name="strength_upload_error_other">no se sabe por qué</string>
+    <string name="strength_not_analyzed_note">Todavía no se analiza: en esta versión el PC solo guarda la grabación.</string>
+    <string name="strength_stopped_kept">La grabación se queda en la tableta: esta versión no borra ninguna.</string>
+    <string name="strength_back_to_strength">Volver a Fuerza</string>
+
+    <!-- ===================================================================================
+         El PC (destino `StrengthPairing`): dirección, token, «Probar conexión» y «Guardar» (§4.5).
+         =================================================================================== -->
+
+    <string name="strength_pairing_title">El PC</string>
+    <string name="strength_pairing_intro">La dirección y el token del servicio de Lectio que corre en tu PC. Se guardan solo en esta tableta, con el token cifrado, y no viajan en la copia de seguridad: tras restaurar en otra tableta hay que volver a emparejar.</string>
+    <string name="strength_pairing_address">Dirección del PC</string>
+    <string name="strength_pairing_address_hint">Con el puerto; si falta, %1$d. Por ejemplo, 192.168.1.20:%1$d</string>
+    <string name="strength_pairing_token">Token</string>
+    <string name="strength_pairing_test">Probar conexión</string>
+    <string name="strength_pairing_testing">Probando…</string>
+    <string name="strength_pairing_save">Guardar</string>
+    <string name="strength_test_responds">El PC responde, y el token vale.</string>
+    <string name="strength_test_responds_without_token">Es el servicio de Lectio. Sin token no se sabe si el que guardes valdrá: escríbelo y vuelve a probar.</string>
+    <string name="strength_test_wrong_token">Token incorrecto: el PC responde, pero no acepta ese token.</string>
+    <string name="strength_test_not_lectio">No es el servicio de Lectio: en esa dirección contesta otra cosa. Revisa el puerto.</string>
+    <string name="strength_test_other_protocol">Es de otra versión: el servicio del PC habla otra versión del protocolo.</string>
+    <string name="strength_test_unreachable">El PC no responde: mira que esté encendido, con el servicio en marcha y en la misma red que la tableta.</string>
+    <string name="strength_test_not_local">Esa dirección no es de tu red local.</string>
+    <string name="strength_test_invalid_address">Esa dirección no se entiende.</string>
+    <string name="strength_test_missing_token">Falta el token.</string>
+    <string name="strength_test_save_failed">No se pudo guardar.</string>
+    <string name="strength_pairing_where_title">Dónde se ven en el PC</string>
+    <string name="strength_pairing_where_ip">La IP: en una consola de Windows, «ipconfig» la da como «Dirección IPv4» de la conexión de casa.</string>
+    <string name="strength_pairing_where_token">El token: la consola del servicio de Lectio lo enseña la primera vez que arranca, y «python -m fuerza token» lo vuelve a enseñar.</string>
+
+    <!-- El acceso directo de Lectio dev (G704): lo publica StrengthShortcut, en :app, solo si la app es depurable. -->
+    <string name="strength_shortcut_short">Fuerza</string>
+    <string name="strength_shortcut_long">Fuerza: grabar una sesión</string>
+</resources>

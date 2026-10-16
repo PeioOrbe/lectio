@@ -1,0 +1,134 @@
+package app.lectio.feature.strength
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.NumberFormat
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+
+/*
+ * Cómo dicen las pantallas de la fuerza las duraciones, los tamaños y las fechas (fase 12, G750). La parte que decide
+ * —en qué unidad va cada cosa y cómo se redondea— es pura y tiene sus tests; la que pone las palabras lee las cadenas.
+ */
+
+/** Una duración partida como la dicen las pantallas: segundos por debajo del minuto, minutos, y horas con minutos. */
+internal sealed interface DurationParts {
+    data class Seconds(val seconds: Long) : DurationParts
+
+    data class Minutes(val minutes: Long) : DurationParts
+
+    data class Hours(
+        val hours: Long,
+        val minutes: Long,
+    ) : DurationParts
+}
+
+/**
+ * [micros] partidos, **redondeando hacia abajo**: 41 min 59 s son «41 min», como en un cronómetro, y nunca se dice más
+ * de lo que se grabó. Un negativo —no debería llegar ninguno— cuenta como cero.
+ */
+internal fun durationParts(micros: Long): DurationParts {
+    val seconds = micros.coerceAtLeast(0) / MICROS_PER_SECOND
+    return when {
+        seconds < SECONDS_PER_MINUTE -> DurationParts.Seconds(seconds)
+        seconds < SECONDS_PER_HOUR -> DurationParts.Minutes(seconds / SECONDS_PER_MINUTE)
+        else -> DurationParts.Hours(seconds / SECONDS_PER_HOUR, seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE)
+    }
+}
+
+/**
+ * El tiempo grabado que corre en la pantalla de grabación: «0:00», «23:15», «1:02:03». Hacia abajo, como
+ * [durationParts], y «0:00» antes del primer fotograma ([micros] nulo), que es cuando todavía no se ha grabado nada.
+ * Son cifras y no palabras, así que no va en las cadenas: se leen igual en los dos idiomas.
+ */
+internal fun elapsedClock(micros: Long?): String {
+    val seconds = (micros ?: 0).coerceAtLeast(0) / MICROS_PER_SECOND
+    val hours = seconds / SECONDS_PER_HOUR
+    val minutes = seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
+    val rest = seconds % SECONDS_PER_MINUTE
+    return if (hours > 0) {
+        "%d:%02d:%02d".format(Locale.ROOT, hours, minutes, rest)
+    } else {
+        "%d:%02d".format(Locale.ROOT, minutes, rest)
+    }
+}
+
+/** La unidad de un tamaño de fichero. */
+internal enum class SizeUnit {
+    MB,
+    GB,
+}
+
+/** Un tamaño listo para decirlo: la cifra con el separador decimal del idioma y su unidad. */
+internal data class SizeParts(
+    val amount: String,
+    val unit: SizeUnit,
+)
+
+/**
+ * [bytes] en **unidades decimales** (1 GB = 10⁹ bytes), las mismas del «4 GB» de `StrengthPreflight.MIN_FREE_BYTES`:
+ * por debajo de 1 GB, megas sin decimales; desde 1 GB, gigas con uno. Redondeado hacia abajo, como las duraciones: una
+ * subida a medias no dice nunca que lleva más de lo que lleva, y «3,4 de 3,4 GB» solo sale con todo enviado o casi.
+ */
+internal fun sizeParts(
+    bytes: Long,
+    locale: Locale,
+): SizeParts {
+    val safe = bytes.coerceAtLeast(0)
+    return if (safe < BYTES_PER_GB) {
+        SizeParts(NumberFormat.getIntegerInstance(locale).format(safe / BYTES_PER_MB), SizeUnit.MB)
+    } else {
+        val gigas = BigDecimal.valueOf(safe).divide(BigDecimal.valueOf(BYTES_PER_GB), 1, RoundingMode.DOWN)
+        val format = NumberFormat.getNumberInstance(locale).apply {
+            minimumFractionDigits = 1
+            maximumFractionDigits = 1
+        }
+        SizeParts(format.format(gigas), SizeUnit.GB)
+    }
+}
+
+/** Los gigas enteros de [bytes], hacia abajo: el «4 GB» del aviso de espacio, que es un umbral y no una medida. */
+internal fun wholeGigabytes(bytes: Long): Long = bytes.coerceAtLeast(0) / BYTES_PER_GB
+
+/** «41 min», «45 s», «1 h 05 min»; «duración sin medir» sin dato. */
+@Composable
+internal fun durationText(micros: Long?): String = when (val parts = micros?.let(::durationParts)) {
+    null -> stringResource(R.string.strength_duration_unknown)
+    is DurationParts.Seconds -> stringResource(R.string.strength_duration_seconds, parts.seconds)
+    is DurationParts.Minutes -> stringResource(R.string.strength_duration_minutes, parts.minutes)
+    is DurationParts.Hours -> stringResource(R.string.strength_duration_hours, parts.hours, parts.minutes)
+}
+
+/** «120 MB», «3,4 GB». */
+@Composable
+internal fun sizeText(bytes: Long): String {
+    val parts = sizeParts(bytes, screenLocale())
+    return when (parts.unit) {
+        SizeUnit.MB -> stringResource(R.string.strength_size_mb, parts.amount)
+        SizeUnit.GB -> stringResource(R.string.strength_size_gb, parts.amount)
+    }
+}
+
+/** El día y la hora con el idioma de la pantalla: «16 oct 2026, 18:00», «Oct 16, 2026, 6:00 PM». */
+@Composable
+internal fun startedText(at: LocalDateTime): String = at.format(
+    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(screenLocale()),
+)
+
+/**
+ * El idioma de la app, no el de la JVM: en el móvil son el mismo, pero el segundo no lo elige el usuario (como en la
+ * biblioteca).
+ */
+@Composable
+private fun screenLocale(): Locale = LocalContext.current.resources.configuration.locales[0]
+
+private const val MICROS_PER_SECOND = 1_000_000L
+private const val SECONDS_PER_MINUTE = 60L
+private const val SECONDS_PER_HOUR = 3_600L
+private const val BYTES_PER_MB = 1_000_000L
+private const val BYTES_PER_GB = 1_000_000_000L

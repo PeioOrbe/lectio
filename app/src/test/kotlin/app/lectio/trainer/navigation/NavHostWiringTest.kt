@@ -107,6 +107,12 @@ private val SCREENS = listOf(
     Screen("Experiments", "app.lectio.feature.experiments.ExperimentsRouteKt", "ExperimentsRoute"),
     Screen("ExperimentSetup", "app.lectio.feature.experiments.SetupRouteKt", "SetupRoute"),
     Screen("ExperimentRun", "app.lectio.feature.experiments.RunRouteKt", "RunRoute"),
+    // los cuatro de la fuerza (fase 12, capa B), en :feature:strength, el módulo 49 (provisional, G703); los
+    // registra StrengthNavigation.kt dentro de `lectioGraph`
+    Screen("Strength", "app.lectio.feature.strength.StrengthRouteKt", "StrengthRoute"),
+    Screen("StrengthRecording", "app.lectio.feature.strength.RecordingRouteKt", "RecordingRoute"),
+    Screen("StrengthStopped", "app.lectio.feature.strength.StoppedRouteKt", "StoppedRoute"),
+    Screen("StrengthPairing", "app.lectio.feature.strength.PairingRouteKt", "PairingRoute"),
 )
 
 /**

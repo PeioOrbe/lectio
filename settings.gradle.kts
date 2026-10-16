@@ -98,6 +98,8 @@ include(":feature:settings")
 include(":feature:drills")
 // Fase 8: el preregistro, el informe de un experimento y las pruebas de transferencia (docs/08 §2–§4).
 include(":feature:experiments")
+// Fase 12, capa B: las pantallas de la fuerza (docs/07 §11); hasta la capa G, solo en Lectio dev (docs/09 G704).
+include(":feature:strength")
 
 // Fase 3: el validador del JSON del corpus curado (docs/02 §3, docs/06 §2.3). Aplicación de
 // consola en JVM puro: no entra en el APK, y `lectio.quality` impide que nadie la enlace.

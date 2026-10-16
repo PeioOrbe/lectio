@@ -1,0 +1,244 @@
+package app.lectio.feature.strength
+
+import app.lectio.core.model.StrengthEndReason
+import app.lectio.core.model.StrengthUploadState
+import app.lectio.domain.strength.CameraUnavailableException
+import app.lectio.domain.strength.PcState
+import app.lectio.domain.strength.PreflightWarnings
+import app.lectio.domain.strength.UploadProgress
+import java.io.IOException
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/*
+ * La sección de la fuerza antes de grabar (fase 12, G750; contrato de la capa B §6.1; maquetas «La sección» y «Sin
+ * PC»): el encuadre, el PC, la batería, «Grabar» y las últimas sesiones, en valores de presentación. Lo que decide cada
+ * cosa es de `:domain` —`PcStatus`, `StrengthPreflight`, `UploadPendingRecording`—; aquí solo se traduce.
+ *
+ * **Nada de lo que se enseña es un análisis**: en esta capa el PC solo guarda la grabación, así que de cada sesión se
+ * dicen su fecha, lo que duró el vídeo y dónde está la grabación, con «sin analizar» al lado (CLAUDE.md regla 2,
+ * docs/00 P1). Ni series, ni reps, ni cargas.
+ */
+
+/** El permiso de la cámara, como lo sabe la pantalla (lo pide al entrar, §6.1). */
+enum class CameraAccess {
+    /** Todavía no se ha mirado. */
+    UNKNOWN,
+    GRANTED,
+
+    /** Sin conceder, y Android volvería a preguntar. */
+    DENIED,
+
+    /** Sin conceder, y Android ya no pregunta: solo queda la pantalla de ajustes de la app. */
+    BLOCKED,
+}
+
+/** Lo que enseña la caja del encuadre. */
+enum class ViewfinderState {
+    /** Sin permiso de cámara: se dice, con el botón para pedirlo. */
+    PERMISSION_NEEDED,
+
+    /** Sin permiso y Android ya no pregunta: se dice dónde se da. */
+    BLOCKED,
+
+    OPENING,
+
+    /** El encuadre de la cámara, pintado por `CameraXViewfinder`. */
+    SHOWING,
+
+    /** La cámara frontal no se dejó abrir. */
+    UNAVAILABLE,
+}
+
+/**
+ * La batería antes de grabar (§4.1): [percent] null si el sistema no lo dice; [low] por debajo del 40 % 🟦 sin cargar,
+ * que es un aviso y **no impide nada**.
+ */
+data class BatteryView(
+    val percent: Int?,
+    val charging: Boolean,
+    val low: Boolean,
+)
+
+/** Por qué no empezó una grabación. */
+enum class StartFailure {
+    /** La cámara frontal no se dejó preparar (`CameraUnavailableException`). */
+    CAMERA,
+
+    /** La grabación no se pudo escribir en la tableta (`IOException`). */
+    STORAGE,
+
+    OTHER,
+}
+
+/** Dónde está la grabación de una sesión, en el orden en que lo dice la lista. */
+sealed interface RowStatus {
+    /** La que se graba ahora. */
+    data object Recording : RowStatus
+
+    /**
+     * Sin cerrar y no es la que se graba: la dejó el proceso al morir. Casi nunca se ve, porque abrir la sección la
+     * cierra como interrumpida; si se ve, es que esa pasada falló.
+     */
+    data object Open : RowStatus
+
+    /** El PC la tiene entera: en directo y comprobada (`NOT_NEEDED`) o subida y confirmada (`DONE`). */
+    data object Received : RowStatus
+
+    /** Falta subirla; [totalBytes], lo que ocupa su fichero, null si no se pudo mirar. */
+    data class Pending(val totalBytes: Long?) : RowStatus
+
+    /** Subiéndose ahora: lo que el PC dice tener de [totalBytes]. */
+    data class Uploading(
+        val sentBytes: Long,
+        val totalBytes: Long,
+    ) : RowStatus
+
+    /** No hay grabación en la tableta que subir. */
+    data object Lost : RowStatus
+}
+
+/**
+ * Una de las últimas sesiones: cuándo empezó, lo que duró su vídeo —null sin ningún fotograma, «duración sin medir»—,
+ * si se interrumpió y dónde está su grabación.
+ */
+data class SessionRow(
+    val id: String,
+    val startedAt: LocalDateTime,
+    val durationMicros: Long?,
+    val interrupted: Boolean,
+    val status: RowStatus,
+)
+
+/** La lista: cargando, lo que hay, o que no se pudo leer. */
+sealed interface RecentSessions {
+    data object Loading : RecentSessions
+
+    data class Ready(val rows: List<SessionRow>) : RecentSessions
+
+    data object Failed : RecentSessions
+}
+
+/**
+ * @property pc lo que respondió el PC la última vez que se le preguntó; null mientras se pregunta.
+ * @property starting «Grabar» está preparando la cámara y abriendo el directo: no se puede volver a tocar, y atrás
+ *   espera (`StrengthRoute`).
+ */
+data class StrengthUiState(
+    val viewfinder: ViewfinderState = ViewfinderState.PERMISSION_NEEDED,
+    val pc: PcState? = null,
+    val battery: BatteryView = BatteryView(percent = null, charging = false, low = false),
+    val lowStorage: Boolean = false,
+    val starting: Boolean = false,
+    val startFailure: StartFailure? = null,
+    val recent: RecentSessions = RecentSessions.Loading,
+) {
+    /** Sin permiso de cámara no se graba (§6.1); con la cámara sin abrir, sí se intenta: lo dirá `prepare`. */
+    val canRecord: Boolean
+        get() = viewfinder != ViewfinderState.PERMISSION_NEEDED && viewfinder != ViewfinderState.BLOCKED && !starting
+
+    /** «Grabar» si el PC respondió, o mientras se le pregunta; «Grabar sin PC» si no (maqueta «Sin PC»). */
+    val withoutPc: Boolean
+        get() = pc != null && pc != PcState.Responds
+}
+
+sealed interface StrengthIntent {
+    data object Back : StrengthIntent
+
+    /** «Grabar»: lo resuelve la ruta, que es quien puede leer el dispositivo del momento (`deviceContext`). */
+    data object Record : StrengthIntent
+
+    /** «Volver a probar» de la tarjeta del PC. */
+    data object RetryPc : StrengthIntent
+
+    /** «Volver a probar» del encuadre. */
+    data object RetryViewfinder : StrengthIntent
+
+    /** «Permitir la cámara»: lo resuelve la ruta, que tiene el lanzador del permiso. */
+    data object AllowCamera : StrengthIntent
+
+    /** «Abrir los ajustes de Lectio», cuando Android ya no pregunta: lo resuelve la ruta. */
+    data object OpenAppSettings : StrengthIntent
+
+    /** «El PC»: navegación. */
+    data object OpenPairing : StrengthIntent
+}
+
+/**
+ * De los datos de `:domain` a lo que pinta la sección. Funciones puras: se prueban sin ViewModel ni Compose, y el
+ * ViewModel solo les pasa lo que ya ha leído.
+ */
+internal object StrengthMapping {
+    /** Lo que enseña la caja del encuadre, del permiso y de lo que dice la cámara. */
+    fun viewfinder(
+        access: CameraAccess,
+        showing: Boolean,
+        failed: Boolean,
+    ): ViewfinderState = when {
+        access == CameraAccess.BLOCKED -> ViewfinderState.BLOCKED
+        access != CameraAccess.GRANTED -> ViewfinderState.PERMISSION_NEEDED
+        failed -> ViewfinderState.UNAVAILABLE
+        showing -> ViewfinderState.SHOWING
+        else -> ViewfinderState.OPENING
+    }
+
+    /** La batería de [percent] con los avisos de `StrengthPreflight`, que deciden qué es «poca». */
+    fun battery(
+        percent: Int?,
+        warnings: PreflightWarnings,
+    ): BatteryView = BatteryView(percent = percent, charging = warnings.charging, low = warnings.lowBattery)
+
+    /** Por qué no empezó, por lo que lanzó `StartStrengthSession`. */
+    fun startFailure(failure: Throwable): StartFailure = when (failure) {
+        is CameraUnavailableException -> StartFailure.CAMERA
+        is IOException -> StartFailure.STORAGE
+        else -> StartFailure.OTHER
+    }
+
+    /** Las últimas sesiones, cada una con [row]. */
+    fun recent(
+        sessions: List<RecordedSession>,
+        progress: UploadProgress?,
+        activeId: String?,
+        zone: ZoneId,
+    ): RecentSessions = RecentSessions.Ready(sessions.map { row(it, progress, activeId, zone) })
+
+    /**
+     * Una sesión de la lista. La hora de pared se pasa a la de [zone] aquí y no en la pantalla, para que las capturas
+     * no dependan de la zona de la máquina que las graba.
+     *
+     * - Sin cerrar: la que se graba ahora ([activeId]) o una que dejó el proceso.
+     * - `NOT_NEEDED` y `DONE` son lo mismo para quien mira la lista: el PC la tiene entera, comprobada.
+     * - `PENDING`: subiéndose si [progress] es suyo; si no, pendiente con su tamaño.
+     * - `LOST`: perdida.
+     *
+     * Interrumpida es cualquier final que no sea parar a mano: la batería, el espacio, la cámara o el proceso.
+     */
+    fun row(
+        session: RecordedSession,
+        progress: UploadProgress?,
+        activeId: String?,
+        zone: ZoneId,
+    ): SessionRow {
+        val record = session.record
+        val status = when {
+            record.endedAt == null -> if (record.id == activeId) RowStatus.Recording else RowStatus.Open
+            else -> when (record.uploadState) {
+                StrengthUploadState.NOT_NEEDED, StrengthUploadState.DONE -> RowStatus.Received
+                StrengthUploadState.LOST -> RowStatus.Lost
+                StrengthUploadState.PENDING ->
+                    progress
+                        ?.takeIf { it.sessionId == record.id }
+                        ?.let { RowStatus.Uploading(it.sentBytes, it.totalBytes) }
+                        ?: RowStatus.Pending(session.fileBytes)
+            }
+        }
+        return SessionRow(
+            id = record.id,
+            startedAt = LocalDateTime.ofInstant(record.startedAt, zone),
+            durationMicros = record.recordedDurationMicros,
+            interrupted = record.endReason != null && record.endReason != StrengthEndReason.USER_STOPPED,
+            status = status,
+        )
+    }
+}

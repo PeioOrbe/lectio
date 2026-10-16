@@ -1,0 +1,59 @@
+package app.lectio.feature.strength
+
+import app.lectio.domain.strength.StrengthPreflight
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.long
+import io.kotest.property.checkAll
+import java.util.Locale
+
+/**
+ * Cómo dicen las pantallas de la fuerza las duraciones, el tiempo que corre y los tamaños (`StrengthFormat.kt`): hacia
+ * abajo siempre —nunca más de lo que se grabó ni de lo que se subió— y con la unidad que toca.
+ */
+class StrengthFormatTest : StringSpec({
+
+    "las duraciones van en segundos, en minutos o en horas con minutos, hacia abajo" {
+        val rows = listOf(
+            0L to DurationParts.Seconds(0),
+            59_999_999L to DurationParts.Seconds(59),
+            60_000_000L to DurationParts.Minutes(1),
+            (41 * 60 + 59) * 1_000_000L to DurationParts.Minutes(41),
+            3_600_000_000L to DurationParts.Hours(1, 0),
+            (3_600 + 5 * 60 + 59) * 1_000_000L to DurationParts.Hours(1, 5),
+            -5L to DurationParts.Seconds(0),
+        )
+        rows.forEach { (micros, expected) -> withClue(micros) { durationParts(micros) shouldBe expected } }
+    }
+
+    "el tiempo que corre: m:ss y, desde la hora, h:mm:ss; 0:00 antes del primer fotograma" {
+        elapsedClock(null) shouldBe "0:00"
+        elapsedClock(999_999L) shouldBe "0:00"
+        elapsedClock(23L * 60_000_000 + 15_000_000) shouldBe "23:15"
+        elapsedClock(3_600_000_000L + 2 * 60_000_000 + 3_000_000) shouldBe "1:02:03"
+    }
+
+    "el reloj no dice nunca más de lo que dice la duración" {
+        checkAll(Arb.long(0L..20_000_000_000L)) { micros ->
+            val shown = elapsedClock(micros).split(':').map { it.toLong() }.fold(0L) { acc, part -> acc * 60 + part }
+            withClue(micros) { (shown * 1_000_000 <= micros) shouldBe true }
+        }
+    }
+
+    "los tamaños, en unidades decimales: megas enteros por debajo del giga, gigas con un decimal, hacia abajo" {
+        val spanish = Locale.forLanguageTag("es-ES")
+        sizeParts(60_000_000L, spanish) shouldBe SizeParts("60", SizeUnit.MB)
+        sizeParts(999_999_999L, spanish) shouldBe SizeParts("999", SizeUnit.MB)
+        sizeParts(1_000_000_000L, spanish) shouldBe SizeParts("1,0", SizeUnit.GB)
+        withClue("3,49 GB subidos no son «3,5»: una subida a medias no dice más de lo que lleva") {
+            sizeParts(3_499_999_999L, spanish) shouldBe SizeParts("3,4", SizeUnit.GB)
+        }
+        sizeParts(3_400_000_000L, Locale.ENGLISH) shouldBe SizeParts("3.4", SizeUnit.GB)
+    }
+
+    "el umbral del espacio se dice en gigas enteros: el de StrengthPreflight son 4" {
+        wholeGigabytes(StrengthPreflight.MIN_FREE_BYTES) shouldBe 4L
+    }
+})

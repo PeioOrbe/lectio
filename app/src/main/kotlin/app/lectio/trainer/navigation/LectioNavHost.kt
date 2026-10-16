@@ -3,6 +3,7 @@ package app.lectio.trainer.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -72,8 +73,10 @@ fun LectioNavHost(
         }
         onSharedOpened()
     }
+    // Lectio dev sí, la de publicación no: el camino provisional a la fuerza (G704, StrengthNavigation.kt).
+    val debuggable = LocalContext.current.isDebuggable
     NavHost(navController = navController, startDestination = Home) {
-        lectioGraph(navController, sharedText, onSharedTextTaken)
+        lectioGraph(navController, sharedText, onSharedTextTaken, debuggable)
     }
 }
 
@@ -95,6 +98,7 @@ internal fun NavGraphBuilder.lectioGraph(
     navController: NavHostController,
     sharedText: () -> String? = { null },
     onSharedTextTaken: () -> Unit = {},
+    debuggable: Boolean = false,
 ) {
     // Un paso hecho vuelve a un anfitrión nuevo, que sustituye al de debajo y al paso (SessionNavigation.kt).
     val backToHost: (String) -> Unit = navController::showSessionHost
@@ -393,6 +397,9 @@ internal fun NavGraphBuilder.lectioGraph(
             onStartSession = navController::showSessionHost,
         )
     }
+    // La fuerza (fase 12, StrengthNavigation.kt): dentro del grafo, para que LectioNavGraphTest vea sus rutas, y con
+    // su enlace profundo solo si [debuggable] (G704).
+    strengthGraph(navController, debuggable)
 }
 
 /*
