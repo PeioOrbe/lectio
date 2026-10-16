@@ -42,9 +42,15 @@ import org.junit.Test
  *    líneas de comentario: nombrar `HttpURLConnection` en un KDoc no abre nada.
  *  - **Jsoup se usa en `:data:ingest-epub` para analizar el XHTML de los libros** (fase 11, G600), y Jsoup
  *    sabe abrir conexiones. Lo que la guarda deja pasar es `Jsoup.parse` de una cadena o de un flujo que ya
- *    está en memoria; lo que caza es `Jsoup.connect`, `Jsoup.newSession`, sus clases de conexión y
- *    `Jsoup.parse` con una URL. Un `Jsoup.parse(direccion, PLAZO)` con el plazo en una constante no lo ve:
- *    sin tipos, no se distingue de `Jsoup.parse(html, BASE)`.
+ *    está en memoria; lo que caza es `Jsoup.connect` y `Jsoup.newSession` —también como referencia,
+ *    `Jsoup::connect`—, sus clases de conexión, `Jsoup.parse` con una URL, las dos conexiones que da un
+ *    documento ya analizado —`Document.connection()` y los formularios (`forms()`, `expectForm`,
+ *    `FormElement`), cuyo `submit()` devuelve una conexión lista— y los alias que esconden el nombre
+ *    (`import org.jsoup.Jsoup as J`, un `typealias` de `Jsoup`) (revisión de la capa B, B14). Un
+ *    `Jsoup.parse(direccion, PLAZO)` con el plazo en una constante no lo ve: sin tipos, no se distingue de
+ *    `Jsoup.parse(html, BASE)`. Tampoco un `forms()` llamado sin receptor dentro de un `with(documento)`: ese
+ *    patrón necesita el punto delante para no confundirse con una función del proyecto que se llama igual
+ *    (`connection()` sí se caza sin punto).
  */
 class NetworkPermissionOriginTest {
 
@@ -249,6 +255,44 @@ class NetworkPermissionOriginTest {
     }
 
     /**
+     * Fila a fila, lo de Jsoup que no lleva su nombre delante (revisión de la capa B, B14): las conexiones que da
+     * un documento ya analizado —el que devuelve `Jsoup.parse`, sin importar nada de red— y el nombre escondido
+     * detrás de una referencia o de un alias. Y lo que se le parece sin serlo, tal como está hoy en el proyecto.
+     */
+    @Test
+    fun laGuardaCazaLoQueAbreUnDocumentoDeJsoupYLosAlias() {
+        val opens = listOf(
+            // lo que un documento ya analizado abre sin importar nada de red
+            "val page = Html.parse(bytes).connection().url(href).get()",
+            "val page = doc.connection ( ).get()",
+            "with(doc) { connection().get() }",
+            "doc.select(\"form\").forms().first().submit().execute()",
+            "val forms = doc.forms()",
+            "val response = doc.expectForm(\"form\").submit().execute()",
+            "val form = element as FormElement",
+            "import org.jsoup.nodes.FormElement",
+            // el nombre escondido detrás de una referencia o de un alias
+            "val open = Jsoup::connect",
+            "val open = org.jsoup.Jsoup :: newSession",
+            "import org.jsoup.Jsoup as J",
+            "import org.jsoup.Jsoup.connect as open",
+            "import org.jsoup.Connection as C",
+            "private typealias J = org.jsoup.Jsoup",
+        )
+        val doesNotOpen = listOf(
+            "private val pool: WordPool by lazy { WordPool(ID, select(forms())) }",
+            "fun forms(limit: Int = RankedLexicon.DEFAULT_RARE_ABOVE): List<String> {",
+            "p.submit(s.trial, t, given, millis)",
+            "keyboardActions = KeyboardActions(onDone = { submit() }),",
+            "val text = doc.body().wholeText()",
+            "val connections = countConnections(graph)",
+        )
+
+        opens.forEach { line -> withClue(line) { usesIn("x.kt", line).shouldNotBeEmpty() } }
+        doesNotOpen.forEach { line -> withClue(line) { usesIn("x.kt", line).shouldBeEmpty() } }
+    }
+
+    /**
      * Qué está mal en [origins] para algo que solo puede traer [REMOTE_MODULE]: que no esté (`null` o sin
      * ningún origen), o cada origen que no sea él.
      */
@@ -372,6 +416,13 @@ class NetworkPermissionOriginTest {
          * con una URL, que la descarga: cuando el primer argumento es `URL`, `java.net.URL` o `url`, o en la
          * forma de dos argumentos con un plazo en milisegundos (`Jsoup.parse(uri.toURL(), 3000)`). La de una
          * cadena (`Jsoup.parse(html, baseUri)`) y la de un flujo con su codificación no abren nada.
+         *
+         * Y lo que no lleva el nombre de Jsoup delante (B14): un `Document` —el que da `Jsoup.parse`, y en Kotlin
+         * sin importar nada— abre una conexión con `connection()`, y sus formularios con `submit()`, que se
+         * alcanzan por `forms()`, por `expectForm` o nombrando `FormElement`. `connection()` y `forms()` se
+         * buscan sin argumentos, porque el proyecto tiene un `forms(limit)`; y `forms()` con un punto delante,
+         * porque tiene también una lambda `forms` que se llama sin él. Y los alias: la referencia
+         * `Jsoup::connect`, el import con `as` y el `typealias`, que dejarían escribir la llamada con otro nombre.
          */
         val CONNECTION_APIS = listOf(
             Regex("""\b(Https?)?URLConnection\b"""),
@@ -386,6 +437,13 @@ class NetworkPermissionOriginTest {
             Regex("""\borg\.jsoup\.\*"""),
             Regex("""\bJsoup\s*\.\s*parse\(\s*(URL|java\.net\.URL|url)\b"""),
             Regex("""\bJsoup\s*\.\s*parse\([^,]*,\s*\d[\d_]*L?\s*\)"""),
+            Regex("""\bconnection\s*\(\s*\)"""),
+            Regex("""\.\s*forms\s*\(\s*\)"""),
+            Regex("""\bexpectForm\s*\("""),
+            Regex("""\bFormElement\b"""),
+            Regex("""\bJsoup\s*::\s*(connect|newSession)\b"""),
+            Regex("""\bimport\s+org\.jsoup\.Jsoup\s+as\b"""),
+            Regex("""\btypealias\s+\w+\s*=\s*(org\.jsoup\.)?Jsoup\b"""),
         )
 
         /** El informe real, leído una vez. Sin la propiedad o sin el fichero, falla diciendo por qué. */
