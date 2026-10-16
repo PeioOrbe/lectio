@@ -2,6 +2,7 @@ package app.lectio.domain
 
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SummaryLevel
@@ -52,9 +53,12 @@ data class BookQuizOffer(
     val bookFinished: Boolean,
     /** Lo que el modelo del PC tiene pendiente de este libro y si los ajustes le dejan enviar. */
     val generation: BookGeneration,
-    /** El más reciente empezado y sin entregar **si su alcance es el de hoy**: el que «Empezar» retoma. */
+    /**
+     * El más reciente **del libro** empezado y sin entregar **si su alcance es el de hoy**: el que «Empezar»
+     * retoma. Uno de capítulo (v12, G595) no sale aquí: esta oferta es la del libro.
+     */
     val openQuiz: BookQuizRecord?,
-    /** El último entregado, con su recuento; null si no se entregó ninguno. */
+    /** El último **del libro** entregado, con su recuento; null si no se entregó ninguno. */
     val lastCompleted: BookQuizSummary?,
 ) {
     /** La función está encendida en Ajustes, deje o no enviar todavía ([BookGeneration.access]). */
@@ -127,9 +131,11 @@ class ObserveBookQuizOffer(
     ): BookQuizOffer {
         // las veces preguntadas no cambian cuántas hay ni cuántas entrarían
         val candidates = BookQuizSelection.eligible(view, stored, emptyMap())
-        val open = summaries.filter { it.quiz.completedAt == null }
+        // la oferta es la del libro: los de capítulo (v12, G595) no se retoman ni se enseñan como el último
+        val ofBook = summaries.filter { it.quiz.scope == BookQuizScope.BOOK }
+        val open = ofBook.filter { it.quiz.completedAt == null }
             .maxWithOrNull(compareBy<BookQuizSummary>({ it.quiz.createdAt }, { it.quiz.id }))
-        val last = summaries.filter { it.quiz.completedAt != null }
+        val last = ofBook.filter { it.quiz.completedAt != null }
             .maxWithOrNull(compareBy<BookQuizSummary>({ it.quiz.completedAt }, { it.quiz.createdAt }, { it.quiz.id }))
         return BookQuizOffer(
             textId = view.text.id,
@@ -323,9 +329,15 @@ class StartBookQuiz(
         generation = status,
     )
 
-    /** El empezado y sin entregar del texto, con sus preguntas, si su alcance es el de [view]. */
+    /**
+     * El empezado y sin entregar **del libro** de este texto, con sus preguntas, si su alcance es el de
+     * [view]. Uno de capítulo (v12, G595) no se retoma aquí aunque los recuentos coincidan: no es de lo
+     * que se pide.
+     */
     private suspend fun resumable(view: TextOverview): BookQuizStart.Ready? {
-        val open = quizzes.openOf(view.text.id)?.takeIf { it.hasScopeOf(view) } ?: return null
+        val open = quizzes.openOf(view.text.id, BookQuizScope.BOOK, chapterSegmentId = null)
+            ?.takeIf { it.hasScopeOf(view) }
+            ?: return null
         return quizzes.itemsOf(open.id)
             .takeIf { it.isNotEmpty() }
             ?.let { BookQuizStart.Ready(open, it, resumed = true) }
@@ -351,6 +363,9 @@ class StartBookQuiz(
             chunksRead = view.chunksRead,
             chunkCount = view.chunkCount,
             chunksPending = status.chunksPending,
+            // escritos y no por defecto: es parte del alcance congelado, y aquí se decide (G595)
+            scope = BookQuizScope.BOOK,
+            chapterSegmentId = null,
         )
         val items = BookQuizSelection.select(candidates, seed).mapIndexed { i, pick -> pick.toItem(quiz.id, i) }
         quizzes.create(quiz, items)
@@ -480,13 +495,21 @@ class CompleteBookQuiz(
 }
 
 /**
- * El cuestionario se hizo sobre lo mismo que hay leído en [view]: los mismos trozos leídos de los mismos
- * y el libro igual de terminado. Los trozos leídos no se desleen, así que el mismo número es el mismo
- * conjunto.
+ * El cuestionario **del libro** se hizo sobre lo mismo que hay leído en [view]: es del libro y no de un
+ * capítulo (v12, G595), y lo leído es lo mismo —los mismos trozos leídos de los mismos y el libro igual de
+ * terminado—. Los trozos leídos no se desleen, así que el mismo número es el mismo conjunto.
+ *
+ * El alcance va primero: el de un capítulo con los mismos recuentos no pregunta por lo mismo, y retomarlo
+ * como el del libro enseñaría solo las preguntas de ese capítulo. El alcance de un capítulo se compara en
+ * la capa que lo selecciona.
  */
 private fun BookQuizRecord.hasScopeOf(view: TextOverview): Boolean {
     val finished = BookQuizSelection.isFinished(view)
-    return chunksRead == view.chunksRead && chunkCount == view.chunkCount && bookFinished == finished
+    return scope == BookQuizScope.BOOK &&
+        chapterSegmentId == null &&
+        chunksRead == view.chunksRead &&
+        chunkCount == view.chunkCount &&
+        bookFinished == finished
 }
 
 /**

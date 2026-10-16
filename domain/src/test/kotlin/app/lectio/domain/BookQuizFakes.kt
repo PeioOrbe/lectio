@@ -2,6 +2,7 @@ package app.lectio.domain
 
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SegmentKind
@@ -61,6 +62,8 @@ class FakeBookQuizRepository : BookQuizRepository {
         items: List<BookQuizItemRecord>,
     ) {
         check(quiz.id !in state.value) { "cuestionario repetido: ${quiz.id}" }
+        // como `BookQuizDao.create`: uno de capítulo dice cuál, y uno del libro no nombra ninguno
+        require((quiz.scope == BookQuizScope.CHAPTER) == (quiz.chapterSegmentId != null)) { "alcance incoherente" }
         check(items.all { it.quizId == quiz.id }) { "preguntas de otro cuestionario" }
         check(items.map { it.orderIndex }.toSet().size == items.size) { "posición repetida" }
         check(items.map { it.questionId }.toSet().size == items.size) { "pregunta repetida en ${quiz.id}" }
@@ -71,9 +74,15 @@ class FakeBookQuizRepository : BookQuizRepository {
 
     override suspend fun itemsOf(quizId: String): List<BookQuizItemRecord> = state.value[quizId]?.items.orEmpty()
 
-    override suspend fun openOf(textId: String): BookQuizRecord? = state.value.values
+    /** Por alcance, como `BookQuizDao.openOf` (v12): el del libro no es el de un capítulo, ni al revés. */
+    override suspend fun openOf(
+        textId: String,
+        scope: BookQuizScope,
+        chapterSegmentId: String?,
+    ): BookQuizRecord? = state.value.values
         .map { it.quiz }
         .filter { it.textId == textId && it.completedAt == null }
+        .filter { it.scope == scope && it.chapterSegmentId == chapterSegmentId }
         .maxWithOrNull(compareBy<BookQuizRecord>({ it.createdAt }, { it.id }))
 
     override fun observeSummariesOf(textId: String): Flow<List<BookQuizSummary>> = state.map { all ->

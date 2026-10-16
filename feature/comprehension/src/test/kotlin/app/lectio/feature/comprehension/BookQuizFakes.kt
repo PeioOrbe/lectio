@@ -3,6 +3,7 @@ package app.lectio.feature.comprehension
 import androidx.lifecycle.SavedStateHandle
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SegmentKind
@@ -265,10 +266,19 @@ internal class QuizRepository : BookQuizRepository {
 
     override suspend fun itemsOf(quizId: String): List<BookQuizItemRecord> = quizzes.value[quizId]?.items.orEmpty()
 
-    override suspend fun openOf(textId: String): BookQuizRecord? = quizzes.value.values
+    /** Por alcance, como `BookQuizDao.openOf` (v12, G595). */
+    override suspend fun openOf(
+        textId: String,
+        scope: BookQuizScope,
+        chapterSegmentId: String?,
+    ): BookQuizRecord? = quizzes.value.values
         .map { it.quiz }
         .filter { it.textId == textId && it.completedAt == null }
+        .filter { it.scope == scope && it.chapterSegmentId == chapterSegmentId }
         .maxByOrNull { it.createdAt }
+
+    /** El abierto del libro, que es el único que esta pantalla empieza o retoma: para los tests. */
+    suspend fun openOf(textId: String): BookQuizRecord? = openOf(textId, BookQuizScope.BOOK, chapterSegmentId = null)
 
     override fun observeSummariesOf(textId: String): Flow<List<BookQuizSummary>> = quizzes.map { all ->
         all.values.filter { it.quiz.textId == textId }
