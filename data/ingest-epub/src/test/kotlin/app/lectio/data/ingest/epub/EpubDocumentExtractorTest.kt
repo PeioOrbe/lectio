@@ -225,18 +225,29 @@ class EpubDocumentExtractorTest {
     }
 
     @Test
-    fun laOfuscacionDeFuentesNoEsDrmYCifrarConEllaUnCapituloSi() = runTest {
+    fun laOfuscacionDeFuentesNoEsDrmYCifrarConEllaLoQueSeLeeComoTextoSi() = runTest {
+        // con índice de EPUB 3 y de EPUB 2, para que cifrar cualquiera de los dos se pueda decir
         fun withEncryption(
             target: String,
-            algorithm: String,
+            algorithm: String?,
         ) = book(
             listOf("a.xhtml" to "<p>Texto en claro.</p>"),
-            extra = mapOf("META-INF/encryption.xml" to encryption(target, algorithm).toByteArray()),
+            navItems = """<li><a href="a.xhtml">Uno</a></li>""",
+            manifestExtra = """<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>""",
+            extra = mapOf(
+                "OEBPS/toc.ncx" to NCX.toByteArray(),
+                "META-INF/encryption.xml" to encryption(target, algorithm).toByteArray(),
+            ),
         )
-        text(withEncryption("OEBPS/fuentes/letra.otf", FONT_OBFUSCATION)) shouldBe "Texto en claro."
-        text(withEncryption("OEBPS/fuentes/letra.otf", "http://ns.adobe.com/pdf/enc#RC")) shouldBe "Texto en claro."
+        text(withEncryption("OEBPS/fuentes/letra.otf", FONT_OBFUSCATION)) shouldBe CLEAR_TEXT
+        text(withEncryption("OEBPS/fuentes/letra.otf", "http://ns.adobe.com/pdf/enc#RC")) shouldBe CLEAR_TEXT
         unreadable(withEncryption("OEBPS/fuentes/letra.otf", AES)) shouldBe UnreadableReasons.DRM
-        unreadable(withEncryption("OEBPS/a.xhtml", FONT_OBFUSCATION)) shouldBe UnreadableReasons.DRM
+        // lo que se lee como texto, cifrado con lo que sea, es DRM: el capítulo, el índice de los dos y el OPF
+        for (target in listOf("OEBPS/a.xhtml", "OEBPS/nav.xhtml", "OEBPS/toc.ncx", TestEpubs.OPF_PATH)) {
+            withClue(target) { unreadable(withEncryption(target, FONT_OBFUSCATION)) shouldBe UnreadableReasons.DRM }
+        }
+        // un EncryptedData que no dice su algoritmo cuenta como cifrado, aunque sea de una fuente
+        unreadable(withEncryption("OEBPS/fuentes/letra.otf", algorithm = null)) shouldBe UnreadableReasons.DRM
     }
 
     @Test
@@ -280,12 +291,14 @@ class EpubDocumentExtractorTest {
     }
 
     @Test
-    fun losTopesHacenIlegibleUnEpubQueLosPasa() = runTest {
+    fun losTopesDelZipDeLoQueSeLeeYDeLaCopiaHacenIlegibleUnEpubQueLosPasa() = runTest {
         val chapters = (1..4).map { "c$it.xhtml" to "<p>${"palabra ".repeat(400)}</p>" }
         val bytes = book(chapters)
         unreadable(bytes, EpubLimits(maxEntries = 4)) shouldContain "ficheros"
-        unreadable(bytes, EpubLimits(maxEntryBytes = 1_000)) shouldContain "1000 bytes"
-        unreadable(bytes, EpubLimits(maxTotalBytes = bytes.size.toLong() - 1)) shouldContain "el fichero pasa de"
+        unreadable(bytes, EpubLimits(maxEntryBytes = 1_000)) shouldContain "c1.xhtml pasa de 1000 bytes"
+        unreadable(bytes, EpubLimits(maxReadBytes = 300)) shouldContain "lo que hay que leer del EPUB pasa de 300 bytes"
+        // el de la copia a la caché, que mira el fichero comprimido tal como llega
+        unreadable(bytes, EpubLimits(maxFileBytes = bytes.size.toLong() - 1)) shouldContain "el fichero pasa de"
         val enough = EpubLimits(maxEntries = 7, maxEntryBytes = 4_000)
         extracted(ref(bytes), enough).doc.pages.single().lines.size shouldBe 4
         leftovers().shouldBeEmpty()
@@ -401,18 +414,30 @@ class EpubDocumentExtractorTest {
         const val AES = "http://www.w3.org/2001/04/xmlenc#aes128-cbc"
         const val ITEM_A = """<item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>"""
 
+        /** El texto de los libros de [laOfuscacionDeFuentesNoEsDrmYCifrarConEllaLoQueSeLeeComoTextoSi] cuando se leen. */
+        const val CLEAR_TEXT = "# Uno\nTexto en claro."
+
+        /** Un `toc.ncx` con una entrada, «Uno», al capítulo `a.xhtml`. */
+        val NCX = listOf(
+            """<?xml version="1.0" encoding="UTF-8"?>""",
+            """<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap>""",
+            """<navPoint id="p1"><navLabel><text>Uno</text></navLabel><content src="a.xhtml"/></navPoint>""",
+            "</navMap></ncx>",
+        ).joinToString("\n")
+
+        /** Un `encryption.xml` que cifra [target] con [algorithm], o sin `EncryptionMethod` si es null. */
         fun encryption(
             target: String,
-            algorithm: String,
-        ): String = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container"
-                xmlns:enc="http://www.w3.org/2001/04/xmlenc#">
-              <enc:EncryptedData>
-                <enc:EncryptionMethod Algorithm="$algorithm"/>
-                <enc:CipherData><enc:CipherReference URI="$target"/></enc:CipherData>
-              </enc:EncryptedData>
-            </encryption>
-        """.trimIndent()
+            algorithm: String?,
+        ): String = listOfNotNull(
+            """<?xml version="1.0" encoding="UTF-8"?>""",
+            """<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container"""",
+            """    xmlns:enc="http://www.w3.org/2001/04/xmlenc#">""",
+            "  <enc:EncryptedData>",
+            algorithm?.let { """    <enc:EncryptionMethod Algorithm="$it"/>""" },
+            """    <enc:CipherData><enc:CipherReference URI="$target"/></enc:CipherData>""",
+            "  </enc:EncryptedData>",
+            "</encryption>",
+        ).joinToString("\n")
     }
 }

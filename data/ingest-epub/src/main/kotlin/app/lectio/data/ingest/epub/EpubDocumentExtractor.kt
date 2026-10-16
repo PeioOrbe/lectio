@@ -11,8 +11,11 @@ import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParserException
 
@@ -22,13 +25,18 @@ import org.xmlpull.v1.XmlPullParserException
  * con el motivo `UnreadableReasons.DRM`, y no se intenta descifrar.
  *
  * - Lee el fichero por su URI con el `ContentResolver` y lo copia a la caché, porque `ZipFile` necesita un
- *   fichero; la copia se borra al acabar, también si algo falla. El EPUB no se guarda (docs/10 §28a), y
- *   [open] y [extract] lo copian cada uno: ninguno guarda estado entre llamadas.
+ *   fichero; la copia se borra al acabar, también si algo falla o se cancela. El EPUB no se guarda (docs/10
+ *   §28a), y [open] y [extract] lo copian cada uno: ninguno guarda estado entre llamadas. Las copias que
+ *   deja un proceso que el sistema mató a medias se borran la siguiente vez que se lee un EPUB
+ *   ([sweepStaleCopies]).
+ * - Atiende a la cancelación mientras copia —trozo a trozo: la copia de un libro grande desde un proveedor
+ *   en la nube puede tardar— y antes de abrir el paquete y de leer el libro.
  * - Todo lo que se lee pasa por los topes de [EpubLimits], y la copia también.
  * - No abre ninguna conexión: Jsoup solo analiza bytes que ya están en el ZIP (regla 7).
  * - Un fichero que no es un EPUB legible —no es un ZIP, le falta el contenedor o el paquete, no es XML, pasa
- *   de los topes, el permiso se retiró— es [OpenResult.Unreadable] o [ExtractResult.Unreadable] con su
- *   motivo, nunca una excepción. Lo que lance el `onProgress` de quien llama le llega tal cual.
+ *   de los topes, el permiso se retiró— es [OpenResult.Unreadable] o
+ *   [ExtractResult.Unreadable] con su motivo, nunca una excepción. Lo que lance el `onProgress` de quien
+ *   llama le llega tal cual, y la cancelación también.
  *
  * El título, si el paquete no trae ninguno, es el nombre del fichero sin su extensión, como en un TXT.
  */
@@ -94,17 +102,29 @@ class EpubDocumentExtractor internal constructor(
     ): ExtractResult.Extracted =
         if (pages == null || 0 in pages) extracted else extracted.copy(doc = extracted.doc.copy(pages = emptyList()))
 
-    /** Copia el fichero a la caché, abre el ZIP y el paquete, y pasa el libro a [action]. La copia no sobrevive. */
+    /**
+     * Copia el fichero a la caché, abre el ZIP y el paquete, y pasa el libro a [action]. La copia no
+     * sobrevive, ni aunque se cancele; la cancelación se mira en cada trozo de la copia, antes de abrir el
+     * paquete y antes de [action].
+     */
     private suspend fun <T> withBook(
         ref: DocumentRef,
         action: suspend (EpubBook) -> T,
     ): Read<T> {
+        val context = currentCoroutineContext()
         var copy: File? = null
         return try {
             guarded {
-                val file = File.createTempFile(TEMP_PREFIX, TEMP_SUFFIX, appContext.cacheDir).also { copy = it }
-                copyTo(ref, file)
-                EpubArchive.open(file, limits).use { archive -> action(EpubBook.open(archive)) }
+                val cache = appContext.cacheDir
+                sweepStaleCopies(cache, System.currentTimeMillis())
+                val file = File.createTempFile(TEMP_PREFIX, TEMP_SUFFIX, cache).also { copy = it }
+                copyTo(ref, file, context)
+                context.ensureActive()
+                EpubArchive.open(file, limits).use { archive ->
+                    val book = EpubBook.open(archive)
+                    context.ensureActive()
+                    action(book)
+                }
             }
         } finally {
             copy?.delete()
@@ -114,13 +134,17 @@ class EpubDocumentExtractor internal constructor(
     private fun copyTo(
         ref: DocumentRef,
         file: File,
+        context: CoroutineContext,
     ) {
         val input = appContext.contentResolver.openInputStream(Uri.parse(ref.uri))
             ?: throw EpubFailure("el proveedor no devolvió contenido")
         input.use { source ->
             file.outputStream().use { sink ->
-                Streams.copyCapped(source, sink, limits.maxTotalBytes) {
-                    "el fichero pasa de ${sizeLabel(limits.maxTotalBytes)}"
+                Streams.copy(source, sink) { total ->
+                    context.ensureActive()
+                    if (total > limits.maxFileBytes) {
+                        throw EpubFailure("el fichero pasa de ${sizeLabel(limits.maxFileBytes)}")
+                    }
                 }
             }
         }
@@ -169,10 +193,30 @@ class EpubDocumentExtractor internal constructor(
     internal companion object {
         const val EPUB_MIME_TYPE = "application/epub+zip"
         const val EPUB_EXTENSION = ".epub"
-        private const val TEMP_PREFIX = "lectio-epub"
-        private const val TEMP_SUFFIX = ".tmp"
+        const val TEMP_PREFIX = "lectio-epub"
+        const val TEMP_SUFFIX = ".tmp"
+
+        /** Lo que tiene que llevar sin tocarse una copia para ser de un proceso que ya no está: una hora. */
+        const val STALE_COPY_MILLIS = 3_600_000L
 
         /** El motivo de un fallo tal como se enseña: la clase de la excepción y su mensaje. */
         fun describe(e: Exception): String = listOfNotNull(e.javaClass.simpleName, e.message).joinToString(": ")
+
+        /**
+         * Borra de [cache] las copias de un EPUB que llevan más de [STALE_COPY_MILLIS] sin tocarse: las que deja
+         * un proceso que el sistema mató entre copiar y borrar, y que no borraría nadie más. Una copia en curso
+         * se escribe trozo a trozo y una lectura dura segundos, así que no es una de ellas. La edad es la del
+         * reloj de pared, porque es el de `lastModified`; aquí no se temporiza nada (regla 4). Si el reloj
+         * retrocede, una vieja espera a una apertura posterior.
+         */
+        fun sweepStaleCopies(
+            cache: File,
+            nowMillis: Long,
+        ) {
+            cache.listFiles().orEmpty()
+                .filter { it.isFile && it.name.startsWith(TEMP_PREFIX) && it.name.endsWith(TEMP_SUFFIX) }
+                .filter { nowMillis - it.lastModified() > STALE_COPY_MILLIS }
+                .forEach { it.delete() }
+        }
     }
 }
