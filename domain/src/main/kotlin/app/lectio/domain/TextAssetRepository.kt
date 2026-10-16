@@ -38,8 +38,9 @@ interface TextAssetRepository {
     suspend fun stylesOf(textId: String): TextStyles?
 
     /**
-     * Repone los estilos de un texto que existe **solo si faltan**, y devuelve si los escribió; como
-     * `TextRepository.restoreContent`, nada se sobrescribe. Es lo que hace reimportar el mismo documento,
+     * Repone los estilos de un texto que existe **si faltan o no se pueden leer**, y devuelve si los
+     * escribió: unos estilos legibles no se sobrescriben nunca, y un fichero cortado o ilegible se rehace,
+     * porque si no lo roto se quedaría así para siempre. Es lo que hace reimportar el mismo documento,
      * también cuando el cuerpo ya estaba (G591).
      */
     suspend fun restoreStyles(
@@ -48,9 +49,10 @@ interface TextAssetRepository {
     ): Boolean
 
     /**
-     * Guarda la portada del texto con ese contenido, ya reducida a miniatura JPEG (unos 240 px de ancho 🟦,
-     * G593; en `:data:library` lo hace `CoverThumbnails.encode`), en lugar de la que hubiera. Falla si ningún
-     * texto tiene ese [contentHash] o si [jpeg] está vacío.
+     * Guarda la portada del texto con ese contenido, ya reducida a miniatura JPEG (cabe en 240×360 px y no
+     * pasa de 40 KB 🟦, G593; en `:data:library` lo hace `CoverThumbnails.encode`), en lugar de la que
+     * hubiera. Falla si ningún texto tiene ese [contentHash], o si [jpeg] no es un JPEG entero o pasa del
+     * tope.
      */
     suspend fun saveCover(
         contentHash: String,
@@ -58,8 +60,9 @@ interface TextAssetRepository {
     )
 
     /**
-     * La ruta absoluta de la portada si el fichero existe; null si no. No suspende porque solo mira si el
-     * fichero está, y lo pide la pantalla al pintar; leerlo es cosa de quien lo pinta.
+     * La ruta absoluta de la portada si hay un JPEG entero; null si falta, está vacío o está cortado. No
+     * suspende porque solo mira el principio y el final del fichero, y lo pide la pantalla al pintar; leerlo
+     * es cosa de quien lo pinta.
      */
     fun coverPath(contentHash: String): String?
 

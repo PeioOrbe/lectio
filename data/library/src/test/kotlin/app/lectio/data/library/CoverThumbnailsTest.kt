@@ -179,9 +179,13 @@ class CoverThumbnailsTest {
             // los dos a la vez: la tira de 100 × 6.000 hacia 6 × 360
             listOf(100, 6_000, 6, 360, 16),
             listOf(960, 1_440, 240, 360, 4),
-        ).forEach { (width, height, targetWidth, targetHeight, sample) ->
+        ).forEach { row ->
+            val width = row[0]
+            val height = row[1]
+            val targetWidth = row[2]
+            val targetHeight = row[3]
             withClue("$width × $height hacia $targetWidth × $targetHeight") {
-                CoverThumbnails.sampleSize(width, height, targetWidth, targetHeight) shouldBe sample
+                CoverThumbnails.sampleSize(width, height, targetWidth, targetHeight) shouldBe row[4]
             }
         }
     }

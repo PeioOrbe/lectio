@@ -525,7 +525,8 @@ interface SessionDao {
     /**
      * El tiempo activo leído en páginas de un texto (G578, la ficha), en milisegundos y al día: la suma de
      * `activeMillis` de sus pasos `COMFORT` **ya cerrados** (`DONE`, que en un espejo es «su sesión se
-     * cerró»). 0 si no hay ninguno, que aquí sí es un hecho: no se ha leído en páginas.
+     * cerró»). 0 si no hay ninguno: ninguna lectura en páginas **cerrada**; la que sigue abierta no cuenta
+     * hasta cerrarse.
      *
      * Solo los cerrados, para que el número no cambie a cada fragmento guardado; el tiempo de una sesión
      * que se queda abierta llega igual al cerrarla el barrido de los 30 minutos. Es tiempo y nunca un WPM

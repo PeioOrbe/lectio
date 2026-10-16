@@ -162,18 +162,19 @@ internal fun isWholeJpeg(bytes: ByteArray): Boolean {
 
 /** [isWholeJpeg] sobre un fichero, leyendo solo su principio y su final; lo que no se puede leer, false. */
 internal fun isWholeJpeg(file: File): Boolean = try {
-    file.isFile && RandomAccessFile(file, "r").use { raf ->
-        val length = raf.length()
-        val start = ByteArray(JPEG_START.size)
-        val end = ByteArray(JPEG_END.size)
-        val readable = length >= JPEG_START.size + JPEG_END.size
-        if (readable) {
-            raf.readFully(start)
-            raf.seek(length - JPEG_END.size)
-            raf.readFully(end)
+    file.isFile &&
+        RandomAccessFile(file, "r").use { raf ->
+            val length = raf.length()
+            val start = ByteArray(JPEG_START.size)
+            val end = ByteArray(JPEG_END.size)
+            val readable = length >= JPEG_START.size + JPEG_END.size
+            if (readable) {
+                raf.readFully(start)
+                raf.seek(length - JPEG_END.size)
+                raf.readFully(end)
+            }
+            readable && start.contentEquals(JPEG_START) && end.contentEquals(JPEG_END)
         }
-        readable && start.contentEquals(JPEG_START) && end.contentEquals(JPEG_END)
-    }
 } catch (ignored: IOException) {
     // borrado entre mirar y abrir, o ilegible: para quien pinta y para quien repone, no hay portada
     false

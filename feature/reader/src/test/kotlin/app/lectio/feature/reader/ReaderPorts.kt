@@ -361,7 +361,8 @@ internal class MemorySettings(initial: UserPreferences) : SettingsRepository by 
 
 /**
  * La fila del perfil sembrada, como la deja la migración a la v6. El lector no la escribe: cerrar una
- * sesión suma a sus totales desde [MemorySessions.close], como en Room, que lo hace en la misma transacción.
+ * sesión con `addToTotals` suma a sus totales desde [MemorySessions.close], como en Room, que lo hace en la
+ * misma transacción; una lectura en páginas cierra sin sumar (G578).
  */
 internal class MemoryProfiles : ProfileRepository by untouched<ProfileRepository>() {
     private var profile = UserProfileRecord(
