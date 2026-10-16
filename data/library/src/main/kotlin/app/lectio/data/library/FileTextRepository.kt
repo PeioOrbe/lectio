@@ -252,7 +252,7 @@ fun TextRecord.toEntity() = TextEntity(
     hyphenJoinsRejected = hyphenJoinsRejected, manuallyEdited = manuallyEdited,
     pipelineVersion = pipelineVersion, sourcePages = sourcePages, sourcePageCount = sourcePageCount,
     qualityFormulaId = qualityFormulaId, difficultyFormulaId = difficultyFormulaId,
-    genreSuggested = genreSuggested, pageMap = pageMap, series = series, seriesIndex = seriesIndex,
+    genreSuggested = genreSuggested, pageMap = pageMap, series = series, seriesIndex = seriesIndex.finiteOrNull(),
 )
 
 /**
@@ -267,6 +267,12 @@ fun TextRecord.toEntity() = TextEntity(
  * La serie (`series` y `seriesIndex`, v12, G592) también, y aquí va escrita a mano en los dos sentidos
  * porque las dos columnas tienen valor por defecto a ambos lados: olvidarla en uno de los dos traductores
  * compila y la deja a null sin avisar, que es «sin serie conocida» y no un error.
+ *
+ * Con una excepción: un `seriesIndex` que no es finito —infinito o NaN, lo que da leer un `1e999` de unos
+ * metadatos— sale de los dos traductores **como null** ([finiteOrNull]). El volcado JSON no admite números
+ * no finitos, así que uno solo en la base haría fallar cada `lectio-full.json`, la copia diaria entera
+ * con él; y SQLite guarda el infinito tal cual. Un número que no es un número no ordena ningún libro de la
+ * serie, que es lo mismo que no tenerlo.
  */
 fun TextEntity.toRecord() = TextRecord(
     id = id, title = title, author = author, source = source, originalUri = originalUri,
@@ -283,8 +289,11 @@ fun TextEntity.toRecord() = TextRecord(
     hyphenJoinsRejected = hyphenJoinsRejected, manuallyEdited = manuallyEdited,
     pipelineVersion = pipelineVersion, sourcePages = sourcePages, sourcePageCount = sourcePageCount,
     qualityFormulaId = qualityFormulaId, difficultyFormulaId = difficultyFormulaId,
-    genreSuggested = genreSuggested, pageMap = pageMap, series = series, seriesIndex = seriesIndex,
+    genreSuggested = genreSuggested, pageMap = pageMap, series = series, seriesIndex = seriesIndex.finiteOrNull(),
 )
+
+/** El número de la serie si es finito; si no, null ([TextEntity.toRecord] dice por qué). */
+internal fun Double?.finiteOrNull(): Double? = this?.takeIf { it.isFinite() }
 
 /** Público por lo mismo que [TextRecord.toEntity]. */
 fun TextSegmentRecord.toEntity() = TextSegmentEntity(

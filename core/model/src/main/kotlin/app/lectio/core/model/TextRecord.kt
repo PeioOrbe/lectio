@@ -154,6 +154,8 @@ data class TextRecord(
     /**
      * El número del libro dentro de [series] (v12), con decimales porque los metadatos los admiten (un
      * «2.5» entre el 2 y el 3). null sin serie conocida o sin número declarado, con el mismo significado.
+     * Un valor no finito —el infinito que da leer un `1e999`, o NaN— no llega ni a la base ni al volcado:
+     * los traductores de `:data:library` lo dejan en null, porque el JSON de la copia no lo admite.
      */
     val seriesIndex: Double? = null,
 )

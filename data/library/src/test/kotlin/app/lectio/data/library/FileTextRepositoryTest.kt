@@ -32,6 +32,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
 import io.kotest.property.arbitrary.bind
@@ -45,6 +46,8 @@ import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.serializer
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -460,6 +463,45 @@ class FileTextRepositoryTest {
         db.textDao().get("t2")!!.seriesIndex.shouldBeNull()
     }
 
+    /**
+     * Un número de serie que no es finito —el infinito que da leer un `1e999` de unos metadatos, o NaN— no
+     * llega a la base ni sale de ella: los dos traductores lo dejan en null, y un texto así se vuelca con el
+     * mismo JSON que la copia diaria (`FullJson`: sin números no finitos), que si no fallaría entera (A17).
+     * Los finitos, también los extremos, pasan tal cual.
+     */
+    @Test
+    fun unNumeroDeSerieNoFinitoQuedaEnNullYElTextoSeVuelca() = runTest {
+        val dump = Json {
+            encodeDefaults = true
+            prettyPrint = true
+        }
+        NON_FINITE_INDICES.forEachIndexed { i, index ->
+            val id = "nf$i"
+            val text = record(id).copy(series = "Episodios nacionales", seriesIndex = index)
+            text.toEntity().seriesIndex.shouldBeNull()
+            text.toEntity().copy(seriesIndex = index).toRecord().seriesIndex.shouldBeNull()
+
+            repository.save(text, CONTENT, chunks(id, 1))
+            db.textDao().get(id)!!.seriesIndex.shouldBeNull()
+            val saved = repository.get(id).shouldNotBeNull()
+            saved.series shouldBe "Episodios nacionales"
+            saved.seriesIndex.shouldBeNull()
+            dump.encodeToString(serializer<TextRecord>(), saved).shouldContain("\"seriesIndex\": null")
+        }
+
+        // una fila que ya tuviera el infinito, escrita sin pasar por el traductor: sale como null y se vuelca
+        val raw = record("raw").toEntity().copy(seriesIndex = Double.POSITIVE_INFINITY)
+        db.textDao().insertWithSegments(raw, chunks("raw", 1).map { it.toEntity() })
+        val fromRow = repository.get("raw").shouldNotBeNull()
+        fromRow.seriesIndex.shouldBeNull()
+        dump.encodeToString(serializer<TextRecord>(), fromRow)
+
+        listOf(Double.MAX_VALUE, -0.0, 1e-300).forEach { finite ->
+            record("f").copy(seriesIndex = finite).toEntity().seriesIndex shouldBe finite
+            record("f").toEntity().copy(seriesIndex = finite).toRecord().seriesIndex shouldBe finite
+        }
+    }
+
     // --- v12: los estilos y la portada se van con el texto (G591, G593) ---
 
     @Test
@@ -612,6 +654,9 @@ class FileTextRepositoryTest {
 
         /** Con decimales, porque los metadatos los admiten: el 2,5 va entre el 2 y el 3. */
         val SERIES_INDICES = listOf(0.0, 1.0, 2.0, 2.5, 12.0)
+
+        /** Lo que da `toDoubleOrNull()` con «1e999», «Infinity», «-Infinity» o «NaN» en los metadatos. */
+        val NON_FINITE_INDICES = listOf("1e999".toDouble(), Double.NEGATIVE_INFINITY, Double.NaN)
 
         /** Una portada con la forma de un JPEG entero (SOI al principio, EOI al final), que es lo que se guarda. */
         val COVER = bytes(0xFF, 0xD8, 0xFF, 1, 2, 3, 0xFF, 0xD9)
