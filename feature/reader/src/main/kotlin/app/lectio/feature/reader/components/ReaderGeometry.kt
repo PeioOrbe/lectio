@@ -10,6 +10,7 @@ import app.lectio.core.designsystem.theme.LectioFontFamily
 import app.lectio.core.designsystem.theme.LectioMonospaceFamily
 import app.lectio.core.designsystem.theme.RsvpTextStyle
 import app.lectio.core.model.FontFamilyId
+import app.lectio.core.model.RsvpText
 import app.lectio.core.model.SessionConfigSnapshot
 
 /** Geometría de la pantalla de lectura (docs/07 §2.1), en px. */
@@ -67,7 +68,8 @@ fun readerGeometry(
 /** Estilo de la palabra según el snapshot: tamaño, espaciado y familia congelados (docs/07 §1.2). */
 fun readerTextStyle(snapshot: SessionConfigSnapshot): TextStyle = RsvpTextStyle.copy(
     fontSize = snapshot.fontSizeSp.sp,
-    lineHeight = (snapshot.fontSizeSp * LINE_HEIGHT_FACTOR).sp,
+    // el que congela `SessionConfigSnapshot.of` (`lineHeightEm`, v12): una sola constante para los dos
+    lineHeight = (snapshot.fontSizeSp * RsvpText.LINE_HEIGHT_EM).sp,
     letterSpacing = snapshot.letterSpacingEm.em,
     // la que dice el snapshot, y ninguna otra: una sesión antigua en la del sistema sigue en ella
     fontFamily = when (snapshot.fontFamily) {
@@ -89,7 +91,6 @@ fun textBounds(
 
 private const val ANCHOR_X_FRACTION = 0.42f
 private const val BASELINE_Y_FRACTION = 0.42f
-private const val LINE_HEIGHT_FACTOR = 1.3f
 private const val GUIDE_GAP_DP = 22
 private const val GUIDE_LENGTH_DP = 20
 private const val GUIDE_WIDTH_DP = 2

@@ -134,6 +134,7 @@
     <string name="library_mode_rsvp_orp">RSVP with ORP</string>
     <string name="library_mode_chunked">Word groups</string>
     <string name="library_mode_guided">Guided fixations</string>
+    <string name="library_mode_comfort">Page reading</string>
     <string name="library_mode_other">Other mode</string>
 
     <!--

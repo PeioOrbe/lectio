@@ -211,6 +211,17 @@ class ComprehensionChartScaleTest : StringSpec({
             }
     }
 
+    "la lectura en páginas no tiene familia y, si llegara a la nube, saldría rara y con su nombre (G576)" {
+        // No llega: sin familia no tiene bucket. La cruz es lo que se ve de un modo que no debería estar.
+        ModeFamily.of(ReadingMode.COMFORT).shouldBeNull()
+        comprehensionPointSymbolOf(ReadingMode.COMFORT, inColumns = false) shouldBe ComprehensionPointSymbol.CROSS
+        withClue("y se llama distinto de cualquier otro modo, no «otro modo» ni el nombre de otro") {
+            val labels = ReadingMode.entries.map { cardReadingModeLabel(it, inColumns = false) }
+            labels.distinct().size shouldBe labels.size
+            cardReadingModeLabel(ReadingMode.COMFORT, inColumns = true) shouldBe R.string.stats_mode_comfort
+        }
+    }
+
     "la leyenda nombra cada cosa que hay en la nube, una vez" {
         val kinds = comprehensionPointKindsOf(chart())
         kinds.map { it.mode }.distinct() shouldContainExactly listOf(ReadingMode.RSVP, ReadingMode.RSVP_ORP)

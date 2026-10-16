@@ -38,6 +38,7 @@
     <string name="stats_mode_comprehension_test">Test de comprensión</string>
     <string name="stats_mode_adaptive">Entrenamiento adaptativo</string>
     <string name="stats_mode_skimming">Exploración</string>
+    <string name="stats_mode_comfort">Lectura en páginas</string>
     <string name="stats_by_mode_note">Una media por modo: leer palabra a palabra, en grupos o sobre una página son condiciones distintas, y una media de todas juntas no describiría ninguna. El texto en dos columnas va aparte de la lectura convencional: con renglones de unos 18 caracteres no es la misma condición.</string>
 
     <!--
@@ -259,6 +260,7 @@
     <string name="stats_card_retention_notified">Avisadas %1$d de %2$d.</string>
     <string name="stats_card_retention_without_notice">%1$d citas vencieron sin que la aplicación avisara: no se le pidieron a nadie, así que no cuentan como omitidas. Eso dice algo de la aplicación, no de ti.</string>
     <string name="stats_card_retention_capped">Los recuentos son un mínimo: la consulta se llenó en %1$d citas, y esta fila cuenta desde el %2$s.</string>
+    <string name="stats_card_retention_reread_in_pages">%1$d se respondieron después de releer su trozo en páginas: no entran en la curva, porque la respuesta mediría también la relectura. Siguen contadas entre las pedidas.</string>
     <string name="stats_card_retention_own_texts">Las dos ventanas diferidas solo se miden en tus propios textos: a un texto curado le tocaría una tercera variante de preguntas, y esa variante no está escrita.</string>
     <!--
       El grafico principal del panel (docs/07 §8.1): WPM × comprensión. Las cadenas del selector, de

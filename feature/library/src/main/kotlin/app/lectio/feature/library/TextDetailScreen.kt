@@ -536,7 +536,16 @@ private fun modeLabel(mode: ReadingMode): Int = when (mode) {
     ReadingMode.RSVP_ORP -> R.string.library_mode_rsvp_orp
     ReadingMode.CHUNKED -> R.string.library_mode_chunked
     ReadingMode.GUIDED_FIXATIONS -> R.string.library_mode_guided
-    else -> R.string.library_mode_other
+    // Las lecturas en páginas no salen en la lista (G578, `ObserveTextReadings`): su tiempo va aparte. Tiene
+    // nombre propio para que, si alguna llegara, no se leyera como «otro modo · sin medir».
+    ReadingMode.COMFORT -> R.string.library_mode_comfort
+    // Sin `else`: un modo nuevo no compila hasta que decida cómo se llama aquí.
+    ReadingMode.PERIPHERAL_DRILL,
+    ReadingMode.SPEED_TEST,
+    ReadingMode.COMPREHENSION_TEST,
+    ReadingMode.ADAPTIVE,
+    ReadingMode.SKIMMING,
+    -> R.string.library_mode_other
 }
 
 /**

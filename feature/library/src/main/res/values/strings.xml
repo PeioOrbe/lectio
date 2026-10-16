@@ -152,6 +152,7 @@
     <string name="library_mode_rsvp_orp">RSVP con ORP</string>
     <string name="library_mode_chunked">Grupos de palabras</string>
     <string name="library_mode_guided">Fijaciones guiadas</string>
+    <string name="library_mode_comfort">Lectura en páginas</string>
     <string name="library_mode_other">Otro modo</string>
 
     <!--

@@ -37,6 +37,7 @@
     <string name="stats_mode_comprehension_test">Comprehension test</string>
     <string name="stats_mode_adaptive">Adaptive training</string>
     <string name="stats_mode_skimming">Skimming</string>
+    <string name="stats_mode_comfort">Page reading</string>
     <string name="stats_by_mode_note">One average per mode: reading word by word, in groups or on a page are different conditions, and an average of all of them together would describe none. Text in two columns is kept apart from conventional reading: with lines of about 18 characters it is not the same condition.</string>
 
     <!-- Since phase 6 averages come from readings (the steps that read), not sessions. Drills: last threshold, no trend below five. -->
@@ -238,6 +239,7 @@
     <string name="stats_card_retention_notified">Notified %1$d of %2$d.</string>
     <string name="stats_card_retention_without_notice">%1$d appointments came due without the app notifying: they were asked of nobody, so they do not count as skipped. That says something about the app, not about you.</string>
     <string name="stats_card_retention_capped">The counts are a minimum: the query filled up at %1$d appointments, and this row counts from %2$s.</string>
+    <string name="stats_card_retention_reread_in_pages">%1$d were answered after rereading their chunk in pages: they are left out of the curve, because the answer would also measure the rereading. They are still counted among the asked.</string>
     <string name="stats_card_retention_own_texts">The two deferred windows are measured on your own texts only: a curated text would need a third variant of questions, and that variant is not written.</string>
     <!-- The dashboard main chart (docs/07 §8.1). Selector, family and overlay strings are the dashboard ones. -->
     <string name="stats_chart_title">WPM × comprehension</string>

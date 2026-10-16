@@ -338,6 +338,7 @@
     <string name="adjustment_mode_comprehension_test">Test de comprensión</string>
     <string name="adjustment_mode_adaptive">Entrenamiento adaptativo</string>
     <string name="adjustment_mode_skimming">Exploración</string>
+    <string name="adjustment_mode_comfort">Lectura en páginas</string>
 
     <!--
       El cuestionario del libro (fase 9): preguntas que escribe un modelo en el PC sobre lo ya leído. No son

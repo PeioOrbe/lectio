@@ -601,6 +601,9 @@ private fun ReadingMode.label(inColumns: Boolean = false): Int = when (this) {
     ReadingMode.COMPREHENSION_TEST -> R.string.stats_mode_comprehension_test
     ReadingMode.ADAPTIVE -> R.string.stats_mode_adaptive
     ReadingMode.SKIMMING -> R.string.stats_mode_skimming
+    // Las sesiones en páginas no llegan a esta pantalla (G578, `StatsViewModel`): el nombre está para que
+    // un modo nuevo no compile sin decir cómo se llama, y para que, si llegara una, no se llamara como otra.
+    ReadingMode.COMFORT -> R.string.stats_mode_comfort
 }
 
 @Composable
