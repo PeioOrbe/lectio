@@ -66,6 +66,8 @@ internal class EpubBook private constructor(
             author = Authors.join(opf.metadata.authors),
             language = opf.metadata.language,
             hasGeometry = false,
+            // los títulos los marca el libro (h1-h6 y el índice): el limpiador de títulos no los adivina (B1, B3)
+            structured = true,
         )
         val page = Page(index = 0, widthPt = 0f, heightPt = 0f, lines = BookLines.of(documents, toc))
         return ExtractResult.Extracted(DocumentModel(listOf(page), meta), cover = cover())

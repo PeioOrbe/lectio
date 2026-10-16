@@ -69,6 +69,17 @@ class EpubBookTest {
     }
 
     @Test
+    fun elLibroDiceQueSusTitulosVienenMarcados() = runTest {
+        val opf = TestEpubs.opf(item("a", "a.xhtml"), """<itemref idref="a"/>""")
+        val files = mapOf(
+            "META-INF/container.xml" to TestEpubs.CONTAINER.toByteArray(),
+            TestEpubs.OPF_PATH to opf.toByteArray(),
+            "OEBPS/a.xhtml" to TestEpubs.xhtml("<p>Capítulo aparte merece su madre.</p>").toByteArray(),
+        )
+        extract(files).shouldBeInstanceOf<ExtractResult.Extracted>().doc.meta.structured shouldBe true
+    }
+
+    @Test
     fun unLibroSinNingunoDeSusDocumentosEsIlegible() = runTest {
         val opf = TestEpubs.opf(
             item("a", "a.xhtml") + item("b", "b.xhtml"),
