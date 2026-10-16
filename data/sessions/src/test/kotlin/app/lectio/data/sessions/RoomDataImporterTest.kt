@@ -294,6 +294,45 @@ class RoomDataImporterTest {
     }
 
     @Test
+    fun lasMarcasDeUnTextoQueNoSePuedeEnlazarEntranColgandoDelDeAquiConSuContenido() = runTest {
+        // Hallazgo A2 de la revisión de la capa A. El mismo libro está aquí como A, troceado de otra forma (su
+        // trozo A0 no coincide con el B0 de la copia), así que B no se enlaza y lo que nombra sus trozos se cae.
+        // Las marcas no nombran ningún trozo: su ancla es un offset del cuerpo, que es el mismo porque el
+        // contenido es el mismo. Tienen que entrar colgando de A —la clave ajena rechazaría B— con sus notas.
+        val aqui = texto().copy(id = "A", contentHash = "h-cur", contentPath = "texts/A.txt")
+        destino.textDao().insert(aqui.toEntity())
+        destino.textDao().restoreTextSegments(
+            listOf(trozo(id = "A0", textId = "A").copy(contentHash = "h-cur-otro-troceo").toEntity()),
+        )
+        val copia = ExportData(
+            texts = listOf(aqui.copy(id = "B", contentPath = "texts/B.txt")),
+            textSegments = listOf(trozo(id = "B0", textId = "B")),
+            sessions = listOf(sesion().copy(textId = "B", segmentId = "B0")),
+            bookmarks = listOf(FullBackup.bookmark().copy(textId = "B")),
+            highlights = listOf(FullBackup.highlight().copy(textId = "B")),
+        )
+
+        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo)
+            .restore(volcadoDe(copia))
+
+        withClue("B no se enlaza: sus trozos no coinciden, y la sesión que nombra B0 se queda fuera") {
+            informe.notices.filterIsInstance<RestoreNotice.DuplicateTexts>().single().count shouldBe 1
+            informe.notices.filterIsInstance<RestoreNotice.TextsRelinked>() shouldBe emptyList()
+            informe.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable shouldBe
+                mapOf("sessions" to 1, "textSegments" to 1)
+            destino.sessionDao().allForExport() shouldBe emptyList()
+        }
+        informe.written["bookmarks"] shouldBe 1
+        informe.written["highlights"] shouldBe 1
+        withClue("las marcas cuelgan de A con su ancla, su cita y su nota intactas") {
+            destino.bookmarkDao().allForExport().map { it.toRecord() } shouldBe
+                listOf(FullBackup.bookmark().copy(textId = "A"))
+            destino.highlightDao().allForExport().map { it.toRecord() } shouldBe
+                listOf(FullBackup.highlight().copy(textId = "A"))
+        }
+    }
+
+    @Test
     fun unaMarcaSinSuTextoNoEntraNiTumbaLaRestauracionYSeCuenta() = runTest {
         // La clave ajena rechazaría una marca cuyo texto no está, y un `IGNORE` no alcanza a las claves
         // ajenas: si el plan la dejara pasar, la transacción entera fallaría y no entraría nada.
