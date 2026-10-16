@@ -43,6 +43,20 @@ class TextFormatTest : StringSpec({
         ).forAll { case -> TextFormat.of(case.mime, case.name) shouldBe case.format }
     }
 
+    "un .epub es del extractor de EPUB aunque el tipo diga texto o Markdown (G598)" {
+        listOf(
+            Case("text/plain", "libro.epub", null),
+            Case("text/plain; charset=UTF-8", "Mi libro.EPUB", null),
+            Case("text/markdown", "libro.epub", null),
+            Case("text/x-markdown", "libro.epub", null),
+            Case("application/octet-stream", "libro.epub", null),
+            Case(null, "libro.epub", null),
+            // lo que solo se parece no se toca
+            Case("text/plain", "libro.epub.txt", TextFormat.PLAIN),
+            Case("text/plain", "epub", TextFormat.PLAIN),
+        ).forAll { case -> TextFormat.of(case.mime, case.name) shouldBe case.format }
+    }
+
     "cada formato se guarda con su fuente" {
         TextFormat.PLAIN.source shouldBe TextSource.TXT
         TextFormat.MARKDOWN.source shouldBe TextSource.MARKDOWN
