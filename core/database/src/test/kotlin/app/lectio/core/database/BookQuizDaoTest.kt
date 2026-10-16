@@ -385,6 +385,33 @@ class BookQuizDaoTest {
         )
     }
 
+    /**
+     * Lo que lee la copia diaria (docs/10 §24c), que no miraba el cuestionario desde la fase 9: un día en que
+     * solo se respondió el de un libro también es actividad. Crear, entregar y corregir cuentan, y un
+     * cuestionario sin entregar —`completedAt` nulo— no deja la respuesta en nulo.
+     */
+    @Test
+    fun loUltimoEscritoDelCuestionarioCuentaCrearloEntregarloYCorregirSusPreguntas() = runTest {
+        dao.lastWrittenAt().shouldBeNull()
+
+        dao.create(quizEntity("b1"), itemsOf("b1"))
+        withClue("uno recién creado y sin entregar cuenta por su createdAt, aunque su completedAt sea nulo") {
+            dao.lastWrittenAt() shouldBe EN_ENERO
+        }
+
+        dao.complete("b1", answeredAll("b1"), EN_MARZO).shouldBeTrue()
+        withClue("entregarlo cuenta por su completedAt") {
+            dao.lastWrittenAt() shouldBe EN_MARZO
+        }
+
+        dao.create(quizEntity("b2", createdAt = EN_MARZO), itemsOf("b2"))
+        val correctedLater = itemsOf("b2").map { it.answered(selected = it.correctIndex, at = EN_MAYO) }
+        dao.complete("b2", correctedLater, EN_MARZO).shouldBeTrue()
+        withClue("y una pregunta que trae su propio instante, posterior a la entrega, cuenta por él") {
+            dao.lastWrittenAt() shouldBe EN_MAYO
+        }
+    }
+
     @Test
     fun laMarcaDelLibroSeBuscaLiteral() {
         // Un `%` o un `_` en la marca serían comodines del LIKE y casarían con conjuntos que no son del

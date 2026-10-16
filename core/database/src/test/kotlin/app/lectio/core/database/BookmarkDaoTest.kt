@@ -136,6 +136,25 @@ class BookmarkDaoTest {
         dao.observeOf(LIBRO).first() shouldContainExactly listOf(marcador("m1"), marcador("m2", bodyOffset = 800))
     }
 
+    /**
+     * Lo que lee la copia diaria (docs/10 §24c): el último marcador puesto, de cualquier libro. Sin ninguno es
+     * null, que es «no hay ningún dato» y no el epoch; y es el más reciente aunque no sea el último insertado.
+     */
+    @Test
+    fun elUltimoMarcadorEsElMasRecienteDeCualquierLibroYSinNingunoEsNull() = runTest {
+        insertTwoTexts()
+        dao.lastWrittenAt() shouldBe null
+
+        dao.insert(marcador("de-otro", textId = OTRO, createdAt = EN_MARZO))
+        dao.insert(marcador("m1", createdAt = EN_ENERO))
+
+        dao.lastWrittenAt() shouldBe EN_MARZO
+        withClue("quitar el más reciente no deja fecha: el que queda es el de antes") {
+            dao.delete("de-otro") shouldBe 1
+            dao.lastWrittenAt() shouldBe EN_ENERO
+        }
+    }
+
     /** Un `IGNORE` no alcanza a las claves ajenas: quien restaura tiene que escribir antes los textos. */
     @Test
     fun unMarcadorSinSuTextoNoSeRestaura() = runTest {

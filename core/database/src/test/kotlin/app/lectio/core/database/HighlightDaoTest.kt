@@ -152,6 +152,33 @@ class HighlightDaoTest {
         )
     }
 
+    /**
+     * Lo que lee la copia diaria (docs/10 §24c): un día en que solo se cambió una nota también es actividad, así
+     * que cuenta `updatedAt` y no solo `createdAt`. Y las dos, porque el esquema no obliga a que `updatedAt`
+     * sea la mayor: una fila restaurada trae lo que trajera.
+     */
+    @Test
+    fun loUltimoEscritoEsElCambioMasRecienteOElSubrayadoMasNuevoYSinNingunoEsNull() = runTest {
+        insertTwoTexts()
+        dao.lastWrittenAt() shouldBe null
+
+        dao.insert(subrayado("s1"))
+        dao.lastWrittenAt() shouldBe EN_ENERO
+
+        dao.updateColorAndNote("s1", HighlightColor.GREEN, note = "Cambiada en mayo.", EN_MAYO) shouldBe 1
+        withClue("cambiar la nota es actividad: cuenta su updatedAt") {
+            dao.lastWrittenAt() shouldBe EN_MAYO
+        }
+
+        withClue("y una fila con createdAt posterior a su updatedAt cuenta por su createdAt") {
+            val alReves = Instant.parse("2026-07-01T12:00:00Z")
+            dao.restoreHighlights(
+                listOf(subrayado("de-otro", textId = OTRO).copy(createdAt = alReves, updatedAt = EN_ENERO)),
+            )
+            dao.lastWrittenAt() shouldBe alReves
+        }
+    }
+
     /** Un `IGNORE` no alcanza a las claves ajenas: quien restaura tiene que escribir antes los textos. */
     @Test
     fun unSubrayadoSinSuTextoNoSeRestaura() = runTest {

@@ -62,6 +62,21 @@ interface HighlightDao {
     suspend fun allForExport(): List<HighlightEntity>
 
     /**
+     * El instante más reciente que escribió esta tabla —un subrayado nuevo o un cambio de color o de nota—,
+     * de cualquier texto, o null si no hay ninguno. Es lo que lee la copia diaria para saber si hubo
+     * actividad (docs/10 §24c): un día en que solo se cambió una nota también se copia.
+     *
+     * Las dos columnas y no solo `updatedAt`, aunque al crearlo valgan lo mismo: que `updatedAt` no sea
+     * anterior a `createdAt` no lo garantiza el esquema, y una fila restaurada de una copia trae lo que
+     * trajera. `MAX` de la unión salta los nulos; sin filas, da nulo.
+     */
+    @Query(
+        "SELECT MAX(stamp) FROM " +
+            "(SELECT createdAt AS stamp FROM highlight UNION ALL SELECT updatedAt AS stamp FROM highlight)",
+    )
+    suspend fun lastWrittenAt(): Instant?
+
+    /**
      * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que vuelve de
      * una copia no es más reciente que la que hay, es más vieja, y un color o una nota cambiados aquí no
      * vuelven a como estaban en la copia (CLAUDE.md, regla 3).

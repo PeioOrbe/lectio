@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import app.lectio.core.database.entity.BookmarkEntity
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -41,6 +42,15 @@ interface BookmarkDao {
      */
     @Query("SELECT * FROM bookmark ORDER BY textId, bodyOffset, createdAt, id")
     suspend fun allForExport(): List<BookmarkEntity>
+
+    /**
+     * Cuándo se puso el último marcador, de cualquier texto, o null si no hay ninguno. Es lo que lee la copia
+     * diaria para saber si hubo actividad (docs/10 §24c): un día en que solo se marcó algo también se copia.
+     * Un marcador no se edita, así que `createdAt` es la única fecha que tiene; quitarlo no deja ninguna, y
+     * no se ve desde aquí.
+     */
+    @Query("SELECT MAX(createdAt) FROM bookmark")
+    suspend fun lastWrittenAt(): Instant?
 
     /**
      * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que vuelve de

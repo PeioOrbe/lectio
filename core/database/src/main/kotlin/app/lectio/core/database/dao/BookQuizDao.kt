@@ -82,7 +82,7 @@ private const val SUMMARIES_OF_TEXT =
  * reescribirlas.
  */
 @Dao
-// Dieciséis funciones: las dos tablas del agregado —el cuestionario y sus preguntas— se crean y se
+// Diecisiete funciones: las dos tablas del agregado —el cuestionario y sus preguntas— se crean y se
 // entregan en una transacción, así que van en un DAO. Partirlo dejaría las consultas de una misma
 // escritura en dos sitios donde buscarlas.
 @Suppress("TooManyFunctions")
@@ -259,6 +259,24 @@ interface BookQuizDao {
     /** Todas las filas, para el volcado y el paquete de investigación (docs/03 §5), en el orden enseñado. */
     @Query("SELECT * FROM book_quiz_item ORDER BY quizId, orderIndex")
     suspend fun allItemsForExport(): List<BookQuizItemEntity>
+
+    /**
+     * El instante más reciente que escribieron las dos tablas del cuestionario —crear uno, entregarlo y
+     * corregir sus preguntas—, de cualquier texto, o null si no hay ninguno. Es lo que lee la copia diaria
+     * para saber si hubo actividad (docs/10 §24c), y faltaba desde la fase 9: un día en que solo se
+     * respondió el cuestionario de un libro no se copiaba.
+     *
+     * `answeredAt` va además de `completedAt` aunque se escriban en la misma transacción: la de cada
+     * pregunta es la suya si la trae, y puede no coincidir. `MAX` de la unión salta los nulos —uno sin
+     * entregar no tiene `completedAt`—; sin filas, da nulo.
+     */
+    @Query(
+        "SELECT MAX(stamp) FROM (" +
+            "SELECT createdAt AS stamp FROM book_quiz " +
+            "UNION ALL SELECT completedAt AS stamp FROM book_quiz " +
+            "UNION ALL SELECT answeredAt AS stamp FROM book_quiz_item)",
+    )
+    suspend fun lastWrittenAt(): Instant?
 
     /**
      * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que vuelve
