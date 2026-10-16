@@ -1,6 +1,8 @@
 package app.lectio.core.model
 
 import java.time.Instant
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Los ajustes del usuario (docs/03 §3), en Kotlin puro. `:core:datastore` los guarda en
@@ -14,7 +16,9 @@ import java.time.Instant
  * Añadido de la fase 2: el tamaño del trozo de entrenamiento (docs/10 §68d), que no se congela.
  * Añadidos de la fase 7: los cuatro de la retención diferida, que tampoco se congelan y explican en
  * su propio KDoc por qué no. Añadidos de la fase 9: los cuatro del modelo del PC (docs/10 §145–§148),
- * que tampoco se congelan, por lo que dice el KDoc de [remoteLlmServerUrl].
+ * que tampoco se congelan, por lo que dice el KDoc de [remoteLlmServerUrl]. Añadidos de la fase 11: los
+ * del lector cómodo ([comfort]), que la sesión cómoda congela con [asComfort] salvo las teclas de
+ * volumen, y la carpeta vigilada, que no se congela.
  */
 data class UserPreferences(
     // --- velocidad (docs/10 §33b, §34b, §35b) ---
@@ -226,6 +230,27 @@ data class UserPreferences(
     val timingSampleRate: Int = 20,
     /** Activada por defecto y desactivable (docs/10 §79b): distingue saber de acertar. */
     val confidenceRatingEnabled: Boolean = true,
+    // --- lector cómodo y carpeta vigilada (fase 11) ---
+    /**
+     * Cómo se ve el lector cómodo (G589). Va en su propio tipo porque no son los ajustes del RSVP: el
+     * mismo nombre en los dos sitios —el tema, la letra, el tamaño— significa cosas distintas.
+     */
+    val comfort: ComfortPreferences = ComfortPreferences(),
+    /**
+     * La carpeta que la biblioteca revisa al abrirse (G615): el URI del árbol elegido con
+     * `ACTION_OPEN_DOCUMENT_TREE`, tal cual lo dio el sistema. `""` = ninguna, el valor de fábrica.
+     *
+     * Que el URI esté aquí no dice que se pueda leer: el permiso persistente lo concede el sistema, no
+     * viaja en la copia de seguridad y puede retirarse, así que quien revisa la carpeta lo comprueba
+     * cada vez. No va a [SessionConfigSnapshot]: no cambia cómo se presenta nada.
+     */
+    val watchedFolderUri: String = "",
+    /**
+     * Los `documentId` de los hijos de la carpeta vigilada que ya se **importaron o se descartaron**
+     * (G615). Un hijo nuevo es uno que no está aquí; importarlo o descartarlo lo añade, así que lo
+     * descartado no se vuelve a ofrecer. Vacío de fábrica.
+     */
+    val watchedFolderSeen: Set<String> = emptySet(),
 )
 
 /** Las fuentes del lector (docs/07 §1.2, docs/10 §109a y §110b). El id se guarda en la sesión. */
@@ -237,6 +262,89 @@ object FontFamilyId {
 
     /** La del sistema: la de las sesiones anteriores al 19-09-2026, y una opción más en Ajustes. */
     const val SYSTEM = "SYSTEM"
+
+    /**
+     * Literata (OFL 1.1), redonda y cursiva, empaquetada para el lector cómodo (fase 11, G590). **Solo
+     * la ofrece el lector cómodo** ([ComfortLimits.FONTS]) y está fuera de la lista del RSVP a
+     * propósito: una letra más en el RSVP sería otra condición de presentación que comparar, y la fase
+     * no la pide. Una sesión del RSVP que la trajera congelada se pinta con la del sistema, como
+     * cualquier identificador que el RSVP no conoce.
+     */
+    const val LITERATA = "LITERATA"
+}
+
+/**
+ * Los ajustes del **lector cómodo** (fase 11, G589): cómo se ve un libro propio leído en páginas, a
+ * gusto y fuera de la medida ([ReadingMode.COMFORT]). Son independientes de los del RSVP —la letra, el
+ * tamaño y el tema de [UserPreferences] siguen siendo los de entrenar— y no tienen sección en Ajustes:
+ * se cambian en el panel «Aa» del propio lector.
+ *
+ * Todo lo que pinta la página se congela en la sesión cómoda con [asComfort] (CLAUDE.md, regla 6): el
+ * tema, la letra, el tamaño, el interlineado, los márgenes ya resueltos, el justificado, los guiones y la
+ * animación del paso de página. **Las teclas de volumen no**: no cambian lo que se ve, solo cómo se pasa
+ * la página, y el lector cómodo no tiene ritmo que medir (G586).
+ *
+ * [coherent] acota el tamaño al intervalo de [ComfortLimits], lleva el interlineado al ofrecido más
+ * cercano y devuelve una letra que el lector cómodo no ofrece a [FontFamilyId.LITERATA].
+ */
+data class ComfortPreferences(
+    /** Sepia de fábrica (G589); los cuatro posibles son los de [ReaderTheme]. */
+    val theme: ReaderTheme = ReaderTheme.SEPIA,
+    /** Uno de [ComfortLimits.FONTS], por su identificador de [FontFamilyId]. */
+    val font: String = FontFamilyId.LITERATA,
+    /** De [ComfortLimits.MIN_FONT_SP] a [ComfortLimits.MAX_FONT_SP], en pasos de [ComfortLimits.FONT_STEP_SP]. */
+    val fontSizeSp: Float = 19f,
+    /** El interlineado, en em: uno de [ComfortLimits.LINE_HEIGHTS]. */
+    val lineHeightEm: Float = 1.6f,
+    /** Los márgenes laterales; en tableta el renglón lo limita además el tope de caracteres (G618). */
+    val margins: ComfortMargins = ComfortMargins.MEDIUM,
+    /** Texto justificado. */
+    val justified: Boolean = true,
+    /** Partición de palabras con guion al final del renglón, con el idioma del texto (G604). */
+    val hyphenated: Boolean = true,
+    /** Si el paso de página se anima; sin animación, la página cambia de golpe. */
+    val pageAnimation: Boolean = true,
+    /** Si las teclas de volumen pasan página. No va a la sesión: no cambia lo que se ve. */
+    val volumeKeys: Boolean = false,
+)
+
+/**
+ * Los tres márgenes laterales del lector cómodo, con su anchura en dp. El valor que se congela en la
+ * sesión no es este enum sino el margen **ya resuelto** por el lector (`asComfort(comfort, marginDp)`),
+ * porque en una pantalla ancha lo fija el tope de renglón y no el ajuste.
+ *
+ * Se guarda en el Proto con una correspondencia **explícita** de cada valor, nunca por su ordinal
+ * (G433): reordenar o intercalar uno no puede cambiar lo que dice un ajuste ya guardado.
+ */
+enum class ComfortMargins(val dp: Int) {
+    NARROW(16),
+    MEDIUM(26),
+    WIDE(40),
+}
+
+/**
+ * Lo que el lector cómodo ofrece y [coherent] impone (fase 11, G589 y G590). Son públicos para que el
+ * panel «Aa» construya sus controles con los mismos números que luego se aplican.
+ */
+object ComfortLimits {
+    const val MIN_FONT_SP: Float = 14f
+    const val MAX_FONT_SP: Float = 32f
+
+    /** El paso del tamaño: un sp. Un tamaño entre dos pasos se lleva al más cercano. */
+    const val FONT_STEP_SP: Float = 1f
+
+    /** Los tres interlineados que se ofrecen, en em, de más apretado a más suelto. */
+    val LINE_HEIGHTS: List<Float> = listOf(1.4f, 1.6f, 1.8f)
+
+    /**
+     * Las tres letras que se ofrecen. Atkinson Hyperlegible Next no tiene cursiva empaquetada: con ella
+     * la cursiva de un libro sale **sintética** (inclinada por el sistema), y el panel lo dice.
+     */
+    val FONTS: List<String> = listOf(
+        FontFamilyId.LITERATA,
+        FontFamilyId.ATKINSON_HYPERLEGIBLE_NEXT,
+        FontFamilyId.SYSTEM,
+    )
 }
 
 /** Los valores de partida del modelo del PC (fase 9, docs/10 §146d). */
@@ -524,6 +632,13 @@ fun UserPreferences.withRemoteModelConfirmed(
  * aceptado ni instante: docs/10 §147b pide confirmar **al activar**, y un consentimiento que sobreviviera
  * al apagado se reutilizaría sin aviso al volver a encender. El servidor aceptado se guarda en minúsculas,
  * que es como lo escribe [RemoteEndpoint.authority], porque se compara con él letra a letra.
+ *
+ * La fase 11, el lector cómodo ([ComfortPreferences]): el tamaño de letra dentro de [ComfortLimits] y en
+ * su paso, el interlineado al ofrecido más cercano y una letra que el lector cómodo no ofrece —una que
+ * dejara una versión futura, o la mono del RSVP— a [FontFamilyId.LITERATA]. Como con los identificadores
+ * de la agrupación, no es celo: el panel «Aa» enseñaría una opción y la sesión congelaría otra. Un tamaño
+ * o un interlineado que no es un número vuelve al de fábrica, porque no hay un «más cercano» a NaN. La
+ * carpeta vigilada pasa tal cual: un URI no se arregla, se comprueba al usarlo.
  */
 fun UserPreferences.coherent(): UserPreferences {
     val floor = minWordMillis.coerceAtLeast(1)
@@ -565,6 +680,30 @@ fun UserPreferences.coherent(): UserPreferences {
         remoteLlmModel = remoteLlmModel.trim().ifBlank { RemoteModelDefaults.MODEL },
         remoteLlmAcceptedHost = if (remoteLlmEnabled) remoteLlmAcceptedHost.trim().lowercase() else "",
         remoteLlmAcceptedAt = remoteLlmAcceptedAt.takeIf { remoteLlmEnabled },
+        comfort = comfort.coherent(),
+    )
+}
+
+/** La parte de [coherent] del lector cómodo; el tema, los márgenes y los interruptores no tienen nada que acotar. */
+private fun ComfortPreferences.coherent(): ComfortPreferences {
+    val defaults = ComfortPreferences()
+    val size = if (fontSizeSp.isNaN()) {
+        defaults.fontSizeSp
+    } else {
+        val clamped = fontSizeSp.coerceIn(ComfortLimits.MIN_FONT_SP, ComfortLimits.MAX_FONT_SP)
+        val steps = ((clamped - ComfortLimits.MIN_FONT_SP) / ComfortLimits.FONT_STEP_SP).roundToInt()
+        (ComfortLimits.MIN_FONT_SP + steps * ComfortLimits.FONT_STEP_SP).coerceAtMost(ComfortLimits.MAX_FONT_SP)
+    }
+    return copy(
+        font = font.takeIf { it in ComfortLimits.FONTS } ?: FontFamilyId.LITERATA,
+        fontSizeSp = size,
+        lineHeightEm = if (lineHeightEm.isNaN()) {
+            defaults.lineHeightEm
+        } else {
+            // acotado antes, para que un infinito vaya al extremo que le toca y no empate con todos
+            val clamped = lineHeightEm.coerceIn(ComfortLimits.LINE_HEIGHTS.min(), ComfortLimits.LINE_HEIGHTS.max())
+            ComfortLimits.LINE_HEIGHTS.minBy { abs(it - clamped) }
+        },
     )
 }
 
