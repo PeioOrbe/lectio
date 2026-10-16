@@ -33,9 +33,9 @@
   **Cuenta en el tope de 25 MB** junto a lectio.db: cada una pesa como mucho 40 KB
   (CoverThumbnails.MAX_BYTES, que FileTextAssetRepository.saveCover no deja pasar), así que hacen
   falta cientos de libros para notarlo, pero quien vigile ese tope tiene que sumarlas. Reimportar
-  repone la portada que falte o esté rota. Las escrituras de estilos y portadas pasan por un
-  temporal en no_backup/, que Android no respalda nunca, ni en la nube ni en la transferencia: el de
-  una escritura cortada no viaja.
+  repone la portada que falte o esté rota, si la importación la trae. Las escrituras de estilos y
+  portadas pasan por un temporal en no_backup/, que Android no respalda nunca, ni en la nube ni en
+  la transferencia: el de una escritura cortada no viaja.
 
   La base de WorkManager (`androidx.work.workdb`) queda fuera de todo, y **no por tamaño** como
   timing.db: es que la cola de trabajos de otro móvil no significa nada en este. Sus filas guardan
