@@ -119,8 +119,9 @@ data class ParagraphConfig(
  * Las páginas pares e impares de un libro, con márgenes distintos, también se miden por separado.
  *
  * Siempre es fin de párrafo la última línea del flujo, la que va antes o después de una línea en
- * blanco y la que va antes de un título. [CleanResult.affected] cuenta los saltos convertidos en
- * espacio.
+ * blanco y la que va antes de un título, de un cambio de escena o de un cambio de bloque (de prosa a
+ * cita o al revés, fase 11): esos tramos son de párrafos enteros. [CleanResult.affected] cuenta los
+ * saltos convertidos en espacio.
  */
 class ParagraphCleaner(private val config: ParagraphConfig = ParagraphConfig()) : TextCleaner {
     override val id: String = CleanerIds.PARAGRAPHS
@@ -149,9 +150,10 @@ class ParagraphCleaner(private val config: ParagraphConfig = ParagraphConfig()) 
         plain: PlainLengths,
         i: Int,
     ): LineBreak {
-        // fin de párrafo sin mirar señales: el final del flujo, un título, un hueco entre las páginas
-        // elegidas (la 18 y la 25 de «12-18, 25» no se siguen, docs/05 §5) y las líneas en blanco
-        val forced = i == lines.size - 1 || lines.flow.headingAfter(i) || lines.flow.pageGapAfter(i)
+        // fin de párrafo sin mirar señales: el final del flujo, un título, un cambio de escena o de bloque,
+        // un hueco entre las páginas elegidas (la 18 y la 25 de «12-18, 25» no se siguen, docs/05 §5) y las
+        // líneas en blanco
+        val forced = i == lines.size - 1 || lines.flow.boundaryAfter(i) || lines.flow.pageGapAfter(i)
         if (forced || lines.blank[i] || lines.blank[i + 1]) return LineBreak.PARAGRAPH
         val text = BreakSignals(
             terminalPunctuation = lines.endsSentence[i],
@@ -243,7 +245,7 @@ private class FlowLines(val flow: BodyFlow) {
     fun continues(i: Int): Boolean {
         val bothWithText = i + 1 < size && !blank[i] && !blank[i + 1]
         return bothWithText &&
-            !flow.headingAfter(i) &&
+            !flow.boundaryAfter(i) &&
             when (breakAfter[i]) {
                 LineBreak.SPACE, LineBreak.NONE -> true
                 LineBreak.PARAGRAPH -> false

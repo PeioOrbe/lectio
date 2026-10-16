@@ -15,6 +15,11 @@ package app.lectio.engine.ingest
  *   composición ([DocumentComposer]) sabe qué va al texto que se lee y qué no.
  * - Los formatos sin geometría (TXT, Markdown) entran igual, con [DocMeta.hasGeometry] a false:
  *   los limpiadores geométricos no hacen nada sobre ellos.
+ *
+ * Desde la fase 11 (G598) los trozos llevan también su cursiva ([TextRun.isItalic]) y las líneas su
+ * bloque ([TextLine.block]) y su cambio de escena ([TextLine.sceneBreakBefore]). Ninguno es texto: los
+ * limpiadores los conservan sin mirarlos —salvo para no unir a través de ellos (§3.4 y §3.5)— y la
+ * composición los da aparte, como estilos del cuerpo.
  */
 data class DocumentModel(
     val pages: List<Page>,
@@ -67,6 +72,21 @@ data class TextLine(
     val breakAfter: LineBreak = LineBreak.UNDECIDED,
     /** Solo en [LineRole.HEADING]: 1 es el nivel más alto (capítulo); 0 en el resto. */
     val headingLevel: Int = 0,
+    /**
+     * El bloque al que pertenece la línea (fase 11, G598): una cita en bloque la marca el extractor que
+     * la ve —el EPUB, por su `<blockquote>`— y la composición la da como un tramo QUOTE de párrafos
+     * enteros. Los formatos que no la distinguen dejan [LineBlock.NONE].
+     */
+    val block: LineBlock = LineBlock.NONE,
+    /**
+     * Hay un cambio de escena justo antes de esta línea (G598). La marca **no lleva texto**: el
+     * separador del original («* * *», una viñeta, un hueco) no se escribe en ninguna línea, y la
+     * composición pone un tramo vacío al principio de la primera línea de cuerpo que venga detrás.
+     * Si la cadena aparta esta línea —un título, una nota, un encabezado que se quita—, la marca pasa a
+     * la siguiente que sí se lee. Es del principio de un párrafo: quien la pone acaba la línea anterior
+     * en fin de párrafo, y la reconstrucción de párrafos (§3.5) lo fuerza si nadie lo decidió.
+     */
+    val sceneBreakBefore: Boolean = false,
 ) {
     init {
         require(runs.isNotEmpty()) { "una línea sin trozos" }
@@ -99,7 +119,7 @@ data class TextLine(
     /** El trozo con más letras o cifras; en empate, el primero. */
     val dominant: TextRun get() = runs.maxBy { r -> r.text.count { it.isLetterOrDigit() } }
 
-    /** La misma línea con otro texto, en un solo trozo con las medidas del dominante. */
+    /** La misma línea con otro texto, en un solo trozo con las medidas y el estilo del dominante. */
     fun withText(newText: String): TextLine = copy(runs = listOf(dominant.copy(text = newText, x = x, width = width)))
 }
 
@@ -119,6 +139,12 @@ data class TextRun(
     val fontSize: Float = 0f,
     val fontName: String? = null,
     val isBold: Boolean = false,
+    /**
+     * Cursiva (fase 11, G598). Como [isBold], la da el extractor que la sabe —el EPUB por sus `<em>` e
+     * `<i>`— y los limpiadores la conservan al reescribir el trozo; la composición la convierte en
+     * tramos ITALIC sobre el cuerpo. No cambia el texto ni la huella.
+     */
+    val isItalic: Boolean = false,
 )
 
 /** Qué es una línea. Solo [BODY] va al texto que se lee; el resto se enseña en la revisión. */
@@ -133,6 +159,18 @@ enum class LineRole {
 
     /** Bibliografía o referencias (§3.8): se detecta y se ofrece excluirla (docs/10 §64b). */
     BIBLIOGRAPHY,
+}
+
+/**
+ * El bloque de una línea (fase 11, G598): lo que el formato marca alrededor de un párrafo entero y no de
+ * unas palabras. Va por nombre en el código y no se guarda: la forma guardada es el tramo QUOTE.
+ */
+enum class LineBlock {
+    /** Prosa normal. */
+    NONE,
+
+    /** Una cita en bloque (`<blockquote>`). */
+    QUOTE,
 }
 
 /** Cómo se une el final de una línea con la línea de cuerpo que la sigue en el flujo. */

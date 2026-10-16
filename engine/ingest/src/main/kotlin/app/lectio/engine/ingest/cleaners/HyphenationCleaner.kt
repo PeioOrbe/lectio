@@ -380,10 +380,11 @@ private class HyphenCut(
             val line = flow.line(i)
             val text = line.text
             val at = text.indexOfLast { !it.isWhitespace() }
-            // un hueco entre las páginas elegidas no es un corte de palabra: la 18 y la 25 no se siguen
+            // un hueco entre las páginas elegidas no es un corte de palabra: la 18 y la 25 no se siguen; un
+            // título, un cambio de escena o el paso a una cita tampoco (BodyFlow.boundaryAfter)
             val joinsNext = at >= 1 &&
                 line.breakAfter != LineBreak.PARAGRAPH &&
-                !flow.headingAfter(i) &&
+                !flow.boundaryAfter(i) &&
                 !flow.pageGapAfter(i)
             val found = if (joinsNext) {
                 classify(text, at, following = flow.line(i + 1).text.trimStart(), asidesOpen = asidesOpen)
@@ -456,9 +457,10 @@ private class HyphenCut(
         /**
          * Cuántos incisos escritos con guion en vez de raya quedan abiertos al acabar la línea [i]
          * del flujo, para la siguiente: los [open] que ya venían más los que abre o cierra su texto.
-         * Un fin de párrafo, un título en medio, una línea en blanco o una línea que cierra frase
-         * vuelven a cero, porque un inciso no cruza esas fronteras: así un guion de una lista
-         * («- primero»), que abre un inciso que nadie cierra, no arrastra el resto del flujo.
+         * Un fin de párrafo, un título, un cambio de escena o de bloque en medio, una línea en blanco o
+         * una línea que cierra frase vuelven a cero, porque un inciso no cruza esas fronteras: así un
+         * guion de una lista («- primero»), que abre un inciso que nadie cierra, no arrastra el resto
+         * del flujo.
          */
         fun asidesAfter(
             flow: BodyFlow,
@@ -469,7 +471,7 @@ private class HyphenCut(
             val last = line.text.indexOfLast { !it.isWhitespace() }
             val closed = last < 0 ||
                 line.breakAfter == LineBreak.PARAGRAPH ||
-                flow.headingAfter(i) ||
+                flow.boundaryAfter(i) ||
                 line.text[last] in SENTENCE_END
             return if (closed) 0 else asideBalance(line.text, end = last + 1, carried = open)
         }

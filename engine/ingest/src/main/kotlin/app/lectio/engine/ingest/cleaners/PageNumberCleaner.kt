@@ -51,8 +51,9 @@ data class PageNumberConfig(
  * pierde nada. Los romanos se convierten a su valor, y solo cuentan los que están bien escritos
  * (`iv`, no `iiii`): así «mil», «vid» o «civil», que solo tienen letras romanas, no son números.
  *
- * Quita las líneas y devuelve un [RemovedSpan] por cada una. Sin geometría (TXT, Markdown)
- * devuelve el documento tal cual.
+ * Quita las líneas y devuelve un [RemovedSpan] por cada una; el cambio de escena de una línea quitada
+ * pasa a la siguiente (fase 11, [withoutLines]). Sin geometría (TXT, Markdown, EPUB) devuelve el
+ * documento tal cual.
  */
 class PageNumberCleaner(private val config: PageNumberConfig = PageNumberConfig()) : TextCleaner {
     override val id: String = CleanerIds.PAGE_NUMBERS
@@ -60,20 +61,19 @@ class PageNumberCleaner(private val config: PageNumberConfig = PageNumberConfig(
     override fun clean(doc: DocumentModel): CleanResult {
         if (!doc.meta.hasGeometry) return CleanResult(doc)
         val candidates = doc.pages.map { page -> candidatesOf(page) }
-        val removed = ArrayList<RemovedSpan>()
-        val pages = doc.pages.mapIndexed { position, page ->
-            val confirmed = candidates[position]
+        val confirmed = doc.pages.indices.map { position ->
+            candidates[position]
                 .filter { isConfirmed(doc.pages, candidates, position, it.value) }
                 .mapTo(HashSet()) { it.lineIndex }
-            if (confirmed.isEmpty()) {
-                page
-            } else {
-                val (drop, keep) = page.lines.withIndex().partition { it.index in confirmed }
-                drop.forEach { removed += RemovedSpan(id, page.index, it.value.text) }
-                page.copy(lines = keep.map { it.value })
-            }
         }
-        return CleanResult(doc.copy(pages = pages), removed = removed)
+        val removed = ArrayList<RemovedSpan>()
+        // quitar una línea no se lleva su cambio de escena: pasa a la siguiente que se queda (withoutLines)
+        val cleaned = withoutLines(doc) { p, i ->
+            val drop = i in confirmed[p]
+            if (drop) removed += RemovedSpan(id, doc.pages[p].index, doc.pages[p].lines[i].text)
+            drop
+        }
+        return CleanResult(cleaned, removed = removed)
     }
 
     private fun candidatesOf(page: Page): List<Candidate> = page.lines.mapIndexedNotNull { i, line ->
