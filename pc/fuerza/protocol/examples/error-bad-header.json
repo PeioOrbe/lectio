@@ -1,0 +1,5 @@
+{
+  "type": "error",
+  "code": "bad_header",
+  "message": "la cabecera no empieza por LFZ1"
+}

@@ -1,0 +1,97 @@
+# Instala (o actualiza) el servicio de la fuerza de Lectio en este PC: pc/fuerza/README.md, seccion 1.
+#
+# Copia el codigo a %LOCALAPPDATA%\LectioFuerza\servicio y crea alli su propio .venv con las versiones fijadas de
+# requirements.txt. El servicio no corre nunca desde el repositorio ni desde un worktree, que se borra al fusionar.
+# Los datos (el token, las grabaciones y los registros) estan aparte, en %LOCALAPPDATA%\LectioFuerza\datos, y este
+# script no los toca.
+#
+# Uso, desde la carpeta del repositorio, en PowerShell:
+#     powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar.ps1
+# Para actualizar tras un cambio de codigo: parar el servicio y volver a ejecutarlo.
+#
+# Solo ASCII a proposito: PowerShell 5.1 lee como cp1252 un .ps1 en UTF-8 sin BOM, y una tilde saldria rota.
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+$Port = 11435
+$Source = $PSScriptRoot
+
+function Fail([string]$Message) {
+    Write-Host ''
+    Write-Host "No se ha instalado: $Message" -ForegroundColor Red
+    exit 1
+}
+
+if (-not $env:LOCALAPPDATA) { Fail 'no esta definida la variable LOCALAPPDATA.' }
+$Root = Join-Path $env:LOCALAPPDATA 'LectioFuerza'
+$Dest = Join-Path $Root 'servicio'
+$Package = Join-Path $Dest 'fuerza'
+$Venv = Join-Path $Dest '.venv'
+$Python = Join-Path $Venv 'Scripts\python.exe'
+$Requirements = Join-Path $Dest 'requirements.txt'
+
+if (-not (Test-Path (Join-Path $Source 'fuerza\__main__.py'))) {
+    Fail "no encuentro el codigo del servicio en $Source\fuerza."
+}
+
+# Con el servicio arrancado, el python del .venv esta en uso y no se puede actualizar.
+$Listening = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+if ($Listening.Count -gt 0) {
+    $Ids = ($Listening | ForEach-Object { $_.OwningProcess } | Sort-Object -Unique) -join ', '
+    Fail ("hay algo escuchando en el puerto $Port (proceso $Ids). Si es el servicio de Lectio, paralo antes:`n" +
+          "    Stop-Process -Id $Ids")
+}
+
+if (-not (Get-Command py -ErrorAction SilentlyContinue)) {
+    Fail 'no encuentro el lanzador py. Instala Python 3.13 desde python.org (con el lanzador py).'
+}
+# Los programas de fuera se juzgan por su codigo de salida y sin redirigir stderr: en PowerShell 5.1, con 'Stop',
+# redirigirlo convertiria cualquier aviso en un error que corta el script antes del mensaje que lo explica.
+& py -3.13 -c "import sys"
+if ($LASTEXITCODE -ne 0) { Fail 'py -3.13 no funciona: hace falta Python 3.13 (py -0 dice cuales hay).' }
+
+Write-Host "Instalando el servicio de la fuerza en $Dest"
+New-Item -ItemType Directory -Force -Path $Dest | Out-Null
+
+# El paquete se copia entero de nuevo, para que no se quede un .py que ya no existe en el repositorio. Solo se
+# borra la carpeta del codigo que puso este mismo script; el .venv se reutiliza y los datos ni se miran.
+if (Test-Path $Package) { Remove-Item -Recurse -Force -LiteralPath $Package }
+New-Item -ItemType Directory -Force -Path $Package | Out-Null
+Copy-Item -Path (Join-Path $Source 'fuerza\*.py') -Destination $Package
+Copy-Item -LiteralPath (Join-Path $Source 'requirements.txt') -Destination $Requirements -Force
+
+# Un .venv cuyo python ya no arranca (por ejemplo, tras desinstalar el Python del sistema) se rehace.
+if (Test-Path $Python) {
+    & $Python -c "import sys"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host 'El .venv que habia no arranca: lo rehago.'
+        Remove-Item -Recurse -Force -LiteralPath $Venv
+    }
+}
+if (-not (Test-Path $Python)) {
+    Write-Host 'Creando el .venv con Python 3.13...'
+    & py -3.13 -m venv $Venv
+    if ($LASTEXITCODE -ne 0) { Fail 'no se pudo crear el .venv.' }
+}
+
+# Solo lo que usa el servicio (aiohttp y sus dependencias): -c impone las versiones de requirements.txt sin
+# instalar pytest, que es de los tests.
+Write-Host 'Instalando aiohttp con las versiones fijadas de requirements.txt...'
+& $Python -m pip install --disable-pip-version-check --quiet -c $Requirements aiohttp
+if ($LASTEXITCODE -ne 0) { Fail 'pip no pudo instalar aiohttp: mira el mensaje de arriba.' }
+
+Push-Location $Dest
+try {
+    & $Python -c "import fuerza, aiohttp; print('lectio-fuerza', fuerza.__version__, '/ aiohttp', aiohttp.__version__)"
+    if ($LASTEXITCODE -ne 0) { Fail 'el servicio instalado no arranca.' }
+} finally {
+    Pop-Location
+}
+
+Write-Host ''
+Write-Host 'Hecho. La primera vez, arrancalo a mano en una consola para ver el token:' -ForegroundColor Green
+Write-Host "    cd `"$Dest`""
+Write-Host '    .\.venv\Scripts\python.exe -m fuerza serve'
+Write-Host 'Y para que arranque solo al entrar en Windows:'
+Write-Host '    powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-inicio.ps1'

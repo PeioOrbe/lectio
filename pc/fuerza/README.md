@@ -1,0 +1,217 @@
+# El servicio de la fuerza, en tu PC
+
+Un programa pequeño en Python que corre en tu PC y recibe lo que graba la tableta en la sección de **Fuerza** de
+Lectio: el vídeo en directo por la red de casa y, si el directo falló, la grabación entera cuando la tableta la sube.
+Lo guarda en el PC y le contesta a la tableta «recibido».
+
+**Lo que todavía no hace**: no detecta nada —ni el ejercicio, ni las repeticiones, ni las series, ni la carga—; eso
+llega con la capa C, escrita sobre tus primeras sesiones grabadas. Tampoco corta clips (capa E). **Lo que no hace
+nunca**: mandar nada fuera de tu red local, telemetría o tocar Ollama, que sigue en su puerto 11434 como lo dejó la
+fase 9. Escucha en el **11435**.
+
+El contrato con la tableta está en [`protocol.md`](protocol.md).
+
+Todo lo de abajo es para **PowerShell** de Windows. Cada orden va en su línea: PowerShell 5.1 no acepta `&&`.
+
+---
+
+## 1. Instalar
+
+Hace falta Python 3.13 con el lanzador `py` (el instalador de python.org lo trae). `py -0` tiene que listar la 3.13.
+
+Desde la carpeta del repositorio:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar.ps1
+```
+
+Copia el servicio a `%LOCALAPPDATA%\LectioFuerza\servicio\` y crea **allí** su propio `.venv` con las versiones
+fijadas de `requirements.txt`. El servicio no corre nunca desde el repositorio: una rama o un worktree se borran al
+fusionar, y el servicio se quedaría sin código.
+
+**Para actualizarlo** tras un cambio en `pc/fuerza/`, para el servicio (§6) y vuelve a ejecutar `instalar.ps1`. Tus
+datos no se tocan: están en otra carpeta (§7).
+
+## 2. La primera vez: arrancarlo a mano y apuntar el token
+
+```powershell
+cd $env:LOCALAPPDATA\LectioFuerza\servicio
+.\.venv\Scripts\python.exe -m fuerza serve
+```
+
+La primera vez enseña una línea `TOKEN NUEVO: …`. **Escríbelo en la tableta**, en Fuerza → El PC, junto con la
+dirección del PC (§4). Es lo que impide que cualquier otro aparato de tu red le mande cosas al servicio.
+
+Si no lo apuntaste, en otra consola:
+
+```powershell
+cd $env:LOCALAPPDATA\LectioFuerza\servicio
+.\.venv\Scripts\python.exe -m fuerza token
+```
+
+El servicio se para con **Ctrl+C**. Si Windows pregunta si deja a Python acceder a la red, lo correcto es marcar solo
+**redes privadas**; si cierras ese aviso o le das a Cancelar, Windows crea reglas de **bloqueo** que hay que borrar
+(§3).
+
+Para cambiar el token: para el servicio, borra `token.txt` (§7), arráncalo otra vez y vuelve a emparejar la tableta.
+
+## 3. El cortafuegos
+
+En una PowerShell **como administrador**, una regla por **puerto**, solo para el perfil **privado**:
+
+```powershell
+New-NetFirewallRule -DisplayName "Lectio fuerza (TCP 11435)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 11435 -Profile Private
+```
+
+Por puerto y no por programa porque el `pythonw.exe` del `.venv` relanza el Python del sistema, y una regla para el
+del `.venv` no se aplicaría. Solo privado porque en una red pública (un bar, un tren) no debe entrar nadie.
+
+**Que la red de casa sea privada.** Mira la categoría de la conexión que usa el PC:
+
+```powershell
+Get-NetConnectionProfile
+```
+
+Si en `NetworkCategory` pone `Public`, cámbiala (como administrador; el nombre es el `InterfaceAlias` que salió
+arriba, por ejemplo `Ethernet`):
+
+```powershell
+Set-NetConnectionProfile -InterfaceAlias "Ethernet" -NetworkCategory Private
+```
+
+**Las reglas de bloqueo que deja un aviso descartado.** Un bloqueo gana a cualquier permiso, así que mira si las hay:
+
+```powershell
+Get-NetFirewallRule -Direction Inbound -Action Block | Where-Object DisplayName -like "*python*" | Format-Table DisplayName, Profile, Enabled
+```
+
+Si sale alguna, bórralas (como administrador):
+
+```powershell
+Get-NetFirewallRule -Direction Inbound -Action Block | Where-Object DisplayName -like "*python*" | Remove-NetFirewallRule
+```
+
+**Norton.** Si Norton lleva el cortafuegos del PC, las reglas de Windows pueden no ser las que mandan: en los ajustes
+del cortafuegos de Norton, permite las conexiones **entrantes** al puerto **TCP 11435** desde tu red local.
+
+**La VPN.** El PC tiene un adaptador de VPN (en `10.2.0.2`). Con la VPN encendida, la tableta tiene que poder seguir
+llegando al PC por la red de casa: activa en la VPN la opción de permitir la red local (en muchas se llama «permitir
+conexiones LAN»), sobre todo si usas su *kill switch*. Por esa misma VPN el servicio **no** admite la red `10.0.0.0/8`
+entera (§5).
+
+## 4. La dirección del PC
+
+```powershell
+ipconfig
+```
+
+Busca el adaptador de tu red de casa —«Adaptador de Ethernet Ethernet» o «Adaptador de LAN inalámbrica Wi-Fi»— y su
+«Dirección IPv4», por ejemplo `192.168.1.39`. No la de la VPN (`10.2.0.2`) ni la de un `vEthernet`.
+
+En la tableta, Fuerza → El PC: `http://192.168.1.39:11435` (sin el puerto también vale: es el de por defecto) y el
+token. «Probar conexión» tiene que decir «El PC responde».
+
+Para comprobarlo desde el propio PC:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:11435/v1/hello
+```
+
+Contesta `service: lectio-fuerza` y `authorized: False` (sin token no está autorizado; con el de la tableta, sí).
+
+Si la IP del PC cambia de un día para otro, la tableta deja de encontrarlo: en el router puedes reservarle siempre la
+misma (una «reserva DHCP»).
+
+## 5. Si tu red de casa no es 192.168.x.x
+
+El servicio solo atiende a `192.168.0.0/16` y al propio PC, y a cualquier otra dirección le contesta `403` sin mirar
+nada más. Si tu red es otra (`10.0.0.x`, `172.16.x.x`…), añádela con `LECTIO_FUERZA_ALLOW`, en CIDR y separadas por
+comas:
+
+```powershell
+setx LECTIO_FUERZA_ALLOW "10.0.0.0/24"
+```
+
+`setx` vale para los programas que arranquen **después**: cierra la consola y reinicia el servicio. Un valor que no es
+una red hace que el servicio **no arranque** y diga por qué, en la consola y en `servicio.log`. Añade solo tu red:
+nunca `10.0.0.0/8` entero, que incluye la VPN.
+
+Las peticiones rechazadas quedan apuntadas en `servicio.log` con la dirección que las hizo: si la tableta no conecta,
+es lo primero que hay que mirar.
+
+## 6. Que arranque con el PC
+
+```powershell
+powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-inicio.ps1
+```
+
+Crea el acceso directo **«Lectio fuerza»** en tu carpeta Inicio (`shell:startup`), que lanza
+`pythonw.exe -m fuerza serve` del `.venv` instalado, sin ventana, cada vez que entras en Windows. No pide
+administrador. Para arrancarlo ahora sin cerrar sesión, haz doble clic en él (o `Invoke-Item` con su ruta, que el
+script te escribe).
+
+- **Quitarlo**: borra el acceso directo (Win+R → `shell:startup`) o ejecuta el script con `-Quitar`.
+- **Pararlo**: en el Administrador de tareas, los procesos de Python (`pythonw.exe`); o, en PowerShell, el que
+  escucha en el puerto:
+
+  ```powershell
+  Get-NetTCPConnection -LocalPort 11435 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess }
+  ```
+
+- **¿Está arrancado?** `Invoke-RestMethod http://127.0.0.1:11435/v1/hello`.
+
+Sin consola no hay dónde enseñar nada: lo que pasa queda en `servicio.log` (§7). La primera vez arráncalo a mano
+(§2), que es cuando se ve el token.
+
+## 7. Dónde guarda
+
+Todo en `%LOCALAPPDATA%\LectioFuerza\datos\` (en el Explorador: Win+R → `%LOCALAPPDATA%\LectioFuerza\datos`):
+
+| Qué | Para qué |
+|---|---|
+| `token.txt` | el token |
+| `servicio.log` | el registro del servicio: arranques, peticiones, rechazos por red y errores. Hasta cuatro ficheros de 1 MB. **No** lleva el token |
+| `sessions\<id>\live-1.lfz`, `live-2.lfz`… | lo que llegó por cada conexión del directo de esa sesión (una por reconexión) |
+| `sessions\<id>\upload.lfz` | la grabación entera, si la tableta la subió |
+| `sessions\<id>\log.jsonl` | una línea por cosa que pasó en esa sesión: conexiones, huecos, paradas, subidas, errores |
+
+Los `.lfz` no son MP4: son el formato de Lectio (`protocol.md` §1), que aguanta un corte de luz a mitad de sesión. No
+los abre un reproductor; los leerá el detector.
+
+Ocupan: a 8 Mbps, unos **3,6 GB por hora** de sesión. **En esta capa no se borra nada**: esas grabaciones son el
+material con el que se escribirá el detector (capa C), así que no las borres todavía. Para guardar los datos en otro
+disco, antes de la primera sesión:
+
+```powershell
+setx LECTIO_FUERZA_HOME "D:\LectioFuerza"
+```
+
+(y reinicia el servicio; el token se crea de nuevo en la carpeta nueva si no lo copias).
+
+---
+
+## Para desarrollar
+
+Desde la raíz del repositorio, con el bash de Git (en PowerShell, las mismas órdenes con `\`):
+
+```bash
+py -3.13 -m venv pc/fuerza/.venv
+pc/fuerza/.venv/Scripts/python -m pip install -r pc/fuerza/requirements.txt
+pc/fuerza/.venv/Scripts/python -m pytest pc/fuerza -q
+```
+
+- El CI los pasa en el trabajo `pc-fuerza`, en Linux. Dependabot sube `requirements.txt` cada semana.
+- `requirements.txt` es el `pip freeze` del `.venv`, con lo transitivo fijado.
+- `protocol.md` es el contrato con la tableta. Los ejemplos de `protocol/examples/` los escribe
+  `protocol/examples/generar.py`, y los leen los tests de los dos lados: no se editan a mano.
+- Para arrancarlo desde el repositorio sin mezclarlo con tus datos de verdad ni con el servicio instalado, otra
+  carpeta de datos y otro puerto (en PowerShell):
+
+  ```powershell
+  cd pc\fuerza
+  $env:LECTIO_FUERZA_HOME = "$env:TEMP\fuerza-pruebas"
+  .\.venv\Scripts\python.exe -m fuerza serve --port 11436
+  ```
+
+- El código: `fuerza/server.py` (las rutas y el directo), `records.py` (el formato), `storage.py` (dónde guarda),
+  `auth.py` (el token), `netcheck.py` (las redes admitidas), `config.py` (las cifras) y `__main__.py` (las órdenes).
