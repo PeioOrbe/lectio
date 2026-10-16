@@ -37,21 +37,30 @@ internal class EpubBook private constructor(
 
     /**
      * El libro entero y su portada. Lee los documentos del spine de uno en uno, mira la cancelación antes de
-     * cada uno y llama a [onProgress] después, con los hechos y el total. Un documento que el OPF nombra y el
-     * ZIP no tiene se salta: el resto del libro se lee igual.
+     * cada uno y antes de componer las líneas, y llama a [onProgress] después de cada uno, con los hechos y el
+     * total.
+     *
+     * Un documento se busca en el ZIP por su ruta, sin distinguir mayúsculas ([EpubArchive]) y también en NFC
+     * y en NFD ([SpinePaths.variants]): un EPUB comprimido en macOS guarda `Capítulo` con la tilde aparte. Uno
+     * que el ZIP no tiene de ninguna forma se salta, y el resto del libro se lee igual; si no está **ninguno**,
+     * el libro es ilegible ([EpubFailure]). Límite conocido, como el de las páginas de un PDF (docs/05 §2.1):
+     * el puerto no tiene dónde decir qué documentos faltaron, y la revisión no lo avisa.
      */
     suspend fun extract(
         fallbackTitle: String?,
         onProgress: (done: Int, total: Int) -> Unit,
     ): ExtractResult.Extracted {
+        currentCoroutineContext().ensureActive()
         val items = opf.readingOrder()
-        val toc = toc()
+        val toc = toc(items)
         val documents = ArrayList<SpineDocument>(items.size)
         items.forEachIndexed { index, item ->
             currentCoroutineContext().ensureActive()
-            archive.bytesOrNull(item.path)?.let { documents += SpineDocument(item.path, XhtmlReader.read(it)) }
+            bytesOf(item.path)?.let { documents += SpineDocument(item.path, XhtmlReader.read(it)) }
             report(onProgress, index + 1, items.size)
         }
+        if (documents.isEmpty() && items.isNotEmpty()) throw EpubFailure(NO_DOCUMENTS)
+        currentCoroutineContext().ensureActive()
         val meta = DocMeta(
             title = opf.metadata.title ?: fallbackTitle,
             author = Authors.join(opf.metadata.authors),
@@ -62,20 +71,28 @@ internal class EpubBook private constructor(
         return ExtractResult.Extracted(DocumentModel(listOf(page), meta), cover = cover())
     }
 
-    /** El índice de EPUB 3 y, si no lo hay o está vacío, el de EPUB 2. Uno roto es como si no estuviera. */
-    private fun toc(): List<TocEntry> {
-        val nav = opf.navItem()?.let { item ->
-            archive.bytesOrNull(item.path)?.let { NavToc.entries(Html.parse(it), item.path) }
-        }
-        return nav.orEmpty().ifEmpty { ncx() }
+    /**
+     * El índice de EPUB 3 y, si no lo hay o ninguna de sus entradas lleva a un documento de [items] (B10: un nav
+     * escrito con otras mayúsculas que el spine, o que apunta a ficheros que no están), el de EPUB 2. Uno roto
+     * es como si no estuviera.
+     */
+    private fun toc(items: List<ManifestItem>): List<TocEntry> {
+        val nav = opf.navItem()?.let { item -> bytesOf(item.path)?.let { NavToc.entries(Html.parse(it), item.path) } }
+        val reading = items.mapTo(HashSet()) { SpinePaths.fold(it.path) }
+        val usable = nav.orEmpty().any { SpinePaths.fold(it.path) in reading }
+        return if (usable) nav.orEmpty() else ncx().ifEmpty { nav.orEmpty() }
     }
 
     private fun ncx(): List<TocEntry> = try {
-        opf.ncxItem()?.let { item -> archive.bytesOrNull(item.path)?.let { NcxToc.entries(it, item.path) } }.orEmpty()
+        opf.ncxItem()?.let { item -> bytesOf(item.path)?.let { NcxToc.entries(it, item.path) } }.orEmpty()
     } catch (ignored: XmlPullParserException) {
         // sin índice, los títulos del libro conservan su nivel: el libro se lee igual
         emptyList()
     }
+
+    /** Los bytes de [path] en el ZIP, tal cual o en NFC o en NFD; null si no está de ninguna forma. */
+    private fun bytesOf(path: String): ByteArray? =
+        SpinePaths.variants(path).firstNotNullOfOrNull { archive.bytesOrNull(it) }
 
     /** La portada tal como viene. Una que no se puede leer o pasa de los topes es como si no la hubiera. */
     private fun cover(): CoverImage? {
@@ -127,6 +144,9 @@ internal class EpubBook private constructor(
 
         private fun missing(opfPath: String): String =
             "falta el paquete del libro ($opfPath), que nombra ${ContainerReader.PATH}"
+
+        /** Por qué es ilegible un libro al que le faltan todos sus documentos. */
+        const val NO_DOCUMENTS = "no está en el EPUB ninguno de los documentos de texto que nombra el paquete del libro"
     }
 }
 
