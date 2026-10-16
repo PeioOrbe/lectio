@@ -55,6 +55,9 @@ include(":engine:metrics")
 include(":engine:drills")
 // Fase 2: los limpiadores de la ingesta (docs/05 §3), en Kotlin puro; no estaba en el árbol de docs/02 §3.
 include(":engine:ingest")
+// Fase 12: las reglas de una sesión de fuerza —series, cargas, descansos, dudas, totales— en Kotlin puro
+// (docs/04 §9); no estaba en el árbol de docs/02 §3.
+include(":engine:strength")
 
 // Fase 3: los generadores de preguntas (docs/06). `api` es el contrato y el único que :domain
 // puede nombrar; `remote` y `ondevice` nacen en su fase, si nacen.
