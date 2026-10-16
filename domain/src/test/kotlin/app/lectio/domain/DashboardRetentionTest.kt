@@ -1,12 +1,14 @@
 package app.lectio.domain
 
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
 import app.lectio.engine.metrics.RetentionGroup
 import app.lectio.engine.metrics.RetentionWindows
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
@@ -525,6 +527,47 @@ class DashboardRetentionTest : StringSpec({
         }
     }
 
+    "una sonda respondida tras releer su trozo en páginas no es un punto, y el censo la cuenta aparte (G596)" {
+        runTest {
+            val world = RetentionWorld()
+            world.reading("a", readAtMillis = 0, segmentId = "s-a")
+            world.reading("b", readAtMillis = 0, segmentId = "s-b")
+            world.reading("c", readAtMillis = 0, segmentId = "s-c", excluded = true)
+            val cita = READ_END + DAY_MILLIS
+            listOf("a" to 0.9, "b" to 0.4, "c" to 0.7).forEach { (session, score) ->
+                world.probe(
+                    id = "sonda-$session",
+                    sessionId = session,
+                    bucket = DelayBucket.HOURS_24,
+                    scheduledForMillis = cita,
+                    completedAtMillis = cita,
+                    score = score,
+                )
+            }
+            val asOf = cita + DAY_MILLIS
+
+            withClue("control: sin relecturas, la tarjeta no dice ninguna") {
+                world.card(asOfMillis = asOf).window(DelayBucket.HOURS_24).census.rereadInPages shouldBe 0
+            }
+            // los trozos de a y de c se releen en páginas entre la lectura y la respuesta; el de b, no
+            world.comfortRead("pag-a", segmentId = "s-a", atMillis = READ_END + HOUR_MILLIS)
+            world.comfortRead("pag-c", segmentId = "s-c", atMillis = READ_END + HOUR_MILLIS)
+            // y uno del trozo de b, pero después de responder: ese ya no ensucia nada
+            world.comfortRead("pag-tarde", segmentId = "s-b", atMillis = cita + HOUR_MILLIS)
+
+            val window = world.card(asOfMillis = asOf).window(DelayBucket.HOURS_24)
+            withClue("la de a sale de la curva; la de c ya no estaba en el análisis") {
+                window.points.map { it.probeId } shouldBe listOf("sonda-b")
+            }
+            window.census.requested shouldBe 3
+            window.census.answered shouldBe 1
+            window.census.excludedFromAnalysis shouldBe 1
+            withClue("se cuenta solo la que estaba en el análisis: una sonda no sale dos veces") {
+                window.census.rereadInPages shouldBe 1
+            }
+        }
+    }
+
     "un censo pedido sin límite positivo no se sirve" {
         runTest {
             val world = RetentionWorld()
@@ -675,9 +718,26 @@ private class RetentionWorld {
         id: String,
         readAtMillis: Long,
         excluded: Boolean = false,
+        segmentId: String = "s1",
     ) {
         val session = DashboardFixtures.freeSession(id, atMillis = readAtMillis, excluded = excluded)
+            .copy(segmentId = segmentId)
         sessions.create(session)
+        steps += SessionStepRecord.mirrorOf(session)
+    }
+
+    /**
+     * Una lectura en páginas de [segmentId] que empezó en [atMillis] (G596): su paso 0 —el espejo de una
+     * sesión del lector cómodo— y nada más, que es todo lo que la tarjeta mira de ella. Abierta, porque una
+     * relectura que se quedó a medias también se leyó.
+     */
+    fun comfortRead(
+        id: String,
+        segmentId: String,
+        atMillis: Long,
+    ) {
+        val session = DashboardFixtures.freeSession(id, atMillis = atMillis, mode = ReadingMode.COMFORT)
+            .copy(segmentId = segmentId, endedAt = null, completed = false)
         steps += SessionStepRecord.mirrorOf(session)
     }
 

@@ -241,6 +241,43 @@ class CardStatesTest {
         compose.onNodeWithText(context.getString(R.string.stats_card_retention_without_notice, 2)).assertExists()
     }
 
+    /**
+     * Las sondas respondidas tras releer su trozo en páginas (G596) no están en la curva, y la tarjeta **lo
+     * dice**, con cuántas: sin la frase, la diferencia entre pedidas y respondidas se leería como sondas que
+     * nadie contestó. Y **solo si las hay**: «0 se respondieron después de releer…» en cada ventana sería
+     * ruido sobre algo que no pasó.
+     */
+    @Test
+    fun lasSondasReleidasEnPaginasSeDicenConCuantas() {
+        val card = RetentionCard(
+            windows = listOf(
+                RetentionWindowSeries.Measurable(
+                    group = RetentionGroup(DelayBucket.HOURS_24, late = false),
+                    points = emptyList(),
+                    census = CardFixtures.census(answered = 1, unscored = 0, excluded = 0).copy(rereadInPages = 2),
+                ),
+            ),
+        )
+        show { CardRetention(card = card) }
+        nodes(context.getString(R.string.stats_card_retention_reread_in_pages, 2)) shouldBe 1
+    }
+
+    /** La otra mitad del caso de arriba: sin ninguna releída, la frase no sale, ni con un 0. */
+    @Test
+    fun sinSondasReleidasEnPaginasNoSeDiceNada() {
+        val card = RetentionCard(
+            windows = listOf(
+                RetentionWindowSeries.Measurable(
+                    group = RetentionGroup(DelayBucket.HOURS_24, late = false),
+                    points = emptyList(),
+                    census = CardFixtures.census(answered = 1, unscored = 0, excluded = 0),
+                ),
+            ),
+        )
+        show { CardRetention(card = card) }
+        nodes(context.getString(R.string.stats_card_retention_reread_in_pages, 0)) shouldBe 0
+    }
+
     /** La ventana que es una cita lleva el dentro/fuera de plazo pegado al nombre; la inmediata no. */
     @Test
     fun laVentanaConCitaLlevaSuPlazoEnElNombre() {
