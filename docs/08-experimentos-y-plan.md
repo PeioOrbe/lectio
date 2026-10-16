@@ -1335,6 +1335,44 @@ y las sesiones de las fases 4 a 6, la sonda de 24 h y el resto del punto 11 de l
 contra tu PC (fase 9, punto 8)— **ya tiene la app en el móvil**, desde el 09-10-2026, y sigue sin estar
 hecho: allí no se ha abierto ni una vez. Ninguno de esos puntos ha cambiado de veredicto, solo de causa.
 
+### Fase 12 — Registro de fuerza con cámara (abierta el 16-10-2026)
+
+**Qué es.** Lectio pasa a tener dos instrumentos (doc. 00 §1): la lectura y **un registro de fuerza** para el gimnasio de casa del usuario. La tableta, fija en un trípode y de frente, graba con su cámara frontal; el PC del usuario analiza el vídeo en directo por la red local, como Ollama; y la tableta cuenta las reps, cierra las series, lee la carga por el color de los discos, pregunta lo dudoso en el descanso y guarda el registro. **No es un entrenador**: no propone cargas, no juzga la técnica y no promete nada (doc. 00 §4). Lo que el usuario decidió al encargarla, en doc. 10 §200–216; el encargo entero, en `docs/encargos/fase-12-fuerza.md`.
+
+**Va en paralelo con la 11** (doc. 09 G700), en su rama, `fase-12-fuerza`, que sale de `origin/main` en la carpeta hermana `l12`. Lo único que las une —la entrada «Fuerza» del inicio y su ruta— va en la última capa, la G, cuando `main` tenga la 11. Hasta entonces a la sección se llega solo en Lectio dev, por un enlace profundo y un acceso directo (G704), y la tableta recibe solo Lectio dev, con `adb install -r` (G705). La numeración de esta fase —módulos, secciones, decisiones y preguntas— es **provisional hasta la capa G** (G703).
+
+**Las capas** (encargo §4), una por commit o por grupo de commits y con el CI entero en verde antes de abrir la siguiente:
+
+- **A. Identidad y datos.** Doc. 00 reescrito y las frases prohibidas de la fuerza; `:engine:strength`; `strength.db` en su v1; `strength_settings.pb`; y la fuerza en el volcado, la restauración, el paquete, el respaldo y la copia diaria.
+- **B. Captura y enlace.** La cámara y la grabación local; el enlace con el PC (`:data:strength-remote`, el segundo módulo con `INTERNET`); la guarda de `CAMERA`; la primera pantalla, empezar y parar; el camino provisional a la sección; y en `pc/fuerza/` un servicio que solo recibe y guarda. Con ella, **Lectio dev en la tableta y las primeras sesiones reales**, que son el material del detector.
+- **C. El detector**, en el PC: pose, ejercicio, reps, carga por color y grosor, técnica y confianzas, el mismo código para el directo y el fichero.
+- **D. La sesión en vivo**: el recuento, los pitidos, la pantalla grande, el descanso, lo dudoso, parar y la sesión interrumpida.
+- **E. Registro, clips y panel**, con el peso corporal y la configuración de los discos.
+- **F. Cierre**: las diez sesiones del criterio, la revisión adversarial y los documentos.
+- **G. Integración** con la 11: la entrada del inicio, la numeración definitiva, `CLAUDE.md` y la de publicación en la tableta (G707).
+
+**Criterio de aceptación** (el del encargo, §5):
+
+1. **Diez sesiones reales seguidas** en el gimnasio del usuario con, como mucho, **una rep de más o de menos por sesión** antes de su corrección y **ninguna carga mal leída** entre las que el detector dio por seguras, medido desde `strength_doubt` y los orígenes de la carga, no de memoria.
+2. Una sesión con el PC apagado se graba, se sube al encenderlo y da el mismo registro que en directo (un test del detector con el mismo fichero por las dos entradas).
+3. Lo dudoso se pregunta en el descanso y lo no confirmado no entra en ningún total ni gráfico; y una sesión de fuerza no toca nada de la lectura —adaptativo, niveles, transferencia, sondas—. Un test por puerta.
+4. `INTERNET` solo desde `:qgen:remote` y `:data:strength-remote`; `CAMERA` solo desde `:data:strength`; ningún otro `src/main` abre conexiones. Las dos guardas, probadas en negativo.
+5. `strength.db` en su v1 con el `1.json` en git y su test de creación, y cada cambio de esquema posterior con su migración y su test con datos dentro; las tablas nuevas sobreviven a exportar → restaurar en una base vacía y salen en el paquete con su diccionario; y un volcado de antes de la fase se sigue restaurando.
+6. El vídeo entero no existe en la tableta ni en el PC cuando el registro es definitivo; los clips sí, en el PC, y la tableta los enseña con el PC encendido y dice «el PC no responde» sin él.
+7. El recorrido entero en el emulador de tableta, en vertical, con un servicio del PC de pega que reproduce un fichero: empezar, pitidos, pantalla grande, una duda, parar, el registro y el panel.
+8. El CI entero en verde, con el recuento de suites y tests, y los tests de `pc/fuerza/` en un trabajo propio del CI.
+9. **Del usuario:** los discos con su papel de color y la tarjeta de referencia en el rack, el servicio del PC arrancando con el PC, el cortafuegos abierto solo para el perfil privado, Lectio emparejada, y las diez sesiones.
+
+**Estado.** **Capa A hecha el 16-10-2026**, en local y módulo a módulo, porque la fase 11 compila en la misma máquina: un contrato escrito antes del código, una crítica que lo cruzó con 38 hallazgos, cuatro tareas que escribieron sin compilar y una integración que compiló, corrigió y documentó después (doc. 09 G405). Lo que deja:
+
+- **Doc. 00 reescrito** con la identidad de la fuerza —un registro, no un entrenador—, sus principios y **sus seis frases prohibidas**, que `ForbiddenClaimsTest` vigila desde antes de la primera pantalla (G740).
+- **`:engine:strength`**, el módulo **46**: las series por la pausa, el ejercicio por voto, lo dudoso de las reps y de la carga, la carga desde los discos sin ningún tope fijo, el tope de preguntas, la reconciliación, los totales sin número parcial, el peso corporal vigente y el 1RM estimado (doc. 04 §9). 115 tests y el 100 % de sus líneas.
+- **`strength.db` v1** con sus cinco tablas y su congelado, el `1.json` en git y su propio test de creación (doc. 03 §7); **`strength_settings.pb`**, con su manejador de fichero roto.
+- **`:data:strength`**, el módulo **47** y dueño único de esa base, que el encargo traía en la capa B (G718).
+- **La fuerza en el volcado**, como sección propia con su versión; **en la restauración**, con su transacción envolviendo la de la lectura y todo lo de una sesión entrando con ella; **en el paquete**, con cinco ficheros y su diccionario; **en Auto Backup**, con su guarda; y **en la copia diaria**, para que un día solo de gimnasio tenga la suya.
+
+Del criterio, la capa A cumple **por dentro el punto 5** —la v1 con su `1.json` y su test de creación, la guarda que exige una migración por salto, el viaje de exportar a restaurar en una base vacía sobre bases de verdad, el paquete con su diccionario y un volcado de antes de la fase que se sigue restaurando—; lo que le falta es lo de siempre: ningún fichero real se ha restaurado, porque no hay todavía ni una sesión. Y la parte del punto 3 que no necesita pantallas: lo no confirmado no entra en ningún total (doc. 04 §9.4). Lo demás espera a las capas siguientes.
+
 ### 8.1 Camino corto
 
 Si hay que recortar, el mínimo que sigue siendo un entrenador honesto es **0 → 1 → 2 → 3 → 5**. Unas diez semanas a tiempo parcial. Con eso hay: lectura RSVP y ORP con timing verificado, importación de PDF, medida de comprensión con corpus curado, y adaptación de velocidad basada en comprensión. Todo lo demás es ampliación.

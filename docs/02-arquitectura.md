@@ -397,7 +397,8 @@ lectio-trainer/
 │   ├── adaptive/                     # controlador de tres capas + curva psicométrica
 │   ├── metrics/                      # velocidad efectiva, corrección por azar, agregados
 │   ├── drills/                       # generadores de ejercicios de procesamiento
-│   └── ingest/                       # modelo intermedio, limpiadores, trozos y calidad (fase 2)
+│   ├── ingest/                       # modelo intermedio, limpiadores, trozos y calidad (fase 2)
+│   └── strength/                     # series, dudas, carga y totales de la fuerza (fase 12)
 │
 ├── data/
 │   ├── library/                      # textos guardados, segmentos, importación
@@ -406,7 +407,8 @@ lectio-trainer/
 │   ├── ingest-pdf/                   # PdfBox: texto con coordenadas y fuente
 │   ├── ingest-epub/                  # ZIP + XHTML — fuera del plan desde la fase 9 (doc. 10 §66)
 │   ├── ingest-text/                  # TXT / Markdown / texto compartido
-│   └── export/                       # CSV, JSON, paquete de investigación (.zip)
+│   ├── export/                       # CSV, JSON, paquete de investigación (.zip)
+│   └── strength/                     # strength.db, los ajustes de la fuerza y su copia de seguridad (fase 12)
 │
 ├── qgen/                             # generadores de preguntas (enchufables)
 │   ├── api/                          # interfaz QuestionGenerator + modelos
@@ -448,6 +450,13 @@ El árbol tiene **46 módulos**, sin contar `build-logic` (`docs/10` §15a habla
 
 - **`:app`, `SystemBars.kt`.** `applySystemBars(dark)` pasa a los iconos de las dos barras del sistema el tema **de la app** y no el del sistema, que es lo que decide `enableEdgeToEdge()` sin argumentos (doc. 10 §108c): con «Oscuro» en Ajustes y el sistema en claro, los iconos salían oscuros sobre el fondo oscuro de la app. Lo llama `AppChrome` cada vez que el tema cambia, y volver a llamarlo con lo mismo no cambia nada. Lo que no cubre lo dice su KDoc: en las pantallas que presentan, `PresentationWindowEffects` (`:core:ui`) oculta las barras y al salir solo las vuelve a enseñar, así que mientras se presenta el aspecto es el de la app y no el del tema congelado del lector.
 - **`:data:sessions`, `FailureLog.kt`.** Tres piezas en un fichero: `FailureLog`, el `@Singleton` que inyectan `LectioApplication`, las dos puertas de las colas y el trabajador de la cola; `FailureLogFile`, su núcleo **en JVM puro** para poder probarlo sin Android —`filesDir/logs/failures.log`, escritura síncrona bajo cerrojo porque el manejador global escribe justo antes de que el proceso muera, tope de 128 KiB y nunca lanza—; y `chainedUncaughtHandler`, el manejador global que apunta el fallo y **después** lo pasa siempre al de Android. De una excepción se escriben el nombre de su clase, el de cada causa y los marcos de pila, **nunca el mensaje** (doc. 10 §30b). `:domain` lo ve como el puerto `FailureLogReader`, que es lo que inyecta Ajustes para enseñarlo (regla 1); el enlace es `data/sessions/di/FailureLogModule.kt`.
+
+**Dos módulos de la fase 12, en su rama** (capa A, 16-10-2026), con número provisional hasta que la capa G traiga la fase 11, que estrena el 44 y el 45 en la suya (doc. 09 G703):
+
+- **`:engine:strength`, el 46.** Las reglas de la fuerza (doc. 04 §9): cerrar las series por la pausa, el ejercicio por voto, lo dudoso de las reps y de la carga, la carga desde los discos leídos, el tope de preguntas, la reconciliación con la pasada definitiva, los totales, el peso corporal vigente y el 1RM estimado. Motor como todos —`lectio.jvm.engine`, Kover al 85 % y `checkPresentationTiming`—, con `api(project(":core:model"))` porque sus reglas nombran los registros de la fuerza en su firma. No sabe nada de red ni de cámara: las aplica la tableta sobre lo que el detector del PC le da (G723).
+- **`:data:strength`, el 47.** El **dueño único de `strength.db`** (G718): `RoomStrengthBackup`, que implementa el puerto `StrengthBackup` de `:data:export` —el volcado, la restauración y la actividad de la copia diaria lo usan desde `:data:sessions`, sin abrir la base—, los traductores de entidad a registro, que son los únicos, y el módulo de Hilt que provee la base, su DAO, el puerto y los ajustes de la fuerza (`strength_settings.pb`, G702). El encargo lo traía en la capa B con la cámara; nace en la A porque el volcado ya lee y escribe esa base, y la cámara y la grabación local entrarán aquí con la B, y con ellas `CAMERA`, que solo podrá venir de este módulo. Depende de `:core:model`, `:core:database`, `:core:datastore`, `:domain` y `:data:export`; lo incluye `:app`, y `:data:sessions` solo en sus tests, que restauran sobre una `strength.db` de verdad para probar que su transacción envuelve la de la lectura (G711).
+
+La base vive en `:core:database` con las otras dos (`StrengthDatabase`, doc. 03 §7) y el proto de los ajustes, en `:core:datastore`. Lo que llega con las capas siguientes —`:data:strength-remote`, el segundo módulo con `INTERNET`, y `:feature:strength`— tendrá su número al nacer.
 
 ### 3.1 Estructura interna de un módulo de feature
 

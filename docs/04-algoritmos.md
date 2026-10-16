@@ -899,3 +899,71 @@ Las opciones de elegir no se repiten y la correcta cae en una posición sorteada
 **El calentamiento** (`WarmupScript`, doc. 10 §120 b+d y §121d): seguimiento suave de un punto (la mitad del tiempo 🟦), foco lejos y cerca alternando cada 6 s (un 30 % 🟦) y parpadeo consciente, 1 s con los ojos cerrados de cada 4 (el resto 🟦); 2 minutos en la sesión completa y 1 en la corta. El punto dibuja una figura de Lissajous de 8 × 6 s 🟦 que empieza en el centro y no salta nunca, a unos 10 °/s como mucho, por debajo de lo que el seguimiento suave sigue sin sacadas. Es una función pura del tiempo de los fotogramas, sin asignar memoria en cada uno, y no mide nada.
 
 **Lo que se guarda.** `DrillConfig` es el JSON estable de `drill_result.configJson`: el ejercicio y su nivel, lo que fija el nivel, la escalera, la fijación y la máscara, el objetivo, la tolerancia del periodo, la proporción de ensayos a la izquierda, la geometría con la distancia ojo-pantalla, el corte de subida y `generatorVersion`, la versión de los sorteos y los generadores —la semilla y el `wordPoolId` solo reproducen los estímulos con los mismos algoritmos y alfabetos, y quien cambie uno la sube—. El resultado de una pasada lleva todos los campos de `drill_result` y de `drill_trial` que salen del motor; el identificador, la sesión y el paso, el refresco en Hz, el método de la distancia y las fechas los pone quien graba. El motor distingue el umbral censurado de uno normal; que llegue así a la base de datos depende del esquema v7.
+
+---
+
+## 9. Fuerza (fase 12): qué es una rep, una serie, un descanso, una carga y una duda
+
+Escrito con la capa A de la fase 12 (16-10-2026), que trae el motor, `:engine:strength`: Kotlin puro, como todos, y sin nada de red ni de cámara. Las reglas de aquí las aplica **la tableta** sobre lo que el detector del PC le da; el detector es de la capa C y su protocolo, de doc. 02 §8. Lo marcado 🟦 es una cifra puesta a mano para arrancar (doc. 01 §2.20), que se revisa con las diez sesiones del criterio de la fase (doc. 08 §8). Las decisiones, en doc. 09 §20.
+
+**Quién decide qué** (doc. 09 G723). El PC **solo detecta**: reps con sus instantes y sus atributos, lecturas de los discos y posturas, cada una con su confianza. La tableta cierra las series por la pausa, decide qué es dudoso con sus umbrales congelados, calcula la carga desde las lecturas y pide los clips por el intervalo de cada serie. Así cada regla tiene un solo dueño, y la sesión congela los números que de verdad decidieron su resultado (doc. 03 §7.3). Las mismas reglas valen para el directo y para la pasada del fichero: el detector es uno y sus entradas, dos.
+
+**El reloj** (G719). Todo instante de una sesión es del vídeo: el `presentationTimeUs` del fotograma menos el del primero de la grabación, en microsegundos. Nunca la hora de llegada por la red, que depende de la Wi-Fi y no de lo que se hizo.
+
+### 9.1 Las definiciones
+
+- **Rep.** Un ciclo de la barra —banca, sentadilla— o del cuerpo —dominadas— con tres instantes: inicio, **giro** (abajo en banca y sentadilla, arriba en dominadas) y fin. **Toda rep cuenta** (doc. 10 §211): una parcial o una fallida es una rep con sus marcas en falso. Sus marcas son `bottomReached` y `topReached` (doc. 03 §7.2), y una rep es **completa** con las dos en verdadero. Lo que el plano frontal no deja medir es «sin medir», nunca adivinado. El tempo sale de los tres instantes: bajada del inicio al giro y subida del giro al fin, al revés en dominadas.
+- **Serie** (`SetSegmentation`). Reps consecutivas cuya pausa —del fin de una al inicio de la siguiente— es **menor** que la pausa congelada (15 s 🟦); una igual o mayor la cierra. Las reps se ordenan por su inicio y ninguna se pierde ni se repite; dos que se solapan dan una pausa negativa, que no cierra nada. Por construcción, una serie solo se sabe cerrada **cuando la pausa ya ha pasado**: el pitido de fin de serie llega con ese retraso, y la pantalla lo dice.
+- **Descanso** (`Rests`). Del fin de la última rep de una serie al inicio de la primera de la **siguiente**. Cambiar discos y salir del plano están dentro. Dos series que se solapan no son dos series y se rechazan; dos que se tocan tienen un descanso de 0.
+- **Carga.** `barra + 2 × la suma de un lado`, con los dos lados iguales: es **siempre simétrica** (doc. 10 §205). La barra sola es la barra. Las dominadas no se leen: su carga es el peso corporal vigente (§9.5).
+- **Duda.** Un valor del detector cuya confianza queda por debajo de su umbral —uno por detector: ejercicio, reps y carga, 0,80 🟦 los tres (G720)—, o uno que el usuario abre para corregirlo o confirmarlo. Se pregunta en el descanso siguiente (doc. 10 §209).
+- **Sin confirmar**: lo dudoso que nadie contestó. No entra en ningún total ni gráfico, y **deja incompleto** lo que lo habría contado. **Sin medir** (la carga): no se pudo leer ni confirmar; la serie cuenta sus reps, y el tonelaje dice «incompleto».
+
+### 9.2 Lo dudoso
+
+**El ejercicio** (`ExerciseVerdicts`, G730). Cada rep trae el ejercicio que el detector reconoce por la postura, con su confianza. La serie se lo queda por **voto ponderado**: gana el de mayor suma de confianzas, y la confianza de la serie es esa suma entre **todas** sus reps, así que una rep sin ejercicio, o de otro, la rebaja. Con empate arriba no gana ninguno —elegirlo por el orden del enum sería inventarlo—. Dudoso: sin ejercicio, con empate o por debajo del umbral. Un cambio de ejercicio a mitad no parte la serie: eso lo dice la pausa.
+
+**Las reps** (`RepCountVerdicts`, G731). La confianza del número es la de su rep **menos segura**, y es dudoso en cuanto una queda por debajo del umbral: contar es todo o nada, y el criterio de la fase se mide en reps mal contadas. Lo que no ve: una rep que el detector no detectó no deja ninguna confianza que mirar.
+
+**La carga** (`LoadRules`, `LoadForSet`; G732, G733). La lectura de una serie es la **última** entre el final de la anterior y el inicio de su primera rep, con los dos extremos incluidos: la barra se lee quieta en los soportes, y entre series el usuario recarga dentro del encuadre. Una lectura da cada lado de dentro afuera, su confianza y si la tarjeta de referencia de los colores estaba a la vista. Se da por buena solo si no falla **ninguna** regla, y si falla alguna se dan **todas** sus razones, porque la pregunta del descanso dice por qué:
+
+| Razón | Cuándo |
+|---|---|
+| `NO_READING` | No hubo ninguna lectura en la ventana de la serie |
+| `SIDE_UNREADABLE` | Un lado, o los dos, no se pudo leer |
+| `ASYMMETRIC` | Los dos lados se leyeron y no llevan los mismos discos |
+| `NOT_IN_INVENTORY` | Un peso que no está en el inventario, o más discos de un peso en un lado de los que caben: `count / 2` |
+| `TOO_MANY_DISCS` | Un lado con más discos de los que da todo el inventario por lado: `Σ count / 2`, cuatro con el del usuario. Llega siempre con la anterior |
+| `OUTER_HEAVIER` | Un disco más pesado fuera de uno más ligero: se cargan de mayor a menor |
+| `CARD_NOT_VISIBLE` | La tarjeta de referencia no estaba en el encuadre, y sin ella el color no se calibra con la luz de ese momento |
+| `LOW_CONFIDENCE` | La confianza de la lectura, por debajo del umbral de la carga |
+
+**Ningún tope fijo de discos**: el «cuatro por lado» sale del inventario congelado —cuatro pesos, dos de cada—, y con otro inventario es otro número. Una lectura dudosa **propone** lo leído cuando se puede decir algo —los dos lados iguales, o el único legible— y nada con los dos lados distintos o ninguno legible. Si nadie la confirma, la carga de la serie es «sin medir». El motor no lee colores —eso es del detector— ni comprueba que la barra estuviera quieta.
+
+**El tope de preguntas** (`DoubtBudget`, G735). Las dudas de una sesión se preguntan en los descansos en el orden en que salen, hasta el tope congelado (3 🟦); las que pasan se preguntan al terminar, y con más dudas que el tope la sesión es «poco fiable», y se dice (`strength_session.unreliable`). Preguntar sin tope convertiría cada descanso en un formulario.
+
+### 9.3 La pasada definitiva
+
+Si el directo tuvo huecos, la tableta sube la grabación entera y su análisis **sustituye** al provisional (G714). Lo que el usuario confirmó en los descansos se conserva si su serie vuelve a encontrarse en el mismo instante del vídeo, con una tolerancia (2 s 🟦); si no, se vuelve a preguntar al terminar, enlazando la pregunta anterior. **La reconciliación** (`Reconciliation`, G736) empareja las series por su inicio, de la pareja más cercana a la más lejana, cada serie una sola vez y solo dentro de la tolerancia, que incluye su extremo; con dos parejas igual de cercanas, primero la de la serie provisional anterior. No compara el ejercicio ni las reps, que son justo lo que la pasada puede haber corregido. Una duda se casa a través de la serie por la que pregunta.
+
+### 9.4 Los totales
+
+**Ninguno se guarda**: se derivan cada vez de las series y de las reps (`StrengthTotals`, G713, G734). Y **ninguno es parcial**: un número menor se leería como un día más flojo, y no lo fue (P1).
+
+- **Qué cuenta.** Una serie con ejercicio y sin que el ejercicio ni el número de reps estén «sin confirmar». Una serie con la carga sin medir cuenta sus reps igual. **«No era una serie»** —el usuario corrigió el ejercicio a ninguno— no cuenta en nada, no deja nada incompleto y no corta ningún descanso; una **sin clasificar** sí es una serie, de ejercicio desconocido.
+- **El tonelaje** de una sesión, o de un ejercicio en ella: `Σ carga × reps`, con el peso corporal vigente en las dominadas. Tiene cuatro respuestas: **completo**, solo con la sesión definitiva y todo lo que podía contar contado y con su carga; **incompleto**, con cuántas series faltan —sin confirmar, sin carga o sin peso corporal vigente—, y siempre que la sesión sea provisional, aunque no falte ninguna, porque su registro aún puede cambiar; **sin analizar**, una provisional sin series todavía, que no es «nada»; y **sin series**, una definitiva sin ninguna que cuente, que no es un tonelaje de 0. Con un ejercicio pedido, entran también las series cuyo ejercicio no se sabe, porque podrían ser de ese.
+- **La mejor serie**: la de más carga entre las que cuentan y tienen la carga conocida; con la misma, la de más reps; con las mismas, la primera de su sesión. Una serie con la carga sin medir no puede ser la mejor, porque no se sabe.
+- **El descanso medio**: la media de los descansos entre series **adyacentes** de una misma sesión que cuentan las dos y son del mismo ejercicio. El que va de la banca a la sentadilla no es el descanso de ninguna de las dos, y una serie sin confirmar en medio **corta** la pareja, porque podría ser otra serie del mismo ejercicio.
+- **Las completas**: cuántas reps tienen las dos marcas en verdadero, solo si todas las reps tienen las dos marcas medidas y son tantas como dice la serie. De cinco reps con una sin medir no se dice «4 completas», ni de una serie corregida de 5 a 6 con las marcas de 5.
+
+### 9.5 El peso corporal y el 1RM
+
+**El peso corporal vigente** (`BodyWeights`, G716): de los pesos apuntados, el más cercano al **inicio** de la sesión, antes o después, si está a `bodyWeightValidityDays` días o menos (7 🟦); a igual distancia, el anterior, que es lo que ya se sabía al empezar. Así apuntarlo al terminar de entrenar vale para esa sesión. Sin ninguno en el plazo, la carga de las dominadas dice «sin introducir» y su tonelaje no se calcula. No se promedia ni se interpola.
+
+**El 1RM estimado** (`OneRepMax`, G717): lo que una fórmula dice que se levantaría una vez con la carga y las reps de una serie. Es una **estimación 🟦 y nunca una medida**: se enseña siempre como «estimado» y con su fórmula, que la sesión congela. `epley_v1`: con 1 rep, la propia carga; de 2 a 12, `carga × (1 + reps / 30)`; fuera de 1–12, nada, porque no se extrapola. Una fórmula que el motor no conoce no estima: un número inventado se leería como una estimación.
+
+### 9.6 Lo que el motor no hace, y cómo está probado
+
+No lee vídeo, no detecta poses ni colores, no sabe de red ni de pantallas, y no guarda nada: recibe observaciones y registros, y devuelve veredictos. Tampoco cuenta el descanso que corre en la pantalla grande, que es de la tableta con `nanoTime` desde el instante del vídeo en que se cerró la serie (regla 4).
+
+Sus tests son de JVM, con `kotest-property` para las invariantes —al partir en series ninguna rep se pierde ni se repite, y da lo mismo el orden en que lleguen; cualquier fallo añadido a una lectura buena la vuelve dudosa, con su razón entre las que da; la reconciliación no casa dos veces la misma serie ni deja sin casar una pareja que se pudiera casar; una sesión provisional nunca da un tonelaje— y filas a mano para cada razón de duda y cada caso frontera. Al cerrar la capa A: **115 tests** y el **100 %** de sus líneas cubiertas (`koverVerify` pide el 85 %).

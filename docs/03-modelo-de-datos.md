@@ -1376,7 +1376,7 @@ Desde la fase 2, `coherent()` mantiene también el **tamaño del trozo**. El mí
 
 ## 4. Migraciones
 
-- Esquemas exportados a `core/database/schemas/`, versionados en git. Hay dos bases, cada una con su esquema, su versión y su lista de migraciones: `LectioDatabase` (`lectio.db`) y `TimingDatabase` (`timing.db`).
+- Esquemas exportados a `core/database/schemas/`, versionados en git. Hay dos bases, cada una con su esquema, su versión y su lista de migraciones: `LectioDatabase` (`lectio.db`) y `TimingDatabase` (`timing.db`). Desde la fase 12 hay una tercera, `StrengthDatabase` (`strength.db`), con lo suyo en §7.4.
 - La v1 cambió durante la fase 1 sin subir de versión ni migrar: no se había publicado y no había datos que conservar. A partir de la primera publicación, cada cambio sube la versión, y **la primera publicación fue el 09-10-2026**: la primera instalación en el móvil del usuario (`movil-v2`, sobre `3bfc60bc`). Lo que hay allí es el APK, con la **v11** de `lectio.db` y la versión de `timing.db` de ese commit dentro; las bases **todavía no existen** en ese móvil, porque Room las crea en el primer arranque y la app no se ha abierto. En cuanto se abra quedarán creadas con esas versiones, así que desde ese día cada cambio de esquema lleva su `Migration` y su test, sin excepción.
 - **La primera publicación, para la regla 3, es la primera instalación en el móvil del usuario** con `scripts/movil/instalar.sh` (doc. 02 §7), no la de Google Play. Desde ella, una versión de esquema que ha llegado al móvil queda **congelada**: cambiarla sin subir de número deja allí una base que el código nuevo cree conocer y no conoce, que es la base «rancia» de G431 —Room la rechaza al abrir, y lo único que la recupera es borrar los datos—. Por eso lo que instala `instalar.sh` es un commit y nada más. Exige los ficheros versionados sin cambios y, **antes de compilar, se para si hay ficheros sin seguimiento en lo que se compila** —rutas con `src/`, los `*.gradle.kts`, `gradle/`, `build-logic/`, `schemas/` y `gradle.properties`—, que es lo que detiene el caso normal: un esquema de `core/database/schemas` que ya escribió una compilación de depuración y no está commiteado (G561). **Después de compilar, se para si compilar cambió o añadió algo que git ve**, ficheros sin seguimiento incluidos, que es el esquema cuando lo escribe la propia compilación (G548). Hasta la revisión del 07-10-2026 lo que no estaba en git solo lo miraba esa segunda guarda, y no veía el primer caso, porque el esquema ya estaba antes de compilar y el antes y el después coincidían: G561 corrige G548. También se para si el commit o la rama cambian mientras compila —otra sesión en el mismo checkout—, porque lo compilado no sería el commit que se etiqueta (G561). Y el mismo riesgo tiene otras dos guardas: no instala encima el mismo `versionCode` salido de otro commit, que podría traer otro esquema con el mismo número (G547), ni un commit que **no contenga lo último instalado** (`git merge-base --is-ancestor` con la última etiqueta `movil-vN`), que podría traer un esquema más viejo que la base del móvil: con un número mayor Android lo dejaría entrar, y sin migraciones hacia abajo la app no abriría la base nunca más (G559). Fuera de esas guardas queda lo que no instala el script, como la compilación de depuración que pone Android Studio, que es otro paquete con su propia base (G550): allí una base rancia sigue siendo posible, y se arregla borrando datos de prueba.
 - Una clase `Migration` explícita por salto; **prohibido** `fallbackToDestructiveMigration()` en release. Los datos de este usuario son irreemplazables: son meses de entrenamiento.
@@ -1445,6 +1445,8 @@ Tres formatos, desde Ajustes → Datos:
 | `lectio-sessions.csv` | Una fila por sesión, columnas planas | Abrir en una hoja de cálculo |
 | `lectio-full.json` | Volcado completo, todas las tablas, con la versión de esquema de cada base (`lectio.db` y `timing.db`) y el `appVersionCode` de la app que lo escribió | Copia de seguridad y restauración |
 | `lectio-research-bundle.zip` | `sessions.csv`, `steps.csv` (una fila por paso, desde la v7: el modo, el texto, el resultado y las once columnas `cfg_*` de la configuración congelada que deciden su condición), `blocks.csv` (cada fragmento con su `stepIndex`), `segments.csv` (los instantes de `timing.csv` y `events.csv` son relativos a su segmento), `events.csv`, `answers.csv` (con el `stepIndex` de la lectura por la que preguntan y su `answeredAt`), `questions.csv`, `timing.csv`, `drills.csv`, `drill_trials.csv` (cada ensayo, marcados incluidos), `fatigue.csv`, `probes.csv` (cada sonda de retención diferida, **respondida o no**), `discontinuities.csv` (una fila por cambio de dispositivo registrado, desde la v9: la línea vertical de §5.1, para dibujarla también fuera de la app), `experiments.csv` (una fila por experimento preregistrado, con la predicción en sus cuatro columnas `pred_*`), `slots.csv` (el reparto de un experimento: qué brazo y qué trozo toca a cada sesión), `transfers.csv` (una fila por prueba de transferencia, con su número, el trozo que leyó y contra qué se equiparó), `book_quizzes.csv` (un cuestionario del libro por fila, desde la v11: **no es una medida**), `book_quiz_items.csv` (sus preguntas tal como se enseñaron, con su respuesta), `README.md` con el diccionario de variables y `schema.json` | Análisis en R/Python |
+
+**La fuerza (fase 12)** va en el volcado como una sección propia, con la versión de `strength.db`, y en el paquete con cinco ficheros más: §7.6.
 
 **Los tres nombres de la tabla son los de la exportación que se pide a mano**, donde el usuario elige el destino y no hay nada que pisar. La **copia diaria automática** (§5.1 punto 2) escribe el mismo volcado que `lectio-full.json` con el día en el nombre, `lectio-full-AAAA-MM-DD.json`, y el motivo está en §5.2: un nombre fijo en una carpeta que nadie limpia haría que cada copia destruyera la anterior.
 
@@ -1625,3 +1627,107 @@ Desde la fase 1 la sesión congela el género y la dificultad de su texto (`text
 **Sin índice por modo ni por género en `session_step`** (decidido al poner al día esta tabla, revisión de la tarea B de la fase 6): con un solo usuario son unos pocos miles de pasos al año, y el dashboard los recorre enteros en lo que tarda en pintar. Si la fase 7 mide que hace falta, el índice entra con su migración, como cualquier cambio de esquema.
 
 Todas devuelven `Flow<...>` desde el DAO y se combinan en el ViewModel. Los agregados pesados (curva psicométrica ajustada) se calculan en `:engine:metrics`, no en SQL: son ajustes iterativos, no sumas.
+
+---
+
+## 7. La fuerza: `strength.db` (fase 12)
+
+Escrito con la capa A de la fase 12 (16-10-2026), que es la que crea la base, después de compilarla (doc. 09 G405). Lo que viene en las capas B a E —la grabación, el enlace con el PC, el detector y las pantallas— no está aquí todavía, y lo que esas capas guardarán ya tiene su columna: el estado del enlace, la cola de subida y los clips. Las decisiones, en doc. 09 §20; las reglas que leen estas tablas, en doc. 04 §9.
+
+### 7.1 Por qué una base propia
+
+La fuerza vive en **`strength.db`**, un tercer fichero de Room con su versión, su lista de migraciones y su `MigrationTestHelper`, como `timing.db` (doc. 09 G701). Ninguna de sus tablas nombra una de `lectio.db` —ni un texto, ni una sesión de lectura, ni un trozo—, así que ninguna transacción tiene que cruzar las dos y ninguna clave ajena lo pediría; y separada no choca con la v12 de `lectio.db`, que la fase 11 escribe a la vez en su rama. La diferencia con `timing.db` es el respaldo: `strength.db` **sí** viaja en Auto Backup (§7.7), porque es pequeña y no hay otra copia de ella.
+
+Solo existe en la tableta (doc. 10 §210): el móvil no sabe nada del gimnasio, y el PC no guarda ningún registro, solo los clips. **La abre un solo módulo**, `:data:strength` (doc. 09 G718), con los traductores de entidad a registro, que son los únicos; el volcado y la restauración la leen y la escriben por su puerto, `StrengthBackup`, que vive en `:data:export`.
+
+### 7.2 Las cinco tablas (v1)
+
+Cada tabla es el espejo de un registro de `:core:model` (`StrengthRecords.kt`), con los mismos campos, nombres, tipos y nulos: **lo que significa cada campo está escrito una vez, en su registro**, y aquí va lo que es de la tabla. Los enums se guardan por su nombre (G433), los instantes de pared en milisegundos, y los `…Micros` tal cual.
+
+**Dos relojes, que no se mezclan nunca** (doc. 09 G719). Los `…Micros` son **instantes del vídeo**: el `presentationTimeUs` del fotograma en que ocurrió cada cosa menos el del primero de la grabación, así que el primer fotograma es el 0, y el mismo origen vale en el flujo en vivo, en el fichero que se sube, en la base y en el protocolo. La hora de pared solo fecha el comienzo y el final de la sesión, cuándo se preguntó y se contestó, y los pesos.
+
+| Tabla | Clave | Cuelga de | Qué es |
+|---|---|---|---|
+| `strength_session` | `id` | — | Una sesión, de «Grabar» a «Parar». Índice en `startedAt` |
+| `strength_set` | `id` | la sesión, `CASCADE` | Una serie. **Un solo índice, y único**: (`sessionId`, `orderIndex`) (G727) |
+| `strength_rep` | (`setId`, `repIndex`) | la serie, `CASCADE` | Una rep, con sus tres instantes y lo que se midió de ella. Sin índice propio: la clave empieza por `setId` |
+| `strength_doubt` | `id` | la sesión, `CASCADE` | Una pregunta sobre una serie. `setId` y `reaskOf` **no** son claves ajenas (G714). Índice en `sessionId` |
+| `body_weight` | `id` | — | El peso corporal, apuntado a mano. Índice en `recordedAt` |
+
+**`strength_session`.** Cuándo empezó y acabó (`startedAt`, `endedAt`) y por qué acabó (`endReason`: `USER_STOPPED`, o `INTERRUPTED_` por la batería, el almacenamiento, la cámara o el proceso); **su duración es la del vídeo grabado** (`recordedDurationMicros`), no la resta de dos horas: en una sesión interrumpida, `endedAt` es cuándo se descubrió la interrupción. Cómo se analizó: en directo o por fichero (`linkMode`), cuántos huecos tuvo el directo (`liveGapCount`), si su registro es provisional o definitivo y desde cuándo (`registryState`, `definitiveAt`), con qué análisis salieron las series que hay y con qué umbrales (`analyzerId`, `analyzerThresholdsHash`; nulos solo mientras no hay series, G722) y si pasó del tope de preguntas (`unreliable`). La cola de la subida del vídeo (`uploadState`, `uploadAttempts`, `uploadLastError`, `uploadLastAttemptAt`) y el fichero de vídeo y cuándo se borró (`videoFileName`, `videoDeletedAt`). La máquina (`deviceModel`, `appVersionCode`) y la configuración congelada, embebida con el prefijo `cfg_` (§7.3).
+
+**`strength_set`.** Su puesto en la sesión (`orderIndex`) y su intervalo en el vídeo (`startMicros`, `endMicros`: del inicio de su primera rep al final de la última). **Cada valor que el usuario puede confirmar va con su origen y con lo que se detectó**, por separado: el ejercicio (`exercise`, nulo si no se sabe o no era una serie; `exerciseOrigin`; `exerciseConfidence`), las reps (`detectedRepCount` frente a `repCount`; `repCountOrigin`; `repCountConfidence`) y la carga (`detectedLoadKg` frente a `loadKg`; `loadOrigin`; `loadConfidence`; `discsRead`, los discos leídos de cada lado). Los orígenes: `DETECTED`, `CONFIRMED`, `CORRECTED` y `UNCONFIRMED` —lo dudoso que nadie contestó—; la carga añade `UNMEASURED` —no se pudo leer ni confirmar— y `BODY_WEIGHT` —dominadas: la carga es el peso corporal vigente y no se guarda en la serie—. Y su clip, que vive en el PC (`clipName`, `clipSha256`).
+
+**`strength_rep`.** Sus tres instantes —`startMicros`, `turnMicros` (el giro: abajo en banca y sentadilla, arriba en dominadas) y `endMicros`— y su confianza. **Toda rep cuenta**: una parcial o una fallida es una rep con sus marcas en falso. Lo que el plano frontal deja medir: `bottomReached` (sentadilla: cadera bajo la rodilla; banca: barra al pecho; dominadas: brazos extendidos), `topReached` (bloqueo arriba; dominadas: barbilla sobre la barra), `meanConcentricVelocityCmPerS` y `rangeOfMotionCm`, estos dos con la escala del disco de 20 kg. **Nulo es «sin medir»**, nunca adivinado.
+
+**`strength_doubt`.** Una pregunta sobre una serie: la que hizo el detector, en un descanso o al terminar (`raisedBy`, `moment`), o la que abrió el usuario. De qué (`kind`: reps, carga o ejercicio), con qué confianza, **qué se detectó y qué se respondió en la misma forma canónica** (`detected`, `answer`, G715), cómo acabó (`outcome`: pendiente, confirmada, corregida o sin contestar) y cuándo (`askedAt`, `answeredAt`). **Toda intervención del usuario deja su fila**, también confirmar lo que se le enseñó (G714): con esto se mide cuánto se equivocó el detector sin memoria de nadie, que es el criterio de la fase (doc. 08 §8). Cuelga de la sesión y no de la serie: la pasada definitiva **sustituye** las series (`StrengthDao.replaceSets`), y una clave ajena a la serie se llevaría lo contestado. Por eso guarda `setStartMicros`, con el que vuelve a casarse con la serie nueva (doc. 04 §9), y `reaskOf`, que enlaza una pregunta repetida al terminar con la del descanso, que no se reescribe.
+
+**La forma canónica de una respuesta** (`StrengthDoubtValues`, G715): las reps, un entero sin ceros delante; la carga, en kg sin ceros sobrantes ni notación científica (`100`, `62.5`), o `UNMEASURED`; el ejercicio, el nombre de su valor (`BENCH_PRESS`, `SQUAT`, `PULL_UP`), o `NONE` para «no era una serie».
+
+**`body_weight`.** Una fecha y unos kilos. No cuelga de ninguna sesión: vale para las que empiezan a menos de `cfg_bodyWeightValidityDays` días de él, antes o después (G716).
+
+**Lo que no está, a propósito** (G713): los descansos, el tempo, cuántas reps fueron completas, el tonelaje y el 1RM estimado. Se derivan de las series y de las reps cada vez (doc. 04 §9); guardarlos sería guardar dos veces lo mismo.
+
+### 7.3 La configuración congelada
+
+`StrengthConfigSnapshot`, embebido **tal cual** en `strength_session` con el prefijo `cfg_` (`@Embedded`), como `session` lleva el suyo: sin una segunda clase que lo copie campo a campo (G309). Es lo que la regla 6 pide aquí: cada sesión guarda los números que decidieron su resultado.
+
+| Columna | Qué congela |
+|---|---|
+| `cfg_setClosingPauseMillis` | La pausa que cierra una serie |
+| `cfg_repDefinitionId` | La definición de rep con la que se analiza (`rep_v1`) |
+| `cfg_exerciseDoubtThreshold`, `cfg_repDoubtThreshold`, `cfg_loadDoubtThreshold` | Los tres umbrales de duda, uno por detector (G720) |
+| `cfg_maxRestDoubts` | El tope de preguntas en los descansos |
+| `cfg_reconciliationToleranceMillis` | La tolerancia con que se vuelven a casar las series |
+| `cfg_barWeightKg`, `cfg_discs` | La barra y el inventario de discos: peso, cuántos, color (nombre y valor) y sus dos medidas. `cfg_discs` es **una** columna con la lista en JSON, que se lee estricta (G728) |
+| `cfg_bodyWeightValidityDays` | Cuántos días vale un peso corporal |
+| `cfg_oneRmFormulaId` | La fórmula del 1RM estimado (`epley_v1`) |
+| `cfg_cameraLens`, `cfg_videoWidth`, `cfg_videoHeight`, `cfg_videoFps`, `cfg_videoBitrateBps` | **Lo que dio la cámara**, no lo pedido (G721): el fotograma tal como se grabó, de pie |
+
+Un ajuste nuevo del congelado es una columna nueva, y con ella su migración y su centinela para las filas viejas (§4, regla 6).
+
+### 7.4 Migraciones
+
+`strength.db` nace en su **v1**, con su esquema en `core/database/schemas/app.lectio.core.database.StrengthDatabase/1.json`, en git. **Cada cambio posterior lleva su `Migration` y su test con filas dentro, aunque no haya llegado a la de publicación** (G701): Lectio dev graba con esta base sesiones reales del usuario desde la capa B (G705). Es más estricto que la v1 de `lectio.db`, que cambió durante la fase 1 sin migrar.
+
+`StrengthMigrationTest` (G739), con su propio `MigrationTestHelper` y `AndroidSQLiteDriver` como `MigrationTest`: la v1 se crea desde su esquema y Room la abre sin migrar; y cada salto de versión de `strength.db` tiene su `Migration`, que hoy pasa con la lista vacía y se pone en rojo en cuanto alguien suba `StrengthDatabase.VERSION` sin escribir la suya.
+
+### 7.5 Ajustes: `strength_settings.pb`
+
+Los ajustes de la fuerza van en su propio fichero de DataStore, con el mensaje `StrengthSettings`, y no en `UserSettings` (doc. 09 G702): es una excepción a la convención de `CLAUDE.md`, con el mismo par que la convención pide —el ajuste y su congelado (§7.3)—. Sus valores de fábrica están en un solo sitio, `StrengthPreferences`, y llegan a `:domain` por el puerto `StrengthSettingsRepository`. Tiene el trato de `user_settings.pb` (§5.1): viaja en el respaldo y, si vuelve ilegible, se aparta a `strength_settings.pb.corrupt` y se siguen los de fábrica.
+
+| Campo (número) | De fábrica | Límites | |
+|---|---|---|---|
+| `set_closing_pause_millis` (1) | 15 000 | 5 000–60 000 | 🟦 |
+| `exercise_doubt_threshold` (2), `rep_doubt_threshold` (13), `load_doubt_threshold` (14) | 0,80 | 0,50–0,99 | 🟦 |
+| `max_rest_doubts` (3) | 3 | 0–10 | 🟦 |
+| `reconciliation_tolerance_millis` (4) | 2 000 | 500–10 000 | 🟦 |
+| `bar_weight_kg` (5) | 20 | 5–40 | del usuario |
+| `discs` (6, `StrengthDisc`: peso, cuántos, nombre y valor del color, diámetro y grosor) | 5, 10, 15 y 20 kg, dos de cada, sin color ni medidas | 0,25–50 kg; hasta 8 de cada; 100–600 y 5–120 mm | del usuario |
+| `body_weight_validity_days` (7) | 7 | 1–60 | 🟦 |
+| `one_rm_formula_id` (8) | `epley_v1` | las que el motor conoce | 🟦 |
+| `video_long_side_px` (9), `video_short_side_px` (10) | 1 920 × 1 080 | 640–3 840 y 360–2 160 | 🟦 |
+| `video_fps` (11), `video_bitrate_bps` (12) | 30 y 8 000 000 | 15–60 y 1–40 millones | 🟦 |
+
+Los dos umbrales que faltaban se añadieron al final (13 y 14) y no junto al primero, porque el número de un campo de proto es su identidad. **Las invariantes** (`StrengthPreferences.coherent`, G729): todo número dentro de sus límites —un umbral que no es un número vuelve al de fábrica—; los lados del vídeo cruzados se ordenan; del inventario sale un peso fuera de rango, de dos entradas del mismo peso queda la primera —el detector busca un color por peso—, una medida imposible pasa a nula, y **un inventario vacío vuelve al de fábrica**. **No hay dirección del PC ni token** (G709): son de la capa B.
+
+### 7.6 Volcado, restauración y paquete
+
+**El volcado** (`lectio-full.json`) lleva una sección raíz `strength`, siempre, también vacía (G710): `{"schemaVersion": N, "tables": {"strengthSessions": […], "strengthSets": […], "strengthReps": […], "strengthDoubts": […], "bodyWeights": […]}}`, con N de la propia base. Esas cinco claves son también las de las tablas de la fuerza en el informe de la restauración —escritas, saltadas, huérfanas y ya presentes—. Al leer: **sin la sección**, el volcado es de antes de la fase y se restaura con la fuerza vacía; con otra versión de `strength.db`, `WrongSchema`; con una tabla de menos o una que no se conoce, `BrokenTable` con su nombre; y un volcado que dice ser de la v10 de `lectio.db` y trae la sección se rechaza, porque no es de la v10. El volcado lleva **todo**, también la cola de la subida.
+
+**La restauración** (`StrengthRestorePlan`; G711, G724, G737):
+
+- **Todo lo de una sesión entra con ella, y solo con ella.** Una sesión que ya está aquí conserva su pasada: sus series, sus reps y sus dudas; las de la copia para esa sesión no se escriben y se cuentan como **ya presentes**. Las que cuelgan de una sesión que no está ni en la copia ni aquí son **huérfanas**. Los pesos corporales entran enteros.
+- **Con `IGNORE`, como todo**: una sesión que ya está no se pone al día con la copia aunque la copia sea más nueva —definitiva allí y provisional aquí—, y el informe lo dice.
+- **La fuerza se escribe en su transacción, y la de la lectura va dentro**, la última: si una lanza, la otra no queda escrita. Queda la ventana entre los dos `commit`.
+- **Las sesiones de fuerza no cuentan para el cambio de dispositivo**: ese aviso marca una discontinuidad de la lectura.
+
+**El paquete de investigación** lleva cinco ficheros más, al final de la lista, con su sección del diccionario y su versión de `strength.db` en la cabecera (G738): `strength_sessions.csv` —con el congelado en columnas `cfg_*` y `cfg_discs` en una celda JSON, igual que la base, y **sin** la cola de subida ni el fichero de vídeo—, `strength_sets.csv`, `strength_reps.csv`, `strength_doubts.csv` (con `reask_of`) y `body_weights.csv`. **Sin columnas derivadas**: el diccionario dice cómo se derivan los descansos, el tempo, las reps completas, qué cuenta en un total y el tonelaje, y que el 1RM estimado no viaja porque no es una medida.
+
+**La copia diaria** (§5.1, punto 2) mira también la fuerza (G712): un día solo de gimnasio tiene su copia. Cuenta como actividad empezar o cerrar una sesión, que su registro se haga definitivo, contestar una duda y apuntar un peso.
+
+### 7.7 Respaldo y grabación
+
+`strength.db`, con sus tres auxiliares de SQLite, y `strength_settings.pb` **viajan en Auto Backup**, a la nube y en la transferencia entre dispositivos (G701). Los dos XML de respaldo no tienen ningún `<include>`, así que lo que no se excluye viaja y no hubo que tocarlos; `StrengthBackupRulesTest`, en `:app` (G739), lee los dos y exige que la fuerza viaje entera a los tres destinos, para que mañana una exclusión demasiado ancha no la deje fuera sin que nada falle.
+
+**La grabación no viaja**: irá a `noBackupFilesDir/strength/` (G725), que Android deja fuera del respaldo —son gigas, y pasar de 25 MB tumba el respaldo entero— y que no purga como `cacheDir` antes de que el registro sea definitivo. Cuando lo es, el vídeo entero se borra en la tableta y en el PC, y quedan los clips en el PC (doc. 10 §212). La escribe la capa B.

@@ -30,6 +30,8 @@
 >
 > **Instalación en el móvil (07-10-2026; instalada en tu móvil el 09-10-2026).** No sale de ninguna pregunta ni es una fase: pediste poder usar la app en tu móvil y actualizarla, y aprobaste con «hazlo» la propuesta. Cinco decisiones que este documento no tenía: la compilación de publicación se firma con **una clave propia**, que se crea una sola vez con `scripts/movil/crear-clave.sh` y vive fuera del repositorio, con su huella en git; el **`versionCode` sube con cada versión que va al móvil**, desde el 2 —el 1 lo llevan todas las compilaciones hasta ese día—, y cada número sale de un solo commit, con su etiqueta `movil-vN`; al móvil se llega con **`scripts/movil/instalar.sh`**, que compila, comprueba la clave y la versión e instala con `adb install -r`; ese script **nunca desinstala ni baja de versión**, y se para antes de tocar el móvil si algo no cuadra; y la compilación de depuración pasa a **otro paquete, `app.lectio.trainer.debug`**, para que conviva con la del móvil sin poder borrarla; en el lanzador se llama «Lectio dev» y deja su copia diaria en `Documents/Lectio-dev`. Aquí, las líneas ✅ de **§2** (la clave de firma es tan irreversible como el paquete), **§14** (tu móvil es el dispositivo de referencia, con su verificación de timing pendiente) y **§163** (decía «d al publicar» y es la c). El procedimiento, en doc. 02 §7; lo que queda por hacer, que es tuyo, en doc. 08 §8; las decisiones que tomó el código, **G543–G570** y, de la primera instalación de verdad el 09-10-2026, **G573–G575**, en doc. 09 §18, las doce últimas de la revisión adversarial que vino después, que no cambia ninguna de las cinco: las aprieta —un commit que no contenga lo último instalado no se instala, ni uno con ficheros sin seguimiento en lo que se compila— y corrige cuatro decisiones del código. Si en tu móvil siguiera la Lectio de depuración de la fase 1, no habría camino escrito que pase sus sesiones a la de publicación: el script copia sus datos al PC y se para, y qué hacer con ella lo decides tú (G564). El 09-10-2026 **no estaba**: no había ninguna Lectio en el móvil, así que la primera instalación fue limpia.
 
+> **Decisiones de la fase 12 (16-10-2026): el registro de fuerza con cámara.** Lectio deja de ser solo lectura y pasa a ser tu cuaderno de entrenamiento, con dos instrumentos —la lectura y la fuerza— y un método; el nombre se queda. Lo decidiste en una sesión de preguntas antes de encargar la fase (`docs/encargos/fase-12-fuerza.md`, su §2), y ninguna de estas decisiones tenía pregunta aquí: van como preguntas nuevas, **de la §200 en adelante** (§27, abajo), con su ✅. Ese mismo día cambiaste el orden —de detrás de la 11 a **en paralelo con ella**, con el botón del inicio en el último paso (§201)— y elegiste las maquetas (§216). Lo que se sigue de ahí, **G700** en adelante en doc. 09 §20; el criterio de aceptación, en doc. 08 §8. Las líneas ✅ de las preguntas viejas a las que llega la fase: **§15** (los módulos de la fuerza), **§25** (la fuerza no marca cortes en la lectura), **§28** (el vídeo, como el PDF original, no se guarda) y **§115** (la cámara frontal llega con la fuerza, antes que con la mirada). La numeración de la fase —la sección §27 y sus preguntas— es provisional hasta su capa G, que trae la fase 11 (G703).
+
 ---
 
 ## §1 · Identidad y alcance
@@ -198,6 +200,8 @@
 
 ✅ **Decidido: a** (17-09-2026).
 
+✅ **La fase 12 suma dos módulos en su capa A** (16-10-2026): `:engine:strength`, Kotlin puro con las reglas de una sesión de fuerza, y `:data:strength`, el único dueño de `strength.db`; en la capa B, `:data:strength-remote` y `:feature:strength`. Se numeran del **46** en adelante, detrás de los dos que estrena la 11, y la numeración es provisional hasta la capa G (doc. 09 G703).
+
 **16. 🔴 Inyección de dependencias**
 - a) **Hilt** — estándar, verificación en compilación, algo de ceremonia
 - b) Koin — más simple, errores en ejecución
@@ -303,6 +307,8 @@
 
 ✅ **Hecha una parte en la auditoría del 02-10-2026, y dicho qué parte falta.** La marca se escribe ahora **también cuando no entra ninguna sesión**, que es justo el caso del cambio de móvil: con Auto Backup las sesiones del volcado ya están en la base, así que la regla anterior —marcar solo si se escribió alguna— no marcaba nunca precisamente cuando sí había corte. No se marca dos veces el mismo cambio: si de la restauración no entra ninguna sesión y la última marca ya apunta a este móvil, no se escribe otra, y restaurar dos veces el mismo fichero deja una sola fila y lo dice (`RestoreNotice.DiscontinuityNotMarked`). Y **restaurar en el mismo móvil ya no marca un corte falso**: el importador comparaba `Build.MODEL` a secas contra el «fabricante espacio modelo» que guardan las sesiones, así que cualquier restauración parecía venir de otro móvil; ahora el formato sale de un solo sitio (`DeviceModel.of`) y lo vigila una guarda en `:app` (`DeviceModelOriginTest`). **Lo que sigue sin hacer de la d**, que es lo que esta decisión promete: nadie marca el cambio **al arrancar** —cambiar de móvil por Auto Backup o por transferencia, sin restaurar un volcado a mano, no deja ninguna marca—, ninguna serie del panel se corta por una marca —`DiscontinuityDao.observeAll` existe y ninguna pantalla la lee, y su KDoc lo dice en condicional— y nada propone remedir la línea base. Anotado como pendiente en doc. 08 §8.
 
+✅ **La fuerza no marca cortes en la lectura** (16-10-2026, fase 12). Una restauración que trae sesiones de fuerza de otro dispositivo no escribe ninguna marca: la marca corta las series de la **lectura** y propone remedir su línea base, y la cámara con que se grabó el gimnasio no dice nada de la pantalla ni del reloj con que se leyó. Cada sesión de fuerza guarda su `deviceModel`, y el panel de la fuerza podrá cortar sus propias series por él (doc. 09 G701).
+
 **26. Cifrado de la base de datos**
 - a) Sin cifrar
 - b) SQLCipher con clave en Keystore
@@ -332,6 +338,8 @@
 → *Recomiendo **a** más el `contentHash`. Guardar PDFs duplica el almacenamiento y no aporta nada al entrenamiento.*
 
 ✅ **Decidido: a** (17-09-2026).
+
+✅ **Lo que arrastra en la fase 12** (16-10-2026): el vídeo de una sesión de fuerza tampoco se guarda en la tableta más de lo necesario. **El entero se borra** cuando el registro es definitivo y su subida al PC, si hizo falta, está confirmada; los **clips de cada serie se quedan en el PC**, en una carpeta tuya, y la tableta guarda su nombre y su huella (§212). Mientras tanto, la grabación vive en `noBackupFilesDir/strength/`, fuera de Auto Backup: son GB, y pasar del límite de 25 MB tumbaría el respaldo entero (doc. 09 G725).
 
 ✅ **Lo que arrastra en la fase 9** (30-09-2026): el mapa de páginas de un PDF —en qué página del original cae cada palabra— **solo se puede calcular al importar**, porque después no hay original contra el que alinear. Un PDF importado desde la v11 lo tiene; uno anterior se queda sin páginas para siempre (`pageMap = 'UNKNOWN'`, doc. 03 §2.1, doc. 09 G456), y el lector y la ficha dicen su capítulo y su porcentaje, pero no su página. La decisión no cambia: guardar el original seguiría duplicando el almacenamiento por un dato de orientación.
 
@@ -1267,6 +1275,8 @@
 
 ✅ **En la fase 6, solo b** (23-09-2026, preguntado por ser 🟠): la distancia se introduce a mano, con un recordatorio antes de cada ejercicio de campo visual, y cada resultado guarda `eyeDistanceMethod = USER_ENTERED`. La **c** —cámara frontal con ML Kit, CameraX y el permiso de cámara, y la menos precisa— espera a la fase 10, con el eye tracking, que usa la misma cámara. La decisión **d** sigue en pie: el campo que distingue los métodos existe desde el primer resultado.
 
+✅ **La cámara frontal llega con la fase 12, antes que con la 10** (16-10-2026): la de la tableta graba las sesiones de fuerza (§204), y el permiso `CAMERA` nace en `:data:strength`, con su guarda de origen en `:app`. El módulo de captura no se ata a la fuerza más de lo necesario, para que la fase 10 lo reutilice. **No cambia esta decisión**: la distancia a la pantalla de los ejercicios sigue siendo la que se introduce a mano.
+
 *Estado (24-09-2026, fase 6): **hecho**. La distancia es un ajuste (Ajustes → Entrenamiento, de 20 a 80 cm, «sin introducir» hasta que se introduce) que **no va a `SessionConfigSnapshot`**: no cambia cómo se presenta un texto, y cada pasada guarda la suya en `drill_result.eyeDistanceCm` con `eyeDistanceMethod = USER_ENTERED` (doc. 03 §2.8 y §3). Si falta, la introducción del campo visual la pide y la guarda allí; si está, la recuerda y dice **cuántos grados caben** a la derecha del punto con esa pantalla y esa distancia, o que el nivel no cabe, y entonces no se puede empezar. Los grados salen de la densidad **física** (`xdpi`), no de los dp (doc. 04 §8.1). Las series de umbrales se separan por método, aunque hoy solo exista uno.*
 
 **116. ¿Máscara tras el estímulo en los ejercicios de flash?**
@@ -1982,6 +1992,97 @@ La cabecera de este documento dice que lo no respondido se implementa con la rec
 → *Recomiendo **c**: las preguntas sin marcar tienen valores por defecto razonables, y las que bloquean fases son justo las que no conviene que decida nadie más que tú.*
 
 ✅ **Decidido: c** (17-09-2026).
+
+---
+
+## §27 · Fuerza (fase 12)
+
+> Las decisiones que tomaste al encargar la fase 12, el 16-10-2026, en una sesión de preguntas (`docs/encargos/fase-12-fuerza.md`, §2). Ninguna tenía pregunta en este cuestionario, así que van aquí como preguntas nuevas, ya respondidas, con lo que se preguntó y lo que decidiste; no se vuelven a preguntar. Empiezan en la §200 para no chocar con las que pueda añadir la fase 11, que va en paralelo (doc. 09 G703), y la numeración es provisional hasta la capa G. Lo que se sigue de cada una, en doc. 09 §20 (G700 en adelante).
+
+**200. Dónde vive el registro de fuerza**
+Si el registro del gimnasio es una función de Lectio o una app aparte.
+
+✅ **Decidido: dentro de Lectio** (16-10-2026), que pasa a ser tu app de entrenamiento —lectura, fuerza y lo que venga—. **El nombre se queda.** Lo que une a los dos instrumentos es el método —medir, no prometer; congelar la configuración de cada sesión; no enseñar nada que no se haya medido—, y por eso doc. 00 se reescribe para que los principios hablen de medir y no de leer.
+
+**201. Orden respecto a la fase 11**
+Si la fase 12 espera a que la 11 —el lector cómodo y la tableta— esté hecha y fusionada, o va a la vez.
+
+✅ **Decidido: en paralelo con la 11** (16-10-2026). Primero la pusiste detrás —«el lector cómodo en la tableta va primero»— y el mismo día lo cambiaste: «pero esta fase es idependiente a la 11, por lo que ya podrias empezarlo no? solo que en el ultimo paso habria que poner un boton para acceder a la seccion de entreno de gimansio». La fase sale de `main` sin esperar a la 11, y su único punto de contacto con ella, la entrada «Fuerza» del inicio y su ruta, va en su última capa (doc. 09 G700, G707).
+
+**202. Qué se registra**
+Hasta dónde llega la primera versión: solo series y repeticiones, o también descansos, técnica y vídeo.
+
+✅ **Decidido: todo, en la V1** (16-10-2026): serie a serie —ejercicio, carga, reps, inicio y fin—, los descansos y la duración, la técnica —profundidad de la sentadilla, tempo y velocidad de la barra, rango completo— y **un clip por serie**. Lo que un plano frontal no deja medir nace «sin medir» y solo se mide si las sesiones reales demuestran que se lee (§211).
+
+**203. La escena**
+Dónde y cómo se entrena.
+
+✅ **Decidido** (16-10-2026): **en casa, en tu gimnasio, siempre solo**. Un rack con la barra de dominadas encima, el banco que se mete en el rack, y **luz natural que cambia**.
+
+**204. La cámara**
+Con qué se graba y desde dónde.
+
+✅ **Decidido** (16-10-2026): **la Galaxy Tab S10 FE+**, fija en un trípode, con **un solo encuadre**, **de frente** —la barra cruza la imagen— y con la **cámara frontal**, para que la pantalla te mire. **A batería**, en sesiones de **30 a 45 minutos**.
+
+**205. Los discos y la carga**
+Qué discos hay y cómo se reconoce la carga en la imagen.
+
+✅ **Decidido** (16-10-2026): **dos de cada** —5, 10, 15 y 20 kg—: como mucho 20 + 2 × 50 = **120 kg**, cuatro discos por lado. La carga es **siempre simétrica**. Diámetros **distintos, de mayor a menor**, y grosores distintos. **Papel de color pegado** en el canto, con colores que eliges tú, para leer la carga. **La misma barra de 20 kg** en banca y sentadilla, y se recarga dentro del encuadre. **Dominadas solo con el peso corporal.**
+
+**206. El programa**
+Si se apunta antes de grabar lo que se va a hacer.
+
+✅ **Decidido: libre** (16-10-2026). No se apunta nada antes de grabar: el detector descubre lo que hiciste.
+
+**207. Quién analiza el vídeo**
+En la tableta o en el PC, en directo o después.
+
+✅ **Decidido: el PC, con el vídeo en directo** (16-10-2026), por un **puerto de la red local, como Ollama**, con **un solo detector**. Sin PC o sin Wi-Fi, la tableta **solo graba** y se analiza al reconectar; ese día no hay nada en vivo. El PC tiene GPU NVIDIA dedicada y lo enciendes antes de entrenar. **El servicio del PC va en este repositorio** (`pc/fuerza/`).
+
+**208. Lo que se ve y se oye en vivo**
+Qué te devuelve la tableta mientras entrenas.
+
+✅ **Decidido** (16-10-2026): **pitidos** —uno por rep y otro al cerrar la serie; nada de voz—, la **pantalla grande entre series** —reps, carga y el descanso corriendo— y **el descanso en vivo**.
+
+**209. Lo dudoso**
+Qué pasa con lo que el detector no da por seguro.
+
+✅ **Decidido: se pregunta en el descanso** (16-10-2026), en la pantalla grande, y se corrige con un toque antes de la serie siguiente.
+
+**210. Dónde van los datos**
+En qué aparato se guarda el registro.
+
+✅ **Decidido: solo en la tableta** (16-10-2026). El Pixel 7 no sabe nada del gimnasio, y el PC no guarda ningún registro: solo los clips. Al escribir el encargo decía «en `lectio.db`»; con la fase en paralelo va en una base propia, `strength.db` (doc. 09 G701).
+
+**211. Qué es una rep, una serie y un descanso**
+Las definiciones con que se cuenta.
+
+✅ **Decidido** (16-10-2026): **toda subida y bajada es una rep**, y el rango completo y la profundidad son **atributos** de cada una: la serie dice «5 reps, 4 completas». Una **serie** son reps separadas por una pausa corta, y una pausa mayor la cierra; la cifra se guarda con la sesión. Un **descanso** va del fin de la última rep al inicio de la primera de la serie siguiente: cambiar discos y salir del plano están dentro. **La barra vacía cuenta**: una serie con la barra sola es una serie de 20 kg. El detalle, en doc. 04 §9.
+
+**212. El vídeo**
+Qué se conserva de la grabación.
+
+✅ **Decidido** (16-10-2026): **el entero se borra** cuando el registro es definitivo, y **los clips de cada serie se quedan en el PC**.
+
+**213. Empezar y parar**
+Si la sesión empieza y acaba sola.
+
+✅ **Decidido: todo a mano, nada automático** (16-10-2026): un toque para grabar y otro para parar.
+
+**214. El panel**
+Qué cifras enseña el panel de la fuerza.
+
+✅ **Decidido** (16-10-2026): **carga y reps por sesión** —la mejor serie y el tonelaje—, **los descansos y la duración**, el **1RM estimado**, etiquetado 🟦 y con su fórmula guardada, y el **peso corporal apuntado a mano**.
+
+**215. El criterio de aceptación**
+Cuándo se da por bueno el registro.
+
+✅ **Decidido** (16-10-2026): **en diez sesiones seguidas, como mucho una rep mal por sesión antes de la corrección, y la carga por color sin fallar nunca**. Se mide desde lo que detectó el PC frente a lo que confirmaste o corregiste, no de memoria (doc. 08 §8).
+
+**216. Las maquetas**
+Cuál de las variantes de cada pantalla se construye (lienzo «Lectio · fuerza», con la tableta en vertical).
+
+✅ **Decidido** (16-10-2026, «Elijo lo que recomiendas»): **en el inicio, la tarjeta «Fuerza»** (A); **durante la serie, el recuento con el ejercicio y la carga** (B); **entre series, el resultado arriba y el descanso abajo** (A); y **el panel por ejercicio** (A). El resto de las pantallas —la sección con el encuadre, el PC y la batería; grabar sin PC; la duda en el descanso; al parar; el registro de una sesión; y los discos, sus colores y el peso corporal—, aprobadas como estaban.
 
 ---
 
