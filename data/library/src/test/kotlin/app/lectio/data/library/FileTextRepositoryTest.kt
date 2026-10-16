@@ -464,13 +464,13 @@ class FileTextRepositoryTest {
 
     @Test
     fun borrarUnTextoSeLlevaSusEstilosYSuPortadaYNoLosDeOtro() = runTest {
-        val assets = FileTextAssetRepository(dir, db.textDao(), UnconfinedTestDispatcher())
+        val assets = assets()
         repository.save(record, CONTENT, chunks("t1", 1))
         repository.save(record("t2"), "otro", chunks("t2", 1))
         assets.saveStyles("t1", STYLES)
-        assets.saveCover("hash", byteArrayOf(1, 2, 3))
+        assets.saveCover("hash", COVER)
         assets.saveStyles("t2", STYLES)
-        assets.saveCover("hash-t2", byteArrayOf(4, 5, 6))
+        assets.saveCover("hash-t2", OTHER_COVER)
 
         repository.delete("t1").shouldBeTrue()
         File(dir, "texts/t1.styles").exists().shouldBeFalse()
@@ -479,21 +479,29 @@ class FileTextRepositoryTest {
         assets.coverPath("hash").shouldBeNull()
         // los del otro siguen, cada uno en su sitio
         assets.stylesOf("t2") shouldBe STYLES
-        File(assets.coverPath("hash-t2").shouldNotBeNull()).readBytes() shouldBe byteArrayOf(4, 5, 6)
+        File(assets.coverPath("hash-t2").shouldNotBeNull()).readBytes() shouldBe OTHER_COVER
     }
 
     @Test
     fun unTextoConSesionesQueNoSeBorraConservaSusEstilosYSuPortada() = runTest {
-        val assets = FileTextAssetRepository(dir, db.textDao(), UnconfinedTestDispatcher())
+        val assets = assets()
         repository.save(record, CONTENT, chunks("t1", 2))
         assets.saveStyles("t1", STYLES)
-        assets.saveCover("hash", byteArrayOf(1, 2, 3))
+        assets.saveCover("hash", COVER)
         db.sessionDao().insert(session("s1", textId = "t1", segmentId = "t1-chunk-0"))
 
         repository.delete("t1").shouldBeFalse()
         assets.stylesOf("t1") shouldBe STYLES
         assets.coverPath("hash").shouldNotBeNull()
     }
+
+    /** Los estilos y la portada sobre el mismo `dir`, con los temporales fuera de él, como en la app. */
+    private fun assets() = FileTextAssetRepository(
+        filesDir = dir,
+        temporaryDir = File(dir.parentFile, "repo-test-no-backup"),
+        dao = db.textDao(),
+        io = UnconfinedTestDispatcher(),
+    )
 
     /** Un mapa como el de `PageMap.encode`, «pm1:página,palabra;…», con las dos columnas estrictamente crecientes. */
     private fun encodedPageMap(
@@ -604,6 +612,14 @@ class FileTextRepositoryTest {
 
         /** Con decimales, porque los metadatos los admiten: el 2,5 va entre el 2 y el 3. */
         val SERIES_INDICES = listOf(0.0, 1.0, 2.0, 2.5, 12.0)
+
+        /** Una portada con la forma de un JPEG entero (SOI al principio, EOI al final), que es lo que se guarda. */
+        val COVER = bytes(0xFF, 0xD8, 0xFF, 1, 2, 3, 0xFF, 0xD9)
+
+        /** Otra, distinta de [COVER]. */
+        val OTHER_COVER = bytes(0xFF, 0xD8, 0xFF, 4, 5, 6, 0xFF, 0xD9)
+
+        fun bytes(vararg values: Int): ByteArray = ByteArray(values.size) { values[it].toByte() }
 
         /** Palabras de nota al pie: tildes, ñ, comillas latinas, cifras con coma decimal y signos de apertura. */
         val NOTE_WORDS = listOf(
