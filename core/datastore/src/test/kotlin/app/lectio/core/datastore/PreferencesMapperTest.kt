@@ -403,14 +403,43 @@ class PreferencesMapperTest : StringSpec({
         }
     }
 
-    "el tema del lector cómodo se guarda con el número del tema del lector, y no toca el del lector" {
+    // Hallazgo A13 de la revisión de la capa A. El tema viaja por `ordinal + 1` en las dos direcciones, así que
+    // comparar el número del cómodo con el del lector, o la ida con la vuelta, es comparar la correspondencia
+    // consigo misma: si se intercalara un tema en `ReaderTheme`, las dos se moverían juntas y seguirían en verde
+    // mientras un `comfort_theme = 3` ya guardado se leería como otro tema. Aquí cada tema está atado a mano a
+    // su valor y a su número del proto (`user_settings.proto`), en los dos campos y en las dos direcciones.
+    "cada tema se guarda con su número escrito del proto, en el lector y en el lector cómodo, y vuelve igual" {
+        val expected = mapOf(
+            ReaderTheme.DARK to (ReaderThemeProto.READER_DARK to 1),
+            ReaderTheme.LIGHT to (ReaderThemeProto.READER_LIGHT to 2),
+            ReaderTheme.SEPIA to (ReaderThemeProto.READER_SEPIA to 3),
+            ReaderTheme.HIGH_CONTRAST to (ReaderThemeProto.READER_HIGH_CONTRAST to 4),
+        )
+        withClue("un tema nuevo necesita su fila aquí, con el número que le dé el proto") {
+            expected.keys shouldBe ReaderTheme.entries.toSet()
+        }
+        expected.forEach { (theme, stored) ->
+            val (value, number) = stored
+            withClue(theme) {
+                val proto = PreferencesMapper.toProto(
+                    UserPreferences(readerTheme = theme, comfort = ComfortPreferences(theme = theme)),
+                )
+                proto.comfortTheme shouldBe value
+                proto.comfortThemeValue shouldBe number
+                proto.readerTheme shouldBe value
+                proto.readerThemeValue shouldBe number
+                PreferencesMapper.toPreferences(userSettings { comfortThemeValue = number }).comfort.theme shouldBe
+                    theme
+                PreferencesMapper.toPreferences(userSettings { readerThemeValue = number }).readerTheme shouldBe theme
+            }
+        }
+    }
+
+    "el tema del lector cómodo no toca el del lector, y un número que no conoce da el de fábrica" {
         checkAll(seeded, Arb.enum<ReaderTheme>(), Arb.enum<ReaderTheme>()) { reader, comfort ->
             val prefs = UserPreferences(readerTheme = reader, comfort = ComfortPreferences(theme = comfort))
-            val proto = PreferencesMapper.toProto(prefs)
+            val back = PreferencesMapper.toPreferences(PreferencesMapper.toProto(prefs))
             withClue("$reader, $comfort") {
-                proto.comfortThemeValue shouldBe
-                    PreferencesMapper.toProto(UserPreferences(readerTheme = comfort)).readerThemeValue
-                val back = PreferencesMapper.toPreferences(proto)
                 back.readerTheme shouldBe reader
                 back.comfort.theme shouldBe comfort
             }
