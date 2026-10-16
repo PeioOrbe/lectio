@@ -12,11 +12,13 @@ import app.lectio.core.database.dao.AdaptiveDao
 import app.lectio.core.database.dao.AnswerDao
 import app.lectio.core.database.dao.BlockDao
 import app.lectio.core.database.dao.BookQuizDao
+import app.lectio.core.database.dao.BookmarkDao
 import app.lectio.core.database.dao.DashboardDao
 import app.lectio.core.database.dao.DiscontinuityDao
 import app.lectio.core.database.dao.DrillDao
 import app.lectio.core.database.dao.ExperimentDao
 import app.lectio.core.database.dao.FatigueDao
+import app.lectio.core.database.dao.HighlightDao
 import app.lectio.core.database.dao.LevelDao
 import app.lectio.core.database.dao.ProfileDao
 import app.lectio.core.database.dao.QuestionDao
@@ -31,12 +33,14 @@ import app.lectio.core.database.entity.AnswerEntity
 import app.lectio.core.database.entity.BlockSegmentEntity
 import app.lectio.core.database.entity.BookQuizEntity
 import app.lectio.core.database.entity.BookQuizItemEntity
+import app.lectio.core.database.entity.BookmarkEntity
 import app.lectio.core.database.entity.DeviceDiscontinuityEntity
 import app.lectio.core.database.entity.DrillResultEntity
 import app.lectio.core.database.entity.DrillTrialEntity
 import app.lectio.core.database.entity.ExperimentRunEntity
 import app.lectio.core.database.entity.ExperimentSlotEntity
 import app.lectio.core.database.entity.FatigueReportEntity
+import app.lectio.core.database.entity.HighlightEntity
 import app.lectio.core.database.entity.InteractionEventEntity
 import app.lectio.core.database.entity.LevelProgressEntity
 import app.lectio.core.database.entity.QuestionEntity
@@ -99,6 +103,13 @@ import java.time.Clock
  * y en su espejo `session_step`— y tres tablas que nacen vacías: `text_summary`, la cola y el resultado
  * de los resúmenes del modelo del PC, y `book_quiz` y `book_quiz_item`, el cuestionario de un libro. Es
  * **una** migración para las tres áreas de la fase: una base, una versión.
+ *
+ * Versión 12 (fase 11): el lector cómodo, con [MIGRATION_11_12]. Columnas nuevas en tablas que ya había
+ * —la serie de un libro (`text.series` y `text.seriesIndex`); el alcance del cuestionario
+ * (`book_quiz.scope` y `book_quiz.chapterSegmentId`), que puede ser de un capítulo; y cuatro campos más de
+ * la configuración congelada, el interlineado, el justificado, los guiones y la animación de página, en
+ * `session` y en `session_step`— y dos tablas que nacen vacías: `bookmark` y `highlight`, los marcadores
+ * y subrayados de un libro. Otra vez **una** migración para toda la fase.
  */
 @Database(
     entities = [
@@ -127,6 +138,8 @@ import java.time.Clock
         TextSummaryEntity::class,
         BookQuizEntity::class,
         BookQuizItemEntity::class,
+        BookmarkEntity::class,
+        HighlightEntity::class,
     ],
     version = LectioDatabase.VERSION,
     exportSchema = true,
@@ -195,6 +208,18 @@ abstract class LectioDatabase : RoomDatabase() {
     abstract fun bookQuizDao(): BookQuizDao
 
     /**
+     * Los marcadores del lector cómodo (`bookmark`), que estrena la v12: cuelgan del texto, no de una
+     * sesión, y no miden nada.
+     */
+    abstract fun bookmarkDao(): BookmarkDao
+
+    /**
+     * Los subrayados del lector cómodo (`highlight`), que estrena la v12: como los marcadores, del texto y
+     * no de una sesión. Lo único que se reescribe de uno es su color y su nota.
+     */
+    abstract fun highlightDao(): HighlightDao
+
+    /**
      * Las lecturas del panel de docs/07 §8 (fase 7). **No añade tablas ni columnas**: son dos consultas
      * de lectura sobre `session_step`, `answer` y `question`, así que el esquema exportado no cambia y
      * `MigrationTest` sigue valiendo igual.
@@ -202,7 +227,7 @@ abstract class LectioDatabase : RoomDatabase() {
     abstract fun dashboardDao(): DashboardDao
 
     companion object {
-        const val VERSION = 11
+        const val VERSION = 12
         const val NAME = "lectio.db"
 
         /** El perfil que todas las sesiones llevan desde la v1 (hueco G7): `SessionLifecycle.LOCAL_PROFILE`. */
@@ -524,6 +549,39 @@ abstract class LectioDatabase : RoomDatabase() {
         }
 
         /**
+         * La v12 (fase 11): el lector cómodo. **Una sola migración para toda la fase**, como la v11, en este
+         * orden: las columnas nuevas de tablas que ya había ([ALTER_V12]) y las marcas del lector
+         * (`CREATE_V12_ANNOTATIONS` e `INDEX_V12_ANNOTATIONS`, en `AnnotationSchema.kt`).
+         *
+         * Lo que llega a las filas que ya había, columna a columna:
+         *
+         * - `text.series` y `text.seriesIndex` llegan **nulas, y es el hecho** (G592): hasta la v12 ninguna
+         *   importación leía series, así que de ningún texto se conocía. Nulo es «sin serie conocida», que
+         *   es justo lo que se sabe, y no esconde ningún valor que la v11 tuviera.
+         * - `book_quiz.scope` llega en `'BOOK'` y `book_quiz.chapterSegmentId` nulo, y tampoco son centinelas
+         *   (G595): hasta la v12 no existía el cuestionario de un capítulo, así que todos los que hay son del
+         *   libro.
+         * - En `session` y en `session_step`, los cuatro campos nuevos de la configuración congelada (G588)
+         *   **sí llevan centinela**, porque ahí sí hay algo que no sabemos: aquellas sesiones pintaron su
+         *   texto con algún interlineado, justificado o no, con o sin guiones, y no se guardó. El
+         *   interlineado, `cfg_lineHeightEm`, en -1, como `cfg_questionsPerBlock` en la v4: un 1,3 o un
+         *   1,55 afirmaría lo que pintó una pantalla que nadie registró (CLAUDE.md, regla 6). Los tres
+         *   booleanos, nulos: «no se registró», que un booleano no puede decir de otro modo.
+         * - `bookmark` y `highlight` nacen vacías: antes de la v12 no se podía marcar ni subrayar.
+         *
+         * Pensada para el SQLite de la API 26 (3.18): solo `ALTER TABLE … ADD COLUMN` y `CREATE`, sin
+         * `UPDATE` y sin recrear ninguna tabla —de `session` cuelgan en CASCADE sus pasos y sus
+         * fragmentos, de `text` sus segmentos y desde ahora sus marcas, y de `book_quiz` sus preguntas, y
+         * un `DROP` se los llevaría—. Los `DEFAULT` del SQL están solo para poder añadir una columna NOT
+         * NULL a una tabla con filas: las entidades no declaran `defaultValue`, como en la v3 → v4.
+         */
+        val MIGRATION_11_12: Migration = object : Migration(11, 12) {
+            override fun migrate(connection: SQLiteConnection) {
+                (ALTER_V12 + CREATE_V12_ANNOTATIONS + INDEX_V12_ANNOTATIONS).forEach(connection::execSQL)
+            }
+        }
+
+        /**
          * Todas las migraciones, en orden, una por salto de versión, con la v5 → v6 sobre [clock].
          * Es la **única** lista: [build] registra esta y [MIGRATIONS] es esta con el reloj del
          * sistema. Hubo dos copias a mano y la guarda de la regla 3 (`cadaSaltoDeVersionTieneSuMigracion`)
@@ -541,6 +599,7 @@ abstract class LectioDatabase : RoomDatabase() {
             MIGRATION_8_9,
             MIGRATION_9_10,
             MIGRATION_10_11,
+            MIGRATION_11_12,
         )
 
         /** [migrations] con el reloj del sistema: lo que corre en el móvil. */
@@ -1124,6 +1183,31 @@ private val ALTER_V11 = listOf(
     "ALTER TABLE `session_step` ADD COLUMN `continuedToEnd` INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE `session_step` ADD COLUMN `sittingId` TEXT",
 )
+
+/**
+ * Las columnas de la v12 en tablas que ya había (el porqué de cada valor, en el KDoc de `MIGRATION_11_12`).
+ * Las que admiten nulo se añaden sin `DEFAULT` y nacen nulas. Las dos NOT NULL, `book_quiz.scope` y
+ * `cfg_lineHeightEm`, llevan uno porque sin él no se pueden añadir a una tabla con filas, y es el valor que
+ * reciben esas filas —el hecho `'BOOK'` y el centinela -1—; las filas nuevas no lo usan nunca, porque Room
+ * escribe todas las columnas. Los cuatro campos de la configuración van **igual en `session` y en
+ * `session_step`**, que llevan la misma configuración congelada con el mismo prefijo; [SNAPSHOT_COLUMNS] no
+ * los nombra porque es la lista de la v7, la que copia `MIGRATION_6_7`, y así se queda. Ningún índice nuevo:
+ * la única consulta que filtra por una de estas columnas, `BookQuizDao.openOf`, entra por el de
+ * `book_quiz.textId`.
+ */
+private val ALTER_V12: List<String> = listOf(
+    "ALTER TABLE `text` ADD COLUMN `series` TEXT",
+    "ALTER TABLE `text` ADD COLUMN `seriesIndex` REAL",
+    "ALTER TABLE `book_quiz` ADD COLUMN `scope` TEXT NOT NULL DEFAULT 'BOOK'",
+    "ALTER TABLE `book_quiz` ADD COLUMN `chapterSegmentId` TEXT",
+) + listOf("session", "session_step").flatMap { table ->
+    listOf(
+        "ALTER TABLE `$table` ADD COLUMN `cfg_lineHeightEm` REAL NOT NULL DEFAULT -1",
+        "ALTER TABLE `$table` ADD COLUMN `cfg_justified` INTEGER",
+        "ALTER TABLE `$table` ADD COLUMN `cfg_hyphenated` INTEGER",
+        "ALTER TABLE `$table` ADD COLUMN `cfg_pageTurnAnimated` INTEGER",
+    )
+}
 
 private val INDEX_V7 = listOf(
     "CREATE INDEX IF NOT EXISTS `index_session_block_sessionId_stepIndex` " +

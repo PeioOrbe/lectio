@@ -11,6 +11,7 @@ import app.lectio.core.database.entity.BookQuizEntity
 import app.lectio.core.database.entity.BookQuizItemEntity
 import app.lectio.core.database.entity.QuestionEntity
 import app.lectio.core.database.entity.QuestionSetEntity
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SegmentKind
@@ -105,16 +106,65 @@ class BookQuizDaoTest {
         dao.create(quizEntity("nuevo", createdAt = EN_MARZO), itemsOf("nuevo"))
         dao.create(quizEntity("de-otro", textId = "t2", createdAt = EN_MAYO), itemsOf("de-otro"))
 
-        dao.openOf("t1")?.id shouldBe "nuevo"
+        dao.openOf("t1", BookQuizScope.BOOK, chapterSegmentId = null)?.id shouldBe "nuevo"
 
         dao.complete("nuevo", answeredAll("nuevo"), EN_MAYO).shouldBeTrue()
         withClue("uno abandonado porque se leyó más sigue sin entregar: es un hecho, no se borra") {
-            dao.openOf("t1")?.id shouldBe "viejo"
+            dao.openOf("t1", BookQuizScope.BOOK, chapterSegmentId = null)?.id shouldBe "viejo"
         }
 
         dao.complete("viejo", answeredAll("viejo"), EN_MAYO).shouldBeTrue()
-        dao.openOf("t1").shouldBeNull()
-        dao.openOf("t2")?.id shouldBe "de-otro"
+        dao.openOf("t1", BookQuizScope.BOOK, chapterSegmentId = null).shouldBeNull()
+        dao.openOf("t2", BookQuizScope.BOOK, chapterSegmentId = null)?.id shouldBe "de-otro"
+    }
+
+    /**
+     * El abierto se busca **por alcance** (v12, G595): el del libro no es el de un capítulo, ni el de un
+     * capítulo el de otro, aunque sea más reciente. Sin esto se retomarían preguntas que no son de lo que se
+     * pide. El alcance se guarda por su nombre y vuelve tal cual.
+     */
+    @Test
+    fun elAbiertoSeBuscaPorAlcanceYElDeUnCapituloNoSaleComoElDelLibro() = runTest {
+        dao.create(quizEntity("libro", createdAt = EN_ENERO), itemsOf("libro"))
+        dao.create(quizEntity("cap-0", createdAt = EN_MARZO, chapter = "t1-chapter-0"), itemsOf("cap-0"))
+        dao.create(quizEntity("cap-1", createdAt = EN_MAYO, chapter = "t1-chapter-1"), itemsOf("cap-1"))
+
+        dao.quiz("cap-0") shouldBe quizEntity("cap-0", createdAt = EN_MARZO, chapter = "t1-chapter-0")
+        withClue("el del libro, aunque los de capítulo sean más recientes") {
+            dao.openOf("t1", BookQuizScope.BOOK, chapterSegmentId = null)?.id shouldBe "libro"
+        }
+        withClue("el de cada capítulo, el suyo") {
+            dao.openOf("t1", BookQuizScope.CHAPTER, chapterSegmentId = "t1-chapter-0")?.id shouldBe "cap-0"
+            dao.openOf("t1", BookQuizScope.CHAPTER, chapterSegmentId = "t1-chapter-1")?.id shouldBe "cap-1"
+        }
+        withClue("de un capítulo sin cuestionario, o sin decir cuál, ninguno") {
+            dao.openOf("t1", BookQuizScope.CHAPTER, chapterSegmentId = "t1-chapter-9").shouldBeNull()
+            dao.openOf("t1", BookQuizScope.CHAPTER, chapterSegmentId = null).shouldBeNull()
+        }
+
+        dao.complete("cap-0", answeredAll("cap-0"), EN_MAYO).shouldBeTrue()
+        withClue("entregar el de un capítulo no toca ni el del libro ni el del otro capítulo") {
+            dao.openOf("t1", BookQuizScope.CHAPTER, chapterSegmentId = "t1-chapter-0").shouldBeNull()
+            dao.openOf("t1", BookQuizScope.CHAPTER, chapterSegmentId = "t1-chapter-1")?.id shouldBe "cap-1"
+            dao.openOf("t1", BookQuizScope.BOOK, chapterSegmentId = null)?.id shouldBe "libro"
+        }
+    }
+
+    /**
+     * Un alcance incoherente no se escribe (v12): uno de capítulo sin capítulo no lo encontraría nunca
+     * `openOf`, y uno del libro con capítulo no saldría como el del libro. Se rechaza antes de escribir,
+     * preguntas incluidas.
+     */
+    @Test
+    fun unCuestionarioConUnAlcanceIncoherenteNoSeEscribe() = runTest {
+        val chapterWithoutChapter = quizEntity("a", scope = BookQuizScope.CHAPTER, chapter = null)
+        val bookWithChapter = quizEntity("b", scope = BookQuizScope.BOOK, chapter = "t1-chapter-0")
+
+        shouldThrow<IllegalArgumentException> { dao.create(chapterWithoutChapter, itemsOf("a")) }
+        shouldThrow<IllegalArgumentException> { dao.create(bookWithChapter, itemsOf("b")) }
+
+        dao.allQuizzesForExport().shouldBeEmpty()
+        dao.allItemsForExport().shouldBeEmpty()
     }
 
     @Test
@@ -234,11 +284,12 @@ class BookQuizDaoTest {
         dao.create(quizEntity("b1"), listOf(itemEntity("b1", 0, "q-a"), itemEntity("b1", 1, "q-b")))
         dao.create(quizEntity("b2", createdAt = EN_MARZO), listOf(itemEntity("b2", 0, "q-a")))
         dao.create(quizEntity("de-otro", textId = "t2"), listOf(itemEntity("de-otro", 0, "q-a")))
+        dao.create(quizEntity("cap", chapter = "t1-chapter-0"), listOf(itemEntity("cap", 0, "q-b")))
 
         val times = dao.timesAskedIn("t1").associate { it.questionId to it.times }
 
-        withClue("entregados o no: salir en un cuestionario ya es haberla visto") {
-            times shouldBe mapOf("q-a" to 2, "q-b" to 1)
+        withClue("entregados o no, y del libro o de un capítulo: salir en un cuestionario ya es haberla visto") {
+            times shouldBe mapOf("q-a" to 2, "q-b" to 2)
         }
         dao.timesAskedIn("sin-cuestionarios").shouldBeEmpty()
     }
@@ -343,8 +394,6 @@ class BookQuizDaoTest {
         }
     }
 
-    /** Un cuestionario de [textId] con su alcance congelado: dos trozos leídos de cinco, uno sin procesar. */
-
     /** `t1` con un capítulo y dos trozos, y `t2` con un trozo: los dos textos del caso de las preguntas del libro. */
     private suspend fun insertTwoTexts() {
         db.textDao().insertWithSegments(
@@ -360,10 +409,16 @@ class BookQuizDaoTest {
             listOf(segmentEntity("t2", SegmentKind.CHUNK, 0)),
         )
     }
+    /**
+     * Un cuestionario de [textId] con su alcance congelado: dos trozos leídos de cinco, uno sin procesar. Del
+     * libro, o de [chapter] si se nombra uno; [scope] solo se pasa para escribir uno incoherente.
+     */
     private fun quizEntity(
         id: String,
         textId: String = "t1",
         createdAt: Instant = EN_ENERO,
+        chapter: String? = null,
+        scope: BookQuizScope = if (chapter == null) BookQuizScope.BOOK else BookQuizScope.CHAPTER,
     ) = BookQuizEntity(
         id = id,
         textId = textId,
@@ -375,6 +430,8 @@ class BookQuizDaoTest {
         chunksRead = 2,
         chunkCount = 5,
         chunksPending = 1,
+        scope = scope,
+        chapterSegmentId = chapter,
     )
 
     /**
