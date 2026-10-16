@@ -94,8 +94,12 @@ class ObserveTextReadings(
  * [ObserveTextReadings] porque no es una lectura medida: es lo que se dice de ellas en su lugar.
  *
  * **Es tiempo y nunca un WPM** (CLAUDE.md, regla 2): leer en páginas no se mide, y unas palabras entre unos
- * minutos de lectura a gusto se leerían como una velocidad. [Duration.ZERO] es un hecho —no se ha leído en
- * páginas— y no un «sin medir»: el tiempo sí se cuenta.
+ * minutos de lectura a gusto se leerían como una velocidad.
+ *
+ * [Duration.ZERO] no es un «sin medir», pero **tampoco es «no se ha leído en páginas»**: es que no hay
+ * ninguna lectura en páginas de este texto **cerrada**. Una sesión cómoda abierta —la de ahora, o la que
+ * dejó a medias un proceso muerto hasta que la cierre `SessionLifecycle.closeExpired`— todavía no suma,
+ * así que quien lo pinte no puede decir con un cero que el texto no se ha leído así.
  */
 class ObserveTimeReadInPages(private val sessions: SessionRepository) {
     operator fun invoke(textId: String): Flow<Duration> = sessions.observeComfortActiveMillis(textId)

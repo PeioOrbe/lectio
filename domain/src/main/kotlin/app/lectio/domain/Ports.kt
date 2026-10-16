@@ -279,8 +279,14 @@ interface SessionRepository {
 
     /**
      * El tiempo activo leído **en páginas** de un texto (G578, la ficha), en milisegundos y al día: la suma
-     * del de sus pasos del lector cómodo ([app.lectio.core.model.ReadingMode.COMFORT]) **ya cerrados**. 0
-     * si no hay ninguno, que aquí es un hecho —no se ha leído en páginas— y no un «sin medir».
+     * del de sus pasos del lector cómodo ([app.lectio.core.model.ReadingMode.COMFORT]) **ya cerrados**
+     * (`DONE`, que en un espejo es «su sesión se cerró»). 0 si no hay ninguno cerrado.
+     *
+     * **0 no es «no se ha leído en páginas»**: es que no hay ninguna lectura en páginas de este texto
+     * cerrada. Una sesión cómoda abierta no suma nada, con lo que lleve, hasta que se cierra: la que se está
+     * leyendo, y también la que dejó a medias un proceso muerto, que sigue abierta hasta que algo pase por
+     * `SessionLifecycle.closeExpired` —el inicio u otro lector, pasados los 30 minutos—. Un libro leído
+     * solo en esa sesión da 0 mientras tanto.
      *
      * Es tiempo y nunca un WPM (CLAUDE.md, regla 2): leer en páginas no se mide, y por eso la ficha
      * (`ObserveTextReadings`) deja esas lecturas fuera de su lista y enseña aparte este tiempo

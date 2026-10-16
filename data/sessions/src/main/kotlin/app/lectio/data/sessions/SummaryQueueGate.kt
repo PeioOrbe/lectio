@@ -61,11 +61,13 @@ data class SummaryQueueOutcome(
  * los pasos de las sesiones con plan, que no pasan por el lector libre, y un proceso que murió antes de
  * encolar: la siguiente liberación o el siguiente arranque los encuentran.
  *
- * **Salvo la lectura en páginas** (fase 11, G606). El lector cómodo **no toma la puerta**: no presenta nada al
- * ritmo de ningún reloj, y tomarla pararía la cola mientras se lee a gusto. Pero entonces esta puerta no se
- * suelta al terminar sus trozos y no los encontraría hasta la siguiente lectura de entrenamiento o el
- * siguiente arranque. Por eso ahí el que encola es el propio lector, con [BookSummaryEnqueuer.enqueueRead] al
- * cerrar un trozo leído, que despierta la cola si se puede enviar; esta puerta no cambia por ello.
+ * **Hoy es la única que encola.** La lectura en páginas (fase 11, G606) será la excepción: el lector cómodo
+ * **no toma la puerta** —no presenta nada al ritmo de ningún reloj, y tomarla pararía la cola mientras se lee
+ * a gusto—, así que esta puerta no se suelta al terminar sus trozos y no los encontraría hasta la siguiente
+ * lectura de entrenamiento o el siguiente arranque. Por eso G606 decide que ahí encole el propio lector, con
+ * [BookSummaryEnqueuer.enqueueRead] al cerrar un trozo leído, que despierta la cola si se puede enviar. **Eso
+ * todavía no existe**: el lector cómodo está previsto para la capa D de la fase 11, y hasta entonces
+ * `enqueueRead` no tiene ningún llamador. Esta puerta no cambia por ello.
  *
  * **Un fallo no la mata** (R5 de la revisión de la fase 9): una excepción que no sea una cancelación en una
  * pasada —la base llena al encolar, WorkManager al despertar la cola o al quitar el trabajo— se da a

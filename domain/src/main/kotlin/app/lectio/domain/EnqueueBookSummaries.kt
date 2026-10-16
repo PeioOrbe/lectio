@@ -10,12 +10,18 @@ import kotlinx.coroutines.flow.first
  * PC; lo que se envía y cuándo lo decide la pasada de la cola (`ProcessSummaryQueue`), con
  * [RemoteModelAccess].
  *
- * **Quién la llama.** La puerta de la cola (`SummaryQueueGate`, en `:data:sessions`), al arrancar la app y
- * cada vez que la presentación se libera: primero [enqueueTouchedSince] con el instante en que se
- * confirmó el aviso de docs/10 §147b, después [enqueueAllInPipeline] y después el `kick`. El lector no
- * sabe que existe una cola (no depende del área 2), y por eso el primer trozo de un libro nuevo no lo
- * encola nadie al cerrarlo: lo encuentra [enqueueTouchedSince] en la liberación siguiente. Así quedan
- * cubiertos también los pasos de las sesiones con plan y un proceso que murió antes de encolar.
+ * **Quién la llama.** Hoy, solo la puerta de la cola (`SummaryQueueGate`, en `:data:sessions`), al arrancar
+ * la app y cada vez que la presentación se libera: primero [enqueueTouchedSince] con el instante en que se
+ * confirmó el aviso de docs/10 §147b, después [enqueueAllInPipeline] y después el `kick`. El lector de
+ * entrenamiento no sabe que existe una cola (no depende del área 2), y por eso el primer trozo de un libro
+ * nuevo no lo encola nadie al cerrarlo: lo encuentra [enqueueTouchedSince] en la liberación siguiente. Así
+ * quedan cubiertos también los pasos de las sesiones con plan y un proceso que murió antes de encolar.
+ *
+ * [enqueueRead] **no tiene llamador todavía**. Es para el lector cómodo (fase 11, G606), que no toma la
+ * puerta de la presentación y por eso no la suelta al terminar un trozo: la puerta de la cola no lo
+ * encontraría hasta la siguiente lectura de entrenamiento o el siguiente arranque, y G606 decide que ese
+ * lector encole al cerrar cada trozo leído. Está previsto para la capa D de la fase 11; hasta entonces nada
+ * lo llama.
  *
  * **Qué se encola de cada texto**, en una sola escritura `IGNORE` (idempotente, ver
  * [SummaryRepository.enqueue]):
