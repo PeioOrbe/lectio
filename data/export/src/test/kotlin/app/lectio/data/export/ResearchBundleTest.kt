@@ -29,6 +29,7 @@ class ResearchBundleTest : StringSpec({
         lectioSchemaVersion = 8,
         timingSchemaVersion = 1,
         appVersionCode = 42,
+        strengthSchemaVersion = 1,
     )
 
     /** Lee el `.zip` de vuelta: nombre → contenido, en el orden en que están dentro. */

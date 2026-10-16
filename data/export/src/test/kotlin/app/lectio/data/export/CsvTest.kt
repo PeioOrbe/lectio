@@ -186,6 +186,7 @@ class CsvTest : StringSpec({
             lectioSchemaVersion = 11,
             timingSchemaVersion = 1,
             appVersionCode = 42,
+            strengthSchemaVersion = 1,
         )
 
         readme shouldContain "cfg_column_count"
@@ -232,7 +233,7 @@ class CsvTest : StringSpec({
     "el diccionario explica las dos columnas de la lectura de corrido y qué es un trozo leído" {
         // Sin él, `continued_to_end = 0` en una fila vieja se leería como «no llegó al final», y contar
         // filas de sessions.csv daría una sesión de entrenamiento por trozo.
-        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42)
+        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42, 1)
 
         readme shouldContain "continued_to_end"
         readme shouldContain "sitting_id"
@@ -246,7 +247,7 @@ class CsvTest : StringSpec({
         // Una sesión retomada al empezar la tanda conserva su sitting_id, vacío o de otra tanda, aunque se lea
         // encadenada con las siguientes (decisiones de la oleada 5): definir el vacío como «no se leyó
         // encadenada» haría decir al paquete lo contrario de lo que pasó con esa fila (R6).
-        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42)
+        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42, 1)
 
         readme shouldContain "vacío es «no la abrió una tanda»"
         readme shouldNotContain "Vacío es «no se leyó encadenada»"
@@ -256,7 +257,7 @@ class CsvTest : StringSpec({
     }
 
     "el diccionario dice que el cuestionario del libro no es una medida, y lo que no hay que confundir" {
-        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42)
+        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42, 1)
 
         readme shouldContain "book_quizzes.csv"
         readme shouldContain "book_quiz_items.csv"
@@ -273,7 +274,7 @@ class CsvTest : StringSpec({
     "el diccionario nombra cada fichero del paquete en su tabla de ficheros" {
         // La tabla del final es lo que se lee para saber cómo se une cada fichero con los demás. Un
         // fichero nuevo que no esté ahí viaja sin decir qué es.
-        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42)
+        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42, 1)
 
         ResearchBundleWriter.TABLES.keys.forEach { fichero ->
             withClue(fichero) { readme shouldContain "| `$fichero` |" }
@@ -283,7 +284,7 @@ class CsvTest : StringSpec({
     "el diccionario no afirma ninguna de las ocho frases prohibidas" {
         // Este texto NO pasa por ForbiddenClaimsTest, que solo recorre los strings.xml y el corpus:
         // una afirmación de más aquí no la vería nadie. Por eso el barrido va en su propio test.
-        val readme = VariableDictionary.readme("2026-09-24T18:00:00Z", 8, 1, 42).lowercase()
+        val readme = VariableDictionary.readme("2026-09-24T18:00:00Z", 8, 1, 42, 1).lowercase()
 
         listOf(
             "palabras por minuto con plena comprensión",
@@ -297,7 +298,7 @@ class CsvTest : StringSpec({
     }
 
     "y dice las tres cosas que un análisis no puede reconstruir solo" {
-        val readme = VariableDictionary.readme("2026-09-24T18:00:00Z", 8, 1, 42)
+        val readme = VariableDictionary.readme("2026-09-24T18:00:00Z", 8, 1, 42, 1)
 
         withClue("la advertencia de timingValid que docs/03 §5 exige") {
             readme shouldContain "timing_valid"
@@ -330,7 +331,7 @@ class CsvTest : StringSpec({
     "y el diccionario dice que un fichero de marcas vacío NO significa que la serie sea continua" {
         // Es la afirmación que P1 prohíbe hacer por omisión (docs/00): la tabla nació con la v9 y un
         // cambio de móvil hecho con el respaldo del sistema no deja marca.
-        val readme = VariableDictionary.readme("2026-09-24T18:00:00Z", 9, 1, 42)
+        val readme = VariableDictionary.readme("2026-09-24T18:00:00Z", 9, 1, 42, 1)
 
         readme shouldContain "discontinuities.csv"
         readme shouldContain "no se registró"

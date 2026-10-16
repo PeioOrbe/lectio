@@ -70,11 +70,13 @@ interface DailyExportMark {
 }
 
 /**
- * De dónde sale «hubo actividad» (docs/10 §24c): el histórico, `lectio.db`.
+ * De dónde sale «hubo actividad» (docs/10 §24c): el histórico —`lectio.db` y, desde la fase 12, `strength.db`—.
+ * Cada base tiene su fuente, y [LatestActivity] las junta: un día solo de gimnasio también tiene su copia diaria
+ * (docs/09 G712).
  */
 interface LastActivitySource {
     /**
-     * El instante del último dato que el entrenamiento escribió en `lectio.db`, o null si no hay
+     * El instante del último dato que el entrenamiento escribió en su base, o null si no hay
      * ninguno.
      *
      * Cuenta cualquier cosa que quede guardada, no solo una sesión terminada: una sonda respondida a

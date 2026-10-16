@@ -33,6 +33,7 @@ class FullJsonReaderTest : StringSpec({
         lectioSchemaVersion = 8,
         timingSchemaVersion = 1,
         appVersionCode = 42,
+        strengthSchemaVersion = 1,
     )
 
     val sonda = RetentionProbeRecord(
@@ -52,7 +53,7 @@ class FullJsonReaderTest : StringSpec({
         // la copia de seguridad no sirve para lo único que existe.
         val fichero = FullJson.dump(ExportData(probes = listOf(sonda)), context)
 
-        val leido = FullJsonReader.parse(fichero, expectedLectioSchema = 8)
+        val leido = FullJsonReader.parse(fichero, expectedLectioSchema = 8, expectedStrengthSchema = 1)
 
         leido.shouldBeInstanceOf<BackupParse.Ok>()
         leido.backup.data.probes shouldBe listOf(sonda)
@@ -70,7 +71,7 @@ class FullJsonReaderTest : StringSpec({
         // aparte, y hasta que exista es más honesto no restaurar que restaurar mal.
         val fichero = FullJson.dump(ExportData(), context.copy(lectioSchemaVersion = 7))
 
-        val leido = FullJsonReader.parse(fichero, expectedLectioSchema = 8)
+        val leido = FullJsonReader.parse(fichero, expectedLectioSchema = 8, expectedStrengthSchema = 1)
 
         leido.shouldBeInstanceOf<BackupParse.Failed>()
         leido.refusal shouldBe BackupRefusal.WrongSchema(fileVersion = 7, appVersion = 8)
@@ -81,7 +82,7 @@ class FullJsonReaderTest : StringSpec({
         // si es tuyo pero de una versión que esta no entiende. Son tres arreglos distintos.
         listOf("", "no soy json", "{}", """{"tables": {}}""").forEach { basura ->
             withClue("con «${basura.take(20)}»") {
-                val leido = FullJsonReader.parse(basura, expectedLectioSchema = 8)
+                val leido = FullJsonReader.parse(basura, expectedLectioSchema = 8, expectedStrengthSchema = 1)
                 leido shouldBe BackupParse.Failed(BackupRefusal.NotABackup)
             }
         }
@@ -98,7 +99,7 @@ class FullJsonReaderTest : StringSpec({
             |}
         """.trimMargin()
 
-        val leido = FullJsonReader.parse(roto, expectedLectioSchema = 8)
+        val leido = FullJsonReader.parse(roto, expectedLectioSchema = 8, expectedStrengthSchema = 1)
 
         leido.shouldBeInstanceOf<BackupParse.Failed>()
         leido.refusal.shouldBeInstanceOf<BackupRefusal.BrokenTable>()
@@ -118,7 +119,7 @@ class FullJsonReaderTest : StringSpec({
             |}
         """.trimMargin()
 
-        val leido = FullJsonReader.parse(sinTablas, expectedLectioSchema = 8)
+        val leido = FullJsonReader.parse(sinTablas, expectedLectioSchema = 8, expectedStrengthSchema = 1)
 
         leido.shouldBeInstanceOf<BackupParse.Ok>()
         leido.backup.data.probes.shouldBeEmpty()
@@ -156,7 +157,7 @@ class FullJsonReaderTest : StringSpec({
         val hecha = FullExport.doneSummary()
         val fichero = FullJson.dump(ExportData(summaries = listOf(pendiente, hecha)), context)
 
-        val leido = FullJsonReader.parse(fichero, expectedLectioSchema = 8)
+        val leido = FullJsonReader.parse(fichero, expectedLectioSchema = 8, expectedStrengthSchema = 1)
 
         leido.shouldBeInstanceOf<BackupParse.Ok>()
         leido.backup.data.summaries shouldBe listOf(pendiente, hecha)
@@ -185,7 +186,7 @@ class FullJsonReaderTest : StringSpec({
             bookQuizItems = listOf(FullExport.answeredItem(), FullExport.blankItem(), sinCorregir),
         )
 
-        val leido = FullJsonReader.parse(FullJson.dump(datos, context.copy(lectioSchemaVersion = 11)), 11)
+        val leido = FullJsonReader.parse(FullJson.dump(datos, context.copy(lectioSchemaVersion = 11)), 11, 1)
 
         leido.shouldBeInstanceOf<BackupParse.Ok>()
         leido.backup.data.bookQuizzes shouldBe datos.bookQuizzes
@@ -204,7 +205,7 @@ class FullJsonReaderTest : StringSpec({
         val pegado = v11.texts.single().copy(id = "t2", contentHash = "h-t2", source = TextSource.PASTED)
         val fichero = comoV10(FullJson.dump(v11.copy(texts = v11.texts + pegado), context))
 
-        val leido = FullJsonReader.parse(fichero, expectedLectioSchema = 11)
+        val leido = FullJsonReader.parse(fichero, expectedLectioSchema = 11, expectedStrengthSchema = 1)
 
         leido.shouldBeInstanceOf<BackupParse.Ok>()
         val datos = leido.backup.data
@@ -238,18 +239,30 @@ class FullJsonReaderTest : StringSpec({
         // pisar lo que trae con los valores de la subida sería adivinar cuál de las dos cosas miente.
         val conColumnas = comoV10(FullJson.dump(FullExport.data(), context), quitarColumnas = false)
 
-        val leido = FullJsonReader.parse(conColumnas, expectedLectioSchema = 11)
+        val leido = FullJsonReader.parse(conColumnas, expectedLectioSchema = 11, expectedStrengthSchema = 1)
 
         leido.shouldBeInstanceOf<BackupParse.Failed>()
         leido.refusal.shouldBeInstanceOf<BackupRefusal.BrokenTable>()
         leido.refusal.table shouldBe "texts"
         withClue("y una tabla de la v11 dentro de un volcado de la v10, lo mismo, por esa tabla") {
             val conTabla = comoV10(FullJson.dump(ExportData(), context), quitarTablas = false)
-            val otro = FullJsonReader.parse(conTabla, expectedLectioSchema = 11)
+            val otro = FullJsonReader.parse(conTabla, expectedLectioSchema = 11, expectedStrengthSchema = 1)
             otro.shouldBeInstanceOf<BackupParse.Failed>()
             otro.refusal.shouldBeInstanceOf<BackupRefusal.BrokenTable>()
             otro.refusal.table shouldBe "summaries"
         }
+    }
+
+    "un volcado que hay que subir desde la v10 y trae la sección de la fuerza no es de la v10: se rechaza" {
+        // La fuerza llegó con la v11 todavía en lectio.db: ninguna app de la v10 pudo escribir la sección. Es la misma
+        // regla que la de las columnas y las tablas de la v11 de arriba, aplicada a la sección (docs/09 G710).
+        val conFuerza = comoV10(FullJson.dump(FullExport.data(), context), quitarFuerza = false)
+
+        val leido = FullJsonReader.parse(conFuerza, expectedLectioSchema = 11, expectedStrengthSchema = 1)
+
+        leido.shouldBeInstanceOf<BackupParse.Failed>()
+        leido.refusal.shouldBeInstanceOf<BackupRefusal.BrokenTable>()
+        leido.refusal.table shouldBe "strength"
     }
 
     "cualquier otra versión sigue sin subida: se rechaza" {
@@ -259,12 +272,12 @@ class FullJsonReaderTest : StringSpec({
         val v12 = FullJson.dump(ExportData(), context.copy(lectioSchemaVersion = 12))
         val v10 = comoV10(FullJson.dump(ExportData(), context))
 
-        FullJsonReader.parse(v9, expectedLectioSchema = 11) shouldBe
+        FullJsonReader.parse(v9, expectedLectioSchema = 11, expectedStrengthSchema = 1) shouldBe
             BackupParse.Failed(BackupRefusal.WrongSchema(fileVersion = 9, appVersion = 11))
-        FullJsonReader.parse(v12, expectedLectioSchema = 11) shouldBe
+        FullJsonReader.parse(v12, expectedLectioSchema = 11, expectedStrengthSchema = 1) shouldBe
             BackupParse.Failed(BackupRefusal.WrongSchema(fileVersion = 12, appVersion = 11))
         withClue("sin la subida de la v11 a la v12, una v10 no llega a la v12") {
-            FullJsonReader.parse(v10, expectedLectioSchema = 12) shouldBe
+            FullJsonReader.parse(v10, expectedLectioSchema = 12, expectedStrengthSchema = 1) shouldBe
                 BackupParse.Failed(BackupRefusal.WrongSchema(fileVersion = 10, appVersion = 12))
         }
     }
@@ -284,7 +297,7 @@ class FullJsonReaderTest : StringSpec({
             |}
         """.trimMargin()
 
-        val leido = FullJsonReader.parse(roto, expectedLectioSchema = 8)
+        val leido = FullJsonReader.parse(roto, expectedLectioSchema = 8, expectedStrengthSchema = 1)
 
         leido.shouldBeInstanceOf<BackupParse.Failed>()
         leido.refusal.shouldBeInstanceOf<BackupRefusal.BrokenTable>()
@@ -314,8 +327,11 @@ private fun comoV10(
     json: String,
     quitarColumnas: Boolean = true,
     quitarTablas: Boolean = true,
+    // Un volcado de la v10 no podía traer la sección de la fuerza (fase 12): el `FullJson.dump` de hoy la escribe
+    // siempre, así que para fabricar uno de la v10 hay que quitársela, como le faltaría a uno de verdad.
+    quitarFuerza: Boolean = true,
 ): String {
-    val raiz = Json.parseToJsonElement(json).jsonObject
+    val raiz = Json.parseToJsonElement(json).jsonObject.let { if (quitarFuerza) JsonObject(it - "strength") else it }
     val tablas = raiz.getValue("tables").jsonObject
         .filterKeys { !quitarTablas || it !in TABLAS_V11 }
         .mapValues { (tabla, filas) ->

@@ -111,6 +111,9 @@ dependencies {
     // Los extractores de la ingesta (docs/05 §2) entran en el grafo por su @IntoSet; la app no los nombra.
     implementation(project(":data:ingest-pdf"))
     implementation(project(":data:ingest-text"))
+    // La fuerza (fase 12): `strength.db`, sus ajustes y el puerto con que la exportación y la restauración la leen y
+    // escriben entran en el grafo por su `StrengthDataModule`; la app no los nombra (docs/09 G718).
+    implementation(project(":data:strength"))
     implementation(project(":tracking:api"))
     implementation(project(":feature:home"))
     implementation(project(":feature:comprehension"))

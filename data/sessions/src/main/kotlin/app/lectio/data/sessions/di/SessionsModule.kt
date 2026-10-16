@@ -15,6 +15,7 @@ import app.lectio.core.database.dao.SessionDao
 import app.lectio.core.database.dao.TimingDao
 import app.lectio.core.datastore.DataStoreDailyExportMark
 import app.lectio.core.model.DeviceModel
+import app.lectio.data.export.StrengthBackup
 import app.lectio.data.sessions.AndroidProbeNotifier
 import app.lectio.data.sessions.FrequencyWordPoolSource
 import app.lectio.data.sessions.ProbeNotifier
@@ -43,6 +44,7 @@ import app.lectio.domain.ExportStateStore
 import app.lectio.domain.FatigueRepository
 import app.lectio.domain.IdSource
 import app.lectio.domain.LastActivitySource
+import app.lectio.domain.LatestActivity
 import app.lectio.domain.LevelRepository
 import app.lectio.domain.PresentationGate
 import app.lectio.domain.ProfileRepository
@@ -62,6 +64,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.time.Clock
+import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Singleton
 
@@ -156,9 +159,10 @@ object SessionsModule {
     fun dataExporter(
         lectio: LectioDatabase,
         timing: TimingDatabase,
+        strength: StrengthBackup,
         clock: Clock,
         @ApplicationContext context: Context,
-    ): DataExporter = RoomDataExporter(lectio, timing, clock, appVersionCode(context))
+    ): DataExporter = RoomDataExporter(lectio, timing, strength, clock, appVersionCode(context))
 
     /**
      * La marca de la última copia diaria (docs/03 §5.1 punto 2): su propio DataStore, uno por proceso.
@@ -176,7 +180,17 @@ object SessionsModule {
     /** «Hubo actividad» (docs/10 §24c): se lee de `lectio.db`, que es la base entera, no un DAO. */
     @Provides
     @Singleton
-    fun lastActivitySource(lectio: LectioDatabase): LastActivitySource = RoomLastActivity(lectio)
+    fun lastActivitySource(
+        lectio: LectioDatabase,
+        strength: StrengthBackup,
+    ): LastActivitySource = LatestActivity(
+        RoomLastActivity(lectio),
+        // La fuerza (fase 12, G712): un día solo de gimnasio también es un día con actividad, y sin esto no tendría
+        // su copia diaria. Sale del puerto de `:data:strength`, que ya está en el grafo para el exportador.
+        object : LastActivitySource {
+            override suspend fun lastActivityAt(): Instant? = strength.latestActivityAt()
+        },
+    )
 
     /**
      * Las dos mitades juntas. Sin lógica: si la tuviera, alguna de las dos estaría mal partida.
@@ -227,8 +241,15 @@ object SessionsModule {
     fun dataImporter(
         lectio: LectioDatabase,
         timing: TimingDatabase,
+        strength: StrengthBackup,
         bodies: TextBodyStore,
-    ): DataImporter = RoomDataImporter(lectio, timing, bodies, DeviceModel.of(Build.MANUFACTURER, Build.MODEL))
+    ): DataImporter = RoomDataImporter(
+        lectio,
+        timing,
+        strength,
+        bodies,
+        DeviceModel.of(Build.MANUFACTURER, Build.MODEL),
+    )
 
     /**
      * El `versionCode` del paquete instalado, que cada exportación deja escrito: sin él, dos ficheros

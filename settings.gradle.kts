@@ -77,6 +77,8 @@ include(":data:ingest-text")
 // Fase 3: el corpus curado empaquetado en assets (docs/02 §3, docs/06 §2).
 include(":data:corpus")
 include(":data:export")
+// Fase 12: el dueño de strength.db y de los ajustes de la fuerza; la cámara llega en la capa B (docs/09 G718).
+include(":data:strength")
 
 include(":feature:home")
 include(":feature:import")

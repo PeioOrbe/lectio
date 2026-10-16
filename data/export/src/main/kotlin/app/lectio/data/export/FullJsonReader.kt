@@ -47,6 +47,12 @@ data class ParsedBackup(
     val lectioSchemaVersion: Int,
     val timingSchemaVersion: Int,
     val data: ExportData,
+    /**
+     * La versión de `strength.db` que declara la sección de la fuerza, o **null si el volcado no la trae**: es de
+     * antes de la fase 12, y entonces [ExportData.strength] va vacía porque el fichero no sabía nada de la fuerza, no
+     * porque no la hubiera.
+     */
+    val strengthSchemaVersion: Int?,
 )
 
 /**
@@ -162,10 +168,14 @@ object FullJsonReader {
      * @param expectedLectioSchema la versión de `lectio.db` de esta app. Un fichero de otra versión
      *  se rechaza, salvo que haya subidas escritas desde la suya hasta esta: ver
      *  [BackupRefusal.WrongSchema] y el KDoc de la clase.
+     * @param expectedStrengthSchema la versión de `strength.db` de esta app (fase 12). La sección de la fuerza de
+     *  otra versión se rechaza igual, con [BackupRefusal.WrongSchema]: todavía no hay ninguna subida escrita para ella.
+     *  Sin valor por defecto, como la de arriba: quien restaura tiene que decir contra qué versión lee.
      */
     fun parse(
         json: String,
         expectedLectioSchema: Int,
+        expectedStrengthSchema: Int,
     ): BackupParse {
         val raiz = runCatching { FORMAT.parseToJsonElement(json).jsonObject }.getOrNull()
         val tables = raiz?.get("tables") as? JsonObject
@@ -174,7 +184,13 @@ object FullJsonReader {
         return when {
             raiz == null || tables == null || schema == null -> BackupParse.Failed(BackupRefusal.NotABackup)
             upgrades == null -> BackupParse.Failed(BackupRefusal.WrongSchema(schema, expectedLectioSchema))
-            else -> decode(raiz, tables, schema, upgrades)
+            else -> when (
+                val strength = StrengthJson.read(raiz, schema, upgrades.isNotEmpty(), expectedStrengthSchema)
+            ) {
+                is StrengthJson.Read.Refused -> BackupParse.Failed(strength.refusal)
+                StrengthJson.Read.Absent -> decode(raiz, tables, schema, upgrades, strength = null)
+                is StrengthJson.Read.Present -> decode(raiz, tables, schema, upgrades, strength)
+            }
         }
     }
 
@@ -196,16 +212,21 @@ object FullJsonReader {
         tables: JsonObject,
         schema: Int,
         upgrades: List<SchemaUpgrade>,
+        strength: StrengthJson.Read.Present?,
     ): BackupParse = runCatching {
         // Primero, que el fichero sea de verdad de su versión: lo que ella no tenía no puede venir dentro.
         upgrades.forEach { it.requireAbsentIn(tables) }
+        val lectura = upgrades.fold(tablesOf(tables)) { data, upgrade -> upgrade.transform(data) }
         BackupParse.Ok(
             ParsedBackup(
                 exportedAt = raiz.text("exportedAt").orEmpty(),
                 appVersionCode = raiz.int("appVersionCode") ?: 0,
                 lectioSchemaVersion = schema,
                 timingSchemaVersion = raiz.int("timingSchemaVersion") ?: 0,
-                data = upgrades.fold(tablesOf(tables)) { data, upgrade -> upgrade.transform(data) },
+                // Sin sección, la fuerza va vacía y [ParsedBackup.strengthSchemaVersion] dice por qué: el fichero
+                // es de antes de la fase 12, no un fichero sin entrenamientos.
+                data = lectura.copy(strength = strength?.data ?: StrengthExport()),
+                strengthSchemaVersion = strength?.schemaVersion,
             ),
         ) as BackupParse
     }.getOrElse { BackupParse.Failed(BackupRefusal.BrokenTable(it.tableName(), it.message.orEmpty())) }

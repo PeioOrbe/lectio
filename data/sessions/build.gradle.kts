@@ -63,4 +63,9 @@ dependencies {
     // El trabajador se prueba de verdad: `TestListenableWorkerBuilder` le da sus `WorkerParameters`
     // reales y devuelve su `Result`, y `WorkManagerTestInitHelper` deja mirar la cola de verdad.
     testImplementation(libs.androidx.work.testing)
+    // La fuerza (fase 12) entra en los tests del viaje entero por su puerto de verdad, `RoomStrengthBackup` sobre
+    // una `strength.db` en memoria: lo que hay que probar aquí es que la transacción de la fuerza envuelve la de la
+    // lectura (docs/09 G711), y un doble no tiene transacción que deshacer. Solo en los tests: el módulo de la app no
+    // depende de :data:strength, le llega el puerto por Hilt.
+    testImplementation(project(":data:strength"))
 }

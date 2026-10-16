@@ -8,9 +8,15 @@ import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
+import app.lectio.core.model.BodyWeightRecord
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.CaptureFormat
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.DoubtKind
+import app.lectio.core.model.DoubtMoment
+import app.lectio.core.model.DoubtOutcome
+import app.lectio.core.model.DoubtRaisedBy
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillTrialRecord
 import app.lectio.core.model.DrillType
@@ -21,10 +27,12 @@ import app.lectio.core.model.ExperimentRunRecord
 import app.lectio.core.model.ExperimentSlotRecord
 import app.lectio.core.model.EyeDistanceMethod
 import app.lectio.core.model.FatigueReportRecord
+import app.lectio.core.model.FieldOrigin
 import app.lectio.core.model.GenreFamily
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.LevelProgressRecord
+import app.lectio.core.model.LoadOrigin
 import app.lectio.core.model.ModeFamily
 import app.lectio.core.model.PredictedOutcome
 import app.lectio.core.model.PredictionDirection
@@ -42,6 +50,16 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
+import app.lectio.core.model.StrengthDoubtRecord
+import app.lectio.core.model.StrengthEndReason
+import app.lectio.core.model.StrengthExercise
+import app.lectio.core.model.StrengthLinkMode
+import app.lectio.core.model.StrengthPreferences
+import app.lectio.core.model.StrengthRegistryState
+import app.lectio.core.model.StrengthRepRecord
+import app.lectio.core.model.StrengthSessionRecord
+import app.lectio.core.model.StrengthSetRecord
+import app.lectio.core.model.StrengthUploadState
 import app.lectio.core.model.SummaryLevel
 import app.lectio.core.model.SummaryStatus
 import app.lectio.core.model.TextGenre
@@ -81,6 +99,7 @@ class FullJsonTest : StringSpec({
         lectioSchemaVersion = 8,
         timingSchemaVersion = 1,
         appVersionCode = 42,
+        strengthSchemaVersion = 1,
     )
 
     /** Escribe la sonda y la vuelve a leer: el viaje completo de una copia de seguridad. */
@@ -192,6 +211,16 @@ class FullJsonTest : StringSpec({
         tablas shouldBe FullExport.listsOf(ExportData()).keys + "questionSets"
     }
 
+    "ExportData solo tiene un campo que no es una lista, el de la fuerza, y su sección lleva cada una de sus listas" {
+        // La guarda gemela de la de arriba (fase 12): la fuerza es otra base y va en su propio campo, que las guardas
+        // de listas no ven. Si mañana aparece otro campo que no es una lista, sale aquí en vez de quedarse sin guarda.
+        FullExport.nonListFieldsOf() shouldBe setOf("strength")
+        val seccion = Json.parseToJsonElement(FullJson.dump(ExportData(), context)).jsonObject
+            .getValue("strength").jsonObject
+        seccion.getValue("schemaVersion").jsonPrimitive.content shouldBe "1"
+        seccion.getValue("tables").jsonObject.keys shouldBe FullExport.strengthListsOf(StrengthExport()).keys
+    }
+
     "un volcado con una fila en CADA lista va y vuelve entero, sin perder ninguna" {
         // El test de ida y vuelta que pide la exportación de la v11: no una tabla, todas. `FullExport`
         // tiene una fila —o dos— en cada lista de [ExportData], y la guarda de abajo lo comprueba, así que
@@ -199,9 +228,14 @@ class FullJsonTest : StringSpec({
         val completo = FullExport.data()
         withClue("el volcado de prueba no deja ninguna lista vacía") {
             FullExport.listsOf(completo).filterValues { it.isEmpty() }.keys shouldBe emptySet()
+            FullExport.strengthListsOf(completo.strength).filterValues { it.isEmpty() }.keys shouldBe emptySet()
         }
 
-        val vuelta = FullJsonReader.parse(FullJson.dump(completo, context), context.lectioSchemaVersion)
+        val vuelta = FullJsonReader.parse(
+            FullJson.dump(completo, context),
+            context.lectioSchemaVersion,
+            context.strengthSchemaVersion,
+        )
 
         vuelta.shouldBeInstanceOf<BackupParse.Ok>()
         FullExport.listsOf(vuelta.backup.data).forEach { (lista, filas) ->
@@ -215,7 +249,11 @@ class FullJsonTest : StringSpec({
         // que un `false` y un nulo vuelvan como lo que son y no como un valor por defecto que se parece.
         val completo = FullExport.data()
 
-        val vuelta = FullJsonReader.parse(FullJson.dump(completo, context), context.lectioSchemaVersion)
+        val vuelta = FullJsonReader.parse(
+            FullJson.dump(completo, context),
+            context.lectioSchemaVersion,
+            context.strengthSchemaVersion,
+        )
 
         vuelta.shouldBeInstanceOf<BackupParse.Ok>()
         vuelta.backup.data.texts.single().pageMap shouldBe "pm1:0,0;1,431"
@@ -228,6 +266,7 @@ class FullJsonTest : StringSpec({
             val otra = FullJsonReader.parse(
                 FullJson.dump(ExportData(texts = listOf(pegado)), context),
                 context.lectioSchemaVersion,
+                context.strengthSchemaVersion,
             )
             otra.shouldBeInstanceOf<BackupParse.Ok>()
             otra.backup.data.texts.single().pageMap shouldBe null
@@ -262,7 +301,11 @@ class FullJsonTest : StringSpec({
         )
 
         val volcado = FullJson.dump(ExportData(discontinuities = listOf(marca)), context)
-        val vuelta = FullJsonReader.parse(volcado, expectedLectioSchema = context.lectioSchemaVersion)
+        val vuelta = FullJsonReader.parse(
+            volcado,
+            expectedLectioSchema = context.lectioSchemaVersion,
+            expectedStrengthSchema = context.strengthSchemaVersion,
+        )
 
         vuelta.shouldBeInstanceOf<BackupParse.Ok>()
         vuelta.backup.data.discontinuities shouldContainExactly listOf(marca)
@@ -279,7 +322,11 @@ class FullJsonTest : StringSpec({
             ExportData(experiments = listOf(abierto), experimentSlots = listOf(plaza)),
             context,
         )
-        val vuelta = FullJsonReader.parse(volcado, expectedLectioSchema = context.lectioSchemaVersion)
+        val vuelta = FullJsonReader.parse(
+            volcado,
+            expectedLectioSchema = context.lectioSchemaVersion,
+            expectedStrengthSchema = context.strengthSchemaVersion,
+        )
 
         vuelta.shouldBeInstanceOf<BackupParse.Ok>()
         vuelta.backup.data.experiments shouldContainExactly listOf(abierto)
@@ -298,6 +345,7 @@ class FullJsonTest : StringSpec({
         val vuelta = FullJsonReader.parse(
             FullJson.dump(ExportData(transfers = listOf(prueba)), context),
             expectedLectioSchema = context.lectioSchemaVersion,
+            expectedStrengthSchema = context.strengthSchemaVersion,
         )
 
         vuelta.shouldBeInstanceOf<BackupParse.Ok>()
@@ -407,12 +455,43 @@ internal object FullExport {
     private val SNAPSHOT = SessionConfigSnapshot.of(UserPreferences(), lexiconId = "lex-1", orpAbSeed = null)
     private val T0 = Instant.parse("2026-09-28T10:00:00Z")
 
-    /** Cada lista de [data] por el nombre de su campo, que es el de su tabla en el volcado. */
+    /**
+     * Cada lista de [data] por el nombre de su campo, que es el de su tabla en el volcado. **Solo las listas**: la
+     * fuerza (fase 12) es otra base y va en su propio campo, [ExportData.strength], que tiene su guarda gemela
+     * ([strengthListsOf]) contra las claves de su sección.
+     */
     fun listsOf(data: ExportData): Map<String, List<*>> = ExportData::class.java.declaredFields
         .filterNot { Modifier.isStatic(it.modifiers) || it.isSynthetic }
+        .filter { List::class.java.isAssignableFrom(it.type) }
         .associate { field ->
             field.isAccessible = true
             field.name to (field.get(data) as List<*>)
+        }
+
+    /** Los campos de [ExportData] que no son una lista: tienen que ser exactamente los que esta guarda conoce. */
+    fun nonListFieldsOf(): Set<String> = ExportData::class.java.declaredFields
+        .filterNot { Modifier.isStatic(it.modifiers) || it.isSynthetic }
+        .filterNot { List::class.java.isAssignableFrom(it.type) }
+        .map { it.name }
+        .toSet()
+
+    /** El nombre de su tabla en la sección de la fuerza, por el del campo de [StrengthExport]. */
+    val STRENGTH_TABLE_OF_FIELD: Map<String, String> = mapOf(
+        "sessions" to StrengthTables.SESSIONS,
+        "sets" to StrengthTables.SETS,
+        "reps" to StrengthTables.REPS,
+        "doubts" to StrengthTables.DOUBTS,
+        "bodyWeights" to StrengthTables.BODY_WEIGHTS,
+    )
+
+    /** Cada lista de la fuerza por el nombre de **su tabla** en la sección del volcado. */
+    fun strengthListsOf(data: StrengthExport): Map<String, List<*>> = StrengthExport::class.java.declaredFields
+        .filterNot { Modifier.isStatic(it.modifiers) || it.isSynthetic }
+        .associate { field ->
+            field.isAccessible = true
+            val table = STRENGTH_TABLE_OF_FIELD[field.name]
+                ?: error("el campo ${field.name} de StrengthExport no tiene tabla en la sección: añádelo aquí")
+            table to (field.get(data) as List<*>)
         }
 
     @Suppress("LongMethod") // una fila por tabla: el sentido del volcado es que no falte ninguna
@@ -594,7 +673,97 @@ internal object FullExport {
             ),
         ),
         summaries = listOf(pendingSummary(), doneSummary()),
+        strength = strength(),
     )
+
+    /**
+     * Una fila en cada lista de la fuerza (fase 12), coherentes entre sí: la serie y la duda cuelgan de la sesión y
+     * la rep de la serie, así que un plan de restauración sobre una base vacía las deja entrar todas. Con nulos
+     * puestos donde la tabla los admite, para que un nulo que vuelva como otra cosa se vea.
+     */
+    @Suppress("LongMethod") // una fila por tabla, con todos sus campos
+    fun strength(): StrengthExport {
+        val capture = CaptureFormat(1080, 1920, 30, 8_000_000, StrengthPreferences.FRONT_LENS)
+        val session = StrengthSessionRecord(
+            id = "fs1",
+            startedAt = T0,
+            endedAt = T0.plusSeconds(2_460),
+            endReason = StrengthEndReason.USER_STOPPED,
+            recordedDurationMicros = 2_460_000_000,
+            linkMode = StrengthLinkMode.LIVE,
+            liveGapCount = 0,
+            registryState = StrengthRegistryState.DEFINITIVE,
+            definitiveAt = T0.plusSeconds(2_470),
+            analyzerId = "fuerza-0.1+pose-x",
+            analyzerThresholdsHash = "h-umbrales",
+            unreliable = false,
+            uploadState = StrengthUploadState.NOT_NEEDED,
+            uploadAttempts = 0,
+            uploadLastError = null,
+            uploadLastAttemptAt = null,
+            videoFileName = null,
+            videoDeletedAt = T0.plusSeconds(2_480),
+            deviceModel = "samsung SM-X620",
+            appVersionCode = 3,
+            config = StrengthPreferences().snapshot(capture),
+        )
+        val set = StrengthSetRecord(
+            id = "fset1",
+            sessionId = "fs1",
+            orderIndex = 0,
+            exercise = StrengthExercise.SQUAT,
+            exerciseOrigin = FieldOrigin.DETECTED,
+            exerciseConfidence = 0.97,
+            startMicros = 12_000_000,
+            endMicros = 31_500_000,
+            detectedRepCount = 6,
+            repCount = 5,
+            repCountOrigin = FieldOrigin.CORRECTED,
+            repCountConfidence = 0.61,
+            loadKg = 100.0,
+            loadOrigin = LoadOrigin.DETECTED,
+            detectedLoadKg = 100.0,
+            loadConfidence = 0.93,
+            discsRead = "20+20|20+20",
+            clipName = "fs1-0.mp4",
+            clipSha256 = "ab12",
+        )
+        val rep = StrengthRepRecord(
+            setId = "fset1",
+            repIndex = 0,
+            startMicros = 12_000_000,
+            turnMicros = 13_900_000,
+            endMicros = 15_100_000,
+            confidence = 0.95,
+            bottomReached = null,
+            topReached = true,
+            meanConcentricVelocityCmPerS = 41.5,
+            rangeOfMotionCm = null,
+        )
+        val doubt = StrengthDoubtRecord(
+            id = "fd1",
+            sessionId = "fs1",
+            setId = "fset1",
+            setStartMicros = 12_000_000,
+            kind = DoubtKind.REPS,
+            raisedBy = DoubtRaisedBy.DETECTOR,
+            moment = DoubtMoment.REST,
+            confidence = 0.61,
+            detected = "6",
+            answer = "5",
+            outcome = DoubtOutcome.CORRECTED,
+            askedAt = T0.plusSeconds(40),
+            answeredAt = T0.plusSeconds(55),
+            reaskOf = null,
+        )
+        return StrengthExport(
+            sessions = listOf(session),
+            sets = listOf(set),
+            reps = listOf(rep),
+            doubts = listOf(doubt),
+            bodyWeights = listOf(BodyWeightRecord(id = "bw1", recordedAt = T0.minusSeconds(3_600), kg = 72.5)),
+        )
+    }
 
     private val BUCKET = AdaptiveBucket("local", ModeFamily.WORD_BY_WORD, GenreFamily.INFORMATIVE)
 

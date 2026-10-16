@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
+import app.lectio.core.database.StrengthDatabase
 import app.lectio.core.database.TimingDatabase
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.ExperimentDesign
@@ -29,6 +30,7 @@ import app.lectio.data.export.SessionCsv
 import app.lectio.data.export.SlotCsv
 import app.lectio.data.export.TransferCsv
 import app.lectio.data.library.toEntity
+import app.lectio.data.strength.RoomStrengthBackup
 import app.lectio.domain.ExportFormat
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
@@ -64,6 +66,7 @@ import org.robolectric.annotation.Config
 class RoomDataExporterTest {
     private lateinit var db: LectioDatabase
     private lateinit var timingDb: TimingDatabase
+    private lateinit var strengthDb: StrengthDatabase
     private lateinit var exporter: RoomDataExporter
 
     private val ahora = Instant.parse("2026-09-24T18:00:00Z")
@@ -73,17 +76,27 @@ class RoomDataExporterTest {
         val context: Context = ApplicationProvider.getApplicationContext()
         db = Room.inMemoryDatabaseBuilder(context, LectioDatabase::class.java).allowMainThreadQueries().build()
         timingDb = Room.inMemoryDatabaseBuilder(context, TimingDatabase::class.java).allowMainThreadQueries().build()
-        exporter = RoomDataExporter(db, timingDb, Clock.fixed(ahora, ZoneOffset.UTC), appVersionCode = 42)
+        strengthDb = Room.inMemoryDatabaseBuilder(context, StrengthDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        exporter = RoomDataExporter(
+            db,
+            timingDb,
+            RoomStrengthBackup(strengthDb),
+            Clock.fixed(ahora, ZoneOffset.UTC),
+            appVersionCode = 42,
+        )
     }
 
     @After
     fun close() {
         db.close()
         timingDb.close()
+        strengthDb.close()
     }
 
     @Test
-    fun elPaqueteSaleConSusDieciochoTablasAunqueLaBaseEsteVacia() = runTest {
+    fun elPaqueteSaleConSusVeinticincoTablasAunqueLaBaseEsteVacia() = runTest {
         // Recién instalada no hay nada, y eso NO es lo mismo que no exportar: un fichero ausente se
         // lee como «esta versión no exportaba eso» y uno con cabecera y cero filas, como «no hubo».
         //
@@ -92,7 +105,9 @@ class RoomDataExporterTest {
         // tres siguientes son las de la v10 —`experiments.csv`, `slots.csv` y `transfers.csv`—, que hasta
         // la fase 8 estaban prometidas con el aviso de que no viajaban; y las dos últimas, las del
         // cuestionario del libro de la v11 (fase 9). La cola del modelo del PC (`text_summary`) **no**
-        // está, y tampoco es un olvido: no es una medida y solo va al volcado.
+        // está, y tampoco es un olvido: no es una medida y solo va al volcado. Y las cinco de la fuerza
+        // (fase 12), que salen de `strength.db` por su puerto: las sesiones, las series, las reps, las dudas y
+        // el peso corporal (docs/03 §7).
         //
         // El conjunto se escribe entero y a mano, y no se deduce de `ResearchBundleWriter.TABLES`: con
         // la lista del código a los dos lados, añadir un fichero que docs/03 §5 no recoja pasaría sin
@@ -108,6 +123,8 @@ class RoomDataExporterTest {
             "answers.csv", "timing.csv", "drills.csv", "drill_trials.csv", "fatigue.csv", "probes.csv",
             "discontinuities.csv", "experiments.csv", "slots.csv", "transfers.csv",
             "book_quizzes.csv", "book_quiz_items.csv",
+            "strength_sessions.csv", "strength_sets.csv", "strength_reps.csv", "strength_doubts.csv",
+            "body_weights.csv",
         )
         withClue("cada CSV vacío trae su cabecera y ninguna fila") {
             ficheros.getValue("sessions.csv") shouldBe SessionCsv.HEADER.joinToString(",") + "\n"
@@ -163,7 +180,11 @@ class RoomDataExporterTest {
         RoomSummaryRepository(db.summaryDao()).enqueue(listOf(FullBackup.pendingSummary(), FullBackup.doneSummary()))
 
         val volcado = ByteArrayOutputStream().also { exporter.writeTo(it, ExportFormat.FULL_JSON) }
-        val leido = FullJsonReader.parse(String(volcado.toByteArray(), Charsets.UTF_8), LectioDatabase.VERSION)
+        val leido = FullJsonReader.parse(
+            String(volcado.toByteArray(), Charsets.UTF_8),
+            LectioDatabase.VERSION,
+            StrengthDatabase.VERSION,
+        )
 
         leido.shouldBeInstanceOf<BackupParse.Ok>()
         withClue("el cuestionario y sus dos preguntas, con lo respondido y lo que se dejó en blanco") {
@@ -187,6 +208,40 @@ class RoomDataExporterTest {
         }
         withClue("y la cola, en ninguno: no es una medida") {
             ficheros.values.none { "Las mareas suben y bajan" in it } shouldBe true
+        }
+    }
+
+    @Test
+    fun laFuerzaSaleDeSuBaseALosDosFicheros() = runTest {
+        // El cableado que olvidar deja mudo, como el de las tablas de la v10: `ExportData.strength` trae una sección
+        // vacía por defecto, así que un exportador que no la leyera escribiría «no hubo ninguna sesión de fuerza».
+        val fuerza = FullBackup.strength()
+        RoomStrengthBackup(strengthDb).write(fuerza)
+
+        val volcado = ByteArrayOutputStream().also { exporter.writeTo(it, ExportFormat.FULL_JSON) }
+        val leido = FullJsonReader.parse(
+            String(volcado.toByteArray(), Charsets.UTF_8),
+            LectioDatabase.VERSION,
+            StrengthDatabase.VERSION,
+        )
+
+        leido.shouldBeInstanceOf<BackupParse.Ok>()
+        withClue("en el volcado, las cinco tablas de la fuerza tal como están en strength.db") {
+            leido.backup.data.strength shouldBe fuerza
+            leido.backup.strengthSchemaVersion shouldBe StrengthDatabase.VERSION
+        }
+        val salidaPaquete = ByteArrayOutputStream().also { exporter.writeTo(it, ExportFormat.RESEARCH_BUNDLE) }
+        val paquete = leer(salidaPaquete.toByteArray())
+        val ficherosDeLaFuerza = listOf(
+            "strength_sessions.csv",
+            "strength_sets.csv",
+            "strength_reps.csv",
+            "strength_doubts.csv",
+            "body_weights.csv",
+        )
+        withClue("y en el paquete, la cabecera y una fila en cada uno de sus cinco ficheros") {
+            ficherosDeLaFuerza.associateWith { paquete.getValue(it).trimEnd('\n').lines().size } shouldBe
+                ficherosDeLaFuerza.associateWith { 2 }
         }
     }
 
@@ -239,6 +294,9 @@ class RoomDataExporterTest {
         val volcado = String(salida.toByteArray(), Charsets.UTF_8)
         volcado shouldContain "\"lectioSchemaVersion\": ${LectioDatabase.VERSION}"
         volcado shouldContain "\"timingSchemaVersion\": ${TimingDatabase.VERSION}"
+        withClue("y la de la fuerza, dentro de su sección (fase 12)") {
+            volcado shouldContain "\"schemaVersion\": ${StrengthDatabase.VERSION}"
+        }
         withClue("y la marca de la exportación es la del reloj inyectado, no la del reloj de pared") {
             volcado shouldContain "\"exportedAt\": \"$ahora\""
         }

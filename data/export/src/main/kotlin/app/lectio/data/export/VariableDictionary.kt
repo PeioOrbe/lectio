@@ -25,8 +25,9 @@ object VariableDictionary {
         lectioSchemaVersion: Int,
         timingSchemaVersion: Int,
         appVersionCode: Int,
+        strengthSchemaVersion: Int,
     ): String = listOf(
-        header(exportedAt, lectioSchemaVersion, timingSchemaVersion, appVersionCode),
+        header(exportedAt, lectioSchemaVersion, timingSchemaVersion, appVersionCode, strengthSchemaVersion),
         CONVENTIONS,
         WARNINGS,
         COMPARISONS,
@@ -35,6 +36,7 @@ object VariableDictionary {
         CONTINUOUS_READING,
         EXPERIMENTS,
         BOOK_QUIZ,
+        STRENGTH,
         ANSWER_KEY,
         NOT_INCLUDED,
         FILES,
@@ -45,11 +47,13 @@ object VariableDictionary {
         lectioSchemaVersion: Int,
         timingSchemaVersion: Int,
         appVersionCode: Int,
+        strengthSchemaVersion: Int,
     ): String = """
         |# Paquete de investigación de Lectio
         |
         |Exportado el $exportedAt · app $appVersionCode
-        |Esquemas: `lectio.db` v$lectioSchemaVersion · `timing.db` v$timingSchemaVersion
+        |Esquemas: `lectio.db` v$lectioSchemaVersion · `timing.db` v$timingSchemaVersion ·
+        |`strength.db` v$strengthSchemaVersion
         |
         |Estos son los datos de **un solo lector** (N = 1). No hay medias de otras personas con las
         |que comparar, ni las habrá: la app es un instrumento de medida sobre ti.
@@ -351,6 +355,51 @@ object VariableDictionary {
         |este paquete: ver «Lo que este paquete no trae».
     """.trimMargin()
 
+    /**
+     * La fuerza (fase 12): cinco ficheros de otra base, `strength.db`, y otro instrumento con el mismo método. Lo que
+     * hay que saber antes de analizarlos es de dónde salen los instantes, qué significa cada origen y cómo se derivan
+     * las cifras que **no** viajan, porque no se guardan (docs/09 G713).
+     */
+    private val STRENGTH = """
+        |## La fuerza: `strength_sessions.csv` y los otros cuatro
+        |
+        |Son las sesiones de fuerza grabadas con la cámara de la tableta (fase 12), de otra base,
+        |`strength.db`, con su propia versión en la cabecera. No comparten ninguna clave con la lectura:
+        |una sesión de fuerza no es una fila de `sessions.csv`.
+        |
+        |- **Los instantes son micros del vídeo desde su primer fotograma** (`*_micros`): el primer
+        |  fotograma de la grabación es el 0. La hora de pared está solo en `started_at`, `ended_at`,
+        |  `asked_at`, `answered_at` y `recorded_at`. **La duración de una sesión es
+        |  `recorded_duration_micros`**, no `ended_at − started_at`: en una sesión interrumpida,
+        |  `ended_at` es cuándo se descubrió la interrupción.
+        |- **Lo que no viaja porque no se guarda, y cómo se deriva.** El descanso entre dos series es el
+        |  `start_micros` de la siguiente menos el `end_micros` de la anterior (adyacentes por
+        |  `order_index`). El tempo de una rep sale de sus tres instantes: bajada de `start_micros` a
+        |  `turn_micros` y subida de `turn_micros` a `end_micros` en banca y sentadilla, al revés en
+        |  dominadas. Una rep es **completa** si `bottom_reached` y `top_reached` valen 1; si alguna de las
+        |  dos está vacía, no se midió, y una serie con reps sin medir no dice cuántas fueron completas.
+        |  El tonelaje es la suma de `load_kg × rep_count`.
+        |- **Qué cuenta en un total.** Una serie entra si tiene `exercise` y ni `exercise_origin` ni
+        |  `rep_count_origin` valen `UNCONFIRMED` («sin confirmar»: lo dudoso que nadie contestó). Una
+        |  serie sin confirmar, o con `load_origin = UNMEASURED` («sin medir»), hace **incompleto** el total
+        |  que la habría contado: no lo hace más pequeño. Una con `exercise` vacío y `exercise_origin =
+        |  CORRECTED` es «no era una serie» y no cuenta para nada.
+        |- **La carga de las dominadas no está en la serie** (`load_origin = BODY_WEIGHT`): es el peso
+        |  corporal de `body_weights.csv` más cercano al inicio de la sesión, si está a menos de
+        |  `cfg_body_weight_validity_days` días, antes o después.
+        |- **Lo detectado y lo final van por separado** (`detected_rep_count` frente a `rep_count`,
+        |  `detected_load_kg` frente a `load_kg`), y `strength_doubts.csv` guarda cada pregunta con lo
+        |  detectado y lo respondido en la misma forma: con eso se mide cuánto se equivocó el detector,
+        |  sin memoria de nadie. `reask_of` enlaza una pregunta repetida al final con la del descanso,
+        |  que no se reescribió.
+        |- **El 1RM estimado no viaja**: es una cuenta con la fórmula de `cfg_one_rm_formula_id`
+        |  (`epley_v1`: la propia carga con una rep, `carga × (1 + reps / 30)` de 2 a 12, nada fuera), y no
+        |  una medida. Nadie levantó ese peso.
+        |- `registry_state = PROVISIONAL` es un registro que todavía podía cambiar cuando se exportó: el
+        |  de una sesión cuyo vídeo no llegó entero al PC. `analyzer_id` y `analyzer_thresholds_hash`
+        |  dicen qué análisis dio sus series.
+    """.trimMargin()
+
     private val ANSWER_KEY = """
         |## Este paquete lleva las respuestas correctas
         |
@@ -389,6 +438,10 @@ object VariableDictionary {
         |  entrenamiento: son la salida de un modelo y el estado de una cola de trabajo. Van solo en
         |  `lectio-full.json`, para que restaurar no vuelva a enviar al PC lo que ya resumió. Las
         |  preguntas que dejaron sí están, en `questions.csv`.
+        |- **Los vídeos y los clips de la fuerza.** No están en la tableta: el vídeo entero se borra cuando
+        |  el registro es definitivo y los clips de cada serie viven en el PC, con su nombre y su huella
+        |  en `strength_sets.csv`. Tampoco viaja la cola de subida de las grabaciones, que es el estado de
+        |  la tableta y no un hecho del entrenamiento: está en `lectio-full.json`.
     """.trimMargin()
 
     private val FILES = """
@@ -414,5 +467,10 @@ object VariableDictionary {
         || `transfers.csv` | prueba de transferencia | `session_id`, `step_index` |
         || `book_quizzes.csv` | cuestionario del libro (no es una medida) | `text_id` |
         || `book_quiz_items.csv` | pregunta de un cuestionario del libro | `book_quiz_id`, `question_id` |
+        || `strength_sessions.csv` | sesión de fuerza | — |
+        || `strength_sets.csv` | serie de una sesión de fuerza | `session_id` de `strength_sessions.csv` |
+        || `strength_reps.csv` | rep de una serie | `set_id` |
+        || `strength_doubts.csv` | pregunta sobre una serie, del detector o del usuario | `session_id`, `set_id` |
+        || `body_weights.csv` | peso corporal apuntado | por fecha, contra `strength_sessions.csv` |
     """.trimMargin()
 }
