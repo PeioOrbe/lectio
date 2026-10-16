@@ -190,6 +190,12 @@ data class ReviewUi(
      * a «Editado a mano», porque el formato solo se ve en la lectura en páginas y no aquí.
      */
     val lostStyleSpans: Int = 0,
+    /**
+     * Los que se perdieron porque la edición era demasiado grande para emparejar los párrafos
+     * (`ReviewSnapshot.lostSpansByCap`): siguen en el texto con las mismas palabras, así que no se dicen como
+     * «de los párrafos que editaste», sino con su propia frase (revisión de la capa B, B21 y B27).
+     */
+    val lostStyleSpansByCap: Int = 0,
 ) {
     val titleMissing: Boolean get() = title.isBlank()
 

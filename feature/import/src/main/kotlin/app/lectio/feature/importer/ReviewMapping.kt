@@ -74,6 +74,7 @@ internal object ReviewMapping {
             editableChars = snapshot.editable.length,
             editorTooLong = editorTooLong(snapshot),
             lostStyleSpans = snapshot.lostSpans,
+            lostStyleSpansByCap = snapshot.lostSpansByCap,
         )
     }
 

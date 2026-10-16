@@ -74,6 +74,13 @@ data class ReviewSnapshot(
      * los que quedan en él, y no se pierde ninguno que el usuario no haya quitado.
      */
     val lostSpans: Int = 0,
+    /**
+     * Los tramos que se perdieron al editar sin que se pueda decir que la edición los tocó: la edición era
+     * demasiado grande para emparejar los párrafos (`RemapResult.lostByCap`), y los suyos siguen en el texto
+     * editado con las mismas palabras. No se solapan con [lostSpans], y la revisión los dice aparte, sin
+     * achacarlos a los párrafos editados (revisión de la capa B, B21 y B27). 0 sin texto editado.
+     */
+    val lostSpansByCap: Int = 0,
 ) {
     /**
      * Si hay algo que guardar: la precondición de `ImportDocument.save`, que la pantalla comprueba
@@ -93,8 +100,9 @@ data class ReviewSnapshot(
  * Los estilos salen de componer (G599) y no se tocan mientras el texto sea el de la cadena. Con el
  * texto editado a mano, sus offsets ya no apuntan a lo mismo: se recolocan por párrafos con
  * `StyleRemap` —los de un párrafo idéntico en los dos textos se desplazan, los de uno cambiado se
- * pierden y se cuentan en [ReviewSnapshot.lostSpans]— y los títulos son los que el editor dejó, que
- * son los que dan los capítulos.
+ * pierden y se cuentan en [ReviewSnapshot.lostSpans], y los que no se pudieron emparejar porque la
+ * edición era demasiado grande, aparte, en [ReviewSnapshot.lostSpansByCap]— y los títulos son los que el
+ * editor dejó, que son los que dan los capítulos.
  *
  * [evaluate] es CPU pura y puede tardar en un libro entero: quien lo llama lo hace fuera del hilo
  * principal. Todo lo que hace es lineal en el tamaño del documento (la cadena, la composición, el
@@ -154,6 +162,7 @@ class DocumentReview(
             pendingJoins = pipeline.step(CleanerIds.HYPHENATION)?.result?.changed.orEmpty()
                 .filter { !it.applied && it.key !in choices.hyphenDecisions },
             lostSpans = edited?.lostSpans ?: 0,
+            lostSpansByCap = edited?.lostByCap ?: 0,
         )
     }
 
@@ -171,10 +180,14 @@ class DocumentReview(
         val result: PipelineResult,
     )
 
-    /** El texto editado ya compuesto, con sus estilos, y cuántos tramos de la cadena se perdieron. */
+    /**
+     * El texto editado ya compuesto, con sus estilos, y cuántos tramos de la cadena se perdieron: por la
+     * edición ([lostSpans]) y por el tope del emparejamiento ([lostByCap]).
+     */
     private class EditedComposition(
         val composed: ComposedText,
         val lostSpans: Int,
+        val lostByCap: Int,
     )
 
     private companion object {
@@ -202,7 +215,7 @@ class DocumentReview(
                 bibliography = fromPipeline.bibliography,
                 styles = remap.styles.copy(headings = headings),
             )
-            return EditedComposition(composed, remap.lostSpans)
+            return EditedComposition(composed, remap.lostSpans, remap.lostByCap)
         }
 
         /**

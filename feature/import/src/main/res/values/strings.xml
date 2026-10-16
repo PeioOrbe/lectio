@@ -135,6 +135,15 @@
         <item quantity="one">Se ha perdido %1$s marca de formato (cursiva, negrita, cita o separador de escena) de los párrafos que editaste.</item>
         <item quantity="other">Se han perdido %1$s marcas de formato (cursivas, negritas, citas o separadores de escena) de los párrafos que editaste.</item>
     </plurals>
+    <!--
+      B21 y B27: lo que se perdió porque entre el primer cambio y el último hay demasiados párrafos para
+      emparejarlos (el tope de StyleRemap). Esos párrafos siguen en el texto con las mismas palabras, así que la
+      frase no dice que vinieran de lo editado; %1$s ya formateado según el idioma.
+    -->
+    <plurals name="import_review_styles_unplaced">
+        <item quantity="one">Se ha perdido %1$s marca de formato (cursiva, negrita, cita o separador de escena) que no se pudo recolocar: entre el primer cambio y el último hay demasiados párrafos para emparejarlos.</item>
+        <item quantity="other">Se han perdido %1$s marcas de formato (cursivas, negritas, citas o separadores de escena) que no se pudieron recolocar: entre el primer cambio y el último hay demasiados párrafos para emparejarlos.</item>
+    </plurals>
     <string name="import_review_revert_edit">Volver al texto limpio</string>
     <!-- por encima del tope del editor (ImportFileViewModel.EDITOR_MAX_CHARS); %1$s ya formateado según el idioma -->
     <string name="import_review_edit_too_long">El texto es demasiado largo para editarlo aquí (%1$s caracteres). Edítalo antes de importarlo o, si es un PDF, elige menos páginas.</string>

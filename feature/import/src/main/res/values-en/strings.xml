@@ -122,6 +122,10 @@
         <item quantity="one">%1$s formatting mark (italics, bold, quotation or scene break) was lost from the paragraphs you edited.</item>
         <item quantity="other">%1$s formatting marks (italics, bold, quotations or scene breaks) were lost from the paragraphs you edited.</item>
     </plurals>
+    <plurals name="import_review_styles_unplaced">
+        <item quantity="one">%1$s formatting mark (italics, bold, quotation or scene break) was lost because it could not be put back: there are too many paragraphs between the first change and the last to match them.</item>
+        <item quantity="other">%1$s formatting marks (italics, bold, quotations or scene breaks) were lost because they could not be put back: there are too many paragraphs between the first change and the last to match them.</item>
+    </plurals>
     <string name="import_review_revert_edit">Back to the cleaned text</string>
     <string name="import_review_edit_too_long">The text is too long to edit here (%1$s characters). Edit it before importing it or, if it is a PDF, choose fewer pages.</string>
     <string name="import_review_save_failed">The text could not be saved.</string>

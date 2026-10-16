@@ -45,6 +45,33 @@ class ReviewStylesLostTest {
             "de los párrafos que editaste."
     }
 
+    /**
+     * B21 y B27 de la revisión de la capa B: lo que se perdió porque había demasiados párrafos que emparejar no
+     * se achaca a los párrafos editados. Su frase es otra, y la de «los párrafos que editaste» no sale.
+     */
+    @Test
+    fun loPerdidoPorElTopeTieneSuFraseYNoSeAchacaALoEditado() {
+        // por debajo de mil, para que la cifra no dependa del separador de miles de la JVM
+        show(review.copy(edited = true, lostStyleSpansByCap = 340))
+
+        compose.onNodeWithText(unplaced(340)).assertExists()
+        unplaced(340) shouldBe "Se han perdido 340 marcas de formato (cursivas, negritas, citas o separadores de " +
+            "escena) que no se pudieron recolocar: entre el primer cambio y el último hay demasiados párrafos para " +
+            "emparejarlos."
+        unplaced(1) shouldBe "Se ha perdido 1 marca de formato (cursiva, negrita, cita o separador de escena) que no " +
+            "se pudo recolocar: entre el primer cambio y el último hay demasiados párrafos para emparejarlos."
+        compose.onAllNodesWithText(NOTICE_TAIL, substring = true).fetchSemanticsNodes().size shouldBe 0
+    }
+
+    /** Las dos causas a la vez: cada cifra con su frase. */
+    @Test
+    fun conLasDosCausasDiceCadaUnaConSuCifra() {
+        show(review.copy(edited = true, lostStyleSpans = 2, lostStyleSpansByCap = 7))
+
+        compose.onNodeWithText(lost(2)).assertExists()
+        compose.onNodeWithText(unplaced(7)).assertExists()
+    }
+
     /** Editado sin perder nada: «Editado a mano» y ni rastro del aviso. */
     @Test
     fun editadoSinPerderNadaNoLoDice() {
@@ -63,6 +90,9 @@ class ReviewStylesLostTest {
 
     private fun lost(count: Int): String =
         context.resources.getQuantityString(R.plurals.import_review_styles_lost, count, count.toString())
+
+    private fun unplaced(count: Int): String =
+        context.resources.getQuantityString(R.plurals.import_review_styles_unplaced, count, count.toString())
 
     private fun show(state: ReviewUi) {
         compose.setContent {

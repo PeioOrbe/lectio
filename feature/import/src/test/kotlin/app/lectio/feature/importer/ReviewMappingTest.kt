@@ -63,6 +63,13 @@ class ReviewMappingTest : StringSpec({
         ReviewMapping.toUi(ImportSamples.snapshot(), form, showPages = true).lostStyleSpans shouldBe 0
         val edited = ImportSamples.snapshot(ReviewChoices(editedText = "Texto nuevo.")).copy(lostSpans = 3)
         ReviewMapping.toUi(edited, form, showPages = true).lostStyleSpans shouldBe 3
+        // lo que se perdió por el tope del emparejamiento va aparte, con su cifra (B21, B27)
+        val capped = edited.copy(lostSpans = 1, lostSpansByCap = 40)
+        with(ReviewMapping.toUi(capped, form, showPages = true)) {
+            lostStyleSpans shouldBe 1
+            lostStyleSpansByCap shouldBe 40
+        }
+        ReviewMapping.toUi(edited, form, showPages = true).lostStyleSpansByCap shouldBe 0
     }
 
     "cada limpiador tiene nombre y unidad para su cifra" {

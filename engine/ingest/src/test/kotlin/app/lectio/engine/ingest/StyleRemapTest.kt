@@ -129,7 +129,7 @@ class StyleRemapTest : StringSpec({
         result.lostSpans shouldBe 0
     }
 
-    "si lo de en medio es demasiado grande no se empareja: se pierde y se dice, y lo de los extremos se queda" {
+    "si lo de en medio es demasiado grande no se empareja: se pierde, se dice aparte y lo de los extremos se queda" {
         val before = "A.\nB.\nC.\nD."
         val styles = TextStyles(
             spans = listOf(0, 3, 6, 9).map { StyleSpan(StyleKind.BOLD, it, it + 1) },
@@ -137,11 +137,85 @@ class StyleRemapTest : StringSpec({
         )
         // en medio quedan «B.\nC.» frente a «C.\nB.»: con sitio, la subsecuencia salva uno de los dos
         val after = "A.\nC.\nB.\nD."
-        StyleRemap.remap(styles, before, after).lostSpans shouldBe 1
+        StyleRemap.remap(styles, before, after).also {
+            it.lostSpans shouldBe 1
+            it.lostByCap shouldBe 0
+        }
         val capped = StyleRemap.remap(styles, before, after, maxCells = 4)
         capped.styles.spans shouldContainExactly
             listOf(StyleSpan(StyleKind.BOLD, 0, 1), StyleSpan(StyleKind.BOLD, 9, 10))
-        capped.lostSpans shouldBe 2
+        // «B.» y «C.» siguen en el cuerpo nuevo, tal cual: se perdieron por el tope, no por la edición (B21, B27)
+        capped.lostSpans shouldBe 0
+        capped.lostByCap shouldBe 2
+    }
+
+    "con el tope, lo de un párrafo que ya no está es de la edición, y lo de uno que sigue, del tope" {
+        val before = "A.\nB.\nC.\nD.\nE."
+        val styles = TextStyles(
+            spans = listOf(0, 3, 6, 9, 12).map { StyleSpan(StyleKind.ITALIC, it, it + 1) },
+            headings = emptyList(),
+        )
+        // «D.» se quita y entra «X.»; «B.» y «C.» cambian de sitio sin cambiar de texto
+        val after = "A.\nC.\nX.\nB.\nE."
+        val capped = StyleRemap.remap(styles, before, after, maxCells = 4)
+        capped.styles.spans shouldContainExactly
+            listOf(StyleSpan(StyleKind.ITALIC, 0, 1), StyleSpan(StyleKind.ITALIC, 12, 13))
+        capped.lostSpans shouldBe 1
+        capped.lostByCap shouldBe 2
+        // con sitio, la subsecuencia salva uno de los dos y todo lo perdido es de la edición
+        StyleRemap.remap(styles, before, after).also {
+            it.lostSpans shouldBe 2
+            it.lostByCap shouldBe 0
+        }
+    }
+
+    "un tramo entre un párrafo emparejado y otro que se quedó sin mirar se pierde por el tope" {
+        val before = "A.\nB.\nC."
+        val quote = StyleSpan(StyleKind.QUOTE, 0, 5) // «A.» y «B.», dos párrafos
+        val styles = TextStyles(listOf(quote), emptyList())
+        val capped = StyleRemap.remap(styles, before, "A.\nX.\nB.\nY.", maxCells = 1)
+        capped.styles.spans shouldContainExactly emptyList()
+        capped.lostSpans shouldBe 0
+        capped.lostByCap shouldBe 1
+        // si uno de sus párrafos ya no está, es de la edición aunque el otro se quedara sin mirar
+        val edited = StyleRemap.remap(styles, before, "A.\nX.\nB, cambiado.\nY.", maxCells = 1)
+        edited.lostSpans shouldBe 1
+        edited.lostByCap shouldBe 0
+    }
+
+    "con el tope a cero, editar un párrafo sigue siendo de la edición: nada se achaca al tope (propiedad)" {
+        checkAll(config, samples, Arb.int(0..1_000)) { sample, pick ->
+            val k = pick % sample.paragraphs.size
+            val edited = sample.paragraphs.toMutableList().also { it[k] = "Reescrito por el usuario: " + it[k] }
+            val result = StyleRemap.remap(sample.styles, sample.body, edited.joinToString("\n"), maxCells = 0)
+            Expectation(sample, edited, newIndexOf = { j -> j.takeIf { it != k } }).check(result)
+        }
+    }
+
+    "con el tope a cero, dos párrafos que cambian de sitio pierden lo de en medio por el tope (propiedad)" {
+        checkAll(config, samples, Arb.int(0..1_000), Arb.int(0..1_000)) { sample, pickA, pickB ->
+            val size = sample.paragraphs.size
+            val i = minOf(pickA % size, pickB % size)
+            val j = maxOf(pickA % size, pickB % size)
+            if (i < j) {
+                val swapped = sample.paragraphs.toMutableList().also {
+                    it[i] = sample.paragraphs[j]
+                    it[j] = sample.paragraphs[i]
+                }
+                val after = swapped.joinToString("\n")
+                val starts = startsOf(sample.paragraphs)
+                val end = starts[j] + sample.paragraphs[j].length
+                // los tramos de los párrafos i..j: los de un párrafo empiezan en él (Sample)
+                val inMiddle = sample.styles.spans.count { it.start >= starts[i] && it.start <= end }
+
+                val capped = StyleRemap.remap(sample.styles, sample.body, after, maxCells = 0)
+                capped.lostSpans shouldBe 0
+                capped.lostByCap shouldBe inMiddle
+                capped.styles.spans.size shouldBe sample.styles.spans.size - inMiddle
+                // sin el tope, lo que se pierde es de la edición, que es lo que hizo el cambio de sitio
+                StyleRemap.remap(sample.styles, sample.body, after).lostByCap shouldBe 0
+            }
+        }
     }
 
     "de un cuerpo vacío a otro, lo que había en el cero sigue al final" {
@@ -188,6 +262,7 @@ private class Expectation(
         result.styles.spans shouldContainExactly spans
         result.styles.headings shouldContainExactly headings
         result.lostSpans shouldBe sample.styles.spans.size - spans.size
+        result.lostByCap shouldBe 0
         // y cada tramo que se queda dice lo mismo que decía
         val newBody = changed.joinToString("\n")
         sample.styles.spans.filter { moved(it.start) != null }.zip(result.styles.spans).forEach { (old, new) ->

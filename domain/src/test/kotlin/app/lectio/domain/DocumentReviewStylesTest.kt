@@ -96,6 +96,31 @@ class DocumentReviewStylesTest : StringSpec({
         snapshot.lostSpans shouldBe 1
     }
 
+    /**
+     * B21 y B27 de la revisión de la capa B: un poemario de 1.100 versos, uno por párrafo, cabe en el editor, y
+     * tocar el primero y el último deja en medio más párrafos de los que `StyleRemap` empareja. Las cursivas de
+     * los versos que no se tocaron se pierden igual, pero no son «de los párrafos que editaste»: la instantánea
+     * las cuenta aparte.
+     */
+    "con una edición demasiado grande para emparejar, lo perdido sin tocar se cuenta aparte" {
+        val verses = 1_100
+        val poem = plainDoc(
+            *Array(verses) { k -> italicLine("Verso $k de la noche, con su palabra en ", "cursiva", " y nada más.") },
+        )
+        val r = review(poem)
+        val original = r.evaluate()
+        original.italics().size shouldBe verses
+        val lines = original.editable.lines()
+        val edited = (listOf("Primer verso corregido.") + lines.drop(1).dropLast(1) + "Último verso corregido.")
+            .joinToString("\n")
+
+        val snapshot = r.evaluate(ReviewChoices(editedText = edited))
+
+        snapshot.italics().size shouldBe 0
+        snapshot.lostSpans shouldBe 2 // las del primer verso y del último, que sí se editaron
+        snapshot.lostSpansByCap shouldBe verses - 2
+    }
+
     "volver al texto de la cadena devuelve sus estilos y no cuenta nada perdido" {
         val r = review(novel)
         val original = r.evaluate()
