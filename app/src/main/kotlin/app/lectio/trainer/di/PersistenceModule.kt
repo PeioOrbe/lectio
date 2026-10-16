@@ -11,8 +11,10 @@ import app.lectio.core.database.dao.AdaptiveDao
 import app.lectio.core.database.dao.AnswerDao
 import app.lectio.core.database.dao.BlockDao
 import app.lectio.core.database.dao.BookQuizDao
+import app.lectio.core.database.dao.BookmarkDao
 import app.lectio.core.database.dao.DrillDao
 import app.lectio.core.database.dao.FatigueDao
+import app.lectio.core.database.dao.HighlightDao
 import app.lectio.core.database.dao.LevelDao
 import app.lectio.core.database.dao.ProfileDao
 import app.lectio.core.database.dao.QuestionDao
@@ -97,6 +99,16 @@ object PersistenceModule {
      */
     @Provides
     fun bookQuizDao(db: LectioDatabase): BookQuizDao = db.bookQuizDao()
+
+    /**
+     * Las marcas del lector cómodo (`bookmark` y `highlight`, v12). Las reciben `RoomBookmarkRepository` y
+     * `RoomHighlightRepository`, en `:data:sessions`.
+     */
+    @Provides
+    fun bookmarkDao(db: LectioDatabase): BookmarkDao = db.bookmarkDao()
+
+    @Provides
+    fun highlightDao(db: LectioDatabase): HighlightDao = db.highlightDao()
 
     @Provides
     @Singleton
