@@ -13,6 +13,9 @@ import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import java.time.Instant
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 
 /**
  * Reimportar un documento que ya estaba (docs/05 §6) repone, desde la fase 11, lo que acompaña al cuerpo:
@@ -111,6 +114,74 @@ class TextImportsTest : StringSpec({
         assets.styles["t1"] shouldBe STYLES
         assets.covers.shouldBeEmpty()
         assets.coverImages shouldContainExactly listOf(COVER.toList())
+        // no poder leerla no es un fallo de escritura: el libro se queda sin portada, como uno que no la traía
+        outcome.assetsFailed.shouldBeFalse()
+    }
+
+    /**
+     * B26 de la revisión de la capa B: el texto ya ha vuelto a la biblioteca cuando se reponen los estilos y la
+     * portada. Si fallan al escribirse —el disco—, el reimportar no falla como si no se hubiera guardado nada:
+     * el resultado lo dice, y cada una se intenta aunque la otra falle.
+     */
+    "si reponer los estilos o la portada falla, el texto vuelve igual y el resultado lo dice" {
+        listOf(FakeTextAssets.STYLES, FakeTextAssets.COVER).forEach { broken ->
+            val removed = TestRecords.text("t1", removedAt = Instant.ofEpochMilli(5_000))
+            val texts = FakeTextRepository().apply { save(removed, CONTENT) }
+            texts.contents.remove("t1")
+            val assets = FakeTextAssets(rows = texts).apply { failing = setOf(broken) }
+
+            val outcome = TextImports.reimported(
+                texts,
+                removed,
+                CONTENT,
+                assets = assets,
+                styles = STYLES,
+                coverImage = COVER,
+            )
+
+            outcome.assetsFailed.shouldBeTrue()
+            outcome.restored.shouldBeTrue()
+            outcome.contentRestored.shouldBeTrue()
+            texts.get("t1")?.removedAt.shouldBeNull()
+            texts.content("t1") shouldBe CONTENT
+            // la otra sí se escribió
+            val other = when (broken) {
+                FakeTextAssets.STYLES -> "cover:${removed.contentHash}"
+                else -> "styles:t1"
+            }
+            assets.writes shouldContainExactly listOf(other)
+        }
+    }
+
+    /**
+     * B24: el «Atrás» de la revisión mientras guarda cancela a quien reimporta. Lo que se escribe va entero: un
+     * texto devuelto a la biblioteca no se queda sin el cuerpo, los estilos ni la portada que se venían a
+     * reponer.
+     */
+    "cancelar a quien reimporta justo después de devolver el texto no corta lo que falta por reponer" {
+        val removed = TestRecords.text("t1", removedAt = Instant.ofEpochMilli(5_000))
+        val texts = FakeTextRepository().apply { save(removed, CONTENT) }
+        texts.contents.remove("t1")
+        val job = Job()
+        val leaving = object : TextRepository by texts {
+            override suspend fun restore(id: String) {
+                texts.restore(id)
+                job.cancel()
+                yield() // el primer punto en que la cancelación se nota
+            }
+        }
+        val assets = FakeTextAssets(rows = texts)
+
+        runCatching {
+            withContext(job) {
+                TextImports.reimported(leaving, removed, CONTENT, assets = assets, styles = STYLES, coverImage = COVER)
+            }
+        }
+
+        texts.get("t1")?.removedAt.shouldBeNull()
+        texts.content("t1") shouldBe CONTENT
+        assets.styles["t1"] shouldBe STYLES
+        assets.covers[removed.contentHash] shouldBe COVER.toList()
     }
 
     "una portada vacía no es una portada" {

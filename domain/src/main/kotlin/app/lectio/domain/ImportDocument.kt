@@ -17,7 +17,11 @@ import app.lectio.engine.ingest.ScannedDetector
 import app.lectio.engine.tokenizer.LanguageProfile
 import app.lectio.engine.tokenizer.Tokenizer
 import java.time.Clock
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /** Lo que sale de extraer un fichero. */
 sealed interface ExtractOutcome {
@@ -116,10 +120,17 @@ data class ImportDetails(
  *   también el primer trozo, que es por donde se empieza a leer.
  * - Y, ya con la fila, lo que la acompaña fuera de la base ([TextAssetRepository]): los **estilos** de la
  *   instantánea (G591), y la **portada** si el extractor trajo una (G593). Los estilos se escriben
- *   siempre, también los de un PDF o un TXT, que son solo sus títulos o ninguno: unos estilos vacíos
- *   dicen «se buscaron y no había», que no es lo mismo que no tener fichero. La portada que no se deja reducir
- *   a miniatura no se guarda y la importación sigue: el libro se queda sin portada, como uno que no la
- *   traía. Reimportar el mismo contenido repone las dos cosas si faltan ([TextImports.reimported]).
+ *   siempre, también los de un PDF o un TXT, que son solo sus títulos o ninguno (un PDF no da cursivas ni
+ *   negritas: `DocumentComposer`): unos estilos vacíos dicen «se buscaron y no había», que no es lo mismo
+ *   que no tener fichero. La portada que no se deja reducir a miniatura no se guarda y la importación sigue:
+ *   el libro se queda sin portada, como uno que no la traía. Reimportar el mismo contenido repone las dos
+ *   cosas si faltan ([TextImports.reimported]).
+ * - Desde que se decide guardar, la fila y lo que la acompaña se escriben **enteros**, aunque cancelen a
+ *   quien guarda (el «Atrás» de la revisión mientras dice «Guardando…»): si no, el libro quedaba en la
+ *   biblioteca sin estilos ni portada y nadie lo decía (revisión de la capa B, B24). Y los estilos y la
+ *   portada son lo que acompaña al texto, no el texto: si fallan al escribirse —el disco—, el texto ya está
+ *   guardado y el resultado lo dice con [ImportOutcome.assetsFailed], en lugar de fallar como si no se
+ *   hubiera guardado nada (B26).
  *
  * Tres precisiones sobre cuándo y con qué se juzga que un documento está escaneado:
  *
@@ -251,12 +262,22 @@ class ImportDocument(
         val id = ids.newId()
         val record = newRecord(id, hash, review, snapshot, details)
         val segments = snapshot.plan.toRecords(id, ids)
-        texts.save(record, body, segments, composed.footnotes, composed.bibliography)
-        // después de la fila, que es lo que el repositorio exige: sin ella nadie borraría los ficheros
-        assets.saveStyles(id, composed.styles)
-        // false si la imagen no se deja reducir: el libro se queda sin portada y la importación sigue
-        if (coverImage != null) assets.saveCoverImage(hash, coverImage)
-        return ImportOutcome(record, alreadyExisted = false, firstChunk = TextImports.firstChunk(segments))
+        currentCoroutineContext().ensureActive()
+        // desde aquí no se corta a medias: la fila y lo que la acompaña, enteros (B24)
+        val assetsSaved = withContext(NonCancellable) {
+            texts.save(record, body, segments, composed.footnotes, composed.bibliography)
+            // después de la fila, que es lo que el repositorio exige: sin ella nadie borraría los ficheros
+            val stylesSaved = TextImports.bestEffort { assets.saveStyles(id, composed.styles) }
+            // false sin lanzar si la imagen no se deja reducir: el libro se queda sin portada, y no es un fallo
+            val coverSaved = coverImage == null || TextImports.bestEffort { assets.saveCoverImage(hash, coverImage) }
+            stylesSaved && coverSaved
+        }
+        return ImportOutcome(
+            record,
+            alreadyExisted = false,
+            firstChunk = TextImports.firstChunk(segments),
+            assetsFailed = !assetsSaved,
+        )
     }
 
     /**

@@ -3,6 +3,8 @@ package app.lectio.domain
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.StyleKind
 import app.lectio.core.model.TextGenre
+import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.TextStyles
 import app.lectio.core.model.UserPreferences
@@ -23,6 +25,9 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 
 /**
  * Lo que importar un documento guarda **fuera de la base** desde la fase 11 (G591–G593): los estilos de la
@@ -140,6 +145,77 @@ class ImportDocumentAssetsTest : StringSpec({
         // se intentó con la imagen del libro, y no se probó a guardarla tal cual
         assets.coverImages shouldContainExactly listOf(cover.bytes.toList())
         assets.rawCoverSaves shouldBe 0
+        // una imagen que no se deja leer no es un fallo de escritura: no se avisa de nada
+        outcome.assetsFailed.shouldBeFalse()
+    }
+
+    /**
+     * B26 de la revisión de la capa B: con la fila ya escrita, el texto está en la biblioteca. Si los estilos o
+     * la portada fallan al escribirse —un disco lleno—, guardar no falla como si no se hubiera guardado nada (la
+     * pantalla diría «No se pudo guardar el texto»): el resultado lo dice, y cada uno se intenta aunque el otro
+     * falle.
+     */
+    "si los estilos o la portada fallan al escribirse, el texto queda guardado y el resultado lo dice" {
+        listOf(FakeTextAssets.STYLES, FakeTextAssets.COVER).forEach { broken ->
+            val texts = FakeTextRepository()
+            val assets = FakeTextAssets(rows = texts).apply { failing = setOf(broken) }
+            val import = importer(epubExtractor(), texts, assets)
+            val review = import.reviewOf(epub)
+            val snapshot = review.evaluate()
+
+            val outcome = import.save(review, snapshot, details)
+
+            outcome.assetsFailed.shouldBeTrue()
+            outcome.alreadyExisted.shouldBeFalse()
+            texts.get(outcome.text.id).shouldNotBeNull()
+            texts.content(outcome.text.id) shouldBe snapshot.composed.body
+            // la otra sí se escribió
+            val other = when (broken) {
+                FakeTextAssets.STYLES -> "cover:${outcome.text.contentHash}"
+                else -> "styles:${outcome.text.id}"
+            }
+            assets.writes shouldContainExactly listOf(other)
+        }
+    }
+
+    "con los estilos y la portada escritos, el resultado no avisa de nada" {
+        val texts = FakeTextRepository()
+        val import = importer(epubExtractor(), texts, FakeTextAssets(rows = texts))
+        val review = import.reviewOf(epub)
+        import.save(review, review.evaluate(), details).assetsFailed.shouldBeFalse()
+    }
+
+    /**
+     * B24: el «Atrás» de la revisión mientras dice «Guardando…» cancela a quien guarda. Desde que se decide
+     * guardar, la fila y lo que la acompaña van enteros: el libro no se queda en la biblioteca sin sus estilos
+     * ni su portada.
+     */
+    "cancelar a quien guarda justo después de la fila no deja el libro sin estilos ni portada" {
+        val texts = FakeTextRepository()
+        val job = Job()
+        val leaving = object : TextRepository by texts {
+            override suspend fun save(
+                record: TextRecord,
+                content: String,
+                segments: List<TextSegmentRecord>,
+                notes: List<String>,
+                bibliography: List<String>,
+            ) {
+                texts.save(record, content, segments, notes, bibliography)
+                job.cancel()
+                yield() // el primer punto en que la cancelación se nota
+            }
+        }
+        val assets = FakeTextAssets(rows = texts)
+        val import = importer(epubExtractor(), leaving, assets)
+        val review = import.reviewOf(epub)
+        val snapshot = review.evaluate()
+
+        runCatching { withContext(job) { import.save(review, snapshot, details) } }
+
+        val saved = texts.findByHash(ContentHash.sha256(snapshot.composed.body)).shouldNotBeNull()
+        assets.styles[saved.id] shouldBe snapshot.composed.styles
+        assets.covers[saved.contentHash] shouldBe cover.bytes.toList()
     }
 
     "reimportar el mismo libro repone los estilos y la portada que faltan, sin duplicarlo" {

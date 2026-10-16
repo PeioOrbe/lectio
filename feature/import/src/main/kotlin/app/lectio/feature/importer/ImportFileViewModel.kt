@@ -543,7 +543,12 @@ class ImportFileViewModel internal constructor(
         }
     }
 
+    /**
+     * Lo que se avisa al abrir el lector. Que falten los estilos o la portada va primero: es lo único que el
+     * usuario puede arreglar (reimportando), y el texto está en la biblioteca igual (B26).
+     */
     private fun notice(outcome: ImportOutcome): ImportNotice? = when {
+        outcome.assetsFailed -> ImportNotice.ASSETS_NOT_SAVED
         outcome.restored -> ImportNotice.RESTORED
         outcome.alreadyExisted -> ImportNotice.ALREADY_IN_LIBRARY
         else -> null

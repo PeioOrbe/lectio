@@ -259,6 +259,13 @@ data class JoinUi(
 enum class ImportNotice {
     ALREADY_IN_LIBRARY,
     RESTORED,
+
+    /**
+     * El texto está en la biblioteca, pero sus estilos o su portada no se pudieron escribir
+     * (`ImportOutcome.assetsFailed`): no es un fallo del guardado, y volver a importar el mismo fichero lo
+     * intenta otra vez (revisión de la capa B, B26).
+     */
+    ASSETS_NOT_SAVED,
 }
 
 /** Sucesos de una sola vez: los recoge la Route. */

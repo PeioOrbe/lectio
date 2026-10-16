@@ -208,6 +208,7 @@
     <!-- when the reader opens -->
     <string name="import_notice_already">It was already in your library</string>
     <string name="import_notice_restored">It is back in your library</string>
+    <string name="import_notice_assets_not_saved">The text is in your library, but not everything that goes with it (the formatting or the cover) could be saved. Importing the same file again tries once more.</string>
 
     <!-- pasting text shared from another app (docs/05 §2.4, docs/10 §67b) -->
     <string name="import_paste_shared">Text received from another app: check it and give it a title before saving.</string>

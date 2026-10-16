@@ -569,6 +569,11 @@ class ImportFileViewModelTest : StringSpec({
             ImportOutcome(ImportSamples.textRecord(), alreadyExisted = true, firstChunk = ImportSamples.chunk()) to
                 ImportNotice.ALREADY_IN_LIBRARY,
             ImportOutcome(ImportSamples.textRecord(), alreadyExisted = true, restored = true) to ImportNotice.RESTORED,
+            // B26: guardado, pero sin su formato o su portada; el aviso va antes que «ya estaba» o «ha vuelto»
+            ImportOutcome(ImportSamples.textRecord(), alreadyExisted = false, assetsFailed = true) to
+                ImportNotice.ASSETS_NOT_SAVED,
+            ImportOutcome(ImportSamples.textRecord(), alreadyExisted = true, restored = true, assetsFailed = true) to
+                ImportNotice.ASSETS_NOT_SAVED,
         ).forEach { (outcome, notice) ->
             importTest { importer, _ ->
                 importer.saveOutcome = { outcome }
@@ -576,6 +581,8 @@ class ImportFileViewModelTest : StringSpec({
                 vm.onIntent(ImportFileIntent.Start)
                 vm.events.first() shouldBe ImportFileEvent.OpenReader("t1", outcome.firstChunk?.id, notice)
                 vm.review.saving shouldBe true // hasta que se abre el lector: un segundo toque no guarda dos veces
+                // el texto está guardado: no se dice «No se pudo guardar el texto» aunque falte su formato
+                vm.review.failure shouldBe null
             }
         }
     }

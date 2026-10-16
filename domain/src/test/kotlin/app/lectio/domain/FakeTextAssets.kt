@@ -1,6 +1,7 @@
 package app.lectio.domain
 
 import app.lectio.core.model.TextStyles
+import java.io.IOException
 
 /**
  * Los estilos y las portadas en memoria, con la semántica del puerto: reponer escribe solo si falta, la
@@ -10,6 +11,9 @@ import app.lectio.core.model.TextStyles
  *
  * La «miniatura» que guarda [saveCoverImage] es la propia imagen: aquí no hay nada que reducir, y así un test
  * puede ver qué imagen llegó.
+ *
+ * Con [failing], las escrituras de esa clase lanzan una `IOException`, como un disco lleno: [STYLES] las de los
+ * estilos (también al reponerlos) y [COVER] las de la portada.
  */
 class FakeTextAssets(
     private val rows: TextRepository? = null,
@@ -30,11 +34,15 @@ class FakeTextAssets(
     var rawCoverSaves = 0
         private set
 
+    /** Las escrituras que fallan: [STYLES], [COVER] o las dos. */
+    var failing: Set<String> = emptySet()
+
     override suspend fun saveStyles(
         textId: String,
         styles: TextStyles,
     ) {
         check(rows == null || rows.get(textId) != null) { "no existe el texto $textId" }
+        if (STYLES in failing) throw IOException("no queda sitio en el disco")
         writes += "styles:$textId"
         this.styles[textId] = styles
     }
@@ -63,6 +71,7 @@ class FakeTextAssets(
         image: ByteArray,
     ): Boolean {
         check(rows == null || rows.findByHash(contentHash) != null) { "ningún texto tiene el contenido $contentHash" }
+        if (COVER in failing) throw IOException("no queda sitio en el disco")
         coverImages += image.toList()
         val ok = readable(image)
         if (ok) store(contentHash, image)
@@ -88,5 +97,10 @@ class FakeTextAssets(
         check(rows == null || rows.findByHash(contentHash) != null) { "ningún texto tiene el contenido $contentHash" }
         writes += "cover:$contentHash"
         covers[contentHash] = bytes.toList()
+    }
+
+    companion object {
+        const val STYLES = "styles"
+        const val COVER = "cover"
     }
 }
