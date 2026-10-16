@@ -18,46 +18,85 @@ internal class SpineDocument(
  * metidas en su sitio.
  *
  * - Un párrafo es **una línea** de cuerpo que acaba en fin de párrafo, con un trozo por estilo, y la cita
- *   como bloque de la línea ([LineBlock.QUOTE]).
+ *   como bloque de la línea ([LineBlock.QUOTE]). Un párrafo que el índice hace título es una línea de título.
+ * - Un subtítulo va al nivel de su título: los dos son el título del capítulo («I · The Beginning»).
+ * - Las notas que el libro no marca como tales ([NoteBodies]) no se leen, ni un fichero de notas entero.
  * - Un cambio de escena **no es una línea**: es la marca [TextLine.sceneBreakBefore] de la línea de cuerpo
- *   que lo sigue, aunque esté en el documento siguiente. Uno antes de un título no se marca —el título ya
- *   separa—, varios seguidos son uno, y uno antes de la primera línea del libro no separa nada.
+ *   que lo sigue, aunque esté en el documento siguiente, y solo si lo de antes es cuerpo. Uno antes o después
+ *   de un título no se marca —el título ya separa (B23)—, varios seguidos son uno, y uno antes de la primera
+ *   línea del libro no separa nada.
  * - Una etiqueta del índice que no va seguida de texto antes de un título de su nivel o más alto no se pone:
  *   es la entrada de una portada, de una página de imagen o de unas notas que no se leen, y junto al título
  *   siguiente `SegmentPlanner` haría de los dos un capítulo «Portada · Capítulo 1».
+ * - Por lo mismo, **la portadilla** (B7): antes de la primera línea de cuerpo del libro, un título de un
+ *   documento sin cuerpo que no va seguido de texto antes de otro título de su nivel o más alto (el título y
+ *   el autor del libro) baja por debajo del índice, y no se une al primer capítulo («Don Quijote · Capítulo 1»).
+ *   Una «Primera parte» con su propia página y al mismo nivel que sus capítulos en el índice cae en la misma
+ *   regla y baja también: es el límite conocido.
  */
 internal object BookLines {
     fun of(
         documents: List<SpineDocument>,
         toc: List<TocEntry>,
     ): List<TextLine> {
-        val layout = TocLayout.of(documents, toc)
+        val paths = SpinePaths(documents)
+        val notes = NoteBodies.of(documents, paths)
+        val layout = TocLayout.of(documents, toc, paths, notes)
         val pieces = ArrayList<Piece>()
         documents.forEachIndexed { d, document ->
-            val blocks = document.content.blocks
-            for (b in 0..blocks.size) {
-                layout.labelsAt(d, b).mapTo(pieces) { Piece.Heading(it.label, it.depth, isLabel = true) }
-                when (val block = blocks.getOrNull(b)) {
-                    is XhtmlBlock.Title -> pieces += Piece.Heading(block.text, layout.levelOf(d, b, block), false)
-                    is XhtmlBlock.Paragraph -> pieces += Piece.Body(block)
-                    XhtmlBlock.SceneBreak -> pieces += Piece.Break
-                    null -> Unit
-                }
-            }
+            if (!notes.isNotesDocument(d)) collect(d, document.content, layout, notes, pieces)
         }
-        return lines(pieces.filterIndexed { i, _ -> !isOrphanLabel(pieces, i) })
+        return lines(Settler(layout.floor).settle(pieces))
     }
 
-    /** Una etiqueta del índice tras la que no viene texto antes de un título de su nivel o más alto. */
-    private fun isOrphanLabel(
-        pieces: List<Piece>,
-        index: Int,
-    ): Boolean {
-        val label = (pieces[index] as? Piece.Heading)?.takeIf { it.isLabel } ?: return false
-        val next = pieces.subList(index + 1, pieces.size).firstOrNull {
-            it is Piece.Body || (it is Piece.Heading && it.level <= label.level)
+    /** Los trozos del documento [document]: sus etiquetas del índice, sus títulos, su cuerpo y sus escenas. */
+    private fun collect(
+        document: Int,
+        content: XhtmlContent,
+        layout: TocLayout,
+        notes: NoteBodies,
+        pieces: MutableList<Piece>,
+    ) {
+        val blocks = content.blocks
+        for (b in 0..blocks.size) {
+            layout.labelsAt(document, b).mapTo(pieces) { Piece.Heading(it.text, it.level, Kind.LABEL, document) }
+            when (val block = blocks.getOrNull(b)) {
+                is XhtmlBlock.Title -> pieces += title(document, b, block, blocks, layout)
+                is XhtmlBlock.Paragraph -> paragraph(document, b, block, layout, notes)?.let { pieces += it }
+                XhtmlBlock.SceneBreak -> pieces += Piece.Break
+                null -> Unit
+            }
         }
-        return next !is Piece.Body
+    }
+
+    /** Un título, al nivel que le da el índice; un subtítulo, al de su título. */
+    private fun title(
+        document: Int,
+        block: Int,
+        title: XhtmlBlock.Title,
+        blocks: List<XhtmlBlock>,
+        layout: TocLayout,
+    ): Piece.Heading {
+        val main = title.subtitleOf ?: block
+        val level = layout.titleLevel(document, main, blocks[main] as? XhtmlBlock.Title ?: title)
+        val kind = if (layout.isClaimed(document, main)) Kind.CLAIMED else Kind.OWN
+        return Piece.Heading(title.text, level, kind, document)
+    }
+
+    /** Un párrafo: cuerpo, un título si el índice lo hace título, o nada si es una nota. */
+    private fun paragraph(
+        document: Int,
+        block: Int,
+        paragraph: XhtmlBlock.Paragraph,
+        layout: TocLayout,
+        notes: NoteBodies,
+    ): Piece? {
+        val level = layout.paragraphLevel(document, block)
+        return when {
+            notes.isNote(document, block) -> null
+            level != null -> Piece.Heading(paragraph.text, level, Kind.CLAIMED, document)
+            else -> Piece.Body(paragraph, document)
+        }
     }
 
     private fun lines(pieces: List<Piece>): List<TextLine> {
@@ -73,7 +112,8 @@ internal object BookLines {
                     lines += bodyLine(piece.paragraph, sceneBreak)
                     sceneBreak = false
                 }
-                Piece.Break -> sceneBreak = lines.isNotEmpty()
+                // solo tras cuerpo: tras un título, o al principio, el separador no separa nada
+                Piece.Break -> sceneBreak = lines.lastOrNull()?.role == LineRole.BODY
             }
         }
         return lines
@@ -97,122 +137,74 @@ internal object BookLines {
         sceneBreakBefore = sceneBreak,
     )
 
+    /** De dónde sale un título: una etiqueta del índice, un título que el índice nombra o uno que no nombra. */
+    private enum class Kind { LABEL, CLAIMED, OWN }
+
     private sealed interface Piece {
         class Heading(
             val text: String,
             val level: Int,
-            /** Una etiqueta del índice puesta donde el libro no tiene título, y no un título del libro. */
-            val isLabel: Boolean,
-        ) : Piece
+            val kind: Kind,
+            val document: Int,
+        ) : Piece {
+            fun at(level: Int): Heading = Heading(text, level, kind, document)
+        }
 
-        class Body(val paragraph: XhtmlBlock.Paragraph) : Piece
+        class Body(
+            val paragraph: XhtmlBlock.Paragraph,
+            val document: Int,
+        ) : Piece
 
         data object Break : Piece
     }
-}
 
-/**
- * Lo que el índice dice de los títulos del libro (G598): **el índice fija el nivel del título al que apunta,
- * sin emitirlo dos veces**. Cada entrada se resuelve a un sitio de un documento del spine:
- *
- * - Sin fragmento (o con uno que no está), el principio del documento, y el título que le toca es el
- *   **primero del documento**.
- * - Con fragmento, el elemento que nombra: si es un título o está dentro de uno, ese título; si no, el
- *   primero que tenga dentro; y si no tiene ninguno, el que venga justo detrás, sin nada en medio (un
- *   `<a id>` vacío delante de un `<h2>`).
- *
- * Un título nombrado por el índice toma la profundidad de la entrada como nivel y **su propio texto**, no
- * el de la etiqueta. Si varias entradas dan con el mismo título, se lo queda la que lo nombra igual (sin
- * distinguir mayúsculas ni espacios), o la primera; las demás se ponen como títulos propios en su sitio,
- * salvo las que lo nombran igual, que ya están. Una entrada que no da con ningún título pone su etiqueta
- * como título, a su nivel, en su sitio. Así nunca salen la etiqueta y el título juntos, que darían un
- * capítulo «X · X».
- *
- * Un título que el índice no nombra queda **por debajo de todos los del índice**: con un índice de dos
- * niveles, un `<h1>` suelto (la portadilla, una nota del traductor) es de nivel 3, y no parte el libro en
- * capítulos que el índice no tiene; un `<h4>` sigue en el 4. Sin índice, cada título conserva el nivel de su
- * etiqueta.
- */
-internal class TocLayout private constructor(
-    private val claimed: Map<BlockRef, Int>,
-    private val labels: Map<BlockRef, List<TocEntry>>,
-    /** El nivel mínimo de un título que el índice no nombra; 1 sin índice. */
-    private val floor: Int,
-) {
-    /** Las etiquetas que van antes del bloque [block] del documento [document], en el orden del índice. */
-    fun labelsAt(
-        document: Int,
-        block: Int,
-    ): List<TocEntry> = labels[BlockRef(document, block)].orEmpty()
+    /**
+     * Las etiquetas huérfanas fuera y la portadilla abajo, en una pasada de atrás adelante (B16): a cada título
+     * le basta saber si queda cuerpo detrás y cuál es el título más alto que hay antes de ese cuerpo.
+     */
+    private class Settler(private val floor: Int) {
+        private var bodyAhead = false
 
-    fun levelOf(
-        document: Int,
-        block: Int,
-        title: XhtmlBlock.Title,
-    ): Int = claimed[BlockRef(document, block)] ?: maxOf(title.level, floor)
+        /** El nivel más alto (el número más bajo) de los títulos entre aquí y el siguiente cuerpo. */
+        private var highestAhead = Int.MAX_VALUE
 
-    private data class BlockRef(
-        val document: Int,
-        val block: Int,
-    )
-
-    /** Dónde cae una entrada: [position] es su sitio, y [claim], el título que le toca, si hay. */
-    private class Target(
-        val order: Int,
-        val entry: TocEntry,
-        val document: Int,
-        val position: Int,
-        val claim: Int?,
-    )
-
-    companion object {
-        fun of(
-            documents: List<SpineDocument>,
-            toc: List<TocEntry>,
-        ): TocLayout {
-            val byPath = HashMap<String, Int>()
-            documents.forEachIndexed { i, document -> byPath.putIfAbsent(document.path, i) }
-            val targets = toc.withIndex().mapNotNull { (order, entry) ->
-                byPath[entry.path]?.let { document -> targetOf(order, entry, document, documents[document].content) }
+        fun settle(pieces: List<Piece>): List<Piece> {
+            val firstBody = pieces.indexOfFirst { it is Piece.Body }
+            val withBody = pieces.mapNotNullTo(HashSet()) { (it as? Piece.Body)?.document }
+            val out = ArrayList<Piece>(pieces.size)
+            for (i in pieces.indices.reversed()) {
+                val frontMatter = firstBody < 0 || i < firstBody
+                when (val piece = pieces[i]) {
+                    is Piece.Heading -> heading(piece, frontMatter && piece.document !in withBody)?.let { out += it }
+                    is Piece.Body -> {
+                        bodyAhead = true
+                        highestAhead = Int.MAX_VALUE
+                        out += piece
+                    }
+                    Piece.Break -> out += piece
+                }
             }
-            val claimed = HashMap<BlockRef, Int>()
-            val placed = targets.filter { it.claim == null }.toMutableList()
-            val rivalsByTitle = targets.filter { it.claim != null }.groupBy { BlockRef(it.document, it.claim ?: 0) }
-            for ((ref, rivals) in rivalsByTitle) {
-                val title = (documents[ref.document].content.blocks[ref.block] as? XhtmlBlock.Title)?.text.orEmpty()
-                val winner = rivals.firstOrNull { sameText(it.entry.label, title) } ?: rivals.first()
-                claimed[ref] = winner.entry.depth
-                placed += rivals.filter { it !== winner && !sameText(it.entry.label, title) }
+            return out.asReversed()
+        }
+
+        /**
+         * [heading] como se queda: fuera si es una etiqueta sin texto detrás antes de un título de su nivel o más
+         * alto; un nivel por debajo del índice si es un título de la portadilla ([titlePage]) en ese caso.
+         */
+        private fun heading(
+            heading: Piece.Heading,
+            titlePage: Boolean,
+        ): Piece.Heading? {
+            val orphan = !bodyAhead || highestAhead <= heading.level
+            val settled = when {
+                !orphan -> heading
+                heading.kind == Kind.LABEL -> null
+                titlePage -> heading.at(maxOf(floor, heading.level + 1))
+                else -> heading
             }
-            val labels = placed.filter { it.entry.label.isNotBlank() }
-                .sortedBy { it.order }
-                .groupBy({ BlockRef(it.document, it.position) }, { it.entry })
-            val floor = (targets.maxOfOrNull { it.entry.depth } ?: 0) + 1
-            return TocLayout(claimed, labels, floor)
+            // una etiqueta que no se pone cuenta igual para las de delante: va antes del mismo título que ellas
+            highestAhead = minOf(highestAhead, settled?.level ?: heading.level)
+            return settled
         }
-
-        private fun targetOf(
-            order: Int,
-            entry: TocEntry,
-            document: Int,
-            content: XhtmlContent,
-        ): Target {
-            val anchor = entry.fragment?.let { content.anchors[it] }
-            val claim = if (anchor == null) content.firstTitle(0, content.blocks.size) else claimAt(anchor, content)
-            return Target(order, entry, document, position = anchor?.start ?: 0, claim = claim)
-        }
-
-        private fun claimAt(
-            anchor: XhtmlAnchor,
-            content: XhtmlContent,
-        ): Int? {
-            val atStart = anchor.start.takeIf { content.blocks.getOrNull(it) is XhtmlBlock.Title }
-            return if (anchor.inHeading) atStart else content.firstTitle(anchor.start, anchor.end) ?: atStart
-        }
-
-        private fun sameText(
-            a: String,
-            b: String,
-        ): Boolean = HtmlText.clean(a).equals(HtmlText.clean(b), ignoreCase = true)
     }
 }

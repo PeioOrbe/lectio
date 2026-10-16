@@ -3,7 +3,6 @@ package app.lectio.data.ingest.epub
 import java.io.ByteArrayInputStream
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
 
 /**
  * Los documentos HTML y XHTML de dentro del libro, con Jsoup (G598, G600). **Solo se analizan bytes que ya
@@ -14,9 +13,39 @@ import org.jsoup.nodes.Element
 internal object Html {
     /**
      * La codificación la decide Jsoup: la marca de orden de bytes, la declaración XML o el `<meta charset>`
-     * y, si no hay ninguna, UTF-8, que es la de un EPUB. Las entidades (`&nbsp;`, `&#8212;`) se decodifican.
+     * y, si no hay ninguna, UTF-8, que es la de un EPUB. Las entidades de HTML (`&nbsp;`, `&#8212;`) se
+     * decodifican; las que declara un subconjunto interno de la DTD no ([withoutInternalSubset]).
      */
-    fun parse(bytes: ByteArray): Document = Jsoup.parse(ByteArrayInputStream(bytes), null, "")
+    fun parse(bytes: ByteArray): Document = Jsoup.parse(ByteArrayInputStream(withoutInternalSubset(bytes)), null, "")
+
+    /**
+     * [bytes] con el subconjunto interno de su `<!DOCTYPE … [ … ]>` cambiado por `<!DOCTYPE html>`. El
+     * analizador de HTML no sabe leerlo: cierra la DTD en el primer `>`, que es el de un `<!ENTITY …>`, y el
+     * `]>` que queda acaba en el `<body>` como un párrafo del capítulo. Un EPUB hecho a mano lo escribe para
+     * declarar `&nbsp;`, que el HTML ya conoce; una entidad propia (`&autor;`) se queda escrita tal cual,
+     * como en el OPF, donde las de la DTD tampoco se expanden.
+     *
+     * Se busca solo en la cabecera, antes de `<html`, y leyendo los bytes como Latin-1, que vale para
+     * cualquier codificación que escriba ASCII como ASCII (UTF-8, Latin-1, Windows-1252). Un capítulo en
+     * UTF-16 con subconjunto interno no se arregla: es el límite conocido.
+     */
+    fun withoutInternalSubset(bytes: ByteArray): ByteArray {
+        val head = String(bytes, 0, minOf(bytes.size, PROLOG_BYTES), Charsets.ISO_8859_1)
+        val doctype = INTERNAL_SUBSET.find(head)
+        val html = head.indexOf("<html", ignoreCase = true)
+        val inProlog = doctype != null && (html < 0 || doctype.range.first < html)
+        if (doctype == null || !inProlog) return bytes
+        val replacement = PLAIN_DOCTYPE.toByteArray(Charsets.US_ASCII)
+        return bytes.copyOfRange(0, doctype.range.first) + replacement +
+            bytes.copyOfRange(doctype.range.last + 1, bytes.size)
+    }
+
+    /** Hasta dónde se busca la DTD: la cabecera de un XHTML, con un subconjunto interno largo. */
+    private const val PROLOG_BYTES = 65_536
+    private const val PLAIN_DOCTYPE = "<!DOCTYPE html>"
+
+    /** `<!DOCTYPE` con lo que sea hasta su `[`, el subconjunto entero y el `]>` que lo cierra. */
+    private val INTERNAL_SUBSET = Regex("""<!DOCTYPE[^\[>]*\[[\s\S]*?\]\s*>""", RegexOption.IGNORE_CASE)
 }
 
 /** Un trozo de texto con su cursiva y su negrita. */
@@ -34,15 +63,19 @@ internal object HtmlText {
      * estilo unidos. El espacio sin ruptura no es de HTML y se queda (lo trata la normalización, docs/05 §3.1).
      * El guion blando se quita: en un EPUB solo dice dónde se puede partir una palabra, y el libro no tiene
      * renglones propios que partir.
+     *
+     * Cada racha del mismo estilo se junta en un `StringBuilder` y se escribe una vez al cerrarse: un párrafo
+     * con cientos de miles de trozos (un `<span></span>` entre cada letra) cuesta lo que mide, y no lo que mide
+     * al cuadrado.
      */
     fun runs(pieces: List<StyledText>): List<StyledText> {
-        val out = ArrayList<StyledText>(pieces.size)
+        val out = RunsBuilder()
         val collapser = Collapser()
         for (piece in pieces) {
             val text = collapser.collapse(piece.text)
-            if (text.isNotEmpty()) append(out, piece.copy(text = text))
+            if (text.isNotEmpty()) out.append(text, piece.italic, piece.bold)
         }
-        return trimmedEnd(out)
+        return out.build()
     }
 
     /** Lo que cruza de un trozo al siguiente al juntar espacios: si lo último que quedó fue un espacio. */
@@ -66,6 +99,37 @@ internal object HtmlText {
         }
     }
 
+    /** Las rachas del mismo estilo, cada una en su `StringBuilder` hasta que cambia el estilo. */
+    private class RunsBuilder {
+        private val out = ArrayList<StyledText>()
+        private val current = StringBuilder()
+        private var italic = false
+        private var bold = false
+
+        fun append(
+            text: String,
+            italic: Boolean,
+            bold: Boolean,
+        ) {
+            if (current.isNotEmpty() && (italic != this.italic || bold != this.bold)) close()
+            this.italic = italic
+            this.bold = bold
+            current.append(text)
+        }
+
+        /** Sin el espacio del final, que es como mucho uno, en la última racha; si se queda vacía, fuera. */
+        fun build(): List<StyledText> {
+            if (current.endsWith(' ')) current.setLength(current.length - 1)
+            close()
+            return out
+        }
+
+        private fun close() {
+            if (current.isNotEmpty()) out += StyledText(current.toString(), italic, bold)
+            current.setLength(0)
+        }
+    }
+
     /** [text] con los espacios de HTML juntados y sin los de los extremos: el de un título. */
     fun collapse(text: String): String =
         runs(listOf(StyledText(text, italic = false, bold = false))).joinToString("") { it.text }
@@ -75,28 +139,6 @@ internal object HtmlText {
 
     /** Sin espacios de ningún tipo de más ni en los extremos: el de una etiqueta del índice. */
     fun clean(value: String): String = value.replace(WHITESPACE, " ").trim()
-
-    private fun append(
-        out: MutableList<StyledText>,
-        run: StyledText,
-    ) {
-        val last = out.lastOrNull()
-        if (last != null && last.italic == run.italic && last.bold == run.bold) {
-            out[out.lastIndex] = last.copy(text = last.text + run.text)
-        } else {
-            out += run
-        }
-    }
-
-    /** Sin el espacio del final, que es como mucho uno, en el último trozo; si se queda vacío, fuera. */
-    private fun trimmedEnd(out: MutableList<StyledText>): List<StyledText> {
-        val last = out.lastOrNull()
-        if (last != null && last.text.endsWith(' ')) {
-            val text = last.text.dropLast(1)
-            if (text.isEmpty()) out.removeAt(out.lastIndex) else out[out.lastIndex] = last.copy(text = text)
-        }
-        return out
-    }
 
     private fun isCollapsible(c: Char): Boolean = c == ' ' || c == '\t' || c == '\n' || c == '\r' || c.code == FORM_FEED
 
@@ -126,85 +168,4 @@ internal object Ornaments {
     }
 
     private fun isOrnament(code: Int): Boolean = code in MARKS || SYMBOL_BLOCKS.any { code in it }
-}
-
-/** Qué es cada elemento del XHTML para la lectura (G598). */
-internal object HtmlElements {
-    /** Lo que no se lee: navegación, apartes, figuras, imágenes, código y lo que no se pinta. */
-    private val SKIPPED = setOf(
-        "nav", "aside", "figure", "img", "script", "style", "svg", "math", "head", "title", "noscript", "audio",
-        "video", "object", "iframe", "embed", "canvas", "template", "button", "input", "select", "textarea",
-        "map", "rt", "rp",
-    )
-
-    /** Los que abren un renglón propio: lo que hay antes y después son párrafos distintos. */
-    private val BLOCKS = setOf(
-        "p", "div", "li", "blockquote", "section", "article", "header", "footer", "main", "body", "ul", "ol",
-        "dl", "dt", "dd", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption", "pre", "address",
-        "center", "hgroup", "details", "summary", "fieldset", "form", "figcaption", "hr",
-    )
-
-    private val HEADINGS = mapOf("h1" to 1, "h2" to 2, "h3" to 3, "h4" to 4, "h5" to 5, "h6" to 6)
-    private val ITALIC = setOf("em", "i", "cite")
-    private val BOLD = setOf("strong", "b")
-
-    /** Notas y llamadas de nota (EPUB 3 y DPUB-ARIA): ni las notas ni sus números se leen. */
-    private val NOTE_TYPES = setOf(
-        "footnote",
-        "footnotes",
-        "endnote",
-        "endnotes",
-        "rearnote",
-        "rearnotes",
-        "noteref",
-        "note",
-    )
-    private val NOTE_ROLES = setOf("doc-footnote", "doc-endnote", "doc-endnotes", "doc-noteref", "doc-backlink")
-
-    /** Un epígrafe por su clase; `epigrafe`, sin tilde, es la de las plantillas de libros en español. */
-    private val EPIGRAPH_CLASSES = setOf("epigraph", "epigrafe")
-
-    /** Lo que de una llamada volada (`<sup><a href>12</a></sup>`) es su número: corto y sin espacios. */
-    private const val MAX_NOTE_MARK = 4
-
-    private val DISPLAY_NONE = Regex("""display\s*:\s*none""", RegexOption.IGNORE_CASE)
-    private val ITALIC_STYLE = Regex("""font-style\s*:\s*(italic|oblique)""", RegexOption.IGNORE_CASE)
-    private val BOLD_STYLE = Regex("""font-weight\s*:\s*(bold|bolder|[6-9]00)""", RegexOption.IGNORE_CASE)
-
-    fun isSkipped(element: Element): Boolean =
-        element.normalName() in SKIPPED || isNote(element) || isHidden(element) || isNoteMark(element)
-
-    fun headingLevel(element: Element): Int? = HEADINGS[element.normalName()]
-
-    fun isBlock(element: Element): Boolean = element.normalName() in BLOCKS
-
-    fun isItalic(element: Element): Boolean =
-        element.normalName() in ITALIC || ITALIC_STYLE.containsMatchIn(element.attr("style"))
-
-    fun isBold(element: Element): Boolean =
-        element.normalName() in BOLD || BOLD_STYLE.containsMatchIn(element.attr("style"))
-
-    /** Una cita en bloque: `<blockquote>`, o un epígrafe por su `epub:type`, su `role` o su clase. */
-    fun isQuote(element: Element): Boolean = element.normalName() == "blockquote" ||
-        "epigraph" in HtmlText.tokens(element.attr("epub:type")) ||
-        "doc-epigraph" in HtmlText.tokens(element.attr("role")) ||
-        HtmlText.tokens(element.className()).any { it.lowercase() in EPIGRAPH_CLASSES }
-
-    private fun isNote(element: Element): Boolean =
-        HtmlText.tokens(element.attr("epub:type")).any { it in NOTE_TYPES } ||
-            HtmlText.tokens(element.attr("role")).any { it in NOTE_ROLES }
-
-    private fun isHidden(element: Element): Boolean =
-        element.hasAttr("hidden") || DISPLAY_NONE.containsMatchIn(element.attr("style"))
-
-    /**
-     * Un `<sup>` con un enlace y un número corto: la llamada de una nota que no lleva su `epub:type`. Lo
-     * primero es la etiqueta: el texto de un elemento recorre todo lo que tiene debajo, y se pregunta por
-     * cada elemento del capítulo.
-     */
-    private fun isNoteMark(element: Element): Boolean {
-        if (element.normalName() != "sup" || element.selectFirst("a[href]") == null) return false
-        val mark = element.text().trim()
-        return mark.length <= MAX_NOTE_MARK && mark.none { it.isWhitespace() }
-    }
 }

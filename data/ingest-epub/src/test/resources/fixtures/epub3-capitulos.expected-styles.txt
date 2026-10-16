@@ -7,7 +7,9 @@ I	1190	1197
 S	1664	1664
 I	1835	1843
 I	1906	1921
-Q	1922	2010
+Q	1922	1954
+Q	1955	1987
+Q	1988	2010
 H	1	0	Capítulo primero
 H	1	1190	Capítulo segundo
 H	1	1906	Capítulo tercero

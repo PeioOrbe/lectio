@@ -13,6 +13,7 @@ import io.kotest.property.arbitrary.element
 import io.kotest.property.arbitrary.list
 import io.kotest.property.arbitrary.map
 import io.kotest.property.checkAll
+import kotlin.time.Duration.Companion.seconds
 
 class HtmlTextTest : StringSpec({
     val config = PropTestConfig(seed = 20261016L, iterations = 300)
@@ -55,6 +56,27 @@ class HtmlTextTest : StringSpec({
         HtmlText.runs(
             listOf(StyledText("a ", italic = true, bold = false), StyledText(" b", italic = false, bold = false)),
         ) shouldContainExactly listOf(StyledText("a ", italic = true, bold = false), StyledText("b", false, false))
+    }
+
+    // B16: juntar trozos no vuelve a copiar lo juntado; con 300.000 trozos, en cuadrático serían minutos
+    "un párrafo de cientos de miles de trozos se junta en lo que mide".config(timeout = 10.seconds) {
+        val pieces = List(300_000) { StyledText("ab", italic = false, bold = false) }
+        val runs = HtmlText.runs(pieces)
+        runs.size shouldBe 1
+        runs.single().text.length shouldBe 600_000
+    }
+
+    // B17: el subconjunto interno de una DTD se quita de la cabecera, y solo de ella
+    "la DTD interna se cambia por la de HTML y lo demás no se toca" {
+        val subset = "<?xml version=\"1.0\"?>\n<!DOCTYPE html [\n<!ENTITY nbsp \"&#160;\">\n]>\n" +
+            "<html><body>x</body></html>"
+        Html.withoutInternalSubset(subset.toByteArray()).toString(Charsets.UTF_8) shouldBe
+            "<?xml version=\"1.0\"?>\n<!DOCTYPE html>\n<html><body>x</body></html>"
+        val plain = "<!DOCTYPE html>\n<html><body><p>Un [corchete]> en el texto</p></body></html>".toByteArray()
+        Html.withoutInternalSubset(plain) shouldBe plain
+        // lo que parece una DTD después de <html> es texto del capítulo
+        val late = "<html><body><p>&lt;!DOCTYPE x [ y ]&gt;</p><!DOCTYPE x [ y ]></body></html>".toByteArray()
+        Html.withoutInternalSubset(late) shouldBe late
     }
 
     "las palabras de un atributo de lista y una etiqueta limpia" {

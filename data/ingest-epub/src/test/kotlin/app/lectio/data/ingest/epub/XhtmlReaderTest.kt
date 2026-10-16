@@ -123,9 +123,9 @@ class XhtmlReaderTest : StringSpec({
         texts(body) shouldContainExactly listOf("Uno, dos, tres y 1.o con enlace.")
     }
 
-    "un bloque con texto suelto y bloques dentro da un párrafo por cada tramo" {
+    "un bloque con texto suelto y bloques dentro da un párrafo por cada tramo, y cada <br> acaba uno" {
         texts("<div>Antes<p>Dentro</p>Después<br/>y más</div>") shouldContainExactly
-            listOf("Antes", "Dentro", "Después y más")
+            listOf("Antes", "Dentro", "Después", "y más")
         val lists = "<ul><li>Uno</li><li>Dos <b>tres</b></li></ul><table><tr><td>Celda</td></tr></table>"
         texts(lists) shouldContainExactly listOf("Uno", "Dos tres", "Celda")
     }
@@ -158,14 +158,150 @@ class XhtmlReaderTest : StringSpec({
         content.anchors["dentro"]?.inHeading shouldBe true
         content.anchors["dentro"]?.start shouldBe 2
         content.anchors["vacia"] shouldBe XhtmlAnchor(4, 4, inHeading = false)
-        content.firstTitle(2, 4) shouldBe 2
-        content.firstTitle(3, 4) shouldBe null
     }
 
     "un capítulo con miles de elementos anidados no desborda la pila" {
         val depth = 20_000
         val body = "<p>" + "<span>".repeat(depth) + "fondo" + "</span>".repeat(depth) + "</p>"
         texts(body).joinToString(" ") shouldContain "fondo"
+    }
+
+    // B8: el verso de Standard Ebooks y de Gutenberg conserva sus versos, también en una cita
+    "cada verso partido con <br> es un párrafo, y una estrofa citada los cita todos" {
+        val stanza = "<p><span>Volverán las oscuras golondrinas</span><br/>" +
+            "<span class=\"i1\">en tu balcón sus nidos a colgar,</span><br/>" +
+            "y otra vez con el ala a sus cristales<br/>jugando llamarán.</p>"
+        texts(stanza) shouldContainExactly listOf(
+            "Volverán las oscuras golondrinas",
+            "en tu balcón sus nidos a colgar,",
+            "y otra vez con el ala a sus cristales",
+            "jugando llamarán.",
+        )
+        val gutenberg = "<div class=\"stanza\"><span class=\"i0\">Del salón en el ángulo oscuro,<br/></span>" +
+            "<span class=\"i0\">de su dueño tal vez olvidada,<br/></span></div>"
+        texts(gutenberg) shouldContainExactly listOf("Del salón en el ángulo oscuro,", "de su dueño tal vez olvidada,")
+        blocks("<blockquote><p>Uno<br/>dos</p></blockquote>").map { (it as Paragraph).quote } shouldContainExactly
+            listOf(true, true)
+        // un <br> suelto al final o varios seguidos no dejan párrafos vacíos
+        texts("<p>Uno<br/><br/>dos<br/></p>") shouldContainExactly listOf("Uno", "dos")
+    }
+
+    // B9: la capital en imagen da su letra y el título que es una imagen da su texto alternativo
+    "una capital en imagen da su letra, un título que es una imagen da su texto, y otra imagen no da nada" {
+        texts("<p><img class=\"drop\" src=\"t.jpg\" alt=\"T\"/>he house stood.</p>") shouldContainExactly
+            listOf("The house stood.")
+        val smallCaps = "<p><span><img src=\"e.jpg\" alt=\"E\"/></span><span class=\"smcap\">RA</span> de noche.</p>"
+        texts(smallCaps) shouldContainExactly listOf("ERA de noche.")
+        blocks("<h2><img src=\"cap1.png\" alt=\"Capítulo 1\"/></h2>") shouldContainExactly
+            listOf(Title("Capítulo 1", 2))
+        // con texto propio, el título no toma el de un adorno
+        blocks("<h2><img src=\"flor.png\" alt=\"adorno\"/>El comienzo</h2>") shouldContainExactly
+            listOf(Title("El comienzo", 2))
+        listOf(
+            "<p>Texto<img src=\"x.png\" alt=\"X\"/> sigue.</p>" to listOf("Texto sigue."),
+            "<p><img src=\"x.png\" alt=\"Un grabado\"/>Texto.</p>" to listOf("Texto."),
+            "<p><img src=\"t.jpg\" alt=\"T\"/> he house.</p>" to listOf("he house."),
+            // la capital flotante de Gutenberg, en su propio bloque, no es del párrafo
+            "<div class=\"figleft\"><img src=\"t.jpg\" alt=\"T\"/></div><p>he house.</p>" to listOf("he house."),
+        ).forAll { (body, expected) -> texts(body) shouldContainExactly expected }
+    }
+
+    // B17: la DTD interna de un EPUB hecho a mano no deja «]>» en el capítulo
+    "el subconjunto interno de la DTD no llega al texto" {
+        val doctype = "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.1//EN\" " +
+            "\"http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd\" [\n<!ENTITY nbsp \"&#160;\">\n" +
+            "<!ENTITY ndash \"&#8211;\">\n]>"
+        val xhtml = TestEpubs.xhtml("<p>Texto&nbsp;final.</p>").replace("<!DOCTYPE html>", doctype)
+        XhtmlReader.read(xhtml.toByteArray()).blocks.map { it.text } shouldContainExactly
+            listOf("Texto${Char(0xA0)}final.")
+    }
+
+    // B2, B20: las llamadas de nota sin la semántica de EPUB 3 no se leen
+    "las llamadas de nota sin epub:type no se leen, con el enlace por fuera o por dentro del volado" {
+        listOf(
+            "como dice Covarrubias<a href=\"notas.xhtml#n1\"><sup>1</sup></a>, el hidalgo" to
+                "como dice Covarrubias, el hidalgo",
+            "hidalgo<a id=\"rf1\" href=\"../Text/notas.xhtml#nt1\"><sup>[1]</sup></a>." to "hidalgo.",
+            "palabra<a class=\"fnanchor\" href=\"#Footnote_1\">[1]</a> sigue" to "palabra sigue",
+            "palabra<span class=\"_idFootnoteAnchor\"><a href=\"#footnote-000\">1</a></span> sigue" to "palabra sigue",
+            "palabra<a href=\"#n2\">12</a> sigue" to "palabra sigue",
+            "en 1914<a href=\"#n3\">3</a> sigue" to "en 1914 sigue",
+            "palabra <a href=\"#n4\">(4)</a> sigue" to "palabra sigue",
+            "palabra<a href=\"#n5\">*</a> sigue" to "palabra sigue",
+            "palabra<sup><a href=\"#n6\">6</a></sup> sigue" to "palabra sigue",
+            // sin enlace, como el limpiador de notas de un PDF: pegada a una palabra o a su cierre, es llamada
+            "siglo XIX<sup>12</sup> y" to "siglo XIX y",
+            "así.<sup>3</sup> Luego" to "así. Luego",
+            "«dijo»<sup>[4]</sup> y" to "«dijo» y",
+        ).forAll { (body, expected) -> texts("<p>$body</p>") shouldContainExactly listOf(expected) }
+    }
+
+    "un volado que no es llamada se queda: el exponente en volados, el ordinal y la abreviatura tal cual" {
+        listOf(
+            "10<sup>6</sup> habitantes" to "10${Char(0x2076)} habitantes",
+            "una sala de 30 m<sup>2</sup> y" to "una sala de 30 m${Char(0xB2)} y",
+            "son 3 km<sup>3</sup> de agua" to "son 3 km${Char(0xB3)} de agua",
+            "10<sup>-3</sup> segundos" to "10${Char(0x207B)}${Char(0xB3)} segundos",
+            "el 1.<sup>er</sup> piso" to "el 1.er piso",
+            "el n.<sup>o</sup> 5" to "el n.o 5",
+            // un número tras un espacio o tras un paréntesis de apertura es texto: una referencia, no una llamada
+            "véase el capítulo <a href=\"#c3\">3</a> y" to "véase el capítulo 3 y",
+            "los capítulos (<a href=\"#c3\">3</a>) y" to "los capítulos (3) y",
+            // un enlace fuera del libro tampoco es una llamada
+            "palabra<a href=\"http://example.org/#a\">1</a>" to "palabra1",
+        ).forAll { (body, expected) -> texts("<p>$body</p>") shouldContainExactly listOf(expected) }
+    }
+
+    "cada párrafo apunta a dónde llevan sus llamadas, salvo la que lo abre, que es la vuelta desde una nota" {
+        val content = read(
+            "<p>Uno<a href=\"notas.xhtml#n1\">[1]</a> dos<a href=\"#n2\"><sup>2</sup></a>.</p>" +
+                "<p id=\"n2\"><a href=\"#r2\">[2]</a> La nota.</p><h2>Tres<a href=\"#n9\">*</a></h2>",
+        )
+        content.blocks shouldContainExactly listOf(
+            Paragraph(listOf(plain("Uno dos.")), quote = false, noteTargets = listOf("notas.xhtml#n1", "#n2")),
+            Paragraph(listOf(plain("La nota.")), quote = false),
+            Title("Tres", 2),
+        )
+    }
+
+    // B5: el subtítulo de un <hgroup> o de una cabecera es parte del título, no cuerpo
+    "en un hgroup o en una cabecera con un solo título, lo demás es subtítulo de ese título" {
+        blocks("<hgroup><h2>I</h2><p>The Beginning</p></hgroup><p>It was a cold day.</p>") shouldContainExactly
+            listOf(
+                Title("I", 2),
+                Title("The Beginning", 2, subtitleOf = 0),
+                Paragraph(listOf(plain("It was a cold day.")), quote = false),
+            )
+        val header = "<header><p>Libro primero</p><h1>Capítulo 1</h1><p class=\"subtitulo\">La partida</p></header>"
+        blocks("$header<p>Texto.</p>") shouldContainExactly listOf(
+            Title("Libro primero", 1, subtitleOf = 1),
+            Title("Capítulo 1", 1),
+            Title("La partida", 1, subtitleOf = 1),
+            Paragraph(listOf(plain("Texto.")), quote = false),
+        )
+        // con dos títulos, con un párrafo largo o envolviendo el capítulo, una cabecera no es un grupo de título
+        val long = "Que trata de la condición y ejercicio del famoso hidalgo don Quijote de la Mancha"
+        texts("<header><h1>A</h1><h2>B</h2><p>Corto</p></header>") shouldContainExactly listOf("# A", "# B", "Corto")
+        texts("<header><h1>A</h1><p>$long</p></header>") shouldContainExactly listOf("# A", long)
+        texts("<header><h1>A</h1><p>Uno</p><p>Dos</p><p>Tres</p><p>Cuatro</p></header>") shouldContainExactly
+            listOf("# A", "Uno", "Dos", "Tres", "Cuatro")
+    }
+
+    // B4: el índice tiene que poder dar con lo que no se lee y con un <a name> de HTML 4
+    "lo que no se lee deja su ancla vacía donde estaba, y el name de un <a> es un ancla" {
+        val content = read(
+            """
+            <p>Uno.</p>
+            <h2 hidden="" id="oculto">Dos</h2>
+            <figure id="figura"><img src="g.png" alt="g"/></figure>
+            <p>Tres.</p>
+            <p><a name="gutenberg"></a>Cuatro.</p>
+            """,
+        )
+        content.blocks.map { it.text } shouldContainExactly listOf("Uno.", "Tres.", "Cuatro.")
+        content.anchors["oculto"] shouldBe XhtmlAnchor(1, 1, inHeading = false, skipped = true)
+        content.anchors["figura"] shouldBe XhtmlAnchor(1, 1, inHeading = false, skipped = true)
+        content.anchors["gutenberg"] shouldBe XhtmlAnchor(2, 2, inHeading = false)
     }
 })
 
