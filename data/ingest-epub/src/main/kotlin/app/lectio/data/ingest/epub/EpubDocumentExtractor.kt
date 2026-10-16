@@ -34,7 +34,7 @@ import org.xmlpull.v1.XmlPullParserException
  * - Todo lo que se lee pasa por los topes de [EpubLimits], y la copia también.
  * - No abre ninguna conexión: Jsoup solo analiza bytes que ya están en el ZIP (regla 7).
  * - Un fichero que no es un EPUB legible —no es un ZIP, le falta el contenedor o el paquete, no es XML, pasa
- *   de los topes, el permiso se retiró— es [OpenResult.Unreadable] o
+ *   de los topes, sus documentos no son texto, el permiso se retiró— es [OpenResult.Unreadable] o
  *   [ExtractResult.Unreadable] con su motivo, nunca una excepción. Lo que lance el `onProgress` de quien
  *   llama le llega tal cual, y la cancelación también.
  *
