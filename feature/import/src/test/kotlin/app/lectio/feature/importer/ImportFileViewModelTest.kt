@@ -53,6 +53,7 @@ import kotlinx.coroutines.withTimeout
  * pantalla con lo que el contrato dice que devuelven.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@Suppress("LargeClass") // un caso por cada paso de importar; partirlo separaría lo que se lee junto
 class ImportFileViewModelTest : StringSpec({
 
     "sin URI se abre el selector una sola vez y, al elegir, el fichero" {

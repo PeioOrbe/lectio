@@ -297,7 +297,7 @@ private class ParagraphBuffer {
  * primera vez que sale un nombre es la que vale.
  */
 private class Anchors {
-    private val anchors = HashMap<String, XhtmlAnchor>()
+    private val byName = HashMap<String, XhtmlAnchor>()
     private val open = ArrayList<OpenAnchor>()
 
     fun open(
@@ -316,7 +316,7 @@ private class Anchors {
         val anchor = open.lastOrNull()
         if (anchor != null && anchor.element === element) {
             open.removeAt(open.lastIndex)
-            anchors.putIfAbsent(anchor.id, XhtmlAnchor(anchor.start, end, anchor.inHeading))
+            byName.putIfAbsent(anchor.id, XhtmlAnchor(anchor.start, end, anchor.inHeading))
         }
     }
 
@@ -327,10 +327,10 @@ private class Anchors {
         inHeading: Boolean,
     ) {
         val id = idOf(element)
-        if (id.isNotEmpty()) anchors.putIfAbsent(id, XhtmlAnchor(at, at, inHeading, skipped = true))
+        if (id.isNotEmpty()) byName.putIfAbsent(id, XhtmlAnchor(at, at, inHeading, skipped = true))
     }
 
-    fun toMap(): Map<String, XhtmlAnchor> = anchors.toMap()
+    fun toMap(): Map<String, XhtmlAnchor> = byName.toMap()
 
     /** Su `id` o, en un `<a>` de HTML 4 (el de Project Gutenberg), su `name`; vacío si no tiene. */
     private fun idOf(element: Element): String =

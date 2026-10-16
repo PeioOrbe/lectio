@@ -38,12 +38,13 @@ class TocBranchesTest : StringSpec({
             """<nav epub:type="toc"><ol><li><a href="a.xhtml">Parte primera</a>""" +
                 """<ol><li><a href="a.xhtml">Capítulo 1</a></li></ol></li></ol></nav>""",
         )
-        val layout = TocLayout.of(docs, toc)
+        val paths = SpinePaths(docs)
+        val layout = TocLayout.of(docs, toc, paths, NoteBodies.of(docs, paths))
         val title = docs.single().content.blocks.first() as XhtmlBlock.Title
         // el título conserva su texto y toma la profundidad de la primera entrada, «Parte primera»
-        layout.levelOf(document = 0, block = 0, title = title) shouldBe 1
+        layout.titleLevel(document = 0, block = 0, title = title) shouldBe 1
         // y «Capítulo 1» queda como etiqueta delante de él, a su nivel
-        layout.labelsAt(document = 0, block = 0).map { it.label to it.depth } shouldContainExactly
+        layout.labelsAt(document = 0, block = 0).map { it.text to it.level } shouldContainExactly
             listOf("Capítulo 1" to 2)
     }
 })

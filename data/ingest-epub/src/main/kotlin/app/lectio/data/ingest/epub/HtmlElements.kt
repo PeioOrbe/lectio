@@ -69,9 +69,8 @@ internal object HtmlElements {
         HtmlText.tokens(element.className()).any { it.lowercase() in EPIGRAPH_CLASSES }
 
     /** Una nota, o la vuelta desde ella, marcada como tal: no se lee. */
-    fun isNoteBody(element: Element): Boolean =
-        HtmlText.tokens(element.attr("epub:type")).any { it in NOTE_TYPES } ||
-            HtmlText.tokens(element.attr("role")).any { it in NOTE_ROLES }
+    fun isNoteBody(element: Element): Boolean = HtmlText.tokens(element.attr("epub:type")).any { it in NOTE_TYPES } ||
+        HtmlText.tokens(element.attr("role")).any { it in NOTE_ROLES }
 
     /** Una llamada de nota marcada como tal (`epub:type="noteref"`, `role="doc-noteref"`). */
     fun isNoteRef(element: Element): Boolean = NOTE_REF_TYPE in HtmlText.tokens(element.attr("epub:type")) ||
@@ -116,7 +115,12 @@ internal object NoteCalls {
 
     /** Las clases de una llamada sin semántica: Gutenberg, InDesign y las plantillas más comunes. */
     private val CALL_CLASSES = setOf(
-        "noteref", "fnanchor", "footnote-ref", "footnoteref", "_idfootnoteanchor", "_idendnoteanchor",
+        "noteref",
+        "fnanchor",
+        "footnote-ref",
+        "footnoteref",
+        "_idfootnoteanchor",
+        "_idendnoteanchor",
     )
 
     /** Un exponente: cifras, con su signo si lo lleva. */

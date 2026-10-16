@@ -13,12 +13,25 @@ internal object TitleText {
 
     /** Lo que acaba una frase y no un título: punto, coma, dos puntos, punto y coma, «…», «?» y «!». */
     private val SENTENCE_END: Set<Int> = setOf(
-        '.'.code, ','.code, ':'.code, ';'.code, '?'.code, '!'.code, 0x2026,
+        '.'.code,
+        ','.code,
+        ':'.code,
+        ';'.code,
+        '?'.code,
+        '!'.code,
+        0x2026,
     )
 
     /** Lo que abre un diálogo o una cita: raya, semirraya, guion, comillas latinas, inglesas y rectas. */
     private val OPENERS: Set<Int> = setOf(
-        0x2014, 0x2013, '-'.code, 0xAB, '"'.code, 0x201C, '\''.code, 0x2018,
+        0x2014,
+        0x2013,
+        '-'.code,
+        0xAB,
+        '"'.code,
+        0x201C,
+        '\''.code,
+        0x2018,
     )
 
     /** De una a [MAX_WORDS] palabras. */

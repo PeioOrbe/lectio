@@ -112,9 +112,10 @@ internal object TextImports {
         coverImage: ByteArray?,
     ): Boolean {
         val stylesSaved = styles == null || bestEffort { assets.restoreStyles(found.id, styles) }
-        val coverSaved = coverImage == null || bestEffort {
-            if (assets.coverPath(found.contentHash) == null) assets.saveCoverImage(found.contentHash, coverImage)
-        }
+        val coverSaved = coverImage == null ||
+            bestEffort {
+                if (assets.coverPath(found.contentHash) == null) assets.saveCoverImage(found.contentHash, coverImage)
+            }
         return stylesSaved && coverSaved
     }
 }
