@@ -155,6 +155,43 @@ class ComposedStylesTest : StringSpec({
         composed.styles.spans.shouldBeEmpty()
     }
 
+    /**
+     * B22 de la revisión de la capa B: la negrita de un PDF la deduce su extractor del nombre y del peso de la
+     * fuente —`CMMIB10`, la de los vectores de LaTeX, también—, y no es un énfasis que pintar. Con geometría no
+     * hay tramos de cursiva ni de negrita, y sí títulos; el mismo documento sin geometría sí los da, así que la
+     * fila no pasa por nada.
+     */
+    "un PDF (con geometría) no da cursivas ni negritas, aunque sus trozos las traigan; sus títulos, sí" {
+        val pdf = Docs.doc(
+            Docs.page(0).copy(
+                lines = listOf(
+                    line("Teorema 1", role = LineRole.HEADING, headingLevel = 1, bold = true),
+                    TextLine(
+                        listOf(
+                            TextRun("Sea "),
+                            TextRun("v", fontName = "CMMIB10", isBold = true),
+                            TextRun(" un vector y "),
+                            TextRun("A", isItalic = true),
+                            TextRun(" una matriz."),
+                        ),
+                        breakAfter = LineBreak.PARAGRAPH,
+                    ),
+                    line("Una línea entera en negrita.", bold = true),
+                ),
+            ),
+        )
+
+        val composed = DocumentComposer.compose(pdf)
+
+        composed.body shouldBe "Sea v un vector y A una matriz.\nUna línea entera en negrita."
+        composed.styles.spans.shouldBeEmpty()
+        composed.styles.headings shouldContainExactly listOf(StyledHeading("Teorema 1", 1, 0))
+        // sin geometría, los mismos trozos son estilos declarados y se pintan
+        val declared = DocumentComposer.compose(pdf.copy(meta = pdf.meta.copy(hasGeometry = false)))
+        declared.under(StyleKind.BOLD) shouldContainExactly listOf("v", "Una línea entera en negrita.")
+        declared.under(StyleKind.ITALIC) shouldContainExactly listOf("A")
+    }
+
     "un documento sin nada marcado ni títulos da los estilos vacíos" {
         DocumentComposer.compose(Docs.plain("Uno." to LineBreak.PARAGRAPH)).styles shouldBe TextStyles.EMPTY
         DocumentComposer.compose(DocumentModel(emptyList())).styles shouldBe TextStyles.EMPTY
@@ -219,8 +256,14 @@ class ComposedStylesTest : StringSpec({
     "la cursiva cubre justo las mayúsculas del cuerpo y la negrita justo las cifras, en tramos máximos (propiedad)" {
         checkAll(PropTestConfig(iterations = 300), styledDocs) { doc ->
             val composed = DocumentComposer.compose(doc)
-            checkCoverage(composed, StyleKind.ITALIC) { it.isUpperCase() }
-            checkCoverage(composed, StyleKind.BOLD) { it.isDigit() }
+            if (doc.meta.hasGeometry) {
+                // con geometría (un PDF) la cursiva y la negrita no son estilos declarados: no se pintan (B22)
+                composed.styles.spans.filter { it.kind == StyleKind.ITALIC || it.kind == StyleKind.BOLD }
+                    .shouldBeEmpty()
+            } else {
+                checkCoverage(composed, StyleKind.ITALIC) { it.isUpperCase() }
+                checkCoverage(composed, StyleKind.BOLD) { it.isDigit() }
+            }
         }
     }
 })
@@ -317,7 +360,7 @@ private fun styledLine(r: Random): TextLine {
     )
 }
 
-/** Documentos sin geometría de una a tres páginas, con todo mezclado. */
+/** Documentos de una a tres páginas, con geometría o sin ella, con todo mezclado. */
 private val styledDocs: Arb<DocumentModel> = arbitrary { rs ->
     val r = rs.random
     val pages = List(r.nextInt(1, 4)) { index -> Page(index, 0f, 0f, List(r.nextInt(0, 11)) { styledLine(r) }) }

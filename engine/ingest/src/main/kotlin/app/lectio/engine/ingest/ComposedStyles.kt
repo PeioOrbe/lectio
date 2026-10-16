@@ -87,7 +87,12 @@ internal class TidiedLine private constructor(
  *
  * - **Cursiva y negrita**, una por trozo marcado, sobre su texto ya arreglado y sin los espacios de sus
  *   extremos. Dos tramos del mismo tipo separados solo por el espacio de una unión, o por nada (una palabra
- *   cortada que se unió), son uno: el de una frase en cursiva que salta de renglón.
+ *   cortada que se unió), son uno: el de una frase en cursiva que salta de renglón. Solo con [runStyles]: en
+ *   un documento sin geometría, cuyo extractor **declara** el estilo de cada trozo —el EPUB, por sus `<em>` y
+ *   `<strong>`—. En uno con geometría (el PDF) la negrita del trozo es una conjetura sacada del nombre y del
+ *   peso de la fuente, que vale para buscar títulos (§3.7) pero no para pintar: una fuente matemática en
+ *   negrita no es un énfasis. El PDF se queda como antes de la fase 11, sin cursivas ni negritas, y sus
+ *   estilos son sus títulos o nada (revisión de la capa B, B22).
  * - **Citas**, una por párrafo cuyas líneas son todas de [LineBlock.QUOTE], del principio al final del
  *   párrafo. Un párrafo con una línea de cita y otra que no lo es no se da por cita: lo que no se sabe no se
  *   pinta.
@@ -100,7 +105,10 @@ internal class TidiedLine private constructor(
  * Nada de esto toca el cuerpo: lo escribe [DocumentComposer] con [DocumentComposer.tidy], igual que antes
  * de la fase 11, y la huella no cambia.
  */
-internal class StyleCollector {
+internal class StyleCollector(
+    /** Si la cursiva y la negrita de los trozos son estilos que pintar: true sin geometría (ver arriba). */
+    private val runStyles: Boolean,
+) {
     private val italic = ArrayList<StyleSpan>()
     private val bold = ArrayList<StyleSpan>()
     private val scenes = ArrayList<StyleSpan>()
@@ -123,7 +131,7 @@ internal class StyleCollector {
             scenePending = false
         }
         lines += BodyLine(start, start + text.length, quote = line.block == LineBlock.QUOTE)
-        if (line.runs.any { it.isItalic || it.isBold }) {
+        if (runStyles && line.runs.any { it.isItalic || it.isBold }) {
             val tidied = TidiedLine.of(line.text)
             // siempre coinciden; si algún día no, la línea se queda sin tramos antes que con unos torcidos
             if (tidied.text == text) runSpans(line, tidied, start)
