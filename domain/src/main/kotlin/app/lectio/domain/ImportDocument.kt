@@ -107,13 +107,19 @@ data class ImportDetails(
  * - [save]: guarda el texto de la instantánea revisada. Mismo `contentHash` que uno existente: no se
  *   duplica; si estaba quitado de la biblioteca se devuelve a ella (`restore`), y se devuelve el que
  *   había con `alreadyExisted`. Si no, un [app.lectio.core.model.TextRecord] con la fuente del
- *   formato (PDF, TXT, MARKDOWN), `originalUri` = la URI (solo referencia, docs/10 §28a),
+ *   formato (PDF, EPUB, TXT, MARKDOWN), `originalUri` = la URI (solo referencia, docs/10 §28a),
  *   `extractionQuality` = la puntuación de la instantánea, `ocrUsed` = false, las métricas del
- *   cuerpo, el léxico en uso y la procedencia de la revisión (los limpiadores apagados, las uniones
- *   aplicadas y las que el usuario decidió, el editor, las páginas elegidas y los identificadores de
- *   fórmula) y, en un PDF, su mapa de páginas ([pageMapOf]); con sus segmentos
- *   ([SegmentPlan.toRecords]), sus notas y su bibliografía, todo o nada. Devuelve también el primer
- *   trozo, que es por donde se empieza a leer.
+ *   cuerpo, el léxico en uso, la serie que declare el original (G592) y la procedencia de la revisión
+ *   (los limpiadores apagados, las uniones aplicadas y las que el usuario decidió, el editor, las
+ *   páginas elegidas y los identificadores de fórmula) y, en un PDF, su mapa de páginas ([pageMapOf]);
+ *   con sus segmentos ([SegmentPlan.toRecords]), sus notas y su bibliografía, todo o nada. Devuelve
+ *   también el primer trozo, que es por donde se empieza a leer.
+ * - Y, ya con la fila, lo que la acompaña fuera de la base ([TextAssetRepository]): los **estilos** de la
+ *   instantánea (G591), y la **portada** si el extractor trajo una (G593). Los estilos se escriben
+ *   siempre, también los de un PDF o un TXT, que son solo sus títulos o ninguno: unos estilos vacíos
+ *   dicen «se buscaron y no había», que no es lo mismo que no tener fichero. La portada que no se deja reducir
+ *   a miniatura no se guarda y la importación sigue: el libro se queda sin portada, como uno que no la
+ *   traía. Reimportar el mismo contenido repone las dos cosas si faltan ([TextImports.reimported]).
  *
  * Tres precisiones sobre cuándo y con qué se juzga que un documento está escaneado:
  *
@@ -141,10 +147,15 @@ data class ImportDetails(
  * cuerpo entero acabe siendo título, nota o bibliografía sí llega a la revisión, y es ella la que
  * dice que no hay nada que guardar ([ReviewSnapshot.canSave]).
  */
-@Suppress("TooManyFunctions") // un caso de uso por paso de docs/05 §1: abrir, juzgar, extraer, revisar y guardar
+@Suppress(
+    "TooManyFunctions", // un caso de uso por paso de docs/05 §1: abrir, juzgar, extraer, revisar y guardar
+    "LongParameterList", // los extractores, los dos repositorios del texto, los ajustes, la lengua, el reloj y los ids
+)
 class ImportDocument(
     private val extractors: Set<DocumentExtractor>,
     private val texts: TextRepository,
+    /** Los estilos y la portada (fase 11), que viven junto al cuerpo y no en la base. */
+    private val assets: TextAssetRepository,
     private val settings: SettingsRepository,
     private val profile: LanguageProfile,
     private val clock: Clock,
@@ -221,16 +232,31 @@ class ImportDocument(
         snapshot: ReviewSnapshot,
         details: ImportDetails,
     ): ImportOutcome {
-        val body = snapshot.composed.body
+        val composed = snapshot.composed
+        val body = composed.body
         require(snapshot.metrics.wordCount > 0) { "el texto revisado no tiene palabras" }
         val hash = ContentHash.sha256(body)
+        val coverImage = review.cover?.bytes
         texts.findByHash(hash)?.let {
-            return TextImports.reimported(texts, it, body, snapshot.composed.footnotes, snapshot.composed.bibliography)
+            return TextImports.reimported(
+                texts,
+                it,
+                body,
+                composed.footnotes,
+                composed.bibliography,
+                assets = assets,
+                styles = composed.styles,
+                coverImage = coverImage,
+            )
         }
         val id = ids.newId()
         val record = newRecord(id, hash, review, snapshot, details)
         val segments = snapshot.plan.toRecords(id, ids)
-        texts.save(record, body, segments, snapshot.composed.footnotes, snapshot.composed.bibliography)
+        texts.save(record, body, segments, composed.footnotes, composed.bibliography)
+        // después de la fila, que es lo que el repositorio exige: sin ella nadie borraría los ficheros
+        assets.saveStyles(id, composed.styles)
+        // false si la imagen no se deja reducir: el libro se queda sin portada y la importación sigue
+        if (coverImage != null) assets.saveCoverImage(hash, coverImage)
         return ImportOutcome(record, alreadyExisted = false, firstChunk = TextImports.firstChunk(segments))
     }
 
@@ -294,8 +320,23 @@ class ImportDocument(
             qualityFormulaId = ImportProvenance.QUALITY_FORMULA,
             difficultyFormulaId = ImportProvenance.DIFFICULTY_FORMULA,
             genreSuggested = snapshot.suggestedGenre,
+            series = seriesOf(review.info),
+            seriesIndex = seriesIndexOf(review.info),
         )
     }
+
+    /**
+     * La serie que declara el original (G592), sin espacios en los extremos; null si no declara ninguna o
+     * la deja en blanco, que es «sin serie conocida».
+     */
+    private fun seriesOf(info: DocumentInfo?): String? = info?.series?.trim()?.ifEmpty { null }
+
+    /**
+     * El número dentro de la serie, solo si es finito y hay serie: un número sin serie no dice de qué es,
+     * y el infinito o NaN que da leer mal un `series_index` no es un número que guardar (`TextRecord`).
+     */
+    private fun seriesIndexOf(info: DocumentInfo?): Double? =
+        info?.seriesIndex?.takeIf { it.isFinite() && seriesOf(info) != null }
 
     /**
      * El mapa de páginas del texto (fase 9, `TextRecord.pageMap`): dónde empieza cada página del
@@ -338,7 +379,7 @@ class ImportDocument(
         onProgress: (done: Int, total: Int) -> Unit,
     ): ExtractOutcome =
         when (val r = request.extractor.extract(request.ref, request.password, request.pages, onProgress)) {
-            is ExtractResult.Extracted -> judge(request, info, r.doc, sampled)
+            is ExtractResult.Extracted -> judge(request, info, r, sampled)
             ExtractResult.PasswordRequired -> ExtractOutcome.PasswordRequired
             ExtractResult.WrongPassword -> ExtractOutcome.WrongPassword
             is ExtractResult.Unreadable -> ExtractOutcome.Unreadable(r.reason)
@@ -347,14 +388,16 @@ class ImportDocument(
     /**
      * Escaneado, vacío o listo para revisar. Del documento entero decide el veredicto de las muestras;
      * de un rango elegido, el veredicto y además que el rango no tenga ninguna línea de cuerpo con
-     * letras (el PDF mixto del KDoc de la clase).
+     * letras (el PDF mixto del KDoc de la clase). La revisión se lleva la portada que traiga
+     * [extracted], para guardarla con el texto.
      */
     private suspend fun judge(
         request: Request,
         info: DocumentInfo,
-        doc: DocumentModel,
+        extracted: ExtractResult.Extracted,
         sampled: ScanVerdict?,
     ): ExtractOutcome {
+        val doc = extracted.doc
         val verdict = sampled ?: scanVerdict(request, info, doc)
         val hasBody = doc.allLines().any { line -> line.role == LineRole.BODY && line.text.any { it.isLetter() } }
         val scanned = verdict?.takeIf { it.scanned && (request.pages == null || !hasBody) }
@@ -369,6 +412,7 @@ class ImportDocument(
                     pages = request.pages,
                     profile = profile,
                     chunkConfig = TextImports.chunkConfig(settings.preferences.first()),
+                    cover = extracted.cover,
                 ),
             )
         }
