@@ -225,6 +225,44 @@ class ImportFileViewModelTest : StringSpec({
         }
     }
 
+    /**
+     * B34 de la revisión de la capa B: el DRM de un EPUB de verdad se reconoce **al abrir** (`EpubBook.open`), no
+     * al extraer. Llega como `OpenResult.Unreadable` con su motivo y se dice con su frase, sin llegar a extraer.
+     */
+    "el DRM que se reconoce al abrir se dice con su frase, sin extraer nada" {
+        importTest { importer, _ ->
+            importer.opens += OpenResult.Unreadable(UnreadableReasons.DRM)
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            vm.step shouldBe ImportStep.Failed(ImportProblem.DRM)
+            importer.extractions shouldBe emptyList()
+            importer.scanChecks shouldBe 0
+        }
+    }
+
+    /**
+     * B25: un EPUB se extrae fichero a fichero por su spine, y esos ficheros no son las páginas de ningún lector;
+     * un texto es una sola parte. Solo un PDF cuenta páginas.
+     */
+    "la extracción cuenta páginas en un PDF y partes en lo demás" {
+        listOf(
+            ImportSamples.info(TextSource.EPUB, pages = 1) to ExtractionUnit.PARTS,
+            ImportSamples.info(TextSource.TXT, pages = 1) to ExtractionUnit.PARTS,
+            ImportSamples.info(TextSource.MARKDOWN, pages = 1) to ExtractionUnit.PARTS,
+            ImportSamples.info(TextSource.PDF, pages = 1) to ExtractionUnit.PAGES,
+        ).forEach { (info, unit) ->
+            importTest { importer, _ ->
+                importer.opens += OpenResult.Opened(info)
+                val vm = viewModel(importer)
+                var seen: ImportStep? = null
+                importer.duringExtract = { seen = vm.step }
+                vm.begin(ImportSamples.URI)
+                seen shouldBe ImportStep.Extracting(done = 1, total = 1, unit = unit)
+                vm.step.shouldBeInstanceOf<ImportStep.Review>()
+            }
+        }
+    }
+
     // --- antes del selector, si parece escaneado (E6c, docs/05 §5.1) ---
 
     "un PDF de 300 páginas escaneado se rechaza antes del selector, sin extraer nada (docs/05 §5.1)" {
@@ -794,6 +832,9 @@ private open class FakeImporter : DocumentImporter {
     val saved = mutableListOf<ImportDetails>()
     var saveOutcome: () -> ImportOutcome = { ImportOutcome(ImportSamples.textRecord(), alreadyExisted = false) }
 
+    /** Lo que pasa dentro de `extract`, después de dar el progreso: así se ve el paso mientras se extrae. */
+    var duringExtract: () -> Unit = {}
+
     /** Lo que contesta `looksScanned`: null por defecto, que no afirma nada. */
     var scanVerdict: () -> ScanVerdict? = { null }
     var scanChecks = 0
@@ -832,6 +873,7 @@ private open class FakeImporter : DocumentImporter {
     ): ExtractOutcome {
         extractions += Extraction(password, pages)
         onProgress(1, 1)
+        duringExtract()
         return extractOutcomes.removeFirstOrNull() ?: ExtractOutcome.Ready(ImportSamples.review(opened, ref, pages))
     }
 

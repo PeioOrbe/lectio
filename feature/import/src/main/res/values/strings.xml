@@ -47,6 +47,14 @@
         <item quantity="one">%1$d de %2$d página</item>
         <item quantity="other">%1$d de %2$d páginas</item>
     </plurals>
+    <!--
+      B25: lo que no es un PDF no tiene páginas. Un EPUB se extrae fichero a fichero, y esos ficheros no son las
+      páginas de ningún lector: se cuentan como partes. El plural va con el total (%2$d).
+    -->
+    <plurals name="import_extracting_progress_parts">
+        <item quantity="one">%1$d de %2$d parte</item>
+        <item quantity="other">%1$d de %2$d partes</item>
+    </plurals>
     <string name="import_cleaning">Limpiando y midiendo el texto…</string>
 
     <!-- lo que impide revisar -->

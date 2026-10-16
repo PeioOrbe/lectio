@@ -180,7 +180,10 @@ private fun PasswordDialog(
     )
 }
 
-/** Progreso por página (docs/05 §2.1: un PDF grande tarda); después, la primera revisión. */
+/**
+ * Progreso por página en un PDF (docs/05 §2.1: un PDF grande tarda) y por partes en lo demás, que no tiene
+ * páginas: los ficheros de un EPUB no son las de ningún lector (B25). Después, la primera revisión.
+ */
 @Composable
 private fun ExtractingContent(step: ImportStep.Extracting) {
     CenteredMessage {
@@ -193,9 +196,13 @@ private fun ExtractingContent(step: ImportStep.Extracting) {
                 progress = { if (step.total > 0) step.done.toFloat() / step.total else 0f },
                 modifier = Modifier.fillMaxWidth(),
             )
-            // el plural va con el total: «1 de 1 página», «12 de 52 páginas»
+            // el plural va con el total: «1 de 1 página», «12 de 52 páginas», «12 de 27 partes»
+            val progress = when (step.unit) {
+                ExtractionUnit.PAGES -> R.plurals.import_extracting_progress
+                ExtractionUnit.PARTS -> R.plurals.import_extracting_progress_parts
+            }
             Text(
-                pluralStringResource(R.plurals.import_extracting_progress, step.total, step.done, step.total),
+                pluralStringResource(progress, step.total, step.done, step.total),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

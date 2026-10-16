@@ -43,6 +43,10 @@
         <item quantity="one">%1$d of %2$d page</item>
         <item quantity="other">%1$d of %2$d pages</item>
     </plurals>
+    <plurals name="import_extracting_progress_parts">
+        <item quantity="one">%1$d of %2$d part</item>
+        <item quantity="other">%1$d of %2$d parts</item>
+    </plurals>
     <string name="import_cleaning">Cleaning and measuring the text…</string>
 
     <!-- what prevents a review -->

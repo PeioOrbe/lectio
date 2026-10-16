@@ -325,7 +325,8 @@ class ImportFileViewModel internal constructor(
         val ref = ref ?: return
         this.pages = pages
         val total = pages?.size ?: info?.pageCount ?: 0
-        _uiState.update { it.copy(step = ImportStep.Extracting(done = 0, total = total)) }
+        val unit = extractionUnit(info)
+        _uiState.update { it.copy(step = ImportStep.Extracting(done = 0, total = total, unit = unit)) }
         workJob?.cancel()
         workJob = viewModelScope.launch {
             val outcome = attempt { importer.extract(ref, password, pages, ::progress) }.getOrElse {
@@ -386,7 +387,8 @@ class ImportFileViewModel internal constructor(
         )
         _uiState.update { state ->
             val step = state.step as? ImportStep.Extracting
-            state.copy(step = ImportStep.Extracting(step?.total ?: 0, step?.total ?: 0, cleaning = true))
+                ?: ImportStep.Extracting(done = 0, total = 0, unit = extractionUnit(info))
+            state.copy(step = step.copy(done = step.total, cleaning = true))
         }
         val first = attempt { withContext(evaluation) { importer.evaluate(review, choices) } }.getOrElse {
             fail(ImportProblem.UNREADABLE, it.message)
@@ -594,6 +596,14 @@ class ImportFileViewModel internal constructor(
          * cifra no serían las de ningún lector, así que no pasa por el selector ni enseña «p. N».
          */
         fun hasPages(info: DocumentInfo?): Boolean = info != null && info.source == TextSource.PDF && info.pageCount > 1
+
+        /**
+         * En qué cuenta su progreso la extracción: páginas solo en un PDF. Un EPUB avanza fichero a fichero por
+         * su spine, y esos ficheros no son páginas de ningún lector (B25); un texto o un Markdown son una sola
+         * parte.
+         */
+        fun extractionUnit(info: DocumentInfo?): ExtractionUnit =
+            if (info?.source == TextSource.PDF) ExtractionUnit.PAGES else ExtractionUnit.PARTS
 
         const val MAX_THUMBNAILS = 40
 

@@ -34,13 +34,14 @@ sealed interface ImportStep {
     data class Pages(val selection: PageSelectionUi) : ImportStep
 
     /**
-     * Extrayendo: [done] de [total] páginas (docs/05 §2.1, un PDF grande tarda). Con [cleaning], ya
+     * Extrayendo: [done] de [total] (docs/05 §2.1, un PDF grande tarda), contados en [unit]. Con [cleaning], ya
      * extraído, la cadena de limpiadores y las medidas de la primera revisión.
      */
     data class Extracting(
         val done: Int,
         val total: Int,
         val cleaning: Boolean = false,
+        val unit: ExtractionUnit = ExtractionUnit.PAGES,
     ) : ImportStep
 
     /**
@@ -58,6 +59,18 @@ sealed interface ImportStep {
     ) : ImportStep
 
     data class Review(val review: ReviewUi) : ImportStep
+}
+
+/** En qué cuenta la extracción su progreso: lo que el extractor recorre, con su nombre. */
+enum class ExtractionUnit {
+    /** Las páginas del PDF original. */
+    PAGES,
+
+    /**
+     * Las partes del fichero: los documentos de un EPUB, uno por fichero XHTML, o el texto entero de un TXT.
+     * No son páginas de ningún lector, y decir «12 de 27 páginas» sería falso (revisión de la capa B, B25).
+     */
+    PARTS,
 }
 
 enum class ImportProblem {
