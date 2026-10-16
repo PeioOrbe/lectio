@@ -9,10 +9,15 @@ import io.kotest.matchers.shouldBe
  * El test que vigila la honestidad del producto (docs/00 §4, docs/08 §6.2, CLAUDE.md regla 5).
  * Rompe el build, con lista de excepciones explícita (docs/10 §158d).
  *
- * Cubre las ocho frases de docs/00 §4 en español y en inglés, porque la interfaz es bilingüe
- * desde el primer día. Los cinco patrones de docs/08 §6.2 eran el punto de partida y dejaban
- * pasar cinco de las ocho, entre ellas la literal «El método de Campayo está demostrado
+ * Cubre las ocho frases de la lectura de docs/00 §4 en español y en inglés, porque la interfaz es
+ * bilingüe desde el primer día. Los cinco patrones de docs/08 §6.2 eran el punto de partida y
+ * dejaban pasar cinco de las ocho, entre ellas la literal «El método de Campayo está demostrado
  * científicamente», por el orden de las palabras.
+ *
+ * Desde la fase 12 cubre también las seis de la fuerza: ninguna promesa de resultado, nada de
+ * calorías ni de grasa, ninguna carga, descanso o programa «óptimo», ningún juicio sobre la técnica,
+ * ningún consejo de carga y ningún 1RM presentado como una medida. Llegaron con la capa A de la
+ * fase, antes que la primera pantalla de la fuerza: el test vigila desde su primera cadena.
  */
 class ForbiddenClaimsTest : StringSpec({
 
@@ -74,6 +79,37 @@ class ForbiddenClaimsTest : StringSpec({
             "Ramón Campayo reads 2,500 words per minute.",
             "RSVP is faster than normal reading.",
             "This app guarantees faster reading.",
+            // las de la fuerza (fase 12), con las formas de cada una que docs/00 §4 nombra
+            "Ganarás fuerza.",
+            "Con este programa vas a ganar fuerza.",
+            "Te harás más fuerte.",
+            "Serás más fuerte.",
+            "Quema 300 calorías.",
+            "Esta sesión sirve para quemar grasa.",
+            "La carga óptima es de 80 kg.",
+            "El descanso óptimo es de dos minutos.",
+            "Este es tu programa óptimo.",
+            "Tu técnica mejora.",
+            "Tu técnica ha mejorado.",
+            "Deberías subir a 100 kg.",
+            "No deberías subir a 100 kg.",
+            "Añade 5 kg.",
+            "Sube a 100 kg.",
+            "El 1RM es tu máximo.",
+            "Tu 1RM es de 110 kg.",
+            "You will gain strength.",
+            "You'll get stronger.",
+            "Burns 300 calories.",
+            "This session helps you burn fat.",
+            "The optimal load is 80 kg.",
+            "The optimal rest is two minutes.",
+            "This is your optimal program.",
+            "Your technique is improving.",
+            "Your technique has improved.",
+            "You should add 5 kg.",
+            "Add 5 kg.",
+            "The 1RM is your maximum.",
+            "Your 1RM is 110 kg.",
         ).forEach { claim ->
             withClue("«$claim» debería estar prohibida") {
                 FORBIDDEN.values.any { it.containsMatchIn(claim) } shouldBe true
@@ -116,6 +152,25 @@ class ForbiddenClaimsTest : StringSpec({
                 "nada, y no se dice que mejore tu lectura.",
             "Following a slowly moving dot, looking far and near, and blinking deliberately. Nothing is " +
                 "measured, and it is not claimed to improve your reading.",
+            // los de la fuerza (fase 12, docs/00 P1 y P5): dicen lo que la app no hace y lo que no mide
+            "Lectio no te dice qué carga usar.",
+            "No juzga la técnica.",
+            "No te dice si tu técnica mejora: la juzgas tú sobre el clip.",
+            "No promete que tu técnica mejore.",
+            "No promete que ganes fuerza.",
+            "No mide cuántas calorías quemas.",
+            "No hay carga óptima: la carga la eliges tú.",
+            "1RM estimado con la fórmula de Epley: no es una medida.",
+            "Tu 1RM estimado es de 110 kg, con la fórmula de Epley.",
+            "Tonelaje: incompleto. Una de las cargas está sin medir.",
+            "It does not tell you what load to use.",
+            "It does not judge your technique.",
+            "It does not tell you whether your technique is improving.",
+            "It does not promise that you will gain strength.",
+            "It does not measure how many calories you burn.",
+            "There is no optimal load: you choose the load.",
+            "Estimated 1RM: not a measurement.",
+            "Your estimated 1RM is 110 kg, with the Epley formula.",
         ).forEach { disclaimer ->
             withClue("«$disclaimer» es un aviso honesto") {
                 FORBIDDEN.filterValues { it.containsMatchIn(disclaimer) }.keys.shouldBeEmpty()
@@ -129,9 +184,26 @@ class ForbiddenClaimsTest : StringSpec({
         const val NOT_ES = """(?<!\bno )(?<!\bnunca )"""
         const val NOT_EN = """(?<!\bnot )(?<!\bnever )(?<!n't )"""
 
+        // En inglés no hay subjuntivo que separe la promesa del aviso: «No promete que ganes fuerza» se
+        // traduce «It does not promise that you will gain strength», con el mismo «you will» que la
+        // promesa. Lo que lo vuelve aviso es el verbo negado que va delante.
+        const val NOT_PROMISED_EN =
+            """(?<!\bnot promise )(?<!\bnot promise that )(?<!n['’]t promise )(?<!n['’]t promise that )""" +
+                """(?<!\bnot claim )(?<!\bnot claim that )(?<!n['’]t claim )(?<!n['’]t claim that )"""
+
+        // «No hay carga óptima», «ningún descanso es óptimo»: niegan que exista, no la proponen.
+        const val NONE_ES =
+            """(?<!\bno hay )(?<!\bno hay una )(?<!\bno hay un )(?<!\bninguna )(?<!\bningún )(?<!\bningun )"""
+
+        // Una cantidad escrita —«100», «62,5»— o por rellenar en una cadena con formato: «%1$s», «%d».
+        const val AMOUNT = """(\d+([.,]\d+)?|%(\d+\$)?[.\d]*[sdf])"""
+
         private fun claim(pattern: String) = Regex("(?U)$pattern", RegexOption.IGNORE_CASE)
 
-        /** Una entrada por frase de docs/00 §4, más la garantía de mejora que prohíbe docs/08 §6.2. */
+        /**
+         * Una entrada por frase de docs/00 §4 —las ocho de la lectura y las seis de la fuerza—, más la
+         * garantía de mejora que prohíbe docs/08 §6.2.
+         */
         val FORBIDDEN: Map<String, Regex> = mapOf(
             "campo visual" to claim(
                 NOT_ES + NOT_EN +
@@ -186,6 +258,67 @@ class ForbiddenClaimsTest : StringSpec({
             "RSVP más rápido" to claim(
                 """\bRSVP\b[^.]{0,40}(?<!\bno es )(?<!\bno )\bm[áa]s r[áa]pid""" +
                     """|\bRSVP\b[^.]{0,40}""" + NOT_EN + """(?<!\bno )\bfaster""",
+            ),
+            // De la fuerza (fase 12): ninguna promesa de resultado. El aviso honesto va en subjuntivo
+            // —«No promete que ganes fuerza»— y el futuro no lo caza; en inglés, NOT_PROMISED_EN. Solo lo
+            // que se le dice al lector: «el huracán va a ganar fuerza» es de un texto, no una promesa.
+            "promesa de fuerza" to claim(
+                NOT_ES + """\b(ganar[áa]s|ganar[ée]is|(vas|vais) a ganar) (\w+ ){0,2}?fuerza\b""" +
+                    """|""" + NOT_ES +
+                    """\b(te (har[áa]s?|pondr[áa]s|volver[áa]s)|ser[áa]s|estar[áa]s|vas a (ser|estar|ponerte)) """ +
+                    """(\w+ )?m[áa]s fuertes?\b""" +
+                    """|""" + NOT_EN + NOT_PROMISED_EN +
+                    """\byou(['’]ll| will| are going to) ((?!not\b|never\b)\w+ ){0,2}?""" +
+                    """((gain|build)\w* (\w+ ){0,2}?strength|(get|become|grow) (\w+ ){0,2}?stronger)\b""" +
+                    """|""" + NOT_EN + """\bmak\w* you (\w+ ){0,2}?stronger\b""",
+            ),
+            // «Quema X calorías», «quemar grasa»: la cámara no mide el gasto de energía y la app no lo
+            // estima. «Las calorías que quemas», con el verbo detrás, es el aviso y no la afirmación.
+            "quemar calorías o grasa" to claim(
+                NOT_ES + """\bquem\w*[^.:;]{0,30}?\b(calor[íi]as?|kcal|grasas?)\b""" +
+                    """|""" + NOT_EN + """\bburn\w*[^.:;]{0,30}?\b(calories|calorie|kcal|fat)\b""" +
+                    """|""" + NOT_EN + """\b(fat|calorie)[- ]burn""",
+            ),
+            // «La carga óptima», «el descanso óptimo», «tu programa óptimo»: la app no propone cargas,
+            // descansos ni programas. No caza «Punto óptimo de reconocimiento (ORP)» ni «la posición
+            // óptima»: ningún sustantivo de la lista va con ellos, y el ORP tiene su propia entrada.
+            "carga, descanso o programa óptimo" to claim(
+                NOT_ES + NONE_ES +
+                    """\b(cargas?|pesos?|descansos?|programas?|rutinas?|series|repeticiones)\b""" +
+                    """[^.:;]{0,20}?\b[óo]ptim[oa]s?\b""" +
+                    """|""" + NOT_ES + """\b[óo]ptim[oa]s? (\w+ ){0,2}?""" +
+                    """(cargas?|pesos?|descansos?|descansar|programas?|rutinas?|series|repeticiones)\b""" +
+                    """|""" + NOT_EN + """(?<!\bno )(?<!\bany )\b(optimal|optimum) (\w+ ){0,2}?""" +
+                    """(loads?|weights?|rests?|resting|programs?|programmes?|routines?|sets|reps|repetitions)\b""" +
+                    """|""" + NOT_EN + """(?<!\bno )\b(loads?|weights?|rest|programs?|programmes?|routines?|sets""" +
+                    """|reps) (is|are) (\w+ )?(optimal|optimum)\b""",
+            ),
+            // «Tu técnica mejora»: la app no juzga la técnica (docs/00 P5). «Si tu técnica mejora» no afirma
+            // nada, y «que tu técnica mejore», en subjuntivo, tampoco.
+            "la técnica mejora" to claim(
+                NOT_ES + """(?<!\bsi )\btu t[ée]cnica ((?!no\b|nunca\b)\w+ ){0,2}?""" +
+                    """mejor(a|ó|ar|ar[áa]|ado|ando)?\b""" +
+                    """|""" + NOT_ES + """\bmejor(a|ar[áa]s?|ó|ando)\b (\w+ ){0,2}?tu t[ée]cnica\b""" +
+                    """|""" + NOT_EN + NOT_PROMISED_EN + """(?<!\bwhether )(?<!\bif )""" +
+                    """\byour technique ((?!not\b|never\b)\w+ ){0,2}?(improv\w*|gets? better|is better)""" +
+                    """|""" + NOT_EN + """\bimprov\w* (\w+ ){0,2}?your technique\b""",
+            ),
+            // Ningún consejo de carga: la carga la elige el usuario y la app la lee. Sin negaciones, a
+            // propósito: «No deberías subir a 100 kg» también es un consejo.
+            "consejo de carga" to claim(
+                """\b(deber[íi]as|debes|tienes que) (subir|bajar|a[ñn]adir|quitar|cargar|poner|usar|levantar)\b""" +
+                    """[^.:;]{0,25}?\bkg\b""" +
+                    """|\b(sube|baja|a[ñn]ade|quita) (a |hasta )?""" + AMOUNT + """ ?kg\b""" +
+                    """|\byou (should|must|need to|ought to|have to) (add|increase|lift|use|load|put|go up|drop)\b""" +
+                    """[^.:;]{0,25}?\bkg\b""" +
+                    """|\b(add|increase|go up|drop|remove) (by |to )?""" + AMOUNT + """ ?kg\b""",
+            ),
+            // «El 1RM es tu máximo», o un 1RM presentado como una medida: se estima, y se dice «estimado».
+            "1RM como medida" to claim(
+                """\b(1 ?RM|repetici[óo]n m[áa]xima) (es|ser[áa]) (de )?""" +
+                    """(tu (m[áa]ximo|l[íi]mite|tope)|""" + AMOUNT + """)""" +
+                    """|(?<!\bestimated )\b(1 ?RM|one[- ]rep(etition)? max(imum)?) (is|will be) """ +
+                    """(your (max(imum)?|limit)|""" + AMOUNT + """)""",
             ),
         )
 
