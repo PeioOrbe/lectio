@@ -68,6 +68,8 @@ class RoomDataExporter(
     private val transferTests get() = lectio.transferDao()
     private val bookQuizzes get() = lectio.bookQuizDao()
     private val summaries get() = lectio.summaryDao()
+    private val bookmarks get() = lectio.bookmarkDao()
+    private val highlights get() = lectio.highlightDao()
 
     override suspend fun writeTo(
         out: OutputStream,
@@ -133,6 +135,11 @@ class RoomDataExporter(
             // son la única copia.
             bookQuizzes = bookQuizzes.allQuizzesForExport().map { it.toRecord() },
             bookQuizItems = bookQuizzes.allItemsForExport().map { it.toRecord() },
+            // Las dos de la v12 (fase 11), con el mismo aviso: sin estas líneas el paquete saldría con dos
+            // cabeceras y cero filas, que se lee como «no se marcó nada», y el volcado perdería las marcas y
+            // las notas del lector. Los traductores son los de `RoomAnnotationRepository`, la única copia.
+            bookmarks = bookmarks.allForExport().map { it.toRecord() },
+            highlights = highlights.allForExport().map { it.toRecord() },
             // Las seis que solo van al volcado. Se leen siempre, también para el paquete, y ahí las
             // ignora `ResearchBundleWriter`: son unos cientos de filas contra las decenas de miles
             // de `presentation_sample`, y partir la lectura en dos caminos es una forma de que uno

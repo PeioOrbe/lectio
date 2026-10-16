@@ -21,8 +21,10 @@ import app.lectio.core.model.TransferTestRecord
 import app.lectio.data.export.BackupParse
 import app.lectio.data.export.BookQuizCsv
 import app.lectio.data.export.BookQuizItemCsv
+import app.lectio.data.export.BookmarkCsv
 import app.lectio.data.export.ExperimentCsv
 import app.lectio.data.export.FullJsonReader
+import app.lectio.data.export.HighlightCsv
 import app.lectio.data.export.ProbeCsv
 import app.lectio.data.export.ResearchBundle
 import app.lectio.data.export.SessionCsv
@@ -83,16 +85,17 @@ class RoomDataExporterTest {
     }
 
     @Test
-    fun elPaqueteSaleConSusDieciochoTablasAunqueLaBaseEsteVacia() = runTest {
+    fun elPaqueteSaleConSusVeinteTablasAunqueLaBaseEsteVacia() = runTest {
         // Recién instalada no hay nada, y eso NO es lo mismo que no exportar: un fichero ausente se
         // lee como «esta versión no exportaba eso» y uno con cabecera y cero filas, como «no hubo».
         //
-        // Dieciocho, no trece: la decimotercera es `discontinuities.csv`, que la v9 añadió a la lista
+        // Veinte, no trece: la decimotercera es `discontinuities.csv`, que la v9 añadió a la lista
         // de docs/03 §5 por el motivo que está escrito allí y en el KDoc de `DiscontinuityCsv`; las
         // tres siguientes son las de la v10 —`experiments.csv`, `slots.csv` y `transfers.csv`—, que hasta
-        // la fase 8 estaban prometidas con el aviso de que no viajaban; y las dos últimas, las del
-        // cuestionario del libro de la v11 (fase 9). La cola del modelo del PC (`text_summary`) **no**
-        // está, y tampoco es un olvido: no es una medida y solo va al volcado.
+        // la fase 8 estaban prometidas con el aviso de que no viajaban; las dos siguientes, las del
+        // cuestionario del libro de la v11 (fase 9); y las dos últimas, las marcas del lector cómodo de la
+        // v12 (fase 11). La cola del modelo del PC (`text_summary`) **no** está, y tampoco es un olvido: no
+        // es una medida y solo va al volcado.
         //
         // El conjunto se escribe entero y a mano, y no se deduce de `ResearchBundleWriter.TABLES`: con
         // la lista del código a los dos lados, añadir un fichero que docs/03 §5 no recoja pasaría sin
@@ -108,6 +111,7 @@ class RoomDataExporterTest {
             "answers.csv", "timing.csv", "drills.csv", "drill_trials.csv", "fatigue.csv", "probes.csv",
             "discontinuities.csv", "experiments.csv", "slots.csv", "transfers.csv",
             "book_quizzes.csv", "book_quiz_items.csv",
+            "bookmarks.csv", "highlights.csv",
         )
         withClue("cada CSV vacío trae su cabecera y ninguna fila") {
             ficheros.getValue("sessions.csv") shouldBe SessionCsv.HEADER.joinToString(",") + "\n"
@@ -188,6 +192,29 @@ class RoomDataExporterTest {
         withClue("y la cola, en ninguno: no es una medida") {
             ficheros.values.none { "Las mareas suben y bajan" in it } shouldBe true
         }
+    }
+
+    @Test
+    fun lasMarcasDelLectorLleganAlVolcadoYAlPaquete() = runTest {
+        // Las dos consultas de exportación de la v12 contra el esquema real, con el mismo aviso que las
+        // anteriores: los campos de `ExportData` traen `emptyList()` por defecto, así que una línea que falte
+        // en `readAll()` compila y deja el paquete con dos cabeceras sin filas —«no se marcó nada»— y el
+        // volcado sin las notas del lector.
+        db.textDao().insert(FullBackup.text().toEntity())
+        RoomBookmarkRepository(db.bookmarkDao()).add(FullBackup.bookmark())
+        RoomHighlightRepository(db.highlightDao()).add(FullBackup.highlight())
+
+        val volcado = ByteArrayOutputStream().also { exporter.writeTo(it, ExportFormat.FULL_JSON) }
+        val leido = FullJsonReader.parse(String(volcado.toByteArray(), Charsets.UTF_8), LectioDatabase.VERSION)
+
+        leido.shouldBeInstanceOf<BackupParse.Ok>()
+        leido.backup.data.bookmarks shouldBe listOf(FullBackup.bookmark())
+        leido.backup.data.highlights shouldBe listOf(FullBackup.highlight())
+
+        val paquete = ByteArrayOutputStream().also { exporter.writeTo(it, ExportFormat.RESEARCH_BUNDLE) }
+        val ficheros = leer(paquete.toByteArray())
+        ficheros.getValue("bookmarks.csv") shouldBe BookmarkCsv.file(listOf(FullBackup.bookmark()))
+        ficheros.getValue("highlights.csv") shouldBe HighlightCsv.file(listOf(FullBackup.highlight()))
     }
 
     @Test
