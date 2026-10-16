@@ -16,8 +16,13 @@ import java.time.Instant
  * martes»: se ve en cualquier lectura posterior y en la pestaña «Marcas» de la ficha, y sigue valiendo
  * aunque las páginas se vuelvan a componer con otra letra. Por eso se anclan con **offsets del cuerpo
  * entero** (`texts/{id}.txt`), que no cambian al repaginar, y no con una página ni con un trozo. Y por eso
- * llevan **la cita**: lo que había en el cuerpo en ese sitio al marcarlo, para enseñarla en la lista sin
+ * llevan **la cita**: el texto de ese sitio tal como lo dio quien marcó, para enseñarla en la lista sin
  * leer el fichero y para poder ver, si algún día el cuerpo cambiara, que el offset ya no apunta a lo mismo.
+ *
+ * **La cita tiene un solo contrato, el mismo en las dos tablas, en `BookmarkRecord`/`HighlightRecord` y en
+ * el paquete de investigación**: se guarda **tal como la da quien crea la marca**, sin recortar ni
+ * normalizar, y cuánto texto lleva lo decide quien la crea. Ni la tabla, ni el repositorio, ni el volcado
+ * la tocan o la comprueban contra el cuerpo.
  *
  * **[textId] sí es clave ajena, con `CASCADE`**, al revés que en `session` o `book_quiz`, y es
  * deliberado: aquellas guardan lo que se midió o se preguntó aunque el texto se quite, y por eso un texto
@@ -50,7 +55,10 @@ data class BookmarkEntity(
     val textId: String,
     /** Offset en el cuerpo entero del texto, en caracteres; no cambia al repaginar. */
     val bodyOffset: Int,
-    /** Lo que había en el cuerpo en [bodyOffset] al marcarlo, recortado: lo que enseña la lista. */
+    /**
+     * La cita del cuerpo en [bodyOffset], tal como la dio quien puso el marcador: sin recortar ni normalizar,
+     * y con la longitud que él eligió. Es lo que enseña la lista.
+     */
     val quote: String,
     val createdAt: Instant,
 )
@@ -81,7 +89,10 @@ data class HighlightEntity(
     /** Offsets en el cuerpo entero del texto, en caracteres: el primero incluido, el último no. */
     val startOffset: Int,
     val endOffset: Int,
-    /** El tramo subrayado tal como estaba en el cuerpo al subrayarlo. */
+    /**
+     * La cita del tramo subrayado, tal como la dio quien subraya: sin recortar ni normalizar. Que coincida
+     * con el cuerpo entre [startOffset] y [endOffset] es cosa de quien subraya; aquí no se comprueba.
+     */
     val quote: String,
     /** Por su nombre, como todos los enums. */
     val color: HighlightColor,

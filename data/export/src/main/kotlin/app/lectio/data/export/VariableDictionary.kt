@@ -263,29 +263,23 @@ object VariableDictionary {
     private val PAGE_READING = """
         |## La lectura en páginas: `mode = COMFORT`
         |
-        |Desde la versión 12 de `lectio.db` un libro propio se puede leer **a gusto, en páginas**, con la
-        |letra, el tema y los márgenes que elijas. Esas lecturas dejan filas en `sessions.csv` y
-        |`steps.csv` con `mode = COMFORT` —una sesión por trozo, como la lectura de corrido, con su
-        |`sitting_id`—, y **no son una medida**:
+        |Desde la versión 12 de `lectio.db` hay un modo más, `COMFORT`: la lectura de un texto propio en
+        |páginas, a gusto y fuera del entrenamiento. Sus filas de `sessions.csv` y `steps.csv` **no son una
+        |medida**, y esto es lo que significan sus columnas:
         |
-        |- **`excluded_from_analysis` es siempre `1`.** Es la quinta causa de exclusión, y la app no las
-        |  cuenta en ninguna media, ni en la curva del adaptativo, ni en las estadísticas, ni en los
-        |  totales del perfil, ni en el calendario de las pruebas de transferencia. Sí cuentan para saber
-        |  qué trozos de un libro están leídos (`completed` y `continued_to_end`, como siempre).
-        |- **`nominal_wpm` es `0`**: nadie impuso una velocidad. **`comprehension` va vacía**
-        |  (`comprehension_measured = 0`): leyendo en páginas no hay preguntas por trozo.
-        |- **`active_millis` es el tiempo con las páginas delante**, con el reloj monotónico del móvil y
-        |  sin contar la app en segundo plano ni sus diálogos. Una página cuenta como leída solo si estuvo
-        |  a la vista un tiempo mínimo —el de un tope de 1.000 palabras por minuto—; pasarla antes es un
-        |  salto y no entra en lo leído.
-        |- **Su `achieved_wpm` no es una velocidad de lectura medida**: es una velocidad sin comprensión
-        |  (el aviso 3) y además mezcla relecturas, pausas y páginas vueltas atrás. No la compares con la
-        |  de los modos de entrenamiento.
-        |- **Sus `cfg_*` no describen ninguna presentación palabra a palabra**: la página no tiene
-        |  temporización, ni ancla, ni grupos (`cfg_column_count = 1`, `cfg_words_per_fixation = 1`,
-        |  `cfg_guide_level = 0`), y el resto es lo que había en los ajustes del entrenamiento, que no se
-        |  usó. Cómo se pintaron de verdad estas páginas —letra, tamaño, interlineado, márgenes,
-        |  justificado, guiones y animación del paso de página— está entero en `lectio-full.json`.
+        |- **`excluded_from_analysis` es siempre `1`.** Es la quinta causa de exclusión, y no depende de
+        |  cómo fue la lectura sino de qué es: una fila `COMFORT` completa y con el timing válido sigue
+        |  fuera. Filtrando por `excluded_from_analysis = 0`, como pide el aviso 2, no queda ninguna.
+        |- **`nominal_wpm` es `0`**: no hay velocidad pedida. **`comprehension` va vacía**
+        |  (`comprehension_measured = 0`): estas filas no tienen preguntas.
+        |- **Su `achieved_wpm` no es una velocidad medida en ninguna condición**: no tuvo velocidad pedida ni
+        |  comprensión al lado (el aviso 3). No la compares con la de los modos de entrenamiento.
+        |- **Sus `cfg_*` no describen ninguna presentación palabra a palabra**: su configuración congelada
+        |  es la de una página sin temporización, ni ancla, ni grupos (`cfg_column_count = 1`,
+        |  `cfg_words_per_fixation = 1`, `cfg_guide_level = 0`), y el resto de esas columnas es lo que había
+        |  en los ajustes del entrenamiento, que la página no usa. La apariencia que congeló cada fila
+        |  —letra, tamaño, interlineado, márgenes, justificado, guiones y animación del paso de página— está
+        |  en `lectio-full.json`.
     """.trimMargin()
 
     private val EXPERIMENTS = """
@@ -415,14 +409,19 @@ object VariableDictionary {
         |- **Los offsets son del cuerpo entero del texto**, no de un trozo: `body_offset` en un marcador y
         |  `[start_offset, end_offset)` en un subrayado, en caracteres desde el principio del texto
         |  `text_id`. No se cruzan con los offsets de la evidencia de `questions.csv`, que son del cuerpo
-        |  de un trozo. Y el cuerpo no viaja en este paquete: por eso cada fila trae `quote`, lo que había
-        |  en ese sitio al marcarlo, tal cual.
+        |  de un trozo. Y el cuerpo no viaja en este paquete: por eso cada fila trae `quote`, la cita que la
+        |  app tomó del texto en ese sitio al marcar, guardada tal cual: sin recortar ni normalizar, con sus
+        |  espacios y sus saltos de línea. Cuánto texto lleva lo decidió la app al marcar y no es fijo, así
+        |  que no la uses para saber dónde acaba una marca: el tramo de un subrayado lo dan `start_offset` y
+        |  `end_offset`.
         |- `color` va por su nombre (`YELLOW`, `GREEN`, `BLUE` o `PINK`), no por un color de pantalla, que
         |  depende del tema con que se pinte.
         |- **`note` vacía es «sin nota».** Una nota que se escribió y se dejó vacía sale igual: solo
         |  `lectio-full.json` distingue las dos.
         |- `updated_at` es el último cambio de color o de nota, e igual a `created_at` si no ha cambiado.
-        |  **Lo quitado no está**: quitar un marcador o un subrayado lo borra, sin dejar rastro.
+        |  **Lo quitado no está**: quitar un marcador o un subrayado lo borra, sin dejar rastro. Por eso
+        |  mismo, restaurar un `lectio-full.json` hecho antes de quitarlo lo vuelve a poner: una
+        |  restauración añade lo que falta y no puede saber qué se quitó después.
     """.trimMargin()
 
     private val ANSWER_KEY = """

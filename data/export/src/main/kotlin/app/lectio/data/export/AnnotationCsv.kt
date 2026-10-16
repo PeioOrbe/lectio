@@ -12,9 +12,9 @@ import app.lectio.core.model.HighlightRecord
  *
  * `body_offset` es un offset de carácter del **cuerpo entero del texto** `text_id` —no del trozo, que es lo
  * que miden los offsets de `questions.csv`—, y ese cuerpo no viaja en el paquete. Por eso va `quote` al
- * lado: lo que había ahí al marcarlo, tal cual, que es lo único que dice algo de la marca sin el libro
- * delante. Lleva comas, comillas y saltos de línea de la prosa, y va entrecomillada como manda el CSV
- * ([Csv.cell]).
+ * lado, que es lo único que dice algo de la marca sin el libro delante: la cita tal como la dio quien
+ * marcó, sin recortar ni normalizar y con la longitud que él eligió (el contrato está en `BookmarkRecord`).
+ * Lleva comas, comillas y saltos de línea de la prosa, y va entrecomillada como manda el CSV ([Csv.cell]).
  */
 object BookmarkCsv {
     val HEADER = listOf(
@@ -42,7 +42,7 @@ object BookmarkCsv {
  *
  * **No es una medida**, como los marcadores, y viaja por lo mismo. El tramo es `[start_offset, end_offset)`
  * sobre el **cuerpo entero del texto** `text_id`, no sobre un trozo: puede cruzar de un trozo al siguiente.
- * `quote` es lo subrayado tal cual, sin recortar.
+ * `quote` es la cita del tramo tal como la dio quien subrayó, sin recortar ni normalizar.
  *
  * `color` va por su nombre (`YELLOW`, `GREEN`, `BLUE`, `PINK`): dice la intención, no un ARGB, que depende
  * del tema con que se pinte. `note` vacía es **«sin nota»**; una nota que se escribió y se dejó vacía sale

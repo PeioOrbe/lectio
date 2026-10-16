@@ -284,6 +284,19 @@ class CsvTest : StringSpec({
         }
     }
 
+    "la sección de la lectura en páginas dice qué significan las columnas, no cómo se comporta el lector" {
+        // Hallazgo A23 de la revisión de la capa A. El README viaja en cada paquete, y afirmaba como hechos
+        // el tiempo mínimo por página (G581), el cronómetro sin segundo plano (G585) y una sesión por trozo
+        // con su tanda (G580), que esta compilación no hace: los trae la capa D. Cuando estén y tengan sus
+        // tests, este caso se reescribe con ellos; hasta entonces la sección solo describe datos.
+        val readme = VariableDictionary.readme("2026-10-16T18:00:00Z", 12, 1, 42)
+        val seccion = readme.substringAfter("## La lectura en páginas").substringBefore("\n## ")
+
+        listOf("1.000 palabras", "segundo plano", "sitting_id", "a la vista", "que elijas").forEach {
+            withClue(it) { seccion shouldNotContain it }
+        }
+    }
+
     "el diccionario explica reread_in_pages y que la tarjeta de retención deja fuera esas sondas" {
         // G596, decisión del usuario: sin la columna explicada, quien replique la curva de retención fuera
         // de la app contaría como memoria de la lectura medida lo que es memoria de una relectura.
@@ -306,6 +319,12 @@ class CsvTest : StringSpec({
             readme shouldContain "## Marcadores y subrayados (no son una medida)"
             readme shouldContain "**Los offsets son del cuerpo entero del texto**"
             readme shouldContain "**`note` vacía es «sin nota».**"
+        }
+        withClue("la cita con el contrato de la entidad y del registro (A28): tal cual, sin recortar ni normalizar") {
+            readme shouldContain "guardada tal cual: sin recortar ni normalizar"
+        }
+        withClue("y que restaurar una copia de antes devuelve lo quitado, porque no es una fusión (A3)") {
+            readme shouldContain "restaurar un `lectio-full.json` hecho antes de quitarlo lo vuelve a poner"
         }
         withClue("y que la apariencia nueva de la página viaja solo en el volcado") {
             readme shouldContain "interlineado"
