@@ -79,6 +79,8 @@ include(":data:corpus")
 include(":data:export")
 // Fase 12: el dueño de strength.db y de los ajustes de la fuerza; la cámara llega en la capa B (docs/09 G718).
 include(":data:strength")
+// Fase 12, capa B: el cliente del servicio del PC de la fuerza, el segundo módulo con INTERNET (docs/09 G745).
+include(":data:strength-remote")
 
 include(":feature:home")
 include(":feature:import")
