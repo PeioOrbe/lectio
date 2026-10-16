@@ -472,16 +472,43 @@ fun armConditionOf(
 }
 
 /**
- * Si las dos configuraciones congeladas describen la **misma condición**: iguales en todo menos en la
- * semilla de la alternancia del ORP, que se sortea por sesión y no es un ajuste (docs/04 §3.1), así que
- * dos lecturas con semillas distintas se leyeron igual.
+ * Si las dos configuraciones congeladas describen la **misma condición**: iguales en todo lo que **las
+ * dos** registraron, menos en la semilla de la alternancia del ORP, que se sortea por sesión y no es un
+ * ajuste (docs/04 §3.1), así que dos lecturas con semillas distintas se leyeron igual.
+ *
+ * **Lo que una de las dos no registró no se compara** (G588). Una fila anterior a la v12 —migrada o
+ * subida de un volcado— lleva [SessionConfigSnapshot.LINE_HEIGHT_NOT_RECORDED] en el interlineado y null
+ * en el justificado, los guiones y la animación del paso de página, y una de hoy lleva lo que pintó.
+ * Comparadas tal cual, un experimento que atraviesa la actualización «cambiaría de condición» sin que
+ * nadie tocara nada. Así que un campo sin registrar, en cualquiera de los dos lados, es compatible con
+ * cualquier valor del otro; todos los demás, y esos cuatro cuando los dos los registraron, se comparan
+ * como siempre. Lo que esto no puede decir es si aquellos cuatro eran iguales: no se sabe, y no se cuenta
+ * ni como igual ni como distinto. Por eso la regla no es transitiva —una fila sin registrar es compatible
+ * con dos de hoy que difieran entre sí— y no se debe usar para agrupar lecturas en clases.
  *
  * Lo necesitan las dos mitades de G336 y por eso la regla es una sola: el aviso de antes de empezar
  * ([SettingsDrift]) y el recuento del informe, que dice cuántas lecturas del experimento divergen de la
  * primera de su brazo (docs/08 §3.2). Con dos reglas, la prevención y la detección podrían discrepar.
  */
 fun SessionConfigSnapshot.sameConditionAs(other: SessionConfigSnapshot): Boolean =
-    copy(orpAbSeed = null) == other.copy(orpAbSeed = null)
+    comparableWith(other) == other.comparableWith(this)
+
+/**
+ * Esta configuración con lo que no entra en [sameConditionAs] igualado: sin la semilla del ORP y con el
+ * centinela en cada campo de la v12 que [other] no registró. Aplicada a los dos lados, los deja con el
+ * centinela en los mismos campos, y lo que queda distinto es lo que de verdad se sabe distinto.
+ */
+private fun SessionConfigSnapshot.comparableWith(other: SessionConfigSnapshot): SessionConfigSnapshot = copy(
+    orpAbSeed = null,
+    lineHeightEm = if (other.lineHeightEm == SessionConfigSnapshot.LINE_HEIGHT_NOT_RECORDED) {
+        SessionConfigSnapshot.LINE_HEIGHT_NOT_RECORDED
+    } else {
+        lineHeightEm
+    },
+    justified = justified.takeIf { other.justified != null },
+    hyphenated = hyphenated.takeIf { other.hyphenated != null },
+    pageTurnAnimated = pageTurnAnimated.takeIf { other.pageTurnAnimated != null },
+)
 
 /**
  * El brazo con ese nombre, o null si esta versión no conoce ese modo. La fila lo guarda por su nombre a
