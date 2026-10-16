@@ -46,8 +46,9 @@ import org.robolectric.annotation.Config
 /**
  * `strength.db` (fase 12, docs/03 §7), sin la base de la lectura al lado (G701): las cascadas desde la sesión y
  * desde la serie, la sustitución de las series que deja las dudas (G714), el puesto único de una serie, la última
- * actividad para la copia diaria (G712), la restauración que no reescribe nada (G724) y el congelado con sus discos,
- * que vuelve igual.
+ * actividad para la copia diaria (G712), la restauración que no reescribe nada (G724), el congelado con sus discos,
+ * que vuelve igual, y las consultas de la capa B (contrato de la capa B, §4.6): las abiertas, las últimas y las tres
+ * escrituras puntuales, que cambian sus columnas y ninguna más.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -284,6 +285,126 @@ class StrengthDaoTest {
 
         dao.observeSessions().first().map { it.id } shouldContainExactly listOf("miércoles", "martes", "lunes")
         dao.observeBodyWeights().first().map { it.id } shouldContainExactly listOf("peso-martes", "peso-lunes")
+    }
+
+    /**
+     * Las escrituras de la capa B son puntuales (contrato de la capa B, §4.6): la grabación —los cortes, el cierre— y
+     * la subida —su estado y sus intentos— escriben la misma fila a la vez, y cada una cambia sus columnas y ninguna
+     * más. Cada escritura lleva valores distintos de los de las otras, para que una columna escrita de más saliera con
+     * el valor equivocado.
+     */
+    @Test
+    fun lasEscriturasPuntualesCambianSusColumnasYNingunaMas() = runTest {
+        val open = sessionRow("s1")
+        val other = sessionRow("s2", startedAt = at(DAY))
+        dao.insertSession(open)
+        dao.insertSession(other)
+
+        dao.setLiveGapCount("s1", 3) shouldBe 1
+        dao.finish(
+            id = "s1",
+            endedAt = at(60),
+            endReason = StrengthEndReason.INTERRUPTED_CAMERA,
+            recordedDurationMicros = 3_581_400_000L,
+            uploadState = StrengthUploadState.PENDING,
+        ) shouldBe 1
+        val finished = open.copy(
+            liveGapCount = 3,
+            endedAt = at(60),
+            endReason = StrengthEndReason.INTERRUPTED_CAMERA,
+            recordedDurationMicros = 3_581_400_000L,
+            uploadState = StrengthUploadState.PENDING,
+        )
+        withClue("el cierre no toca los cortes") { dao.session("s1") shouldBe finished }
+
+        dao.setUpload(
+            id = "s1",
+            state = StrengthUploadState.DONE,
+            attempts = 2,
+            lastError = "mismatch",
+            lastAttemptAt = at(90),
+        ) shouldBe 1
+        val uploaded = finished.copy(
+            uploadState = StrengthUploadState.DONE,
+            uploadAttempts = 2,
+            uploadLastError = "mismatch",
+            uploadLastAttemptAt = at(90),
+        )
+        withClue("la subida no toca el cierre ni los cortes") { dao.session("s1") shouldBe uploaded }
+
+        dao.setLiveGapCount("s1", 4) shouldBe 1
+        withClue("los cortes no tocan la subida ni el cierre") {
+            dao.session("s1") shouldBe uploaded.copy(liveGapCount = 4)
+        }
+        withClue("la otra sesión no se toca") { dao.session("s2") shouldBe other }
+        withClue("una sesión que no está no cambia nada, y el 0 lo dice") {
+            dao.setLiveGapCount("nadie", 1) shouldBe 0
+            dao.finish("nadie", at(1), StrengthEndReason.USER_STOPPED, null, StrengthUploadState.PENDING) shouldBe 0
+            dao.setUpload("nadie", StrengthUploadState.LOST, 1, "no_file", at(1)) shouldBe 0
+            dao.session("nadie").shouldBeNull()
+        }
+    }
+
+    /** Lo que se escribe nulo queda nulo: una duración sin medir o una subida sin fallo no se rellenan con nada. */
+    @Test
+    fun losNulosDelCierreYDeLaSubidaSeEscribenNulos() = runTest {
+        val full = fullSessionRow("completa")
+        dao.insertSession(full)
+
+        dao.finish(
+            id = "completa",
+            endedAt = at(80),
+            endReason = StrengthEndReason.INTERRUPTED_PROCESS,
+            recordedDurationMicros = null,
+            uploadState = StrengthUploadState.PENDING,
+        ) shouldBe 1
+        dao.setUpload(
+            id = "completa",
+            state = StrengthUploadState.LOST,
+            attempts = 3,
+            lastError = null,
+            lastAttemptAt = null,
+        ) shouldBe 1
+
+        dao.session("completa") shouldBe full.copy(
+            endedAt = at(80),
+            endReason = StrengthEndReason.INTERRUPTED_PROCESS,
+            recordedDurationMicros = null,
+            uploadState = StrengthUploadState.LOST,
+            uploadLastError = null,
+            uploadLastAttemptAt = null,
+        )
+    }
+
+    /**
+     * Las abiertas, de la más antigua a la más reciente, que es el orden en que se cierran las que dejó un proceso
+     * muerto; las últimas, al revés y con su tope, como la lista de la sección. Las dos con un orden total: dos
+     * sesiones que empiezan en el mismo instante salen siempre en el mismo orden, por su id.
+     */
+    @Test
+    fun lasAbiertasVanDeLaMasAntiguaALaMasRecienteYLasUltimasAlReves() = runTest {
+        dao.insertSession(sessionRow("lunes", startedAt = at(0)))
+        dao.insertSession(sessionRow("jueves", startedAt = at(3 * DAY)))
+        dao.insertSession(sessionRow("martes", startedAt = at(DAY)).closedAt(at(DAY + 60)))
+        dao.insertSession(sessionRow("miércoles", startedAt = at(2 * DAY)))
+
+        dao.openSessions().map { it.id } shouldContainExactly listOf("lunes", "miércoles", "jueves")
+        dao.observeRecent(2).first().map { it.id } shouldContainExactly listOf("jueves", "miércoles")
+        dao.observeRecent(10).first().map { it.id } shouldContainExactly
+            listOf("jueves", "miércoles", "martes", "lunes")
+        dao.observeRecent(0).first().shouldBeEmpty()
+
+        withClue("cerrar una la saca de las abiertas, y las últimas la enseñan cerrada") {
+            dao.finish("lunes", at(90), StrengthEndReason.INTERRUPTED_PROCESS, null, StrengthUploadState.LOST)
+            dao.openSessions().map { it.id } shouldContainExactly listOf("miércoles", "jueves")
+            dao.observeRecent(4).first().last().endReason shouldBe StrengthEndReason.INTERRUPTED_PROCESS
+        }
+        withClue("dos del mismo instante, por su id") {
+            dao.insertSession(sessionRow("b", startedAt = at(5 * DAY)))
+            dao.insertSession(sessionRow("a", startedAt = at(5 * DAY)))
+            dao.observeRecent(2).first().map { it.id } shouldContainExactly listOf("b", "a")
+            dao.openSessions().map { it.id }.takeLast(2) shouldContainExactly listOf("a", "b")
+        }
     }
 
     private fun inMemory(): StrengthDatabase =

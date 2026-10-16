@@ -11,6 +11,8 @@ import app.lectio.core.database.entity.StrengthDoubtEntity
 import app.lectio.core.database.entity.StrengthRepEntity
 import app.lectio.core.database.entity.StrengthSessionEntity
 import app.lectio.core.database.entity.StrengthSetEntity
+import app.lectio.core.model.StrengthEndReason
+import app.lectio.core.model.StrengthUploadState
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -86,6 +88,71 @@ interface StrengthDao {
     /** **ABORT**, como [insertSets]. */
     @Insert
     suspend fun insertReps(reps: List<StrengthRepEntity>)
+
+    // --- la sesión que se graba y se sube (fase 12, capa B; contrato de la capa B, §4.6) ---
+    // Escrituras puntuales, cada una de sus columnas y nada más: la grabación y la subida corren a la vez sobre la
+    // misma fila, y escribirla entera desde una ([updateSession]) pisaría lo que acaba de escribir la otra. Las tres
+    // escrituras devuelven las filas cambiadas: 1, o 0 si la sesión no existe. Nada de esto cambia el esquema ni el
+    // `1.json`: son consultas, no columnas.
+
+    /**
+     * Las sesiones sin cerrar (`endedAt` nulo), de la más antigua a la más reciente: la que se graba ahora y las que
+     * dejó abiertas un proceso que murió, que `CloseInterruptedStrengthSessions` cierra en este orden.
+     */
+    @Query("SELECT * FROM strength_session WHERE endedAt IS NULL ORDER BY startedAt, id")
+    suspend fun openSessions(): List<StrengthSessionEntity>
+
+    /**
+     * Las [limit] más recientes por `startedAt`, de la más nueva a la más vieja, al día: las últimas de la sección.
+     * Con el mismo orden que [observeSessions], para que las dos listas no se contradigan. **Un [limit] negativo,
+     * en SQLite, no limita nada**: quien llama no lo pasa (`RoomStrengthSessions` lo rechaza antes).
+     */
+    @Query("SELECT * FROM strength_session ORDER BY startedAt DESC, id DESC LIMIT :limit")
+    fun observeRecent(limit: Int): Flow<List<StrengthSessionEntity>>
+
+    /** Los cortes del directo, que la grabación guarda según los cuenta (G751). */
+    @Query("UPDATE strength_session SET liveGapCount = :count WHERE id = :id")
+    suspend fun setLiveGapCount(
+        id: String,
+        count: Int,
+    ): Int
+
+    /**
+     * El cierre: cuándo y por qué, la duración del vídeo y si hace falta subirlo (§4.3). Escribe aunque la sesión ya
+     * estuviera cerrada, a propósito: quien para en orden sabe más que el cierre de una interrumpida.
+     */
+    @Query(
+        """
+        UPDATE strength_session
+        SET endedAt = :endedAt, endReason = :endReason, recordedDurationMicros = :recordedDurationMicros,
+            uploadState = :uploadState
+        WHERE id = :id
+        """,
+    )
+    suspend fun finish(
+        id: String,
+        endedAt: Instant,
+        endReason: StrengthEndReason,
+        recordedDurationMicros: Long?,
+        uploadState: StrengthUploadState,
+    ): Int
+
+    /** Cómo va la subida de la grabación al PC (§4.4): su estado, los intentos y el último fallo con su hora. */
+    @Query(
+        """
+        UPDATE strength_session
+        SET uploadState = :state, uploadAttempts = :attempts, uploadLastError = :lastError,
+            uploadLastAttemptAt = :lastAttemptAt
+        WHERE id = :id
+        """,
+    )
+    suspend fun setUpload(
+        id: String,
+        state: StrengthUploadState,
+        attempts: Int,
+        lastError: String?,
+        lastAttemptAt: Instant?,
+    ): Int
 
     // --- lectura ---
 
