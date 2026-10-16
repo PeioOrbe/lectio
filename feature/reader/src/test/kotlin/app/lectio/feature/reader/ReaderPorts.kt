@@ -186,7 +186,10 @@ internal class MemorySessions(
      * Como la transacción de Room (`SessionRepository.close`): suma a los totales solo si la fila guardada
      * seguía abierta —la fila, no el registro que trae quien llama—, y sin fila del perfil no toca nada.
      */
-    override suspend fun close(closed: SessionRecord): Boolean {
+    override suspend fun close(
+        closed: SessionRecord,
+        addToTotals: Boolean,
+    ): Boolean {
         failIf(Write.CLOSE)
         val wasOpen = sessions.value[closed.id]?.isOpen == true
         if (wasOpen) profiles.addClosedSession(closed)

@@ -595,8 +595,11 @@ class FileTextRepositoryTest {
 
         /** Series como las de los metadatos de un EPUB: con tildes, ñ, comillas latinas y raya. */
         val SERIES = listOf(
-            "Episodios nacionales", "Crónicas de la Ñ", "«El cementerio de los libros olvidados»",
-            "Trilogía —primera serie—", "¿Quién mató a…?",
+            "Episodios nacionales",
+            "Crónicas de la Ñ",
+            "«El cementerio de los libros olvidados»",
+            "Trilogía —primera serie—",
+            "¿Quién mató a…?",
         )
 
         /** Con decimales, porque los metadatos los admiten: el 2,5 va entre el 2 y el 3. */

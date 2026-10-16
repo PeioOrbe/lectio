@@ -143,7 +143,12 @@ internal class FakeSessionRepository(
 
     override suspend fun update(session: SessionRecord) = unused()
 
-    override suspend fun close(closed: SessionRecord): Boolean = unused()
+    override suspend fun close(
+        closed: SessionRecord,
+        addToTotals: Boolean,
+    ): Boolean = unused()
+
+    override fun observeComfortActiveMillis(textId: String): Flow<Long> = unused()
 
     override suspend fun get(id: String): SessionRecord? =
         if (readings == null) unused() else sessions.firstOrNull { it.id == id }

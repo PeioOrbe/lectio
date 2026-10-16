@@ -2,6 +2,7 @@ package app.lectio.feature.library
 
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SegmentKind
@@ -73,7 +74,11 @@ internal class FakeBookQuizRepository(
 
     override suspend fun itemsOf(quizId: String): List<BookQuizItemRecord> = notInTheCard()
 
-    override suspend fun openOf(textId: String): BookQuizRecord? = notInTheCard()
+    override suspend fun openOf(
+        textId: String,
+        scope: BookQuizScope,
+        chapterSegmentId: String?,
+    ): BookQuizRecord? = notInTheCard()
 
     override suspend fun complete(
         quizId: String,

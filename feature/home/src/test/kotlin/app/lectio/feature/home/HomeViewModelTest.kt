@@ -411,7 +411,10 @@ internal class HomeSessions(
         return expired
     }
 
-    override suspend fun close(closed: SessionRecord): Boolean {
+    override suspend fun close(
+        closed: SessionRecord,
+        addToTotals: Boolean,
+    ): Boolean {
         calls += "close"
         throw closeFailure
     }

@@ -438,6 +438,7 @@ private fun SessionConfigSnapshot.sinRegistrarLaPagina() = copy(
  * [ponerEnConfig] hace lo contrario, para fabricar un fichero que miente sobre su versión: escribe esas
  * claves dentro del `config` de cada fila de su tabla.
  */
+@Suppress("LongParameterList") // las cuatro piezas de una versión del volcado, cada una por su nombre
 private fun comoVersion(
     json: String,
     version: Int,
