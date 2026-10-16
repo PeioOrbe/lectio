@@ -99,6 +99,13 @@ class TextStylesTest : StringSpec({
             StyleSpan(StyleKind.SCENE_BREAK, start = 5, end = 5).end shouldBe 5
             StyleSpan(StyleKind.ITALIC, start = 5, end = 5).end shouldBe 5
         }
+        withClue("quien no puede lanzar —el fichero, la revisión que recoloca— recibe null en vez de una excepción") {
+            StyleSpan.orNull(StyleKind.ITALIC, start = 5, end = 3).shouldBeNull()
+            StyleSpan.orNull(StyleKind.SCENE_BREAK, start = 5, end = 6).shouldBeNull()
+            StyledHeading.orNull(text = "T", level = 0, bodyOffset = 0).shouldBeNull()
+            StyleSpan.orNull(StyleKind.QUOTE, start = 0, end = 40) shouldBe StyleSpan(StyleKind.QUOTE, 0, 40)
+            StyledHeading.orNull(text = "T", level = 2, bodyOffset = 9) shouldBe StyledHeading("T", 2, 9)
+        }
     }
 
     "los códigos de una letra son los del formato, uno por tipo" {

@@ -49,6 +49,18 @@ data class StyleSpan(
     init {
         require(isValidSpan(kind, start, end)) { "tramo $kind imposible: [$start, $end)" }
     }
+
+    companion object {
+        /**
+         * El tramo, o null si sería imposible: para quien lee o recoloca tramos que no ha calculado él —el
+         * fichero, o los estilos de un párrafo editado en la revisión (G599)— y no puede lanzar.
+         */
+        fun orNull(
+            kind: StyleKind,
+            start: Int,
+            end: Int,
+        ): StyleSpan? = if (isValidSpan(kind, start, end)) StyleSpan(kind, start, end) else null
+    }
 }
 
 /** Los tipos de tramo. En el fichero van con su código de una letra ([TextStylesCodec]), nunca por su ordinal. */
@@ -65,8 +77,8 @@ enum class StyleKind {
 
 /**
  * Un título del texto con su nivel —1 el más alto, como `h1`— y el offset del cuerpo entero donde
- * empieza. [text] es el título tal como vino, **sin saltos de línea**: el fichero es de una línea por
- * elemento, y [TextStylesCodec.encode] cambia cada salto (`\r\n`, `\r` o `\n`) por un espacio.
+ * empieza. [text] es el título tal como vino; el fichero es de una línea por elemento, así que un salto
+ * dentro de un título (`\r\n`, `\r` o `\n`) se guarda como un espacio ([TextStylesCodec.encode]).
  */
 data class StyledHeading(
     val text: String,
@@ -75,6 +87,15 @@ data class StyledHeading(
 ) {
     init {
         require(isValidHeading(level, bodyOffset)) { "título imposible: nivel $level en $bodyOffset" }
+    }
+
+    companion object {
+        /** El título, o null si sería imposible; como [StyleSpan.orNull]. */
+        fun orNull(
+            text: String,
+            level: Int,
+            bodyOffset: Int,
+        ): StyledHeading? = if (isValidHeading(level, bodyOffset)) StyledHeading(text, level, bodyOffset) else null
     }
 }
 
@@ -136,41 +157,28 @@ object TextStylesCodec {
     fun decode(text: String): TextStyles? {
         val lines = text.lines().let { if (it.size > 1 && it.last().isEmpty()) it.dropLast(1) else it }
         if (lines.firstOrNull() != FORMAT) return null
-        val spans = mutableListOf<StyleSpan>()
-        val headings = mutableListOf<StyledHeading>()
-        for (line in lines.drop(1)) {
-            if (line.substringBefore(SEPARATOR) == HEADING) {
-                headings += headingOf(line) ?: return null
-            } else {
-                spans += spanOf(line) ?: return null
-            }
-        }
-        return TextStyles(spans = spans, headings = headings)
+        // los títulos y los tramos, cada uno en su orden; una sola línea que no se entiende lo tumba todo
+        val (headingLines, spanLines) = lines.drop(1).partition { it.substringBefore(SEPARATOR) == HEADING }
+        val spans = spanLines.mapNotNull { spanOf(it) }
+        val headings = headingLines.mapNotNull { headingOf(it) }
+        val complete = spans.size == spanLines.size && headings.size == headingLines.size
+        return if (complete) TextStyles(spans = spans, headings = headings) else null
     }
 
     private fun spanOf(line: String): StyleSpan? {
         val fields = line.split(SEPARATOR)
-        if (fields.size != SPAN_FIELDS) return null
-        val kind = kindOf(fields[0])
-        val start = number(fields[1])
-        val end = number(fields[2])
-        return if (kind != null && start != null && end != null && isValidSpan(kind, start, end)) {
-            StyleSpan(kind, start, end)
-        } else {
-            null
-        }
+        val kind = fields.takeIf { it.size == SPAN_FIELDS }?.let { kindOf(it.first()) }
+        val start = fields.getOrNull(1)?.let { number(it) }
+        val end = fields.getOrNull(2)?.let { number(it) }
+        return if (kind != null && start != null && end != null) StyleSpan.orNull(kind, start, end) else null
     }
 
     private fun headingOf(line: String): StyledHeading? {
         val fields = line.split(SEPARATOR, limit = HEADING_FIELDS)
-        if (fields.size != HEADING_FIELDS) return null
-        val level = number(fields[1])
-        val offset = number(fields[2])
-        return if (level != null && offset != null && isValidHeading(level, offset)) {
-            StyledHeading(text = fields[3], level = level, bodyOffset = offset)
-        } else {
-            null
-        }
+        // con cuatro campos, el último es el texto entero del título, tabuladores incluidos
+        val level = fields.takeIf { it.size == HEADING_FIELDS }?.let { number(it[1]) }
+        val offset = fields.getOrNull(2)?.let { number(it) }
+        return if (level != null && offset != null) StyledHeading.orNull(fields.last(), level, offset) else null
     }
 
     /** Dígitos ASCII y nada más —ni signo, ni espacios—, y que quepan en un Int; si no, null. */
@@ -194,7 +202,7 @@ object TextStylesCodec {
     }
 }
 
-/** Lo que [StyleSpan] exige y [TextStylesCodec.decode] comprueba antes de construir, para no lanzar. */
+/** Lo que [StyleSpan] exige y [StyleSpan.orNull] comprueba antes de construir, para no lanzar. */
 private fun isValidSpan(
     kind: StyleKind,
     start: Int,
