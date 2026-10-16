@@ -1,6 +1,8 @@
 package app.lectio.core.datastore
 
 import app.lectio.core.model.AppThemeMode
+import app.lectio.core.model.ComfortMargins
+import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionPlanKind
@@ -133,6 +135,11 @@ internal object PreferencesMapper {
                 s.deferredRetentionSkipsCountedFromMillis,
                 s.hasDeferredRetentionSkipsCountedFromMillis(),
             ),
+            // el lector cómodo (fase 11, grupo 120) y la carpeta vigilada (grupo 130)
+            comfort = comfort(s, d.comfort),
+            watchedFolderUri = if (s.hasWatchedFolderUri()) s.watchedFolderUri else d.watchedFolderUri,
+            // un campo repetido no tiene «ausente»: vacío es nada visto, que es también el de fábrica
+            watchedFolderSeen = s.watchedFolderSeenList.toSet(),
         )
     }
 
@@ -175,7 +182,7 @@ internal object PreferencesMapper {
         fontSizeSp = p.fontSizeSp
         letterSpacingEm = p.letterSpacingEm
         horizontalMarginDp = p.horizontalMarginDp
-        readerTheme = ReaderThemeProto.forNumber(p.readerTheme.ordinal + 1)
+        readerTheme = readerThemeProtoOf(p.readerTheme)
         themeMode = ThemeMode.forNumber(p.appThemeMode.ordinal + 1)
         columnCount = p.columnCount
         pacerEnabled = p.pacerEnabled
@@ -220,7 +227,37 @@ internal object PreferencesMapper {
         p.deferredRetentionNotificationHour?.let { deferredRetentionNotificationHour = it }
         p.deferredRetentionAutoDisabledAt?.let { deferredRetentionAutoDisabledAtMillis = it.toEpochMilli() }
         p.deferredRetentionSkipsCountedFrom?.let { deferredRetentionSkipsCountedFromMillis = it.toEpochMilli() }
+        // el lector cómodo, todos y siempre: no hay null que omitir. El tema va por la misma correspondencia
+        // que el del lector; los márgenes, por la suya, escrita a mano (G433)
+        comfortTheme = readerThemeProtoOf(p.comfort.theme)
+        comfortFont = p.comfort.font
+        comfortFontSizeSp = p.comfort.fontSizeSp
+        comfortLineHeightEm = p.comfort.lineHeightEm
+        comfortMargins = comfortMarginsProtoOf(p.comfort.margins)
+        comfortJustified = p.comfort.justified
+        comfortHyphenated = p.comfort.hyphenated
+        comfortPageAnimation = p.comfort.pageAnimation
+        comfortVolumeKeys = p.comfort.volumeKeys
+        watchedFolderUri = p.watchedFolderUri
+        // ordenados, para que el mismo conjunto dé siempre el mismo fichero
+        watchedFolderSeen.addAll(p.watchedFolderSeen.sorted())
     }
+
+    /** Los ajustes del lector cómodo; cada uno ausente toma el de fábrica de [ComfortPreferences]. */
+    private fun comfort(
+        s: UserSettings,
+        d: ComfortPreferences,
+    ): ComfortPreferences = ComfortPreferences(
+        theme = readerThemeOf(s.comfortThemeValue).takeIf { s.hasComfortTheme() } ?: d.theme,
+        font = if (s.hasComfortFont()) s.comfortFont else d.font,
+        fontSizeSp = if (s.hasComfortFontSizeSp()) s.comfortFontSizeSp else d.fontSizeSp,
+        lineHeightEm = if (s.hasComfortLineHeightEm()) s.comfortLineHeightEm else d.lineHeightEm,
+        margins = comfortMarginsOf(s.comfortMargins.takeIf { s.hasComfortMargins() }) ?: d.margins,
+        justified = if (s.hasComfortJustified()) s.comfortJustified else d.justified,
+        hyphenated = if (s.hasComfortHyphenated()) s.comfortHyphenated else d.hyphenated,
+        pageAnimation = if (s.hasComfortPageAnimation()) s.comfortPageAnimation else d.pageAnimation,
+        volumeKeys = if (s.hasComfortVolumeKeys()) s.comfortVolumeKeys else d.volumeKeys,
+    )
 
     /**
      * Epoch millis a [Instant]. **Ausente es null y no 0**: el 0 es el 1 de enero de 1970, una fecha
@@ -239,9 +276,8 @@ internal object PreferencesMapper {
         else -> null
     }
 
-    /** El orden de los enums del Proto sigue al de :core:model, desplazado por el 0 sin especificar. */
     private fun readerTheme(s: UserSettings): ReaderTheme? =
-        ReaderTheme.entries.getOrNull(s.readerThemeValue - 1).takeIf { s.hasReaderTheme() }
+        readerThemeOf(s.readerThemeValue).takeIf { s.hasReaderTheme() }
 
     private fun appThemeMode(s: UserSettings): AppThemeMode? =
         AppThemeMode.entries.getOrNull(s.themeModeValue - 1).takeIf { s.hasThemeMode() }
@@ -270,4 +306,35 @@ internal object PreferencesMapper {
 private fun defaultSessionOf(kind: SessionPlanKind): SessionKindProto = when (kind) {
     SessionPlanKind.FULL, SessionPlanKind.SHORT -> checkNotNull(SessionKindProto.forNumber(kind.ordinal + 1))
     else -> checkNotNull(SessionKindProto.forNumber(SessionPlanKind.FULL.ordinal + 1))
+}
+
+/**
+ * El tema del lector de un número del proto. El orden de los enums del Proto sigue al de :core:model,
+ * desplazado por el 0 sin especificar: es la correspondencia del tema del lector desde la fase 1, y la del
+ * lector cómodo usa la misma, porque un tema es un tema se guarde donde se guarde. null para el 0 y para
+ * un número que no conoce.
+ */
+private fun readerThemeOf(value: Int): ReaderTheme? = ReaderTheme.entries.getOrNull(value - 1)
+
+/** La vuelta de [readerThemeOf]. */
+private fun readerThemeProtoOf(theme: ReaderTheme): ReaderThemeProto =
+    checkNotNull(ReaderThemeProto.forNumber(theme.ordinal + 1)) { "tema sin número en el proto: $theme" }
+
+/**
+ * Los márgenes del lector cómodo, valor a valor y escritos a mano en las dos direcciones, **nunca por su
+ * ordinal** (G433): intercalar un margen nuevo en cualquiera de los dos enums no puede cambiar lo que dice
+ * un ajuste ya guardado. null para el sin especificar y para un número que no conoce.
+ */
+private fun comfortMarginsOf(proto: ComfortMarginsProto?): ComfortMargins? = when (proto) {
+    ComfortMarginsProto.COMFORT_MARGINS_NARROW -> ComfortMargins.NARROW
+    ComfortMarginsProto.COMFORT_MARGINS_MEDIUM -> ComfortMargins.MEDIUM
+    ComfortMarginsProto.COMFORT_MARGINS_WIDE -> ComfortMargins.WIDE
+    else -> null
+}
+
+/** La vuelta de [comfortMarginsOf], también escrita a mano. */
+private fun comfortMarginsProtoOf(margins: ComfortMargins): ComfortMarginsProto = when (margins) {
+    ComfortMargins.NARROW -> ComfortMarginsProto.COMFORT_MARGINS_NARROW
+    ComfortMargins.MEDIUM -> ComfortMarginsProto.COMFORT_MARGINS_MEDIUM
+    ComfortMargins.WIDE -> ComfortMarginsProto.COMFORT_MARGINS_WIDE
 }

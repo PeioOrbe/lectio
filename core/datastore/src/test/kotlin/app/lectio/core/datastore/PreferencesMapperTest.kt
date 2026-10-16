@@ -1,7 +1,11 @@
 package app.lectio.core.datastore
 
 import app.lectio.core.model.AppThemeMode
+import app.lectio.core.model.ComfortLimits
+import app.lectio.core.model.ComfortMargins
+import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.EyeDistanceLimits
+import app.lectio.core.model.FontFamilyId
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionPlanKind
@@ -18,11 +22,13 @@ import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.choice
 import io.kotest.property.arbitrary.double
 import io.kotest.property.arbitrary.enum
+import io.kotest.property.arbitrary.float
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.long
 import io.kotest.property.arbitrary.map
 import io.kotest.property.arbitrary.of
 import io.kotest.property.arbitrary.orNull
+import io.kotest.property.arbitrary.set
 import io.kotest.property.arbitrary.string
 import io.kotest.property.checkAll
 import java.io.ByteArrayInputStream
@@ -322,6 +328,166 @@ class PreferencesMapperTest : StringSpec({
         PreferencesMapper.toPreferences(userSettings { remoteLlmEnabled = true }).remoteLlmAcceptedAt shouldBe null
         PreferencesMapper.toPreferences(userSettings { remoteLlmAcceptedAtMillis = 0L })
             .remoteLlmAcceptedAt shouldBe Instant.EPOCH
+    }
+
+    // Fase 11 (G589 y G615): el grupo 120, el lector cómodo, y el 130, la carpeta vigilada
+    "un Proto vacío da el lector cómodo de fábrica y ninguna carpeta vigilada" {
+        val prefs = PreferencesMapper.toPreferences(UserSettings.getDefaultInstance())
+        prefs.comfort shouldBe ComfortPreferences()
+        prefs.comfort.theme shouldBe ReaderTheme.SEPIA
+        prefs.comfort.font shouldBe FontFamilyId.LITERATA
+        prefs.comfort.margins shouldBe ComfortMargins.MEDIUM
+        prefs.watchedFolderUri shouldBe ""
+        prefs.watchedFolderSeen shouldBe emptySet()
+    }
+
+    "el lector cómodo y la carpeta vigilada van y vuelven tal cual, también lo que coherent() arreglaría" {
+        // Letras que no se ofrecen y tamaños o interlineados fuera de lo ofrecido: recortarlos es de
+        // coherent(), que es de quien lee, no de la traducción. Sin NaN, que no es igual a sí mismo.
+        val fonts = Arb.choice(
+            Arb.of(ComfortLimits.FONTS + listOf(FontFamilyId.ATKINSON_HYPERLEGIBLE_MONO, "", "GEORGIA")),
+            Arb.string(0..20, "abcxyzñáéíóúü0123456789:/.-_ "),
+        )
+        val documentIds = Arb.set(Arb.string(0..40, "abcñ0123456789:/%-_. «»—¿?"), 0..6)
+        checkAll(
+            seeded,
+            Arb.enum<ReaderTheme>(),
+            fonts,
+            Arb.float(-10f..80f, includeNaNs = false),
+            Arb.float(0f..4f, includeNaNs = false),
+            Arb.enum<ComfortMargins>(),
+            Arb.boolean(),
+            Arb.string(0..80, "content:/%ABCabcñ0123456789.-_"),
+            documentIds,
+        ) { theme, font, size, lineHeight, margins, flag, uri, seen ->
+            val prefs = UserPreferences(
+                comfort = ComfortPreferences(
+                    theme = theme,
+                    font = font,
+                    fontSizeSp = size,
+                    lineHeightEm = lineHeight,
+                    margins = margins,
+                    justified = flag,
+                    hyphenated = !flag,
+                    pageAnimation = flag,
+                    volumeKeys = !flag,
+                ),
+                watchedFolderUri = uri,
+                watchedFolderSeen = seen,
+            )
+            PreferencesMapper.toPreferences(PreferencesMapper.toProto(prefs)) shouldBe prefs
+        }
+    }
+
+    // La correspondencia de los márgenes está escrita a mano (G433): cada valor del enum de Kotlin tiene
+    // su valor en el proto, nombrado y no deducido del orden.
+    "cada margen del lector cómodo se guarda con su valor del proto y vuelve como el mismo" {
+        val expected = mapOf(
+            ComfortMargins.NARROW to ComfortMarginsProto.COMFORT_MARGINS_NARROW,
+            ComfortMargins.MEDIUM to ComfortMarginsProto.COMFORT_MARGINS_MEDIUM,
+            ComfortMargins.WIDE to ComfortMarginsProto.COMFORT_MARGINS_WIDE,
+        )
+        checkAll(seeded, Arb.enum<ComfortMargins>()) { margins ->
+            val proto = PreferencesMapper.toProto(UserPreferences(comfort = ComfortPreferences(margins = margins)))
+            withClue(margins) {
+                proto.comfortMargins shouldBe expected.getValue(margins)
+                PreferencesMapper.toPreferences(proto).comfort.margins shouldBe margins
+            }
+        }
+        withClue("el sin especificar y un número que no conoce dan el de fábrica, no un margen inventado") {
+            PreferencesMapper.toPreferences(
+                userSettings { comfortMargins = ComfortMarginsProto.COMFORT_MARGINS_UNSPECIFIED },
+            ).comfort.margins shouldBe ComfortMargins.MEDIUM
+            PreferencesMapper.toPreferences(userSettings { comfortMarginsValue = 99 }).comfort.margins shouldBe
+                ComfortMargins.MEDIUM
+        }
+    }
+
+    "el tema del lector cómodo se guarda con el número del tema del lector, y no toca el del lector" {
+        checkAll(seeded, Arb.enum<ReaderTheme>(), Arb.enum<ReaderTheme>()) { reader, comfort ->
+            val prefs = UserPreferences(readerTheme = reader, comfort = ComfortPreferences(theme = comfort))
+            val proto = PreferencesMapper.toProto(prefs)
+            withClue("$reader, $comfort") {
+                proto.comfortThemeValue shouldBe
+                    PreferencesMapper.toProto(UserPreferences(readerTheme = comfort)).readerThemeValue
+                val back = PreferencesMapper.toPreferences(proto)
+                back.readerTheme shouldBe reader
+                back.comfort.theme shouldBe comfort
+            }
+        }
+        PreferencesMapper.toPreferences(userSettings { comfortThemeValue = 99 }).comfort.theme shouldBe
+            ReaderTheme.SEPIA
+    }
+
+    "un Proto de antes de la fase 11 da el lector cómodo de fábrica y ninguna carpeta vigilada" {
+        val old = PreferencesMapper.toProto(
+            UserPreferences(
+                comfort = ComfortPreferences(
+                    theme = ReaderTheme.DARK,
+                    font = FontFamilyId.SYSTEM,
+                    fontSizeSp = 28f,
+                    lineHeightEm = 1.4f,
+                    margins = ComfortMargins.WIDE,
+                    justified = false,
+                    hyphenated = false,
+                    pageAnimation = false,
+                    volumeKeys = true,
+                ),
+                watchedFolderUri = "content://com.android.externalstorage.documents/tree/primary%3ALibros",
+                watchedFolderSeen = setOf("primary:Libros/a.epub"),
+            ),
+        )
+            .toBuilder()
+            .clearComfortTheme()
+            .clearComfortFont()
+            .clearComfortFontSizeSp()
+            .clearComfortLineHeightEm()
+            .clearComfortMargins()
+            .clearComfortJustified()
+            .clearComfortHyphenated()
+            .clearComfortPageAnimation()
+            .clearComfortVolumeKeys()
+            .clearWatchedFolderUri()
+            .clearWatchedFolderSeen()
+            .build()
+        old.hasComfortTheme().shouldBeFalse()
+        old.hasComfortMargins().shouldBeFalse()
+        old.hasWatchedFolderUri().shouldBeFalse()
+        old.watchedFolderSeenCount shouldBe 0
+        val prefs = PreferencesMapper.toPreferences(old)
+        prefs.comfort shouldBe ComfortPreferences()
+        prefs.watchedFolderUri shouldBe ""
+        prefs.watchedFolderSeen shouldBe emptySet()
+        withClue("y lo de antes de la fase 11 sigue donde estaba") {
+            prefs shouldBe UserPreferences()
+        }
+    }
+
+    // Ausente es el de fábrica; un false o un 0 guardados son lo que se guardó, como en los grupos anteriores.
+    "un interruptor cómodo apagado se lee apagado, y no con el «encendido» de fábrica" {
+        val prefs = PreferencesMapper.toPreferences(
+            userSettings {
+                comfortJustified = false
+                comfortHyphenated = false
+                comfortPageAnimation = false
+            },
+        )
+        prefs.comfort.justified shouldBe false
+        prefs.comfort.hyphenated shouldBe false
+        prefs.comfort.pageAnimation shouldBe false
+        PreferencesMapper.toPreferences(userSettings { comfortFontSizeSp = 0f }).comfort.fontSizeSp shouldBe 0f
+    }
+
+    "lo visto de la carpeta se escribe ordenado: el mismo conjunto da siempre el mismo fichero" {
+        val a = PreferencesMapper.toProto(UserPreferences(watchedFolderSeen = linkedSetOf("c", "a", "b")))
+        val b = PreferencesMapper.toProto(UserPreferences(watchedFolderSeen = linkedSetOf("b", "c", "a")))
+        a.watchedFolderSeenList shouldBe listOf("a", "b", "c")
+        a.toByteArray().toList() shouldBe b.toByteArray().toList()
+        withClue("y un identificador repetido en el fichero se lee una vez") {
+            PreferencesMapper.toPreferences(
+                userSettings { watchedFolderSeen.addAll(listOf("x", "x", "y")) },
+            ).watchedFolderSeen shouldBe setOf("x", "y")
+        }
     }
 
     "un peso de pregunta que falta toma el valor por defecto" {
