@@ -466,6 +466,8 @@ fun armConditionOf(
     ReadingMode.PERIPHERAL_DRILL,
     ReadingMode.COMPREHENSION_TEST,
     ReadingMode.ADAPTIVE,
+    // la lectura en páginas no mide nada, así que tampoco puede ser una condición (G576)
+    ReadingMode.COMFORT,
     -> null
 }
 

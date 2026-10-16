@@ -409,6 +409,7 @@ class BookQuizDaoTest {
             listOf(segmentEntity("t2", SegmentKind.CHUNK, 0)),
         )
     }
+
     /**
      * Un cuestionario de [textId] con su alcance congelado: dos trozos leídos de cinco, uno sin procesar. Del
      * libro, o de [chapter] si se nombra uno; [scope] solo se pasa para escribir uno incoherente.

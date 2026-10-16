@@ -970,7 +970,11 @@ class MigrationTest {
             }
         }
         columns("bookmark").toMap() shouldBe mapOf(
-            "id" to true, "textId" to true, "bodyOffset" to true, "quote" to true, "createdAt" to true,
+            "id" to true,
+            "textId" to true,
+            "bodyOffset" to true,
+            "quote" to true,
+            "createdAt" to true,
         )
         columns("highlight").toMap() shouldBe mapOf(
             "id" to true, "textId" to true, "startOffset" to true, "endOffset" to true, "quote" to true,

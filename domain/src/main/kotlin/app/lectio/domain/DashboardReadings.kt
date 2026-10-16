@@ -333,6 +333,8 @@ val ReadingMode.measuresBacktracks: Boolean
         ReadingMode.PERIPHERAL_DRILL,
         ReadingMode.COMPREHENSION_TEST,
         ReadingMode.ADAPTIVE,
+        // en páginas no hay retroceso que contar: se pasa la página atrás, y eso no es una medida (G576)
+        ReadingMode.COMFORT,
         -> false
     }
 

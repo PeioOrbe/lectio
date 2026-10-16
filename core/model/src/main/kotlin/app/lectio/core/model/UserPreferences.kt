@@ -317,10 +317,14 @@ data class ComfortPreferences(
  * (G433): reordenar o intercalar uno no puede cambiar lo que dice un ajuste ya guardado.
  */
 enum class ComfortMargins(val dp: Int) {
-    NARROW(16),
-    MEDIUM(26),
-    WIDE(40),
+    NARROW(NARROW_MARGIN_DP),
+    MEDIUM(MEDIUM_MARGIN_DP),
+    WIDE(WIDE_MARGIN_DP),
 }
+
+private const val NARROW_MARGIN_DP = 16
+private const val MEDIUM_MARGIN_DP = 26
+private const val WIDE_MARGIN_DP = 40
 
 /**
  * Lo que el lector cómodo ofrece y [coherent] impone (fase 11, G589 y G590). Son públicos para que el

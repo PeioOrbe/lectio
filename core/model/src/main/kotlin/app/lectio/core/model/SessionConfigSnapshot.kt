@@ -122,6 +122,7 @@ data class SessionConfigSnapshot(
          * [orpAbSeed] de quien sortea la alternancia; los parámetros de las estrategias que no
          * están en uso se guardan igual, porque definen lo que la sesión *habría* hecho con ellas.
          */
+        @Suppress("LongMethod") // un argumento por campo del snapshot, sin lógica
         fun of(
             prefs: UserPreferences,
             lexiconId: String,
