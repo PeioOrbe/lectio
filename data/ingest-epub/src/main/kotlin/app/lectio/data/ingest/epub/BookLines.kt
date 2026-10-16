@@ -105,9 +105,7 @@ internal object BookLines {
             val isLabel: Boolean,
         ) : Piece
 
-        class Body(
-            val paragraph: XhtmlBlock.Paragraph,
-        ) : Piece
+        class Body(val paragraph: XhtmlBlock.Paragraph) : Piece
 
         data object Break : Piece
     }

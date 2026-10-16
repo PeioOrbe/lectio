@@ -133,9 +133,7 @@ internal object ContainerReader {
 }
 
 /** Una pasada por el OPF: lo junta todo tal cual viene y [build] lo limpia y decide. */
-private class OpfScan(
-    private val directory: String,
-) {
+private class OpfScan(private val directory: String) {
     val spine = ArrayList<SpineItem>()
     private val manifest = LinkedHashMap<String, ManifestItem>()
     private val titles = ArrayList<String>()

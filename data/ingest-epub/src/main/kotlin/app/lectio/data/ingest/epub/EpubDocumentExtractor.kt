@@ -161,13 +161,9 @@ class EpubDocumentExtractor internal constructor(
     }
 
     private sealed interface Read<out T> {
-        class Ok<T>(
-            val value: T,
-        ) : Read<T>
+        class Ok<T>(val value: T) : Read<T>
 
-        class Failed(
-            val reason: String,
-        ) : Read<Nothing>
+        class Failed(val reason: String) : Read<Nothing>
     }
 
     internal companion object {

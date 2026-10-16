@@ -132,7 +132,7 @@ sealed interface HomeIntent {
 
     data object OpenLibrary : HomeIntent
 
-    /** Importar un PDF, un TXT o un Markdown (docs/05 §2). */
+    /** Importar un PDF, un EPUB, un TXT o un Markdown (docs/05 §2). */
     data object ImportFile : HomeIntent
 
     data object PasteText : HomeIntent

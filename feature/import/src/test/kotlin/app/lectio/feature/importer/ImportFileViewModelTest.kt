@@ -14,6 +14,7 @@ import app.lectio.domain.ImportOutcome
 import app.lectio.domain.OpenResult
 import app.lectio.domain.ReviewChoices
 import app.lectio.domain.ReviewSnapshot
+import app.lectio.domain.UnreadableReasons
 import app.lectio.engine.ingest.ChangedSpan
 import app.lectio.engine.ingest.CleanerIds
 import app.lectio.engine.ingest.ScanVerdict
@@ -205,6 +206,7 @@ class ImportFileViewModelTest : StringSpec({
             ExtractOutcome.Unsupported to ImportStep.Failed(ImportProblem.UNSUPPORTED),
             ExtractOutcome.Empty to ImportStep.Failed(ImportProblem.EMPTY),
             ExtractOutcome.Unreadable("dañado") to ImportStep.Failed(ImportProblem.UNREADABLE, "dañado"),
+            ExtractOutcome.Unreadable(UnreadableReasons.DRM) to ImportStep.Failed(ImportProblem.DRM),
         ).forEach { (outcome, expected) ->
             importTest { importer, _ ->
                 importer.opens += OpenResult.Opened(ImportSamples.info(pages = 1))

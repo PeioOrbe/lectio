@@ -37,10 +37,21 @@ internal object HtmlText {
      */
     fun runs(pieces: List<StyledText>): List<StyledText> {
         val out = ArrayList<StyledText>(pieces.size)
-        var afterSpace = true // al principio de la línea, como tras un espacio: los del extremo se van
+        val collapser = Collapser()
         for (piece in pieces) {
-            val text = StringBuilder(piece.text.length)
-            for (c in piece.text) {
+            val text = collapser.collapse(piece.text)
+            if (text.isNotEmpty()) append(out, piece.copy(text = text))
+        }
+        return trimmedEnd(out)
+    }
+
+    /** Lo que cruza de un trozo al siguiente al juntar espacios: si lo último que quedó fue un espacio. */
+    private class Collapser {
+        private var afterSpace = true // al principio de la línea, como tras un espacio: los del extremo se van
+
+        fun collapse(raw: String): String {
+            val text = StringBuilder(raw.length)
+            for (c in raw) {
                 val kept = when {
                     c.code == SOFT_HYPHEN -> null
                     isCollapsible(c) -> if (afterSpace) null else ' '
@@ -51,9 +62,8 @@ internal object HtmlText {
                     afterSpace = kept == ' '
                 }
             }
-            if (text.isNotEmpty()) append(out, piece.copy(text = text.toString()))
+            return text.toString()
         }
-        return trimmedEnd(out)
     }
 
     /** [text] con los espacios de HTML juntados y sin los de los extremos: el de un título. */
@@ -140,7 +150,14 @@ internal object HtmlElements {
 
     /** Notas y llamadas de nota (EPUB 3 y DPUB-ARIA): ni las notas ni sus números se leen. */
     private val NOTE_TYPES = setOf(
-        "footnote", "footnotes", "endnote", "endnotes", "rearnote", "rearnotes", "noteref", "note",
+        "footnote",
+        "footnotes",
+        "endnote",
+        "endnotes",
+        "rearnote",
+        "rearnotes",
+        "noteref",
+        "note",
     )
     private val NOTE_ROLES = setOf("doc-footnote", "doc-endnote", "doc-endnotes", "doc-noteref", "doc-backlink")
 
@@ -168,11 +185,10 @@ internal object HtmlElements {
         element.normalName() in BOLD || BOLD_STYLE.containsMatchIn(element.attr("style"))
 
     /** Una cita en bloque: `<blockquote>`, o un epígrafe por su `epub:type`, su `role` o su clase. */
-    fun isQuote(element: Element): Boolean =
-        element.normalName() == "blockquote" ||
-            "epigraph" in HtmlText.tokens(element.attr("epub:type")) ||
-            "doc-epigraph" in HtmlText.tokens(element.attr("role")) ||
-            HtmlText.tokens(element.className()).any { it.lowercase() in EPIGRAPH_CLASSES }
+    fun isQuote(element: Element): Boolean = element.normalName() == "blockquote" ||
+        "epigraph" in HtmlText.tokens(element.attr("epub:type")) ||
+        "doc-epigraph" in HtmlText.tokens(element.attr("role")) ||
+        HtmlText.tokens(element.className()).any { it.lowercase() in EPIGRAPH_CLASSES }
 
     private fun isNote(element: Element): Boolean =
         HtmlText.tokens(element.attr("epub:type")).any { it in NOTE_TYPES } ||

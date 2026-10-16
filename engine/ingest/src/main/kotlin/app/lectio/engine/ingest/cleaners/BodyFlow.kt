@@ -140,7 +140,9 @@ internal class BodyFlow private constructor(
                 if (role == LineRole.BODY && pages.isNotEmpty()) {
                     val previous = doc.pages[pages.last()].lines[lines.last()]
                     styleBreaks[styleBreaks.lastIndex] =
-                        sceneBetween || line.sceneBreakBefore || line.block != previous.block
+                        sceneBetween ||
+                        line.sceneBreakBefore ||
+                        line.block != previous.block
                 }
                 pages += p
                 lines += l

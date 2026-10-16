@@ -75,7 +75,7 @@ class StyleFlagsTest : StringSpec({
         val ligature = Char(0xFB01)
         val doc = plain(
             TextLine(
-                listOf(run("El ni"), run("${tilde}o ", italic = true), run("${ligature}rme", italic = true)),
+                listOf(run("El nin"), run("${tilde}o ", italic = true), run("${ligature}rme", italic = true)),
                 block = LineBlock.QUOTE,
                 sceneBreakBefore = true,
             ),

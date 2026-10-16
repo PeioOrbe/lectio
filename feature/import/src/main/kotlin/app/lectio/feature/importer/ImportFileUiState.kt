@@ -71,6 +71,12 @@ enum class ImportProblem {
     EMPTY,
 
     UNREADABLE,
+
+    /**
+     * Un EPUB con DRM: el extractor lo reconoce y no intenta descifrarlo (G598), y se dice con su propia
+     * frase en vez de con el motivo del puerto, que es una constante en español.
+     */
+    DRM,
 }
 
 /**

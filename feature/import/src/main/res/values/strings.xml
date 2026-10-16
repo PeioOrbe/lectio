@@ -60,6 +60,7 @@
     <string name="import_problem_scanned_pages">Este PDF parece escaneado: en las páginas que se miraron no hay texto que leer, y Lectio todavía no hace OCR. Si una parte sí tiene texto, como un libro con un anexo escaneado, elige esas páginas.</string>
     <string name="import_problem_unreadable">No se pudo leer el fichero: %1$s</string>
     <string name="import_problem_unreadable_unknown">No se pudo leer el fichero.</string>
+    <string name="import_problem_drm">Este EPUB está protegido con DRM, y Lectio no lo abre. Si tienes una copia sin DRM, impórtala.</string>
     <string name="import_problem_pick_another">Elegir otro fichero</string>
     <string name="import_problem_choose_pages">Elegir otras páginas</string>
     <string name="import_problem_choose_text_pages">Elegir páginas con texto</string>

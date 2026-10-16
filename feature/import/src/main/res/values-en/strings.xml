@@ -53,6 +53,7 @@
     <string name="import_problem_scanned_pages">This PDF looks scanned: the pages that were checked have no text to read, and Lectio does not do OCR yet. If part of it does have text, like a book with a scanned appendix, choose those pages.</string>
     <string name="import_problem_unreadable">The file could not be read: %1$s</string>
     <string name="import_problem_unreadable_unknown">The file could not be read.</string>
+    <string name="import_problem_drm">This EPUB is protected with DRM, and Lectio does not open it. If you have a DRM-free copy, import that one.</string>
     <string name="import_problem_pick_another">Choose another file</string>
     <string name="import_problem_choose_pages">Choose other pages</string>
     <string name="import_problem_choose_text_pages">Choose pages with text</string>

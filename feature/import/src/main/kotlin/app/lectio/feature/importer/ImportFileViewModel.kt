@@ -13,6 +13,7 @@ import app.lectio.domain.ImportOutcome
 import app.lectio.domain.OpenResult
 import app.lectio.domain.ReviewChoices
 import app.lectio.domain.ReviewSnapshot
+import app.lectio.domain.UnreadableReasons
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -364,7 +365,13 @@ class ImportFileViewModel internal constructor(
         canChoosePages: Boolean = false,
     ) {
         password = null
-        _uiState.update { it.copy(step = ImportStep.Failed(problem, reason, canChoosePages)) }
+        // el DRM llega como un ilegible más, con su motivo del puerto: aquí se reconoce y se dice aparte
+        val step = if (problem == ImportProblem.UNREADABLE && reason == UnreadableReasons.DRM) {
+            ImportStep.Failed(ImportProblem.DRM)
+        } else {
+            ImportStep.Failed(problem, reason, canChoosePages)
+        }
+        _uiState.update { it.copy(step = step) }
     }
 
     // --- la revisión ---
@@ -581,8 +588,7 @@ class ImportFileViewModel internal constructor(
          * en un solo sitio. Un EPUB no tiene páginas: su extractor dice una (G598), y aunque dijera otra
          * cifra no serían las de ningún lector, así que no pasa por el selector ni enseña «p. N».
          */
-        fun hasPages(info: DocumentInfo?): Boolean =
-            info != null && info.source == TextSource.PDF && info.pageCount > 1
+        fun hasPages(info: DocumentInfo?): Boolean = info != null && info.source == TextSource.PDF && info.pageCount > 1
 
         const val MAX_THUMBNAILS = 40
 

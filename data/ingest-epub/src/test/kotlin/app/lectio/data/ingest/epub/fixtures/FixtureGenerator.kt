@@ -51,8 +51,7 @@ class FixtureGenerator {
             return files
         }
 
-        private fun requested(): Boolean =
-            System.getProperty("lectio.regenerateFixtures") == "true" ||
-                System.getenv("LECTIO_REGENERATE_FIXTURES") == "1"
+        private fun requested(): Boolean = System.getProperty("lectio.regenerateFixtures") == "true" ||
+            System.getenv("LECTIO_REGENERATE_FIXTURES") == "1"
     }
 }

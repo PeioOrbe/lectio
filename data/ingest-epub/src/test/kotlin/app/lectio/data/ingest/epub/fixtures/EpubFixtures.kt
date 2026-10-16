@@ -51,10 +51,9 @@ internal object EpubFixtures {
     /** El documento «cifrado» de cada fixture con DRM: bytes que no son texto. */
     val ENCRYPTED: Map<String, String> = mapOf(DRM to "OEBPS/capitulo1.xhtml")
 
-    fun bytes(file: String): ByteArray =
-        checkNotNull(EpubFixtures::class.java.getResourceAsStream("/fixtures/$file")) {
-            "no está el fixture $file en src/test/resources/fixtures"
-        }.use { it.readBytes() }
+    fun bytes(file: String): ByteArray = checkNotNull(EpubFixtures::class.java.getResourceAsStream("/fixtures/$file")) {
+        "no está el fixture $file en src/test/resources/fixtures"
+    }.use { it.readBytes() }
 
     fun text(file: String): String = bytes(file).toString(Charsets.UTF_8)
 

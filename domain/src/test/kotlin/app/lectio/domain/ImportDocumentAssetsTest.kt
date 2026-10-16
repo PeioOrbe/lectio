@@ -176,7 +176,7 @@ class ImportDocumentAssetsTest : StringSpec({
         assets.covers[first.contentHash] shouldBe cover.bytes.toList()
     }
 
-    "la serie del original va a la fila, recortada; el número, solo si es finito y hay serie (G592)" {
+    "la serie del original va a la fila, recortada; el número, solo si hay serie (G592)" {
         data class Row(
             val series: String?,
             val index: Double?,
@@ -187,9 +187,8 @@ class ImportDocumentAssetsTest : StringSpec({
             Row("Crónicas del puerto", 2.0, "Crónicas del puerto", 2.0),
             Row("  Crónicas  ", 2.5, "Crónicas", 2.5),
             Row("Crónicas", null, "Crónicas", null),
-            Row("Crónicas", Double.NaN, "Crónicas", null),
-            Row("Crónicas", Double.POSITIVE_INFINITY, "Crónicas", null),
-            Row("Crónicas", Double.NEGATIVE_INFINITY, "Crónicas", null),
+            // un número no finito no llega aquí: DocumentInfo lo rechaza al construirse (DocumentPortsTest), y el
+            // lector del EPUB lo convierte en null antes
             // un número sin serie no dice de qué es
             Row(null, 3.0, null, null),
             Row("   ", 3.0, null, null),

@@ -225,6 +225,7 @@ private fun FailedContent(
                 ImportProblem.UNREADABLE -> step.reason?.takeIf { it.isNotBlank() }
                     ?.let { stringResource(R.string.import_problem_unreadable, it) }
                     ?: stringResource(R.string.import_problem_unreadable_unknown)
+                ImportProblem.DRM -> stringResource(R.string.import_problem_drm)
             },
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,

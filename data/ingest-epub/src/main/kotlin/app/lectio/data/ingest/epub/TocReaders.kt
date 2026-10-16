@@ -62,9 +62,7 @@ internal object NcxToc {
 }
 
 /** Una pasada por el NCX: la etiqueta de cada `<navPoint>` abierto, y una entrada por cada `<content>`. */
-private class NcxScan(
-    private val base: String,
-) {
+private class NcxScan(private val base: String) {
     val entries = ArrayList<TocEntry>()
 
     /** Una por `<navPoint>` abierto: la etiqueta del más hondo es la última. */

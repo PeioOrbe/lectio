@@ -39,19 +39,28 @@ internal object EpubPaths {
         if ('%' !in text) return text
         val bytes = ByteArrayOutputStream(text.length)
         var i = 0
-        while (i < text.length) {
-            val escaped = if (text[i] == '%') hexByteAt(text, i + 1) else null
-            if (escaped != null) {
-                bytes.write(escaped)
-                i += ESCAPE_LENGTH
-            } else {
-                // hasta el siguiente %, entero: así un par sustituto nunca se parte en dos
-                val next = text.indexOf('%', i + 1).let { if (it < 0) text.length else it }
-                bytes.write(text.substring(i, next).toByteArray(Charsets.UTF_8))
-                i = next
-            }
-        }
+        while (i < text.length) i = decodeAt(text, i, bytes)
         return bytes.toByteArray().toString(Charsets.UTF_8)
+    }
+
+    /**
+     * Escribe en [bytes] lo que empieza en [i] —un escape, o el tramo hasta el siguiente `%`— y devuelve
+     * dónde sigue.
+     */
+    private fun decodeAt(
+        text: String,
+        i: Int,
+        bytes: ByteArrayOutputStream,
+    ): Int {
+        val escaped = if (text[i] == '%') hexByteAt(text, i + 1) else null
+        if (escaped != null) {
+            bytes.write(escaped)
+            return i + ESCAPE_LENGTH
+        }
+        // hasta el siguiente %, entero: así un par sustituto nunca se parte en dos
+        val next = text.indexOf('%', i + 1).let { if (it < 0) text.length else it }
+        bytes.write(text.substring(i, next).toByteArray(Charsets.UTF_8))
+        return next
     }
 
     private fun hexByteAt(

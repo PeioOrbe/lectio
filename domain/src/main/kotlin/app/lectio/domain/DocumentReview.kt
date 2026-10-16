@@ -107,6 +107,7 @@ data class ReviewSnapshot(
  * sirven a nadie. La etapa más larga que no se puede interrumpir es la cadena de limpiadores, que son
  * funciones puras del motor; el troceado sí se interrumpe segmento a segmento ([SegmentPlanner]).
  */
+@Suppress("LongParameterList") // lo que trajo el extractor y lo que eligió quien importa, cada uno por su nombre
 class DocumentReview(
     val extracted: DocumentModel,
     /** Lo que se sabía del fichero al abrirlo; null en un texto que no viene de un fichero. */
