@@ -39,6 +39,13 @@ object StrengthDefinitions {
 
     /** El 1RM de Epley: el propio peso con 1 rep, `peso · (1 + reps/30)` de 2 a 12, y nada fuera de ahí (G717) 🟦. */
     const val EPLEY_V1 = "epley_v1"
+
+    /**
+     * El puerto del servicio de la fuerza en el PC (G742) 🟦, el que `RemoteEndpoint.parse` pone a la dirección de
+     * «El PC» cuando no lleva ninguno. Es el de Ollama más uno: los dos viven en el mismo PC, y una dirección de la
+     * fuerza sin puerto no puede acabar en el modelo, que además no contesta `"service": "lectio-fuerza"`.
+     */
+    const val PC_PORT = 11435
 }
 
 /** Los tres ejercicios que el detector sabe reconocer (encargo §2). Lo que no encaja en ninguno no es un cuarto. */

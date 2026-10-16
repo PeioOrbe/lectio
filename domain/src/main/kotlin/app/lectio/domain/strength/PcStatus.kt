@@ -1,0 +1,83 @@
+package app.lectio.domain.strength
+
+import app.lectio.core.model.RemoteEndpoint
+
+/**
+ * Si el PC emparejado responde, y qué responde (fase 12, contrato de la capa B, §4.5 y §8.2): es la tarjeta del PC de
+ * la pantalla de Fuerza, y lo que decide si se graba con directo o sin él.
+ *
+ * Pregunta `GET /v1/hello` con el token guardado y traduce lo que contesta. **Antes de abrir nada** comprueba que la
+ * dirección es `http` de la red local ([RemoteEndpoint.isLanHttp], G745): una que no lo es da [PcState.NotLocal] sin
+ * ninguna conexión, aunque el enlace lo vuelva a mirar (regla 7).
+ */
+class PcStatus(
+    private val pairings: PcPairingStore,
+    private val link: StrengthPcLink,
+) {
+    suspend operator fun invoke(): PcState {
+        val pairing = pairings.read() ?: return PcState.NotPaired
+        return checkPc(link, pairing.endpoint, pairing.token)
+    }
+
+    companion object {
+        /** La versión del protocolo que habla esta app (`protocol.md` §2.2). Otra es otra versión, y no se le habla. */
+        const val PROTOCOL = 1
+    }
+}
+
+/** Lo que se sabe del PC, en el orden en que la pantalla lo dice (§4.5). */
+sealed interface PcState {
+    /** No hay ningún PC emparejado, o el emparejamiento guardado no se pudo leer (tras restaurar, por ejemplo). */
+    data object NotPaired : PcState
+
+    /** Es el servicio de Lectio, de esta versión, y el token vale: «El PC responde». */
+    data object Responds : PcState
+
+    /** Es el servicio de Lectio, pero el token no vale: «Token incorrecto». */
+    data object WrongToken : PcState
+
+    /** Contesta otra cosa (Ollama en el 11434, por ejemplo): «No es el servicio de Lectio». */
+    data object NotLectio : PcState
+
+    /** Es el servicio de Lectio, de otra versión del protocolo: «Es de otra versión». */
+    data object OtherProtocol : PcState
+
+    /** No contesta: «El PC no responde». */
+    data object Unreachable : PcState
+
+    /** La dirección no es `http` de la red local: «Esa dirección no es de tu red local». */
+    data object NotLocal : PcState
+}
+
+/**
+ * `hello` a [endpoint] con [token], si la dirección es `http` de la red local; si no, [PcState.NotLocal] sin abrir
+ * nada. Lo comparten [PcStatus], con el token guardado, y [PairPc.test], con el que se acaba de escribir o sin ninguno.
+ */
+internal suspend fun checkPc(
+    link: StrengthPcLink,
+    endpoint: RemoteEndpoint,
+    token: String?,
+): PcState = if (endpoint.isLanHttp) {
+    stateOf(link.hello(endpoint, token), tokenSent = token != null)
+} else {
+    PcState.NotLocal
+}
+
+/**
+ * Lo que dice cada respuesta de `hello`. La versión del protocolo va antes que el token: con otra versión, ni siquiera
+ * se sabe qué significa `authorized`. Sin token, ser el servicio de Lectio basta para «responde»: `hello` sin token
+ * solo dice si es Lectio (§4.5), y si el token vale lo dirá la prueba con él.
+ */
+internal fun stateOf(
+    hello: PcHello,
+    tokenSent: Boolean,
+): PcState = when (hello) {
+    is PcHello.Lectio -> when {
+        hello.protocol != PcStatus.PROTOCOL -> PcState.OtherProtocol
+        tokenSent && !hello.authorized -> PcState.WrongToken
+        else -> PcState.Responds
+    }
+    PcHello.NotLectio -> PcState.NotLectio
+    PcHello.Unreachable -> PcState.Unreachable
+    PcHello.NotLocal -> PcState.NotLocal
+}

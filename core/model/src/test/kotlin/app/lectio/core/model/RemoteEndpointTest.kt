@@ -1,5 +1,6 @@
 package app.lectio.core.model
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -22,6 +23,9 @@ import io.kotest.property.checkAll
  * con `https`, cualquier host; con `http`, solo la red local, reconocida **por su forma** y sin resolver
  * ningún nombre. Es la única barrera frente a un HTTP en claro hacia Internet (CLAUDE.md, regla 7), así
  * que lo que se prueba sobre todo es lo que **no** debe pasar.
+ *
+ * Desde la fase 12, también el puerto por defecto que pasa quien llama —la fuerza, el suyo— sin cambiar nada de
+ * las llamadas de la fase 9, y [RemoteEndpoint.isLanHttp], la regla más estricta del servicio de la fuerza (G745).
  */
 class RemoteEndpointTest : StringSpec({
     "una IP sin esquema ni puerto es http al puerto de Ollama" {
@@ -239,6 +243,95 @@ class RemoteEndpointTest : StringSpec({
                     endpoint.scheme shouldBeIn listOf("http", "https")
                     RemoteEndpoint.parse(endpoint.baseUrl) shouldBe endpoint
                 }
+            }
+        }
+    }
+
+    // --- fase 12: el puerto por defecto de quien llama y la red local en claro de la fuerza (G745) ---
+
+    "la fuerza pasa su puerto: sin puerto, http va al 11435; con él, el escrito; https sigue en el 443" {
+        val pc = StrengthDefinitions.PC_PORT
+        pc shouldBe 11435
+        RemoteEndpoint.parse("192.168.1.20", pc) shouldBe RemoteEndpoint("http", "192.168.1.20", 11435)
+        RemoteEndpoint.parse("http://mipc.local", pc) shouldBe RemoteEndpoint("http", "mipc.local", 11435)
+        RemoteEndpoint.parse("192.168.1.20:8080", pc).shouldNotBeNull().port shouldBe 8080
+        RemoteEndpoint.parse("192.168.1.20:11434", pc).shouldNotBeNull().port shouldBe 11434
+        RemoteEndpoint.parse("https://192.168.1.20", pc).shouldNotBeNull().port shouldBe 443
+        RemoteEndpoint.parse("http://192.168.1.20:11435/", pc).shouldNotBeNull().baseUrl shouldBe
+            "http://192.168.1.20:11435"
+    }
+
+    "sin decir puerto por defecto, todo sigue como en la fase 9: http al de Ollama" {
+        RemoteEndpoint.parse("192.168.1.20").shouldNotBeNull().port shouldBe RemoteEndpoint.OLLAMA_PORT
+        RemoteEndpoint.parse("192.168.1.20", RemoteEndpoint.OLLAMA_PORT) shouldBe RemoteEndpoint.parse("192.168.1.20")
+    }
+
+    "el puerto por defecto solo cambia el puerto de una http sin puerto, y nada más" {
+        val addresses = Arb.bind(
+            Arb.of("", "http://", "https://", "HTTP://", "ftp://"),
+            Arb.of("192.168.1.20", "10.0.2.2", "[::1]", "MiPC.Local", "8.8.8.8", "a..b", ""),
+            Arb.of("", ":11434", ":11435", ":8080", ":0", ":"),
+            Arb.of("", "/", "/api", "?x=1"),
+        ) { scheme, host, port, path -> "$scheme$host$port$path" }
+        checkAll(addresses, Arb.int(1..65_535)) { text, defaultPort ->
+            val plain = RemoteEndpoint.parse(text)
+            val withDefault = RemoteEndpoint.parse(text, defaultPort)
+            withClue("$text con $defaultPort") {
+                (withDefault == null) shouldBe (plain == null)
+                if (plain != null && withDefault != null) {
+                    withDefault.copy(port = plain.port) shouldBe plain
+                    val portWritten = Regex(""":\d+(/|$)""").containsMatchIn(text.substringAfter("://"))
+                    val expectedPort = when {
+                        portWritten || plain.scheme == "https" -> plain.port
+                        else -> defaultPort
+                    }
+                    withDefault.port shouldBe expectedPort
+                }
+            }
+        }
+    }
+
+    "un puerto por defecto imposible es un fallo de quien llama, no un texto que no se entiende" {
+        listOf(0, -1, 65_536, Int.MAX_VALUE).forEach { port ->
+            withClue(port) { shouldThrow<IllegalArgumentException> { RemoteEndpoint.parse("192.168.1.20", port) } }
+        }
+    }
+
+    "isLanHttp: en claro y en la red local, las dos cosas; https no vale ni a un host local" {
+        listOf(
+            "http://192.168.1.20" to true,
+            "192.168.1.20:11435" to true,
+            "http://10.0.2.2:11435" to true,
+            "http://127.0.0.1:11435" to true,
+            "http://[::1]:11435" to true,
+            "http://localhost:11435" to true,
+            "http://mipc.local:11435" to true,
+            "http://172.16.0.5:11435" to true,
+            "https://192.168.1.20:11435" to false,
+            "https://mipc.local" to false,
+            "https://localhost" to false,
+            "http://8.8.8.8:11435" to false,
+            "http://mipc.lan:11435" to false,
+            "http://10.0.0.1.nip.io:11435" to false,
+            "http://169.254.1.1:11435" to false,
+            "https://ollama.example.com" to false,
+        ).forEach { (text, lanHttp) ->
+            withClue(text) {
+                RemoteEndpoint.parse(text, StrengthDefinitions.PC_PORT).shouldNotBeNull().isLanHttp shouldBe lanHttp
+            }
+        }
+    }
+
+    "isLanHttp es isAllowed sin https: toda dirección que la fuerza acepta la acepta la política general" {
+        val addresses = Arb.bind(
+            Arb.of("http://", "https://", ""),
+            Arb.of("192.168.1.20", "10.0.2.2", "127.0.0.1", "[::1]", "[fe80::1]", "mipc.local", "8.8.8.8", "a.com"),
+        ) { scheme, host -> "$scheme$host" }
+        checkAll(addresses) { text ->
+            val endpoint = RemoteEndpoint.parse(text, StrengthDefinitions.PC_PORT).shouldNotBeNull()
+            withClue(text) {
+                endpoint.isLanHttp shouldBe (endpoint.scheme == "http" && endpoint.isLocal)
+                if (endpoint.isLanHttp) endpoint.isAllowed.shouldBeTrue()
             }
         }
     }

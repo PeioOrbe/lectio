@@ -9,7 +9,9 @@ package app.lectio.core.model
  * normalizada, Ajustes para decir por qué no se usa, `RemoteModelAccess` antes de cada pasada de la cola
  * y el transporte antes de abrir cada conexión.
  *
- * La regla: con `https`, cualquier host; con `http`, solo la red local ([isLocal]).
+ * La regla: con `https`, cualquier host; con `http`, solo la red local ([isLocal]). El servicio de la fuerza
+ * del PC (fase 12) pide más, `http` **y** red local ([isLanHttp]), y lo mira igual antes de cada petición y de
+ * cada conexión (G745).
  *
  * Se obtiene de [parse], que normaliza: esquema y host en minúsculas, el host IPv6 sin corchetes y el
  * puerto siempre explícito. Así [authority] es la forma única de una dirección, la que se guarda como
@@ -41,6 +43,15 @@ data class RemoteEndpoint(
     val isAllowed: Boolean
         get() = scheme == HTTPS || isLocal
 
+    /**
+     * Si vale para el servicio de la fuerza del PC (fase 12, G745): **en claro y en la red local**, las dos
+     * cosas. Es más estricto que [isAllowed], que admite `https` a cualquier host, y a propósito: ese servicio
+     * solo habla `http` y solo existe en casa, así que una `https`, aunque sea a un host local, no es la suya, y
+     * una `http` de fuera no se abre nunca. Como [isLocal], mira la forma del host y no resuelve ningún nombre.
+     */
+    val isLanHttp: Boolean
+        get() = scheme == HTTP && isLocal
+
     companion object {
         const val HTTP = "http"
         const val HTTPS = "https"
@@ -56,7 +67,10 @@ data class RemoteEndpoint(
          * - Se recortan los espacios de los extremos; sin `://` se entiende `http://`, que es como se
          *   nombra un Ollama en casa (`192.168.1.20`).
          * - El esquema es `http` o `https`, sin distinguir mayúsculas; cualquier otro da `null`.
-         * - Sin puerto, [OLLAMA_PORT] en `http` y [HTTPS_PORT] en `https`; con él, de 1 a 65535.
+         * - Sin puerto, [defaultPort] en `http` —de fábrica [OLLAMA_PORT], que es lo que piden todas las
+         *   llamadas de la fase 9; la fuerza pasa el suyo, `StrengthDefinitions.PC_PORT`— y [HTTPS_PORT] en
+         *   `https`; con él, de 1 a 65535. Un [defaultPort] fuera de ese rango es un error de quien llama, no
+         *   del texto, y lanza `IllegalArgumentException`.
          * - Admite una `/` final y nada más: una ruta, una consulta, un fragmento o unas credenciales dan
          *   `null`. El cliente pide sus rutas (`/api/chat`) sobre [baseUrl], y una ruta aquí se perdería
          *   sin avisar; unas credenciales, además, acabarían guardadas en claro en los ajustes.
@@ -67,7 +81,11 @@ data class RemoteEndpoint(
          * [isAllowed] a `false`, para que Ajustes pueda decir por qué no se usa en vez de «no se
          * entiende».
          */
-        fun parse(text: String): RemoteEndpoint? {
+        fun parse(
+            text: String,
+            defaultPort: Int = OLLAMA_PORT,
+        ): RemoteEndpoint? {
+            require(defaultPort in PORTS) { "un puerto por defecto va de 1 a 65535, no $defaultPort" }
             val trimmed = text.trim()
             val full = if (SCHEME_SEPARATOR in trimmed) trimmed else "$HTTP$SCHEME_SEPARATOR$trimmed"
             val scheme = full.substringBefore(SCHEME_SEPARATOR).lowercase()
@@ -75,7 +93,7 @@ data class RemoteEndpoint(
             val authority = rest.substringBefore(PATH_SEPARATOR)
             val path = rest.substring(authority.length)
             val understood = scheme in SCHEMES && path in ACCEPTED_PATHS && rest.none { it in FORBIDDEN }
-            return if (understood) endpointOf(scheme, authority) else null
+            return if (understood) endpointOf(scheme, authority, defaultPort) else null
         }
 
         /**
@@ -107,9 +125,10 @@ data class RemoteEndpoint(
 private fun endpointOf(
     scheme: String,
     authority: String,
+    defaultHttpPort: Int,
 ): RemoteEndpoint? {
     val split = splitAuthority(authority.lowercase())
-    val defaultPort = if (scheme == RemoteEndpoint.HTTPS) RemoteEndpoint.HTTPS_PORT else RemoteEndpoint.OLLAMA_PORT
+    val defaultPort = if (scheme == RemoteEndpoint.HTTPS) RemoteEndpoint.HTTPS_PORT else defaultHttpPort
     val port = when {
         split == null -> null
         split.port == null -> defaultPort

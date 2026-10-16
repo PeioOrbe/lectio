@@ -1,0 +1,396 @@
+package app.lectio.domain.strength
+
+import app.lectio.core.model.CaptureFormat
+import app.lectio.core.model.Lfz1Header
+import app.lectio.core.model.RemoteEndpoint
+import app.lectio.core.model.StrengthEndReason
+import app.lectio.core.model.StrengthSessionRecord
+import app.lectio.core.model.StrengthUploadState
+import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/*
+ * Los puertos de la capa B de la fuerza (fase 12, G751; contrato de la capa B, §8.1): grabar con la cámara frontal,
+ * guardar la grabación en `LFZ1`, emparejar con el PC, transmitirle la sesión en directo y subírsela entera. Los
+ * implementan `:data:strength` (la cámara, los ficheros, el emparejamiento, la base y el estado del dispositivo) y
+ * `:data:strength-remote` (el enlace con el PC). **Las decisiones son de `:domain`**: qué es un hueco del directo,
+ * cuándo hace falta subir y cuándo se para una sesión; los adaptadores hacen lo que se les pide y dicen qué pasó.
+ *
+ * En esta capa el PC **solo recibe y guarda**: no hay detección, ni series, ni registro definitivo.
+ */
+
+/**
+ * El reloj monótono, en nanosegundos; en la app, `System.nanoTime` (regla 4: nunca la hora de pared). Con él se
+ * cuenta el tiempo grabado que enseña la pantalla, desde el primer fotograma (G719).
+ */
+fun interface MonotonicClock {
+    fun nanoTime(): Long
+}
+
+/**
+ * Esperar un plazo que no es de la presentación —reintentar el directo cada 10 s, darle un tope a su apertura, mirar
+ * la batería—, en tiempo de corrutina (G751). Es un puerto para que `:domain` no escriba ningún `delay` (regla 4, por
+ * analogía) y los tests corran los plazos en el tiempo virtual de `kotlinx.coroutines.test`; en la app es `delay`.
+ * Tiene que ser cancelable: cancelar a quien espera corta la espera.
+ */
+fun interface StrengthTimer {
+    suspend fun await(millis: Long)
+}
+
+/** El estado del dispositivo que decide si se graba y cuándo se para (§4.1). */
+interface DeviceStatus {
+    /** De 0 a 100; null si el sistema no lo dice. */
+    fun batteryPercent(): Int?
+
+    fun isCharging(): Boolean
+
+    /** El espacio libre donde van las grabaciones (`noBackupFilesDir/strength/`, G725), en bytes. */
+    fun freeBytesForRecordings(): Long
+}
+
+/**
+ * `strength.db` vista por la capa B (docs/03 §7). **Escrituras puntuales y nunca la fila entera** desde dos sitios
+ * (§4.6): la grabación y la subida corren a la vez sobre la misma sesión, y escribir la fila entera desde una pisaría
+ * lo que acaba de escribir la otra.
+ */
+interface StrengthSessionRepository {
+    suspend fun create(session: StrengthSessionRecord)
+
+    suspend fun session(id: String): StrengthSessionRecord?
+
+    /** Las sesiones sin cerrar (`endedAt` nulo): la que se graba ahora y las que interrumpió la muerte del proceso. */
+    suspend fun openSessions(): List<StrengthSessionRecord>
+
+    /** Las [limit] más recientes por `startedAt`, de la más nueva a la más vieja. */
+    fun observeRecent(limit: Int): Flow<List<StrengthSessionRecord>>
+
+    suspend fun setLiveGapCount(
+        id: String,
+        count: Int,
+    )
+
+    suspend fun finish(
+        id: String,
+        endedAt: Instant,
+        endReason: StrengthEndReason,
+        recordedDurationMicros: Long?,
+        uploadState: StrengthUploadState,
+    )
+
+    suspend fun setUpload(
+        id: String,
+        state: StrengthUploadState,
+        attempts: Int,
+        lastError: String?,
+        lastAttemptAt: Instant?,
+    )
+}
+
+/**
+ * Lo que se le **pide** al vídeo, de los ajustes (`StrengthPreferences`): sus dos lados, sin orientación, sus
+ * fotogramas por segundo y su tasa. Lo que la cámara da de verdad vuelve en un `CaptureFormat` (G721).
+ */
+data class VideoRequest(
+    val longSidePx: Int,
+    val shortSidePx: Int,
+    val fps: Int,
+    val bitrateBps: Int,
+)
+
+/**
+ * Lo que el códec saca, ya en `LFZ1`: los bytes exactos del registro, para el fichero y para el WebSocket (G741).
+ * La cámara lo llama desde su hilo de vaciado **después** de escribir el registro en el fichero, nunca antes, y
+ * **no puede bloquear**: quien lo implementa no espera a la red ([LiveRecording]).
+ */
+fun interface RecordListener {
+    fun onRecord(
+        bytes: ByteArray,
+        isKeyFrame: Boolean,
+        ptsMicros: Long,
+    )
+}
+
+/**
+ * Cómo acabó de escribirse una grabación (§4.1): [recordedDurationMicros] es el `ptsMicros` del último fotograma
+ * escrito —null sin ninguno—; [records], los registros escritos (configuración y fotogramas, sin la cabecera); [bytes],
+ * todo lo escrito, cabecera incluida; y [sha256], el de todo el fichero, en 64 dígitos hexadecimales. Son las mismas
+ * cuentas que el `ack` del PC, para que el final de las dos se pueda comparar (G746).
+ */
+data class RecordingOutcome(
+    val recordedDurationMicros: Long?,
+    val records: Long,
+    val bytes: Long,
+    val sha256: String,
+)
+
+/**
+ * Lo que hace que una grabación no pueda seguir (§4.1): un error **fatal** de la cámara ([Camera]) o un fallo al
+ * escribir el fichero ([Storage]). Uno recuperable de la cámara no llega aquí: se apunta y la grabación sigue.
+ */
+sealed interface CaptureFailure {
+    data object Camera : CaptureFailure
+
+    data object Storage : CaptureFailure
+}
+
+/** El motivo de cierre que corresponde a cada fallo de la captura (§4.1). */
+val CaptureFailure.endReason: StrengthEndReason
+    get() = when (this) {
+        CaptureFailure.Camera -> StrengthEndReason.INTERRUPTED_CAMERA
+        CaptureFailure.Storage -> StrengthEndReason.INTERRUPTED_STORAGE
+    }
+
+/** No hay cámara frontal que enlazar, o la cámara no dio su formato (§4.1). */
+class CameraUnavailableException(
+    message: String,
+    cause: Throwable? = null,
+) : IllegalStateException(message, cause)
+
+/**
+ * La cámara frontal y su códec (§4.1). Vive en el proceso, no en una pantalla (`StrengthCameraController`), y graba
+ * **primero al fichero**: lo que pasa con la red no la retrasa nunca.
+ */
+interface StrengthCamera {
+    /**
+     * Enlaza, espera el formato real y configura el códec; no escribe nada. Lanza [CameraUnavailableException].
+     * Se puede volver a llamar si [begin] no llegó a empezar.
+     */
+    suspend fun prepare(request: VideoRequest): CaptureFormat
+
+    /**
+     * La cabecera `LFZ1` ya escrita (sus bytes) y empieza a escribir desde el próximo fotograma clave. [startedAt] va
+     * a la cabecera tal cual (`Lfz1Header.startedAt`). [listener] recibe cada registro, empezando por el de
+     * configuración; puede recibir alguno **antes** de que esto vuelva, y quien escucha lo tiene que aguantar.
+     * Lanza `java.io.IOException` si no puede escribir el fichero y [CameraUnavailableException] si la cámara falla.
+     */
+    suspend fun begin(
+        sessionId: String,
+        fileName: String,
+        startedAt: Instant,
+        listener: RecordListener,
+    ): ByteArray
+
+    /** Pide un fotograma clave cuanto antes: tras reconectar el directo, que solo puede seguir desde uno (§3.1). */
+    fun requestKeyFrame()
+
+    /**
+     * Los fallos que paran la grabación, en cuanto ocurren. Caliente: quien llegue tarde no ve los de antes, así que
+     * [LiveRecording] se suscribe antes de [begin].
+     */
+    val failures: Flow<CaptureFailure>
+
+    /** Para en orden, vacía el códec hasta el final y cierra el fichero (§4.1). */
+    suspend fun stop(): RecordingOutcome
+
+    /** Suelta la cámara sin grabar (salir de la sección con el encuadre abierto). */
+    suspend fun release()
+
+    /**
+     * Desiste de una captura preparada con [prepare] que no llegó a [begin] —la fila de la sesión no se pudo
+     * escribir—: suelta el códec y vuelve al encuadre si la pantalla lo quiere. Sin una captura preparada y sin
+     * empezar, no hace nada. Nunca lanza: corre en el camino de un fallo.
+     */
+    suspend fun abandonPrepared()
+}
+
+/**
+ * Lo que dice un fichero `LFZ1` sin cargar sus fotogramas (`Lfz1.scan`): su cabecera —null si no es válida—, cuántos
+ * fotogramas tiene enteros, el `ptsMicros` del último y cuántos bytes del final no se pudieron leer (G741).
+ */
+data class LfzScan(
+    val header: Lfz1Header?,
+    val frames: Long,
+    val lastPtsMicros: Long?,
+    val tailBytesIgnored: Long,
+)
+
+/** Las grabaciones de la tableta, en `noBackupFilesDir/strength/` (G725). */
+interface RecordingFiles {
+    /** `"<id>.lfz"`. */
+    fun fileNameFor(sessionId: String): String
+
+    /** null si no está. */
+    fun sizeOf(fileName: String): Long?
+
+    /**
+     * null si no está. Un fichero dañado no lanza: se lee hasta el primer registro malo, y una cabecera inválida da
+     * un [LfzScan] con `header` nulo (`Lfz1.scan`).
+     */
+    suspend fun scan(fileName: String): LfzScan?
+
+    /** El SHA-256 del fichero entero, leyéndolo fuera del hilo principal; null si no está. */
+    suspend fun sha256(fileName: String): String?
+
+    /** Lee [length] bytes desde [offset]; para subir. */
+    suspend fun read(
+        fileName: String,
+        offset: Long,
+        length: Int,
+    ): ByteArray
+}
+
+/** El PC emparejado: su dirección y su token (§4.5). */
+data class PcPairing(
+    val endpoint: RemoteEndpoint,
+    val token: String,
+) {
+    /** El token es una credencial: no sale en ningún registro ni en ningún mensaje de fallo. */
+    override fun toString(): String = "PcPairing(endpoint=${endpoint.baseUrl}, token=…)"
+}
+
+/**
+ * Dónde se guarda el emparejamiento: `noBackupFilesDir/strength/pc.bin`, con el token cifrado (§4.5, G748). Un
+ * fichero que no se descifra —tras restaurar en otra tableta, por ejemplo— es «sin emparejar»: [read] da null.
+ */
+interface PcPairingStore {
+    suspend fun read(): PcPairing?
+
+    suspend fun save(pairing: PcPairing)
+
+    suspend fun clear()
+}
+
+/** Lo que contesta `GET /v1/hello` (`pc/fuerza/protocol.md` §2.2). */
+sealed interface PcHello {
+    /** El servicio de Lectio: su versión del protocolo, la suya, y si el token que se mandó vale. */
+    data class Lectio(
+        val protocol: Int,
+        val version: String,
+        val authorized: Boolean,
+    ) : PcHello
+
+    /** Contesta, pero no es el servicio de Lectio: Ollama en el 11434, por ejemplo. */
+    data object NotLectio : PcHello
+
+    data object Unreachable : PcHello
+
+    /** La dirección no es `http` de la red local ([RemoteEndpoint.isLanHttp]): no se ha abierto nada. */
+    data object NotLocal : PcHello
+}
+
+/**
+ * El estado de un canal del directo. Uno que nace en [Connecting] **siempre acaba saliendo de él** —a [Open], o a
+ * [Closed] o [Failed] por los plazos del transporte—, y [Closed] y [Failed] son finales.
+ */
+sealed interface LiveState {
+    data object Connecting : LiveState
+
+    data object Open : LiveState
+
+    data class Closed(
+        val code: Int,
+        val reason: String,
+    ) : LiveState
+
+    /** [storageFull]: el PC dijo `storage` (`protocol.md` §3.4), y entonces no se reintenta (§3.1). */
+    data class Failed(
+        val cause: String,
+        val storageFull: Boolean,
+    ) : LiveState
+}
+
+/** Un `ack` del PC (`protocol.md` §3.4). El periódico no trae [sha256] ni [final]: null y false. */
+data class LiveAck(
+    val records: Long,
+    val bytes: Long,
+    val lastPtsMicros: Long?,
+    val sha256: String?,
+    val final: Boolean,
+)
+
+/**
+ * Una conexión del directo de una sesión (§3.1, §4.2). **No decide nada**: manda lo que le dan si OkHttp lo acepta,
+ * dice cuánto tiene sin enviar y su estado. Quién decide los huecos es [LiveRecording].
+ */
+interface LiveChannel {
+    val state: StateFlow<LiveState>
+
+    val acks: Flow<LiveAck>
+
+    /** Lo que tiene en cola sin enviar, en bytes. */
+    fun queuedBytes(): Long
+
+    /** Un mensaje binario; false si no se aceptó (cerrado, o OkHttp lo rechazó). */
+    fun send(bytes: ByteArray): Boolean
+
+    /** `{"type": "gap", "afterPtsMicros": P}`; no hace nada si el canal ya no está abierto. */
+    fun sendGap(afterPtsMicros: Long)
+
+    /** Manda `stop` y espera el `ack` final hasta [timeoutMillis]; null si no llegó. */
+    suspend fun stop(
+        recordedDurationMicros: Long?,
+        records: Long,
+        bytes: Long,
+        timeoutMillis: Long,
+    ): LiveAck?
+
+    /** Cierra en el acto, sin esperar a lo que quede en cola. */
+    fun cancel()
+}
+
+/** Lo que contesta un `PUT …/upload?offset=N` (`protocol.md` §2.3). */
+sealed interface UploadResult {
+    /** 200: el PC tiene ahora [bytes]. */
+    data class Received(val bytes: Long) : UploadResult
+
+    /** 409: el `offset` no era lo que tiene el PC, que tiene [received]. */
+    data class Conflict(val received: Long) : UploadResult
+
+    /** Cualquier otra cosa: la red, un 5xx. [reason] es para el registro, nunca para la pantalla ni la base. */
+    data class Failed(val reason: String) : UploadResult
+}
+
+/** Lo que contesta `POST …/upload/complete` (`protocol.md` §2.3). */
+sealed interface CompleteResult {
+    /** 200: el tamaño y el SHA-256 cuadran. */
+    data object Ok : CompleteResult
+
+    /** 422: no cuadran, y el PC ya truncó lo suyo a 0. */
+    data object Mismatch : CompleteResult
+
+    data class Failed(val reason: String) : CompleteResult
+}
+
+/**
+ * El servicio de la fuerza del PC (`pc/fuerza/protocol.md`). Antes de **cada** petición y de cada conexión comprueba
+ * que la dirección es `http` de la red local ([RemoteEndpoint.isLanHttp]); los casos de uso ya lo miran antes, y lo
+ * vuelve a mirar aquí porque es la regla 7 y no puede depender de quién llama.
+ */
+interface StrengthPcLink {
+    /** `GET /v1/hello`, con el token si lo hay; nunca lanza. */
+    suspend fun hello(
+        endpoint: RemoteEndpoint,
+        token: String?,
+    ): PcHello
+
+    /**
+     * Abre el WebSocket del directo de [sessionId] y devuelve su canal en [LiveState.Connecting]. No lanza: una
+     * dirección que no es `http` de la red local, o un PC que no contesta, dan un canal que acaba en
+     * [LiveState.Failed].
+     */
+    fun openLive(
+        pairing: PcPairing,
+        sessionId: String,
+    ): LiveChannel
+
+    /** `GET …/upload`: cuántos bytes de la grabación tiene el PC; null si no contesta. */
+    suspend fun uploadedBytes(
+        pairing: PcPairing,
+        sessionId: String,
+    ): Long?
+
+    suspend fun upload(
+        pairing: PcPairing,
+        sessionId: String,
+        offset: Long,
+        bytes: ByteArray,
+    ): UploadResult
+
+    suspend fun complete(
+        pairing: PcPairing,
+        sessionId: String,
+        bytes: Long,
+        sha256: String,
+    ): CompleteResult
+}
