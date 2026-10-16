@@ -1,0 +1,620 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "ec87f858e50ec02b368a1ae3e62120e3",
+    "entities": [
+      {
+        "tableName": "strength_session",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER, `endReason` TEXT, `recordedDurationMicros` INTEGER, `linkMode` TEXT NOT NULL, `liveGapCount` INTEGER NOT NULL, `registryState` TEXT NOT NULL, `definitiveAt` INTEGER, `analyzerId` TEXT, `analyzerThresholdsHash` TEXT, `unreliable` INTEGER NOT NULL, `uploadState` TEXT NOT NULL, `uploadAttempts` INTEGER NOT NULL, `uploadLastError` TEXT, `uploadLastAttemptAt` INTEGER, `videoFileName` TEXT, `videoDeletedAt` INTEGER, `deviceModel` TEXT NOT NULL, `appVersionCode` INTEGER NOT NULL, `cfg_setClosingPauseMillis` INTEGER NOT NULL, `cfg_repDefinitionId` TEXT NOT NULL, `cfg_exerciseDoubtThreshold` REAL NOT NULL, `cfg_repDoubtThreshold` REAL NOT NULL, `cfg_loadDoubtThreshold` REAL NOT NULL, `cfg_maxRestDoubts` INTEGER NOT NULL, `cfg_reconciliationToleranceMillis` INTEGER NOT NULL, `cfg_barWeightKg` REAL NOT NULL, `cfg_discs` TEXT NOT NULL, `cfg_bodyWeightValidityDays` INTEGER NOT NULL, `cfg_oneRmFormulaId` TEXT NOT NULL, `cfg_cameraLens` TEXT NOT NULL, `cfg_videoWidth` INTEGER NOT NULL, `cfg_videoHeight` INTEGER NOT NULL, `cfg_videoFps` INTEGER NOT NULL, `cfg_videoBitrateBps` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAt",
+            "columnName": "startedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endedAt",
+            "columnName": "endedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "endReason",
+            "columnName": "endReason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "recordedDurationMicros",
+            "columnName": "recordedDurationMicros",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "linkMode",
+            "columnName": "linkMode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "liveGapCount",
+            "columnName": "liveGapCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "registryState",
+            "columnName": "registryState",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "definitiveAt",
+            "columnName": "definitiveAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "analyzerId",
+            "columnName": "analyzerId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "analyzerThresholdsHash",
+            "columnName": "analyzerThresholdsHash",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "unreliable",
+            "columnName": "unreliable",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uploadState",
+            "columnName": "uploadState",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uploadAttempts",
+            "columnName": "uploadAttempts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uploadLastError",
+            "columnName": "uploadLastError",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "uploadLastAttemptAt",
+            "columnName": "uploadLastAttemptAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "videoFileName",
+            "columnName": "videoFileName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "videoDeletedAt",
+            "columnName": "videoDeletedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "deviceModel",
+            "columnName": "deviceModel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appVersionCode",
+            "columnName": "appVersionCode",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.setClosingPauseMillis",
+            "columnName": "cfg_setClosingPauseMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.repDefinitionId",
+            "columnName": "cfg_repDefinitionId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.exerciseDoubtThreshold",
+            "columnName": "cfg_exerciseDoubtThreshold",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.repDoubtThreshold",
+            "columnName": "cfg_repDoubtThreshold",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.loadDoubtThreshold",
+            "columnName": "cfg_loadDoubtThreshold",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.maxRestDoubts",
+            "columnName": "cfg_maxRestDoubts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.reconciliationToleranceMillis",
+            "columnName": "cfg_reconciliationToleranceMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.barWeightKg",
+            "columnName": "cfg_barWeightKg",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.discs",
+            "columnName": "cfg_discs",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.bodyWeightValidityDays",
+            "columnName": "cfg_bodyWeightValidityDays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.oneRmFormulaId",
+            "columnName": "cfg_oneRmFormulaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.cameraLens",
+            "columnName": "cfg_cameraLens",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.videoWidth",
+            "columnName": "cfg_videoWidth",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.videoHeight",
+            "columnName": "cfg_videoHeight",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.videoFps",
+            "columnName": "cfg_videoFps",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "config.videoBitrateBps",
+            "columnName": "cfg_videoBitrateBps",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_strength_session_startedAt",
+            "unique": false,
+            "columnNames": [
+              "startedAt"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_strength_session_startedAt` ON `${TABLE_NAME}` (`startedAt`)"
+          }
+        ]
+      },
+      {
+        "tableName": "strength_set",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `orderIndex` INTEGER NOT NULL, `exercise` TEXT, `exerciseOrigin` TEXT NOT NULL, `exerciseConfidence` REAL, `startMicros` INTEGER NOT NULL, `endMicros` INTEGER NOT NULL, `detectedRepCount` INTEGER NOT NULL, `repCount` INTEGER NOT NULL, `repCountOrigin` TEXT NOT NULL, `repCountConfidence` REAL, `loadKg` REAL, `loadOrigin` TEXT NOT NULL, `detectedLoadKg` REAL, `loadConfidence` REAL, `discsRead` TEXT, `clipName` TEXT, `clipSha256` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`sessionId`) REFERENCES `strength_session`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "orderIndex",
+            "columnName": "orderIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exercise",
+            "columnName": "exercise",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "exerciseOrigin",
+            "columnName": "exerciseOrigin",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exerciseConfidence",
+            "columnName": "exerciseConfidence",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "startMicros",
+            "columnName": "startMicros",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endMicros",
+            "columnName": "endMicros",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detectedRepCount",
+            "columnName": "detectedRepCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repCount",
+            "columnName": "repCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repCountOrigin",
+            "columnName": "repCountOrigin",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repCountConfidence",
+            "columnName": "repCountConfidence",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "loadKg",
+            "columnName": "loadKg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "loadOrigin",
+            "columnName": "loadOrigin",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detectedLoadKg",
+            "columnName": "detectedLoadKg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "loadConfidence",
+            "columnName": "loadConfidence",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "discsRead",
+            "columnName": "discsRead",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "clipName",
+            "columnName": "clipName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "clipSha256",
+            "columnName": "clipSha256",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_strength_set_sessionId_orderIndex",
+            "unique": true,
+            "columnNames": [
+              "sessionId",
+              "orderIndex"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_strength_set_sessionId_orderIndex` ON `${TABLE_NAME}` (`sessionId`, `orderIndex`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "strength_session",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "strength_rep",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`setId` TEXT NOT NULL, `repIndex` INTEGER NOT NULL, `startMicros` INTEGER NOT NULL, `turnMicros` INTEGER NOT NULL, `endMicros` INTEGER NOT NULL, `confidence` REAL NOT NULL, `bottomReached` INTEGER, `topReached` INTEGER, `meanConcentricVelocityCmPerS` REAL, `rangeOfMotionCm` REAL, PRIMARY KEY(`setId`, `repIndex`), FOREIGN KEY(`setId`) REFERENCES `strength_set`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "setId",
+            "columnName": "setId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repIndex",
+            "columnName": "repIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startMicros",
+            "columnName": "startMicros",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "turnMicros",
+            "columnName": "turnMicros",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endMicros",
+            "columnName": "endMicros",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confidence",
+            "columnName": "confidence",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bottomReached",
+            "columnName": "bottomReached",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "topReached",
+            "columnName": "topReached",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "meanConcentricVelocityCmPerS",
+            "columnName": "meanConcentricVelocityCmPerS",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "rangeOfMotionCm",
+            "columnName": "rangeOfMotionCm",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "setId",
+            "repIndex"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "strength_set",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "setId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "strength_doubt",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `setId` TEXT, `setStartMicros` INTEGER NOT NULL, `kind` TEXT NOT NULL, `raisedBy` TEXT NOT NULL, `moment` TEXT NOT NULL, `confidence` REAL, `detected` TEXT, `answer` TEXT, `outcome` TEXT NOT NULL, `askedAt` INTEGER, `answeredAt` INTEGER, `reaskOf` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`sessionId`) REFERENCES `strength_session`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "setId",
+            "columnName": "setId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "setStartMicros",
+            "columnName": "setStartMicros",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "raisedBy",
+            "columnName": "raisedBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "moment",
+            "columnName": "moment",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confidence",
+            "columnName": "confidence",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "detected",
+            "columnName": "detected",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "answer",
+            "columnName": "answer",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "outcome",
+            "columnName": "outcome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "askedAt",
+            "columnName": "askedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "answeredAt",
+            "columnName": "answeredAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "reaskOf",
+            "columnName": "reaskOf",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_strength_doubt_sessionId",
+            "unique": false,
+            "columnNames": [
+              "sessionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_strength_doubt_sessionId` ON `${TABLE_NAME}` (`sessionId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "strength_session",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "body_weight",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `recordedAt` INTEGER NOT NULL, `kg` REAL NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordedAt",
+            "columnName": "recordedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kg",
+            "columnName": "kg",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_body_weight_recordedAt",
+            "unique": false,
+            "columnNames": [
+              "recordedAt"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_body_weight_recordedAt` ON `${TABLE_NAME}` (`recordedAt`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ec87f858e50ec02b368a1ae3e62120e3')"
+    ]
+  }
+}

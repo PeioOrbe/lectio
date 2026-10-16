@@ -1,0 +1,453 @@
+package app.lectio.core.database
+
+import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.database.dao.StrengthDao
+import app.lectio.core.database.entity.BodyWeightEntity
+import app.lectio.core.database.entity.StrengthDoubtEntity
+import app.lectio.core.database.entity.StrengthRepEntity
+import app.lectio.core.database.entity.StrengthSessionEntity
+import app.lectio.core.database.entity.StrengthSetEntity
+import app.lectio.core.model.DiscSpec
+import app.lectio.core.model.DoubtKind
+import app.lectio.core.model.DoubtMoment
+import app.lectio.core.model.DoubtOutcome
+import app.lectio.core.model.DoubtRaisedBy
+import app.lectio.core.model.FieldOrigin
+import app.lectio.core.model.LoadOrigin
+import app.lectio.core.model.StrengthConfigSnapshot
+import app.lectio.core.model.StrengthDefinitions
+import app.lectio.core.model.StrengthDoubtValues
+import app.lectio.core.model.StrengthEndReason
+import app.lectio.core.model.StrengthExercise
+import app.lectio.core.model.StrengthLinkMode
+import app.lectio.core.model.StrengthPreferences
+import app.lectio.core.model.StrengthRegistryState
+import app.lectio.core.model.StrengthUploadState
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import java.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.SerializationException
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/**
+ * `strength.db` (fase 12, docs/03 §7), sin la base de la lectura al lado (G701): las cascadas desde la sesión y
+ * desde la serie, la sustitución de las series que deja las dudas (G714), el puesto único de una serie, la última
+ * actividad para la copia diaria (G712), la restauración que no reescribe nada (G724) y el congelado con sus discos,
+ * que vuelve igual.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class StrengthDaoTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private lateinit var db: StrengthDatabase
+    private val dao get() = db.strengthDao()
+
+    @Before
+    fun open() {
+        db = inMemory()
+    }
+
+    @After
+    fun close() = db.close()
+
+    @Test
+    fun borrarUnaSesionSeLlevaSusSeriesSusRepsYSusDudas() = runTest {
+        dao.insertSession(sessionRow("s1"))
+        dao.insertSession(sessionRow("s2", startedAt = at(DAY)))
+        dao.replaceSets("s1", listOf(setRow("s1", 0), setRow("s1", 1)), repRows("s1-0", 3) + repRows("s1-1", 2))
+        dao.replaceSets("s2", listOf(setRow("s2", 0)), repRows("s2-0", 4))
+        dao.insertDoubt(doubtRow("d1", "s1", setId = "s1-1"))
+        dao.insertDoubt(doubtRow("d2", "s2", setId = "s2-0"))
+
+        // El DAO no borra sesiones, a propósito (regla 3): se borra a mano para probar las claves ajenas.
+        db.openHelper.writableDatabase.delete("strength_session", "id = ?", arrayOf("s1")) shouldBe 1
+
+        dao.session("s1").shouldBeNull()
+        dao.setsOf("s1").shouldBeEmpty()
+        dao.repsOf("s1-0").shouldBeEmpty()
+        dao.repsOf("s1-1").shouldBeEmpty()
+        dao.doubtsOf("s1").shouldBeEmpty()
+        withClue("la otra sesión no se toca") {
+            dao.setsOf("s2").map { it.id } shouldContainExactly listOf("s2-0")
+            dao.repsOf("s2-0").map { it.repIndex } shouldContainExactly listOf(0, 1, 2, 3)
+            dao.doubtsOf("s2").map { it.id } shouldContainExactly listOf("d2")
+        }
+    }
+
+    @Test
+    fun sustituirLasSeriesSeLlevaLasViejasConSusRepsYDejaLasDudas() = runTest {
+        dao.insertSession(sessionRow("s1"))
+        dao.replaceSets("s1", listOf(setRow("s1", 0), setRow("s1", 1)), repRows("s1-0", 3) + repRows("s1-1", 2))
+        val answered = doubtRow("d1", "s1", setId = "s1-1", askedAt = at(20), answeredAt = at(21))
+        val reasked = doubtRow("d2", "s1", setId = "s1-1", askedAt = at(80))
+            .copy(moment = DoubtMoment.END, reaskOf = "d1")
+        dao.insertDoubt(answered)
+        dao.insertDoubt(reasked)
+
+        // La pasada del fichero: otras series, con otros ids, dadas fuera de orden, y sus reps también.
+        val definitive = listOf(setRow("s1", 1, id = "f-1"), setRow("s1", 0, id = "f-0"))
+        val definitiveReps = listOf(repRow("f-0", 2), repRow("f-0", 0), repRow("f-1", 0), repRow("f-0", 1))
+        dao.replaceSets("s1", definitive, definitiveReps)
+
+        dao.setsOf("s1").map { it.id } shouldContainExactly listOf("f-0", "f-1")
+        dao.repsOf("f-0").map { it.repIndex } shouldContainExactly listOf(0, 1, 2)
+        dao.repsOf("f-1").map { it.repIndex } shouldContainExactly listOf(0)
+        withClue("las reps de las series sustituidas caen con ellas") {
+            dao.repsOf("s1-0").shouldBeEmpty()
+            dao.repsOf("s1-1").shouldBeEmpty()
+        }
+        withClue("lo que el usuario contestó se queda, con el id de una serie que ya no existe (G714)") {
+            dao.doubtsOf("s1") shouldContainExactly listOf(answered, reasked)
+        }
+        withClue("una duda puede nombrar una serie o una duda que no están: no son claves ajenas") {
+            val stray = doubtRow("d3", "s1", setId = "no-esta", askedAt = at(90)).copy(reaskOf = "tampoco")
+            dao.insertDoubt(stray)
+            dao.doubtsOf("s1") shouldContainExactly listOf(answered, reasked, stray)
+        }
+        withClue("unas series de otra sesión, o unas reps de otras series, no se escriben y no se borra nada") {
+            shouldThrow<IllegalArgumentException> { dao.replaceSets("s1", listOf(setRow("s2", 0)), emptyList()) }
+            shouldThrow<IllegalArgumentException> {
+                dao.replaceSets("s1", listOf(setRow("s1", 0, id = "g-0")), listOf(repRow("f-1", 1)))
+            }
+            dao.setsOf("s1").map { it.id } shouldContainExactly listOf("f-0", "f-1")
+        }
+    }
+
+    @Test
+    fun unaSesionNoTieneDosSeriesEnElMismoPuesto() = runTest {
+        dao.insertSession(sessionRow("s1"))
+        dao.replaceSets("s1", listOf(setRow("s1", 0)), repRows("s1-0", 3))
+
+        withClue("la sustitución falla entera y deja lo que había, reps incluidas") {
+            val twins = listOf(setRow("s1", 0, id = "a"), setRow("s1", 0, id = "b"))
+            shouldThrow<SQLiteConstraintException> { dao.replaceSets("s1", twins, emptyList()) }
+            dao.setsOf("s1").map { it.id } shouldContainExactly listOf("s1-0")
+            dao.repsOf("s1-0").map { it.repIndex } shouldContainExactly listOf(0, 1, 2)
+        }
+        withClue("y desde una copia, el puesto ocupado cuenta como una fila que ya estaba") {
+            dao.restoreSets(listOf(setRow("s1", 0, id = "de-la-copia"))) shouldContainExactly listOf(-1L)
+            dao.setsOf("s1").map { it.id } shouldContainExactly listOf("s1-0")
+        }
+    }
+
+    /**
+     * Cada fecha, en una base nueva, como la más reciente y con las demás más viejas o nulas: si una faltara en la
+     * consulta, saldría otra. El último caso escribe la más reciente primero, para que «la última escrita» no pase
+     * por «la más reciente».
+     */
+    @Test
+    fun laUltimaActividadEsNulaSinDatosYSiNoLaMasRecienteDeLasCincoFechas() = runTest {
+        dao.latestActivityAt().shouldBeNull()
+
+        activityCases.forEach { example ->
+            val fresh = inMemory()
+            try {
+                example.write(fresh.strengthDao())
+                withClue(example.source) { fresh.strengthDao().latestActivityAt() shouldBe example.expected }
+            } finally {
+                fresh.close()
+            }
+        }
+    }
+
+    @Test
+    fun restaurarNoReescribeLoQueYaEstaYDevuelveMenosUnoPorCadaFila() = runTest {
+        val session = sessionRow("s1")
+        val sets = listOf(setRow("s1", 0))
+        val reps = repRows("s1-0", 2)
+        val doubt = doubtRow("d1", "s1", setId = "s1-0", askedAt = at(20))
+        val weight = bodyWeightRow("p1", recordedAt = at(0))
+        dao.insertSession(session)
+        dao.replaceSets("s1", sets, reps)
+        dao.insertDoubt(doubt)
+        dao.insertBodyWeight(weight)
+
+        // La copia trae las mismas filas, cambiadas —la sesión, ya definitiva—, y una nueva en cada tabla.
+        val newerSession = session.closedAt(at(60))
+            .copy(registryState = StrengthRegistryState.DEFINITIVE, definitiveAt = at(90))
+        val laterWeight = bodyWeightRow("p2", recordedAt = at(DAY))
+        val restored = listOf(
+            dao.restoreSessions(listOf(newerSession, sessionRow("s2", startedAt = at(DAY)))),
+            dao.restoreSets(listOf(sets[0].copy(repCount = 9), setRow("s2", 0))),
+            dao.restoreReps(listOf(reps[0].copy(confidence = 0.1), repRow("s2-0", 0))),
+            dao.restoreDoubts(listOf(doubt.copy(answer = "7"), doubtRow("d2", "s2", setId = "s2-0"))),
+            dao.restoreBodyWeights(listOf(weight.copy(kg = 99.0), laterWeight)),
+        )
+
+        withClue("en cada tabla, -1 por la fila que ya estaba y su rowId por la nueva") {
+            restored.map { it.written() } shouldContainExactly List(restored.size) { listOf(false, true) }
+        }
+        withClue("lo que ya estaba no se reescribe, aunque la copia lo traiga más nuevo (G724)") {
+            dao.session("s1") shouldBe session
+            dao.setsOf("s1") shouldContainExactly sets
+            dao.repsOf("s1-0") shouldContainExactly reps
+            dao.doubtsOf("s1") shouldContainExactly listOf(doubt)
+            dao.observeBodyWeights().first() shouldContainExactly listOf(laterWeight, weight)
+        }
+        withClue("lo nuevo entra con su sesión") {
+            dao.sessionIds().toSet() shouldBe setOf("s1", "s2")
+            dao.setsOf("s2").map { it.id } shouldContainExactly listOf("s2-0")
+            dao.repsOf("s2-0").map { it.repIndex } shouldContainExactly listOf(0)
+            dao.doubtsOf("s2").map { it.id } shouldContainExactly listOf("d2")
+        }
+        withClue("una fila cuya sesión no está no se salta: la clave ajena la rechaza") {
+            shouldThrow<SQLiteConstraintException> { dao.restoreSets(listOf(setRow("nadie", 0))) }
+            shouldThrow<SQLiteConstraintException> {
+                dao.restoreDoubts(listOf(doubtRow("d3", "nadie", setId = null)))
+            }
+        }
+    }
+
+    @Test
+    fun elCongeladoYSusDiscosVuelvenIgualesConSusNulos() = runTest {
+        val open = sessionRow("abierta")
+        val full = fullSessionRow("completa")
+        dao.insertSession(open)
+        dao.insertSession(full)
+
+        dao.session("abierta") shouldBe open
+        dao.session("completa") shouldBe full
+        dao.session("completa")!!.config.discs shouldContainExactly DISCS
+
+        withClue("y al actualizarla") {
+            val closed = open.closedAt(at(45))
+            dao.updateSession(closed) shouldBe 1
+            dao.session("abierta") shouldBe closed
+            dao.updateSession(sessionRow("nadie")) shouldBe 0
+        }
+        withClue("y una duda, al contestarla") {
+            val asked = doubtRow("d1", "completa", setId = null, askedAt = at(30))
+            dao.insertDoubt(asked)
+            val answered = asked.copy(answer = "6", outcome = DoubtOutcome.CORRECTED, answeredAt = at(31))
+            dao.updateDoubt(answered) shouldBe 1
+            dao.doubtsOf("completa") shouldContainExactly listOf(answered)
+        }
+    }
+
+    /**
+     * La columna `cfg_discs` tiene una forma, y es esta: la lista en JSON con los nulos escritos. Lo que no tiene
+     * esa forma hace fallar la lectura, en vez de dar un disco con valores que no puso nadie (docs/00 P1).
+     */
+    @Test
+    fun unInventarioIlegibleHaceFallarLaLecturaEnVezDeInventarDiscos() {
+        val converters = StrengthConverters()
+        val unnamed = DiscSpec(
+            weightKg = 5.0,
+            count = 2,
+            colorName = "",
+            colorArgb = null,
+            diameterMm = null,
+            thicknessMm = null,
+        )
+        converters.discsToJson(listOf(unnamed)) shouldBe UNNAMED_DISC_JSON
+        converters.jsonToDiscs(UNNAMED_DISC_JSON) shouldContainExactly listOf(unnamed)
+        converters.jsonToDiscs(converters.discsToJson(DISCS)) shouldContainExactly DISCS
+
+        withClue("un campo que falta no se rellena") {
+            shouldThrow<SerializationException> {
+                converters.jsonToDiscs(UNNAMED_DISC_JSON.replace(",\"thicknessMm\":null", ""))
+            }
+        }
+        withClue("una clave que no conoce no se salta") {
+            shouldThrow<SerializationException> {
+                converters.jsonToDiscs(UNNAMED_DISC_JSON.replace("}]", ",\"brand\":\"Eleiko\"}]"))
+            }
+        }
+        withClue("un nulo donde no cabe no se convierte en un cero") {
+            shouldThrow<SerializationException> {
+                converters.jsonToDiscs(UNNAMED_DISC_JSON.replace("\"count\":2", "\"count\":null"))
+            }
+        }
+    }
+
+    @Test
+    fun lasSesionesYLosPesosSeObservanDelMasRecienteAlMasAntiguo() = runTest {
+        dao.insertSession(sessionRow("lunes", startedAt = at(0)))
+        dao.insertSession(sessionRow("miércoles", startedAt = at(2 * DAY)))
+        dao.insertSession(sessionRow("martes", startedAt = at(DAY)))
+        dao.insertBodyWeight(bodyWeightRow("peso-martes", recordedAt = at(DAY)))
+        dao.insertBodyWeight(bodyWeightRow("peso-lunes", recordedAt = at(0)))
+
+        dao.observeSessions().first().map { it.id } shouldContainExactly listOf("miércoles", "martes", "lunes")
+        dao.observeBodyWeights().first().map { it.id } shouldContainExactly listOf("peso-martes", "peso-lunes")
+    }
+
+    private fun inMemory(): StrengthDatabase =
+        Room.inMemoryDatabaseBuilder(context, StrengthDatabase::class.java).allowMainThreadQueries().build()
+}
+
+// Filas de prueba de la fuerza: valores cualesquiera, pero válidos, y cada número distinto de los demás para que dos
+// columnas cruzadas no pasen por buenas. Van aquí y no en TestEntities.kt, que es de las tablas de la lectura.
+//
+// El orden importa: Kotlin inicializa las propiedades de un fichero de arriba abajo, así que lo que se usa al
+// construir otra propiedad va antes que ella (los casos de la última actividad, los últimos).
+
+private const val DAY = 1_440L
+
+private val T0: Instant = Instant.parse("2026-10-16T08:00:00Z")
+
+/** [minutes] minutos después de las ocho de la mañana del 16-10-2026. */
+private fun at(minutes: Long): Instant = T0.plusSeconds(minutes * 60)
+
+/** Un disco de 5 kg sin nombre ni medidas, tal como lo guarda `cfg_discs`. */
+private const val UNNAMED_DISC_JSON =
+    """[{"weightKg":5.0,"count":2,"colorName":"","colorArgb":null,"diameterMm":null,"thicknessMm":null}]"""
+
+private val BLUE = 0xFF1565C0.toInt()
+
+/** Uno fotografiado y medido, uno a medias y uno sin nada: un nulo en cada campo que lo admite. */
+private val DISCS = listOf(
+    DiscSpec(weightKg = 20.0, count = 2, colorName = "azul", colorArgb = BLUE, diameterMm = 450, thicknessMm = 52),
+    DiscSpec(weightKg = 15.0, count = 2, colorName = "limón", colorArgb = null, diameterMm = 400, thicknessMm = null),
+    DiscSpec(weightKg = 2.5, count = 4, colorName = "", colorArgb = null, diameterMm = null, thicknessMm = null),
+)
+
+private val CONFIG = StrengthConfigSnapshot(
+    setClosingPauseMillis = 15_000,
+    repDefinitionId = StrengthDefinitions.REP_V1,
+    exerciseDoubtThreshold = 0.80,
+    repDoubtThreshold = 0.75,
+    loadDoubtThreshold = 0.85,
+    maxRestDoubts = 3,
+    reconciliationToleranceMillis = 2_000,
+    barWeightKg = 20.0,
+    discs = DISCS,
+    bodyWeightValidityDays = 7,
+    oneRmFormulaId = StrengthDefinitions.EPLEY_V1,
+    cameraLens = StrengthPreferences.FRONT_LENS,
+    videoWidth = 1_080,
+    videoHeight = 1_920,
+    videoFps = 30,
+    videoBitrateBps = 8_000_000,
+)
+
+/** Una sesión recién abierta, en directo y sin series: lo que se escribe al tocar «Grabar». */
+private fun sessionRow(
+    id: String,
+    startedAt: Instant = at(0),
+) = StrengthSessionEntity(
+    id = id, startedAt = startedAt, endedAt = null, endReason = null, recordedDurationMicros = null,
+    linkMode = StrengthLinkMode.LIVE, liveGapCount = 0, registryState = StrengthRegistryState.PROVISIONAL,
+    definitiveAt = null, analyzerId = null, analyzerThresholdsHash = null, unreliable = false,
+    uploadState = StrengthUploadState.NOT_NEEDED, uploadAttempts = 0, uploadLastError = null,
+    uploadLastAttemptAt = null, videoFileName = "$id.mp4", videoDeletedAt = null,
+    deviceModel = "Google Pixel Tablet", appVersionCode = 2, config = CONFIG,
+)
+
+/** Con todo lo que admite nulo escrito —salvo el vídeo, ya borrado— y cada enum en un valor que no es el primero. */
+private fun fullSessionRow(id: String) = StrengthSessionEntity(
+    id = id, startedAt = at(0), endedAt = at(75), endReason = StrengthEndReason.INTERRUPTED_BATTERY,
+    recordedDurationMicros = 4_312_066_666L, linkMode = StrengthLinkMode.OFFLINE, liveGapCount = 2,
+    registryState = StrengthRegistryState.DEFINITIVE, definitiveAt = at(DAY), analyzerId = "lectio-pc/pose-0.3",
+    analyzerThresholdsHash = "9f2c4e", unreliable = true, uploadState = StrengthUploadState.DONE,
+    uploadAttempts = 3, uploadLastError = "TIMEOUT", uploadLastAttemptAt = at(DAY - 30), videoFileName = null,
+    videoDeletedAt = at(DAY + 5), deviceModel = "Google Pixel Tablet", appVersionCode = 3, config = CONFIG,
+)
+
+/** La sesión parada a mano en [end]. */
+private fun StrengthSessionEntity.closedAt(end: Instant) = copy(
+    endedAt = end,
+    endReason = StrengthEndReason.USER_STOPPED,
+    recordedDurationMicros = 3_581_400_000L,
+)
+
+/** La serie [orderIndex] de [sessionId]: cinco sentadillas con 100 kg, todo detectado y dado por seguro. */
+private fun setRow(
+    sessionId: String,
+    orderIndex: Int,
+    id: String = "$sessionId-$orderIndex",
+) = StrengthSetEntity(
+    id = id, sessionId = sessionId, orderIndex = orderIndex, exercise = StrengthExercise.SQUAT,
+    exerciseOrigin = FieldOrigin.DETECTED, exerciseConfidence = 0.93,
+    startMicros = orderIndex * 180_000_000L, endMicros = orderIndex * 180_000_000L + 21_000_000L,
+    detectedRepCount = 5, repCount = 5, repCountOrigin = FieldOrigin.DETECTED, repCountConfidence = 0.91,
+    loadKg = 100.0, loadOrigin = LoadOrigin.DETECTED, detectedLoadKg = 100.0, loadConfidence = 0.88,
+    discsRead = "20+20|20+20", clipName = null, clipSha256 = null,
+)
+
+/** La rep [repIndex] de [setId]: tres instantes del vídeo, la profundidad medida y el bloqueo sin medir. */
+private fun repRow(
+    setId: String,
+    repIndex: Int,
+) = StrengthRepEntity(
+    setId = setId, repIndex = repIndex, startMicros = repIndex * 4_000_000L,
+    turnMicros = repIndex * 4_000_000L + 1_700_000L, endMicros = repIndex * 4_000_000L + 3_300_000L,
+    confidence = 0.96, bottomReached = true, topReached = null, meanConcentricVelocityCmPerS = null,
+    rangeOfMotionCm = 48.5,
+)
+
+private fun repRows(
+    setId: String,
+    count: Int,
+): List<StrengthRepEntity> = (0 until count).map { repRow(setId, it) }
+
+/** Una duda del detector sobre las reps de una serie, en el descanso; corregida si lleva [answeredAt]. */
+private fun doubtRow(
+    id: String,
+    sessionId: String,
+    setId: String?,
+    askedAt: Instant? = null,
+    answeredAt: Instant? = null,
+) = StrengthDoubtEntity(
+    id = id, sessionId = sessionId, setId = setId, setStartMicros = 180_000_000L, kind = DoubtKind.REPS,
+    raisedBy = DoubtRaisedBy.DETECTOR, moment = DoubtMoment.REST, confidence = 0.61,
+    detected = StrengthDoubtValues.encodeReps(5), answer = answeredAt?.let { StrengthDoubtValues.encodeReps(6) },
+    outcome = if (answeredAt == null) DoubtOutcome.PENDING else DoubtOutcome.CORRECTED,
+    askedAt = askedAt, answeredAt = answeredAt, reaskOf = null,
+)
+
+private fun bodyWeightRow(
+    id: String,
+    recordedAt: Instant,
+) = BodyWeightEntity(id = id, recordedAt = recordedAt, kg = 78.4)
+
+/** Qué filas escribió una restauración: false por cada -1, la que ya estaba. */
+private fun List<Long>.written(): List<Boolean> = map { it != -1L }
+
+/** Una de las cinco fechas de la última actividad: lo que se escribe y el instante que tiene que salir. */
+private class ActivityCase(
+    val source: String,
+    val expected: Instant,
+    val write: suspend StrengthDao.() -> Unit,
+)
+
+private val activityCases = listOf(
+    ActivityCase("el inicio de una sesión abierta", expected = at(10)) {
+        insertSession(sessionRow("s1", startedAt = at(10)))
+    },
+    ActivityCase("su cierre", expected = at(70)) {
+        insertSession(sessionRow("s1", startedAt = at(10)).closedAt(at(70)))
+    },
+    ActivityCase("el registro definitivo, días después", expected = at(3 * DAY)) {
+        val closed = sessionRow("s1", startedAt = at(10)).closedAt(at(70))
+        insertSession(closed.copy(registryState = StrengthRegistryState.DEFINITIVE, definitiveAt = at(3 * DAY)))
+    },
+    ActivityCase("una duda contestada al día siguiente", expected = at(DAY + 30)) {
+        insertSession(sessionRow("s1", startedAt = at(10)).closedAt(at(70)))
+        insertDoubt(doubtRow("d1", "s1", setId = null, askedAt = at(65), answeredAt = at(DAY + 30)))
+    },
+    ActivityCase("un peso apuntado sin ninguna sesión", expected = at(5)) {
+        insertBodyWeight(bodyWeightRow("p1", recordedAt = at(5)))
+    },
+    ActivityCase("las cinco a la vez, con la más reciente escrita primero", expected = at(4 * DAY)) {
+        insertBodyWeight(bodyWeightRow("p1", recordedAt = at(4 * DAY)))
+        val closed = sessionRow("s1", startedAt = at(10)).closedAt(at(70))
+        insertSession(closed.copy(registryState = StrengthRegistryState.DEFINITIVE, definitiveAt = at(2 * DAY)))
+        insertDoubt(doubtRow("d1", "s1", setId = null, askedAt = at(65), answeredAt = at(DAY)))
+        insertBodyWeight(bodyWeightRow("p2", recordedAt = at(3 * DAY)))
+    },
+)
