@@ -370,7 +370,7 @@ class AdaptiveStepsTest : StringSpec({
                 }
             }
 
-            h.sessions.close(open.copy(endedAt = h.clock.instant()))
+            h.sessions.close(open.copy(endedAt = h.clock.instant()), addToTotals = true)
             h.apply(open.id).level.shouldNotBeNull().let {
                 it.verdict.qualifying shouldBe 2
                 it.verdict.distinctGenres shouldBe 2

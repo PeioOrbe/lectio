@@ -291,7 +291,10 @@ internal class StepSessions(
     override suspend fun openBefore(before: Instant): List<SessionRecord> =
         listOfNotNull(session).filter { it.isOpen && activityOf(it) < before }
 
-    override suspend fun close(closed: SessionRecord): Boolean {
+    override suspend fun close(
+        closed: SessionRecord,
+        addToTotals: Boolean,
+    ): Boolean {
         if (session?.takeIf { it.id == closed.id }?.isOpen != true) return false
         session = closed
         return true

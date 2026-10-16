@@ -1,8 +1,11 @@
 package app.lectio.domain
 
+import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionStepRecord
+import java.time.Duration
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -38,6 +41,12 @@ data class TextReading(
  * La clase de cada sesión y cuántos pasos tiene su plan no cambian después de empezarla, así que se
  * leen una vez por sesión. Las respuestas sí se leen con cada cambio: la comprensión de una lectura
  * llega cuando se responden sus preguntas, después de leerla.
+ *
+ * **Sin las lecturas en páginas** ([ReadingMode.COMFORT], G578). La ficha enseña cada lectura con su
+ * comprensión o con «sin medir», y una lectura cómoda no es una medida que se dejara de hacer: en la
+ * lista saldrían decenas de «otro modo · sin medir», una por trozo leído a gusto, tapando las que sí
+ * miden. Lo que se dice de ellas es cuánto tiempo se leyó en páginas, aparte y sin WPM
+ * ([ObserveTimeReadInPages]).
  */
 class ObserveTextReadings(
     private val sessions: SessionRepository,
@@ -47,7 +56,7 @@ class ObserveTextReadings(
         val plans = mutableMapOf<String, Pair<SessionPlanKind, Int>>()
         emitAll(
             sessions.observeReadingsOf(textId).map { steps ->
-                steps.mapNotNull { step ->
+                steps.filter { it.mode != ReadingMode.COMFORT }.mapNotNull { step ->
                     val plan = plans[step.sessionId] ?: planOf(step.sessionId)?.also { plans[step.sessionId] = it }
                     plan?.let { (kind, count) -> reading(step, kind, count) }
                 }
@@ -77,4 +86,19 @@ class ObserveTextReadings(
         val count = if (session.planKind == SessionPlanKind.READING) 1 else sessions.stepsOf(sessionId).size
         return session.planKind to count
     }
+}
+
+/**
+ * El tiempo leído **en páginas** de un texto (G578), al día: el tiempo activo de sus lecturas del lector
+ * cómodo ya cerradas ([SessionRepository.observeComfortActiveMillis]), para la ficha. Va aparte de
+ * [ObserveTextReadings] porque no es una lectura medida: es lo que se dice de ellas en su lugar.
+ *
+ * **Es tiempo y nunca un WPM** (CLAUDE.md, regla 2): leer en páginas no se mide, y unas palabras entre unos
+ * minutos de lectura a gusto se leerían como una velocidad. [Duration.ZERO] es un hecho —no se ha leído en
+ * páginas— y no un «sin medir»: el tiempo sí se cuenta.
+ */
+class ObserveTimeReadInPages(private val sessions: SessionRepository) {
+    operator fun invoke(textId: String): Flow<Duration> = sessions.observeComfortActiveMillis(textId)
+        .map { Duration.ofMillis(it) }
+        .distinctUntilChanged()
 }

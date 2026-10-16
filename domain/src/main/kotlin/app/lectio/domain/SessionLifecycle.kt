@@ -20,7 +20,8 @@ import java.time.Instant
  *
  * Por [finish] pasa cada cierre, y por eso es aquí donde el perfil suma sus totales (docs/03 §2.8,
  * fase 5): sesiones cerradas, completas o no, su tiempo activo y sus palabras, en la misma
- * transacción que cierra la sesión ([SessionRepository.close]).
+ * transacción que cierra la sesión ([SessionRepository.close]). **Menos las del lector cómodo**
+ * ([ReadingMode.COMFORT], G578): leer en páginas no es entrenar, y lo decide [finish] y no la base.
  *
  * Desde la fase 6 también las sesiones con plan (`FULL`, `SHORT`): las abre [StartTrainingSession] con
  * todos sus pasos, y se cierran por aquí igual —al terminar ([FinishTrainingSession]), al abandonarlas
@@ -102,6 +103,11 @@ class SessionLifecycle(
      * fila. Sin fila del perfil —una base sin sembrar— falla en vez de callar: los totales son lo
      * que el inicio enseña, y un silencio aquí los dejaría a cero para siempre.
      *
+     * **Una sesión del lector cómodo no suma** ([addsToTotals], G578): «Volumen» y el perfil dicen tiempo
+     * **entrenado** y palabras **procesadas** entrenando, y leer en páginas no es entrenar. Lo decide este
+     * cierre, junto a la regla que la deja fuera del análisis ([withExclusion]), y no la consulta que suma:
+     * con la regla en dos sitios, el día que una cambiara la otra no se enteraría.
+     *
      * [continuedToEnd] es el cierre de una **continuación** que llegó al final (fase 9): una sesión que
      * empezó en la palabra N > 0 de su trozo, siguiendo otra lectura —la de «Seguir leyendo» otro día,
      * la de G12 o la de un cambio de refresco (G18)—, y que vio todas las palabras desde ahí. Hereda
@@ -130,7 +136,7 @@ class SessionLifecycle(
             val steps = sessions.stepsOf(session.id)
             session.closedWithSteps(steps, now, completed || abandonedIn(steps).isEmpty())
         }
-        sessions.close(closed)
+        sessions.close(closed, addToTotals = closed.addsToTotals)
         return closed
     }
 
@@ -207,6 +213,14 @@ class SessionLifecycle(
          */
         val SessionRecord.canResume: Boolean
             get() = planKind != SessionPlanKind.READING || mode.canResume
+
+        /**
+         * Si al cerrarla se suma a los totales del perfil (docs/03 §2.8): todas menos las del lector cómodo
+         * ([ReadingMode.COMFORT], G578), que no son entrenamiento. Una sesión con plan tiene el modo
+         * `ADAPTIVE` y suma siempre; ningún plan programa un paso en páginas.
+         */
+        val SessionRecord.addsToTotals: Boolean
+            get() = mode != ReadingMode.COMFORT
 
         /** Hasta la fase 5 no hay perfil de usuario (hueco G7). */
         const val LOCAL_PROFILE = "local"
@@ -326,8 +340,19 @@ internal data class SessionOpening(
 }
 
 /**
- * Fuera del análisis si no se completó, si el timing no fue válido, si el texto se extrajo mal o si el
- * ahorro de batería bajó el refresco (docs/10 §106d): la misma regla para la sesión y para cada paso.
+ * Fuera del análisis si no se completó, si el timing no fue válido, si el texto se extrajo mal, si el
+ * ahorro de batería bajó el refresco (docs/10 §106d) o si es una lectura del lector cómodo
+ * ([ReadingMode.COMFORT], la quinta causa, G577): la misma regla para la sesión y para cada paso.
+ *
+ * La quinta no depende de cómo fue la lectura sino de qué es: una lectura en páginas completa, con el
+ * timing válido y el texto bien extraído **no es una medida** —no tiene WPM objetivo, ni marcapasos, ni
+ * preguntas, y la letra y los márgenes los elige quien lee—, así que entrar en el análisis la mezclaría
+ * con las lecturas que sí lo son. En una de un texto el paso 0 la copia de la sesión (su espejo).
  */
-internal fun SessionRecord.withExclusion(): SessionRecord =
-    copy(excludedFromAnalysis = !completed || !timingValid || extractionQualityLow || powerSaveActive)
+internal fun SessionRecord.withExclusion(): SessionRecord = copy(
+    excludedFromAnalysis = !completed ||
+        !timingValid ||
+        extractionQualityLow ||
+        powerSaveActive ||
+        mode == ReadingMode.COMFORT,
+)

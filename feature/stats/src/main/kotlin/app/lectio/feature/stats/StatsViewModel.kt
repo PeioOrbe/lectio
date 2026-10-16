@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.AdaptiveBucket
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillType
+import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
@@ -156,8 +157,10 @@ class StatsViewModel @Inject constructor(
         histories(drills),
     ) { records, titles, byType ->
         // Solo las cerradas: una sesión abierta no tiene ni WPM real ni comprensión, y enseñarla
-        // con ceros sería enseñar una medida que nadie hizo.
-        val closed = records.filter { !it.isOpen }
+        // con ceros sería enseñar una medida que nadie hizo. Y sin las del lector cómodo (G578): leer en
+        // páginas no es una medida ni un entrenamiento, y cada trozo leído a gusto sería una fila «sin
+        // medir» más y una sesión más en el recuento. Se quitan aquí, antes de la lista y del recuento.
+        val closed = records.filter { !it.isOpen && it.mode != ReadingMode.COMFORT }
         val withSteps = closed.map { it to stepsOf(it) }
         StatsUiState(
             loading = false,

@@ -205,7 +205,7 @@ class StepReadingTest : StringSpec({
 
             val leaving = StepWorld()
             val closed = StepPlans.session().copy(endedAt = leaving.clock.instant())
-            leaving.lateFragment { leaving.sessions.close(closed) }
+            leaving.lateFragment { leaving.sessions.close(closed, addToTotals = true) }
             withClue("la sesión sigue cerrada: si se reabriera, el barrido la sumaría otra vez al perfil") {
                 leaving.sessions.get(StepPlans.SESSION) shouldBe closed
             }
