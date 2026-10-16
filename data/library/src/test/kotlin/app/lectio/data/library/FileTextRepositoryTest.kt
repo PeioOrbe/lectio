@@ -13,10 +13,14 @@ import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.StyleKind
+import app.lectio.core.model.StyleSpan
+import app.lectio.core.model.StyledHeading
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TextSource
+import app.lectio.core.model.TextStyles
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.TextBodyMissingException
 import io.kotest.assertions.throwables.shouldThrow
@@ -26,6 +30,7 @@ import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
@@ -33,6 +38,7 @@ import io.kotest.property.arbitrary.bind
 import io.kotest.property.arbitrary.element
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.orNull
 import io.kotest.property.checkAll
 import java.io.File
 import java.time.Instant
@@ -407,6 +413,88 @@ class FileTextRepositoryTest {
         repository.observeAll().first().single { it.id == "t2" }.pageMap.shouldBeNull()
     }
 
+    // --- v12: la serie (fase 11, G592) ---
+
+    /**
+     * La serie y su número salen igual que entraron por los dos traductores y por la base, con y sin número
+     * y sin serie. Las dos columnas tienen valor por defecto en la fila y en el registro, así que olvidarlas
+     * en un traductor compila y las deja a null: sin este test, una serie se perdería en silencio.
+     */
+    @Test
+    fun laSerieVaYVuelveIgualPorLosDosTraductoresYPorLaBase() = runTest {
+        val seriesArb = Arb.bind(Arb.element(SERIES).orNull(0.3), Arb.element(SERIES_INDICES).orNull(0.3)) { name, n ->
+            name to n
+        }
+        var run = 0
+        checkAll(PropTestConfig(seed = 20_261_016, iterations = 30), seriesArb) { (series, seriesIndex) ->
+            run++
+            val id = "s$run"
+            val text = record(id).copy(series = series, seriesIndex = seriesIndex)
+            text.toEntity().series shouldBe series
+            text.toEntity().seriesIndex shouldBe seriesIndex
+            text.toEntity().toRecord() shouldBe text
+
+            repository.save(text, CONTENT, chunks(id, 2))
+            db.textDao().get(id)!!.series shouldBe series
+            db.textDao().get(id)!!.seriesIndex shouldBe seriesIndex
+            repository.get(id) shouldBe text
+            repository.findByHash(text.contentHash) shouldBe text
+            repository.observe(id).first() shouldBe text
+            repository.observeAll().first().single { it.id == id } shouldBe text
+        }
+    }
+
+    /** Las escrituras de una sola columna no tocan la serie; y un texto sin ella la tiene a null, que es el hecho. */
+    @Test
+    fun laSerieNoSePierdeAlTocarOtrasColumnasYSinSerieEsNull() = runTest {
+        repository.save(record.copy(series = "Episodios nacionales", seriesIndex = 2.5), CONTENT, chunks("t1", 2))
+        repository.markOpened("t1", Instant.ofEpochMilli(9_000))
+        repository.setGenre("t1", TextGenre.ENSAYO)
+        repository.markRemoved("t1", Instant.ofEpochMilli(9_500))
+        repository.restore("t1")
+        repository.get("t1")!!.series shouldBe "Episodios nacionales"
+        repository.get("t1")!!.seriesIndex shouldBe 2.5
+
+        repository.save(record("t2"), "otro")
+        db.textDao().get("t2")!!.series.shouldBeNull()
+        db.textDao().get("t2")!!.seriesIndex.shouldBeNull()
+    }
+
+    // --- v12: los estilos y la portada se van con el texto (G591, G593) ---
+
+    @Test
+    fun borrarUnTextoSeLlevaSusEstilosYSuPortadaYNoLosDeOtro() = runTest {
+        val assets = FileTextAssetRepository(dir, db.textDao(), UnconfinedTestDispatcher())
+        repository.save(record, CONTENT, chunks("t1", 1))
+        repository.save(record("t2"), "otro", chunks("t2", 1))
+        assets.saveStyles("t1", STYLES)
+        assets.saveCover("hash", byteArrayOf(1, 2, 3))
+        assets.saveStyles("t2", STYLES)
+        assets.saveCover("hash-t2", byteArrayOf(4, 5, 6))
+
+        repository.delete("t1").shouldBeTrue()
+        File(dir, "texts/t1.styles").exists().shouldBeFalse()
+        File(dir, "covers/hash.jpg").exists().shouldBeFalse()
+        assets.stylesOf("t1").shouldBeNull()
+        assets.coverPath("hash").shouldBeNull()
+        // los del otro siguen, cada uno en su sitio
+        assets.stylesOf("t2") shouldBe STYLES
+        File(assets.coverPath("hash-t2").shouldNotBeNull()).readBytes() shouldBe byteArrayOf(4, 5, 6)
+    }
+
+    @Test
+    fun unTextoConSesionesQueNoSeBorraConservaSusEstilosYSuPortada() = runTest {
+        val assets = FileTextAssetRepository(dir, db.textDao(), UnconfinedTestDispatcher())
+        repository.save(record, CONTENT, chunks("t1", 2))
+        assets.saveStyles("t1", STYLES)
+        assets.saveCover("hash", byteArrayOf(1, 2, 3))
+        db.sessionDao().insert(session("s1", textId = "t1", segmentId = "t1-chunk-0"))
+
+        repository.delete("t1").shouldBeFalse()
+        assets.stylesOf("t1") shouldBe STYLES
+        assets.coverPath("hash").shouldNotBeNull()
+    }
+
     /** Un mapa como el de `PageMap.encode`, «pm1:página,palabra;…», con las dos columnas estrictamente crecientes. */
     private fun encodedPageMap(
         firstPage: Int,
@@ -498,6 +586,21 @@ class FileTextRepositoryTest {
 
     private companion object {
         const val CONTENT = "Primer párrafo del libro.\nSegundo párrafo, más largo.\nTercero y último."
+
+        /** Unos estilos sobre [CONTENT]: la cursiva de «párrafo» y un título. */
+        val STYLES = TextStyles(
+            spans = listOf(StyleSpan(StyleKind.ITALIC, 7, 14)),
+            headings = listOf(StyledHeading("Capítulo 1", level = 1, bodyOffset = 0)),
+        )
+
+        /** Series como las de los metadatos de un EPUB: con tildes, ñ, comillas latinas y raya. */
+        val SERIES = listOf(
+            "Episodios nacionales", "Crónicas de la Ñ", "«El cementerio de los libros olvidados»",
+            "Trilogía —primera serie—", "¿Quién mató a…?",
+        )
+
+        /** Con decimales, porque los metadatos los admiten: el 2,5 va entre el 2 y el 3. */
+        val SERIES_INDICES = listOf(0.0, 1.0, 2.0, 2.5, 12.0)
 
         /** Palabras de nota al pie: tildes, ñ, comillas latinas, cifras con coma decimal y signos de apertura. */
         val NOTE_WORDS = listOf(

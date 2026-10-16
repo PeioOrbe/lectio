@@ -24,7 +24,8 @@ import kotlinx.coroutines.withContext
  * [TextRepository] sobre Room y ficheros (docs/03 §2.1): los metadatos y los segmentos en las
  * tablas `text` y `text_segment`; el contenido en `filesDir/texts/{id}.txt`, las notas al pie
  * apartadas al importar (docs/10 §63b) en `filesDir/texts/{id}.notes.txt` y la bibliografía apartada
- * (docs/10 §64b) en `filesDir/texts/{id}.bibliography.txt`, una entrada por línea.
+ * (docs/10 §64b) en `filesDir/texts/{id}.bibliography.txt`, una entrada por línea. Los estilos y la
+ * portada de la fase 11 los escribe [FileTextAssetRepository]; aquí solo se borran con el texto.
  *
  * La bibliografía se guarda desde la auditoría del modelo de datos (20-09-2026): era lo único que la
  * cadena de limpiadores quitaba del cuerpo sin dejarlo en ninguna parte, y no se puede volver a
@@ -188,8 +189,9 @@ class FileTextRepository(
 
     /**
      * La consulta misma se niega con sesiones o si es curado ([TextDao.delete]); solo si borró la
-     * fila, y con ella los segmentos, se borran el contenido, las notas y la bibliografía. Un texto
-     * que no existe devuelve false.
+     * fila, y con ella los segmentos, se borran el contenido, las notas, la bibliografía, los estilos
+     * (`texts/{id}.styles`, G591) y la portada (`covers/{contentHash}.jpg`, G593), que es la del
+     * `contentHash` de la fila que se borró. Un texto que no existe devuelve false.
      */
     override suspend fun delete(id: String): Boolean = withContext(io + NonCancellable) {
         val record = dao.get(id) ?: return@withContext false
@@ -198,6 +200,8 @@ class FileTextRepository(
             File(filesDir, record.contentPath).delete()
             notesFile(id).delete()
             bibliographyFile(id).delete()
+            TextAssetFiles.styles(filesDir, id).delete()
+            TextAssetFiles.cover(filesDir, record.contentHash).delete()
         }
         deleted
     }
@@ -248,7 +252,7 @@ fun TextRecord.toEntity() = TextEntity(
     hyphenJoinsRejected = hyphenJoinsRejected, manuallyEdited = manuallyEdited,
     pipelineVersion = pipelineVersion, sourcePages = sourcePages, sourcePageCount = sourcePageCount,
     qualityFormulaId = qualityFormulaId, difficultyFormulaId = difficultyFormulaId,
-    genreSuggested = genreSuggested, pageMap = pageMap,
+    genreSuggested = genreSuggested, pageMap = pageMap, series = series, seriesIndex = seriesIndex,
 )
 
 /**
@@ -259,6 +263,10 @@ fun TextRecord.toEntity() = TextEntity(
  * El mapa de páginas (`pageMap`, v11) viaja tal cual en las dos direcciones, en sus tres estados —null,
  * `"UNKNOWN"` y `"pm1:…"`—: quien lo entiende es `PageMap.decode`, no el repositorio. Como la
  * restauración usa estos mismos traductores, una copia lo devuelve igual que salió.
+ *
+ * La serie (`series` y `seriesIndex`, v12, G592) también, y aquí va escrita a mano en los dos sentidos
+ * porque las dos columnas tienen valor por defecto a ambos lados: olvidarla en uno de los dos traductores
+ * compila y la deja a null sin avisar, que es «sin serie conocida» y no un error.
  */
 fun TextEntity.toRecord() = TextRecord(
     id = id, title = title, author = author, source = source, originalUri = originalUri,
@@ -275,7 +283,7 @@ fun TextEntity.toRecord() = TextRecord(
     hyphenJoinsRejected = hyphenJoinsRejected, manuallyEdited = manuallyEdited,
     pipelineVersion = pipelineVersion, sourcePages = sourcePages, sourcePageCount = sourcePageCount,
     qualityFormulaId = qualityFormulaId, difficultyFormulaId = difficultyFormulaId,
-    genreSuggested = genreSuggested, pageMap = pageMap,
+    genreSuggested = genreSuggested, pageMap = pageMap, series = series, seriesIndex = seriesIndex,
 )
 
 /** Público por lo mismo que [TextRecord.toEntity]. */
