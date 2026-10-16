@@ -3,7 +3,7 @@
 # repositorios el 17-09-2026; ninguna está puesta de memoria.
 #
 # Regla: aquí solo entra lo que algún módulo usa ya o va a usar en la fase en curso. Lo
-# que necesiten fases posteriores —Jsoup (fase 9, con el EPUB), MediaPipe (fase 9)— entra
+# que necesiten fases posteriores —MediaPipe (fase 9), que no llegó a entrar— entra
 # en su fase, con la versión que sea estable ese día.
 #
 # Una sola excepción, y va dicha donde está: **Vico** entró en la fase 7 para el dashboard y
@@ -62,8 +62,14 @@ protobuf = "4.36.2"
 # ── Ingesta (fase 2, comprobadas en Maven Central el 19-09-2026) ─────────────────────
 # PdfBox-Android: la última es de enero de 2023, sobre PDFBox 2.0.27 (docs/10 §59d). Apache-2.0.
 pdfboxAndroid = "2.0.27.0"
-# commonmark-java, para el Markdown (docs/05 §2.3). BSD-2-Clause. Jsoup no entra hasta el EPUB (fase 9).
+# commonmark-java, para el Markdown (docs/05 §2.3). BSD-2-Clause.
 commonmark = "0.30.0"
+# Jsoup (fase 11, comprobada en Maven Central el 16-10-2026), para el XHTML de los EPUB: lo que se lee de
+# un capítulo, sus cursivas y sus citas (docs/05 §2.2, G598, G600). MIT. La 1.21.1 y no la última (1.23.2)
+# porque es la que fija G600. Solo la usa :data:ingest-epub, y solo para analizar bytes del ZIP: sabe abrir
+# conexiones, y la guarda de NetworkPermissionOriginTest vigila que nadie lo haga (regla 7). Su única
+# dependencia, jspecify, es `provided`: no viaja en el APK.
+jsoup = "1.21.1"
 
 # ── Gráficos (fase 7, comprobada en Maven Central el 25-09-2026) ─────────────────────
 # **SIN USAR desde el 26-09-2026, y ningún módulo la declara.** Entró el 25-09-2026 para el
@@ -148,6 +154,7 @@ pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbo
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 commonmark-ext-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
 commonmark-ext-yaml-front-matter = { module = "org.commonmark:commonmark-ext-yaml-front-matter", version.ref = "commonmark" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 
 # ── Gráficos ─────────────────────────────────────────────────────────────────────────
 # Sin usar desde el 26-09-2026: ningún `build.gradle.kts` la declara. El motivo, arriba con su

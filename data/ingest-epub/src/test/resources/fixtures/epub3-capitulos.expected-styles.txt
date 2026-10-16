@@ -1,0 +1,14 @@
+styles1
+I	0	81
+I	324	343
+B	833	840
+I	1047	1068
+I	1190	1197
+S	1664	1664
+I	1835	1843
+I	1906	1921
+Q	1922	2010
+H	1	0	Capítulo primero
+H	1	1190	Capítulo segundo
+H	1	1906	Capítulo tercero
+H	2	2238	La fuente de los álamos

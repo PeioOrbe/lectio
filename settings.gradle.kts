@@ -71,6 +71,8 @@ include(":data:library")
 include(":data:sessions")
 include(":data:ingest-pdf")
 include(":data:ingest-text")
+// Fase 11: el EPUB (docs/05 §2.2, G598), el módulo 44 de docs/02 §3; el único con Jsoup.
+include(":data:ingest-epub")
 // Fase 3: el corpus curado empaquetado en assets (docs/02 §3, docs/06 §2).
 include(":data:corpus")
 include(":data:export")
