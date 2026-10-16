@@ -29,7 +29,15 @@ internal data class SpineItem(
     val linear: Boolean,
 )
 
-/** Lo que el OPF dice del libro, ya limpio: sin espacios de más y con lo vacío como null. */
+/**
+ * Lo que el OPF dice del libro, ya limpio: sin espacios de más y con lo vacío como null. Cada valor tiene un
+ * tope de longitud 🟦 —el título, [OpfLimits.MAX_TITLE_CHARS] caracteres; un autor o una serie,
+ * [OpfLimits.MAX_NAME_CHARS]; el idioma, [OpfLimits.MAX_LANGUAGE_CHARS], el de una etiqueta BCP 47—, y lo que
+ * pasa de él **no se toma**, ni recortado: un «título» de miles de caracteres no es un título, y recortarlo
+ * daría por bueno un trozo de lo que sea. Sin tope, unos pocos KB comprimidos meterían megas en la fila del
+ * texto, que la biblioteca y la exportación leen enteras. Lo mismo un libro con más de
+ * [OpfLimits.MAX_AUTHORS] autores: se queda sin ninguno antes que con una lista cortada que no lo diría.
+ */
 internal data class OpfMetadata(
     val title: String?,
     /** Los autores, en su orden; sin editores, traductores ni ilustradores si el fichero los distingue. */
@@ -55,9 +63,17 @@ internal class OpfPackage(
     /** El atributo `toc` del `<spine>`: el `id` del NCX de EPUB 2. */
     private val ncxId: String?,
 ) {
-    /** Los documentos que se leen, en el orden del spine: sin los `linear="no"`, sin repetidos y solo XHTML. */
-    fun readingOrder(): List<ManifestItem> =
-        spine.filter { it.linear }.mapNotNull { manifest[it.idref] }.filter { it.isDocument }.distinctBy { it.path }
+    /**
+     * Los documentos que se leen, en el orden del spine: sin los `linear="no"`, solo XHTML y sin repetidos.
+     * Dos rutas que solo se distinguen en mayúsculas son un repetido: [EpubArchive] las busca sin distinguirlas
+     * cuando la exacta no está, y un spine que nombrara `a.xhtml`, `A.xhtml` y `a.XHTML` leería el mismo
+     * fichero tres veces. Un ZIP que guarde los dos como ficheros distintos no se puede ni descomprimir en
+     * Windows o macOS, y de él se lee el primero.
+     */
+    fun readingOrder(): List<ManifestItem> = spine.filter { it.linear }
+        .mapNotNull { manifest[it.idref] }
+        .filter { it.isDocument }
+        .distinctBy { it.path.lowercase() }
 
     /** El documento de navegación de EPUB 3 (`properties="nav"`). */
     fun navItem(): ManifestItem? = manifest.values.firstOrNull { NAV in it.properties }
@@ -163,9 +179,9 @@ private class OpfScan(private val directory: String) {
         return OpfPackage(
             path = path,
             metadata = OpfMetadata(
-                title = titles.firstNotNullOfOrNull { clean(it) },
+                title = titles.firstNotNullOfOrNull { clean(it, OpfLimits.MAX_TITLE_CHARS) },
                 authors = authors(),
-                language = languages.firstNotNullOfOrNull { clean(it) },
+                language = languages.firstNotNullOfOrNull { clean(it, OpfLimits.MAX_LANGUAGE_CHARS) },
                 series = series?.name,
                 seriesIndex = series?.index,
                 coverId = named[COVER_META]?.let { clean(it) },
@@ -184,7 +200,7 @@ private class OpfScan(private val directory: String) {
                 // los atributos antes que el texto: leer el texto mueve el parser al cierre
                 val id = XmlDocuments.attribute(parser, "id")
                 val role = XmlDocuments.attribute(parser, "role")
-                creators += Creator(id, clean(XmlDocuments.textOf(parser)), role)
+                creators += Creator(id, clean(XmlDocuments.textOf(parser), OpfLimits.MAX_NAME_CHARS), role)
             }
         }
     }
@@ -218,12 +234,14 @@ private class OpfScan(private val directory: String) {
 
     /**
      * Los autores: los `dc:creator` con el papel `aut` o sin papel —en `opf:role` (EPUB 2) o en un
-     * `refines` con `role` (EPUB 3)—. Si el fichero no marca a ninguno como autor, todos.
+     * `refines` con `role` (EPUB 3)—. Si el fichero no marca a ninguno como autor, todos. Uno cuyo nombre pasa
+     * del tope no cuenta, y con más de [OpfLimits.MAX_AUTHORS] no se toma ninguno ([OpfMetadata]).
      */
     private fun authors(): List<String> {
         val withName = creators.filter { it.name != null }
         val authors = withName.filter { roleOf(it).let { role -> role == null || role == AUTHOR_ROLE } }
-        return authors.ifEmpty { withName }.mapNotNull { it.name }.distinct()
+        val names = authors.ifEmpty { withName }.mapNotNull { it.name }.distinct()
+        return names.takeIf { it.size <= OpfLimits.MAX_AUTHORS }.orEmpty()
     }
 
     private fun roleOf(creator: Creator): String? = (creator.role ?: refined(creator.id, ROLE))?.lowercase()
@@ -239,12 +257,12 @@ private class OpfScan(private val directory: String) {
      * (`belongs-to-collection`, preferida la de `collection-type` «series») con su `group-position`.
      */
     private fun series(): Series? {
-        val calibre = named[CALIBRE_SERIES]?.let { clean(it) }
+        val calibre = named[CALIBRE_SERIES]?.let { clean(it, OpfLimits.MAX_NAME_CHARS) }
         if (calibre != null) return Series(calibre, indexOf(named[CALIBRE_SERIES_INDEX]))
         val collection = collections.firstOrNull { refined(it.id, COLLECTION_TYPE) == SERIES }
             ?: collections.firstOrNull()
-        return collection?.takeIf { it.name.isNotEmpty() }?.let {
-            Series(it.name, indexOf(refined(it.id, GROUP_POSITION)))
+        return collection?.let { found ->
+            clean(found.name, OpfLimits.MAX_NAME_CHARS)?.let { Series(it, indexOf(refined(found.id, GROUP_POSITION))) }
         }
     }
 
@@ -277,10 +295,28 @@ private class OpfScan(private val directory: String) {
         const val SERIES = "series"
         val WHITESPACE = Regex("\\s+")
 
-        /** Sin espacios de más; null si no queda nada. */
-        fun clean(text: String): String? = text.replace(WHITESPACE, " ").trim().takeIf { it.isNotEmpty() }
+        /** Sin espacios de más; null si no queda nada o si pasa de [max] caracteres. */
+        fun clean(
+            text: String,
+            max: Int = Int.MAX_VALUE,
+        ): String? = text.replace(WHITESPACE, " ").trim().takeIf { it.isNotEmpty() && it.length <= max }
 
         /** Un número de serie: «2», «2.0», «2.5»; null si no lo es o no es finito («NaN», «Infinity», «1e999»). */
         fun indexOf(text: String?): Double? = text?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() }
     }
+}
+
+/** Los topes de longitud de los metadatos del OPF ([OpfMetadata]), en caracteres. Son conjeturas 🟦. */
+internal object OpfLimits {
+    /** Un título con su subtítulo rara vez pasa de doscientos: el tope deja de sobra. */
+    const val MAX_TITLE_CHARS = 500
+
+    /** Un nombre de autor o de serie. */
+    const val MAX_NAME_CHARS = 200
+
+    /** Una etiqueta de idioma BCP 47: RFC 5646 §4.4.1 pide admitir al menos 35. */
+    const val MAX_LANGUAGE_CHARS = 35
+
+    /** Una antología con muchos autores cabe; una lista de miles no es una lista de autores. */
+    const val MAX_AUTHORS = 20
 }
