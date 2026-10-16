@@ -147,10 +147,9 @@ data class ImportDetails(
  * cuerpo entero acabe siendo título, nota o bibliografía sí llega a la revisión, y es ella la que
  * dice que no hay nada que guardar ([ReviewSnapshot.canSave]).
  */
-@Suppress(
-    "TooManyFunctions", // un caso de uso por paso de docs/05 §1: abrir, juzgar, extraer, revisar y guardar
-    "LongParameterList", // los extractores, los dos repositorios del texto, los ajustes, la lengua, el reloj y los ids
-)
+// LongParameterList: los extractores, los dos repositorios del texto, los ajustes, la lengua, el reloj y los ids.
+// TooManyFunctions: un caso de uso por paso de docs/05 §1: abrir, juzgar, extraer, revisar y guardar.
+@Suppress("LongParameterList", "TooManyFunctions")
 class ImportDocument(
     private val extractors: Set<DocumentExtractor>,
     private val texts: TextRepository,
