@@ -270,6 +270,49 @@ class CsvTest : StringSpec({
         }
     }
 
+    "el diccionario explica la lectura en páginas: siempre fuera del análisis, sin WPM pedido ni comprensión" {
+        // Sin esto, una fila COMFORT se leería como una lectura del modo 1 más, y su achieved_wpm —con
+        // relecturas y pausas dentro— entraría en una media que la app no calcula (G577, P1).
+        val readme = VariableDictionary.readme("2026-10-16T18:00:00Z", 12, 1, 42)
+
+        readme shouldContain "## La lectura en páginas: `mode = COMFORT`"
+        readme shouldContain "**`excluded_from_analysis` es siempre `1`.** Es la quinta causa de exclusión"
+        readme shouldContain "**`nominal_wpm` es `0`**"
+        readme shouldContain "**`comprehension` va vacía**"
+        withClue("y la lista de causas del aviso 2 la nombra, que es donde se busca primero") {
+            readme shouldContain "**o leídas en páginas** (`mode = COMFORT`"
+        }
+    }
+
+    "el diccionario explica reread_in_pages y que la tarjeta de retención deja fuera esas sondas" {
+        // G596, decisión del usuario: sin la columna explicada, quien replique la curva de retención fuera
+        // de la app contaría como memoria de la lectura medida lo que es memoria de una relectura.
+        val readme = VariableDictionary.readme("2026-10-16T18:00:00Z", 12, 1, 42)
+
+        readme shouldContain "### `reread_in_pages`"
+        readme shouldContain "quédate con `reread_in_pages = 0`"
+        readme shouldContain "Una sonda sin responder da"
+    }
+
+    "el diccionario explica el alcance del cuestionario y las marcas, que no son una medida" {
+        val readme = VariableDictionary.readme("2026-10-16T18:00:00Z", 12, 1, 42)
+
+        withClue("el alcance de book_quizzes.csv y qué cuentan sus recuentos en cada uno") {
+            readme shouldContain "**`scope` dice de qué es el cuestionario**"
+            readme shouldContain "`chapter_segment_id`"
+            readme shouldContain "**`chunks_read` y `chunk_count` son los del alcance**"
+        }
+        withClue("las marcas: offsets del cuerpo entero, no del trozo, y la nota vacía es «sin nota»") {
+            readme shouldContain "## Marcadores y subrayados (no son una medida)"
+            readme shouldContain "**Los offsets son del cuerpo entero del texto**"
+            readme shouldContain "**`note` vacía es «sin nota».**"
+        }
+        withClue("y que la apariencia nueva de la página viaja solo en el volcado") {
+            readme shouldContain "interlineado"
+            readme shouldContain "animación del paso de página"
+        }
+    }
+
     "el diccionario nombra cada fichero del paquete en su tabla de ficheros" {
         // La tabla del final es lo que se lee para saber cómo se une cada fichero con los demás. Un
         // fichero nuevo que no esté ahí viaja sin decir qué es.

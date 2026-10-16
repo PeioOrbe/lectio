@@ -1,7 +1,10 @@
 package app.lectio.data.export
 
+import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.RetentionProbeRecord
+import app.lectio.core.model.SessionStepRecord
+import app.lectio.domain.rereadInPages
 
 /**
  * `fatigue.csv`: el parte de fatiga de cada sesión (docs/03 §5).
@@ -60,6 +63,14 @@ object FatigueCsv {
  * `scheduled_for` es el instante **pedido**, contado desde el fin de la lectura. El retraso real se
  * calcula contra `completed_at`, igual que en `answers.csv`, y también aquí la etiqueta
  * (`delay_bucket`) es el plan y no la medida.
+ *
+ * `reread_in_pages` (v12, fase 11, G596), **al final**: `1` si entre el final de la lectura medida y la
+ * respuesta hubo una lectura en páginas (`mode = COMFORT`) de ese mismo trozo. Una sonda así ya no mide lo
+ * que se recordaba de aquella lectura sino de una relectura, y la tarjeta de retención de la app la deja
+ * fuera y lo dice (decisión del usuario). **No se guarda en ninguna tabla**: se deduce de los pasos y los
+ * fragmentos con `rereadInPages`, de `:domain`, que es donde la regla está escrita una sola vez; repetirla
+ * aquí sería la forma de que el fichero y la pantalla acabaran diciendo cosas distintas. Una sonda sin
+ * responder da `0`: no hay respuesta que una relectura pudiera tocar.
  */
 object ProbeCsv {
     val HEADER = listOf(
@@ -72,9 +83,14 @@ object ProbeCsv {
         "completed_at",
         "score",
         "question_set_id",
+        "reread_in_pages",
     )
 
-    fun row(probe: RetentionProbeRecord): List<String> = CsvRow()
+    /** [reread] es `reread_in_pages`, y lo calcula quien tiene las sesiones delante: ver [file]. */
+    fun row(
+        probe: RetentionProbeRecord,
+        reread: Boolean,
+    ): List<String> = CsvRow()
         .text(probe.id)
         .text(probe.originSessionId)
         .text(probe.originBlockId)
@@ -84,7 +100,17 @@ object ProbeCsv {
         .text(probe.completedAt?.toString())
         .number(probe.score)
         .text(probe.questionSetId)
+        // La de la v12, al final para no mover ninguna de las que ya leen los scripts. Ver el KDoc.
+        .flag(reread)
         .build()
 
-    fun file(probes: List<RetentionProbeRecord>): String = Csv.file(HEADER, probes.map { row(it) })
+    /**
+     * El fichero entero. Pide los pasos y los fragmentos porque `reread_in_pages` sale de ellos: de qué
+     * trozo era la lectura medida, cuándo acabó y qué lecturas en páginas hubo después.
+     */
+    fun file(
+        probes: List<RetentionProbeRecord>,
+        steps: List<SessionStepRecord>,
+        blocks: List<BlockRecord>,
+    ): String = Csv.file(HEADER, probes.map { row(it, rereadInPages(it, steps, blocks)) })
 }

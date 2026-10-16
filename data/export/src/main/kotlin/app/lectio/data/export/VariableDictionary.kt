@@ -33,8 +33,10 @@ object VariableDictionary {
         FROZEN_CONFIG,
         DEFERRED_DELAY,
         CONTINUOUS_READING,
+        PAGE_READING,
         EXPERIMENTS,
         BOOK_QUIZ,
+        ANNOTATIONS,
         ANSWER_KEY,
         NOT_INCLUDED,
         FILES,
@@ -82,8 +84,9 @@ object VariableDictionary {
         |### 2. `excluded_from_analysis`
         |
         |Marca las sesiones que la app deja fuera de sus propias medias: incompletas, con la extracción
-        |del texto mala, con el ahorro de batería activo, **o con el timing fuera de tolerancia**
-        |(`timing_valid = 0`). Si las incluyes, no estás replicando lo que la app enseña.
+        |del texto mala, con el ahorro de batería activo, **con el timing fuera de tolerancia**
+        |(`timing_valid = 0`) **o leídas en páginas** (`mode = COMFORT`, siempre: ver «La lectura en
+        |páginas» más abajo). Si las incluyes, no estás replicando lo que la app enseña.
         |
         |### 3. Un WPM sin su comprensión no es un resultado
         |
@@ -113,7 +116,9 @@ object VariableDictionary {
         |
         |- **Los modos no son intercambiables.** Cada fila lleva su `mode`: la lectura por páginas sin
         |  marcapasos no tiene WPM pedido (`nominal_wpm = 0`), porque nadie le impuso una velocidad; lo
-        |  que midió es `achieved_wpm`. Promediar los seis modos juntos no describe ninguno.
+        |  que midió es `achieved_wpm`. Promediar los seis modos juntos no describe ninguno. Y la lectura
+        |  a gusto del lector cómodo (`mode = COMFORT`), que tampoco tiene WPM pedido, no es la del modo 1
+        |  ni ninguna condición de entrenamiento: ver «La lectura en páginas».
         |- **Y el modo no siempre basta**: dentro de un mismo `mode` hay condiciones distintas, y las
         |  separan las columnas `cfg_*`. La más importante, `cfg_column_count`: ver «La configuración
         |  congelada» más abajo antes de agrupar por `mode`.
@@ -154,6 +159,18 @@ object VariableDictionary {
         |(`completed_at` vacío). Sin ellas, una curva de retención se dibuja solo con las citas a las
         |que se acudió, y sale mejor de lo que fue. `notified_at` separa la sonda que avisó y no se
         |contestó de la que nunca llegó a avisar: la primera dice algo del lector, la segunda de la app.
+        |
+        |### `reread_in_pages`: la sonda que ya no mide lo que medía
+        |
+        |La última columna de `probes.csv`, desde la versión 12 de `lectio.db`. Vale `1` si entre el final
+        |de la lectura medida y la respuesta de la sonda **leíste ese mismo trozo en páginas**
+        |(`mode = COMFORT`). Esa respuesta ya no dice cuánto recordabas de aquella lectura sino de una
+        |relectura más reciente, así que la tarjeta de retención de la app deja fuera esas sondas y lo dice
+        |(decisión del 16-10-2026). Para replicarla, quédate con `reread_in_pages = 0`.
+        |
+        |No es un dato que se guarde: se deduce al exportar de los pasos y los fragmentos (`steps.csv` y
+        |`blocks.csv`), que están en este paquete, así que se puede comprobar. Una sonda sin responder da
+        |`0`: no hay respuesta que una relectura pudiera tocar.
     """.trimMargin()
 
     private val FROZEN_CONFIG = """
@@ -206,7 +223,7 @@ object VariableDictionary {
         |  es la *k* de la corrección por azar, y sin ella `comprehension_corrected` no se puede volver a
         |  calcular a partir de `comprehension`.
         |
-        |En el paso 0 de una sesión de un solo texto las diez son espejo de las de la sesión, como el
+        |En el paso 0 de una sesión de un solo texto las once son espejo de las de la sesión, como el
         |resto de ese paso. Y en las filas de una sesión con plan **pueden cambiar de un paso al
         |siguiente**: es justo para lo que está `steps.csv`.
     """.trimMargin()
@@ -241,6 +258,34 @@ object VariableDictionary {
         |Las sesiones de una tanda **no miden comprensión** (`comprehension_measured = 0`): de corrido
         |no hay preguntas por trozo. Su `achieved_wpm` es una velocidad sin comprensión, con lo que dice
         |el aviso 3 de arriba.
+    """.trimMargin()
+
+    private val PAGE_READING = """
+        |## La lectura en páginas: `mode = COMFORT`
+        |
+        |Desde la versión 12 de `lectio.db` un libro propio se puede leer **a gusto, en páginas**, con la
+        |letra, el tema y los márgenes que elijas. Esas lecturas dejan filas en `sessions.csv` y
+        |`steps.csv` con `mode = COMFORT` —una sesión por trozo, como la lectura de corrido, con su
+        |`sitting_id`—, y **no son una medida**:
+        |
+        |- **`excluded_from_analysis` es siempre `1`.** Es la quinta causa de exclusión, y la app no las
+        |  cuenta en ninguna media, ni en la curva del adaptativo, ni en las estadísticas, ni en los
+        |  totales del perfil, ni en el calendario de las pruebas de transferencia. Sí cuentan para saber
+        |  qué trozos de un libro están leídos (`completed` y `continued_to_end`, como siempre).
+        |- **`nominal_wpm` es `0`**: nadie impuso una velocidad. **`comprehension` va vacía**
+        |  (`comprehension_measured = 0`): leyendo en páginas no hay preguntas por trozo.
+        |- **`active_millis` es el tiempo con las páginas delante**, con el reloj monotónico del móvil y
+        |  sin contar la app en segundo plano ni sus diálogos. Una página cuenta como leída solo si estuvo
+        |  a la vista un tiempo mínimo —el de un tope de 1.000 palabras por minuto—; pasarla antes es un
+        |  salto y no entra en lo leído.
+        |- **Su `achieved_wpm` no es una velocidad de lectura medida**: es una velocidad sin comprensión
+        |  (el aviso 3) y además mezcla relecturas, pausas y páginas vueltas atrás. No la compares con la
+        |  de los modos de entrenamiento.
+        |- **Sus `cfg_*` no describen ninguna presentación palabra a palabra**: la página no tiene
+        |  temporización, ni ancla, ni grupos (`cfg_column_count = 1`, `cfg_words_per_fixation = 1`,
+        |  `cfg_guide_level = 0`), y el resto es lo que había en los ajustes del entrenamiento, que no se
+        |  usó. Cómo se pintaron de verdad estas páginas —letra, tamaño, interlineado, márgenes,
+        |  justificado, guiones y animación del paso de página— está entero en `lectio-full.json`.
     """.trimMargin()
 
     private val EXPERIMENTS = """
@@ -343,12 +388,41 @@ object VariableDictionary {
         |  entero o de un texto sin capítulos; con él puesto, un `chapter_label` vacío es un capítulo
         |  sin título, no un dato que falte. Los offsets de la evidencia son sobre el trozo
         |  `evidence_segment_id` y van vacíos en las de capítulo y de libro, y siempre en `MAIN_IDEA`.
+        |- **`scope` dice de qué es el cuestionario** (las dos últimas columnas de `book_quizzes.csv`,
+        |  desde la versión 12): `BOOK`, del libro leído hasta ahí, o `CHAPTER`, de un capítulo terminado
+        |  de leer, que es `chapter_segment_id` (vacío en uno del libro). Uno de capítulo pregunta por los
+        |  trozos leídos de ese capítulo y por el capítulo entero, nunca por el libro. Los anteriores a la
+        |  versión 12 son todos `BOOK`, y es el hecho: no existía el de capítulo.
+        |- **`chunks_read` y `chunk_count` son los del alcance**: los trozos del libro en uno `BOOK`, y los
+        |  del capítulo `chapter_segment_id` en uno `CHAPTER`. No sumes los de un capítulo a los del libro.
+        |- Una misma pregunta puede salir en el cuestionario de su capítulo y en el del libro: la app pone
+        |  antes las que no han salido en ninguno de los dos, pero no las excluye.
         |- La app da el resultado **en recuento** («11 de 15»), nunca en porcentaje: con una a tres
         |  preguntas por capítulo, un porcentaje fingiría una resolución que no hay.
         |
         |Las preguntas originales están también en `questions.csv`, con `generator_id = REMOTE_LLM` y
         |una `generator_version` que contiene `+book-`. Los resúmenes de los que salieron **no** están en
         |este paquete: ver «Lo que este paquete no trae».
+    """.trimMargin()
+
+    private val ANNOTATIONS = """
+        |## Marcadores y subrayados (no son una medida)
+        |
+        |`bookmarks.csv` y `highlights.csv` traen lo que marcaste y subrayaste leyendo en páginas, con tus
+        |notas (desde la versión 12 de `lectio.db`). Son tuyos y no se pueden rehacer, y por eso viajan;
+        |pero **no son una medida** y no cambian ninguna otra columna de este paquete.
+        |
+        |- **Los offsets son del cuerpo entero del texto**, no de un trozo: `body_offset` en un marcador y
+        |  `[start_offset, end_offset)` en un subrayado, en caracteres desde el principio del texto
+        |  `text_id`. No se cruzan con los offsets de la evidencia de `questions.csv`, que son del cuerpo
+        |  de un trozo. Y el cuerpo no viaja en este paquete: por eso cada fila trae `quote`, lo que había
+        |  en ese sitio al marcarlo, tal cual.
+        |- `color` va por su nombre (`YELLOW`, `GREEN`, `BLUE` o `PINK`), no por un color de pantalla, que
+        |  depende del tema con que se pinte.
+        |- **`note` vacía es «sin nota».** Una nota que se escribió y se dejó vacía sale igual: solo
+        |  `lectio-full.json` distingue las dos.
+        |- `updated_at` es el último cambio de color o de nota, e igual a `created_at` si no ha cambiado.
+        |  **Lo quitado no está**: quitar un marcador o un subrayado lo borra, sin dejar rastro.
     """.trimMargin()
 
     private val ANSWER_KEY = """
@@ -373,13 +447,16 @@ object VariableDictionary {
         |  dificultad de un trozo. La dificultad que sí está es la que **cada sesión congeló**
         |  (`text_difficulty`). Los cuerpos no viajan en ninguno de los dos ficheros de la exportación:
         |  viven en el almacenamiento de la app, y un libro de 300 páginas no cabe en una copia diaria.
+        |  De aquí tampoco sale la serie de un libro, que está en `lectio-full.json` con el resto de la
+        |  ficha, y su portada no viaja en ninguno de los dos.
         |- **El estado del adaptativo, los niveles y el perfil.** La curva, la velocidad sostenible y
         |  la meseta están en `lectio-full.json`, que es el otro fichero de la exportación y el que se
         |  restaura; aquí no, porque la lista de ficheros de este paquete la fija el documento de
         |  diseño. Las observaciones de las que salieron sí están: son las sesiones.
-        |- **La configuración congelada entera.** De ella viajan las diez columnas `cfg_*` de
+        |- **La configuración congelada entera.** De ella viajan las once columnas `cfg_*` de
         |  `sessions.csv` y `steps.csv`, que son las que dicen de qué condición es cada fila. Lo que no
-        |  viaja es la apariencia —letra, tamaño, espaciado, tema, colores, márgenes, guía central— y
+        |  viaja es la apariencia —letra, tamaño, espaciado, interlineado, tema, colores, márgenes, guía
+        |  central, justificado, guiones y animación del paso de página— y
         |  los parámetros de la temporización natural: los milisegundos mínimos de una palabra, los
         |  pesos de longitud y de sílabas, las pausas de coma, punto y párrafo, el extra de palabra
         |  rara y el léxico que decidió cuáles lo eran. Están todos en `lectio-full.json`, sesión a
@@ -414,5 +491,7 @@ object VariableDictionary {
         || `transfers.csv` | prueba de transferencia | `session_id`, `step_index` |
         || `book_quizzes.csv` | cuestionario del libro (no es una medida) | `text_id` |
         || `book_quiz_items.csv` | pregunta de un cuestionario del libro | `book_quiz_id`, `question_id` |
+        || `bookmarks.csv` | marcador de la lectura en páginas (no es una medida) | `text_id` |
+        || `highlights.csv` | subrayado de la lectura en páginas, con su nota (no es una medida) | `text_id` |
     """.trimMargin()
 }

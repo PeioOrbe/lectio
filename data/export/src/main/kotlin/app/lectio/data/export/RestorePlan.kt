@@ -139,6 +139,14 @@ fun textSegmentKey(
  * ese texto; y `book_quiz_item` de **su cuestionario** —`quizId` es clave ajena con CASCADE—, así que un
  * texto que se cae arrastra los tres y se cuentan como huérfanos. Un cuestionario ya entregado aquí no se
  * vuelve a abrir con la copia vieja sin entregar: eso lo garantiza el `IGNORE`, como todo lo demás.
+ *
+ * **Las dos de la v12 también cuelgan de su texto** (fase 11, G594): `bookmark` y `highlight`, las marcas
+ * del lector cómodo, tienen `textId` como clave ajena con CASCADE, así que una marca cuyo texto no va a
+ * estar haría fallar la transacción entera; se queda fuera y se cuenta. Con un texto **enlazado** se
+ * reescribe su `textId` y nada más: sus offsets son del cuerpo entero, y enlazar exige el mismo contenido
+ * —el mismo `contentHash` y todos los trozos iguales—, así que apuntan al mismo sitio en el texto de aquí.
+ * El reenlace reescribe también el capítulo de un cuestionario de capítulo (`book_quiz.chapterSegmentId`,
+ * G595), que es un identificador de trozo de esta instalación como los demás.
  */
 object RestorePlan {
     /**
@@ -232,6 +240,11 @@ object RestorePlan {
             // sin su cuestionario haría fallar la inserción y con ella la transacción entera.
             bookQuizItems = source.bookQuizItems.filter { it.quizId in bookQuizIds },
             textSegments = source.textSegments.filter { it.textId in textIds },
+            // Las marcas del lector cómodo (v12), por su texto y solo por él: `textId` es clave ajena con
+            // CASCADE, y una marca sin su texto haría fallar la inserción y con ella la transacción entera.
+            // No cuelgan de ninguna sesión: un marcador dice «aquí» en el libro, no en una lectura.
+            bookmarks = source.bookmarks.filter { it.textId in textIds },
+            highlights = source.highlights.filter { it.textId in textIds },
             adaptiveUpdates = source.adaptiveUpdates.filter { it.sessionId in sessionIds },
             // El estado del adaptativo, los niveles y el perfil no cuelgan de nada: son el estado del
             // lector. Entran enteros y la base ignora las claves que ya tenga.
@@ -340,6 +353,9 @@ object RestorePlan {
         "bookQuizzes" to (backup.bookQuizzes.size - kept.bookQuizzes.size),
         "bookQuizItems" to (backup.bookQuizItems.size - kept.bookQuizItems.size),
         "summaries" to (backup.summaries.size - kept.summaries.size),
+        // Las dos de la v12, con las mismas claves que los campos de [ExportData].
+        "bookmarks" to (backup.bookmarks.size - kept.bookmarks.size),
+        "highlights" to (backup.highlights.size - kept.highlights.size),
     ).filterValues { it > 0 }
 
     /**
@@ -395,6 +411,9 @@ object RestorePlan {
          * de aquí, y **sin** el texto ni los trozos de la copia, que ya están aquí. Son todas las columnas
          * que nombran un texto o un trozo (`core/model`): las respuestas, las sondas, la fatiga, los
          * fragmentos y el registro del adaptativo no nombran ninguno.
+         *
+         * Los offsets de las marcas no se tocan: son del cuerpo entero, y un texto solo se enlaza con el mismo
+         * contenido, así que el mismo offset es el mismo sitio aquí.
          */
         fun applyTo(backup: ExportData): ExportData {
             if (textRemap.isEmpty()) return backup
@@ -430,13 +449,20 @@ object RestorePlan {
                         segmentId = row.segmentId?.let(this::segment),
                     )
                 },
-                bookQuizzes = backup.bookQuizzes.map { it.copy(textId = text(it.textId)) },
+                // El capítulo de uno de capítulo (v12) es un trozo de esta instalación como cualquier otro: sin
+                // reescribirlo, el cuestionario apuntaría a un capítulo que aquí no existe y no saldría nunca
+                // como el abierto de ese capítulo.
+                bookQuizzes = backup.bookQuizzes.map {
+                    it.copy(textId = text(it.textId), chapterSegmentId = it.chapterSegmentId?.let(this::segment))
+                },
                 bookQuizItems = backup.bookQuizItems.map {
                     it.copy(
                         chapterSegmentId = it.chapterSegmentId?.let(this::segment),
                         evidenceSegmentId = it.evidenceSegmentId?.let(this::segment),
                     )
                 },
+                bookmarks = backup.bookmarks.map { it.copy(textId = text(it.textId)) },
+                highlights = backup.highlights.map { it.copy(textId = text(it.textId)) },
             )
         }
     }

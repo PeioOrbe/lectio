@@ -1,8 +1,10 @@
 package app.lectio.data.export
 
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.RetentionProbeRecord
+import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TextSource
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -146,6 +148,10 @@ class FullJsonReaderTest : StringSpec({
             leido.backup.data.bookQuizzes.shouldBeEmpty()
             leido.backup.data.bookQuizItems.shouldBeEmpty()
         }
+        withClue("y las dos de la v12, por lo mismo") {
+            leido.backup.data.bookmarks.shouldBeEmpty()
+            leido.backup.data.highlights.shouldBeEmpty()
+        }
     }
 
     "la cola del modelo va y vuelve igual, y sus nulos siguen siendo nulos" {
@@ -169,10 +175,10 @@ class FullJsonReaderTest : StringSpec({
         }
     }
 
-    "un volcado de la v11 con el cuestionario del libro se lee entero" {
+    "un volcado de la v12 con el cuestionario del libro se lee entero, con su alcance" {
         // Las dos tablas, con los tres estados de una respuesta que no son un cero: respondida, en blanco
-        // y —en otro cuestionario— sin corregir.
-        val sinEntregar = FullExport.bookQuiz().copy(id = "bq2", completedAt = null)
+        // y —en otro cuestionario— sin corregir. Y los dos alcances de la v12: del libro y de un capítulo.
+        val sinEntregar = FullExport.chapterQuiz()
         val sinCorregir = FullExport.answeredItem().copy(
             quizId = "bq2",
             selectedIndex = null,
@@ -185,7 +191,7 @@ class FullJsonReaderTest : StringSpec({
             bookQuizItems = listOf(FullExport.answeredItem(), FullExport.blankItem(), sinCorregir),
         )
 
-        val leido = FullJsonReader.parse(FullJson.dump(datos, context.copy(lectioSchemaVersion = 11)), 11)
+        val leido = FullJsonReader.parse(FullJson.dump(datos, context.copy(lectioSchemaVersion = 12)), 12)
 
         leido.shouldBeInstanceOf<BackupParse.Ok>()
         leido.backup.data.bookQuizzes shouldBe datos.bookQuizzes
@@ -194,17 +200,92 @@ class FullJsonReaderTest : StringSpec({
             leido.backup.data.bookQuizItems[1].isCorrect shouldBe false
             leido.backup.data.bookQuizItems[2].isCorrect shouldBe null
         }
+        withClue("y el de capítulo vuelve de capítulo, con el suyo") {
+            leido.backup.data.bookQuizzes.map { it.scope to it.chapterSegmentId } shouldBe
+                listOf(BookQuizScope.BOOK to null, BookQuizScope.CHAPTER to "t1-c0")
+        }
     }
 
-    "un volcado de la v10 se acepta y se sube con lo mismo que escribe la migración" {
+    "un volcado de la v11 se acepta y se sube con lo mismo que escribe MIGRATION_11_12" {
+        // Sin esto, cada copia escrita antes de actualizar a la v12 —la diaria incluida— dejaría de
+        // restaurarse el día de la actualización. La subida es la de la migración, columna a columna.
+        val v12 = FullExport.data()
+        val fichero = comoV11(FullJson.dump(v12, context))
+
+        val leido = FullJsonReader.parse(fichero, expectedLectioSchema = 12)
+
+        leido.shouldBeInstanceOf<BackupParse.Ok>()
+        val datos = leido.backup.data
+        withClue("sin serie conocida: nulo, que es el hecho y no un centinela") {
+            datos.texts.map { it.series to it.seriesIndex } shouldBe listOf(null to null)
+        }
+        withClue("todos los cuestionarios de antes de la v12 eran del libro") {
+            datos.bookQuizzes.map { it.scope to it.chapterSegmentId } shouldBe
+                List(v12.bookQuizzes.size) { BookQuizScope.BOOK to null }
+        }
+        withClue("la página congelada de cada sesión y de cada paso, con el centinela de «no se registró»") {
+            (datos.sessions.map { it.config } + datos.steps.map { it.config }).forEach { config ->
+                config.lineHeightEm shouldBe SessionConfigSnapshot.LINE_HEIGHT_NOT_RECORDED
+                listOf(config.justified, config.hyphenated, config.pageTurnAnimated) shouldBe listOf(null, null, null)
+            }
+            withClue("y el resto de la configuración, tal cual") {
+                datos.sessions.single().config shouldBe v12.sessions.single().config.sinRegistrarLaPagina()
+                datos.steps.single().config shouldBe v12.steps.single().config.sinRegistrarLaPagina()
+            }
+        }
+        withClue("las dos tablas nuevas, vacías: antes de la v12 no se podía marcar ni subrayar") {
+            datos.bookmarks.shouldBeEmpty()
+            datos.highlights.shouldBeEmpty()
+        }
+        withClue("lo demás llega tal cual") {
+            datos.probes shouldBe v12.probes
+            datos.bookQuizItems shouldBe v12.bookQuizItems
+            datos.summaries shouldBe v12.summaries
+            datos.questions shouldBe v12.questions
+        }
+        withClue("y la cabecera dice lo que el fichero es, no en qué se ha convertido") {
+            leido.backup.lectioSchemaVersion shouldBe 11
+        }
+    }
+
+    "un volcado que dice ser de la v11 y trae algo de la v12 no es de la v11: se rechaza" {
+        // Es lo que habría hecho el lector estricto de la v11. Y también por las cuatro claves de **dentro**
+        // de la configuración congelada: mirando solo las de primer nivel, una sesión que trae su
+        // interlineado pasaría, y la subida lo pisaría con el centinela, que sería adivinar.
+        val completo = FullJson.dump(FullExport.data(), context)
+
+        val conColumnas = FullJsonReader.parse(comoV11(completo, quitarColumnas = false), expectedLectioSchema = 12)
+        conColumnas.rotaPor() shouldBe "texts"
+
+        withClue("una tabla de la v12 dentro de un volcado de la v11, por esa tabla") {
+            val conTabla = comoV11(FullJson.dump(ExportData(), context), quitarTablas = false)
+            FullJsonReader.parse(conTabla, expectedLectioSchema = 12).rotaPor() shouldBe "bookmarks"
+        }
+        CONFIG_V12.forEach { clave ->
+            listOf("sessions", "steps").forEach { tabla ->
+                withClue("$tabla con $clave en su configuración congelada") {
+                    val conClave = comoVersion(
+                        completo,
+                        version = 11,
+                        columnas = COLUMNAS_V12,
+                        tablas = TABLAS_V12,
+                        config = TODA_LA_CONFIG_V12 + (tabla to CONFIG_V12 - clave),
+                    )
+                    FullJsonReader.parse(conClave, expectedLectioSchema = 12).rotaPor() shouldBe tabla
+                }
+            }
+        }
+    }
+
+    "un volcado de la v10 se acepta y se sube, por la v11, hasta la v12" {
         // Decidido al integrar la oleada 1 (H14): sin esto, cada copia escrita antes de actualizar —la
-        // diaria incluida— habría dejado de restaurarse el día de la actualización. La subida es la de
-        // MIGRATION_10_11, columna a columna, y no se deduce nada que no escriba ella.
+        // diaria incluida— habría dejado de restaurarse el día de la actualización. Las subidas son las de
+        // MIGRATION_10_11 y MIGRATION_11_12, encadenadas, y no se deduce nada que no escriban ellas.
         val v11 = FullExport.data()
         val pegado = v11.texts.single().copy(id = "t2", contentHash = "h-t2", source = TextSource.PASTED)
         val fichero = comoV10(FullJson.dump(v11.copy(texts = v11.texts + pegado), context))
 
-        val leido = FullJsonReader.parse(fichero, expectedLectioSchema = 11)
+        val leido = FullJsonReader.parse(fichero, expectedLectioSchema = 12)
 
         leido.shouldBeInstanceOf<BackupParse.Ok>()
         val datos = leido.backup.data
@@ -218,10 +299,17 @@ class FullJsonReaderTest : StringSpec({
             datos.sessions.map { it.continuedToEnd to it.sittingId } shouldBe listOf(false to null)
             datos.steps.map { it.continuedToEnd to it.sittingId } shouldBe listOf(false to null)
         }
-        withClue("las tres tablas nuevas, vacías") {
+        withClue("las tres tablas nuevas de la v11 y las dos de la v12, vacías") {
             datos.summaries.shouldBeEmpty()
             datos.bookQuizzes.shouldBeEmpty()
             datos.bookQuizItems.shouldBeEmpty()
+            datos.bookmarks.shouldBeEmpty()
+            datos.highlights.shouldBeEmpty()
+        }
+        withClue("y por la segunda subida, sin serie y con la página congelada sin registrar") {
+            datos.texts.map { it.series } shouldBe listOf(null, null)
+            datos.sessions.single().config.lineHeightEm shouldBe SessionConfigSnapshot.LINE_HEIGHT_NOT_RECORDED
+            datos.steps.single().config.pageTurnAnimated shouldBe null
         }
         withClue("lo demás llega tal cual") {
             datos.probes shouldBe v11.probes
@@ -238,34 +326,43 @@ class FullJsonReaderTest : StringSpec({
         // pisar lo que trae con los valores de la subida sería adivinar cuál de las dos cosas miente.
         val conColumnas = comoV10(FullJson.dump(FullExport.data(), context), quitarColumnas = false)
 
-        val leido = FullJsonReader.parse(conColumnas, expectedLectioSchema = 11)
+        val leido = FullJsonReader.parse(conColumnas, expectedLectioSchema = 12)
 
         leido.shouldBeInstanceOf<BackupParse.Failed>()
         leido.refusal.shouldBeInstanceOf<BackupRefusal.BrokenTable>()
         leido.refusal.table shouldBe "texts"
         withClue("y una tabla de la v11 dentro de un volcado de la v10, lo mismo, por esa tabla") {
             val conTabla = comoV10(FullJson.dump(ExportData(), context), quitarTablas = false)
-            val otro = FullJsonReader.parse(conTabla, expectedLectioSchema = 11)
+            val otro = FullJsonReader.parse(conTabla, expectedLectioSchema = 12)
             otro.shouldBeInstanceOf<BackupParse.Failed>()
             otro.refusal.shouldBeInstanceOf<BackupRefusal.BrokenTable>()
             otro.refusal.table shouldBe "summaries"
         }
+        withClue("y uno de la v10 con una clave de la v12 dentro de la configuración congelada, por su tabla") {
+            val conClave = comoVersion(
+                comoV10(FullJson.dump(FullExport.data(), context)),
+                version = 10,
+                // `comoV10` ya quitó las cuatro; se devuelve una sola a los pasos.
+                ponerEnConfig = mapOf("steps" to mapOf("justified" to JsonPrimitive(false))),
+            )
+            FullJsonReader.parse(conClave, expectedLectioSchema = 12).rotaPor() shouldBe "steps"
+        }
     }
 
     "cualquier otra versión sigue sin subida: se rechaza" {
-        // La subida existe para la v10 y solo para ella. Una v9, una versión posterior a la de la app o
-        // una v10 leída por una app que no es la v11 salen por WrongSchema, como antes.
+        // Las subidas existen para la v10 y la v11, y solo hacia arriba. Una v9, o una versión posterior a
+        // la de la app, salen por WrongSchema, como antes.
         val v9 = FullJson.dump(ExportData(), context.copy(lectioSchemaVersion = 9))
+        val v13 = FullJson.dump(ExportData(), context.copy(lectioSchemaVersion = 13))
         val v12 = FullJson.dump(ExportData(), context.copy(lectioSchemaVersion = 12))
-        val v10 = comoV10(FullJson.dump(ExportData(), context))
 
-        FullJsonReader.parse(v9, expectedLectioSchema = 11) shouldBe
-            BackupParse.Failed(BackupRefusal.WrongSchema(fileVersion = 9, appVersion = 11))
-        FullJsonReader.parse(v12, expectedLectioSchema = 11) shouldBe
-            BackupParse.Failed(BackupRefusal.WrongSchema(fileVersion = 12, appVersion = 11))
-        withClue("sin la subida de la v11 a la v12, una v10 no llega a la v12") {
-            FullJsonReader.parse(v10, expectedLectioSchema = 12) shouldBe
-                BackupParse.Failed(BackupRefusal.WrongSchema(fileVersion = 10, appVersion = 12))
+        FullJsonReader.parse(v9, expectedLectioSchema = 12) shouldBe
+            BackupParse.Failed(BackupRefusal.WrongSchema(fileVersion = 9, appVersion = 12))
+        FullJsonReader.parse(v13, expectedLectioSchema = 12) shouldBe
+            BackupParse.Failed(BackupRefusal.WrongSchema(fileVersion = 13, appVersion = 12))
+        withClue("y una app de la v11 no baja un volcado de la v12") {
+            FullJsonReader.parse(v12, expectedLectioSchema = 11) shouldBe
+                BackupParse.Failed(BackupRefusal.WrongSchema(fileVersion = 12, appVersion = 11))
         }
     }
 
@@ -302,32 +399,102 @@ private val COLUMNAS_V11 = mapOf(
 /** Las tablas que nacieron con la v11. */
 private val TABLAS_V11 = setOf("summaries", "bookQuizzes", "bookQuizItems")
 
+/** Las columnas que la v12 añadió a tablas que ya había, por tabla del volcado. */
+private val COLUMNAS_V12 = mapOf(
+    "texts" to setOf("series", "seriesIndex"),
+    "bookQuizzes" to setOf("scope", "chapterSegmentId"),
+)
+
+/** Las que la v12 añadió **dentro** de la configuración congelada (`config`) de cada sesión y de cada paso. */
+private val CONFIG_V12 = setOf("lineHeightEm", "justified", "hyphenated", "pageTurnAnimated")
+
+/** [CONFIG_V12] en las dos tablas que la llevan. */
+private val TODA_LA_CONFIG_V12 = mapOf("sessions" to CONFIG_V12, "steps" to CONFIG_V12)
+
+/** Las tablas que nacieron con la v12. */
+private val TABLAS_V12 = setOf("bookmarks", "highlights")
+
 /**
- * Un volcado de la v11 convertido en el que habría escrito la v10: sin las columnas ni las tablas que
- * la v10 no tenía y con su versión. Es la forma fiel de fabricarlo, porque los registros de la v10 son
- * los de la v11 menos eso, y el escritor escribe siempre todos los campos (`encodeDefaults`).
+ * La tabla por la que se rechazó el fichero, o null si no se rechazó por una tabla. Se compara solo la
+ * tabla: el detalle es un mensaje y no un contrato.
+ */
+private fun BackupParse.rotaPor(): String? =
+    ((this as? BackupParse.Failed)?.refusal as? BackupRefusal.BrokenTable)?.table
+
+/** La configuración congelada sin la página registrada: lo que deja la subida de la v11 en una fila. */
+private fun SessionConfigSnapshot.sinRegistrarLaPagina() = copy(
+    lineHeightEm = SessionConfigSnapshot.LINE_HEIGHT_NOT_RECORDED,
+    justified = null,
+    hyphenated = null,
+    pageTurnAnimated = null,
+)
+
+/**
+ * Un volcado convertido en el que habría escrito la versión [version]: sin las [columnas] y las [tablas] que
+ * ella no tenía, sin las claves de [config] dentro del `config` de cada fila de su tabla, y con su versión.
+ * Es la forma fiel de fabricarlo, porque los registros de una versión anterior son los de hoy menos eso, y
+ * el escritor escribe siempre todos los campos (`encodeDefaults`).
  *
- * Con [quitarColumnas] o [quitarTablas] a false deja dentro lo de la v11: un fichero que miente sobre su
- * versión.
+ * [ponerEnConfig] hace lo contrario, para fabricar un fichero que miente sobre su versión: escribe esas
+ * claves dentro del `config` de cada fila de su tabla.
+ */
+private fun comoVersion(
+    json: String,
+    version: Int,
+    columnas: Map<String, Set<String>> = emptyMap(),
+    tablas: Set<String> = emptySet(),
+    config: Map<String, Set<String>> = emptyMap(),
+    ponerEnConfig: Map<String, Map<String, JsonPrimitive>> = emptyMap(),
+): String {
+    val raiz = Json.parseToJsonElement(json).jsonObject
+    val nuevas = raiz.getValue("tables").jsonObject
+        .filterKeys { it !in tablas }
+        .mapValues { (tabla, filas) ->
+            val fuera = columnas[tabla].orEmpty()
+            val fueraDeConfig = config[tabla].orEmpty()
+            val dentroDeConfig = ponerEnConfig[tabla].orEmpty()
+            JsonArray(
+                filas.jsonArray.map { fila ->
+                    val sin = fila.jsonObject.filterKeys { it !in fuera }
+                    val cfg = sin["config"] as? JsonObject ?: return@map JsonObject(sin)
+                    val nuevaCfg = JsonObject(cfg.filterKeys { it !in fueraDeConfig } + dentroDeConfig)
+                    JsonObject(sin + ("config" to nuevaCfg))
+                },
+            )
+        }
+    return Json.encodeToString(
+        JsonObject.serializer(),
+        JsonObject(raiz + ("tables" to JsonObject(nuevas)) + ("lectioSchemaVersion" to JsonPrimitive(version))),
+    )
+}
+
+/**
+ * Un volcado de hoy convertido en el que habría escrito la v11. Con [quitarColumnas] o [quitarTablas] a
+ * false deja dentro lo de la v12: un fichero que miente sobre su versión.
+ */
+private fun comoV11(
+    json: String,
+    quitarColumnas: Boolean = true,
+    quitarTablas: Boolean = true,
+): String = comoVersion(
+    json,
+    version = 11,
+    columnas = if (quitarColumnas) COLUMNAS_V12 else emptyMap(),
+    tablas = if (quitarTablas) TABLAS_V12 else emptySet(),
+    config = TODA_LA_CONFIG_V12,
+)
+
+/**
+ * Un volcado de hoy convertido en el que habría escrito la v10: primero en el de la v11, y después sin lo
+ * que la v10 no tenía. Con [quitarColumnas] o [quitarTablas] a false deja dentro lo de la v11.
  */
 private fun comoV10(
     json: String,
     quitarColumnas: Boolean = true,
     quitarTablas: Boolean = true,
-): String {
-    val raiz = Json.parseToJsonElement(json).jsonObject
-    val tablas = raiz.getValue("tables").jsonObject
-        .filterKeys { !quitarTablas || it !in TABLAS_V11 }
-        .mapValues { (tabla, filas) ->
-            val fuera = COLUMNAS_V11[tabla]
-            if (!quitarColumnas || fuera == null) {
-                filas
-            } else {
-                JsonArray(filas.jsonArray.map { fila -> JsonObject(fila.jsonObject.filterKeys { it !in fuera }) })
-            }
-        }
-    return Json.encodeToString(
-        JsonObject.serializer(),
-        JsonObject(raiz + ("tables" to JsonObject(tablas)) + ("lectioSchemaVersion" to JsonPrimitive(10))),
-    )
-}
+): String = comoVersion(
+    comoV11(json),
+    version = 10,
+    columnas = if (quitarColumnas) COLUMNAS_V11 else emptyMap(),
+    tablas = if (quitarTablas) TABLAS_V11 else emptySet(),
+)
