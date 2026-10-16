@@ -23,7 +23,15 @@ import org.w3c.dom.Element
  * Y lo que tiene que quedar **dentro**, porque es lo que el respaldo existe para salvar: `lectio.db`,
  * meses de sesiones (regla 3), y `files/datastore/user_settings.pb`, los ajustes. Sin esta mitad, una
  * exclusión demasiado ancha —`datastore/` entero, o `file` sin ruta— dejaría pasar la guarda de arriba
- * llevándose los ajustes por delante.
+ * llevándose los ajustes por delante. Desde la fase 11, también **`files/covers/`**, las portadas (G593):
+ * van por `contentHash`, fuera de `texts/`, justo para que la nube se las lleve —son unos 30 KB cada una—
+ * y la biblioteca restaurada las enseñe aunque los cuerpos falten.
+ *
+ * Y **`files/texts/`**, que no es ninguna de las dos cosas: queda fuera de la nube, porque con treinta
+ * libros se pasa el tope de 25 MB y entonces no se respalda nada, y desde Android 12 viaja en la
+ * transferencia entre dispositivos, que no tiene tope. Los estilos de un texto (`texts/{id}.styles`,
+ * G591) van en ese mismo directorio porque sus offsets son del cuerpo: tienen que irse y volver **con
+ * él**, en cada destino.
  *
  * Se mira el **efecto** de las reglas y no el texto de una línea: una ruta queda fuera si alguna
  * exclusión la cubre —la misma ruta o un directorio que la contiene—, y dentro si ninguna la cubre y,
@@ -46,12 +54,27 @@ class BackupRulesTest {
     }
 
     @Test
-    fun lectioDbYLosAjustesSiViajan() {
+    fun lectioDbLosAjustesYLasPortadasSiViajan() {
         val lost = destinations().flatMap { (name, rules) ->
             MUST_TRAVEL.filterNot { rules.backsUp(it) }.map { "$name deja fuera $it" }
         }
         withClue("lo que el respaldo existe para salvar tiene que seguir dentro") {
             lost.shouldBeEmpty()
+        }
+    }
+
+    /**
+     * El cuerpo de un texto y sus estilos van juntos a todas partes: fuera de `full-backup-content` (hasta
+     * Android 11, que en ese formato vale igual para la transferencia) y de `cloud-backup`, y dentro de
+     * `device-transfer`. Unos estilos sin su cuerpo no apuntan a nada, y un cuerpo sin sus estilos se pinta
+     * sin cursivas ni títulos.
+     */
+    @Test
+    fun elCuerpoDeUnTextoYSusEstilosVanJuntosYLaNubeNoSeLosLleva() {
+        val split = destinations().filter { (_, rules) -> rules.backsUp(TEXT_BODY) != rules.backsUp(TEXT_STYLES) }
+        withClue("destinos que separan el cuerpo de sus estilos") { split.map { it.first }.shouldBeEmpty() }
+        destinations().forEach { (name, rules) ->
+            withClue("$name y $TEXT_BODY") { rules.backsUp(TEXT_BODY) shouldBe (name == DEVICE_TRANSFER) }
         }
     }
 
@@ -176,8 +199,13 @@ class BackupRulesTest {
         const val USER_SETTINGS = "files/datastore/user_settings.pb"
         const val LECTIO_DB = "databases/lectio.db"
 
+        /** Una portada (G593): por `contentHash`, que es un SHA-256 en hexadecimal. */
+        const val COVER = "files/covers/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.jpg"
+        const val TEXT_BODY = "files/texts/0b6e0c1e-6f0b-4f7e-9f3a-2a1c5d7e8f90.txt"
+        const val TEXT_STYLES = "files/texts/0b6e0c1e-6f0b-4f7e-9f3a-2a1c5d7e8f90.styles"
+
         val MUST_STAY = listOf(EXPORT_STATE, FAILURE_LOG)
-        val MUST_TRAVEL = listOf(LECTIO_DB, USER_SETTINGS)
+        val MUST_TRAVEL = listOf(LECTIO_DB, USER_SETTINGS, COVER)
 
         /**
          * Dónde empieza cada dominio dentro de los datos de la app. `root` es el directorio de datos
