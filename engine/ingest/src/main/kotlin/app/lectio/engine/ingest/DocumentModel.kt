@@ -42,6 +42,14 @@ data class DocMeta(
      * guían por ellos (§3.2, §3.3, §3.6 y las notas de §3.8) devuelven el documento tal cual.
      */
     val hasGeometry: Boolean = true,
+    /**
+     * true si el formato marca él mismo sus títulos (fase 11, G598): el EPUB los trae en `<h1>`–`<h6>` y en su
+     * índice, y la estructura «ya está marcada» (docs/05 §2.2). Entonces `HeadingCleaner` no adivina títulos en
+     * el cuerpo, ni por el patrón ni por el nombre de la bibliografía: un «1. El problema» o un «Capítulo 1» en
+     * un `<p>` son párrafos, y los capítulos son los que el libro marca (revisión de la capa B, B1 y B3). false
+     * en PDF, TXT y Markdown, donde la detección de §3.7 sigue como estaba.
+     */
+    val structured: Boolean = false,
 )
 
 data class Page(
