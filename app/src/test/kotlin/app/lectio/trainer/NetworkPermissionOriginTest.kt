@@ -37,9 +37,14 @@ import org.junit.Test
  *    app; que una dirección `http` sea de la red local lo decide `RemoteEndpoint` antes de cada conexión,
  *    y eso no se ve en ningún manifiesto.
  *  - **La guarda de fuentes busca nombres, no llamadas.** Caza las formas de abrir una conexión con la
- *    biblioteca estándar y las tres bibliotecas de red más probables, escritas con su nombre; un cliente
- *    de red nuevo, con otros nombres, lo tiene que ver quien revise la dependencia. Tampoco mira las
+ *    biblioteca estándar, las tres bibliotecas de red más probables y Jsoup, escritas con su nombre; un
+ *    cliente de red nuevo, con otros nombres, lo tiene que ver quien revise la dependencia. Tampoco mira las
  *    líneas de comentario: nombrar `HttpURLConnection` en un KDoc no abre nada.
+ *  - **Jsoup se usa en `:data:ingest-epub` para analizar el XHTML de los libros** (fase 11, G600), y Jsoup
+ *    sabe abrir conexiones. Lo que la guarda deja pasar es `Jsoup.parse` de una cadena o de un flujo que ya
+ *    está en memoria; lo que caza es `Jsoup.connect`, `Jsoup.newSession`, sus clases de conexión y
+ *    `Jsoup.parse` con una URL. Un `Jsoup.parse(direccion, PLAZO)` con el plazo en una constante no lo ve:
+ *    sin tipos, no se distingue de `Jsoup.parse(html, BASE)`.
  */
 class NetworkPermissionOriginTest {
 
@@ -206,6 +211,18 @@ class NetworkPermissionOriginTest {
             "import okhttp3.OkHttpClient",
             "import retrofit2.Retrofit",
             "import io.ktor.client.HttpClient",
+            // Jsoup (fase 11, G600): todo lo que abre una conexión, también sin importar java.net
+            "val page = Jsoup.connect(address).get()",
+            "val page = Jsoup .connect (address).get()",
+            "val session = Jsoup.newSession()",
+            "import org.jsoup.Jsoup.connect",
+            "import org.jsoup.Connection",
+            "import org.jsoup.helper.HttpConnection",
+            "import org.jsoup.*",
+            "val doc = Jsoup.parse(URL(address), 5000)",
+            "val doc = Jsoup.parse(java.net.URL(address), 5000)",
+            "val doc = Jsoup.parse(url, timeoutMillis)",
+            "val doc = Jsoup.parse(uri.toURL(), 3_000)",
         )
         val doesNotOpen = listOf(
             // El caso por el que la guarda usa `java\.net\.URL\b` y no `java.net.URL` a secas.
@@ -216,6 +233,15 @@ class NetworkPermissionOriginTest {
             "// el transporte usa HttpURLConnection",
             " * con `java.net.URL` en un KDoc",
             "/* openConnection() */",
+            // Jsoup analizando lo que ya está en memoria, que es lo único que hace :data:ingest-epub
+            "val doc = Jsoup.parse(html, baseUri)",
+            "val doc = Jsoup.parse(html, \"\")",
+            "fun parse(bytes: ByteArray): Document = Jsoup.parse(ByteArrayInputStream(bytes), null, \"\")",
+            "val doc = Jsoup.parse(html)",
+            "import org.jsoup.Jsoup",
+            "import org.jsoup.nodes.Document",
+            "import org.jsoup.select.NodeTraversor",
+            " * nunca Jsoup.connect: solo Jsoup.parse",
         )
 
         opens.forEach { line -> withClue(line) { usesIn("x.kt", line).shouldNotBeEmpty() } }
@@ -339,6 +365,13 @@ class NetworkPermissionOriginTest {
          * `URLDecoder`, que solo codifican texto; `URLConnection`, con sus dos subclases de HTTP; los
          * sockets, sin sus excepciones (`SocketTimeoutException` no abre nada); el comodín `java.net.*`,
          * que escondería cualquiera de ellas; y las tres bibliotecas de red que alguien traería antes.
+         *
+         * Y Jsoup, que entra en la fase 11 para el EPUB (G600) y sabe abrir conexiones sin que nadie importe
+         * `java.net`: `Jsoup.connect` y `Jsoup.newSession`, también importadas sueltas; sus clases de
+         * conexión, `org.jsoup.Connection` y `org.jsoup.helper.HttpConnection`; su comodín; y `Jsoup.parse`
+         * con una URL, que la descarga: cuando el primer argumento es `URL`, `java.net.URL` o `url`, o en la
+         * forma de dos argumentos con un plazo en milisegundos (`Jsoup.parse(uri.toURL(), 3000)`). La de una
+         * cadena (`Jsoup.parse(html, baseUri)`) y la de un flujo con su codificación no abren nada.
          */
         val CONNECTION_APIS = listOf(
             Regex("""\b(Https?)?URLConnection\b"""),
@@ -347,6 +380,12 @@ class NetworkPermissionOriginTest {
             Regex("""\bjava\.net\.(Server|Datagram)?Socket\b"""),
             Regex("""\bjava\.net\.\*"""),
             Regex("""\b(okhttp3|retrofit2|io\.ktor\.client)\."""),
+            Regex("""\bJsoup\s*\.\s*(connect|newSession)\s*\("""),
+            Regex("""\borg\.jsoup\.Jsoup\.(connect|newSession)\b"""),
+            Regex("""\borg\.jsoup\.(helper\.)?(Http)?Connection\b"""),
+            Regex("""\borg\.jsoup\.\*"""),
+            Regex("""\bJsoup\s*\.\s*parse\(\s*(URL|java\.net\.URL|url)\b"""),
+            Regex("""\bJsoup\s*\.\s*parse\([^,]*,\s*\d[\d_]*L?\s*\)"""),
         )
 
         /** El informe real, leído una vez. Sin la propiedad o sin el fichero, falla diciendo por qué. */
