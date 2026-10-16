@@ -28,7 +28,9 @@ import kotlinx.serialization.UseSerializers
 /**
  * Un cuestionario del libro (`book_quiz`, v11). **No cuelga de ninguna sesión**: no tiene modo, ni
  * género, ni dificultad, ni [SessionConfigSnapshot], porque no presenta nada; lo que lo ata a una
- * lectura es su texto y el alcance que congela al crearse.
+ * lectura es su texto y el alcance que congela al crearse. Desde la v12 (fase 11) puede preguntar por un
+ * capítulo y no por el libro ([scope] y [chapterSegmentId]); sus preguntas siguen siendo
+ * [BookQuizItemRecord] y tampoco son una medida.
  *
  * Nace entero, con sus preguntas, en una transacción, y de aquí solo cambia [completedAt], una vez.
  * Nada se borra (CLAUDE.md, regla 3): un cuestionario abandonado se queda con [completedAt] nulo.
@@ -61,8 +63,9 @@ data class BookQuizRecord(
     val completedAt: Instant?,
     /**
      * Si el libro estaba terminado al crearlo: `chunksRead == chunkCount > 0`, la misma definición que
-     * `TextHeader.finished`. En false no entra ninguna pregunta del libro entero. Este campo y los tres
-     * siguientes son **el alcance congelado**: lo que se había leído cuando se eligió.
+     * `TextHeader.finished`. En false no entra ninguna pregunta del libro entero. Este campo, los tres
+     * siguientes y los dos de la v12 ([scope] y [chapterSegmentId]) son **el alcance congelado**: lo que
+     * se había leído cuando se eligió y sobre qué parte del libro pregunta.
      */
     val bookFinished: Boolean,
     /** Trozos leídos enteros al crearlo. Solo se pregunta por lo leído (docs/07 §5). */
@@ -74,7 +77,39 @@ data class BookQuizRecord(
      * mirarlo después.
      */
     val chunksPending: Int,
+    /**
+     * Sobre qué pregunta (v12, fase 11, G595): el libro leído hasta ahí, como en la fase 9, o **un
+     * capítulo** terminado de leer. Se guarda por su nombre. [BookQuizScope.BOOK] en las filas anteriores
+     * a la v12, y es el hecho: la fase 9 solo sabía hacer el del libro.
+     *
+     * Un cuestionario sin entregar solo se retoma si el alcance coincide (`hasScopeOf`, G595): el del
+     * capítulo 4 no es el del libro aunque los recuentos coincidan.
+     */
+    val scope: BookQuizScope = BookQuizScope.BOOK,
+    /**
+     * El capítulo (un segmento CHAPTER de `text_segment`) por el que pregunta un cuestionario
+     * [BookQuizScope.CHAPTER]; **null** en uno del libro, también en todos los anteriores a la v12. Lo
+     * reescribe el reenlace de la restauración, como el texto, porque el identificador del segmento es de
+     * cada instalación.
+     */
+    val chapterSegmentId: String? = null,
 )
+
+/**
+ * El alcance de un cuestionario del libro ([BookQuizRecord.scope], v12): el libro leído hasta ahí o un
+ * capítulo. Se guarda **por su nombre** en la base y en las exportaciones, como el resto de enumeraciones
+ * del módulo: renombrar una constante invalida lo escrito, así que se añade al final.
+ */
+enum class BookQuizScope {
+    /** El libro leído hasta ahí, por trozos, por capítulos y entero si está terminado: el de la fase 9. */
+    BOOK,
+
+    /**
+     * Un capítulo: las preguntas de sus trozos leídos y las del capítulo si se leyó entero, nunca las del
+     * libro (la selección `book_quiz_chapter_v1`, G595).
+     */
+    CHAPTER,
+}
 
 /**
  * Una pregunta de un cuestionario del libro **congelada tal como se enseñó**, con su respuesta.
