@@ -99,6 +99,25 @@ class FileTextAssetRepository(
     }
 
     /**
+     * [CoverThumbnails.encode] y [saveCover]. La fila se mira **antes** de descodificar: sin ella falla
+     * siempre, como [saveCover], sea cual sea la imagen. Con ella, una imagen que Android no sabe leer, que no
+     * cabe en memoria o cuya miniatura no baja de [CoverThumbnails.MAX_BYTES] da false sin escribir nada y
+     * sin tocar la portada que hubiera. Lo que sale de [CoverThumbnails.encode] se comprueba igual que en
+     * [saveCover] antes de pasárselo, para que una miniatura que no lo cumpliera dé false y no un
+     * `IllegalArgumentException`: este es el camino que no puede lanzar por la imagen.
+     */
+    override suspend fun saveCoverImage(
+        contentHash: String,
+        image: ByteArray,
+    ): Boolean = withContext(io) {
+        checkNotNull(dao.findByHash(contentHash)) { "ningún texto tiene el contenido $contentHash" }
+        val thumbnail = CoverThumbnails.encode(image)
+            ?.takeIf { isWholeJpeg(it) && it.size <= CoverThumbnails.MAX_BYTES }
+        if (thumbnail != null) saveCover(contentHash, thumbnail)
+        thumbnail != null
+    }
+
+    /**
      * La ruta si el fichero es un JPEG **entero**; null si falta, si está vacío o si está cortado, que
      * reimportar trata igual: repone la portada. Mira cinco bytes del fichero —el principio y el final— y no
      * lo descodifica, porque lo pide la pantalla al pintar.

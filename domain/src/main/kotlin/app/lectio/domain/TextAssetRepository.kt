@@ -60,6 +60,20 @@ interface TextAssetRepository {
     )
 
     /**
+     * Reduce a miniatura la portada **tal como viene en el libro** —[image], en cualquier formato que el
+     * sistema sepa leer— y la guarda como [saveCover], en lugar de la que hubiera. Devuelve si la guardó.
+     *
+     * false, **sin lanzar**, si [image] no se puede descodificar o no cabe en la miniatura (G593): una
+     * portada que falla deja el libro sin portada, como uno que no la traía, y no tumba lo que la trae
+     * —importar el libro o reimportarlo—. Lo que no es de la imagen falla como en [saveCover]: que ningún
+     * texto tenga ese [contentHash], que es un error de quien llama, o el disco.
+     */
+    suspend fun saveCoverImage(
+        contentHash: String,
+        image: ByteArray,
+    ): Boolean
+
+    /**
      * La ruta absoluta de la portada si hay un JPEG entero; null si falta, está vacío o está cortado. No
      * suspende porque solo mira el principio y el final del fichero, y lo pide la pantalla al pintar; leerlo
      * es cosa de quien lo pinta.

@@ -40,9 +40,13 @@ internal object TextImports {
      * Desde la fase 11 repone también lo que acompaña al cuerpo, si quien importa lo trae ([assets] y lo
      * que le toque): los **estilos** ([styles], G591), que viajan con el cuerpo y faltan con él, pero que se
      * reponen **aunque el cuerpo ya estuviera** —un texto importado antes de la v12 no los tenía—; y la
-     * **portada** ([cover], G593), por el `contentHash` del texto encontrado. Los dos, solo si faltan: lo
-     * que ya está no se sobrescribe, como el cuerpo. Los parámetros son opcionales porque hoy solo los trae
-     * el EPUB; sin ellos esto hace lo de antes.
+     * **portada** ([coverImage], G593), por el `contentHash` del texto encontrado. Los dos, solo si faltan:
+     * lo que ya está no se sobrescribe, como el cuerpo. Los parámetros son opcionales porque el texto pegado
+     * no trae ninguno; sin ellos esto hace lo de antes.
+     *
+     * [coverImage] es la imagen **tal como viene en el libro**, no la miniatura: la reduce
+     * [TextAssetRepository.saveCoverImage], que con una imagen que no se puede leer devuelve false sin
+     * lanzar. Así una portada rota no tumba el reimportar que la traía, y el texto vuelve igual, sin ella.
      */
     @Suppress("LongParameterList") // lo de antes y, opcionales, los tres de la fase 11
     suspend fun reimported(
@@ -53,13 +57,13 @@ internal object TextImports {
         bibliography: List<String> = emptyList(),
         assets: TextAssetRepository? = null,
         styles: TextStyles? = null,
-        cover: ByteArray? = null,
+        coverImage: ByteArray? = null,
     ): ImportOutcome {
         val restored = found.removedAt != null
         if (restored) texts.restore(found.id)
         // tras restaurar desde la nube la fila está y el fichero no: reimportar es lo que lo repone
         val contentRestored = texts.restoreContent(found.id, content, notes, bibliography)
-        if (assets != null) restoreAssets(assets, found, styles, cover)
+        if (assets != null) restoreAssets(assets, found, styles, coverImage)
         val text = if (restored) texts.get(found.id) ?: found.copy(removedAt = null) else found
         return ImportOutcome(
             text = text,
@@ -72,17 +76,19 @@ internal object TextImports {
 
     /**
      * Los estilos, si faltan ([TextAssetRepository.restoreStyles] no sobrescribe); la portada, si falta, que
-     * lo dice [TextAssetRepository.coverPath]. Una portada vacía no es una portada y no se guarda.
+     * lo dice [TextAssetRepository.coverPath] —también una vacía o cortada—. Qué es una imagen lo decide
+     * [TextAssetRepository.saveCoverImage], y no aquí: una vacía o una que no se deja leer da false y el
+     * texto se queda sin portada.
      */
     private suspend fun restoreAssets(
         assets: TextAssetRepository,
         found: TextRecord,
         styles: TextStyles?,
-        cover: ByteArray?,
+        coverImage: ByteArray?,
     ) {
         if (styles != null) assets.restoreStyles(found.id, styles)
-        if (cover != null && cover.isNotEmpty() && assets.coverPath(found.contentHash) == null) {
-            assets.saveCover(found.contentHash, cover)
+        if (coverImage != null && assets.coverPath(found.contentHash) == null) {
+            assets.saveCoverImage(found.contentHash, coverImage)
         }
     }
 }
