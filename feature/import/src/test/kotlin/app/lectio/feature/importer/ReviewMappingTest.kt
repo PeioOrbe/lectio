@@ -59,6 +59,12 @@ class ReviewMappingTest : StringSpec({
         byId.getValue(CleanerIds.PARAGRAPHS).hasDetails shouldBe false
     }
 
+    "el formato que se llevó la edición llega tal cual a la pantalla; sin editar, nada (G599)" {
+        ReviewMapping.toUi(ImportSamples.snapshot(), form, showPages = true).lostStyleSpans shouldBe 0
+        val edited = ImportSamples.snapshot(ReviewChoices(editedText = "Texto nuevo.")).copy(lostSpans = 3)
+        ReviewMapping.toUi(edited, form, showPages = true).lostStyleSpans shouldBe 3
+    }
+
     "cada limpiador tiene nombre y unidad para su cifra" {
         CleanerIds.ORDER.forEach { id ->
             cleanerName(id).shouldNotBeNull()

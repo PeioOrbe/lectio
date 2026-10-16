@@ -107,6 +107,60 @@ class ImportFileViewModelTest : StringSpec({
         }
     }
 
+    // --- el EPUB (G601): sin páginas ---
+
+    "el selector del sistema ofrece el EPUB junto al PDF, el texto y el Markdown (G601)" {
+        ImportFileViewModel.MIME_TYPES.toList() shouldContainExactly listOf(
+            "application/pdf",
+            "application/epub+zip",
+            "text/plain",
+            "text/markdown",
+            "text/x-markdown",
+        )
+    }
+
+    "un EPUB se extrae entero, sin muestrear ni pasar por el selector, con el título del libro" {
+        importTest { importer, files ->
+            importer.opens += OpenResult.Opened(ImportSamples.info(TextSource.EPUB, pages = 1, title = "La noche"))
+            importer.scanVerdict = { error("no se pregunta") }
+            val vm = viewModel(importer, files = files)
+            vm.begin(ImportSamples.URI)
+            importer.extractions.single().pages shouldBe null
+            importer.scanChecks shouldBe 0
+            files.thumbnailOpens shouldBe 0
+            val review = vm.step.shouldBeInstanceOf<ImportStep.Review>().review
+            review.title shouldBe "La noche"
+            review.showPages shouldBe false
+        }
+    }
+
+    /** Las «páginas» de un EPUB no serían las de ningún lector: ni selector ni «p. N» en lo quitado. */
+    "aunque un EPUB dijera tener varias páginas, no se eligen ni se enseñan" {
+        importTest { importer, _ ->
+            importer.opens += OpenResult.Opened(ImportSamples.info(TextSource.EPUB, pages = 4))
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            importer.extractions.single().pages shouldBe null
+            vm.review.showPages shouldBe false
+            vm.onIntent(ImportFileIntent.ShowRemoved(CleanerIds.PAGE_NUMBERS))
+            val items = vm.review.sheet.shouldBeInstanceOf<ReviewSheet.Removed>().items
+            items.isNotEmpty() shouldBe true
+            items.map { it.page }.toSet() shouldBe setOf(null)
+        }
+    }
+
+    "solo un PDF de varias páginas tiene páginas que elegir y que enseñar" {
+        listOf(
+            ImportSamples.info(TextSource.PDF, pages = 3) to true,
+            ImportSamples.info(TextSource.PDF, pages = 1) to false,
+            ImportSamples.info(TextSource.EPUB, pages = 1) to false,
+            ImportSamples.info(TextSource.EPUB, pages = 12) to false,
+            ImportSamples.info(TextSource.TXT, pages = 1) to false,
+            ImportSamples.info(TextSource.MARKDOWN, pages = 2) to false,
+            null to false,
+        ).forEach { (info, expected) -> ImportFileViewModel.hasPages(info) shouldBe expected }
+    }
+
     "la contraseña se pide, se avisa si falla, se usa para extraer y no queda en el estado" {
         importTest { importer, _ ->
             importer.opens += listOf(
@@ -368,6 +422,21 @@ class ImportFileViewModelTest : StringSpec({
             vm.onIntent(ImportFileIntent.ConfirmDiscardEdit)
             importer.evaluated.last() shouldBe ReviewChoices(disabledCleaners = setOf(CleanerIds.COLUMNS))
             vm.review.edited shouldBe false
+        }
+    }
+
+    "la revisión dice cuánto formato se llevó la edición, y deja de decirlo al volver al texto limpio (G599)" {
+        importTest { importer, _ ->
+            importer.lostOnEdit = 2
+            val vm = reviewing(importer)
+            vm.review.lostStyleSpans shouldBe 0
+            vm.onIntent(ImportFileIntent.OpenEditor)
+            vm.onIntent(ImportFileIntent.SaveEditor("# Uno\nTexto nuevo."))
+            vm.review.edited shouldBe true
+            vm.review.lostStyleSpans shouldBe 2
+            vm.onIntent(ImportFileIntent.RevertEdit)
+            vm.review.edited shouldBe false
+            vm.review.lostStyleSpans shouldBe 0
         }
     }
 
@@ -723,6 +792,9 @@ private open class FakeImporter : DocumentImporter {
     /** Si está, el texto del editor de cada instantánea: así se prueba el tope sin fabricar un libro. */
     var editable: String? = null
 
+    /** Los tramos de estilo que pierde cada evaluación con texto editado (`ReviewSnapshot.lostSpans`). */
+    var lostOnEdit = 0
+
     override fun canRead(ref: DocumentRef): Boolean = readable
 
     override suspend fun looksScanned(
@@ -761,6 +833,7 @@ private open class FakeImporter : DocumentImporter {
         evaluated += choices
         // las decididas ya no están pendientes
         val snapshot = ImportSamples.snapshot(choices, pendingJoins.filterNot { it.key in choices.hyphenDecisions })
+            .let { if (choices.editedText != null) it.copy(lostSpans = lostOnEdit) else it }
         return editable?.let { snapshot.copy(editable = it) } ?: snapshot
     }
 

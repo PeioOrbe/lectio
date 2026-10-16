@@ -32,7 +32,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Importar un fichero (docs/05 §1): abrirlo, pedir la contraseña si la tiene (§2.1), elegir páginas
- * si es un PDF de más de una (§5), extraerlo con su progreso, revisar la limpieza (§4) y guardarlo.
+ * si es un PDF de más de una (§5), extraerlo con su progreso, revisar la limpieza (§4) y guardarlo. Un
+ * EPUB, un texto o un Markdown se extraen enteros.
  *
  * La revisión se vuelve a evaluar entera con cada cambio de [ReviewChoices], en el hilo de
  * [EVALUATION] y de una en una: en un libro tarda y solo vale la última, pero `DocumentReview.evaluate`
@@ -195,12 +196,15 @@ class ImportFileViewModel internal constructor(
         workJob = viewModelScope.launch { open(ref) }
     }
 
-    /** Un PDF de más de una página pasa por el selector (docs/05 §5); lo demás se extrae entero. */
+    /**
+     * Un PDF de más de una página pasa por el selector (docs/05 §5); lo demás se extrae entero, también un
+     * EPUB, que no tiene páginas ([hasPages]).
+     */
     private suspend fun opened(info: DocumentInfo) {
         this.info = info
         when {
             pagesChosen -> extract(pages)
-            info.source == TextSource.PDF && info.pageCount > 1 -> choosePagesUnlessScanned(info)
+            hasPages(info) -> choosePagesUnlessScanned(info)
             else -> extract(null)
         }
     }
@@ -352,7 +356,7 @@ class ImportFileViewModel internal constructor(
     }
 
     /** Un PDF de más de una página, que es el que pasa por el selector (docs/05 §5). */
-    private fun hasPageSelector(): Boolean = info?.let { it.source == TextSource.PDF && it.pageCount > 1 } == true
+    private fun hasPageSelector(): Boolean = hasPages(info)
 
     private fun fail(
         problem: ImportProblem,
@@ -387,7 +391,7 @@ class ImportFileViewModel internal constructor(
     private fun show(next: ReviewSnapshot) {
         snapshot = next
         choices = next.choices
-        val mapped = ReviewMapping.toUi(next, form, showPages = (info?.pageCount ?: 1) > 1)
+        val mapped = ReviewMapping.toUi(next, form, showPages = hasPages(info))
         _uiState.update { state ->
             val current = (state.step as? ImportStep.Review)?.review
             state.copy(step = ImportStep.Review(mapped.copy(sheet = current?.sheet, editor = current?.editor)))
@@ -467,7 +471,7 @@ class ImportFileViewModel internal constructor(
     private fun restoreAfterFailure() {
         val last = snapshot ?: return
         choices = last.choices
-        val mapped = ReviewMapping.toUi(last, form, showPages = (info?.pageCount ?: 1) > 1)
+        val mapped = ReviewMapping.toUi(last, form, showPages = hasPages(info))
         updateReview { mapped.copy(failure = ReviewFailure.EVALUATE, sheet = it.sheet, editor = it.editor) }
     }
 
@@ -483,8 +487,7 @@ class ImportFileViewModel internal constructor(
 
     private fun showRemoved(cleanerId: String) {
         val s = snapshot ?: return
-        val showPages = (info?.pageCount ?: 1) > 1
-        openSheet(ReviewSheet.Removed(cleanerId, ReviewMapping.removedItems(s, cleanerId, showPages)))
+        openSheet(ReviewSheet.Removed(cleanerId, ReviewMapping.removedItems(s, cleanerId, hasPages(info))))
     }
 
     private fun openSheet(sheet: ReviewSheet) = updateReview { it.copy(sheet = sheet) }
@@ -563,8 +566,23 @@ class ImportFileViewModel internal constructor(
     }
 
     internal companion object {
-        /** Lo que ofrece el selector del sistema: PDF, texto y Markdown (docs/05 §2). */
-        val MIME_TYPES = arrayOf("application/pdf", "text/plain", "text/markdown", "text/x-markdown")
+        /** Lo que ofrece el selector del sistema: PDF, EPUB, texto y Markdown (docs/05 §2, G601). */
+        val MIME_TYPES = arrayOf(
+            "application/pdf",
+            "application/epub+zip",
+            "text/plain",
+            "text/markdown",
+            "text/x-markdown",
+        )
+
+        /**
+         * Si las páginas del documento significan algo: las de un PDF de más de una. Lo decide todo lo que
+         * habla de páginas —el selector (docs/05 §5) y la página de lo quitado en la revisión—, y por eso va
+         * en un solo sitio. Un EPUB no tiene páginas: su extractor dice una (G598), y aunque dijera otra
+         * cifra no serían las de ningún lector, así que no pasa por el selector ni enseña «p. N».
+         */
+        fun hasPages(info: DocumentInfo?): Boolean =
+            info != null && info.source == TextSource.PDF && info.pageCount > 1
 
         const val MAX_THUMBNAILS = 40
 

@@ -8,7 +8,7 @@
     <string name="home_more_actions">More options</string>
     <string name="home_library">Library</string>
     <string name="home_import_file">Import a file</string>
-    <string name="home_import_file_formats">PDF, TXT or Markdown</string>
+    <string name="home_import_file_formats">EPUB, PDF, TXT or Markdown</string>
 
     <string name="home_continue_title">Keep reading</string>
     <string name="home_continue_action">Continue</string>

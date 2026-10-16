@@ -73,6 +73,7 @@ internal object ReviewMapping {
             showPages = showPages,
             editableChars = snapshot.editable.length,
             editorTooLong = editorTooLong(snapshot),
+            lostStyleSpans = snapshot.lostSpans,
         )
     }
 

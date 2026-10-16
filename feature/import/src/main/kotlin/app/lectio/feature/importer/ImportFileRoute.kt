@@ -13,8 +13,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
- * Importar un fichero (docs/05 §1). Sin [uri], abre al entrar el selector del sistema con PDF, texto
- * y Markdown, y cancelarlo vuelve atrás. Con [uri], un fichero compartido desde otra app (§2.4),
+ * Importar un fichero (docs/05 §1). Sin [uri], abre al entrar el selector del sistema con PDF, EPUB,
+ * texto y Markdown, y cancelarlo vuelve atrás. Con [uri], un fichero compartido desde otra app (§2.4),
  * empieza directamente. Al guardar abre el lector en el primer trozo ([onOpenReader] recibe su
  * `segmentId`, null en un texto sin trozos).
  */

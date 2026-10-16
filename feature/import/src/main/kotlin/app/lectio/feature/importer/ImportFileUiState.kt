@@ -165,7 +165,10 @@ data class ReviewUi(
      * de miles de caracteres en un libro— y copiarlo en el estado por cada tecla congela la pantalla.
      */
     val editor: String? = null,
-    /** Si las páginas significan algo (un PDF): en un TXT todo está en la «página» 1. */
+    /**
+     * Si las páginas significan algo (un PDF de varias): en un TXT todo está en la «página» 1, y un EPUB
+     * no tiene páginas.
+     */
     val showPages: Boolean = false,
     /** Los caracteres del texto que abriría el editor (`ReviewSnapshot.editable`). */
     val editableChars: Int = 0,
@@ -175,6 +178,12 @@ data class ReviewUi(
      * por qué.
      */
     val editorTooLong: Boolean = false,
+    /**
+     * Las cursivas, negritas, citas y cambios de escena que la edición a mano se llevó por delante
+     * (`ReviewSnapshot.lostSpans`, G599): los de los párrafos que se cambiaron. 0 sin editar. Se dice junto
+     * a «Editado a mano», porque el formato solo se ve en la lectura en páginas y no aquí.
+     */
+    val lostStyleSpans: Int = 0,
 ) {
     val titleMissing: Boolean get() = title.isBlank()
 

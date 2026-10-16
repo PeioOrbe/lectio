@@ -16,7 +16,7 @@
     <string name="home_more_actions">Más opciones</string>
     <string name="home_library">Biblioteca</string>
     <string name="home_import_file">Importar un archivo</string>
-    <string name="home_import_file_formats">PDF, TXT o Markdown</string>
+    <string name="home_import_file_formats">EPUB, PDF, TXT o Markdown</string>
 
     <!-- seguir leyendo (docs/10 §70d) -->
     <string name="home_continue_title">Seguir leyendo</string>

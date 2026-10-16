@@ -7,7 +7,7 @@
 <resources>
     <!-- el fichero -->
     <string name="import_file_title">Importar un fichero</string>
-    <string name="import_picking">Elige un PDF, un texto (.txt) o un Markdown (.md).</string>
+    <string name="import_picking">Elige un EPUB, un PDF, un texto (.txt) o un Markdown (.md).</string>
     <string name="import_pick_file">Elegir fichero</string>
     <string name="import_opening">Abriendo «%1$s»…</string>
     <string name="import_opening_unnamed">Abriendo el fichero…</string>
@@ -50,8 +50,9 @@
     <string name="import_cleaning">Limpiando y midiendo el texto…</string>
 
     <!-- lo que impide revisar -->
-    <string name="import_problem_scanned">Este PDF parece escaneado: no tiene texto que leer. Lectio todavía no hace OCR; si tienes el libro en texto (.txt o Markdown), impórtalo así.</string>
-    <string name="import_problem_unsupported">Lectio no sabe leer este tipo de fichero. Por ahora lee PDF, texto (.txt) y Markdown (.md).</string>
+    <!-- el EPUB vuelve a ser la alternativa desde la fase 11, como dejó escrito docs/09 (fase 2, punto 1) -->
+    <string name="import_problem_scanned">Este PDF parece escaneado: no tiene texto que leer. Lectio todavía no hace OCR; si tienes el libro en EPUB sin DRM o en texto (.txt o Markdown), impórtalo así.</string>
+    <string name="import_problem_unsupported">Lectio no sabe leer este tipo de fichero. Por ahora lee EPUB, PDF, texto (.txt) y Markdown (.md).</string>
     <string name="import_problem_empty">El documento no tiene texto que leer.</string>
     <!-- solo se juzgaron las páginas elegidas: el documento puede tener texto en otras -->
     <string name="import_problem_empty_pages">Las páginas elegidas no tienen texto que leer.</string>
@@ -125,6 +126,14 @@
     <string name="import_review_preview_empty">El texto se ha quedado sin palabras.</string>
     <string name="import_review_edit">Editar texto</string>
     <string name="import_review_edited">Editado a mano.</string>
+    <!--
+      G599: el formato de los párrafos que se cambiaron en el editor no se puede recolocar y se pierde. Solo
+      dice cuánto y de dónde; %1$s ya formateado según el idioma.
+    -->
+    <plurals name="import_review_styles_lost">
+        <item quantity="one">Se ha perdido %1$s marca de formato (cursiva, negrita, cita o separador de escena) de los párrafos que editaste.</item>
+        <item quantity="other">Se han perdido %1$s marcas de formato (cursivas, negritas, citas o separadores de escena) de los párrafos que editaste.</item>
+    </plurals>
     <string name="import_review_revert_edit">Volver al texto limpio</string>
     <!-- por encima del tope del editor (ImportFileViewModel.EDITOR_MAX_CHARS); %1$s ya formateado según el idioma -->
     <string name="import_review_edit_too_long">El texto es demasiado largo para editarlo aquí (%1$s caracteres). Edítalo antes de importarlo o, si es un PDF, elige menos páginas.</string>
