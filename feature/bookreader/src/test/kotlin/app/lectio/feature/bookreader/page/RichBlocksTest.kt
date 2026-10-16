@@ -74,7 +74,8 @@ class RichBlocksTest : StringSpec({
     "un capítulo en blanco no se queda el título del siguiente, y uno al final del cuerpo va detrás de todo" {
         val body = "Uno.\n \nDos."
         val second = body.indexOf("Dos")
-        val styles = TextStyles(emptyList(), listOf(StyledHeading("Dos", 1, second), StyledHeading("Fin", 2, body.length)))
+        val headings = listOf(StyledHeading("Dos", 1, second), StyledHeading("Fin", 2, body.length))
+        val styles = TextStyles(emptyList(), headings)
         val blank = ChapterRange(1, null, "", body.indexOf(' '), second)
         blocksOf(body, styles, blank) shouldBe emptyList()
         val last = ChapterRange(2, null, "", second, body.length)
