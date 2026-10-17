@@ -5,9 +5,11 @@ import app.lectio.core.database.dao.TextDao
 import app.lectio.data.library.FileTextAssetRepository
 import app.lectio.data.library.FileTextBodyStore
 import app.lectio.data.library.FileTextRepository
+import app.lectio.data.library.SafWatchedFolderSource
 import app.lectio.domain.TextAssetRepository
 import app.lectio.domain.TextBodyStore
 import app.lectio.domain.TextRepository
+import app.lectio.domain.WatchedFolderSource
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -49,4 +51,13 @@ object LibraryModule {
     @Provides
     @Singleton
     fun textBodyStore(@ApplicationContext context: Context): TextBodyStore = FileTextBodyStore(context.filesDir)
+
+    /**
+     * La carpeta vigilada (G615) por el Storage Access Framework: solo el permiso persistente de lectura que el
+     * sistema da sobre el árbol elegido, sin permiso de almacenamiento ni red (CLAUDE.md, regla 7).
+     */
+    @Provides
+    @Singleton
+    fun watchedFolderSource(@ApplicationContext context: Context): WatchedFolderSource =
+        SafWatchedFolderSource(context)
 }
