@@ -18,9 +18,13 @@
     <string name="home_import_file">Importar un archivo</string>
     <string name="home_import_file_formats">EPUB, PDF, TXT o Markdown</string>
 
-    <!-- seguir leyendo (docs/10 §70d) -->
+    <!--
+      seguir leyendo (docs/10 §70d, G658): solo un libro propio, con los dos botones de la ficha. «Seguir leyendo»
+      abre las páginas y «Entrenar», el RSVP de corrido, los dos en el marcador. El trozo, solo si no hay lugar.
+    -->
     <string name="home_continue_title">Seguir leyendo</string>
-    <string name="home_continue_action">Seguir</string>
+    <string name="home_continue_pages">Seguir leyendo</string>
+    <string name="home_continue_train">Entrenar</string>
     <string name="home_continue_chunk">Trozo %1$d de %2$d</string>
     <string name="home_continue_chunk_chapter">%1$s · trozo %2$d de %3$d</string>
 

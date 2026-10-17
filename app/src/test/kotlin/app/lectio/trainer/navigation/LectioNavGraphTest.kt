@@ -525,15 +525,18 @@ class LectioNavGraphTest {
         }
     }
 
-    /** Las dos guardas de arriba cazan las lambdas de antes del arreglo, en el inicio y en el «Medir» del lector. */
+    /**
+     * Las dos guardas de arriba cazan las lambdas de antes del arreglo, en la ficha y en el «Medir» del lector. La
+     * del trozo era la del inicio hasta que su tarjeta dejó de leer trozo a trozo (G658); la de la ficha es la misma.
+     */
     @Test
     fun lasGuardasCazanUnaEntradaQueVuelveASuLambdaDeAntes() {
         val source = navigationSource()
         val chunk = source.mutated(
-            "onReadChunk = navController::readChunk",
-            "onReadChunk = { t, s -> navController.navigate(Reader(t, s)) }",
+            "onRead = navController::readChunk",
+            "onRead = { t, s -> navController.navigate(Reader(t, s)) }",
         )
-        miswired(chunk) shouldBe listOf("Home.onReadChunk")
+        miswired(chunk) shouldBe listOf("TextDetail.onRead")
         unguardedEntries(chunk).size shouldBe 1
 
         val measure = source.mutated(
@@ -545,10 +548,11 @@ class LectioNavGraphTest {
     }
 
     /**
-     * Lo mismo con las cinco conexiones del lector en páginas (fase 11), cada una escrita a mano como habría salido
-     * sin la tabla. Las dos que entran al RSVP o a las páginas dejan además una entrada sin proteger; la de vuelta,
-     * que no navega, deja el RSVP sin apuntar nada, y las páginas no sabrían dónde se paró; y la que lo retira
-     * (D15), que tampoco navega, deja en las páginas la parada de antes de «Seguir leyendo».
+     * Lo mismo con las conexiones del lector en páginas (fase 11), cada una escrita a mano como habría salido sin la
+     * tabla. Las que entran al RSVP o a las páginas dejan además una entrada sin proteger; la de vuelta, que no
+     * navega, deja el RSVP sin apuntar nada, y las páginas no sabrían dónde se paró; y la que lo retira (D15), que
+     * tampoco navega, deja en las páginas la parada de antes de «Seguir leyendo». La de las páginas está en la ficha
+     * y en la tarjeta del inicio (G658), escrita igual: la mutación cambia las dos y la guarda caza las dos.
      */
     @Test
     fun lasGuardasCazanLasConexionesDelLectorEnPáginasEscritasAMano() {
@@ -557,8 +561,8 @@ class LectioNavGraphTest {
             "onReadInPages = navController::readInPages",
             "onReadInPages = { navController.navigate(BookReader(it)) }",
         )
-        miswired(pages) shouldBe listOf("TextDetail.onReadInPages")
-        unguardedEntries(pages).size shouldBe 1
+        miswired(pages) shouldBe listOf("Home.onReadInPages", "TextDetail.onReadInPages")
+        unguardedEntries(pages).size shouldBe 2
 
         val train = source.mutated(
             "onTrainFromHere = navController::trainFromHere",
@@ -710,7 +714,8 @@ class LectioNavGraphTest {
 
         /** Cada entrada al lector, al modo 1 o al cuestionario desde una pantalla, con la función que le toca. */
         val WIRING = listOf(
-            Wire("Home", "onReadChunk", "readChunk"),
+            // la tarjeta de seguir del inicio, como la ficha (G658): las páginas y el RSVP de corrido
+            Wire("Home", "onReadInPages", "readInPages"),
             Wire("Home", "onReadContinuously", "readContinuously"),
             Wire("Home", "onResumeSession", "resumeReading"),
             Wire("TextDetail", "onRead", "readChunk"),

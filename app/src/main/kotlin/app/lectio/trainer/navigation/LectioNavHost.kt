@@ -110,9 +110,10 @@ internal fun NavGraphBuilder.lectioGraph(
             onImportFile = { navController.navigate(ImportFile()) },
             onPasteText = { navController.navigate(Import()) },
             onOpenText = { textId -> navController.navigate(TextDetail(textId)) },
-            // «Seguir leyendo» de un texto propio va de corrido (fase 9); el de un curado, trozo a trozo
-            // (un doble toque no deja dos lectores: las entradas al lector, más abajo, llevan launchSingleTop)
-            onReadChunk = navController::readChunk,
+            // La tarjeta de seguir, como la ficha (G658): «Seguir leyendo» abre las páginas encima del inicio y
+            // «Entrenar», el RSVP de corrido, los dos en el marcador; solo es de libros propios. Un doble toque no
+            // deja dos lectores: las dos funciones llevan launchSingleTop
+            onReadInPages = navController::readInPages,
             onReadContinuously = navController::readContinuously,
             // «Retomar» una lectura libre de un texto propio sigue encadenando después de retomarla
             onResumeSession = navController::resumeReading,

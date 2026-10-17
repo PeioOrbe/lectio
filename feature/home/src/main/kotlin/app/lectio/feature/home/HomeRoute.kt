@@ -16,12 +16,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * pendiente. **Ningún callback lleva valor por defecto**: uno sin conectar no hace nada y no se nota, que
  * es lo que pasó con el puente de pantallas de relleno de la oleada 3 (`NavHostWiringTest`).
  *
- * «Seguir leyendo» también tiene dos (fase 9): en un texto propio lee **de corrido**
- * ([onReadContinuously]), y el lector elige el trozo y la palabra por el marcador, así que no se le pasa
- * ningún trozo; en uno curado lee el trozo que propone la tarjeta ([onReadChunk]), con su resumen y sus
- * preguntas. Y retomar una lectura libre de un texto propio sigue encadenando: [onResumeSession] lleva
- * `continuous` para que el lector, después de terminar el trozo retomado, pase al siguiente. Sin valor
- * por defecto, [onReadContinuously] tampoco: con uno vacío, «Seguir» en un libro propio no haría nada.
+ * La tarjeta de seguir hace lo mismo que la ficha (G652, G658): «Seguir leyendo» abre las **páginas** del
+ * libro ([onReadInPages]) y «Entrenar», el RSVP **de corrido** ([onReadContinuously]). Los dos aterrizan en el
+ * marcador del libro, así que no se le pasa ningún trozo a ninguno. La tarjeta solo es de textos propios, y con
+ * ella se fue el «Seguir» trozo a trozo de un curado, que volvía a leer desde la palabra 0 una primera lectura
+ * ya gastada. Y retomar una lectura libre de un texto propio sigue encadenando: [onResumeSession] lleva
+ * `continuous` para que el lector, después de terminar el trozo retomado, pase al siguiente. Sin valor por
+ * defecto ninguno de los dos: con uno vacío, el botón de la tarjeta no haría nada.
  *
  * [onOpenStats] es la entrada al panel de docs/07 §8.1–8.3 desde la barra superior (decidido el
  * 26-09-2026). Sin ella, el único `navigate(Stats)` de la app estaba en el resumen de una sesión cerrada,
@@ -42,7 +43,7 @@ fun HomeRoute(
     onImportFile: () -> Unit,
     onPasteText: () -> Unit,
     onOpenText: (textId: String) -> Unit,
-    onReadChunk: (textId: String, segmentId: String) -> Unit,
+    onReadInPages: (textId: String) -> Unit,
     onReadContinuously: (textId: String) -> Unit,
     onResumeSession: (sessionId: String, textId: String, continuous: Boolean) -> Unit,
     onOpenSettings: () -> Unit,
@@ -67,9 +68,8 @@ fun HomeRoute(
             HomeIntent.ImportFile -> onImportFile()
             HomeIntent.PasteText -> onPasteText()
             is HomeIntent.OpenText -> onOpenText(intent.textId)
-            HomeIntent.ContinueReading -> state.continueReading?.let {
-                if (it.continuous) onReadContinuously(it.textId) else onReadChunk(it.textId, it.segmentId)
-            }
+            HomeIntent.ContinueReading -> state.continueReading?.let { onReadInPages(it.textId) }
+            HomeIntent.TrainContinuing -> state.continueReading?.let { onReadContinuously(it.textId) }
             HomeIntent.Resume -> state.resume?.let { onResumeSession(it.sessionId, it.textId, it.continuous) }
             HomeIntent.ResumePlan -> state.resumePlan?.let { onResumePlan(it.sessionId) }
             HomeIntent.OpenDrills -> onOpenDrills()
