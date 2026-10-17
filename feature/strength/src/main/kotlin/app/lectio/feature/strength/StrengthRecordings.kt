@@ -4,6 +4,7 @@ import app.lectio.core.model.StrengthSessionRecord
 import app.lectio.core.model.StrengthSetRecord
 import app.lectio.core.model.StrengthUploadState
 import app.lectio.domain.strength.RecordingFiles
+import app.lectio.domain.strength.StrengthHistory
 import app.lectio.domain.strength.StrengthLiveStore
 import app.lectio.domain.strength.StrengthSessionRepository
 import app.lectio.domain.strength.UploadErrors
@@ -25,8 +26,9 @@ import kotlinx.coroutines.withContext
  * Las grabaciones de la sección tal como las ven sus pantallas (fase 12, G750; contrato de la capa B §4.3 y §4.4): las
  * últimas sesiones con el tamaño de su fichero, una sesión suelta, las que faltan por subir y la subida, que es una a
  * la vez para toda la app (`UploadPendingRecording`, `@Singleton`) y con el mismo [progress] en las dos pantallas que
- * la lanzan, Fuerza y «Sesión terminada»; y las series escritas de una sesión ([sets], capa D), para la «Sesión
- * terminada» de una que ya no tiene sesión en vivo.
+ * la lanzan, Fuerza y «Sesión terminada»; las series escritas de una sesión ([sets], capa D), para la «Sesión
+ * terminada» de una que ya no tiene sesión en vivo; y **todas** las sesiones ([all], capa E), para «Todas las
+ * sesiones», de donde se llega al registro de cualquiera.
  *
  * Junta los puertos que esas pantallas piden siempre juntos, y mira el tamaño del fichero y las series **fuera del hilo
  * principal** ([io]): es un `stat` por fila pendiente y una consulta, pero es disco.
@@ -36,6 +38,7 @@ import kotlinx.coroutines.withContext
  */
 class StrengthRecordings internal constructor(
     private val sessions: StrengthSessionRepository,
+    private val history: StrengthHistory,
     private val files: RecordingFiles,
     private val uploads: UploadPendingRecording,
     private val liveStore: StrengthLiveStore,
@@ -44,10 +47,11 @@ class StrengthRecordings internal constructor(
     @Inject
     constructor(
         sessions: StrengthSessionRepository,
+        history: StrengthHistory,
         files: RecordingFiles,
         uploads: UploadPendingRecording,
         liveStore: StrengthLiveStore,
-    ) : this(sessions, files, uploads, liveStore, Dispatchers.IO)
+    ) : this(sessions, history, files, uploads, liveStore, Dispatchers.IO)
 
     /** La subida en curso, la misma para todas las pantallas; null sin ninguna. */
     val progress: StateFlow<UploadProgress?>
@@ -56,6 +60,12 @@ class StrengthRecordings internal constructor(
     /** Las [limit] más recientes, de la más nueva a la más vieja, con el tamaño del fichero de las pendientes. */
     fun recent(limit: Int): Flow<List<RecordedSession>> =
         sessions.observeRecent(limit).map { rows -> rows.map(::withSize) }.flowOn(io)
+
+    /**
+     * Todas, de la más nueva a la más vieja (`StrengthHistory.observeAll`), con el tamaño del fichero de las
+     * pendientes: la lista entera de «Todas las sesiones».
+     */
+    fun all(): Flow<List<RecordedSession>> = history.observeAll().map { rows -> rows.map(::withSize) }.flowOn(io)
 
     /** Una sesión con su tamaño; null si no está. */
     suspend fun session(id: String): RecordedSession? = withContext(io) { sessions.session(id)?.let(::withSize) }

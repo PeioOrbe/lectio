@@ -113,6 +113,12 @@ private val SCREENS = listOf(
     Screen("StrengthRecording", "app.lectio.feature.strength.RecordingRouteKt", "RecordingRoute"),
     Screen("StrengthStopped", "app.lectio.feature.strength.StoppedRouteKt", "StoppedRoute"),
     Screen("StrengthPairing", "app.lectio.feature.strength.PairingRouteKt", "PairingRoute"),
+    // y los cuatro de lo que queda de una sesión (capa E, G768), en el mismo módulo: el panel no va a :feature:stats,
+    // que la fase 11 rehace (G706)
+    Screen("StrengthSessions", "app.lectio.feature.strength.SessionsRouteKt", "SessionsRoute"),
+    Screen("StrengthSessionLog", "app.lectio.feature.strength.SessionLogRouteKt", "SessionLogRoute"),
+    Screen("StrengthPanel", "app.lectio.feature.strength.StrengthPanelRouteKt", "StrengthPanelRoute"),
+    Screen("StrengthDiscs", "app.lectio.feature.strength.DiscsRouteKt", "DiscsRoute"),
 )
 
 /**

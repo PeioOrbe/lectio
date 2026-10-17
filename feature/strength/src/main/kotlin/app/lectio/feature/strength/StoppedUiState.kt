@@ -1,6 +1,7 @@
 package app.lectio.feature.strength
 
 import app.lectio.core.model.FieldOrigin
+import app.lectio.core.model.StrengthDefinitions
 import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthLinkMode
@@ -11,7 +12,6 @@ import app.lectio.core.model.StrengthUploadState
 import app.lectio.domain.strength.LivePhase
 import app.lectio.domain.strength.LiveView
 import app.lectio.domain.strength.PcState
-import app.lectio.domain.strength.StopStrengthSession
 import app.lectio.domain.strength.UploadProgress
 import app.lectio.engine.strength.StrengthTotals
 
@@ -35,6 +35,9 @@ sealed interface StoppedContent {
      * red.
      * @property fileBytes lo que ocupa la grabación, si está pendiente y se pudo mirar.
      * @property live lo que se contó en vivo y cómo quedó el registro.
+     * @property videoDeleted la grabación ya se borró de la tableta (`videoDeletedAt`, capa E): solo con el registro
+     *   definitivo y el clip de cada serie en el PC (`TidyDefinitiveSessions`), que puede pasar con esta pantalla
+     *   abierta si la parada volvió definitiva.
      */
     data class Ready(
         val durationMicros: Long?,
@@ -45,6 +48,7 @@ sealed interface StoppedContent {
         val lastError: String?,
         val fileBytes: Long?,
         val live: LiveSummary,
+        val videoDeleted: Boolean = false,
     ) : StoppedContent
 }
 
@@ -56,7 +60,7 @@ sealed interface StoppedContent {
  * @property exercises sus ejercicios, sin repetir y en el orden en que salieron; sin los que están «sin confirmar».
  * @property definitive el registro quedó definitivo al parar; si no, es provisional.
  * @property replay lo contó el modo de prueba del PC, que reproduce un guion
- *   (`StopStrengthSession.REPLAY_ANALYZER_PREFIX`): no es una medida. Solo se sabe si la sesión tiene alguna serie,
+ *   (`StrengthDefinitions.REPLAY_ANALYZER_PREFIX`): no es una medida. Solo se sabe si la sesión tiene alguna serie,
  *   que es cuando se escribe su analizador (G722).
  * @property detectorChanged el PC cambió de análisis a mitad: desde ahí no se contó nada.
  * @property unreliable las dudas del detector pasaron del tope: «poco fiable».
@@ -173,6 +177,7 @@ internal object StoppedMapping {
             lastError = record.uploadLastError,
             fileBytes = session.fileBytes,
             live = live(record),
+            videoDeleted = record.videoDeletedAt != null,
         )
     }
 
@@ -197,7 +202,7 @@ internal object StoppedMapping {
             sets = real.size,
             exercises = known.mapNotNull { it.exercise }.distinct(),
             definitive = record.registryState == StrengthRegistryState.DEFINITIVE,
-            replay = record.analyzerId?.startsWith(StopStrengthSession.REPLAY_ANALYZER_PREFIX) == true,
+            replay = record.analyzerId?.startsWith(StrengthDefinitions.REPLAY_ANALYZER_PREFIX) == true,
             detectorChanged = detectorChanged,
             unreliable = unreliable,
             maxRestDoubts = record.config.maxRestDoubts,

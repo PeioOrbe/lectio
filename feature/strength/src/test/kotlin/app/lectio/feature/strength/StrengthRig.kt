@@ -18,38 +18,53 @@ import app.lectio.domain.DeviceContext
 import app.lectio.domain.IdSource
 import app.lectio.domain.strength.AnswerStrengthDoubt
 import app.lectio.domain.strength.BatteryGuard
+import app.lectio.domain.strength.BodyWeightLog
 import app.lectio.domain.strength.BodyWeightSource
 import app.lectio.domain.strength.CaptureFailure
+import app.lectio.domain.strength.ClipDownload
+import app.lectio.domain.strength.ClipRequest
+import app.lectio.domain.strength.ClipsResult
 import app.lectio.domain.strength.CloseInterruptedStrengthSessions
+import app.lectio.domain.strength.ColorSampler
 import app.lectio.domain.strength.CompleteResult
+import app.lectio.domain.strength.CutClip
 import app.lectio.domain.strength.DeviceStatus
+import app.lectio.domain.strength.FetchClip
 import app.lectio.domain.strength.LfzScan
 import app.lectio.domain.strength.LiveAck
 import app.lectio.domain.strength.LiveChannel
 import app.lectio.domain.strength.LiveState
 import app.lectio.domain.strength.MonotonicClock
+import app.lectio.domain.strength.ObserveSessionLog
+import app.lectio.domain.strength.ObserveStrengthPanel
 import app.lectio.domain.strength.PairPc
 import app.lectio.domain.strength.PcEvent
 import app.lectio.domain.strength.PcHello
 import app.lectio.domain.strength.PcPairing
 import app.lectio.domain.strength.PcPairingStore
 import app.lectio.domain.strength.PcStatus
+import app.lectio.domain.strength.RecordBodyWeight
 import app.lectio.domain.strength.RecordListener
 import app.lectio.domain.strength.RecordingFiles
 import app.lectio.domain.strength.RecordingOutcome
+import app.lectio.domain.strength.SessionDetail
 import app.lectio.domain.strength.StartStrengthSession
 import app.lectio.domain.strength.StopStrengthSession
 import app.lectio.domain.strength.StrengthCamera
+import app.lectio.domain.strength.StrengthHistory
 import app.lectio.domain.strength.StrengthLiveStore
 import app.lectio.domain.strength.StrengthPcLink
 import app.lectio.domain.strength.StrengthRecorder
 import app.lectio.domain.strength.StrengthSessionRepository
 import app.lectio.domain.strength.StrengthSettingsRepository
 import app.lectio.domain.strength.StrengthTimer
+import app.lectio.domain.strength.TidyDefinitiveSessions
+import app.lectio.domain.strength.UpdateDiscs
 import app.lectio.domain.strength.UploadPendingRecording
 import app.lectio.domain.strength.UploadResult
 import app.lectio.domain.strength.VideoRequest
 import app.lectio.domain.strength.lfz.Lfz1
+import app.lectio.engine.strength.SessionRecords
 import java.io.ByteArrayOutputStream
 import java.time.Clock
 import java.time.Instant
@@ -62,6 +77,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -194,6 +212,9 @@ class FakeSettings : StrengthSettingsRepository {
 class FakeSessions : StrengthSessionRepository {
     private val rows = MutableStateFlow<Map<String, StrengthSessionRecord>>(emptyMap())
 
+    /** Las filas, como flujo: lo que lee lo que queda de las sesiones ([FakeHistory]), que es la misma tabla. */
+    val changes: StateFlow<Map<String, StrengthSessionRecord>> = rows.asStateFlow()
+
     fun put(vararg sessions: StrengthSessionRecord) {
         sessions.forEach { rows.value += it.id to it }
     }
@@ -268,9 +289,46 @@ class FakeLiveStore(
     private val sets = MutableStateFlow<Map<String, StrengthSetRecord>>(emptyMap())
     private val reps = mutableMapOf<String, List<StrengthRepRecord>>()
     private val doubts = MutableStateFlow<Map<String, StrengthDoubtRecord>>(emptyMap())
+    private val version = MutableStateFlow(0L)
+
+    /**
+     * Sube **después** de cada cambio de las series, las reps o las dudas: lo que hace volver a emitir a lo que queda
+     * de las sesiones ([FakeHistory]), como Room al cambiar una tabla.
+     */
+    val changes: StateFlow<Long> = version.asStateFlow()
 
     /** Todas las dudas, para que los tests miren cómo acabaron. */
     fun allDoubts(): List<StrengthDoubtRecord> = doubts.value.values.toList()
+
+    /** Una serie con sus reps, escrita tal cual: lo que deja una sesión ya analizada, para el registro y el panel. */
+    fun seed(
+        set: StrengthSetRecord,
+        setReps: List<StrengthRepRecord> = emptyList(),
+        setDoubts: List<StrengthDoubtRecord> = emptyList(),
+    ) {
+        sets.value += set.id to set
+        reps[set.id] = setReps
+        doubts.value += setDoubts.associateBy { it.id }
+        changed()
+    }
+
+    /** Las series de [sessionId], por su orden, sin suspender: las lee el flujo de [FakeHistory]. */
+    fun setsNow(sessionId: String): List<StrengthSetRecord> =
+        sets.value.values.filter { it.sessionId == sessionId }.sortedBy { it.orderIndex }
+
+    fun repsNow(setId: String): List<StrengthRepRecord> = reps[setId].orEmpty()
+
+    fun doubtsNow(sessionId: String): List<StrengthDoubtRecord> =
+        doubts.value.values.filter { it.sessionId == sessionId }.sortedBy { it.id }
+
+    /** Una serie que ya está, cambiada por fuera de la sesión en vivo: el clip que guarda `StrengthHistory.setClip`. */
+    fun patchSet(
+        id: String,
+        transform: (StrengthSetRecord) -> StrengthSetRecord,
+    ) {
+        sets.value[id]?.let { sets.value += id to transform(it) }
+        changed()
+    }
 
     override suspend fun closeSet(
         set: StrengthSetRecord,
@@ -282,6 +340,7 @@ class FakeLiveStore(
         sets.value += set.id to set
         this.reps[set.id] = reps
         this.doubts.value += doubts.associateBy { it.id }
+        changed()
         sessions.change(set.sessionId) { session ->
             if (session.analyzerId == null) {
                 session.copy(analyzerId = analyzerId, analyzerThresholdsHash = analyzerThresholdsHash)
@@ -293,30 +352,32 @@ class FakeLiveStore(
 
     override suspend fun updateSet(set: StrengthSetRecord) {
         sets.value += set.id to set
+        changed()
     }
 
     override suspend fun insertDoubt(doubt: StrengthDoubtRecord) {
         doubts.value += doubt.id to doubt
+        changed()
     }
 
     override suspend fun updateDoubt(doubt: StrengthDoubtRecord) {
         doubts.value += doubt.id to doubt
+        changed()
     }
 
-    override suspend fun setsOf(sessionId: String): List<StrengthSetRecord> =
-        sets.value.values.filter { it.sessionId == sessionId }.sortedBy { it.orderIndex }
+    override suspend fun setsOf(sessionId: String): List<StrengthSetRecord> = setsNow(sessionId)
 
-    override suspend fun repsOf(setId: String): List<StrengthRepRecord> = reps[setId].orEmpty()
+    override suspend fun repsOf(setId: String): List<StrengthRepRecord> = repsNow(setId)
 
     override suspend fun pendingDoubts(sessionId: String): List<StrengthDoubtRecord> =
         doubtsOf(sessionId).filter { it.outcome == DoubtOutcome.PENDING }
 
-    override suspend fun doubtsOf(sessionId: String): List<StrengthDoubtRecord> =
-        doubts.value.values.filter { it.sessionId == sessionId }.sortedBy { it.id }
+    override suspend fun doubtsOf(sessionId: String): List<StrengthDoubtRecord> = doubtsNow(sessionId)
 
     override suspend fun closePendingDoubts(sessionId: String): Int {
         val pending = pendingDoubts(sessionId)
         doubts.value += pending.associate { it.id to it.copy(outcome = DoubtOutcome.UNANSWERED, answeredAt = null) }
+        changed()
         return pending.size
     }
 
@@ -338,13 +399,93 @@ class FakeLiveStore(
         }
         analyzed.copy(registryState = StrengthRegistryState.DEFINITIVE, definitiveAt = at)
     }
+
+    private fun changed() {
+        version.value++
+    }
 }
 
-/** Los pesos corporales apuntados: de fábrica, ninguno, como en la capa D (se apuntan en la E). */
+/**
+ * Los pesos corporales apuntados, con los dos puertos que en la app implementa una sola clase (`RoomBodyWeights`): la
+ * lectura de la sesión en vivo ([BodyWeightSource]) y la del registro, el panel y los discos, que además apunta
+ * ([BodyWeightLog]). De fábrica, ninguno.
+ */
 class FakeBodyWeights(
-    var entries: List<BodyWeightRecord> = emptyList(),
-) : BodyWeightSource {
-    override suspend fun entries(): List<BodyWeightRecord> = entries
+    entries: List<BodyWeightRecord> = emptyList(),
+) : BodyWeightSource,
+    BodyWeightLog {
+    private val state = MutableStateFlow(entries)
+
+    /** Los apuntados, del más viejo al más nuevo, en el orden en que llegaron. */
+    var entries: List<BodyWeightRecord>
+        get() = state.value
+        set(value) {
+            state.value = value
+        }
+
+    override suspend fun entries(): List<BodyWeightRecord> = state.value
+
+    override fun observe(): Flow<List<BodyWeightRecord>> = state.map { all -> all.sortedByDescending { it.recordedAt } }
+
+    override suspend fun record(entry: BodyWeightRecord) {
+        state.value += entry
+    }
+}
+
+/**
+ * `StrengthHistory` sobre [sessions] y [store], que en la app son las mismas tablas: lo que escribe un puerto se ve por
+ * el otro, como en Room, y cada flujo vuelve a emitir cuando cambia cualquiera de los dos.
+ */
+class FakeHistory(
+    private val sessions: FakeSessions,
+    private val store: FakeLiveStore,
+) : StrengthHistory {
+    private val rows: Flow<Map<String, StrengthSessionRecord>> =
+        combine(sessions.changes, store.changes) { all, _ -> all }
+
+    override fun observeSince(from: Instant): Flow<List<SessionRecords>> = rows.map { all ->
+        all.values.filter { it.startedAt >= from }.sortedBy { it.startedAt }.map(::recordsOf)
+    }
+
+    override fun observeSession(sessionId: String): Flow<SessionDetail?> = rows.map { all ->
+        all[sessionId]?.let { SessionDetail(recordsOf(it), store.doubtsNow(sessionId)) }
+    }
+
+    override fun observeAll(): Flow<List<StrengthSessionRecord>> =
+        rows.map { all -> all.values.sortedByDescending { it.startedAt } }
+
+    override suspend fun setClip(
+        setId: String,
+        name: String,
+        sha256: String,
+    ) = store.patchSet(setId) { it.copy(clipName = name, clipSha256 = sha256) }
+
+    override suspend fun markVideoDeleted(
+        sessionId: String,
+        at: Instant,
+    ) = sessions.change(sessionId) { it.copy(videoDeletedAt = at) }
+
+    override suspend fun definitiveWithVideo(): List<SessionRecords> = sessions.all()
+        .filter { it.registryState == StrengthRegistryState.DEFINITIVE && it.videoDeletedAt == null }
+        .map(::recordsOf)
+
+    private fun recordsOf(session: StrengthSessionRecord): SessionRecords {
+        val sets = store.setsNow(session.id)
+        return SessionRecords(session, sets, sets.flatMap { store.repsNow(it.id) })
+    }
+}
+
+/** «Leer el color»: lo que diga el test, o null —la cámara no dio imagen—; y cuántas veces se pidió. */
+class FakeColorSampler(
+    var color: Int? = null,
+) : ColorSampler {
+    var samples = 0
+        private set
+
+    override suspend fun sample(): Int? {
+        samples++
+        return color
+    }
 }
 
 /** Los pitidos: los cuenta, en el orden en que sonaron. */
@@ -391,6 +532,20 @@ class FakeFiles : RecordingFiles {
         offset: Long,
         length: Int,
     ): ByteArray = ByteArray(length)
+
+    /** Cada `delete` que se pidió, por su nombre y en orden. */
+    val deletes = mutableListOf<String>()
+
+    /** Como `FileRecordingFiles`: solo nombres de grabación —cualquier otro, false— y lo que ya no está, borrado. */
+    override suspend fun delete(fileName: String): Boolean {
+        deletes += fileName
+        val recording = fileName.endsWith(".lfz")
+        if (recording) {
+            contents.remove(fileName)
+            scans.remove(fileName)
+        }
+        return recording
+    }
 }
 
 class FakePairings(
@@ -510,6 +665,55 @@ class FakeLink : StrengthPcLink {
         bytes: Long,
         sha256: String,
     ): CompleteResult = if (received[sessionId] == bytes) CompleteResult.Ok else CompleteResult.Mismatch
+
+    /** Cada `POST …/clips`: de qué sesión, y qué pidió. */
+    val clipRequests = mutableListOf<Pair<String, List<ClipRequest>>>()
+
+    /** Cada `GET …/clips/{name}`: la sesión y el nombre. */
+    val clipDownloads = mutableListOf<Pair<String, String>>()
+
+    /** Lo que da el próximo `GET …/clips/{name}`; si no es null, espera a [downloadGate] antes de darlo. */
+    var downloadAnswer: ClipDownload = ClipDownload.NotOnPc
+    var downloadGate: CompletableDeferred<Unit>? = null
+
+    /** Cada `DELETE …/recording`, por su sesión. */
+    val recordingDeletes = mutableListOf<String>()
+
+    /** Corta todo lo pedido, como un PC que tiene la grabación entera (`protocol.md` §2.4). */
+    override suspend fun cutClips(
+        pairing: PcPairing,
+        sessionId: String,
+        requests: List<ClipRequest>,
+    ): ClipsResult {
+        clipRequests += sessionId to requests
+        return if (!reachable) {
+            ClipsResult.Failed("sin red")
+        } else {
+            ClipsResult.Cut(
+                clips = requests.map { CutClip(it.setId, "clip-${it.orderIndex + 1}.mp4", 1_000L, "sha-${it.setId}") },
+                missing = emptyList(),
+            )
+        }
+    }
+
+    override suspend fun downloadClip(
+        pairing: PcPairing,
+        sessionId: String,
+        name: String,
+        sha256: String,
+    ): ClipDownload {
+        clipDownloads += sessionId to name
+        downloadGate?.await()
+        return if (reachable) downloadAnswer else ClipDownload.Unreachable
+    }
+
+    override suspend fun deleteRecording(
+        pairing: PcPairing,
+        sessionId: String,
+    ): Boolean {
+        recordingDeletes += sessionId
+        return reachable
+    }
 }
 
 /** La cámara: escribe lo que el test le pide en el fichero de la sesión y se lo da al oyente, como pide §4.1. */
@@ -628,7 +832,10 @@ class StrengthWorld(
     private var ids = 0
     private var liveIds = 0
     val liveStore = FakeLiveStore(sessions)
+    val history = FakeHistory(sessions, liveStore)
     val bodyWeights = FakeBodyWeights()
+    val settings = FakeSettings()
+    val colorSampler = FakeColorSampler()
     val recorder = StrengthRecorder(
         camera = camera,
         sessions = sessions,
@@ -647,26 +854,50 @@ class StrengthWorld(
     val uploads = UploadPendingRecording(sessions, files, pairings, link, clock)
     val pcStatus = PcStatus(pairings, link)
     val pairPc = PairPc(pairings, link)
+    val tidy = TidyDefinitiveSessions(history, files, pairings, recorder, clock)
     val processScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     val host = StrengthRecordingHost(
         recorder = recorder,
-        startSession = StartStrengthSession(FakeSettings(), files, recorder, clock, IdSource { "nueva-${++ids}" }),
+        startSession = StartStrengthSession(settings, files, recorder, clock, IdSource { "nueva-${++ids}" }),
         stopSession = stop,
         battery = BatteryGuard(device, stop, timer),
         closeInterruptedSessions = CloseInterruptedStrengthSessions(recorder, files, clock),
         beeps = beeps,
+        tidy = tidy,
         scope = processScope,
     )
-    val recordings = StrengthRecordings(sessions, files, uploads, liveStore, Dispatchers.Unconfined)
+    val recordings = StrengthRecordings(sessions, history, files, uploads, liveStore, Dispatchers.Unconfined)
 
     /** El canal que dará el próximo `openLive`. */
     fun liveChannel(): FakeChannel = FakeChannel(LiveState.Open).also { link.channels += it }
 
-    fun strengthViewModel(): StrengthViewModel = StrengthViewModel(host, recordings, pcStatus, device, viewfinder)
+    fun strengthViewModel(): StrengthViewModel = StrengthViewModel(host, recordings, pcStatus, device, tidy, viewfinder)
 
     fun recordingViewModel(): RecordingViewModel = RecordingViewModel(host, timer, answers)
 
     fun stoppedViewModel(): StoppedViewModel = StoppedViewModel(host, recordings, pcStatus, answers)
 
     fun pairingViewModel(): PairingViewModel = PairingViewModel(pairPc)
+
+    fun sessionsViewModel(): SessionsViewModel = SessionsViewModel(host, recordings)
+
+    fun sessionLogViewModel(): SessionLogViewModel = SessionLogViewModel(
+        observe = ObserveSessionLog(history, bodyWeights),
+        fetchClip = FetchClip(history, pairings, link),
+        answers = answers,
+        io = Dispatchers.Unconfined,
+    )
+
+    fun panelViewModel(): StrengthPanelViewModel =
+        StrengthPanelViewModel(ObserveStrengthPanel(history, bodyWeights, clock, ZoneOffset.UTC))
+
+    fun discsViewModel(): DiscsViewModel = DiscsViewModel(
+        settings = settings,
+        updateDiscs = UpdateDiscs(settings),
+        bodyWeights = bodyWeights,
+        recordBodyWeight = RecordBodyWeight(bodyWeights, clock, IdSource { "peso-${++ids}" }),
+        sampler = colorSampler,
+        clock = clock,
+        viewfinder = viewfinder,
+    )
 }

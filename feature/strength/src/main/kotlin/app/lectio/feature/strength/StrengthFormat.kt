@@ -6,6 +6,7 @@ import androidx.compose.ui.res.stringResource
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -123,6 +124,27 @@ internal fun kgAmount(
 }.format(kg)
 
 /**
+ * Una velocidad media de la barra en cm/s, **entera y hacia abajo**, como las duraciones: lo que mide la cámara de
+ * frente no da para décimas, y redondear hacia arriba diría más de lo que se midió. 41,9 son «41».
+ */
+internal fun velocityAmount(
+    cmPerS: Double,
+    locale: Locale,
+): String = NumberFormat.getIntegerInstance(locale).apply { roundingMode = RoundingMode.DOWN }.format(cmPerS)
+
+/**
+ * Unos milímetros en centímetros, con un decimal solo si lo tiene: 450 mm son «45», y 35 mm, «3,5». Exacto: un
+ * milímetro es un decimal de centímetro, así que no se redondea nada.
+ */
+internal fun centimetresAmount(
+    mm: Int,
+    locale: Locale,
+): String = NumberFormat.getNumberInstance(locale).apply {
+    minimumFractionDigits = 0
+    maximumFractionDigits = 1
+}.format(BigDecimal.valueOf(mm.toLong(), 1))
+
+/**
  * Una pausa en segundos, con un decimal solo si lo tiene y hacia abajo, como las duraciones: 15 000 ms son «15», y
  * 12 500 ms, «12,5».
  */
@@ -179,6 +201,21 @@ internal fun sizeText(bytes: Long): String {
 internal fun startedText(at: LocalDateTime): String = at.format(
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(screenLocale()),
 )
+
+/** El día entero, con el idioma de la pantalla y la primera en mayúscula: «Martes, 14 de octubre de 2026». */
+@Composable
+internal fun longDateText(at: LocalDate): String =
+    at.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(screenLocale())).capitalized()
+
+/** Un día, como en una lista: «12 oct 2026», «Oct 12, 2026». */
+@Composable
+internal fun dateText(at: LocalDate): String =
+    at.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(screenLocale()))
+
+/** La hora de pared: «18:02», «6:02 PM». */
+@Composable
+internal fun timeText(at: LocalDateTime): String =
+    at.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(screenLocale()))
 
 /**
  * El idioma de la app, no el de la JVM: en el móvil son el mismo, pero el segundo no lo elige el usuario (como en la

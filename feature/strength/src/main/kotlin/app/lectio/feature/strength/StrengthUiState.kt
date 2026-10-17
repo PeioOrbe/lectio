@@ -18,7 +18,8 @@ import java.time.ZoneId
  *
  * **Nada de lo que se enseña es un resultado**: de cada sesión se dicen su fecha, lo que duró el vídeo, cómo está su
  * registro —definitivo, provisional o «sin analizar» si no hubo análisis (capa D, G760)— y dónde está la grabación
- * (CLAUDE.md regla 2, docs/00 P1). Ni series, ni reps, ni cargas: eso es del registro, en la capa E.
+ * (CLAUDE.md regla 2, docs/00 P1). Ni series, ni reps, ni cargas: eso es del registro de cada sesión, que se abre
+ * tocando su fila (capa E, G768).
  */
 
 /** El permiso de la cámara, como lo sabe la pantalla (lo pide al entrar, §6.1). */
@@ -97,6 +98,13 @@ sealed interface RowStatus {
 
     /** No hay grabación en la tableta que subir. */
     data object Lost : RowStatus
+
+    /**
+     * La grabación entera ya se borró de la tableta (`videoDeletedAt`, capa E): solo se borra con el registro
+     * definitivo, con el clip de cada serie en el PC y con la copia del PC ya borrada (`TidyDefinitiveSessions`).
+     * Lo que queda de la sesión es su registro, aquí, y sus clips, en el PC.
+     */
+    data object VideoDeleted : RowStatus
 }
 
 /** El registro de una sesión, como lo dice la lista: «sin analizar» solo si no lo hubo (contrato de la capa D, §6). */
@@ -156,7 +164,14 @@ data class StrengthUiState(
 }
 
 sealed interface StrengthIntent {
-    data object Back : StrengthIntent
+    /**
+     * Lo que sale de Fuerza: atrás y cada pantalla que se abre desde aquí. La ruta los trata juntos —ninguno sale
+     * mientras se está empezando ([StrengthUiState.starting])—, así que un destino nuevo que sea [Exit] espera **por
+     * construcción**, sin que nadie tenga que acordarse de la guarda.
+     */
+    sealed interface Exit : StrengthIntent
+
+    data object Back : Exit
 
     /** «Grabar»: lo resuelve la ruta, que es quien puede leer el dispositivo del momento (`deviceContext`). */
     data object Record : StrengthIntent
@@ -174,7 +189,19 @@ sealed interface StrengthIntent {
     data object OpenAppSettings : StrengthIntent
 
     /** «El PC»: navegación. */
-    data object OpenPairing : StrengthIntent
+    data object OpenPairing : Exit
+
+    /** «Panel», en la barra de arriba: navegación. */
+    data object OpenPanel : Exit
+
+    /** «Ver todas», junto a las últimas sesiones: navegación. */
+    data object OpenSessions : Exit
+
+    /** Una fila de las últimas sesiones: su registro. Navegación. */
+    data class OpenSession(val sessionId: String) : Exit
+
+    /** «Discos y peso corporal»: navegación. */
+    data object OpenDiscs : Exit
 }
 
 /**
@@ -221,6 +248,8 @@ internal object StrengthMapping {
      * no dependan de la zona de la máquina que las graba.
      *
      * - Sin cerrar: la que se graba ahora ([activeId]) o una que dejó el proceso.
+     * - Con la grabación ya borrada de la tableta (`videoDeletedAt`, capa E): su estado propio, por delante de la
+     *   subida, que ya no tiene nada que contar.
      * - `NOT_NEEDED` y `DONE` son lo mismo para quien mira la lista: el PC la tiene entera, comprobada.
      * - `PENDING`: subiéndose si [progress] es suyo; si no, pendiente con su tamaño.
      * - `LOST`: perdida.
@@ -239,6 +268,7 @@ internal object StrengthMapping {
         val record = session.record
         val status = when {
             record.endedAt == null -> if (record.id == activeId) RowStatus.Recording else RowStatus.Open
+            record.videoDeletedAt != null -> RowStatus.VideoDeleted
             else -> when (record.uploadState) {
                 StrengthUploadState.NOT_NEEDED, StrengthUploadState.DONE -> RowStatus.Received
                 StrengthUploadState.LOST -> RowStatus.Lost

@@ -1,6 +1,7 @@
 package app.lectio.feature.strength
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -50,13 +51,18 @@ import app.lectio.domain.strength.StrengthPreflight
 
 /**
  * La sección de la fuerza antes de grabar, sin estado (fase 12, G750; maquetas «La sección» y «Sin PC»): arriba el
- * encuadre, debajo el PC y la batería, «Grabar» y las últimas sesiones, y al final la entrada a «El PC». [viewfinder]
- * pinta la cámara dentro de su caja: la ruta le pasa `CameraXViewfinder`, y las capturas, nada.
+ * encuadre, debajo el PC y la batería, «Grabar» y las últimas sesiones, y al final las entradas a «Discos y peso
+ * corporal» y a «El PC». [viewfinder] pinta la cámara dentro de su caja: la ruta le pasa `CameraXViewfinder`, y las
+ * capturas, nada.
  *
- * Lo que la maqueta enseñaba y esta capa **no**, porque todavía no existe y decirlo sería afirmar lo que no se mide
+ * Desde la capa E (G768), lo que queda de las sesiones: «Panel» en la barra de arriba, como en la maqueta; «Ver todas»
+ * junto a las últimas sesiones; cada fila lleva a su registro; y la entrada a los discos, sus colores y el peso
+ * corporal. La maqueta los separaba en dos tarjetas —«Peso corporal» y «Discos y colores»—, y aquí es una sola, porque
+ * los dos están en la misma pantalla (maqueta «Discos»): dos entradas al mismo sitio dirían que son dos.
+ *
+ * Lo que la maqueta enseñaba y esta pantalla **no**, porque todavía no existe y decirlo sería afirmar lo que no se mide
  * (docs/00 P1): el recuento en vivo, los pitidos y las preguntas del descanso que prometía «El PC responde»; la tarjeta
- * de colores en el encuadre; el ejercicio, las series y el registro de cada sesión de la lista —aquí cada una dice
- * «sin analizar»—; y los accesos al panel, al peso corporal y a los discos, que son de capas siguientes.
+ * de colores en el encuadre; y el ejercicio y las series de cada sesión de la lista —están en su registro, a un toque—.
  *
  * Los avisos de la batería y del espacio **no impiden grabar** (§4.1): dicen lo que pasará, con las cifras de
  * `StrengthPreflight` y de `BatteryGuard` y no con copias.
@@ -79,6 +85,14 @@ fun StrengthScreen(
                         Text(stringResource(I18nR.string.common_back))
                     }
                 },
+                actions = {
+                    TextButton(
+                        onClick = { onIntent(StrengthIntent.OpenPanel) },
+                        modifier = Modifier.heightIn(min = TOUCH_TARGET_DP.dp),
+                    ) {
+                        Text(stringResource(R.string.strength_open_panel))
+                    }
+                },
             )
         },
     ) { padding ->
@@ -93,8 +107,8 @@ fun StrengthScreen(
             ViewfinderBox(state.viewfinder, onIntent, viewfinder)
             StatusCards(state, onIntent)
             RecordBlock(state, onIntent)
-            RecentBlock(state.recent)
-            PairingEntry(state.pc, onIntent)
+            RecentBlock(state.recent, onIntent)
+            Entries(state.pc, onIntent)
         }
     }
 }
@@ -344,38 +358,73 @@ private fun RecordBlock(
     }
 }
 
-/** Las últimas sesiones: cuándo, lo que duró el vídeo con su registro, y dónde está la grabación. */
+/**
+ * Las últimas sesiones: cuándo, lo que duró el vídeo con su registro, y dónde está la grabación. Cada fila lleva a su
+ * registro, y «Ver todas», a la lista entera.
+ */
 @Composable
-private fun RecentBlock(recent: RecentSessions) {
+private fun RecentBlock(
+    recent: RecentSessions,
+    onIntent: (StrengthIntent) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.strength_recent_title), style = MaterialTheme.typography.titleMedium)
-        when (recent) {
-            RecentSessions.Loading -> Unit
-            RecentSessions.Failed -> Text(
-                stringResource(R.string.strength_recent_error),
-                style = MaterialTheme.typography.bodyMedium,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.strength_recent_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
             )
-            is RecentSessions.Ready -> if (recent.rows.isEmpty()) {
-                Text(
-                    stringResource(R.string.strength_recent_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                recent.rows.forEachIndexed { index, row ->
-                    if (index > 0) HorizontalDivider()
-                    SessionRowItem(row)
-                }
+            TextButton(
+                onClick = { onIntent(StrengthIntent.OpenSessions) },
+                modifier = Modifier.heightIn(min = TOUCH_TARGET_DP.dp),
+            ) {
+                Text(stringResource(R.string.strength_recent_all))
+            }
+        }
+        SessionList(recent, onOpen = { onIntent(StrengthIntent.OpenSession(it)) })
+    }
+}
+
+/**
+ * Una lista de sesiones —las últimas de Fuerza, o todas—: cargando no dice nada, si no se pudo leer lo dice, vacía lo
+ * dice, y con filas, cada una lleva a su registro ([onOpen]).
+ */
+@Composable
+internal fun SessionList(
+    sessions: RecentSessions,
+    onOpen: (sessionId: String) -> Unit,
+) {
+    when (sessions) {
+        RecentSessions.Loading -> Unit
+        RecentSessions.Failed -> Text(
+            stringResource(R.string.strength_recent_error),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        is RecentSessions.Ready -> if (sessions.rows.isEmpty()) {
+            Text(
+                stringResource(R.string.strength_recent_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            sessions.rows.forEachIndexed { index, row ->
+                if (index > 0) HorizontalDivider()
+                SessionRowItem(row, onOpen)
             }
         }
     }
 }
 
 @Composable
-private fun SessionRowItem(row: SessionRow) {
+private fun SessionRowItem(
+    row: SessionRow,
+    onOpen: (sessionId: String) -> Unit,
+) {
     Column(
         Modifier
             .fillMaxWidth()
+            .clickable(onClickLabel = stringResource(R.string.strength_row_open)) { onOpen(row.id) }
+            .heightIn(min = TOUCH_TARGET_DP.dp)
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -399,28 +448,79 @@ private fun SessionRowItem(row: SessionRow) {
     }
 }
 
+/** Las entradas de abajo: los discos con el peso corporal, y «El PC». Lado a lado en la tableta. */
+@Composable
+private fun Entries(
+    pc: PcState?,
+    onIntent: (StrengthIntent) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= TWO_COLUMNS_DP.dp) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DiscsEntry(onIntent, Modifier.weight(1f).fillMaxHeight())
+                PairingEntry(pc, onIntent, Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                DiscsEntry(onIntent, Modifier.fillMaxWidth())
+                PairingEntry(pc, onIntent, Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+/** «Discos y peso corporal»: los colores de los discos, sus medidas y el peso corporal apuntado. */
+@Composable
+private fun DiscsEntry(
+    onIntent: (StrengthIntent) -> Unit,
+    modifier: Modifier,
+) {
+    EntryCard(
+        title = stringResource(R.string.strength_discs_entry),
+        detail = stringResource(R.string.strength_discs_entry_detail),
+        onClick = { onIntent(StrengthIntent.OpenDiscs) },
+        modifier = modifier,
+    )
+}
+
 /** «El PC»: la dirección y el token, y si hay uno emparejado. */
 @Composable
 private fun PairingEntry(
     pc: PcState?,
     onIntent: (StrengthIntent) -> Unit,
+    modifier: Modifier,
 ) {
-    OutlinedCard(onClick = { onIntent(StrengthIntent.OpenPairing) }, modifier = Modifier.fillMaxWidth()) {
+    EntryCard(
+        title = stringResource(R.string.strength_pc_entry),
+        detail = stringResource(
+            when (pc) {
+                null -> R.string.strength_pc_entry_detail
+                PcState.NotPaired -> R.string.strength_pc_entry_not_paired
+                else -> R.string.strength_pc_entry_paired
+            },
+        ),
+        onClick = { onIntent(StrengthIntent.OpenPairing) },
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun EntryCard(
+    title: String,
+    detail: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    OutlinedCard(onClick = onClick, modifier = modifier) {
         Column(
             Modifier
                 .padding(16.dp)
                 .heightIn(min = TOUCH_TARGET_DP.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(stringResource(R.string.strength_pc_entry), style = MaterialTheme.typography.titleSmall)
+            Text(title, style = MaterialTheme.typography.titleSmall)
             Text(
-                stringResource(
-                    when (pc) {
-                        null -> R.string.strength_pc_entry_detail
-                        PcState.NotPaired -> R.string.strength_pc_entry_not_paired
-                        else -> R.string.strength_pc_entry_paired
-                    },
-                ),
+                detail,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -447,6 +547,7 @@ private fun rowStatusText(row: SessionRow): String {
         RowStatus.Open -> stringResource(R.string.strength_state_open)
         RowStatus.Received -> stringResource(R.string.strength_state_received)
         RowStatus.Lost -> stringResource(R.string.strength_state_lost)
+        RowStatus.VideoDeleted -> stringResource(R.string.strength_state_video_deleted)
         is RowStatus.Pending ->
             status.totalBytes
                 ?.let { stringResource(R.string.strength_state_pending, sizeText(it)) }

@@ -10,6 +10,7 @@ import app.lectio.domain.strength.StartStrengthSession
 import app.lectio.domain.strength.StopStrengthSession
 import app.lectio.domain.strength.StoppedStrengthSession
 import app.lectio.domain.strength.StrengthRecorder
+import app.lectio.domain.strength.TidyDefinitiveSessions
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -26,7 +27,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -58,6 +58,12 @@ import kotlinx.coroutines.sync.withLock
  *   (`LiveSession.signals`), así que se escuchan desde el mismo momento en que la grabación existe.
  * - **Cerrar las preguntas del final** ([endQuestions]), al salir de «Sesión terminada»: en el ámbito del proceso,
  *   porque quien sale es una pantalla que se está destruyendo y su ámbito ya no acaba nada.
+ * - **Ordenar lo de las sesiones definitivas** (`TidyDefinitiveSessions`, capa E, G768) en los dos momentos que son de
+ *   la grabación: **se cancela al tocar «Grabar»**, antes de `StartStrengthSession` —la reserva de la sesión, que es lo
+ *   que la pasada mira para no correr grabando, llega después de preparar la cámara, y cortar clips o borrar gigas le
+ *   quita disco y red a una grabación que empieza—; y **se lanza cuando una parada vuelve definitiva**, en el ámbito
+ *   del proceso, que es cuando una sesión pasa a tener clips que pedir y una grabación que se puede borrar. La otra
+ *   vez que se lanza, al abrir Fuerza, es de su ViewModel.
  *
  * **Lo que no hace**: no decide nada de una sesión —eso es de los casos de uso de `:domain`— ni sobrevive a la muerte
  * del proceso, que deja la sesión abierta para [closeInterrupted]. No toca el encuadre: lo que pide la pantalla de
@@ -74,6 +80,7 @@ class StrengthRecordingHost internal constructor(
     private val battery: BatteryGuard,
     private val closeInterruptedSessions: CloseInterruptedStrengthSessions,
     private val beeps: BeepPlayer,
+    private val tidy: TidyDefinitiveSessions,
     private val scope: CoroutineScope,
 ) {
     /** El que usa Hilt: con un ámbito propio que dura lo que el proceso, y los pitidos con el `ToneGenerator`. */
@@ -85,7 +92,8 @@ class StrengthRecordingHost internal constructor(
         battery: BatteryGuard,
         closeInterruptedSessions: CloseInterruptedStrengthSessions,
         beeps: ToneBeepPlayer,
-    ) : this(recorder, startSession, stopSession, battery, closeInterruptedSessions, beeps, processScope())
+        tidy: TidyDefinitiveSessions,
+    ) : this(recorder, startSession, stopSession, battery, closeInterruptedSessions, beeps, tidy, processScope())
 
     private val ends = MutableStateFlow<Map<String, RecordingEnd>>(emptyMap())
     private val watched = MutableStateFlow<Set<String>>(emptySet())
@@ -106,10 +114,16 @@ class StrengthRecordingHost internal constructor(
      * Empieza a grabar con [device] —el de la pantalla al tocar «Grabar»— y devuelve la grabación, que ya es la
      * [active]; con una en curso, devuelve esa. Lanza lo que lance `StartStrengthSession`
      * (`CameraUnavailableException`, `IOException`). Cancelar a quien espera no cancela el arranque (KDoc de la clase).
+     *
+     * Antes de nada, **para la pasada que ordena las sesiones definitivas** y las que esperaban a ella
+     * (`TidyDefinitiveSessions.cancel`): ver el KDoc de la clase.
      */
-    suspend fun start(device: DeviceContext): LiveRecording = scope.async {
-        lock.withLock { startSession(device, scope) }.also(::watch)
-    }.await()
+    suspend fun start(device: DeviceContext): LiveRecording {
+        tidy.cancel()
+        return scope.async {
+            lock.withLock { startSession(device, scope) }.also(::watch)
+        }.await()
+    }
 
     /** «Mantén pulsado para parar»: para una sola vez, aunque ya la esté parando la batería o la cámara. */
     fun stop(recording: LiveRecording) {
@@ -175,6 +189,9 @@ class StrengthRecordingHost internal constructor(
      * Lo que dio una de las tres paradas, si fue ella quien paró: la primera que llega se queda, y las demás traen lo
      * mismo, porque `StopStrengthSession` para una sola vez. Un fallo al parar es [RecordingEnd.Failed]: la sesión se
      * queda abierta, ya no es la activa, y la cierra [closeInterrupted] con lo que diga su fichero.
+     *
+     * Si la que se queda vuelve **definitiva**, se ordena lo de las definitivas ([tidyDefinitive]), una vez: las
+     * demás paradas traen lo mismo y no la vuelven a lanzar.
      */
     @Suppress("TooGenericExceptionCaught") // cualquier fallo de la parada es «no se paró en orden», y se dice
     private suspend fun settle(
@@ -189,7 +206,26 @@ class StrengthRecordingHost internal constructor(
             warn("la grabación $sessionId no se pudo parar en orden", failure)
             RecordingEnd.Failed
         }
-        ends.update { if (sessionId in it) it else it + (sessionId to end) }
+        val before = ends.getAndUpdate { if (sessionId in it) it else it + (sessionId to end) }
+        if (sessionId !in before && (end as? RecordingEnd.Stopped)?.session?.definitive == true) tidyDefinitive()
+    }
+
+    /**
+     * Una pasada de `TidyDefinitiveSessions` en el ámbito del proceso: la pantalla que mira la parada se puede ir, y la
+     * pasada sigue. No lanza (su KDoc), y si algo se le escapara, se dice y se sigue: lo que no hizo se hará la próxima
+     * vez que se abra Fuerza.
+     */
+    @Suppress("TooGenericExceptionCaught") // ordenar no puede tumbar el proceso: se dice y se sigue
+    private fun tidyDefinitive() {
+        scope.launch {
+            try {
+                tidy()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                warn("no se pudo ordenar lo de las sesiones definitivas", failure)
+            }
+        }
     }
 
     private companion object {

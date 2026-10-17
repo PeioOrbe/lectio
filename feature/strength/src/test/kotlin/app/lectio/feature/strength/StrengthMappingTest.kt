@@ -97,6 +97,12 @@ class StrengthMappingTest : StringSpec({
         status(StrengthUploadState.PENDING, bytes = null) shouldBe RowStatus.Pending(null)
         status(StrengthUploadState.LOST) shouldBe RowStatus.Lost
 
+        withClue("con la grabación ya borrada de la tableta (capa E), su estado propio, por delante de la subida") {
+            val deleted = closedSession("s", uploadState = StrengthUploadState.DONE).copy(videoDeletedAt = T0)
+            StrengthMapping.row(RecordedSession(deleted, null), null, null, ZoneOffset.UTC).status shouldBe
+                RowStatus.VideoDeleted
+        }
+
         val open = RecordedSession(openSession("abierta"), null)
         StrengthMapping.row(open, null, activeId = "abierta", zone = ZoneOffset.UTC).status shouldBe RowStatus.Recording
         StrengthMapping.row(open, null, activeId = "otra", zone = ZoneOffset.UTC).status shouldBe RowStatus.Open

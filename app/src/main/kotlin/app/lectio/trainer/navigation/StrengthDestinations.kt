@@ -32,3 +32,22 @@ data class StrengthStopped(val sessionId: String)
 /** «El PC»: la dirección y el token del servicio de la fuerza (contrato §4.5). Cuelga de Fuerza. */
 @Serializable
 data object StrengthPairing
+
+/** «Todas las sesiones» (capa E, G768): «Ver todas» de Fuerza. Cuelga de Fuerza. */
+@Serializable
+data object StrengthSessions
+
+/**
+ * El registro de la sesión [sessionId] (capa E, G768), desde una fila de Fuerza o de «Todas las sesiones», que se
+ * quedan debajo. `SessionLogRoute` lo recibe como argumento, como la grabación.
+ */
+@Serializable
+data class StrengthSessionLog(val sessionId: String)
+
+/** El panel de la fuerza (capa E, G768): «Panel» de Fuerza. Cuelga de Fuerza. */
+@Serializable
+data object StrengthPanel
+
+/** Los discos, sus colores y el peso corporal (capa E, G768). Cuelga de Fuerza. */
+@Serializable
+data object StrengthDiscs

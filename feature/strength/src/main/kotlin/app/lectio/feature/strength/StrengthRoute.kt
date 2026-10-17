@@ -36,13 +36,19 @@ import app.lectio.core.ui.presentation.deviceContext
  * `StrengthRecorder.OPEN_WAIT_MILLIS`): salir a mitad dejaría una grabación en marcha sin pantalla delante. No se
  * perdería —esta pantalla, al volver, va a ella—, pero se habría empezado algo que se quería dejar.
  *
- * Al empezar, o al volver con una grabación en curso, [onRecording] lleva a «Grabando».
+ * Al empezar, o al volver con una grabación en curso, [onRecording] lleva a «Grabando». Lo demás que se abre desde
+ * aquí —«El PC», el panel, todas las sesiones, el registro de una ([onOpenSession]) y los discos— también espera a que
+ * no se esté empezando, por lo mismo que atrás: son los [StrengthIntent.Exit].
  */
 @Composable
 fun StrengthRoute(
     onBack: () -> Unit,
     onOpenPairing: () -> Unit,
     onRecording: (sessionId: String) -> Unit,
+    onOpenPanel: () -> Unit,
+    onOpenSessions: () -> Unit,
+    onOpenSession: (sessionId: String) -> Unit,
+    onOpenDiscs: () -> Unit,
     viewModel: StrengthViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -79,15 +85,16 @@ fun StrengthRoute(
         // se está empezando: ver el KDoc
     }
 
+    val exits = StrengthExits(onBack, onOpenPairing, onOpenPanel, onOpenSessions, onOpenSession, onOpenDiscs)
     StrengthScreen(
         state = state,
         onIntent = { intent ->
             when (intent) {
-                StrengthIntent.Back -> if (!state.starting) onBack()
+                // se está empezando: ver el KDoc
+                is StrengthIntent.Exit -> if (!state.starting) exits.go(intent)
                 StrengthIntent.Record -> viewModel.start(deviceContext(context))
                 StrengthIntent.AllowCamera -> launchOrIgnore { askCamera.launch(Manifest.permission.CAMERA) }
                 StrengthIntent.OpenAppSettings -> openAppSettings(context)
-                StrengthIntent.OpenPairing -> if (!state.starting) onOpenPairing()
                 StrengthIntent.RetryPc, StrengthIntent.RetryViewfinder -> viewModel.onIntent(intent)
             }
         },
@@ -97,4 +104,25 @@ fun StrengthRoute(
             }
         },
     )
+}
+
+/** Adónde lleva cada [StrengthIntent.Exit]: la navegación de la ruta, sin la guarda, que pone ella. */
+private class StrengthExits(
+    private val back: () -> Unit,
+    private val pairing: () -> Unit,
+    private val panel: () -> Unit,
+    private val sessions: () -> Unit,
+    private val session: (sessionId: String) -> Unit,
+    private val discs: () -> Unit,
+) {
+    fun go(exit: StrengthIntent.Exit) {
+        when (exit) {
+            StrengthIntent.Back -> back()
+            StrengthIntent.OpenPairing -> pairing()
+            StrengthIntent.OpenPanel -> panel()
+            StrengthIntent.OpenSessions -> sessions()
+            is StrengthIntent.OpenSession -> session(exit.sessionId)
+            StrengthIntent.OpenDiscs -> discs()
+        }
+    }
 }

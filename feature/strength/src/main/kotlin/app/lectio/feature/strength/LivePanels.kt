@@ -372,7 +372,11 @@ internal object LivePanels {
         }
     }
 
-    private fun correction(
+    /**
+     * «Corregir esta serie» de [set], con lo que está abierto ([open]): la misma pregunta en el descanso y en el
+     * registro de la sesión (capa E), con las cargas del inventario **congelado** de su sesión ([config]).
+     */
+    fun correction(
         set: StrengthSetRecord,
         open: Overlay.Correction,
         config: StrengthConfigSnapshot,

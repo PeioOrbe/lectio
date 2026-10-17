@@ -119,6 +119,23 @@ class StoppedScreenshotTest {
         )
     }
 
+    /**
+     * Definitivo y con la grabación ya borrada de la tableta (capa E): la parada volvió definitiva y la pasada que la
+     * sigue pidió los clips y la borró con esta pantalla abierta.
+     */
+    @Test
+    fun enVivoDefinitivoYConLaGrabacionYaBorrada() {
+        capture(
+            "stopped_video_deleted",
+            StoppedUiState(
+                ready(
+                    uploadState = StrengthUploadState.NOT_NEEDED,
+                    live = analyzed(sets = 4, exercises = listOf(StrengthExercise.BENCH_PRESS)).copy(definitive = true),
+                ).copy(videoDeleted = true),
+            ),
+        )
+    }
+
     @Test
     fun enVivoDelModoDePrueba() {
         capture(

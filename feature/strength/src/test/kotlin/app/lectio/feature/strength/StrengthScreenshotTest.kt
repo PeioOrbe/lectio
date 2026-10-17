@@ -12,7 +12,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * La sección de la fuerza antes de grabar (G750; maquetas «La sección» y «Sin PC»), en la tableta: con el PC
- * respondiendo y las cuatro formas de estar una grabación —recibida, subiéndose, pendiente e interrumpida, perdida—;
+ * respondiendo y las cinco formas de estar una grabación —recibida, subiéndose, pendiente e interrumpida, perdida y,
+ * desde la capa E, borrada de la tableta con sus clips en el PC—, con «Panel», «Ver todas» y la entrada a los discos;
  * sin PC, con poca batería y poco espacio; sin emparejar; sin permiso de cámara y con Android sin preguntar ya; con la
  * cámara que no se abrió y «Grabar» que falló; empezando; con la letra al 200 % (docs/07 §10); y en un móvil.
  *
@@ -111,6 +112,9 @@ class StrengthScreenshotTest {
                     .copy(registry = RowRegistry.PROVISIONAL),
                 row("c", LocalDateTime.of(2026, 10, 9, 18, 0), RowStatus.Pending(2_100_000_000), interrupted = true),
                 row("d", LocalDateTime.of(2026, 10, 7, 20, 15), RowStatus.Lost, interrupted = true, micros = null),
+                // la grabación, ya borrada de la tableta con el registro definitivo y sus clips en el PC (capa E)
+                row("e", LocalDateTime.of(2026, 10, 2, 18, 30), RowStatus.VideoDeleted)
+                    .copy(registry = RowRegistry.DEFINITIVE),
             ),
         ),
     )

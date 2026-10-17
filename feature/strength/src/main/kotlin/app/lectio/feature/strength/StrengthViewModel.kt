@@ -8,6 +8,7 @@ import app.lectio.domain.strength.DeviceStatus
 import app.lectio.domain.strength.PcState
 import app.lectio.domain.strength.PcStatus
 import app.lectio.domain.strength.StrengthPreflight
+import app.lectio.domain.strength.TidyDefinitiveSessions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.ZoneId
 import javax.inject.Inject
@@ -45,6 +46,11 @@ import kotlinx.coroutines.launch
  *   responder. Con la app en segundo plano sigue solo mientras el sistema deje vivo el proceso: no hay servicio en
  *   primer plano que la sostenga. Lo que se corta a mitad no se pierde: la subida es reanudable y el PC guarda lo que
  *   le llega.
+ * - **Y detrás, ordena lo de las sesiones definitivas** (`TidyDefinitiveSessions`, capa E, G768): sus clips en el PC
+ *   y, con todos, el borrado de la grabación entera, en el PC y en la tableta. Va **después** de la subida, en la misma
+ *   pasada: las dos hablan con el mismo PC, y cortar clips de gigas mientras se suben otros gigas no le hace bien a
+ *   ninguna de las dos. «Grabar» la para con la subida (y `StrengthRecordingHost` la cancela antes de empezar). Sin
+ *   nada que ordenar no le pregunta nada al PC, así que abrir Fuerza no cuesta más por esto.
  *
  * **El encuadre**: se pide abierto en primer plano con el permiso concedido, y cerrado sin él, al salir de primer plano
  * y al destruirse. **También con la grabación empezándose o en marcha**: lo que se pide entonces, el controlador de la
@@ -61,12 +67,14 @@ class StrengthViewModel internal constructor(
     private val recordings: StrengthRecordings,
     private val pcStatus: PcStatus,
     private val device: DeviceStatus,
+    private val tidy: TidyDefinitiveSessions,
     private val viewfinder: StrengthViewfinder,
 ) : ViewModel() {
     /**
-     * El que usa Hilt, con el encuadre de la cámara de verdad. El ascenso a [StrengthViewfinder] no es decorativo: sin
-     * él, la delegación vuelve a resolver a **este mismo** constructor, que es la sobrecarga más específica, y el
-     * compilador lo rechaza con un ciclo (como en `SettingsViewModel`).
+     * El que usa Hilt, con el encuadre de la cámara de verdad: uno propio, del que esta pantalla es dueña
+     * ([ControllerViewfinder]). El ascenso a [StrengthViewfinder] no es decorativo: sin él, la delegación vuelve a
+     * resolver a **este mismo** constructor, que es la sobrecarga más específica, y el compilador lo rechaza con un
+     * ciclo (como en `SettingsViewModel`).
      */
     @Inject
     internal constructor(
@@ -74,8 +82,9 @@ class StrengthViewModel internal constructor(
         recordings: StrengthRecordings,
         pcStatus: PcStatus,
         device: DeviceStatus,
+        tidy: TidyDefinitiveSessions,
         viewfinder: ControllerViewfinder,
-    ) : this(host, recordings, pcStatus, device, viewfinder as StrengthViewfinder)
+    ) : this(host, recordings, pcStatus, device, tidy, viewfinder as StrengthViewfinder)
 
     private val preflight = StrengthPreflight(device)
     private val local = MutableStateFlow(Local())
@@ -147,11 +156,10 @@ class StrengthViewModel internal constructor(
             StrengthIntent.RetryViewfinder -> if (resumed) syncViewfinder()
             // los demás los resuelve la ruta: «Grabar» necesita el dispositivo, el permiso y los ajustes del sistema
             // necesitan la actividad, y el resto es navegación
-            StrengthIntent.Back,
             StrengthIntent.Record,
             StrengthIntent.AllowCamera,
             StrengthIntent.OpenAppSettings,
-            StrengthIntent.OpenPairing,
+            is StrengthIntent.Exit,
             -> Unit
         }
     }
@@ -199,7 +207,10 @@ class StrengthViewModel internal constructor(
         if (local.value.access == CameraAccess.GRANTED) viewfinder.open() else viewfinder.close()
     }
 
-    /** Las interrumpidas, el PC, la batería y, si el PC responde, la subida de lo pendiente. */
+    /**
+     * Las interrumpidas, el PC, la batería y, si el PC responde, la subida de lo pendiente y lo de las definitivas
+     * (ver el KDoc de la clase).
+     */
     private fun refresh() {
         refreshing?.cancel()
         val warnings = preflight()
@@ -220,12 +231,14 @@ class StrengthViewModel internal constructor(
 
     /**
      * Una pasada por lo pendiente, si no hay otra en marcha (ver el KDoc de la clase): sigue mientras no se grabe ni se
-     * esté empezando.
+     * esté empezando. Detrás, en la misma pasada, ordena lo de las sesiones definitivas (`TidyDefinitiveSessions`), que
+     * no lanza y que, si se graba o se empieza a grabar, no corre.
      */
     private fun uploadPending() {
         if (uploading?.isActive == true) return
         uploading = viewModelScope.launch {
             recordings.uploadPending { host.active.value == null && !local.value.starting }
+            quietly { tidy() }
         }
     }
 
@@ -240,7 +253,7 @@ class StrengthViewModel internal constructor(
     )
 
     companion object {
-        /** Las sesiones de la lista 🟦 (G750): las de una o dos semanas; las demás no se enseñan en esta capa. */
+        /** Las sesiones de la lista 🟦 (G750): las de una o dos semanas; las demás, en «Todas las sesiones». */
         const val RECENT_LIMIT = 5
     }
 }

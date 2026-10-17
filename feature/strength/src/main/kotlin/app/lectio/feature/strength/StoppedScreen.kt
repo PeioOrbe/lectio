@@ -36,12 +36,13 @@ import app.lectio.domain.strength.UploadErrors
  * que sustituye: lo que duró el vídeo con lo que se contó en vivo —«41 min · 9 series · sentadilla, banca y
  * dominadas»— o «sin analizar» si no hubo análisis; por qué paró si no fue a mano; «poco fiable» si lo es; las
  * preguntas que quedan, con «Contestarlas ahora», que las pregunta una a una con los mismos botones que el descanso; si
- * el registro quedó definitivo o es provisional y por qué, con la subida si falta; y que la grabación se queda en la
- * tableta.
+ * el registro quedó definitivo o es provisional y por qué, con la subida si falta; y hasta cuándo se queda la grabación
+ * en la tableta: hasta que el registro sea definitivo y el PC tenga el clip de cada serie (capa E, G768), que es cuando
+ * `TidyDefinitiveSessions` la borra.
  *
- * Lo que la maqueta decía de lo que vendrá —que lo que el PC saque de la grabación sustituirá a lo que se vio en vivo,
- * que el vídeo se borrará, «Ver el registro»— no se dice: esta versión todavía no analiza la grabación después, ni
- * borra ninguna, ni tiene registro que ver.
+ * Lo que la maqueta decía de lo que vendrá —que lo que el PC saque de la grabación sustituirá a lo que se vio en vivo—
+ * no se dice: esta versión todavía no analiza la grabación después. El registro de la sesión se abre desde Fuerza, en
+ * su fila, y no desde aquí: «Ver el registro» de la maqueta no está.
  */
 @Composable
 fun StoppedScreen(
@@ -113,8 +114,14 @@ private fun ReadyContent(
     PcCard(content, upload, onIntent)
     if (live.pending > 0) QuestionsCard(live.pending, onIntent)
     if (!live.analyzed) Note(stringResource(R.string.strength_not_analyzed_note))
-    // una perdida no tiene grabación en la tableta que quedarse
-    if (content.uploadState != StrengthUploadState.LOST) Note(stringResource(R.string.strength_stopped_kept))
+    when {
+        content.videoDeleted -> Note(stringResource(R.string.strength_stopped_video_deleted))
+        // una perdida no tiene grabación en la tableta que quedarse
+        content.uploadState == StrengthUploadState.LOST -> Unit
+        // la del modo de prueba no se hace definitiva nunca: decir «hasta que sea definitivo» prometería un borrado
+        live.replay -> Note(stringResource(R.string.strength_stopped_kept_replay))
+        else -> Note(stringResource(R.string.strength_stopped_kept))
+    }
 }
 
 /** Las preguntas del final: cuántas, cuáles se preguntan aquí y qué pasa con las que no se contestan. */
@@ -345,7 +352,7 @@ private fun summaryText(content: StoppedContent.Ready): String {
 
 /** «sentadilla, banca y dominadas»; null sin ninguno. */
 @Composable
-private fun exerciseList(exercises: List<StrengthExercise>): String? {
+internal fun exerciseList(exercises: List<StrengthExercise>): String? {
     val locale = screenLocale()
     val names = exercises.map { exerciseName(it).lowercase(locale) }
     return when (names.size) {
@@ -355,9 +362,9 @@ private fun exerciseList(exercises: List<StrengthExercise>): String? {
     }
 }
 
-/** Por qué paró, si no fue a mano; null si se paró a mano. */
+/** Por qué paró, si no fue a mano; null si se paró a mano. Lo dicen igual «Sesión terminada» y el registro. */
 @Composable
-private fun endReasonText(reason: StrengthEndReason?): String? = when (reason) {
+internal fun endReasonText(reason: StrengthEndReason?): String? = when (reason) {
     null, StrengthEndReason.USER_STOPPED -> null
     StrengthEndReason.INTERRUPTED_BATTERY ->
         stringResource(R.string.strength_stopped_reason_battery, BatteryGuard.CRITICAL_PERCENT)
