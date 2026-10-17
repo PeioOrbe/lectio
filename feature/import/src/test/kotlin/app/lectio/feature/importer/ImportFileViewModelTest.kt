@@ -643,6 +643,50 @@ class ImportFileViewModelTest : StringSpec({
         }
     }
 
+    // --- la carpeta vigilada (G649) ---
+
+    "guardar un documento de la carpeta lo da por visto una vez, aunque ya estuviera; si falla, se abre igual" {
+        importTest { importer, files ->
+            importer.saveOutcome = { ImportOutcome(ImportSamples.textRecord(), alreadyExisted = true) }
+            val marked = mutableListOf<String>()
+            val vm = fromWatchedFolder(importer, files, markSeen = { marked += it })
+            vm.begin(ImportSamples.URI)
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            marked shouldBe emptyList() // revisar no es importar: cancelar aquí lo deja como nuevo
+            vm.onIntent(ImportFileIntent.Start)
+            vm.events.first().shouldBeInstanceOf<ImportFileEvent.OpenReader>()
+            marked shouldContainExactly listOf(WATCHED_ID)
+        }
+        // que no se pueda anotar no deshace lo guardado ni impide abrirlo: se registra
+        importTest { importer, files ->
+            val warnings = mutableListOf<Throwable>()
+            val vm = fromWatchedFolder(importer, files, markSeen = { error("disco lleno") }, warnings = warnings)
+            vm.begin(ImportSamples.URI)
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            vm.onIntent(ImportFileIntent.Start)
+            vm.events.first() shouldBe ImportFileEvent.OpenReader("t1", null, null)
+            vm.review.failure shouldBe null
+            warnings.single().message shouldBe "disco lleno"
+        }
+    }
+
+    "un documento de la carpeta que falla, seguido de otro archivo que se guarda, sigue sin darse por visto" {
+        importTest { importer, files ->
+            importer.opens += OpenResult.Unreadable("escaneado")
+            val marked = mutableListOf<String>()
+            val vm = fromWatchedFolder(importer, files, markSeen = { marked += it })
+            vm.begin(ImportSamples.URI)
+            vm.step shouldBe ImportStep.Failed(ImportProblem.UNREADABLE, "escaneado")
+            vm.onIntent(ImportFileIntent.PickAnother)
+            vm.onIntent(ImportFileIntent.Picked(OTHER_URI))
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            vm.onIntent(ImportFileIntent.Start)
+            vm.events.first().shouldBeInstanceOf<ImportFileEvent.OpenReader>()
+            importer.saved.size shouldBe 1
+            marked shouldBe emptyList()
+        }
+    }
+
     "las miniaturas se piden una vez por página mientras se dibujan; sin PdfRenderer no las hay" {
         importTest { importer, files ->
             val thumbnails = FakeThumbnails()
@@ -781,6 +825,12 @@ class ImportFileViewModelTest : StringSpec({
 /** Un test con hilos de verdad no se queda colgado esperando: si algo no llega, falla. */
 private const val TIMEOUT_MS = 30_000L
 
+/** El `documentId` de un fichero de la carpeta vigilada, como lo da el proveedor del almacenamiento. */
+private const val WATCHED_ID = "primary:Libros/Libro.pdf"
+
+/** Otro fichero, elegido desde la pantalla de importar después del de la carpeta. */
+private const val OTHER_URI = "content://docs/otro.pdf"
+
 private val ImportFileViewModel.step: ImportStep get() = uiState.value.step
 
 private val ImportFileViewModel.review: ReviewUi get() = (uiState.value.step as ImportStep.Review).review
@@ -802,6 +852,25 @@ private fun TestScope.viewModel(
     evaluation: CoroutineDispatcher = UnconfinedTestDispatcher(testScheduler),
     files: FakeFiles = FakeFiles(),
 ) = ImportFileViewModel(importer, files, evaluation)
+
+/**
+ * Un ViewModel que importa el documento [WATCHED_ID] de la carpeta vigilada (G649), con [ImportSamples.URI]:
+ * lo que da por visto pasa por [markSeen], y lo que falla sin parar la importación va a [warnings].
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun TestScope.fromWatchedFolder(
+    importer: FakeImporter,
+    files: FakeFiles,
+    markSeen: suspend (String) -> Unit,
+    warnings: MutableList<Throwable> = mutableListOf(),
+) = ImportFileViewModel(
+    importer,
+    files,
+    UnconfinedTestDispatcher(testScheduler),
+    watchedDocumentId = WATCHED_ID,
+    markSeen = markSeen,
+    warn = { _, error -> warnings += error },
+)
 
 /** Un PDF de tres páginas, todas elegidas, ya en revisión. */
 private fun TestScope.reviewing(importer: FakeImporter): ImportFileViewModel {
@@ -915,10 +984,11 @@ private class FakeFiles : ImportFiles {
     var describes = 0
     var thumbnailOpens = 0
 
+    /** El URI se conserva tal cual, como en `AndroidImportFiles`: G649 compara el guardado con el de la carpeta. */
     override suspend fun describe(uri: String): DocumentRef {
         describes++
         describeFailure?.let { throw it }
-        return ImportSamples.ref()
+        return ImportSamples.ref().copy(uri = uri)
     }
 
     override suspend fun openThumbnails(uri: String): PageThumbnails? {

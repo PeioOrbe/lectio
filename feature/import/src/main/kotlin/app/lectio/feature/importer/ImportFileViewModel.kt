@@ -1,6 +1,8 @@
 package app.lectio.feature.importer
 
+import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.TextSource
@@ -14,6 +16,7 @@ import app.lectio.domain.OpenResult
 import app.lectio.domain.ReviewChoices
 import app.lectio.domain.ReviewSnapshot
 import app.lectio.domain.UnreadableReasons
+import app.lectio.domain.WatchedFolder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -44,6 +47,10 @@ import kotlinx.coroutines.withContext
  *
  * La contraseña vive aquí mientras hace falta para extraer, y se olvida en cuanto hay texto: no va al
  * estado de la pantalla ni a ningún sitio que sobreviva al proceso (docs/05 §2.1).
+ *
+ * Un documento de la carpeta vigilada llega con su `documentId` (G649), y se da por visto al guardar **su**
+ * importación: el `documentId` se ata al fichero con que empieza la pantalla, una sola vez, y elegir otro
+ * archivo desde aquí no lo hereda. Cancelar la revisión no lo marca: sigue saliendo como nuevo.
  */
 @Suppress("TooManyFunctions") // una función por paso de la importación; repartirlas separaría un estado que es uno
 @HiltViewModel
@@ -52,11 +59,28 @@ class ImportFileViewModel internal constructor(
     private val files: ImportFiles,
     /** Donde corre `DocumentReview.evaluate`, que es CPU pura: una a la vez ([EVALUATION]). */
     private val evaluation: CoroutineDispatcher,
+    /**
+     * El documento de la carpeta vigilada que se importa, o null si no viene de ella (G649). En la app llega
+     * por el `SavedStateHandle` ([WATCHED_DOCUMENT_ID]), sin cambiar la firma de `ImportFileRoute`.
+     */
+    private val watchedDocumentId: String? = null,
+    /** Lo da por visto: `WatchedFolder.markSeen` en la app. */
+    private val markSeen: suspend (documentId: String) -> Unit = {},
+    /** Dónde va lo que falla sin parar la importación: `Log.w` en la app; los tests lo recogen. */
+    private val warn: (String, Throwable) -> Unit = { message, error -> Log.w(TAG, message, error) },
 ) : ViewModel() {
     @Inject internal constructor(
         importDocument: ImportDocument,
         files: AndroidImportFiles,
-    ) : this(DomainDocumentImporter(importDocument), files, EVALUATION)
+        savedState: SavedStateHandle,
+        watched: WatchedFolder,
+    ) : this(
+        DomainDocumentImporter(importDocument),
+        files,
+        EVALUATION,
+        watchedDocumentId = savedState.get<String>(WATCHED_DOCUMENT_ID),
+        markSeen = { watched.markSeen(listOf(it)) },
+    )
 
     private val _uiState = MutableStateFlow(ImportFileUiState())
     val uiState: StateFlow<ImportFileUiState> = _uiState.asStateFlow()
@@ -66,6 +90,12 @@ class ImportFileViewModel internal constructor(
     val events: Flow<ImportFileEvent> = _events.receiveAsFlow()
 
     private var begun = false
+
+    /**
+     * El fichero al que se ata [watchedDocumentId] (G649): el URI con que empieza la pantalla, puesto una sola
+     * vez en [begin]. Lo que se elija después desde aquí tiene otro URI y no se da por visto al guardarlo.
+     */
+    private var watchedUri: String? = null
     private var ref: DocumentRef? = null
     private var info: DocumentInfo? = null
     private var password: String? = null
@@ -98,10 +128,14 @@ class ImportFileViewModel internal constructor(
     private var workJob: Job? = null
     private var evaluateJob: Job? = null
 
-    /** Una vez por ViewModel: con [uri] empieza por ella (compartida desde otra app); sin ella, el selector. */
+    /**
+     * Una vez por ViewModel: con [uri] empieza por ella (compartida desde otra app o de la carpeta vigilada); sin
+     * ella, el selector. Es aquí, y solo aquí, donde [watchedDocumentId] se ata a su fichero (G649).
+     */
     fun begin(uri: String?) {
         if (begun) return
         begun = true
+        if (watchedDocumentId != null) watchedUri = uri
         if (uri == null) pick() else start(uri)
     }
 
@@ -537,12 +571,26 @@ class ImportFileViewModel internal constructor(
         viewModelScope.launch {
             attempt { importer.save(review, snapshot, form.details(snapshot.suggestedGenre)) }
                 .onSuccess { outcome ->
+                    markWatchedSeen()
                     // sigue en «guardando» mientras se abre el lector: un segundo toque no guarda dos veces
                     _events.send(ImportFileEvent.OpenReader(outcome.text.id, outcome.firstChunk?.id, notice(outcome)))
                 }.onFailure {
                     updateReview { it.copy(saving = false, failure = ReviewFailure.SAVE) }
                 }
         }
+    }
+
+    /**
+     * G649: el documento de la carpeta vigilada se da por visto al guardar su importación —también si ya estaba
+     * en la biblioteca—, y solo si lo guardado es el fichero con que empezó la pantalla ([watchedUri]): tras
+     * «Elegir otro archivo», lo guardado es otro y el de la carpeta sigue saliendo como nuevo. Que no se pueda
+     * anotar no deshace lo guardado ni impide abrirlo: se registra, y el documento vuelve a salir en el aviso.
+     */
+    private suspend fun markWatchedSeen() {
+        val documentId = watchedDocumentId
+        val bound = watchedUri
+        if (documentId == null || bound == null || ref?.uri != bound) return
+        attempt { markSeen(documentId) }.onFailure { warn("no se pudo dar por visto el documento de la carpeta", it) }
     }
 
     /**
@@ -606,6 +654,15 @@ class ImportFileViewModel internal constructor(
             if (info?.source == TextSource.PDF) ExtractionUnit.PAGES else ExtractionUnit.PARTS
 
         const val MAX_THUMBNAILS = 40
+
+        /**
+         * La clave del `SavedStateHandle` con el documento de la carpeta vigilada (G649): el nombre del campo
+         * `watchedDocumentId` de la ruta `ImportFile` en `:app`. Renombrar uno sin el otro haría leer null aquí
+         * sin que nada fallara: lo mira la prueba de la navegación de `:app` (capa E, §4).
+         */
+        const val WATCHED_DOCUMENT_ID = "watchedDocumentId"
+
+        private const val TAG = "ImportFile"
 
         /**
          * El tope de caracteres del editor de la revisión (docs/05 §4), unos 60.000: aproximadamente un
