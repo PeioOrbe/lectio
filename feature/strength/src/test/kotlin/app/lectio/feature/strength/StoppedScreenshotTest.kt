@@ -85,6 +85,16 @@ class StoppedScreenshotTest {
         )
     }
 
+    /** Con la letra del sistema al 200 % (doc. 07 §10): la barra de la subida y «Volver a Fuerza» siguen a mano. */
+    @Test
+    fun conLaLetraGrande() {
+        capture(
+            "stopped_large_font",
+            StoppedUiState(ready(liveGapCount = 4), UploadLine.Uploading(1_200_000_000, 3_400_000_000)),
+            fontScale = LARGE_FONT_SCALE,
+        )
+    }
+
     @Test
     fun noSePudoLeer() {
         capture("stopped_missing", StoppedUiState(StoppedContent.Missing))
@@ -112,7 +122,8 @@ class StoppedScreenshotTest {
     private fun capture(
         name: String,
         state: StoppedUiState,
+        fontScale: Float = 1f,
     ) {
-        compose.captureStrength(name) { StoppedScreen(state = state, onIntent = {}) }
+        compose.captureStrength(name, fontScale) { StoppedScreen(state = state, onIntent = {}) }
     }
 }

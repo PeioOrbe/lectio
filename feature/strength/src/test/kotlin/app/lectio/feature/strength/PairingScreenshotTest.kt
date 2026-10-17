@@ -25,6 +25,12 @@ class PairingScreenshotTest {
         capture("pairing_empty", PairingUiState())
     }
 
+    /** Con la letra del sistema al 200 % (doc. 07 §10): los dos campos y los dos botones siguen a mano. */
+    @Test
+    fun conLaLetraGrande() {
+        capture("pairing_large_font", filled(), fontScale = LARGE_FONT_SCALE)
+    }
+
     @Test
     fun probando() {
         capture("pairing_testing", filled().copy(testing = true))
@@ -58,7 +64,8 @@ class PairingScreenshotTest {
     private fun capture(
         name: String,
         state: PairingUiState,
+        fontScale: Float = 1f,
     ) {
-        compose.captureStrength(name) { PairingScreen(state = state, onIntent = {}) }
+        compose.captureStrength(name, fontScale) { PairingScreen(state = state, onIntent = {}) }
     }
 }
