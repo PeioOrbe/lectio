@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,7 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -58,7 +62,9 @@ import kotlin.math.roundToInt
  * - [anchor] es el rectángulo de la selección (`PageHitTester.boundsOf`), en las coordenadas del contenedor en que
  *   se compone la barra, que tienen que ser las del lienzo de la página. La barra ocupa ese contenedor entero
  *   —necesita su tamaño para colocarse— y solo recibe toques donde se pinta: fuera de ella, la página sigue
- *   recibiendo los suyos, también los de las asas de la selección.
+ *   recibiendo los suyos, también los de las asas de la selección. **Lo que cae en la tarjeta se queda en ella**,
+ *   también fuera de sus botones ([keepGestures]): la página que la contiene escucha los mismos toques, y sin eso
+ *   tocar el hueco de la fila de colores quitaba la selección y mantenerlo pulsado seleccionaba la palabra de debajo.
  * - [existing] es el subrayado seleccionado, si lo es: su color sale marcado y aparece «Quitar». **Quitarlo con
  *   nota pide confirmación** (la misma que la lista de marcas); sin nota, [onDelete] va directo.
  * - [theme] es el tema del lector: las muestras son el tono con que ese tema pinta cada subrayado.
@@ -194,6 +200,9 @@ private fun ToolbarCard(
         color = page.onBackground,
         contentColor = page.background,
         shadowElevation = CARD_ELEVATION,
+        modifier = Modifier
+            .testTag(SELECTION_TOOLBAR_TAG)
+            .keepGestures(),
     ) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -211,6 +220,26 @@ private fun ToolbarCard(
                 ToolAction(R.string.tools_search, actions.onSearch)
             }
         }
+    }
+}
+
+/** La etiqueta que buscan los tests para tocar la tarjeta de la barra. */
+internal const val SELECTION_TOOLBAR_TAG = "bookreader.selectionToolbar"
+
+/**
+ * Que un gesto que empieza en la tarjeta sea suyo hasta levantar el dedo: consume la pulsación, cada movimiento y la
+ * suelta. La barra es **hija** de la superficie de la página, que lleva el toque y la pulsación larga en sus propios
+ * modificadores, y un ancestro recibe todo lo que nadie consume: no basta con no dejar pasar los toques a lo de
+ * debajo, como las barras de arriba y abajo, que son hermanas de la página. Va en la pasada principal, que llega
+ * antes a los botones de dentro: lo que ellos toman, lo siguen tomando.
+ */
+private fun Modifier.keepGestures(): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false).consume()
+        do {
+            val event = awaitPointerEvent()
+            event.changes.forEach { it.consume() }
+        } while (event.changes.any { it.pressed })
     }
 }
 

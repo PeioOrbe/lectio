@@ -262,6 +262,7 @@ private fun BoxScope.Bars(
         bookmarked = data.bookmarked,
         tablet = tablet,
         canTrain = true,
+        canBookmark = true,
         onBack = {},
         onBookmark = {},
         onToc = {},

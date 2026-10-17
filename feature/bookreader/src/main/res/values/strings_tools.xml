@@ -46,6 +46,9 @@
     </plurals>
     <string name="tools_search_capped">Los %1$d primeros resultados: puede haber más.</string>
     <string name="tools_search_none">Ningún resultado para «%1$s».</string>
+    <!-- Lo que se escribe todavía no se ha buscado (se espera a que se deje de escribir): no se dice nada de cuántos
+         resultados tiene, ni «ninguno» ni los de la consulta anterior. -->
+    <string name="tools_search_searching">Buscando…</string>
     <string name="tools_search_open">Ir a la página</string>
 
     <!-- la cabecera de «Marcadores y subrayados» (G612) -->

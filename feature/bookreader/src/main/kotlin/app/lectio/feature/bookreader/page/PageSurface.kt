@@ -81,7 +81,7 @@ import app.lectio.feature.bookreader.tools.SelectionToolbar
  *   («Aa»). La posición se lee al dibujar (`graphicsLayer`): la animación no recompone nada.
  * - **TalkBack**: una página del cuerpo es un nodo con su texto —títulos incluidos— que se anuncia al cambiar
  *   (`liveRegion` educado), y la superficie lleva las tres acciones propias: página siguiente, anterior y mostrar los
- *   controles.
+ *   controles. En «Fin del capítulo» y «Fin» las lleva además su rótulo, que es lo que TalkBack enfoca ([PageLayer]).
  *
  * El lienzo va dentro de `ReaderDensity`: la letra de la página no sigue la escala del sistema (docs/07 §10); la barra
  * de la selección y las páginas de fin, que son controles, sí.
@@ -109,6 +109,8 @@ internal fun PageSurface(
         previous = stringResource(R.string.bookreader_a11y_previous_page),
         controls = stringResource(R.string.bookreader_a11y_show_controls),
     )
+    // las tres de TalkBack: leen el estado al usarlas, así que valen mientras no cambie el idioma
+    val actions = remember(labels) { labels.actions({ send(it) }) { latest.value.state.bars } }
     val slide = rememberPageSlide(state.page, state.comfort.pageAnimation, turns)
     val swipes = selection == null
     // los gestos, de fuera adentro: deslizar, tocar y seleccionar. La selección ve cada gesto la primera (y antes que
@@ -120,7 +122,7 @@ internal fun PageSurface(
             .background(colors.background)
             .testTag(PAGE_TAG)
             .semantics {
-                customActions = labels.actions(send) { latest.value.state.bars }
+                customActions = actions
                 if (spoken != null) {
                     text = AnnotatedString(spoken)
                     liveRegion = LiveRegionMode.Polite
@@ -149,6 +151,7 @@ internal fun PageSurface(
             act = { send(it) },
             modifier = Modifier.graphicsLayer { translationX = slide.direction * slide.offset.value * size.width },
             selection = selection,
+            endActions = actions,
         )
         if (handles != null) HandlesLayer(handles)
         if (laidOut != null && selection != null && state.sheet == null) {
@@ -167,7 +170,7 @@ private class SurfaceInput(
 )
 
 /** Los nombres de las tres acciones de TalkBack de la página (§5). */
-private class PageActionLabels(
+private data class PageActionLabels(
     val next: String,
     val previous: String,
     val controls: String,
@@ -196,6 +199,11 @@ private class PageActionLabels(
  * Una página, la que se ve o la que se va: el lienzo de una del cuerpo, con sus subrayados y [selection], o una de
  * las dos de fin. Lo de las de fin sale de su propia página y no de la que se ve: mientras se va, «Fin del capítulo»
  * sigue diciendo su capítulo.
+ *
+ * Una página de fin lleva también las tres acciones de TalkBack ([endActions]) en su rótulo, «Fin del capítulo» o
+ * «Fin». La superficie las lleva, pero en esas páginas no tiene texto propio y sí controles dentro, y TalkBack no pone
+ * el foco en un nodo así: solo ofrece las acciones del nodo enfocado, y no habría manera de volver a la página
+ * anterior ni de sacar las barras. El rótulo es un nodo que habla y no tiene hijos, así que TalkBack sí lo enfoca.
  */
 @Composable
 private fun PageLayer(
@@ -204,6 +212,7 @@ private fun PageLayer(
     act: (BookReaderIntent) -> Unit,
     modifier: Modifier,
     selection: TextSelection? = null,
+    endActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     Box(modifier.fillMaxSize()) {
         when (page) {
@@ -213,6 +222,7 @@ private fun PageLayer(
                 questions = state.chapterQuizzes[page.chapterSegmentId] ?: 0,
                 onQuiz = { act(BookReaderIntent.OpenChapterQuiz(page.chapterSegmentId)) },
                 onContinue = { act(BookReaderIntent.Next) },
+                headingActions = endActions,
             )
             is ShownPage.BookEnd -> BookEndPage(
                 title = state.title,
@@ -222,6 +232,7 @@ private fun PageLayer(
                 onFirstUnread = { act(BookReaderIntent.FirstUnread) },
                 onBookQuiz = { act(BookReaderIntent.OpenBookQuiz) },
                 onClose = { act(BookReaderIntent.Leave) },
+                headingActions = endActions,
             )
         }
     }
@@ -314,7 +325,9 @@ private fun SelectionLayer(
             onColor = { act(BookReaderIntent.Highlight(it)) },
             onDelete = { act(BookReaderIntent.DeleteHighlight) },
             onNote = {
-                act(BookReaderIntent.OpenSheet(ReaderSheet.Note(selection.highlightId, existing?.note.orEmpty())))
+                // el panel se lleva lo seleccionado y su cita: si la página cambia mientras se escribe, no se pierden
+                val note = ReaderSheet.Note(selection.highlightId, existing?.note.orEmpty(), selection, words)
+                act(BookReaderIntent.OpenSheet(note))
             },
             onDictionary = { act(BookReaderIntent.OpenSheet(ReaderSheet.Dictionary(words))) },
             onCopy = {

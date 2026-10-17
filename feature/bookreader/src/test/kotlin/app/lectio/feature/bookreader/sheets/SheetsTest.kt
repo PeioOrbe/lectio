@@ -31,7 +31,9 @@ import org.robolectric.annotation.Config
  * Los paneles del lector cómodo por lo que dicen y lo que devuelven (§5 y ajuste 8), en el móvil y en español, sin
  * la hoja modal —que Robolectric pone en otra ventana—: lo que va dentro de ella.
  *
- * - «Aa»: cada control devuelve los ajustes enteros con su cambio; el tamaño no pasa de los topes de [ComfortLimits];
+ * - «Aa»: cada control devuelve un cambio, que aplicado a los ajustes da los mismos con lo tocado cambiado, y dos
+ *   toques seguidos se suman aunque el panel no haya cambiado todavía; el tamaño no pasa de los topes de
+ *   [ComfortLimits];
  *   el interlineado se escribe con la coma del español; «Justificado, con guiones» mueve los dos ajustes; «Pasar
  *   página sin animación» es el contrario de animar; y la nota de la cursiva sintética sale solo con Atkinson (G590).
  * - El índice: tocar un capítulo lo devuelve; «Preguntas (N)» sale solo en los capítulos con preguntas listas y no en
@@ -158,9 +160,39 @@ class SheetsTest {
         compose.onAllNodesWithText("Leído").assertCountEquals(2)
     }
 
-    /** El panel «Aa» con [comfort]; devuelve, en orden, los ajustes que pide cada toque. */
+    /**
+     * Dos toques seguidos mientras el panel sigue enseñando los ajustes de antes —la página nueva tarda en cortarse—:
+     * cada cambio se aplica a lo último que se pidió, así que se suman y ninguno deshace al otro. Con los ajustes
+     * enteros armados sobre lo que enseña el panel, dos «A+» subían un paso y «Anchos» devolvía el tamaño de antes.
+     */
+    @Test
+    fun dosToquesSeguidosSeSumanAunqueElPanelNoHayaCambiadoTodavia() {
+        val shown = ComfortPreferences(fontSizeSp = START_SP, justified = true, hyphenated = true)
+        val changes = aaChanges(shown)
+        compose.onNodeWithContentDescription("Letra más grande").performClick()
+        compose.onNodeWithContentDescription("Letra más grande").performClick()
+        compose.onNodeWithText("Anchos").performScrollTo().performClick()
+        compose.onNodeWithText("Justificado, con guiones").performScrollTo().performClick()
+        compose.onNodeWithText("Justificado, con guiones").performScrollTo().performClick()
+
+        val result = changes.fold(shown) { comfort, change -> change(comfort) }
+        result.fontSizeSp shouldBe START_SP + 2 * ComfortLimits.FONT_STEP_SP
+        result.margins shouldBe ComfortMargins.WIDE
+        result.justified shouldBe true
+        result.hyphenated shouldBe true
+    }
+
+    /** El panel «Aa» con [comfort]; devuelve, en orden, los ajustes que da cada toque aplicado a [comfort]. */
     private fun aa(comfort: ComfortPreferences): List<ComfortPreferences> {
         val changes = mutableListOf<ComfortPreferences>()
+        compose.setContent { Themed { AaSheetContent(comfort, onChange = { changes += it(comfort) }) } }
+        compose.waitForIdle()
+        return changes
+    }
+
+    /** El panel «Aa» con [comfort], que no cambia al tocarlo; devuelve, en orden, el cambio que pide cada toque. */
+    private fun aaChanges(comfort: ComfortPreferences): List<(ComfortPreferences) -> ComfortPreferences> {
+        val changes = mutableListOf<(ComfortPreferences) -> ComfortPreferences>()
         compose.setContent { Themed { AaSheetContent(comfort, onChange = { changes += it }) } }
         compose.waitForIdle()
         return changes
@@ -197,5 +229,6 @@ class SheetsTest {
 
     private companion object {
         const val ITALIC_NOTE = "Atkinson no tiene cursiva propia"
+        const val START_SP = 19f
     }
 }

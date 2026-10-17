@@ -58,6 +58,7 @@ import app.lectio.domain.TextRepository
 import app.lectio.engine.ingest.ChunkConfig
 import app.lectio.engine.ingest.ComposedText
 import app.lectio.engine.ingest.Heading
+import app.lectio.engine.tokenizer.LanguageProfile
 import app.lectio.engine.tokenizer.SpanishProfile
 import app.lectio.engine.tokenizer.Tokenizer
 import app.lectio.feature.bookreader.page.BookLayoutInput
@@ -71,6 +72,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -178,10 +180,17 @@ internal class RigTexts : TextRepository by rigUnused<TextRepository>() {
 /**
  * Las sesiones con sus fragmentos, como Room: el paso 0 de una sesión de un texto es su espejo; cerrar una sesión
  * no suma nada a ningún perfil (el lector cómodo no suma, G578, y el RSVP de los tests no se cierra).
+ *
+ * Con una [gate] puesta, guardar un fragmento y cerrar una sesión **esperan** a que el test la abra, como una base
+ * de verdad que tarda: sin ella, los dobles en memoria no suspenden nunca, y lo pedido queda escrito antes de que
+ * nadie mire si se esperó a que lo estuviera.
  */
 internal class RigSessions : SessionRepository by rigUnused<SessionRepository>() {
     private val sessions = MutableStateFlow<Map<String, SessionRecord>>(emptyMap())
     private val blockRows = MutableStateFlow<List<BlockRecord>>(emptyList())
+
+    /** Lo que esperan las escrituras de fragmentos y los cierres; null, nada. */
+    var gate: CompletableDeferred<Unit>? = null
 
     /** Todas, en el orden en que se abrieron. */
     val all: List<SessionRecord> get() = sessions.value.values.toList()
@@ -203,6 +212,7 @@ internal class RigSessions : SessionRepository by rigUnused<SessionRepository>()
         closed: SessionRecord,
         addToTotals: Boolean,
     ): Boolean {
+        gate?.await()
         val wasOpen = sessions.value[closed.id]?.isOpen == true
         update(closed)
         return wasOpen
@@ -217,6 +227,7 @@ internal class RigSessions : SessionRepository by rigUnused<SessionRepository>()
         samples: List<PresentationSampleRecord>,
         events: List<InteractionRecord>,
     ) {
+        gate?.await()
         update(session)
         blockRows.value += block
     }
@@ -328,6 +339,20 @@ internal class RigNoQuizzes : BookQuizRepository by rigUnused<BookQuizRepository
     override fun observeSummariesOf(textId: String): Flow<List<BookQuizSummary>> = flowOf(emptyList())
 }
 
+/**
+ * El español de verdad, contando cuántas palabras ha tokenizado quien lo use ([words]): el tokenizador pide las
+ * sílabas de cada palabra una vez, así que lo que suba [words] mientras el test mira es lo que se tokenizó entonces.
+ */
+internal class CountingProfile(private val base: LanguageProfile = SpanishProfile()) : LanguageProfile by base {
+    var words = 0
+        private set
+
+    override fun syllables(word: String): Int {
+        words++
+        return base.syllables(word)
+    }
+}
+
 /** Sin estilos guardados: la página se pinta en redonda (`TextStyles.EMPTY`). */
 internal class RigAssets : TextAssetRepository by rigUnused<TextAssetRepository>() {
     override suspend fun stylesOf(textId: String): TextStyles? = null
@@ -351,7 +376,7 @@ internal class ComfortReaderRig(
     val bookmarks = RigBookmarks()
     val highlights = RigHighlights()
     val enqueuer = RigEnqueuer()
-    val profile = SpanishProfile()
+    val profile = CountingProfile()
     private val textIds = RigIds("t")
     private val segmentIds = RigIds("k")
     val lifecycle = SessionLifecycle(sessions, clock, RigIds("s"))
@@ -385,6 +410,7 @@ internal class ComfortReaderRig(
                 limit: Int,
             ): List<ComfortPaceSample> = paceOf(textId, limit)
         },
+        profile = profile,
     )
 
     /** El `nanoTime` del cronómetro del lector, lejos de cero como en un móvil. */
@@ -397,6 +423,9 @@ internal class ComfortReaderRig(
 
     /** Si cada fuente nueva corta las páginas también a mitad de una palabra ([FakePageSource]). */
     var splitWords = false
+
+    /** Lo que lanza cortar las páginas, como un paginador que falla; null, no falla. */
+    var pagingFails: Exception? = null
 
     var device = DeviceContext("rig", appVersionCode = 1, displayRefreshHz = 60f, powerSaveActive = false)
 
@@ -536,6 +565,7 @@ internal class ComfortReaderRig(
         spec: LayoutSpec,
         ignored: CoroutineScope,
     ): FakePageSource {
+        pagingFails?.let { throw it }
         val chars = (charsPerPage * DEFAULT_FONT_SP / spec.comfort.fontSizeSp).toInt()
         val geometry = ComfortGeometry(
             columnPx = spec.widthPx.toFloat(),

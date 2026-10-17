@@ -105,7 +105,9 @@
     <string name="bookreader_end_keep_reading">Seguir leyendo</string>
     <string name="bookreader_end_book">Fin</string>
     <string name="bookreader_end_book_finished">Has leído el libro entero</string>
-    <string name="bookreader_end_book_finished_note">Leer en páginas no es una medida: no sale en tus estadísticas ni cambia tu entrenamiento.</string>
+    <!-- No dice que no salga en las estadísticas: releer en páginas un trozo con una sonda de retención pendiente la
+         saca de la curva, y la tarjeta de retención lo cuenta (G596). -->
+    <string name="bookreader_end_book_finished_note">Leer en páginas no es una medida: no cuenta como entrenamiento ni mueve tu nivel.</string>
     <string name="bookreader_end_book_reached">Has llegado al final</string>
     <plurals name="bookreader_end_chunks_left">
         <item quantity="one">Queda %1$d trozo sin leer. El libro no está terminado hasta leerlo.</item>
@@ -124,6 +126,12 @@
     <string name="bookreader_unavailable_body_missing">Falta el texto de este libro en el móvil (una restauración no lo trae): vuelve a importar el original.</string>
     <string name="bookreader_unavailable_no_chunks">Este texto no tiene ninguna palabra que leer.</string>
     <string name="bookreader_unavailable_back">Volver</string>
+
+    <!-- «No se pudo abrir»: abrir el libro o cortar su primera página falló. Se dice, en vez de dejar la pantalla en
+         blanco, sin decir por qué —no se sabe— ni prometer que la próxima vez saldrá bien. Vuelve con
+         bookreader_unavailable_back. -->
+    <string name="bookreader_failed_title">No se pudo abrir el libro</string>
+    <string name="bookreader_failed_reason">Algo falló al leerlo del móvil o al cortarlo en páginas. Vuelve e inténtalo otra vez.</string>
 
     <!-- TalkBack (§5): la página es un nodo con su texto y tres acciones propias. -->
     <string name="bookreader_a11y_next_page">Página siguiente</string>

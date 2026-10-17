@@ -94,6 +94,7 @@ class BarsTest {
                         bookmarked = true,
                         tablet = false,
                         canTrain = true,
+                        canBookmark = true,
                         onBack = {},
                         onBookmark = {},
                         onToc = {},
@@ -160,6 +161,23 @@ class BarsTest {
         compose.onNodeWithContentDescription("Índice").assertExists()
     }
 
+    /** En las páginas de fin no hay página que marcar: sin `canBookmark`, sin marcador, que no pondría nada. */
+    @Test
+    fun sinPoderMarcarNoHayMarcadorEnElMovil() {
+        top(tablet = false, bookmarked = false, canTrain = false, canBookmark = false)
+        compose.onNodeWithContentDescription("Poner un marcador en esta página").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Quitar el marcador de esta página").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Volver").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET_QUALIFIERS)
+    fun sinPoderMarcarNoHayMarcadorEnLaTableta() {
+        top(tablet = true, bookmarked = false, canTrain = false, canBookmark = false)
+        compose.onNodeWithContentDescription("Poner un marcador en esta página").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Índice").assertExists()
+    }
+
     /** El marcador dice lo que hará el toque: ponerlo o quitarlo. */
     @Test
     fun elMarcadorDiceLoQueHara() {
@@ -212,6 +230,7 @@ class BarsTest {
         bookmarked: Boolean,
         canTrain: Boolean,
         chapter: String = "Capítulo primero",
+        canBookmark: Boolean = true,
     ): List<String> {
         val calls = mutableListOf<String>()
         compose.setContent {
@@ -222,6 +241,7 @@ class BarsTest {
                     bookmarked = bookmarked,
                     tablet = tablet,
                     canTrain = canTrain,
+                    canBookmark = canBookmark,
                     onBack = { calls += "back" },
                     onBookmark = { calls += "bookmark" },
                     onToc = { calls += "toc" },

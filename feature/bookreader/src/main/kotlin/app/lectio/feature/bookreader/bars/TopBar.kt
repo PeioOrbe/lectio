@@ -46,8 +46,10 @@ import app.lectio.feature.bookreader.R
  *   como la maqueta de la tableta.
  *
  * El marcador va relleno, en el color del acento, si la página tiene uno ([bookmarked]); su descripción para TalkBack
- * dice lo que hará el toque («Poner…» o «Quitar el marcador de esta página»). La píldora sale solo con [canTrain],
- * que es falso en las páginas de fin: desde «Fin» no hay primera palabra de página que presentar.
+ * dice lo que hará el toque («Poner…» o «Quitar el marcador de esta página»). Sale solo con [canBookmark], que es
+ * falso en las páginas de fin: allí no hay página que marcar, y un botón que dice «Poner un marcador» sin ponerlo
+ * mentiría. La píldora sale solo con [canTrain], también falso en las páginas de fin: desde «Fin» no hay primera
+ * palabra de página que presentar.
  *
  * [onBack] **sale del lector**, como el «Volver a la ficha» de la maqueta: no recorre el orden de «Atrás» (§5:
  * selección, panel, barras y salir), porque con la barra a la vista ese orden solo escondería la barra.
@@ -64,6 +66,7 @@ fun TopBar(
     bookmarked: Boolean,
     tablet: Boolean,
     canTrain: Boolean,
+    canBookmark: Boolean,
     onBack: () -> Unit,
     onBookmark: () -> Unit,
     onToc: () -> Unit,
@@ -87,7 +90,7 @@ fun TopBar(
                 BarIcon(ComfortIcons.back, stringResource(R.string.bookreader_bar_back), chrome, onBack)
                 TitleBlock(title, chapter, chrome, Modifier.weight(1f))
                 ToolIcons(tools, chrome)
-                BookmarkIcon(bookmarked, chrome, onBookmark)
+                if (canBookmark) BookmarkIcon(bookmarked, chrome, onBookmark)
                 if (canTrain) {
                     Spacer(Modifier.width(6.dp))
                     TrainPill(chrome, onTrain)
@@ -97,7 +100,7 @@ fun TopBar(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BarIcon(ComfortIcons.back, stringResource(R.string.bookreader_bar_back), chrome, onBack)
                 TitleBlock(title, chapter, chrome, Modifier.weight(1f))
-                BookmarkIcon(bookmarked, chrome, onBookmark)
+                if (canBookmark) BookmarkIcon(bookmarked, chrome, onBookmark)
             }
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,

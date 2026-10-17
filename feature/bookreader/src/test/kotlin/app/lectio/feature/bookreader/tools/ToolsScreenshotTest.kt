@@ -155,7 +155,9 @@ class ToolsScreenshotTest {
         hits.map { book.body.substring(it.start, it.end).lowercase().replace('í', 'i') }.distinct() shouldBe
             listOf(QUERY)
         capture("search") {
-            SheetOverPage { SearchSheetContent(QUERY, hits, chapters, onQuery = {}, onPick = {}) }
+            SheetOverPage {
+                SearchSheetContent(QUERY, hits, searchedFor = QUERY, chapters, onQuery = {}, onPick = {})
+            }
         }
     }
 

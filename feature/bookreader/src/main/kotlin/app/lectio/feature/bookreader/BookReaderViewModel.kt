@@ -31,6 +31,7 @@ import app.lectio.domain.SearchHit
 import app.lectio.domain.SettingsRepository
 import app.lectio.domain.TextMarks
 import app.lectio.domain.TextOverview
+import app.lectio.engine.tokenizer.LanguageProfile
 import app.lectio.feature.bookreader.page.BookLayoutInput
 import app.lectio.feature.bookreader.page.LayoutSpec
 import app.lectio.feature.bookreader.page.PageSource
@@ -56,6 +57,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -83,7 +85,8 @@ import kotlinx.coroutines.withContext
  * cierra —con «Aa» abierto, al cerrarlo—.
  *
  * Todo lo que toca el estado corre en el hilo principal; lo que cambia la página a la vista, además, de uno en uno
- * ([nav]). Lo que falla al leer o escribir fuera del ejecutor se registra ([warn]) y no se lleva el proceso.
+ * ([nav]). Lo que falla al leer o escribir fuera del ejecutor se registra ([warn]) y no se lleva el proceso; si lo que
+ * falla es abrir el libro o su primer aterrizaje, además se dice ([BookReaderUiState.Failed]), con «Volver».
  */
 @Suppress("TooManyFunctions", "LongParameterList") // una función por transición; una costura por parámetro
 @HiltViewModel
@@ -109,14 +112,15 @@ class BookReaderViewModel internal constructor(
         overview: ObserveTextOverview,
         offers: ObserveBookQuizOffer,
         marks: ObserveTextMarks,
-        markActions: MarkActions,
+        actions: MarkActions,
         firstUnread: FindFirstUnread,
         history: ComfortHistory,
+        lang: LanguageProfile,
         settings: SettingsRepository,
         paginator: PaginatorFactory,
         savedState: SavedStateHandle,
     ) : this(
-        BookReaderUseCases(openBook, comfort, progress, overview, offers, marks, markActions, firstUnread, history),
+        BookReaderUseCases(openBook, comfort, progress, overview, offers, marks, actions, firstUnread, history, lang),
         settings,
         paginator::create,
         savedState,
@@ -171,7 +175,9 @@ class BookReaderViewModel internal constructor(
     private var sheet: ReaderSheet? = null
     private var selection: TextSelection? = null
     private var marks = TextMarks.EMPTY
+    private var markPercents: MarkPercents? = null
     private var hits: List<SearchHit> = emptyList()
+    private var searchedFor: String? = null
     private var quizzes: Map<String, Int> = emptyMap()
     private var overview: TextOverview? = null
     private var bookQuizVisible = false
@@ -180,8 +186,8 @@ class BookReaderViewModel internal constructor(
     private var screenHeld = true
     private var pageVersion = 0
 
-    /** El porcentaje del libro en un offset del cuerpo (el de cada marca); una sola función, para la igualdad. */
-    private val percentOf: (Int) -> Int = { offset -> book?.words?.let { it.percentAt(it.wordAt(offset)) } ?: 0 }
+    /** El porcentaje del libro en el offset de una marca, ya calculado; una sola función, para la igualdad. */
+    private val percentOf: (Int) -> Int = { offset -> markPercents?.percentAt(offset) ?: 0 }
 
     init {
         collect(touches.screenTimeout()) { release() }
@@ -195,7 +201,7 @@ class BookReaderViewModel internal constructor(
         if (this.textId != null) return
         this.textId = textId
         this.bodyOffset = bodyOffset
-        launchSafely { open(textId) }
+        launchSafely { orFailed(::failed) { open(textId) } }
     }
 
     @Suppress("CyclomaticComplexMethod") // un caso por intent, sin lógica anidada
@@ -220,7 +226,7 @@ class BookReaderViewModel internal constructor(
             is BookReaderIntent.OpenSheet -> openSheet(intent.sheet)
             BookReaderIntent.CloseSheet -> closeSheet()
             is BookReaderIntent.Query -> search(intent.text)
-            is BookReaderIntent.ChangeComfort -> launchSafely { settings.update { it.copy(comfort = intent.comfort) } }
+            is BookReaderIntent.ChangeComfort -> launchSafely { settings.changeComfort(intent.change) }
             is BookReaderIntent.Layout -> onScreen(intent.spec)
             is BookReaderIntent.Device -> onDevice(intent.device)
             is BookReaderIntent.Returned -> onReturned(intent.place)
@@ -241,6 +247,7 @@ class BookReaderViewModel internal constructor(
             is ComfortOpening.Ready -> {
                 val b = opening.book
                 search = withContext(work) { BookSearch(b.body) }
+                markPercents = MarkPercents.of(b, use.profile)
                 input = layoutInputOf(b)
                 chapterTicks = ticksOf(b)
                 landings = Landings(b, use, memory, { checkNotNull(pages) }, ::bookEndNow)
@@ -257,8 +264,14 @@ class BookReaderViewModel internal constructor(
         val ready = book != null && wantedSpec() != null && device != null
         if (ready && !landing && pages == null) {
             landing = true
-            launchNav { firstLanding(checkNotNull(book)) }
+            launchNav { orFailed(::failed) { firstLanding(checkNotNull(book)) } }
         }
+    }
+
+    /** Abrir o el primer aterrizaje fallaron: se dice, con «Volver», en vez de quedarse en blanco para siempre. */
+    private fun failed(error: Exception) {
+        warn("el lector en páginas no pudo abrir el libro", error)
+        _uiState.value = BookReaderUiState.Failed
     }
 
     private suspend fun firstLanding(b: ComfortBook) {
@@ -459,7 +472,11 @@ class BookReaderViewModel internal constructor(
                 checkPresentation()
                 render()
             }
-            else -> launchNav { repaginate() }
+            else -> {
+                // el panel «Aa» dice ya los ajustes nuevos; la página vieja sigue a la vista hasta tener la nueva
+                render()
+                launchNav { repaginate() }
+            }
         }
     }
 
@@ -544,8 +561,13 @@ class BookReaderViewModel internal constructor(
 
     // ---- paneles, selección y marcas ----
 
+    /**
+     * Las barras y la selección no se ven a la vez: la barra de la selección se coloca sobre la página entera y la de
+     * arriba la taparía, con los toques. Sacar las barras («Mostrar controles» de TalkBack) quita la selección.
+     */
     private fun setBars(visible: Boolean) {
         bars = visible
+        if (visible) selection = null
         render()
     }
 
@@ -576,7 +598,10 @@ class BookReaderViewModel internal constructor(
         render()
     }
 
-    /** Selecciona dentro de la página (G626); tocar un subrayado lo selecciona entero, con su id. */
+    /**
+     * Selecciona dentro de la página (G626); tocar un subrayado lo selecciona entero, con su id. Seleccionar esconde
+     * las barras, que taparían la barra de la selección ([setBars]).
+     */
     private fun select(
         start: Int,
         end: Int,
@@ -585,6 +610,7 @@ class BookReaderViewModel internal constructor(
         val existing = marks.highlights.firstOrNull { it.startOffset == start && it.endOffset == end }
         val from = start.coerceIn(page.startOffset, page.endOffset)
         val to = end.coerceIn(from, page.endOffset)
+        if (existing != null || from < to) bars = false
         when {
             existing != null -> setSelection(TextSelection(start, end, existing.id))
             from < to -> setSelection(TextSelection(from, to, null))
@@ -619,11 +645,14 @@ class BookReaderViewModel internal constructor(
         launchSafely { use.removeMark(key) }
     }
 
-    /** La nota del panel: la de su subrayado o la de lo seleccionado, que se subraya al guardarla. */
+    /**
+     * La nota del panel: la de su subrayado o la de lo seleccionado **cuando se abrió el panel**, que se subraya al
+     * guardarla. Lo lleva el panel: si la página cambió mientras se escribía, la selección ya no está.
+     */
     private fun saveNote(text: String?) {
         val writer = marksWriter ?: return
         val note = sheet as? ReaderSheet.Note ?: return
-        val sel = selection
+        val sel = note.selected ?: selection
         closeSheet()
         setSelection(null)
         launchSafely { writer.note(note.highlightId, sel, text) }
@@ -654,7 +683,8 @@ class BookReaderViewModel internal constructor(
         b: ComfortBook,
     ) {
         collect(settings.preferences.map { it.coherent().comfort }.distinctUntilChanged(), ::onComfort)
-        collect(use.marks(textId)) {
+        // el porcentaje de cada marca, antes de publicarla: fuera del hilo principal y con su propio mapa de palabras
+        collect(use.marks(textId).onEach { m -> withContext(work) { markPercents?.include(m) } }) {
             marks = it
             pageVersion++
             render()
@@ -670,8 +700,10 @@ class BookReaderViewModel internal constructor(
             render()
         }
         collect(sources.filterNotNull().flatMapLatest { it.paginatedUpTo }, ::onPaginated)
-        collect(query.debounce(SEARCH_DEBOUNCE_MILLIS).mapLatest { q -> find(q, b) }) {
-            hits = it
+        // los aciertos, con la consulta que los dio: hasta que llegan, la búsqueda no sabe nada de la nueva
+        collect(query.debounce(SEARCH_DEBOUNCE_MILLIS).mapLatest { q -> q to find(q, b) }) { (q, found) ->
+            hits = found
+            searchedFor = q
             render()
         }
     }
@@ -740,7 +772,7 @@ class BookReaderViewModel internal constructor(
             page = page,
             pageInChapter = p.pageInChapter(page),
             pagesInChapter = p.pagesInChapter(page, counts),
-            minutesLeft = minutesLeft(page, chapter?.endWord, word),
+            minutesLeft = minutesLeftOf(pace, page, chapter?.endWord, word),
             bookPercent = b.words.percentAt(word),
             sliderWord = word,
             totalWords = b.words.totalWords,
@@ -750,11 +782,12 @@ class BookReaderViewModel internal constructor(
             bars = bars,
             sheet = sheet,
             selection = selection,
-            bookmarked = bookmarked(page),
+            bookmarked = marks.bookmarkedOn(page),
             canTrain = canTrain(),
             screenHeld = screenHeld,
             marks = marks,
             searchHits = hits,
+            searchedFor = searchedFor,
             chapters = b.chapters,
             chapterIndex = p.chapterIndexOf(page),
             chapterQuiz = chapter?.segmentId?.let { quizzes[it] },
@@ -764,25 +797,6 @@ class BookReaderViewModel internal constructor(
             pageVersion = pageVersion,
             percentAt = percentOf,
         )
-    }
-
-    /**
-     * «aprox. N min de capítulo» (G608): las palabras del capítulo desde [word] —el ancla si cae en la página, si
-     * no su primera palabra— al ritmo de este libro en páginas. Solo en una página del cuerpo, y nunca un WPM.
-     */
-    private fun minutesLeft(
-        page: ShownPage,
-        chapterEnd: Int?,
-        word: Int,
-    ): Int? = if (page is ShownPage.Text && chapterEnd != null) {
-        ComfortPace.minutesLeft(pace, chapterEnd - word)
-    } else {
-        null
-    }
-
-    private fun bookmarked(page: ShownPage): Boolean {
-        val laidOut = (page as? ShownPage.Text)?.page ?: return false
-        return marks.bookmarks.any { it.bodyOffset in laidOut.startOffset until laidOut.endOffset }
     }
 
     // ---- corrutinas ----

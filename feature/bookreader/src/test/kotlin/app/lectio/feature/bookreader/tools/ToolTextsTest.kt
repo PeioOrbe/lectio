@@ -1,7 +1,9 @@
 package app.lectio.feature.bookreader.tools
 
 import androidx.compose.ui.text.font.FontWeight
+import app.lectio.domain.BookSearch
 import app.lectio.domain.SearchHit
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -10,8 +12,9 @@ import io.kotest.matchers.shouldBe
 
 /**
  * Lo que las herramientas escriben, sin Android: la nota que se guarda de un borrador —en blanco es «sin nota»
- * (`HighlightRecord.note` null)—, lo seleccionado tal como lo dice el título del diccionario, y el recorte de un
- * acierto de la búsqueda con su coincidencia en negrita.
+ * (`HighlightRecord.note` null)—, lo seleccionado tal como lo dice el título del diccionario, el recorte de un
+ * acierto de la búsqueda con su coincidencia en negrita y lo que la búsqueda dice de cuántos aciertos hay, que no
+ * afirma nada de una consulta que todavía no se ha buscado (G611).
  */
 class ToolTextsTest : StringSpec({
 
@@ -46,6 +49,27 @@ class ToolTextsTest : StringSpec({
             listOf(Triple(FontWeight.Bold, 4, 9))
     }
 
+    "lo que todavía no se ha buscado no tiene «Ningún resultado» ni los resultados de la consulta de antes" {
+        val rocin = List(ROCIN_HITS) { n ->
+            SearchHit(start = n * HIT_GAP, end = n * HIT_GAP + 5, chapter = 0, snippet = "rocín", match = 0..4)
+        }
+
+        withClue("la primera búsqueda del libro, mientras se escribe: aún no se ha buscado nada") {
+            searchStatusOf("r", emptyList(), searchedFor = null) shouldBe SearchStatus.SEARCHING
+            searchStatusOf("r", emptyList(), searchedFor = "") shouldBe SearchStatus.SEARCHING
+        }
+        withClue("abierta desde la selección con otra palabra: los aciertos son de la anterior") {
+            searchStatusOf("vellorí", rocin, searchedFor = "rocin") shouldBe SearchStatus.SEARCHING
+        }
+        withClue("ya buscada, dice lo que encontró") {
+            searchStatusOf("r", emptyList(), searchedFor = "r") shouldBe SearchStatus.NONE
+            searchStatusOf("rocin", rocin, searchedFor = "rocin") shouldBe SearchStatus.HITS
+        }
+        searchStatusOf("  ", rocin, searchedFor = "rocin") shouldBe SearchStatus.NOTHING
+        val capped = List(BookSearch.DEFAULT_LIMIT) { rocin.first() }
+        searchStatusOf("rocin", capped, searchedFor = "rocin") shouldBe SearchStatus.CAPPED
+    }
+
     "un tramo que se sale del recorte se acota, y uno vacío no pone negrita" {
         val outside = SearchHit(start = 0, end = 5, chapter = 0, snippet = "rocín", match = 2..40)
         snippetOf(outside).spanStyles.map { it.start to it.end } shouldContainExactly listOf(2 to 5)
@@ -56,5 +80,7 @@ class ToolTextsTest : StringSpec({
 }) {
     private companion object {
         const val OPEN_BOOK = 0x1F4D6
+        const val ROCIN_HITS = 8
+        const val HIT_GAP = 100
     }
 }

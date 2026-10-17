@@ -148,7 +148,7 @@ class BookReaderViewModelTest : StringSpec({
             val before = rig.sessions.all.single()
 
             rig.send(vm, BookReaderIntent.OpenSheet(ReaderSheet.Aa))
-            rig.send(vm, BookReaderIntent.ChangeComfort(ComfortPreferences(fontSizeSp = BIGGER_FONT_SP)))
+            rig.send(vm, BookReaderIntent.ChangeComfort { it.copy(fontSizeSp = BIGGER_FONT_SP) })
             withClue("con «Aa» abierto se pinta con la letra nueva y la sesión sigue") {
                 rig.sources shouldHaveSize 2
                 vm.reading().comfort.fontSizeSp shouldBe BIGGER_FONT_SP
@@ -422,7 +422,7 @@ class BookReaderViewModelTest : StringSpec({
             rig.readPage(vm)
             vm.reading().volumeKeysTurnPages shouldBe false
 
-            rig.send(vm, BookReaderIntent.ChangeComfort(ComfortPreferences(volumeKeys = true)))
+            rig.send(vm, BookReaderIntent.ChangeComfort { it.copy(volumeKeys = true) })
             vm.reading().volumeKeysTurnPages shouldBe true
             withClue("las teclas de volumen no van a la sesión (G586): sigue abierta") {
                 rig.sessions.all.single().isOpen shouldBe true
@@ -444,9 +444,10 @@ class BookReaderViewModelTest : StringSpec({
             val vm = rig.viewModel()
             rig.open(vm, text.id)
             val page = vm.reading().page.shouldBeInstanceOf<ShownPage.Text>().page
+            // la selección y las barras no se ven a la vez (la barra de arriba taparía la de la selección): el orden
+            // se recorre con la selección y el panel, y después con el panel y las barras
             rig.send(
                 vm,
-                BookReaderIntent.ToggleBars,
                 BookReaderIntent.OpenSheet(ReaderSheet.Toc),
                 BookReaderIntent.Select(page.startOffset, page.startOffset + SELECTED_CHARS),
             )
@@ -455,6 +456,7 @@ class BookReaderViewModelTest : StringSpec({
             rig.send(vm, BookReaderIntent.Back)
             vm.reading().selection.shouldBeNull()
             vm.reading().sheet shouldBe ReaderSheet.Toc
+            rig.send(vm, BookReaderIntent.ToggleBars)
             rig.send(vm, BookReaderIntent.Back)
             vm.reading().sheet.shouldBeNull()
             vm.reading().bars shouldBe true
@@ -474,15 +476,10 @@ class BookReaderViewModelTest : StringSpec({
             rig.open(vm, text.id)
             rig.readPage(vm)
             val session = rig.sessions.all.single()
-            val page = vm.reading().page.shouldBeInstanceOf<ShownPage.Text>().page
-            rig.send(
-                vm,
-                BookReaderIntent.ToggleBars,
-                BookReaderIntent.Select(page.startOffset, page.startOffset + SELECTED_CHARS),
-            )
+            rig.send(vm, BookReaderIntent.ToggleBars, BookReaderIntent.OpenSheet(ReaderSheet.Toc))
 
             rig.send(vm, BookReaderIntent.Leave)
-            withClue("con la selección y las barras a la vista, sale a la primera") {
+            withClue("con un panel y las barras a la vista, que «Atrás» cerraría antes, sale a la primera") {
                 rig.events shouldContainExactly listOf(BookReaderEvent.Exit)
             }
             rig.sessions.get(session.id).shouldNotBeNull().isOpen shouldBe false

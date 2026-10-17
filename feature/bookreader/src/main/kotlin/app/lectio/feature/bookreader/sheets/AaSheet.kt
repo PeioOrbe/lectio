@@ -64,7 +64,10 @@ import kotlin.math.roundToInt
 /**
  * El panel «Aa» del lector cómodo (§5, G586 y G589), como la maqueta aprobada: el tema, la letra, el tamaño, el
  * interlineado, los márgenes y tres interruptores —justificado con guiones, pasar página sin animación y pasar
- * página con el volumen—. Sin estado: cada toque es [onChange] con los ajustes enteros ya cambiados.
+ * página con el volumen—. Sin estado: cada toque es [onChange] con **un cambio**, que quien lo recibe aplica a los
+ * últimos ajustes pedidos, no a [comfort], que puede ir por detrás mientras se corta la página nueva. Elegir un tema,
+ * una letra, un interlineado o unos márgenes pone ese; «A−» y «A+» bajan o suben un paso desde el tamaño de entonces, y
+ * un interruptor da la vuelta al ajuste de entonces: dos toques seguidos se suman, y uno no deshace al anterior.
  *
  * - **Se aplica en vivo**: quien lo recibe guarda los ajustes y la página se vuelve a pintar debajo, a la vista,
  *   porque la hoja no oscurece la página (sin velo). Al cerrar el panel ([onDismiss]) se aplica la regla de G586:
@@ -87,7 +90,7 @@ import kotlin.math.roundToInt
 @Composable
 fun AaSheet(
     comfort: ComfortPreferences,
-    onChange: (ComfortPreferences) -> Unit,
+    onChange: (change: (ComfortPreferences) -> ComfortPreferences) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val chrome = comfortChrome()
@@ -112,7 +115,7 @@ fun AaSheet(
 @Composable
 internal fun AaSheetContent(
     comfort: ComfortPreferences,
-    onChange: (ComfortPreferences) -> Unit,
+    onChange: (change: (ComfortPreferences) -> ComfortPreferences) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val chrome = comfortChrome()
@@ -124,14 +127,14 @@ internal fun AaSheetContent(
             .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
     ) {
         Section(stringResource(R.string.bookreader_aa_theme), chrome) {
-            ThemeChoices(comfort.theme, chrome) { onChange(comfort.copy(theme = it)) }
+            ThemeChoices(comfort.theme, chrome) { theme -> onChange { it.copy(theme = theme) } }
         }
         Section(stringResource(R.string.bookreader_aa_font), chrome) {
             Segmented(
                 options = ComfortLimits.FONTS,
                 selected = comfort.font,
                 chrome = chrome,
-                onSelect = { onChange(comfort.copy(font = it)) },
+                onSelect = { font -> onChange { it.copy(font = font) } },
             ) { font, color -> SegmentText(fontName(font), color, comfortFontFamily(font)) }
             if (comfort.font == FontFamilyId.ATKINSON_HYPERLEGIBLE_NEXT) {
                 Text(
@@ -154,7 +157,7 @@ internal fun AaSheetContent(
                 options = ComfortMargins.entries,
                 selected = comfort.margins,
                 chrome = chrome,
-                onSelect = { onChange(comfort.copy(margins = it)) },
+                onSelect = { margins -> onChange { it.copy(margins = margins) } },
             ) { margins, color -> SegmentText(marginsName(margins), color) }
         }
         Switches(comfort, chrome, onChange)
@@ -290,7 +293,7 @@ private fun SegmentText(
 private fun SizeStepper(
     comfort: ComfortPreferences,
     chrome: ComfortChrome,
-    onChange: (ComfortPreferences) -> Unit,
+    onChange: (change: (ComfortPreferences) -> ComfortPreferences) -> Unit,
 ) {
     val size = comfort.fontSizeSp
     val shown = size.roundToInt()
@@ -310,7 +313,7 @@ private fun SizeStepper(
             enabled = size > ComfortLimits.MIN_FONT_SP,
             chrome = chrome,
             glyphSize = 15,
-        ) { onChange(comfort.stepFont(-ComfortLimits.FONT_STEP_SP)) }
+        ) { onChange { it.stepFont(-ComfortLimits.FONT_STEP_SP) } }
         Text(
             stringResource(R.string.bookreader_aa_size_value, shown),
             fontWeight = FontWeight.Bold,
@@ -323,7 +326,7 @@ private fun SizeStepper(
             enabled = size < ComfortLimits.MAX_FONT_SP,
             chrome = chrome,
             glyphSize = 19,
-        ) { onChange(comfort.stepFont(ComfortLimits.FONT_STEP_SP)) }
+        ) { onChange { it.stepFont(ComfortLimits.FONT_STEP_SP) } }
     }
 }
 
@@ -364,7 +367,7 @@ private fun ComfortPreferences.stepFont(step: Float): ComfortPreferences =
 private fun LineHeights(
     comfort: ComfortPreferences,
     chrome: ComfortChrome,
-    onChange: (ComfortPreferences) -> Unit,
+    onChange: (change: (ComfortPreferences) -> ComfortPreferences) -> Unit,
 ) {
     val format = decimalFormat()
     val selected = ComfortLimits.LINE_HEIGHTS.minBy { abs(it - comfort.lineHeightEm) }
@@ -372,7 +375,7 @@ private fun LineHeights(
         options = ComfortLimits.LINE_HEIGHTS,
         selected = selected,
         chrome = chrome,
-        onSelect = { onChange(comfort.copy(lineHeightEm = it)) },
+        onSelect = { em -> onChange { it.copy(lineHeightEm = em) } },
     ) { em, color ->
         val text = format.format(em.toDouble())
         val description = stringResource(R.string.bookreader_aa_line_height_value, text)
@@ -380,33 +383,45 @@ private fun LineHeights(
     }
 }
 
-/** Los tres interruptores, separados por una raya fina, como en la maqueta. */
+/**
+ * Los tres interruptores, separados por una raya fina, como en la maqueta. Cada toque da la vuelta al ajuste tal como
+ * está en los últimos pedidos, no como lo pinta el interruptor: dos toques seguidos lo dejan como estaba.
+ */
 @Composable
 private fun Switches(
     comfort: ComfortPreferences,
     chrome: ComfortChrome,
-    onChange: (ComfortPreferences) -> Unit,
+    onChange: (change: (ComfortPreferences) -> ComfortPreferences) -> Unit,
 ) {
     Column {
         SwitchRow(
             label = stringResource(R.string.bookreader_aa_justified),
             checked = comfort.justified && comfort.hyphenated,
             chrome = chrome,
-        ) { onChange(comfort.copy(justified = it, hyphenated = it)) }
+        ) { _ -> onChange(::toggledJustified) }
         HorizontalDivider(color = chrome.outline)
         SwitchRow(
             label = stringResource(R.string.bookreader_aa_no_animation),
             checked = !comfort.pageAnimation,
             chrome = chrome,
-        ) { onChange(comfort.copy(pageAnimation = !it)) }
+        ) { _ -> onChange { it.copy(pageAnimation = !it.pageAnimation) } }
         HorizontalDivider(color = chrome.outline)
         SwitchRow(
             label = stringResource(R.string.bookreader_aa_volume_keys),
             checked = comfort.volumeKeys,
             chrome = chrome,
             hint = stringResource(R.string.bookreader_aa_volume_keys_hint),
-        ) { onChange(comfort.copy(volumeKeys = it)) }
+        ) { _ -> onChange { it.copy(volumeKeys = !it.volumeKeys) } }
     }
+}
+
+/**
+ * «Justificado, con guiones» al revés de como está en [comfort]: un solo interruptor para los dos ajustes, encendido
+ * si están los dos; al tocarlo los pone los dos igual.
+ */
+private fun toggledJustified(comfort: ComfortPreferences): ComfortPreferences {
+    val on = !(comfort.justified && comfort.hyphenated)
+    return comfort.copy(justified = on, hyphenated = on)
 }
 
 /** Un interruptor con su texto: la fila entera se toca, y TalkBack la lee como un interruptor. */

@@ -64,7 +64,6 @@ import app.lectio.feature.bookreader.bars.TOUCH_TARGET
 import app.lectio.feature.bookreader.bars.TopBar
 import app.lectio.feature.bookreader.bars.comfortChrome
 import app.lectio.feature.bookreader.page.PageSurface
-import app.lectio.feature.bookreader.page.PageText
 import app.lectio.feature.bookreader.page.PageTurns
 import app.lectio.feature.bookreader.sheets.AaSheet
 import app.lectio.feature.bookreader.sheets.TocSheet
@@ -84,7 +83,8 @@ import kotlinx.coroutines.launch
  * - **Cargando** no pinta nada: se ve el fondo de la ventana hasta tener la página, sin adivinar el tema de los
  *   ajustes, que todavía no se conocen (un fogonazo sepia sobre un tema oscuro sería peor que esperar).
  * - **No disponible** dice el motivo con su frase y ofrece «Volver» ([BookReaderIntent.Leave]), sin escribir nada.
- *   Sin ajustes a la vista, va en el tema de fábrica del lector cómodo (sepia).
+ *   Sin ajustes a la vista, va en el tema de fábrica del lector cómodo (sepia). **No se pudo abrir** es igual, para
+ *   cuando abrir el libro o cortar su primera página falló: sin ella, «Cargando» se quedaba en blanco para siempre.
  * - **Leyendo**, todo en `LectioReaderTheme(comfort.theme)`: la página ([PageSurface]), las barras encima cuando se
  *   piden —que siguen la escala de letra del sistema: solo la página va en `ReaderDensity`— y los paneles («Aa», el
  *   índice, las marcas, la búsqueda, la nota y el diccionario), que son hojas en su propia ventana.
@@ -103,7 +103,10 @@ fun BookReaderScreen(
     when (state) {
         BookReaderUiState.Loading -> Box(modifier.fillMaxSize())
         is BookReaderUiState.Unavailable -> LectioReaderTheme(UNAVAILABLE_THEME.theme) {
-            UnavailablePage(state.reason, onIntent, modifier)
+            NoPage(R.string.bookreader_unavailable_title, reasonOf(state.reason), onIntent, modifier)
+        }
+        BookReaderUiState.Failed -> LectioReaderTheme(UNAVAILABLE_THEME.theme) {
+            NoPage(R.string.bookreader_failed_title, R.string.bookreader_failed_reason, onIntent, modifier)
         }
         is BookReaderUiState.Reading -> LectioReaderTheme(state.comfort.theme) {
             ReadingScreen(state, onIntent, modifier)
@@ -219,6 +222,7 @@ private fun BoxScope.Bars(
         bookmarked = state.bookmarked,
         tablet = state.tablet,
         canTrain = state.canTrain,
+        canBookmark = state.canBookmark,
         onBack = { act(BookReaderIntent.Leave) },
         onBookmark = { act(BookReaderIntent.ToggleBookmark) },
         onToc = { act(BookReaderIntent.OpenSheet(ReaderSheet.Toc)) },
@@ -275,7 +279,7 @@ private fun ReaderSheets(
         null -> Unit
         ReaderSheet.Aa -> AaSheet(
             comfort = state.comfort,
-            onChange = { act(BookReaderIntent.ChangeComfort(it)) },
+            onChange = { change -> act(BookReaderIntent.ChangeComfort(change)) },
             onDismiss = close,
         )
         ReaderSheet.Toc -> TocSheet(
@@ -309,6 +313,7 @@ private fun ReaderSheets(
         is ReaderSheet.Search -> SearchSheet(
             query = sheet.query,
             hits = state.searchHits,
+            searchedFor = state.searchedFor,
             chapters = state.chapters,
             onQuery = onQuery,
             onPick = { jump(it.start) },
@@ -342,7 +347,8 @@ private fun DictionaryFor(
 
 /**
  * La nota de [sheet]: la de su subrayado —con su cita y la nota que tenga— o, sin él, la de lo seleccionado, que se
- * subraya al guardarla. La cita de lo seleccionado sale de la página a la vista, donde está (G626).
+ * subraya al guardarla. La cita de lo seleccionado la lleva el panel, que la tomó de la página al abrirse (G626): si
+ * la página cambia mientras se escribe, la cita no se va con ella.
  */
 @Composable
 private fun NoteFor(
@@ -352,15 +358,8 @@ private fun NoteFor(
     onClose: () -> Unit,
 ) {
     val existing = sheet.highlightId?.let { id -> state.marks.highlights.firstOrNull { it.id == id } }
-    val page = (state.page as? ShownPage.Text)?.page
-    val selection = state.selection
-    val quote = existing?.quote ?: if (page != null && selection != null) {
-        PageText.between(page, selection.start, selection.end)
-    } else {
-        ""
-    }
     NoteEditorSheet(
-        quote = quote,
+        quote = existing?.quote ?: sheet.quote,
         note = existing?.note,
         onSave = { act(BookReaderIntent.SaveNote(it)) },
         onDismiss = onClose,
@@ -368,12 +367,17 @@ private fun NoteFor(
 }
 
 /**
- * «No disponible» (§5 y ajuste 7): el libro no se abre en páginas, por [reason], con la frase de cada motivo —cada
- * uno se arregla en un sitio distinto (P1)— y «Volver». No escribe nada.
+ * Una pantalla sin página, con su titular [title], su explicación [message] y «Volver» ([BookReaderIntent.Leave]):
+ *
+ * - **«No disponible»** (§5 y ajuste 7): el libro no se abre en páginas, con la frase de cada motivo —cada uno se
+ *   arregla en un sitio distinto (P1)—. No escribe nada.
+ * - **«No se pudo abrir»** ([BookReaderUiState.Failed]): abrir el libro o cortar su primera página falló. Lo dice, en
+ *   vez de dejar la pantalla en blanco, sin prometer que otra vez saldrá bien ni decir por qué, que no se sabe.
  */
 @Composable
-private fun UnavailablePage(
-    reason: ComfortUnavailable,
+private fun NoPage(
+    @StringRes title: Int,
+    @StringRes message: Int,
     onIntent: (BookReaderIntent) -> Unit,
     modifier: Modifier,
 ) {
@@ -395,7 +399,7 @@ private fun UnavailablePage(
                 .padding(horizontal = 28.dp, vertical = 24.dp),
         ) {
             Text(
-                stringResource(R.string.bookreader_unavailable_title),
+                stringResource(title),
                 color = chrome.content,
                 fontFamily = LiterataFontFamily,
                 fontWeight = FontWeight.Bold,
@@ -405,7 +409,7 @@ private fun UnavailablePage(
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                stringResource(reasonOf(reason)),
+                stringResource(message),
                 color = chrome.muted,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
@@ -431,8 +435,11 @@ internal fun reasonOf(reason: ComfortUnavailable): Int = when (reason) {
     ComfortUnavailable.NO_CHUNKS -> R.string.bookreader_unavailable_no_chunks
 }
 
-/** Los ajustes de fábrica del lector cómodo: el tema de «No disponible», que no tiene los del lector a la vista. */
+/**
+ * Los ajustes de fábrica del lector cómodo: el tema de «No disponible» y de «No se pudo abrir», que no tienen los del
+ * lector a la vista.
+ */
 private val UNAVAILABLE_THEME = ComfortPreferences()
 
-/** Lo más ancho que se pone «No disponible», en la tableta. */
+/** Lo más ancho que se pone una pantalla sin página, en la tableta. */
 private val UNAVAILABLE_MAX_WIDTH = 520.dp

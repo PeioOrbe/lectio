@@ -26,8 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
@@ -55,6 +57,9 @@ import app.lectio.feature.bookreader.bars.comfortChrome
  *
  * Solo sale con preguntas listas (quien la pone mira `unavailable == null`, nunca `visible`); si aun así llega con 0,
  * no promete nada y solo ofrece seguir. Sin [label] (un capítulo sin título) dice solo «Fin del capítulo».
+ *
+ * [headingActions] son las acciones de TalkBack de la página (anterior, siguiente, mostrar los controles), que van en
+ * el rótulo «Fin del capítulo»: es el nodo de la página que TalkBack enfoca.
  */
 @Composable
 fun ChapterEndPage(
@@ -63,6 +68,7 @@ fun ChapterEndPage(
     onQuiz: () -> Unit,
     onContinue: () -> Unit,
     modifier: Modifier = Modifier,
+    headingActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     val chrome = comfortChrome()
     EndLayout(modifier) {
@@ -78,7 +84,7 @@ fun ChapterEndPage(
                 .clearAndSetSemantics {},
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Kicker(stringResource(R.string.bookreader_end_chapter), chrome)
+            Kicker(stringResource(R.string.bookreader_end_chapter), chrome, headingActions)
             if (label.isNotBlank()) {
                 Text(
                     label,
@@ -119,6 +125,10 @@ fun ChapterEndPage(
  * [bookQuiz] es la regla de `withBookQuiz` (`visible`), como el resumen del RSVP: la pantalla del cuestionario ya
  * explica la espera. El tiempo leído en páginas que pinta la maqueta no está: el lector no lo tiene (es de la ficha,
  * `ObserveTimeReadInPages`), y lo que no se tiene no se inventa.
+ *
+ * [headingActions] son las acciones de TalkBack de la página, que van en el rótulo «Fin», como en [ChapterEndPage]:
+ * un libro terminado se abre aquí (G630), y sin ellas no habría manera de volver a la última página ni de sacar las
+ * barras.
  */
 @Composable
 fun BookEndPage(
@@ -130,12 +140,13 @@ fun BookEndPage(
     onBookQuiz: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    headingActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     val chrome = comfortChrome()
     val gaps = !finished && chunksLeft > 0
     EndLayout(modifier) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Kicker(stringResource(R.string.bookreader_end_book), chrome)
+            Kicker(stringResource(R.string.bookreader_end_book), chrome, headingActions)
             if (title.isNotBlank()) {
                 Text(
                     title,
@@ -195,11 +206,15 @@ private fun EndLayout(
     }
 }
 
-/** El rótulo de arriba, «Fin del capítulo» o «Fin», en mayúsculas espaciadas; para TalkBack, un encabezado. */
+/**
+ * El rótulo de arriba, «Fin del capítulo» o «Fin», en mayúsculas espaciadas; para TalkBack, un encabezado con las
+ * acciones de la página ([actions]). Es un nodo que habla y no tiene hijos: TalkBack lo enfoca y ofrece sus acciones.
+ */
 @Composable
 private fun Kicker(
     text: String,
     chrome: ComfortChrome,
+    actions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     Text(
         text.uppercase(),
@@ -212,6 +227,7 @@ private fun Kicker(
         modifier = Modifier.clearAndSetSemantics {
             contentDescription = text
             heading()
+            if (actions.isNotEmpty()) customActions = actions
         },
     )
 }

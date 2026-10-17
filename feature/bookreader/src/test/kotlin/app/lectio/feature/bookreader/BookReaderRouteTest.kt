@@ -6,11 +6,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.and
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,7 +28,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.requestFocus
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -51,9 +59,10 @@ import org.robolectric.annotation.Config
 /**
  * La ruta del lector cómodo (capas-cd §5 y §6) sin el ViewModel: [BookReaderHost] con un estado que pone el test y
  * los intents apuntados en una lista. Lo que se prueba es lo que solo hace la interfaz —el ciclo de vida, el foco, el
- * regreso del RSVP, «Atrás», las teclas de volumen, los toques y «No disponible»— y que cada evento del lector llegue
- * a su destino. Lo que el lector hace con cada intent (el orden de «Atrás», la sesión) lo prueba
- * `BookReaderViewModelTest`.
+ * regreso del RSVP, «Atrás», las teclas de volumen (con el foco que la pantalla pide ella sola), los toques, las
+ * acciones de TalkBack de las páginas de fin, el marcador que no sale en ellas, «No disponible» y «No se pudo abrir»—
+ * y que cada evento del lector llegue a su destino. Lo que el lector hace con cada intent (el orden de «Atrás», la
+ * sesión) lo prueba `BookReaderViewModelTest`.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = PHONE_QUALIFIERS)
@@ -71,6 +80,7 @@ class BookReaderRouteTest {
     private var exits = 0
     private val trained = mutableListOf<Triple<String, String, Int>>()
     private val quizzes = mutableListOf<Pair<String, String?>>()
+    private var focusManager: FocusManager? = null
 
     @Test
     fun alComponerseDiceElDispositivoYLaPantallaEntera() {
@@ -209,6 +219,62 @@ class BookReaderRouteTest {
         withClue("con una selección abierta, las teclas no pasan página (G636)") { actions().shouldBeEmpty() }
     }
 
+    /**
+     * G636: la pantalla toma el foco ella sola al entrar, y lo vuelve a pedir cada vez que las teclas vuelven a pasar
+     * página —al cerrar un panel o quitar la selección—, aunque algo se lo hubiera llevado mientras tanto.
+     */
+    @Test
+    fun laPantallaTomaElFocoAlEntrarYLoRecuperaAlVolverAPasarPagina() {
+        val volume = ComfortPreferences(volumeKeys = true)
+        state = reading(comfort = volume)
+        show()
+        compose.onNodeWithTag(BookReaderTags.SCREEN).assertIsFocused()
+        pressVolume(Key.VolumeDown)
+        actions() shouldContainExactly listOf(BookReaderIntent.Next)
+
+        // con una selección no pasan página; mientras, otra cosa se lleva el foco
+        compose.runOnIdle { state = reading(comfort = volume, selection = TextSelection(0, 4, null)) }
+        compose.runOnIdle { checkNotNull(focusManager).clearFocus(force = true) }
+        compose.onNodeWithTag(BookReaderTags.SCREEN).assertIsNotFocused()
+        compose.runOnIdle { state = reading(comfort = volume) }
+
+        withClue("al quitar la selección, la pantalla vuelve a pedir el foco y la tecla pasa página") {
+            compose.onNodeWithTag(BookReaderTags.SCREEN).assertIsFocused()
+            intents.clear()
+            pressVolume(Key.VolumeDown)
+            actions() shouldContainExactly listOf(BookReaderIntent.Next)
+        }
+    }
+
+    /**
+     * §5: TalkBack llega a las tres acciones de la página también en «Fin» y en «Fin del capítulo». Las lleva su
+     * rótulo, que habla y no tiene hijos —así lo enfoca TalkBack—; la superficie, que en esas páginas no tiene texto y
+     * sí controles dentro, no la enfoca.
+     */
+    @Test
+    fun enLasPaginasDeFinElRotuloLlevaLasTresAccionesDeLaPagina() {
+        state = reading(page = ShownPage.BookEnd(true, 0, PageSpan(WORDS, WORDS, PageKind.BOOK_END)))
+        show()
+        endHeadingActs(string(R.string.bookreader_end_book))
+
+        compose.runOnIdle {
+            state = reading(page = ShownPage.ChapterEnd(0, "cap-0", PageSpan(WORDS, WORDS, PageKind.CHAPTER_END)))
+        }
+        endHeadingActs(string(R.string.bookreader_end_chapter))
+    }
+
+    /** En «Fin» no hay página que marcar: la barra no ofrece un marcador que no pondría nada (como la píldora). */
+    @Test
+    fun enLasPaginasDeFinLaBarraNoOfreceElMarcador() {
+        state = reading(page = ShownPage.BookEnd(true, 0, PageSpan(WORDS, WORDS, PageKind.BOOK_END)), bars = true)
+        show()
+        compose.onNodeWithContentDescription(string(R.string.bookreader_bar_toc)).assertExists()
+        compose.onNodeWithContentDescription(string(R.string.bookreader_bar_bookmark_add)).assertDoesNotExist()
+
+        compose.runOnIdle { state = reading(bars = true) }
+        compose.onNodeWithContentDescription(string(R.string.bookreader_bar_bookmark_add)).assertExists()
+    }
+
     @Test
     fun unToqueEnCadaFranjaDeLaPagina() {
         show()
@@ -256,6 +322,19 @@ class BookReaderRouteTest {
         actions() shouldContainExactly listOf(BookReaderIntent.Leave)
     }
 
+    /** Si abrir el libro falló, no se queda en blanco: lo dice, sin decir por qué, y «Volver» sale. */
+    @Test
+    fun noSePudoAbrirLoDiceYVolverSale() {
+        state = BookReaderUiState.Failed
+        show()
+        compose.onNodeWithText(string(R.string.bookreader_failed_title)).assertExists()
+        compose.onNodeWithText(string(R.string.bookreader_failed_reason)).assertExists()
+
+        compose.onNodeWithText(string(R.string.bookreader_unavailable_back)).performClick()
+        compose.waitForIdle()
+        actions() shouldContainExactly listOf(BookReaderIntent.Leave)
+    }
+
     // ---- ayudas ----
 
     /** Compone la ruta con [state], [returned] y los destinos de este test, en [owner] y [window] si se dan. */
@@ -264,6 +343,7 @@ class BookReaderRouteTest {
         window: WindowInfo? = null,
     ) {
         compose.setContent {
+            focusManager = LocalFocusManager.current
             val lifecycle = owner ?: LocalLifecycleOwner.current
             val windowInfo = window ?: LocalWindowInfo.current
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle, LocalWindowInfo provides windowInfo) {
@@ -302,12 +382,40 @@ class BookReaderRouteTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
     }
 
+    /**
+     * Pulsa [key] en la pantalla **sin pedirle el foco**: la tecla llega a lo que lo tenga, y quien se lo da a la
+     * pantalla es ella misma al componerse y cada vez que vuelven a pasar página (G636). Si el test lo pidiera, pasaría
+     * aunque la pantalla no lo hiciera, y en el móvil el volumen seguiría siendo del sistema.
+     */
     private fun pressVolume(key: Key) {
         compose.waitForIdle()
-        val screen = compose.onNodeWithTag(BookReaderTags.SCREEN)
-        screen.requestFocus()
-        screen.performKeyInput { pressKey(key) }
+        compose.onNodeWithTag(BookReaderTags.SCREEN).performKeyInput { pressKey(key) }
         compose.waitForIdle()
+    }
+
+    /**
+     * El rótulo [label] de una página de fin: un encabezado que habla y no tiene hijos —lo que TalkBack enfoca— con las
+     * tres acciones de la página, que mandan, por este orden, la siguiente, la anterior y sacar las barras.
+     */
+    private fun endHeadingActs(label: String) {
+        intents.clear()
+        val heading = compose.onNode(
+            hasContentDescription(label) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading),
+        )
+        val node = heading.fetchSemanticsNode()
+        withClue("«$label» habla y no tiene hijos: TalkBack lo enfoca") { node.children.shouldBeEmpty() }
+        val actions = node.config[SemanticsActions.CustomActions]
+        actions.map { it.label } shouldContainExactly listOf(
+            string(R.string.bookreader_a11y_next_page),
+            string(R.string.bookreader_a11y_previous_page),
+            string(R.string.bookreader_a11y_show_controls),
+        )
+        compose.runOnIdle { actions.forEach { it.action() } }
+        actions() shouldContainExactly listOf(
+            BookReaderIntent.Next,
+            BookReaderIntent.Previous,
+            BookReaderIntent.ToggleBars,
+        )
     }
 
     /** Un toque a [fraction] del ancho de la página, a media altura: lejos de las barras, si se ven. */
@@ -382,6 +490,7 @@ class BookReaderRouteTest {
             screenHeld = true,
             marks = TextMarks.EMPTY,
             searchHits = emptyList(),
+            searchedFor = null,
             chapters = listOf(BookChapter(0, "cap-0", "Capítulo primero", 0, 100, 0, WORDS)),
             chapterIndex = 0,
             chapterQuiz = null,

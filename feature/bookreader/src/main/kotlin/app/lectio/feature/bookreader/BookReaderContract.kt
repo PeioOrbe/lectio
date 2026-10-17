@@ -77,10 +77,18 @@ sealed interface ReaderSheet {
     /** Las apps de diccionario para [word] (G610). */
     data class Dictionary(val word: String) : ReaderSheet
 
-    /** La nota del subrayado [highlightId]; null, la de lo seleccionado, que se subraya al guardarla. */
+    /**
+     * La nota del subrayado [highlightId]; null, la de lo seleccionado, que se subraya al guardarla.
+     *
+     * Lo seleccionado lo lleva **el panel** ([selected], con su cita [quote]) y no la página: mientras se escribe,
+     * la página puede cambiar sola —una provisional por la de verdad (ajuste 13), otras medidas— y cambiar de página
+     * quita la selección. Sin esto, «Guardar» no tenía nada que subrayar y la nota se perdía sin decir nada.
+     */
     data class Note(
         val highlightId: String?,
         val draft: String,
+        val selected: TextSelection? = null,
+        val quote: String = "",
     ) : ReaderSheet
 }
 
@@ -103,6 +111,14 @@ sealed interface BookReaderUiState {
     data class Unavailable(val reason: ComfortUnavailable) : BookReaderUiState
 
     /**
+     * Abrir el libro o aterrizar en su primera página falló: unos trozos que no caben en el cuerpo, un fallo al leer
+     * del móvil o al cortar las páginas. Se dice y se ofrece «Volver», en vez de dejar la pantalla en blanco para
+     * siempre, como pide docs/07 de lo que no puede seguir. No se dice por qué, que no se sabe, ni se promete que la
+     * próxima vez saldrá bien. El fallo queda registrado.
+     */
+    data object Failed : BookReaderUiState
+
+    /**
      * Leyendo. Lo que no es obvio:
      *
      * - [pageInChapter] y [pagesInChapter]: «Página X de Y» **del capítulo** (G607), desde 1. X es null en una
@@ -118,11 +134,14 @@ sealed interface BookReaderUiState {
      *   cada capítulo que las tiene, por su segmento (ajuste 8: el índice ofrece «Preguntas (N)»).
      * - [readChapters]: los `BookChapter.index` de los capítulos con todos sus trozos leídos (la marca del índice).
      * - [bookQuizVisible]: «Fin» ofrece el cuestionario del libro, con la regla de la ficha (`visible`).
+     * - [searchHits] son los aciertos de la búsqueda [searchedFor], que es la consulta que ya se buscó: mientras lo
+     *   que se escribe no es esa, la búsqueda no ha dicho nada de ello todavía. null antes de la primera.
      * - [pageVersion]: cambia con la página, las marcas o la selección: el lienzo la lee al dibujar.
-     * - [percentAt]: el porcentaje del libro en un offset del cuerpo, con la regla de la ficha
+     * - [percentAt]: el porcentaje del libro en el offset de una marca, con la regla de la ficha
      *   (`BodyWordMap.percentAt` de `wordAt`): el de cada marca en «Marcadores y subrayados». Es un **sitio** y no
-     *   lo leído. Es siempre la misma función mientras el libro está abierto, así que no cambia la igualdad del
-     *   estado de una pasada a otra.
+     *   lo leído. Ya está calculado cuando llega la marca —fuera del hilo principal y sin tocar las palabras de la
+     *   página, `MarkPercents`—: pedirlo no tokeniza nada. Es siempre la misma función mientras el libro está
+     *   abierto, así que no cambia la igualdad del estado de una pasada a otra.
      */
     data class Reading(
         val title: String,
@@ -145,6 +164,7 @@ sealed interface BookReaderUiState {
         val screenHeld: Boolean,
         val marks: TextMarks,
         val searchHits: List<SearchHit>,
+        val searchedFor: String?,
         val chapters: List<BookChapter>,
         val chapterIndex: Int,
         val chapterQuiz: Int?,
@@ -164,6 +184,14 @@ sealed interface BookReaderUiState {
          */
         val volumeKeysTurnPages: Boolean
             get() = comfort.volumeKeys && sheet == null && selection == null
+
+        /**
+         * Si la barra ofrece el marcador de la página: solo en una página del cuerpo con texto, que es donde poner o
+         * quitar un marcador hace algo. En «Fin del capítulo» y «Fin» no sale, como la píldora de entrenar: un botón
+         * que dice «Poner un marcador en esta página» y no pone nada sería mentir.
+         */
+        val canBookmark: Boolean
+            get() = (page as? ShownPage.Text)?.page?.let { it.startOffset < it.endOffset } == true
     }
 }
 
@@ -232,8 +260,13 @@ sealed interface BookReaderIntent {
     /** Lo que se busca, según se escribe. */
     data class Query(val text: String) : BookReaderIntent
 
-    /** Un cambio del panel «Aa», que se guarda en los ajustes y se aplica en vivo. */
-    data class ChangeComfort(val comfort: ComfortPreferences) : BookReaderIntent
+    /**
+     * Un cambio del panel «Aa», que se guarda en los ajustes y se aplica en vivo. Es un **cambio** ([change]) y no
+     * unos ajustes enteros: se aplica a los últimos pedidos, no a los que pintaba el panel al tocarlo. Hasta que la
+     * página nueva está cortada el panel puede seguir enseñando los de antes, y con ajustes enteros dos toques
+     * seguidos de «A+» subían un solo paso, y «A+» y enseguida «Anchos» deshacía el tamaño.
+     */
+    data class ChangeComfort(val change: (ComfortPreferences) -> ComfortPreferences) : BookReaderIntent
 
     /**
      * Las medidas de la pantalla. [LayoutSpec.comfort] no cuenta: el lector pone el de los ajustes, así que la

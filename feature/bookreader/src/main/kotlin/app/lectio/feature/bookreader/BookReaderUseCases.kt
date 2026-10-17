@@ -13,6 +13,7 @@ import app.lectio.domain.ObserveBookQuizOffer
 import app.lectio.domain.ObserveTextMarks
 import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.OpenComfortBook
+import app.lectio.engine.tokenizer.LanguageProfile
 import app.lectio.feature.bookreader.page.LaidOutPage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +38,8 @@ import kotlinx.coroutines.flow.map
  * - [marks] y [markActions]: los marcadores y subrayados (G594, G612).
  * - [firstUnread]: «Ir al primero sin leer» (G583).
  * - [history]: lo leído en páginas, para «aprox. N min de capítulo» (G608).
+ * - [profile]: el idioma con que se cuentan las palabras, el mismo que el del libro abierto: con él se hace el mapa
+ *   de palabras propio del porcentaje de las marcas ([MarkPercents]), para no tocar el de la página.
  */
 @Suppress("LongParameterList") // un caso de uso por dependencia, como los inyecta Hilt
 internal class BookReaderUseCases(
@@ -49,6 +52,7 @@ internal class BookReaderUseCases(
     val markActions: MarkActions,
     val firstUnread: FindFirstUnread,
     val history: ComfortHistory,
+    val profile: LanguageProfile,
 )
 
 /**

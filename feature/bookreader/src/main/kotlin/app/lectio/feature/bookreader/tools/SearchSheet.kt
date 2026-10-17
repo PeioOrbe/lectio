@@ -45,8 +45,10 @@ import app.lectio.feature.bookreader.R
  *
  * **Presenta lo que le pasan**: buscar no es cosa suya. Cada cambio del campo va a [onQuery], y el ViewModel busca
  * con [BookSearch] —sin mayúsculas ni tildes, y la ñ como n, que es lo que el campo explica debajo— tras un
- * `debounce` de Flow, fuera del hilo principal; [hits] llega cuando termina. Mientras tanto se ven los aciertos de
- * la consulta anterior, como en cualquier búsqueda que va escribiendo.
+ * `debounce` de Flow, fuera del hilo principal; [hits] llega cuando termina, con la consulta que los dio
+ * ([searchedFor]). Mientras tanto se ven los aciertos de la consulta anterior, como en cualquier búsqueda que va
+ * escribiendo, pero **no se dice cuántos hay** de lo que se escribe: «Buscando…» hasta que esa consulta se ha buscado
+ * ([searchStatusOf]), y no «Ningún resultado» de algo que todavía no se buscó.
  *
  * [query] es con lo que se abre (lo seleccionado, si se llegó desde la barra de la selección); el campo es de la
  * hoja ([rememberSaveable]), para que escribir no dependa de la vuelta por el ViewModel. Abierta sin nada, pone el
@@ -56,14 +58,49 @@ import app.lectio.feature.bookreader.R
 fun SearchSheet(
     query: String,
     hits: List<SearchHit>,
+    searchedFor: String?,
     chapters: List<BookChapter>,
     onQuery: (String) -> Unit,
     onPick: (SearchHit) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ToolSheet(onDismiss) {
-        SearchSheetContent(query, hits, chapters, onQuery, onPick, autoFocus = query.isBlank())
+        SearchSheetContent(query, hits, searchedFor, chapters, onQuery, onPick, autoFocus = query.isBlank())
     }
+}
+
+/** Lo que dice la búsqueda de cuántos aciertos hay ([searchStatusOf]). */
+internal enum class SearchStatus {
+    /** Nada: el campo está vacío. */
+    NOTHING,
+
+    /** «Buscando…»: lo que hay en el campo todavía no se ha buscado. */
+    SEARCHING,
+
+    /** «Ningún resultado para «x»». */
+    NONE,
+
+    /** «Los N primeros resultados: puede haber más», en el tope de [BookSearch]. */
+    CAPPED,
+
+    /** «N resultados». */
+    HITS,
+}
+
+/**
+ * Lo que se dice de los aciertos con [text] en el campo: [hits] son los de la consulta [searchedFor], así que si no es
+ * [text] todavía no se sabe nada de él —ni que no tenga ninguno ni que tenga los de antes—.
+ */
+internal fun searchStatusOf(
+    text: String,
+    hits: List<SearchHit>,
+    searchedFor: String?,
+): SearchStatus = when {
+    text.isBlank() -> SearchStatus.NOTHING
+    searchedFor != text -> SearchStatus.SEARCHING
+    hits.isEmpty() -> SearchStatus.NONE
+    hits.size >= BookSearch.DEFAULT_LIMIT -> SearchStatus.CAPPED
+    else -> SearchStatus.HITS
 }
 
 /**
@@ -85,6 +122,7 @@ internal fun snippetOf(hit: SearchHit): AnnotatedString = buildAnnotatedString {
 internal fun SearchSheetContent(
     query: String,
     hits: List<SearchHit>,
+    searchedFor: String?,
     chapters: List<BookChapter>,
     onQuery: (String) -> Unit,
     onPick: (SearchHit) -> Unit,
@@ -120,7 +158,7 @@ internal fun SearchSheetContent(
                 .fillMaxWidth()
                 .focusRequester(focus),
         )
-        SearchStatus(text, hits)
+        SearchStatusLine(text, hits, searchedFor)
         LazyColumn(Modifier.fillMaxWidth()) {
             items(hits, key = { it.start }) { hit ->
                 HitRow(hit, labels[hit.chapter].orEmpty(), onPick)
@@ -132,19 +170,22 @@ internal fun SearchSheetContent(
 }
 
 /**
- * Cuántos aciertos hay: nada con el campo vacío; «Ningún resultado para «x»» si no hay; y, si se llegó al tope de
- * [BookSearch], que puede haber más, porque no se sabe.
+ * Cuántos aciertos hay ([searchStatusOf]): nada con el campo vacío; «Buscando…» mientras lo escrito no se ha buscado;
+ * «Ningún resultado para «x»» si no hay; y, si se llegó al tope de [BookSearch], que puede haber más, porque no se
+ * sabe.
  */
 @Composable
-private fun SearchStatus(
+private fun SearchStatusLine(
     text: String,
     hits: List<SearchHit>,
+    searchedFor: String?,
 ) {
-    if (text.isBlank()) return
-    val status = when {
-        hits.isEmpty() -> stringResource(R.string.tools_search_none, text.trim())
-        hits.size >= BookSearch.DEFAULT_LIMIT -> stringResource(R.string.tools_search_capped, hits.size)
-        else -> pluralStringResource(R.plurals.tools_search_hits, hits.size, hits.size)
+    val status = when (searchStatusOf(text, hits, searchedFor)) {
+        SearchStatus.NOTHING -> return
+        SearchStatus.SEARCHING -> stringResource(R.string.tools_search_searching)
+        SearchStatus.NONE -> stringResource(R.string.tools_search_none, text.trim())
+        SearchStatus.CAPPED -> stringResource(R.string.tools_search_capped, hits.size)
+        SearchStatus.HITS -> pluralStringResource(R.plurals.tools_search_hits, hits.size, hits.size)
     }
     Text(status, style = MaterialTheme.typography.bodyMedium, color = secondaryText())
 }

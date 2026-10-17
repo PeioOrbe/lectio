@@ -18,7 +18,8 @@ import org.robolectric.annotation.Config
 /**
  * Las dos páginas de fin del lector cómodo (§3 y §5) por lo que dicen y lo que devuelven, en el móvil y en español:
  *
- * - «Fin» dice «Has leído el libro entero» o «Has llegado al final» (G583), cuántos trozos quedan sin leer con su
+ * - «Fin» dice «Has leído el libro entero» o «Has llegado al final» (G583) —y, con el libro leído, que leer en
+ *   páginas no es una medida sin negar que salga en las estadísticas (G596)—, cuántos trozos quedan sin leer con su
  *   plural, «Ir al primero sin leer» solo si queda alguno, «Responder las preguntas del libro» solo si procede y
  *   siempre «Cerrar el libro»;
  * - «Fin del capítulo» dice cuántas preguntas hay, que no son una medida, y ofrece responderlas o seguir; sin
@@ -35,6 +36,10 @@ class EndPagesTest {
         val calls = bookEnd(finished = true, chunksLeft = 0, bookQuiz = true)
         compose.onNodeWithText("Has leído el libro entero").assertExists()
         compose.onNodeWithText("Leer en páginas no es una medida", substring = true).assertExists()
+        // G596: releer en páginas un trozo con una sonda pendiente la saca de la curva de retención, y la tarjeta lo
+        // cuenta: leer en páginas sí puede salir en las estadísticas, y la nota no puede negarlo
+        compose.onNodeWithText("estadísticas", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("no cuenta como entrenamiento ni mueve tu nivel", substring = true).assertExists()
         compose.onNodeWithText("Ir al primero sin leer").assertDoesNotExist()
         compose.onNodeWithText("Responder las preguntas del libro").performScrollTo().performClick()
         compose.onNodeWithText("Cerrar el libro").performScrollTo().performClick()

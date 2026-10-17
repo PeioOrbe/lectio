@@ -144,6 +144,7 @@ abstract class BookReaderScreenshotTest {
             screenHeld = true,
             marks = TextMarks(bookmarks = emptyList(), highlights = listOf(highlightOf(book))),
             searchHits = emptyList(),
+            searchedFor = null,
             chapters = chapters,
             chapterIndex = chapter.index,
             chapterQuiz = null,

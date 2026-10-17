@@ -12,6 +12,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import java.time.Duration
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 
@@ -19,7 +20,9 @@ import kotlinx.coroutines.async
  * El ejecutor de la sesión cómoda ([ComfortRunner]) y el tiempo activo del lector ([ReadingClock]), con la tanda de
  * verdad (`ComfortSitting`) sobre los dobles de [ComfortReaderRig] (capas-cd §3 «El ejecutor» y «Sin tracker»):
  *
- * - lo pedido se escribe en orden, y [ComfortRunner.drain] no vuelve hasta que está escrito;
+ * - lo pedido se escribe en orden, y [ComfortRunner.drain] no vuelve hasta que está escrito: con una base que tarda
+ *   (`RigSessions.gate`), porque con los dobles en memoria todo queda escrito antes de mirar, y un `drain` que no
+ *   esperase nada pasaría igual;
  * - una sesión que caducó estando fuera se dice una sola vez, como run perdido;
  * - cerrado, no admite más tareas y no se queda esperando;
  * - las ausencias son un conjunto: el cronómetro se para con la primera y vuelve con la última (G585).
@@ -31,6 +34,9 @@ class ComfortRunnerTest : StringSpec({
             val text = rig.importBook()
             val reports = mutableListOf<RunnerReport>()
             val runner = rig.runnerFor(text.id, reports)
+            // la base tarda: guardar el fragmento espera a que el test la deje seguir
+            val gate = CompletableDeferred<Unit>()
+            rig.sessions.gate = gate
 
             runner.submit(
                 listOf(
@@ -43,6 +49,14 @@ class ComfortRunnerTest : StringSpec({
             )
             val drained = async { runner.drain() }
             rig.sessions.all.shouldBeEmpty()
+            rig.settle()
+
+            withClue("con el fragmento a medio escribir, drain sigue esperando y la sesión sigue abierta") {
+                drained.isCompleted shouldBe false
+                rig.sessions.blocks.shouldBeEmpty()
+                rig.sessions.all.single().isOpen shouldBe true
+            }
+            gate.complete(Unit)
             rig.settle()
 
             drained.isCompleted shouldBe true

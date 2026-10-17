@@ -36,8 +36,11 @@ import app.lectio.feature.bookreader.R
  * blanco es quitarla, porque una nota vacía no se enseña en ningún sitio y contaría como «con nota» en la lista. Los
  * blancos de los extremos se quitan; lo de dentro, saltos de línea incluidos, se guarda tal cual.
  *
- * El borrador vive en la hoja ([rememberSaveable]), que es lo que sobrevive a girar la pantalla y a que el sistema
- * mate el proceso con la hoja abierta; [note] es solo con lo que empieza. Cerrar sin guardar no guarda nada.
+ * El borrador vive en la hoja ([rememberSaveable]); [note] es solo con lo que empieza. Cerrar sin guardar no guarda
+ * nada. **Si el sistema mata el proceso con la hoja abierta, el borrador se pierde**: la hoja solo se compone mientras
+ * el lector tiene el panel de la nota abierto, y el panel no se guarda por si muere el proceso —lo que el lector
+ * guarda es la página, su ancla y la sesión (G634)—, así que al volver no hay hoja que recoja lo escrito. Un cambio de
+ * configuración, como girar la pantalla, no lo pierde: el ViewModel sobrevive, y con él el panel abierto.
  */
 @Composable
 fun NoteEditorSheet(

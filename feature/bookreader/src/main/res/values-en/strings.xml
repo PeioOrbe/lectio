@@ -88,7 +88,7 @@
     <string name="bookreader_end_keep_reading">Keep reading</string>
     <string name="bookreader_end_book">The end</string>
     <string name="bookreader_end_book_finished">You have read the whole book</string>
-    <string name="bookreader_end_book_finished_note">Reading in pages is not a measurement: it doesn\'t show up in your statistics or change your training.</string>
+    <string name="bookreader_end_book_finished_note">Reading in pages is not a measurement: it doesn\'t count as training or change your level.</string>
     <string name="bookreader_end_book_reached">You have reached the end</string>
     <plurals name="bookreader_end_chunks_left">
         <item quantity="one">%1$d chunk is still unread. The book is not finished until you read it.</item>
@@ -106,6 +106,10 @@
     <string name="bookreader_unavailable_body_missing">The text of this book is missing from the phone (a restore does not bring it back): import the original again.</string>
     <string name="bookreader_unavailable_no_chunks">This text has no words to read.</string>
     <string name="bookreader_unavailable_back">Back</string>
+
+    <!-- Could not open -->
+    <string name="bookreader_failed_title">The book could not be opened</string>
+    <string name="bookreader_failed_reason">Something failed while reading it from the phone or splitting it into pages. Go back and try again.</string>
 
     <!-- TalkBack -->
     <string name="bookreader_a11y_next_page">Next page</string>
