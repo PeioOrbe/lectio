@@ -98,7 +98,7 @@ internal fun DictionarySheetContent(
             LazyColumn(Modifier.fillMaxWidth()) {
                 itemsIndexed(apps, key = { _, app -> "${app.packageName}/${app.activityName}" }) { index, app ->
                     AppRow(app, onPick)
-                    if (index < apps.lastIndex) HorizontalDivider()
+                    if (index < apps.lastIndex) HorizontalDivider(color = dividerColor())
                 }
             }
         }

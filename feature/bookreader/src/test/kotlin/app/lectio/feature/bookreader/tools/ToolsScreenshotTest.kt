@@ -103,7 +103,10 @@ class ToolsScreenshotTest {
         val anchor = checkNotNull(PageHitTester.boundsOf(page, selected.first, selected.last + 1))
         val selection = checkNotNull(HighlightPaths.pathOf(page, selected))
         val yellow = RichPages.rangeOf(book, HIGHLIGHTED) to highlightColor(HighlightColor.YELLOW, THEME)
-        val paints = HighlightPaths.of(page, listOf(yellow))
+        // lo seleccionado ya es un subrayado azul: el lector lo pasa como los demás, y la página lo deja bajo la
+        // selección, que no pinta ninguna letra sobre dos capas (drawComfortPage)
+        val blue = selected to highlightColor(HighlightColor.BLUE, THEME)
+        val paints = HighlightPaths.of(page, listOf(yellow, blue))
         paints.shouldNotBeEmpty()
         val existing = highlight("h-vellori", book, SELECTED, HighlightColor.BLUE, note = null)
         val colors = THEME.colors()

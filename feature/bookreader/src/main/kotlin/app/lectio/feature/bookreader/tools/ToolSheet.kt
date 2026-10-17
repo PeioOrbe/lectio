@@ -67,6 +67,13 @@ internal fun secondaryText(): Color = MaterialTheme.colorScheme.onSurface.copy(a
 internal fun quietFill(): Color =
     MaterialTheme.colorScheme.onSurface.copy(alpha = QUIET_FILL_ALPHA).compositeOver(MaterialTheme.colorScheme.surface)
 
+/**
+ * La raya entre dos filas de una hoja: el color del texto al 12 %. La de Material sale de `outlineVariant`, que el
+ * esquema del lector no fija, y sobre el sepia es una raya malva.
+ */
+@Composable
+internal fun dividerColor(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = DIVIDER_ALPHA)
+
 /** Una cita del libro dentro de una hoja: en Literata, como las páginas de la maqueta, y con [maxLines] a lo sumo. */
 @Composable
 internal fun BookQuote(
@@ -90,6 +97,7 @@ internal fun BookQuote(
 
 private const val SECONDARY_ALPHA = 0.75f
 private const val QUIET_FILL_ALPHA = 0.06f
+private const val DIVIDER_ALPHA = 0.12f
 private val QUOTE_SIZE = 16.sp
 private val QUOTE_LINE_HEIGHT = 1.45.em
 private val QUOTE_RADIUS = 8.dp

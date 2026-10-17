@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -294,12 +295,29 @@ private fun FilterRow(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // los colores, del texto y del fondo del tema: los de Material salen de `secondaryContainer` y
+        // `outlineVariant`, que el esquema del lector no fija, y el filtro elegido salía malva sobre el sepia
+        val onSurface = MaterialTheme.colorScheme.onSurface
+        val colors = FilterChipDefaults.filterChipColors(
+            labelColor = onSurface,
+            selectedContainerColor = onSurface.copy(alpha = SELECTED_FILL_ALPHA).compositeOver(
+                MaterialTheme.colorScheme.surface,
+            ),
+            selectedLabelColor = onSurface,
+        )
         MarkFilter.entries.forEach { option ->
+            val selected = option == filter
             FilterChip(
-                selected = option == filter,
+                selected = selected,
                 onClick = { onFilter(option) },
                 label = { Text(stringResource(labelOf(option), rows.count(option::admits))) },
                 modifier = Modifier.heightIn(min = TOUCH_TARGET),
+                colors = colors,
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selected,
+                    borderColor = dividerColor(),
+                ),
             )
         }
     }
@@ -358,7 +376,7 @@ private fun MarkItem(
             MarkActionsRow(row, onEditNote, onRemove)
         }
     }
-    HorizontalDivider()
+    HorizontalDivider(color = dividerColor())
 }
 
 /** La barra de color de una fila: la del subrayado, o la de acento en un marcador. Dice su color a TalkBack. */
@@ -448,10 +466,16 @@ private fun secondaryText(): Color = MaterialTheme.colorScheme.onSurface.copy(al
 private fun quietFill(): Color =
     MaterialTheme.colorScheme.onSurface.copy(alpha = QUIET_FILL_ALPHA).compositeOver(MaterialTheme.colorScheme.surface)
 
+/** La raya entre filas y el borde de un filtro: el color del texto al 12 %, que vale en cualquier tema. */
+@Composable
+private fun dividerColor(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = DIVIDER_ALPHA)
+
 private val BLANKS = Regex("\\s+")
 private const val ELLIPSIS = "…"
 private const val SECONDARY_ALPHA = 0.75f
 private const val QUIET_FILL_ALPHA = 0.06f
+private const val DIVIDER_ALPHA = 0.12f
+private const val SELECTED_FILL_ALPHA = 0.12f
 
 /** Las líneas de cita que se enseñan de una marca: un subrayado de una página entera no se come la lista. 🟦 */
 private const val QUOTE_MAX_LINES = 4

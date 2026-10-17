@@ -124,7 +124,7 @@ internal fun SearchSheetContent(
         LazyColumn(Modifier.fillMaxWidth()) {
             items(hits, key = { it.start }) { hit ->
                 HitRow(hit, labels[hit.chapter].orEmpty(), onPick)
-                HorizontalDivider()
+                HorizontalDivider(color = dividerColor())
             }
         }
     }

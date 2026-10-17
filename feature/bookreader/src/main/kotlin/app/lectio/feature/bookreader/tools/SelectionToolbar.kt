@@ -166,7 +166,9 @@ internal object ToolbarPlacement {
             below <= lowest -> below
             else -> lowest
         }
-        return IntOffset(x, y.coerceAtLeast(margin))
+        // una selección dentro del margen de abajo dejaría la barra de encima pasada de él: se sube, y subir no la
+        // pone nunca sobre una selección que tiene debajo
+        return IntOffset(x, y.coerceAtMost(lowest).coerceAtLeast(margin))
     }
 }
 
