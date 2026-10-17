@@ -567,7 +567,10 @@ class BookReaderViewModel internal constructor(
      */
     private fun setBars(visible: Boolean) {
         bars = visible
-        if (visible) selection = null
+        if (visible && selection != null) {
+            selection = null
+            pageVersion++
+        }
         render()
     }
 

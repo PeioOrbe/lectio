@@ -2,20 +2,23 @@ package app.lectio.feature.bookreader
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.and
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -80,7 +84,9 @@ class BookReaderRouteTest {
     private var exits = 0
     private val trained = mutableListOf<Triple<String, String, Int>>()
     private val quizzes = mutableListOf<Pair<String, String?>>()
-    private var focusManager: FocusManager? = null
+
+    /** Otra cosa que puede tener el foco, junto a la ruta, si [show] la pone. */
+    private val elsewhere = FocusRequester()
 
     @Test
     fun alComponerseDiceElDispositivoYLaPantallaEntera() {
@@ -227,14 +233,14 @@ class BookReaderRouteTest {
     fun laPantallaTomaElFocoAlEntrarYLoRecuperaAlVolverAPasarPagina() {
         val volume = ComfortPreferences(volumeKeys = true)
         state = reading(comfort = volume)
-        show()
+        show(focusElsewhere = true)
         compose.onNodeWithTag(BookReaderTags.SCREEN).assertIsFocused()
         pressVolume(Key.VolumeDown)
         actions() shouldContainExactly listOf(BookReaderIntent.Next)
 
         // con una selección no pasan página; mientras, otra cosa se lleva el foco
         compose.runOnIdle { state = reading(comfort = volume, selection = TextSelection(0, 4, null)) }
-        compose.runOnIdle { checkNotNull(focusManager).clearFocus(force = true) }
+        compose.runOnIdle { elsewhere.requestFocus() }
         compose.onNodeWithTag(BookReaderTags.SCREEN).assertIsNotFocused()
         compose.runOnIdle { state = reading(comfort = volume) }
 
@@ -337,13 +343,16 @@ class BookReaderRouteTest {
 
     // ---- ayudas ----
 
-    /** Compone la ruta con [state], [returned] y los destinos de este test, en [owner] y [window] si se dan. */
+    /**
+     * Compone la ruta con [state], [returned] y los destinos de este test, en [owner] y [window] si se dan; con
+     * [focusElsewhere], junto a otra cosa que puede tener el foco ([elsewhere]).
+     */
     private fun show(
         owner: LifecycleOwner? = null,
         window: WindowInfo? = null,
+        focusElsewhere: Boolean = false,
     ) {
         compose.setContent {
-            focusManager = LocalFocusManager.current
             val lifecycle = owner ?: LocalLifecycleOwner.current
             val windowInfo = window ?: LocalWindowInfo.current
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle, LocalWindowInfo provides windowInfo) {
@@ -361,6 +370,9 @@ class BookReaderRouteTest {
                     onOpenQuiz = { textId, chapter -> quizzes += textId to chapter },
                 )
             }
+            // otra cosa que puede llevarse el foco: quitárselo con `clearFocus` no basta, porque Android se lo
+            // devuelve enseguida al único nodo que lo admite, que es la pantalla
+            if (focusElsewhere) Box(Modifier.size(1.dp).focusRequester(elsewhere).focusable())
         }
         compose.waitForIdle()
     }

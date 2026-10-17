@@ -24,7 +24,9 @@ import app.lectio.engine.tokenizer.LanguageProfile
  *   marcas después de calcularlas—; si llega, se calcula ahí con el mapa propio: exacto, aunque en el hilo de quien
  *   pregunta.
  *
- * Es segura entre hilos: lo calculado es un mapa que no cambia, y se sustituye entero.
+ * Es segura entre hilos: lo calculado es un mapa que no cambia, y se sustituye entero. El mapa de palabras guarda
+ * trozos tokenizados y no es seguro entre hilos, así que se toca de uno en uno ([exact]): aunque el cálculo de reserva
+ * de [percentAt] coincidiera con un [include] en otro hilo.
  */
 internal class MarkPercents(private val words: BodyWordMap) {
     @Volatile
@@ -40,6 +42,7 @@ internal class MarkPercents(private val words: BodyWordMap) {
     /** El porcentaje del libro en el offset [bodyOffset] del cuerpo, el de una marca. */
     fun percentAt(bodyOffset: Int): Int = known[bodyOffset] ?: exact(bodyOffset)
 
+    @Synchronized
     private fun exact(bodyOffset: Int): Int = words.percentAt(words.wordAt(bodyOffset))
 
     companion object {
