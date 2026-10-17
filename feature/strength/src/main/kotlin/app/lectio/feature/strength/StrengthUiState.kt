@@ -1,6 +1,7 @@
 package app.lectio.feature.strength
 
 import app.lectio.core.model.StrengthEndReason
+import app.lectio.core.model.StrengthRegistryState
 import app.lectio.core.model.StrengthUploadState
 import app.lectio.domain.strength.CameraUnavailableException
 import app.lectio.domain.strength.PcState
@@ -15,9 +16,9 @@ import java.time.ZoneId
  * PC»): el encuadre, el PC, la batería, «Grabar» y las últimas sesiones, en valores de presentación. Lo que decide cada
  * cosa es de `:domain` —`PcStatus`, `StrengthPreflight`, `UploadPendingRecording`—; aquí solo se traduce.
  *
- * **Nada de lo que se enseña es un análisis**: en esta capa el PC solo guarda la grabación, así que de cada sesión se
- * dicen su fecha, lo que duró el vídeo y dónde está la grabación, con «sin analizar» al lado (CLAUDE.md regla 2,
- * docs/00 P1). Ni series, ni reps, ni cargas.
+ * **Nada de lo que se enseña es un resultado**: de cada sesión se dicen su fecha, lo que duró el vídeo, cómo está su
+ * registro —definitivo, provisional o «sin analizar» si no hubo análisis (capa D, G760)— y dónde está la grabación
+ * (CLAUDE.md regla 2, docs/00 P1). Ni series, ni reps, ni cargas: eso es del registro, en la capa E.
  */
 
 /** El permiso de la cámara, como lo sabe la pantalla (lo pide al entrar, §6.1). */
@@ -98,9 +99,20 @@ sealed interface RowStatus {
     data object Lost : RowStatus
 }
 
+/** El registro de una sesión, como lo dice la lista: «sin analizar» solo si no lo hubo (contrato de la capa D, §6). */
+enum class RowRegistry {
+    /** Sin análisis: provisional y sin ninguna serie (`Tonnage.NotAnalyzed`), que no es lo mismo que «nada». */
+    NOT_ANALYZED,
+
+    /** Con las series del análisis en vivo, que todavía pueden cambiar. */
+    PROVISIONAL,
+
+    DEFINITIVE,
+}
+
 /**
  * Una de las últimas sesiones: cuándo empezó, lo que duró su vídeo —null sin ningún fotograma, «duración sin medir»—,
- * si se interrumpió y dónde está su grabación.
+ * cómo está su registro, si se interrumpió y dónde está su grabación.
  */
 data class SessionRow(
     val id: String,
@@ -108,6 +120,7 @@ data class SessionRow(
     val durationMicros: Long?,
     val interrupted: Boolean,
     val status: RowStatus,
+    val registry: RowRegistry = RowRegistry.NOT_ANALYZED,
 )
 
 /** La lista: cargando, lo que hay, o que no se pudo leer. */
@@ -213,6 +226,9 @@ internal object StrengthMapping {
      * - `LOST`: perdida.
      *
      * Interrumpida es cualquier final que no sea parar a mano: la batería, el espacio, la cámara o el proceso.
+     *
+     * El registro, de la fila: definitivo si lo es; provisional si tiene analizador, que se escribe con la primera
+     * serie (G722); y si no, «sin analizar».
      */
     fun row(
         session: RecordedSession,
@@ -239,6 +255,11 @@ internal object StrengthMapping {
             durationMicros = record.recordedDurationMicros,
             interrupted = record.endReason != null && record.endReason != StrengthEndReason.USER_STOPPED,
             status = status,
+            registry = when {
+                record.registryState == StrengthRegistryState.DEFINITIVE -> RowRegistry.DEFINITIVE
+                record.analyzerId != null -> RowRegistry.PROVISIONAL
+                else -> RowRegistry.NOT_ANALYZED
+            },
         )
     }
 }

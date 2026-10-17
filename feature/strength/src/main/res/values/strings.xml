@@ -1,17 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Cadenas de la sección de la fuerza (fase 12, capa B; contrato de la capa B §6.1, G750). Las mismas claves están en
-  values-en (TranslationsTest) y ninguna hace las afirmaciones de docs/00 §4 (ForbiddenClaimsTest).
+  Cadenas de la sección de la fuerza (fase 12, capas B y D; contratos de la capa B §6.1, G750, y de la capa D §6,
+  G760). Las mismas claves están en values-en (TranslationsTest) y ninguna hace las afirmaciones de docs/00 §4
+  (ForbiddenClaimsTest).
 
   Tres reglas mandan sobre todo lo de aquí:
-   - **En esta capa el PC solo recibe y guarda.** Nada cuenta en vivo, nada se analiza y no hay registro: donde la
-     maqueta prometía recuento, pitidos o preguntas en el descanso, aquí se dice que todavía no los hay, y cada sesión
-     lleva «sin analizar» (CLAUDE.md regla 2, docs/00 P1).
-   - **Ninguna promesa**: ni de fuerza, ni de técnica, ni de cargas, ni de lo que hará el análisis cuando exista. Lo
-     que se dice que «pasará» es lo que el código hace: subir con la sección abierta y el PC respondiendo, parar al 2 %
-     de batería sin cargar.
-   - **Las cifras no se copian**: los porcentajes de la batería, el espacio y el puerto llegan como argumentos desde
-     `StrengthPreflight`, `BatteryGuard` y `StrengthDefinitions`.
+   - **Ningún número de la fuerza sin su origen** (CLAUDE.md regla 2, docs/00 P1). Lo que cuenta el PC en vivo se
+     enseña con de dónde sale: una carga leída, «leído en los discos»; una dudosa, «carga por confirmar», nunca
+     «leído en los discos»; lo dudoso que nadie contestó, «sin confirmar»; y lo que no se midió no se dice («N
+     completas» solo cuando se midieron las dos marcas de cada rep). «Sin analizar» y «todavía no cuenta en vivo»,
+     solo cuando no hubo análisis.
+   - **Ninguna promesa**: ni de fuerza, ni de técnica, ni de cargas, ni de lo que hará un análisis que esta versión
+     todavía no hace (la pasada de la grabación entera es de capas siguientes). Lo que se dice que «pasará» es lo que
+     el código hace: subir con la sección abierta y el PC respondiendo, parar al 2 % de batería sin cargar, volver a
+     preguntar al terminar lo que no se contestó en el descanso.
+   - **Las cifras no se copian**: los porcentajes de la batería, el espacio, el puerto, la pausa que cierra una serie
+     y el tope de dudas llegan como argumentos desde `StrengthPreflight`, `BatteryGuard`, `StrengthDefinitions` y el
+     congelado de la sesión.
 -->
 <resources>
 
@@ -32,7 +37,7 @@
     <!-- La tarjeta del PC: sus títulos son las frases de «Probar conexión» (§4.5). -->
     <string name="strength_pc_checking">Comprobando el PC…</string>
     <string name="strength_pc_responds">El PC responde</string>
-    <string name="strength_pc_responds_detail">Si el enlace se abre al empezar, la sesión se le manda en directo. Todavía no cuenta nada en vivo: en esta versión el PC solo guarda la grabación.</string>
+    <string name="strength_pc_responds_detail">Si el enlace se abre al empezar, la sesión se le manda en directo y, si su servicio analiza, cuenta las repeticiones en vivo.</string>
     <string name="strength_pc_unreachable">El PC no responde</string>
     <string name="strength_pc_unreachable_detail">Se grabará igual, y la grabación se le subirá cuando responda con esta sección abierta.</string>
     <string name="strength_pc_not_paired">Sin emparejar</string>
@@ -65,11 +70,14 @@
     <string name="strength_start_failed_storage">No se pudo empezar: la grabación no se pudo escribir en la tableta.</string>
     <string name="strength_start_failed">No se pudo empezar a grabar.</string>
 
-    <!-- Las últimas sesiones: fecha, duración del vídeo con «sin analizar», y dónde está la grabación. -->
+    <!-- Las últimas sesiones: fecha, duración del vídeo con su registro —«sin analizar» si no lo hubo—, y dónde
+         está la grabación. -->
     <string name="strength_recent_title">Últimas sesiones</string>
     <string name="strength_recent_empty">Todavía no hay ninguna sesión grabada.</string>
     <string name="strength_recent_error">No se pudieron leer las sesiones.</string>
     <string name="strength_row_not_analyzed">%1$s · sin analizar</string>
+    <string name="strength_row_provisional">%1$s · registro provisional</string>
+    <string name="strength_row_definitive">%1$s · registro definitivo</string>
     <string name="strength_state_recording">Grabando</string>
     <string name="strength_state_open">Sin cerrar</string>
     <string name="strength_state_received">Recibida por el PC</string>
@@ -93,10 +101,12 @@
     <string name="strength_size_gb">%1$s GB</string>
 
     <!-- ===================================================================================
-         Grabando (destino `StrengthRecording`), en oscuro. Sin recuento en vivo, y se dice.
+         Grabando (destino `StrengthRecording`), en oscuro: el tiempo, el enlace y, encima, lo que cuenta el PC en
+         vivo (maquetas «En serie, B», «Entre series, A», «La duda» y «Grabando sin PC»).
          =================================================================================== -->
 
     <string name="strength_recording">Grabando</string>
+    <string name="strength_recording_at">Grabando · %1$s</string>
     <string name="strength_stopping">Parando la grabación…</string>
     <string name="strength_link_offline">Sin enlace con el PC: se graba igual</string>
     <string name="strength_link_sending">Enviando al PC</string>
@@ -106,7 +116,86 @@
         <item quantity="one">El enlace con el PC se ha cortado %d vez.</item>
         <item quantity="other">El enlace con el PC se ha cortado %d veces.</item>
     </plurals>
-    <string name="strength_no_live_count">Todavía no hay recuento en vivo: el PC solo guarda la grabación.</string>
+    <!-- Sin recuento: sin PC, o con un PC que no ha mandado ningún análisis. -->
+    <string name="strength_live_no_pc">Sin PC no hay recuento en vivo: se graba igual.</string>
+    <string name="strength_live_no_pc_comeback">Si el PC vuelve a responder mientras grabas, el recuento sigue desde ahí.</string>
+    <string name="strength_live_not_counting">El PC guarda la grabación, pero todavía no cuenta en vivo.</string>
+    <string name="strength_live_waiting">Esperando la primera serie: el PC cuenta las repeticiones en vivo.</string>
+    <string name="strength_live_link_down">Sin enlace con el PC no llega nada que contar: si vuelve, el recuento sigue desde ahí.</string>
+    <string name="strength_live_link_down_final">Sin enlace con el PC no llega nada que contar.</string>
+    <string name="strength_live_detector_changed">El PC empezó a mandar otro análisis: desde entonces no se cuenta nada en vivo, y lo contado hasta ahí se queda como estaba.</string>
+
+    <!-- En serie: el recuento es «en curso» y no un resultado (G726); el ejercicio y la carga, provisionales. -->
+    <string name="strength_set_number">Serie %1$d</string>
+    <string name="strength_set_label">Serie %1$d · %2$s</string>
+    <string name="strength_set_exercise_to_confirm">Serie %1$d · ejercicio por confirmar</string>
+    <string name="strength_exercise_bench_press">Banca</string>
+    <string name="strength_exercise_squat">Sentadilla</string>
+    <string name="strength_exercise_pull_up">Dominadas</string>
+    <string name="strength_exercise_unknown">ejercicio sin reconocer</string>
+    <string name="strength_exercise_unconfirmed">%1$s, sin confirmar</string>
+    <string name="strength_kg">%1$s kg</string>
+    <string name="strength_load_read">leído en los discos antes de empezar</string>
+    <string name="strength_load_confirmed">confirmado por ti</string>
+    <string name="strength_load_corrected">corregido por ti</string>
+    <string name="strength_load_to_confirm">carga por confirmar</string>
+    <string name="strength_load_unmeasured">carga sin medir</string>
+    <string name="strength_load_body_weight">con tu peso, %1$s</string>
+    <string name="strength_load_body_weight_unknown">peso corporal sin introducir</string>
+
+    <!-- Entre series: la serie cerrada arriba y el descanso corriendo; la pausa, la congelada de la sesión. -->
+    <string name="strength_reps">reps</string>
+    <string name="strength_reps_unconfirmed">sin confirmar</string>
+    <plurals name="strength_full_range">
+        <item quantity="one">%d completa</item>
+        <item quantity="other">%d completas</item>
+    </plurals>
+    <string name="strength_rest">Descanso</string>
+    <string name="strength_rest_closed_after">La serie se cerró tras %1$s sin repeticiones</string>
+    <string name="strength_seconds">%1$s s</string>
+    <string name="strength_correct_set">Corregir esta serie</string>
+
+    <!-- La duda en el descanso, y la misma al terminar y al corregir (maqueta «La duda»). -->
+    <string name="strength_question_reps">¿Cuántas repeticiones?</string>
+    <string name="strength_question_load">¿Con qué carga?</string>
+    <string name="strength_question_exercise">¿Qué ejercicio era?</string>
+    <string name="strength_seen_reps">El PC contó %1$d, con poca seguridad en alguna.</string>
+    <string name="strength_seen_load">El PC vio %1$s.</string>
+    <string name="strength_seen_load_nothing">El PC no vio ninguna carga que proponer.</string>
+    <string name="strength_seen_exercise">El PC creyó que era %1$s, sin seguridad.</string>
+    <string name="strength_seen_exercise_nothing">El PC no lo reconoció con seguridad.</string>
+    <string name="strength_load_doubt_no_reading">No leyó los discos con la barra quieta antes de esta serie.</string>
+    <string name="strength_load_doubt_side_unreadable">Algún lado de la barra no se pudo leer.</string>
+    <string name="strength_load_doubt_asymmetric">Los dos lados no llevaban los mismos discos.</string>
+    <string name="strength_load_doubt_not_in_inventory">Vio un disco que no está entre los tuyos, o más de los que tienes de ese peso.</string>
+    <string name="strength_load_doubt_outer_heavier">Vio un disco más pesado por fuera de otro más ligero.</string>
+    <string name="strength_load_doubt_too_many_discs">Vio en un lado más discos de los que tienes para cargarlo.</string>
+    <string name="strength_load_doubt_card_not_visible">La tarjeta de colores no estaba a la vista.</string>
+    <string name="strength_load_doubt_low_confidence">No estaba seguro de la lectura.</string>
+    <string name="strength_option_other">Otra</string>
+    <string name="strength_option_other_unmeasured">o «sin medir»</string>
+    <string name="strength_option_choose">Elegir</string>
+    <string name="strength_option_choose_note">entre las posibles</string>
+    <string name="strength_option_unmeasured">Sin medir</string>
+    <string name="strength_option_unmeasured_note">no lo sé</string>
+    <string name="strength_option_none">Ninguno</string>
+    <string name="strength_option_none_note">no era una serie</string>
+    <string name="strength_option_counted">lo que contó el PC</string>
+    <string name="strength_option_seen">lo que vio el PC</string>
+    <string name="strength_option_current">lo de ahora</string>
+    <string name="strength_question_unanswered">Si no contestas antes de la serie siguiente, se vuelve a preguntar al terminar.</string>
+    <string name="strength_question_ordinal">Pregunta %1$d de %2$d en esta sesión</string>
+    <string name="strength_question_unreliable">Hoy hay más de %1$d dudas: la sesión queda marcada como poco fiable.</string>
+    <string name="strength_question_failed">No se pudo guardar la respuesta: vuelve a probar.</string>
+    <string name="strength_picker_accept">Aceptar</string>
+    <string name="strength_picker_back">Volver</string>
+    <string name="strength_picker_less">Una menos</string>
+    <string name="strength_picker_more">Una más</string>
+    <string name="strength_correct_question">¿Qué corriges de la serie %1$d?</string>
+    <string name="strength_correct_exercise">Ejercicio</string>
+    <string name="strength_correct_reps">Repeticiones</string>
+    <string name="strength_correct_load">Carga</string>
+
     <string name="strength_failure_camera">La cámara dejó de dar imagen: se para la grabación.</string>
     <string name="strength_failure_storage">No se puede seguir escribiendo en la tableta: se para la grabación.</string>
     <string name="strength_back_hint">Atrás no para la grabación: para pararla, mantén pulsado el botón de abajo.</string>
@@ -114,7 +203,8 @@
     <string name="strength_stop_action">Parar la grabación</string>
 
     <!-- ===================================================================================
-         Sesión terminada (destino `StrengthStopped`): lo que duró, dónde está la grabación y que no se analiza.
+         Sesión terminada (destino `StrengthStopped`; maqueta «Al parar»): lo que duró, lo que se contó en vivo, si
+         el registro es definitivo, las preguntas que quedan y dónde está la grabación.
          =================================================================================== -->
 
     <string name="strength_stopped_title">Sesión terminada</string>
@@ -146,7 +236,35 @@
     <string name="strength_upload_error_mismatch">lo recibido no coincidía con la grabación, y el PC lo descartó para empezar de cero</string>
     <string name="strength_upload_error_no_file">la grabación no estaba en la tableta</string>
     <string name="strength_upload_error_other">no se sabe por qué</string>
-    <string name="strength_not_analyzed_note">Todavía no se analiza: en esta versión el PC solo guarda la grabación.</string>
+    <string name="strength_not_analyzed_note">Sin analizar: no hubo análisis en vivo, y esta versión todavía no analiza la grabación después.</string>
+    <plurals name="strength_stopped_sets">
+        <item quantity="one">%d serie</item>
+        <item quantity="other">%d series</item>
+    </plurals>
+    <string name="strength_stopped_summary">%1$s · %2$s</string>
+    <string name="strength_stopped_summary_exercises">%1$s · %2$s · %3$s</string>
+    <string name="strength_stopped_no_sets">en vivo no se contó ninguna serie</string>
+    <string name="strength_list_last">%1$s y %2$s</string>
+    <string name="strength_stopped_unreliable">Sesión poco fiable: hoy hubo más de %1$d dudas.</string>
+    <string name="strength_registry_definitive">El registro de hoy es definitivo</string>
+    <string name="strength_registry_provisional">El registro de hoy es provisional</string>
+    <string name="strength_registry_definitive_detail">El PC la analizó en vivo de principio a fin, sin cortes, y tiene una copia idéntica de la grabación.</string>
+    <string name="strength_registry_replay">Lo contó el modo de prueba del PC, que reproduce un guion: no es una medida.</string>
+    <string name="strength_registry_detector_changed">El PC cambió de análisis a mitad de la sesión: desde ahí no se contó nada en vivo.</string>
+    <string name="strength_registry_uploaded">El PC ya tiene la grabación entera, pero esta versión todavía no la analiza después: el registro sigue siendo el que se contó en vivo.</string>
+    <string name="strength_registry_incomplete">Algo de lo que mandó el PC en vivo no se pudo usar, o su análisis no llegó hasta el final de la grabación.</string>
+    <plurals name="strength_questions_title">
+        <item quantity="one">%d pregunta por contestar</item>
+        <item quantity="other">%d preguntas por contestar</item>
+    </plurals>
+    <string name="strength_questions_which">Se preguntan aquí las que no cupieron en los descansos, las de la última serie y las del descanso que no se contestaron.</string>
+    <string name="strength_questions_unconfirmed">Lo que no contestes queda «sin confirmar».</string>
+    <string name="strength_questions_answer_now">Contestarlas ahora</string>
+    <plurals name="strength_questions_remaining">
+        <item quantity="one">Queda %d</item>
+        <item quantity="other">Quedan %d</item>
+    </plurals>
+    <string name="strength_questions_back">Volver al resumen</string>
     <string name="strength_stopped_kept">La grabación se queda en la tableta: esta versión no borra ninguna.</string>
     <string name="strength_back_to_strength">Volver a Fuerza</string>
 
@@ -159,6 +277,8 @@
     <string name="strength_pairing_address">Dirección del PC</string>
     <string name="strength_pairing_address_hint">Con el puerto; si falta, %1$d. Por ejemplo, 192.168.1.20:%1$d</string>
     <string name="strength_pairing_token">Token</string>
+    <string name="strength_pairing_token_show">Mostrar</string>
+    <string name="strength_pairing_token_hide">Ocultar</string>
     <string name="strength_pairing_test">Probar conexión</string>
     <string name="strength_pairing_testing">Probando…</string>
     <string name="strength_pairing_save">Guardar</string>

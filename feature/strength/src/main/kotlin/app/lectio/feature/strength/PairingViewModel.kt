@@ -46,6 +46,7 @@ class PairingViewModel @Inject constructor(private val pair: PairPc) : ViewModel
         when (intent) {
             is PairingIntent.ChangeAddress -> edit { it.copy(address = intent.text) }
             is PairingIntent.ChangeToken -> edit { it.copy(token = intent.text) }
+            PairingIntent.ToggleTokenVisible -> mutableState.update { it.copy(tokenVisible = !it.tokenVisible) }
             PairingIntent.Test -> test()
             PairingIntent.Save -> save()
             // la navegación la resuelve la ruta

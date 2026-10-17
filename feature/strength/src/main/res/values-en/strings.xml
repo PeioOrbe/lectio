@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  English strings for the strength section (phase 12, layer B; layer B contract §6.1, G750). Same keys as
-  values/strings.xml (TranslationsTest); none of them makes the claims listed in docs/00 §4 (ForbiddenClaimsTest).
-  In this layer the PC only receives and stores: nothing is counted live and nothing is analysed, and the strings say
-  so instead of promising it. The percentages, the free space and the port arrive as arguments from the domain.
+  English strings for the strength section (phase 12, layers B and D; layer B contract §6.1, G750, and layer D
+  contract §6, G760). Same keys as values/strings.xml (TranslationsTest); none of them makes the claims listed in
+  docs/00 §4 (ForbiddenClaimsTest). No strength number without its origin: a doubtful load is «to be confirmed», never
+  «read on the plates»; what nobody answered is «unconfirmed»; what was not measured is not said. «Not analysed» only
+  when there was no analysis. The percentages, the free space, the port, the closing pause and the cap of doubts
+  arrive as arguments from the domain and from the session's frozen settings.
 -->
 <resources>
 
@@ -19,7 +21,7 @@
 
     <string name="strength_pc_checking">Checking the PC…</string>
     <string name="strength_pc_responds">The PC responds</string>
-    <string name="strength_pc_responds_detail">If the link opens when recording starts, the session is sent to it live. It does not count anything live yet: in this version the PC only stores the recording.</string>
+    <string name="strength_pc_responds_detail">If the link opens when recording starts, the session is sent to it live and, if its service analyses, it counts the reps live.</string>
     <string name="strength_pc_unreachable">The PC does not respond</string>
     <string name="strength_pc_unreachable_detail">It will record anyway, and the recording will be uploaded to it when it responds with this section open.</string>
     <string name="strength_pc_not_paired">Not paired</string>
@@ -55,6 +57,8 @@
     <string name="strength_recent_empty">No session has been recorded yet.</string>
     <string name="strength_recent_error">The sessions could not be read.</string>
     <string name="strength_row_not_analyzed">%1$s · not analysed</string>
+    <string name="strength_row_provisional">%1$s · provisional record</string>
+    <string name="strength_row_definitive">%1$s · definitive record</string>
     <string name="strength_state_recording">Recording</string>
     <string name="strength_state_open">Not closed</string>
     <string name="strength_state_received">Received by the PC</string>
@@ -77,6 +81,7 @@
     <string name="strength_size_gb">%1$s GB</string>
 
     <string name="strength_recording">Recording</string>
+    <string name="strength_recording_at">Recording · %1$s</string>
     <string name="strength_stopping">Stopping the recording…</string>
     <string name="strength_link_offline">No link with the PC: recording anyway</string>
     <string name="strength_link_sending">Sending to the PC</string>
@@ -86,7 +91,82 @@
         <item quantity="one">The link with the PC has dropped %d time.</item>
         <item quantity="other">The link with the PC has dropped %d times.</item>
     </plurals>
-    <string name="strength_no_live_count">There is no live count yet: the PC only stores the recording.</string>
+    <string name="strength_live_no_pc">Without the PC there is no live count: it records anyway.</string>
+    <string name="strength_live_no_pc_comeback">If the PC responds again while you record, the count picks up from there.</string>
+    <string name="strength_live_not_counting">The PC stores the recording, but it does not count live yet.</string>
+    <string name="strength_live_waiting">Waiting for the first set: the PC counts the reps live.</string>
+    <string name="strength_live_link_down">With no link to the PC, nothing arrives to count: if it comes back, the count picks up from there.</string>
+    <string name="strength_live_link_down_final">With no link to the PC, nothing arrives to count.</string>
+    <string name="strength_live_detector_changed">The PC started sending another analysis: from then on nothing is counted live, and what was counted up to then stays as it was.</string>
+
+    <string name="strength_set_number">Set %1$d</string>
+    <string name="strength_set_label">Set %1$d · %2$s</string>
+    <string name="strength_set_exercise_to_confirm">Set %1$d · exercise to be confirmed</string>
+    <string name="strength_exercise_bench_press">Bench press</string>
+    <string name="strength_exercise_squat">Squat</string>
+    <string name="strength_exercise_pull_up">Pull-ups</string>
+    <string name="strength_exercise_unknown">exercise not recognised</string>
+    <string name="strength_exercise_unconfirmed">%1$s, unconfirmed</string>
+    <string name="strength_kg">%1$s kg</string>
+    <string name="strength_load_read">read on the plates before starting</string>
+    <string name="strength_load_confirmed">confirmed by you</string>
+    <string name="strength_load_corrected">corrected by you</string>
+    <string name="strength_load_to_confirm">load to be confirmed</string>
+    <string name="strength_load_unmeasured">load not measured</string>
+    <string name="strength_load_body_weight">with your body weight, %1$s</string>
+    <string name="strength_load_body_weight_unknown">body weight not entered</string>
+
+    <string name="strength_reps">reps</string>
+    <string name="strength_reps_unconfirmed">unconfirmed</string>
+    <plurals name="strength_full_range">
+        <item quantity="one">%d complete</item>
+        <item quantity="other">%d complete</item>
+    </plurals>
+    <string name="strength_rest">Rest</string>
+    <string name="strength_rest_closed_after">The set closed after %1$s without reps</string>
+    <string name="strength_seconds">%1$s s</string>
+    <string name="strength_correct_set">Correct this set</string>
+
+    <string name="strength_question_reps">How many reps?</string>
+    <string name="strength_question_load">What load?</string>
+    <string name="strength_question_exercise">Which exercise was it?</string>
+    <string name="strength_seen_reps">The PC counted %1$d, with low confidence in at least one.</string>
+    <string name="strength_seen_load">The PC saw %1$s.</string>
+    <string name="strength_seen_load_nothing">The PC saw no load it could propose.</string>
+    <string name="strength_seen_exercise">The PC thought it was %1$s, without confidence.</string>
+    <string name="strength_seen_exercise_nothing">The PC did not recognise it with confidence.</string>
+    <string name="strength_load_doubt_no_reading">It did not read the plates with the bar still before this set.</string>
+    <string name="strength_load_doubt_side_unreadable">A side of the bar could not be read.</string>
+    <string name="strength_load_doubt_asymmetric">The two sides did not carry the same plates.</string>
+    <string name="strength_load_doubt_not_in_inventory">It saw a plate that is not among yours, or more of a weight than you have.</string>
+    <string name="strength_load_doubt_outer_heavier">It saw a heavier plate outside a lighter one.</string>
+    <string name="strength_load_doubt_too_many_discs">It saw more plates on one side than you have to load it.</string>
+    <string name="strength_load_doubt_card_not_visible">The colour card was not in view.</string>
+    <string name="strength_load_doubt_low_confidence">It was not confident about the reading.</string>
+    <string name="strength_option_other">Other</string>
+    <string name="strength_option_other_unmeasured">or «not measured»</string>
+    <string name="strength_option_choose">Choose</string>
+    <string name="strength_option_choose_note">among the possible ones</string>
+    <string name="strength_option_unmeasured">Not measured</string>
+    <string name="strength_option_unmeasured_note">I do not know</string>
+    <string name="strength_option_none">None</string>
+    <string name="strength_option_none_note">it was not a set</string>
+    <string name="strength_option_counted">what the PC counted</string>
+    <string name="strength_option_seen">what the PC saw</string>
+    <string name="strength_option_current">the current value</string>
+    <string name="strength_question_unanswered">If you do not answer before the next set, it is asked again at the end.</string>
+    <string name="strength_question_ordinal">Question %1$d of %2$d in this session</string>
+    <string name="strength_question_unreliable">Today there are more than %1$d doubts: the session is marked as unreliable.</string>
+    <string name="strength_question_failed">The answer could not be saved: try again.</string>
+    <string name="strength_picker_accept">Accept</string>
+    <string name="strength_picker_back">Back</string>
+    <string name="strength_picker_less">One fewer</string>
+    <string name="strength_picker_more">One more</string>
+    <string name="strength_correct_question">What are you correcting in set %1$d?</string>
+    <string name="strength_correct_exercise">Exercise</string>
+    <string name="strength_correct_reps">Reps</string>
+    <string name="strength_correct_load">Load</string>
+
     <string name="strength_failure_camera">The camera stopped giving a picture: the recording is stopping.</string>
     <string name="strength_failure_storage">The tablet cannot keep writing: the recording is stopping.</string>
     <string name="strength_back_hint">Back does not stop the recording: to stop it, press and hold the button below.</string>
@@ -122,7 +202,35 @@
     <string name="strength_upload_error_mismatch">what was received did not match the recording, and the PC discarded it to start again</string>
     <string name="strength_upload_error_no_file">the recording was not on the tablet</string>
     <string name="strength_upload_error_other">the reason is not known</string>
-    <string name="strength_not_analyzed_note">Nothing is analysed yet: in this version the PC only stores the recording.</string>
+    <string name="strength_not_analyzed_note">Not analysed: there was no live analysis, and this version does not analyse the recording afterwards yet.</string>
+    <plurals name="strength_stopped_sets">
+        <item quantity="one">%d set</item>
+        <item quantity="other">%d sets</item>
+    </plurals>
+    <string name="strength_stopped_summary">%1$s · %2$s</string>
+    <string name="strength_stopped_summary_exercises">%1$s · %2$s · %3$s</string>
+    <string name="strength_stopped_no_sets">no set was counted live</string>
+    <string name="strength_list_last">%1$s and %2$s</string>
+    <string name="strength_stopped_unreliable">Unreliable session: today there were more than %1$d doubts.</string>
+    <string name="strength_registry_definitive">Today\'s record is definitive</string>
+    <string name="strength_registry_provisional">Today\'s record is provisional</string>
+    <string name="strength_registry_definitive_detail">The PC analysed it live from start to end, without gaps, and has an identical copy of the recording.</string>
+    <string name="strength_registry_replay">It was counted by the PC\'s test mode, which replays a script: it is not a measurement.</string>
+    <string name="strength_registry_detector_changed">The PC changed analysis halfway through the session: from then on nothing was counted live.</string>
+    <string name="strength_registry_uploaded">The PC already has the whole recording, but this version does not analyse it afterwards yet: the record is still the one counted live.</string>
+    <string name="strength_registry_incomplete">Something the PC sent live could not be used, or its analysis did not reach the end of the recording.</string>
+    <plurals name="strength_questions_title">
+        <item quantity="one">%d question to answer</item>
+        <item quantity="other">%d questions to answer</item>
+    </plurals>
+    <string name="strength_questions_which">Asked here are those that did not fit in the rests, those of the last set and those from a rest that were not answered.</string>
+    <string name="strength_questions_unconfirmed">Whatever you do not answer stays «unconfirmed».</string>
+    <string name="strength_questions_answer_now">Answer them now</string>
+    <plurals name="strength_questions_remaining">
+        <item quantity="one">%d left</item>
+        <item quantity="other">%d left</item>
+    </plurals>
+    <string name="strength_questions_back">Back to the summary</string>
     <string name="strength_stopped_kept">The recording stays on the tablet: this version deletes none.</string>
     <string name="strength_back_to_strength">Back to Strength</string>
 
@@ -131,6 +239,8 @@
     <string name="strength_pairing_address">PC address</string>
     <string name="strength_pairing_address_hint">With the port; if it is missing, %1$d. For example, 192.168.1.20:%1$d</string>
     <string name="strength_pairing_token">Token</string>
+    <string name="strength_pairing_token_show">Show</string>
+    <string name="strength_pairing_token_hide">Hide</string>
     <string name="strength_pairing_test">Test connection</string>
     <string name="strength_pairing_testing">Testing…</string>
     <string name="strength_pairing_save">Save</string>

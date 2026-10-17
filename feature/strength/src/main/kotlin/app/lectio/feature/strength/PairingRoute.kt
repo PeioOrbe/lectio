@@ -29,6 +29,7 @@ fun PairingRoute(
             PairingIntent.Back -> onBack()
             is PairingIntent.ChangeAddress,
             is PairingIntent.ChangeToken,
+            PairingIntent.ToggleTokenVisible,
             PairingIntent.Test,
             PairingIntent.Save,
             -> viewModel.onIntent(intent)

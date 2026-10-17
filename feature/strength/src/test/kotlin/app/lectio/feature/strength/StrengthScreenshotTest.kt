@@ -16,8 +16,9 @@ import org.robolectric.annotation.GraphicsMode
  * sin PC, con poca batería y poco espacio; sin emparejar; sin permiso de cámara y con Android sin preguntar ya; con la
  * cámara que no se abrió y «Grabar» que falló; empezando; con la letra al 200 % (docs/07 §10); y en un móvil.
  *
- * **Ninguna enseña un análisis**: de cada sesión se ve su fecha, lo que duró el vídeo con «sin analizar» y dónde está
- * la grabación (CLAUDE.md regla 2). El encuadre es una caja vacía: Robolectric no tiene cámara.
+ * **Ninguna enseña un resultado**: de cada sesión se ve su fecha, lo que duró el vídeo con su registro —definitivo,
+ * provisional o «sin analizar»— y dónde está la grabación (CLAUDE.md regla 2). El encuadre es una caja vacía:
+ * Robolectric no tiene cámara.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = TABLET)
@@ -104,8 +105,10 @@ class StrengthScreenshotTest {
         battery = BatteryView(percent = 78, charging = false, low = false),
         recent = RecentSessions.Ready(
             listOf(
-                row("a", LocalDateTime.of(2026, 10, 14, 18, 30), RowStatus.Received),
-                row("b", LocalDateTime.of(2026, 10, 11, 19, 5), RowStatus.Uploading(1_200_000_000, 3_400_000_000)),
+                row("a", LocalDateTime.of(2026, 10, 14, 18, 30), RowStatus.Received)
+                    .copy(registry = RowRegistry.DEFINITIVE),
+                row("b", LocalDateTime.of(2026, 10, 11, 19, 5), RowStatus.Uploading(1_200_000_000, 3_400_000_000))
+                    .copy(registry = RowRegistry.PROVISIONAL),
                 row("c", LocalDateTime.of(2026, 10, 9, 18, 0), RowStatus.Pending(2_100_000_000), interrupted = true),
                 row("d", LocalDateTime.of(2026, 10, 7, 20, 15), RowStatus.Lost, interrupted = true, micros = null),
             ),

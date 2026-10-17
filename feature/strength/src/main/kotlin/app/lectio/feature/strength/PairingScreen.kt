@@ -25,6 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.lectio.core.i18n.R as I18nR
@@ -35,9 +37,10 @@ import app.lectio.core.model.StrengthDefinitions
  * [StrengthDefinitions.PC_PORT]—, el token, «Probar conexión» con su resultado, «Guardar», y dos líneas sobre dónde se
  * ven la IP y el token en el PC.
  *
- * **El token se ve mientras se escribe**, a propósito: se copia a mano de la consola del PC, son 32 caracteres sin
- * sentido, y ocultarlos multiplica los errores. Es una credencial de la red de casa en la tableta del propio usuario;
- * lo que no hace la app es sacarlo de ahí —no va a ningún registro ni a ningún mensaje (`PcPairing.toString`)—.
+ * **El token, oculto de fábrica y con «Mostrar»** (capa D): abrir «El PC» rellena el guardado, y en claro quedaría a
+ * la vista de cualquiera que mire la tableta; pero se copia a mano de la consola del PC —32 caracteres sin sentido—,
+ * y escribirlo a ciegas multiplica los errores, así que se enseña con un toque. Lo que no hace la app es sacarlo de
+ * la tableta: no va a ningún registro ni a ningún mensaje (`PcPairing.toString`).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -119,10 +122,21 @@ private fun Fields(
         onValueChange = { onIntent(PairingIntent.ChangeToken(it)) },
         label = { Text(stringResource(R.string.strength_pairing_token)) },
         singleLine = true,
+        visualTransformation = if (state.tokenVisible) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            val toggle = if (state.tokenVisible) {
+                R.string.strength_pairing_token_hide
+            } else {
+                R.string.strength_pairing_token_show
+            }
+            TextButton(onClick = { onIntent(PairingIntent.ToggleTokenVisible) }) {
+                Text(stringResource(toggle))
+            }
+        },
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
             autoCorrectEnabled = false,
-            keyboardType = KeyboardType.Ascii,
+            keyboardType = if (state.tokenVisible) KeyboardType.Ascii else KeyboardType.Password,
             imeAction = ImeAction.Done,
         ),
         modifier = Modifier.fillMaxWidth(),

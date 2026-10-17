@@ -1,0 +1,488 @@
+package app.lectio.feature.strength
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import app.lectio.core.model.DoubtKind
+import app.lectio.core.model.StrengthDoubtValues
+
+/**
+ * Una pregunta sobre una serie (fase 12, contrato de la capa D, §6; G760; maqueta «La duda»), **la misma** en el
+ * descanso, en «Corregir esta serie» y al terminar, para que una serie no se conteste distinto según dónde: de qué
+ * serie es, qué se pregunta, qué vio el PC y por qué duda, y las respuestas grandes, para tocarlas a dos metros con las
+ * manos ocupadas. «Otra» abre su selector en el mismo sitio: las reps de 0 a 99, o las cargas que permite el inventario
+ * congelado y «sin medir».
+ *
+ * Al enseñar una duda lo dice una vez ([QuestionIntent.Shown]): es cuando se apunta que se preguntó.
+ */
+@Composable
+internal fun QuestionPanel(
+    question: Question,
+    enabled: Boolean,
+    failed: Boolean,
+    onIntent: (QuestionIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (question is Question.Doubt) {
+        LaunchedEffect(question.doubtId) { onIntent(QuestionIntent.Shown(question.doubtId)) }
+    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val label = when (question) {
+            is Question.Doubt -> setLabel(question.number, question.exercise)
+            is Question.Correction -> setLabel(question.number, question.exercise)
+        }
+        label?.let { Text(it, style = labelStyle(), color = secondary()) }
+        Text(questionText(question), style = questionStyle())
+        if (question is Question.Doubt) DoubtDetail(question)
+        Spacer(Modifier.size(12.dp))
+        Answers(question, enabled, onIntent)
+        if (failed) {
+            Text(
+                stringResource(R.string.strength_question_failed),
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 24.sp),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+/** Lo que vio el PC, por qué duda y, si lo es, que la sesión es poco fiable. */
+@Composable
+private fun DoubtDetail(question: Question.Doubt) {
+    val seen = seenText(question)
+    if (seen.isNotEmpty()) {
+        Text(seen, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 30.sp, lineHeight = 1.35.em))
+    }
+    if (question.unreliable) {
+        Text(
+            stringResource(R.string.strength_question_unreliable, question.maxRestDoubts),
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 24.sp, lineHeight = 1.35.em),
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+/** Las respuestas: el selector abierto, qué se corrige, o los botones grandes de la duda. */
+@Composable
+private fun Answers(
+    question: Question,
+    enabled: Boolean,
+    onIntent: (QuestionIntent) -> Unit,
+) {
+    val picker = when (question) {
+        is Question.Doubt -> question.picker
+        is Question.Correction -> question.picker
+    }
+    when {
+        picker is Picker.Reps -> RepsPicker(picker, enabled, onIntent)
+        picker is Picker.Loads -> LoadsPicker(picker, enabled, onIntent)
+        question is Question.Correction && question.kind == null -> {
+            KindChoices(question.kinds, enabled, onIntent)
+            BackButton(enabled, onIntent)
+        }
+        question is Question.Correction -> {
+            OptionGrid(question.options, enabled, onIntent)
+            BackButton(enabled, onIntent)
+        }
+        question is Question.Doubt -> OptionGrid(question.options, enabled, onIntent)
+    }
+}
+
+/** Dos por fila, como en la maqueta: lo que vio el PC señalado y lo demás alrededor. */
+@Composable
+private fun OptionGrid(
+    options: List<AnswerOption>,
+    enabled: Boolean,
+    onIntent: (QuestionIntent) -> Unit,
+) {
+    // Igual de altos, como en la maqueta: la cifra o la palabra de cada uno, en una caja de la altura de la más grande,
+    // y si alguno lleva nota, todos le guardan el sitio.
+    val notes = options.map { optionNote(it) }
+    val noteSlot = if (notes.any { it != null }) NO_NOTE else null
+    val labelSp = options.maxOfOrNull { optionMaxSp(it.label) } ?: WORD_OPTION_SP
+    val labelHeight = with(LocalDensity.current) { (labelSp * LABEL_BOX_EM).sp.toDp() }
+    Column(verticalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
+        options.indices.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
+                row.forEach { index ->
+                    val option = options[index]
+                    BigChoice(
+                        label = optionLabel(option.label),
+                        note = notes[index] ?: noteSlot,
+                        maxSp = optionMaxSp(option.label),
+                        marked = option.mark != null,
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f),
+                        labelHeight = labelHeight,
+                    ) { onIntent(option.answer?.let(QuestionIntent::Answer) ?: QuestionIntent.Other) }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Qué se corrige de la serie: el ejercicio, las reps y, salvo en dominadas, la carga. */
+@Composable
+private fun KindChoices(
+    kinds: List<DoubtKind>,
+    enabled: Boolean,
+    onIntent: (QuestionIntent) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
+        kinds.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
+                row.forEach { kind ->
+                    BigChoice(
+                        label = kindLabel(kind),
+                        note = null,
+                        maxSp = KIND_SP,
+                        marked = false,
+                        enabled = enabled,
+                        minHeight = KIND_HEIGHT_DP.dp,
+                        modifier = Modifier.weight(1f),
+                    ) { onIntent(QuestionIntent.Choose(kind)) }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** «Otra» de las reps: el número grande con una menos y una más, y «Aceptar». */
+@Composable
+private fun RepsPicker(
+    picker: Picker.Reps,
+    enabled: Boolean,
+    onIntent: (QuestionIntent) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp, Alignment.CenterHorizontally),
+        ) {
+            StepButton("−", stringResource(R.string.strength_picker_less), enabled && picker.value > 0) {
+                onIntent(QuestionIntent.Step(-1))
+            }
+            BasicText(
+                text = picker.value.toString(),
+                style = heroStyle(),
+                color = { Color.Unspecified },
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 40.sp, maxFontSize = 120.sp),
+                modifier = Modifier.widthIn(min = 180.dp, max = 260.dp),
+            )
+            StepButton("+", stringResource(R.string.strength_picker_more), enabled && picker.value < MAX_REPS) {
+                onIntent(QuestionIntent.Step(1))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
+            OutlinedButton(
+                onClick = { onIntent(QuestionIntent.Back) },
+                enabled = enabled,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = BUTTON_HEIGHT_DP.dp),
+            ) { Text(stringResource(R.string.strength_picker_back), style = buttonStyle()) }
+            Button(
+                onClick = { onIntent(QuestionIntent.Answer(StrengthDoubtValues.encodeReps(picker.value))) },
+                enabled = enabled,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = BUTTON_HEIGHT_DP.dp),
+            ) { Text(stringResource(R.string.strength_picker_accept), style = buttonStyle()) }
+        }
+    }
+}
+
+/** «Otra» de la carga: las que permite el inventario congelado, tres por fila, y «sin medir». */
+@Composable
+private fun LoadsPicker(
+    picker: Picker.Loads,
+    enabled: Boolean,
+    onIntent: (QuestionIntent) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(LOAD_GAP_DP.dp)) {
+        picker.loads.chunked(LOADS_PER_ROW).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LOAD_GAP_DP.dp)) {
+                row.forEach { kg ->
+                    BigChoice(
+                        label = kgText(kg),
+                        note = null,
+                        maxSp = LOAD_CHIP_SP,
+                        marked = picker.marked == kg,
+                        enabled = enabled,
+                        minHeight = LOAD_CHIP_HEIGHT_DP.dp,
+                        modifier = Modifier.weight(1f),
+                    ) { onIntent(QuestionIntent.Answer(StrengthDoubtValues.encodeLoad(kg))) }
+                }
+                repeat(LOADS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LOAD_GAP_DP.dp)) {
+            BigChoice(
+                label = stringResource(R.string.strength_option_unmeasured),
+                note = stringResource(R.string.strength_option_unmeasured_note),
+                maxSp = LOAD_CHIP_SP,
+                marked = false,
+                enabled = enabled,
+                minHeight = LOAD_CHIP_HEIGHT_DP.dp,
+                modifier = Modifier.weight(1f),
+            ) { onIntent(QuestionIntent.Answer(StrengthDoubtValues.UNMEASURED)) }
+            OutlinedButton(
+                onClick = { onIntent(QuestionIntent.Back) },
+                enabled = enabled,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = LOAD_CHIP_HEIGHT_DP.dp),
+            ) { Text(stringResource(R.string.strength_picker_back), style = buttonStyle()) }
+        }
+    }
+}
+
+@Composable
+private fun BackButton(
+    enabled: Boolean,
+    onIntent: (QuestionIntent) -> Unit,
+) {
+    OutlinedButton(
+        onClick = { onIntent(QuestionIntent.Back) },
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = BUTTON_HEIGHT_DP.dp),
+    ) { Text(stringResource(R.string.strength_picker_back), style = buttonStyle()) }
+}
+
+/**
+ * Un botón grande de respuesta: la cifra o la palabra tan grande como quepa —hasta [maxSp]— y, debajo, su nota. El
+ * señalado ([marked]) lleva el borde del acento, como en la maqueta.
+ */
+@Composable
+private fun BigChoice(
+    label: String,
+    note: String?,
+    maxSp: Int,
+    marked: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    minHeight: Dp = CHOICE_HEIGHT_DP.dp,
+    labelHeight: Dp? = null,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(CHOICE_CORNER_DP.dp)
+    val onBackground = MaterialTheme.colorScheme.onBackground
+    val border = if (marked) MaterialTheme.colorScheme.primary else onBackground.copy(alpha = OUTLINE_ALPHA)
+    val content = if (enabled) onBackground else onBackground.copy(alpha = DISABLED_ALPHA)
+    Column(
+        modifier = modifier
+            .heightIn(min = minHeight)
+            .clip(shape)
+            .background(onBackground.copy(alpha = CHOICE_FILL_ALPHA))
+            .border(if (marked) 3.dp else 2.dp, border, shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(labelHeight?.let { Modifier.height(it) } ?: Modifier),
+        ) {
+            BasicText(
+                text = label,
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum",
+                    textAlign = TextAlign.Center,
+                    lineHeight = LABEL_LINE_EM.em,
+                ),
+                color = { content },
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = maxSp.sp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        note?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 22.sp),
+                color = content.copy(alpha = SECONDARY_ALPHA),
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** «−» o «+»: un círculo grande, con su nombre para TalkBack. */
+@Composable
+private fun StepButton(
+    symbol: String,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val onBackground = MaterialTheme.colorScheme.onBackground
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(STEP_DP.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .border(2.dp, onBackground.copy(alpha = OUTLINE_ALPHA), RoundedCornerShape(percent = 50))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+    ) {
+        Text(
+            symbol,
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold),
+            color = if (enabled) onBackground else onBackground.copy(alpha = DISABLED_ALPHA),
+        )
+    }
+}
+
+@Composable
+private fun questionText(question: Question): String = when (question) {
+    is Question.Doubt -> questionTitle(question.kind)
+    is Question.Correction ->
+        question.kind?.let { questionTitle(it) } ?: stringResource(R.string.strength_correct_question, question.number)
+}
+
+@Composable
+private fun optionLabel(label: OptionLabel): String = when (label) {
+    is OptionLabel.Reps -> label.count.toString()
+    is OptionLabel.Load -> kgText(label.kg)
+    is OptionLabel.Exercise -> exerciseName(label.exercise)
+    OptionLabel.NotASet -> stringResource(R.string.strength_option_none)
+    OptionLabel.Unmeasured -> stringResource(R.string.strength_option_unmeasured)
+    is OptionLabel.Other -> stringResource(R.string.strength_option_other)
+    OptionLabel.Choose -> stringResource(R.string.strength_option_choose)
+}
+
+@Composable
+private fun optionNote(option: AnswerOption): String? = when {
+    option.mark == OptionMark.COUNTED -> stringResource(R.string.strength_option_counted)
+    option.mark == OptionMark.SEEN -> stringResource(R.string.strength_option_seen)
+    option.mark == OptionMark.CURRENT -> stringResource(R.string.strength_option_current)
+    option.label == OptionLabel.NotASet -> stringResource(R.string.strength_option_none_note)
+    option.label == OptionLabel.Unmeasured -> stringResource(R.string.strength_option_unmeasured_note)
+    option.label == OptionLabel.Choose -> stringResource(R.string.strength_option_choose_note)
+    option.label == OptionLabel.Other(withUnmeasured = true) ->
+        stringResource(R.string.strength_option_other_unmeasured)
+    else -> null
+}
+
+/** Las cifras de las reps, más grandes que las palabras, como en la maqueta. */
+private fun optionMaxSp(label: OptionLabel): Int = when (label) {
+    is OptionLabel.Reps -> REPS_OPTION_SP
+    is OptionLabel.Load -> LOAD_OPTION_SP
+    else -> WORD_OPTION_SP
+}
+
+@Composable
+private fun kindLabel(kind: DoubtKind): String = stringResource(
+    when (kind) {
+        DoubtKind.EXERCISE -> R.string.strength_correct_exercise
+        DoubtKind.REPS -> R.string.strength_correct_reps
+        DoubtKind.LOAD -> R.string.strength_correct_load
+    },
+)
+
+@Composable
+private fun labelStyle() = MaterialTheme.typography.headlineMedium.copy(fontSize = 34.sp, lineHeight = 1.25.em)
+
+@Composable
+private fun questionStyle() = MaterialTheme.typography.displayLarge.copy(
+    fontSize = 76.sp,
+    lineHeight = 1.1.em,
+    fontWeight = FontWeight.Bold,
+)
+
+/** Las cifras grandes de la sesión en vivo: el recuento, el descanso, el selector de reps. */
+@Composable
+internal fun heroStyle() = MaterialTheme.typography.displayLarge.copy(
+    fontWeight = FontWeight.Bold,
+    fontFeatureSettings = "tnum",
+    textAlign = TextAlign.Center,
+    lineHeight = 1.05.em,
+    color = MaterialTheme.colorScheme.onBackground,
+)
+
+@Composable
+internal fun buttonStyle() = MaterialTheme.typography.titleMedium.copy(fontSize = 22.sp)
+
+@Composable
+internal fun secondary(): Color = MaterialTheme.colorScheme.onBackground.copy(alpha = SECONDARY_ALPHA)
+
+/** La altura de la línea de la respuesta de un botón, en veces su letra. */
+private const val LABEL_LINE_EM = 1.1f
+
+/**
+ * La de su caja, en veces la letra más grande de la rejilla: con algo de holgura sobre la línea, para que la cifra no
+ * tenga que encogerse para caber.
+ */
+private const val LABEL_BOX_EM = 1.35f
+
+/** La nota de un botón que no la tiene, cuando otro de la rejilla sí: un espacio que ocupa su línea. */
+private const val NO_NOTE = " "
+
+private const val GAP_DP = 22
+private const val LOAD_GAP_DP = 16
+private const val CHOICE_HEIGHT_DP = 200
+private const val CHOICE_CORNER_DP = 28
+private const val KIND_HEIGHT_DP = 140
+private const val LOAD_CHIP_HEIGHT_DP = 104
+private const val BUTTON_HEIGHT_DP = 80
+private const val STEP_DP = 140
+private const val LOADS_PER_ROW = 3
+
+/** Como en la maqueta: las reps a 120, las cargas a 84 y las palabras a 64; se encogen si no caben. */
+private const val REPS_OPTION_SP = 120
+private const val LOAD_OPTION_SP = 84
+private const val WORD_OPTION_SP = 64
+private const val KIND_SP = 56
+private const val LOAD_CHIP_SP = 44
+
+internal const val SECONDARY_ALPHA = 0.8f
+private const val OUTLINE_ALPHA = 0.45f
+private const val DISABLED_ALPHA = 0.35f
+private const val CHOICE_FILL_ALPHA = 0.06f

@@ -16,6 +16,7 @@ import app.lectio.core.model.StrengthSetRecord
 import app.lectio.core.model.StrengthUploadState
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.IdSource
+import app.lectio.domain.strength.AnswerStrengthDoubt
 import app.lectio.domain.strength.BatteryGuard
 import app.lectio.domain.strength.BodyWeightSource
 import app.lectio.domain.strength.CaptureFailure
@@ -346,6 +347,15 @@ class FakeBodyWeights(
     override suspend fun entries(): List<BodyWeightRecord> = entries
 }
 
+/** Los pitidos: los cuenta, en el orden en que sonaron. */
+class FakeBeeps : BeepPlayer {
+    val played = mutableListOf<Beep>()
+
+    override fun play(beep: Beep) {
+        played += beep
+    }
+}
+
 /** Los ficheros de las grabaciones: lo que escribe la cámara, y lo que dice `scan` de cada uno. */
 class FakeFiles : RecordingFiles {
     val contents = mutableMapOf<String, ByteArrayOutputStream>()
@@ -632,6 +642,8 @@ class StrengthWorld(
         ids = IdSource { "vivo-${++liveIds}" },
     )
     val stop = StopStrengthSession(recorder, clock)
+    val answers = AnswerStrengthDoubt(recorder)
+    val beeps = FakeBeeps()
     val uploads = UploadPendingRecording(sessions, files, pairings, link, clock)
     val pcStatus = PcStatus(pairings, link)
     val pairPc = PairPc(pairings, link)
@@ -642,18 +654,19 @@ class StrengthWorld(
         stopSession = stop,
         battery = BatteryGuard(device, stop, timer),
         closeInterruptedSessions = CloseInterruptedStrengthSessions(recorder, files, clock),
+        beeps = beeps,
         scope = processScope,
     )
-    val recordings = StrengthRecordings(sessions, files, uploads, Dispatchers.Unconfined)
+    val recordings = StrengthRecordings(sessions, files, uploads, liveStore, Dispatchers.Unconfined)
 
     /** El canal que dará el próximo `openLive`. */
     fun liveChannel(): FakeChannel = FakeChannel(LiveState.Open).also { link.channels += it }
 
     fun strengthViewModel(): StrengthViewModel = StrengthViewModel(host, recordings, pcStatus, device, viewfinder)
 
-    fun recordingViewModel(): RecordingViewModel = RecordingViewModel(host, timer)
+    fun recordingViewModel(): RecordingViewModel = RecordingViewModel(host, timer, answers)
 
-    fun stoppedViewModel(): StoppedViewModel = StoppedViewModel(host, recordings, pcStatus)
+    fun stoppedViewModel(): StoppedViewModel = StoppedViewModel(host, recordings, pcStatus, answers)
 
     fun pairingViewModel(): PairingViewModel = PairingViewModel(pairPc)
 }

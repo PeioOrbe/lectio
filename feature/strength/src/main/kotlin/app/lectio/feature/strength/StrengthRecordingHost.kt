@@ -5,6 +5,7 @@ import app.lectio.domain.DeviceContext
 import app.lectio.domain.strength.BatteryGuard
 import app.lectio.domain.strength.CloseInterruptedStrengthSessions
 import app.lectio.domain.strength.LiveRecording
+import app.lectio.domain.strength.LiveSession
 import app.lectio.domain.strength.StartStrengthSession
 import app.lectio.domain.strength.StopStrengthSession
 import app.lectio.domain.strength.StoppedStrengthSession
@@ -14,6 +15,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -49,6 +52,12 @@ import kotlinx.coroutines.sync.withLock
  * - **Cerrar las interrumpidas** ([closeInterrupted]) va bajo el **mismo cerrojo** que empezar. Si no, una sesión que
  *   se está abriendo —ya con fila y todavía no activa— podría leerse como abierta justo después de que
  *   `activeSessionId` se mirara sin ella, y se cerraría como interrumpida por el proceso con la grabación en marcha.
+ * - **Los pitidos** (capa D, §6; G760): uno por rep y otro por serie cerrada, con [BeepPlayer], desde que empieza la
+ *   grabación hasta que acaba. Aquí y no en la pantalla, por lo mismo que los vigilantes: suenan aunque la pantalla de
+ *   grabación no esté delante, y una pantalla que se vuelve a crear no los duplica. Las señales no se repiten
+ *   (`LiveSession.signals`), así que se escuchan desde el mismo momento en que la grabación existe.
+ * - **Cerrar las preguntas del final** ([endQuestions]), al salir de «Sesión terminada»: en el ámbito del proceso,
+ *   porque quien sale es una pantalla que se está destruyendo y su ámbito ya no acaba nada.
  *
  * **Lo que no hace**: no decide nada de una sesión —eso es de los casos de uso de `:domain`— ni sobrevive a la muerte
  * del proceso, que deja la sesión abierta para [closeInterrupted]. No toca el encuadre: lo que pide la pantalla de
@@ -57,15 +66,17 @@ import kotlinx.coroutines.sync.withLock
  * de sus pantallas.
  */
 @Singleton
+@Suppress("LongParameterList") // los casos de uso de la grabación, los pitidos y el ámbito, cada uno con su nombre
 class StrengthRecordingHost internal constructor(
     private val recorder: StrengthRecorder,
     private val startSession: StartStrengthSession,
     private val stopSession: StopStrengthSession,
     private val battery: BatteryGuard,
     private val closeInterruptedSessions: CloseInterruptedStrengthSessions,
+    private val beeps: BeepPlayer,
     private val scope: CoroutineScope,
 ) {
-    /** El que usa Hilt: con un ámbito propio que dura lo que el proceso. */
+    /** El que usa Hilt: con un ámbito propio que dura lo que el proceso, y los pitidos con el `ToneGenerator`. */
     @Inject
     constructor(
         recorder: StrengthRecorder,
@@ -73,7 +84,8 @@ class StrengthRecordingHost internal constructor(
         stopSession: StopStrengthSession,
         battery: BatteryGuard,
         closeInterruptedSessions: CloseInterruptedStrengthSessions,
-    ) : this(recorder, startSession, stopSession, battery, closeInterruptedSessions, processScope())
+        beeps: ToneBeepPlayer,
+    ) : this(recorder, startSession, stopSession, battery, closeInterruptedSessions, beeps, processScope())
 
     private val ends = MutableStateFlow<Map<String, RecordingEnd>>(emptyMap())
     private val watched = MutableStateFlow<Set<String>>(emptySet())
@@ -82,6 +94,13 @@ class StrengthRecordingHost internal constructor(
     /** La grabación en curso, ya empezada; null sin ninguna (`StrengthRecorder.active`). */
     val active: StateFlow<LiveRecording?>
         get() = recorder.active
+
+    /**
+     * La sesión en vivo de la última grabación parada, mientras pregunta sus dudas del final; null sin ninguna
+     * (`StrengthRecorder.lastStopped`). La mira «Sesión terminada».
+     */
+    val lastStopped: StateFlow<LiveSession?>
+        get() = recorder.lastStopped
 
     /**
      * Empieza a grabar con [device] —el de la pantalla al tocar «Grabar»— y devuelve la grabación, que ya es la
@@ -106,12 +125,50 @@ class StrengthRecordingHost internal constructor(
      */
     suspend fun closeInterrupted(): List<String> = lock.withLock { closeInterruptedSessions(recorder.activeSessionId) }
 
-    /** Los dos vigilantes de [recording], una sola vez aunque «Grabar» devuelva la que ya estaba en curso. */
+    /**
+     * Se sale de «Sesión terminada» de [sessionId] (contrato de la capa D, §4.1): lo que siga sin contestar pasa a «sin
+     * confirmar» (`LiveSession.endQuestions`), y su sesión en vivo deja de preguntar. No hace nada si esa sesión ya no
+     * pregunta. Si no se pueden cerrar, se dice y se quedan pendientes: las cerrará `CloseInterruptedStrengthSessions`
+     * cuando otra sesión deje de ser la que pregunta.
+     */
+    @Suppress("TooGenericExceptionCaught") // cerrar las preguntas no puede tumbar el proceso: se dice y se sigue
+    fun endQuestions(sessionId: String) {
+        val live = recorder.lastStopped.value?.takeIf { it.sessionId == sessionId } ?: return
+        scope.launch {
+            try {
+                live.endQuestions()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                warn("las preguntas de $sessionId no se pudieron cerrar", failure)
+            }
+        }
+    }
+
+    /** Los vigilantes de [recording] y sus pitidos, una sola vez aunque «Grabar» devuelva la que ya estaba en curso. */
     private fun watch(recording: LiveRecording) {
         val id = recording.sessionId
         if (id in watched.getAndUpdate { it + id }) return
+        beep(recording)
         scope.launch { settle(id) { battery.watch(recording) } }
         scope.launch { settle(id) { stopSession.onCaptureFailure(recording) } }
+    }
+
+    /**
+     * Los pitidos de [recording] (contrato §6), con [BeepRule], hasta que acaba. Se suscribe **en el acto**, antes de
+     * volver: las señales no tienen réplica, y la que llegara antes de suscribirse no sonaría nunca. Lo que llega con
+     * la parada —el vaciado del final— suena si todavía es de ahora, y lo decide la misma regla.
+     */
+    private fun beep(recording: LiveRecording) {
+        val beeping = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            recording.live.signals.collect { signal ->
+                BeepRule.beepFor(signal, recording.elapsedMicros())?.let(beeps::play)
+            }
+        }
+        scope.launch {
+            ending(recording.sessionId).first { it != null }
+            beeping.cancel()
+        }
     }
 
     /**

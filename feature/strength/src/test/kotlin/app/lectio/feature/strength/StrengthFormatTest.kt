@@ -59,6 +59,19 @@ class StrengthFormatTest : StringSpec({
         sizeParts(3_400_000_000L, Locale.ENGLISH) shouldBe SizeParts("3.4", SizeUnit.GB)
     }
 
+    "los kilos, sin ceros de más y con el separador del idioma; la pausa, en segundos y hacia abajo" {
+        val spanish = Locale.forLanguageTag("es-ES")
+        kgAmount(100.0, spanish) shouldBe "100"
+        kgAmount(72.5, spanish) shouldBe "72,5"
+        kgAmount(22.25, spanish) shouldBe "22,25"
+        kgAmount(72.5, Locale.ENGLISH) shouldBe "72.5"
+        secondsAmount(15_000, spanish) shouldBe "15"
+        secondsAmount(12_500, spanish) shouldBe "12,5"
+        withClue("12,59 s no son «12,6»: la pausa no se dice más larga de lo que fue") {
+            secondsAmount(12_590, spanish) shouldBe "12,5"
+        }
+    }
+
     "el umbral del espacio se dice en gigas enteros: el de StrengthPreflight son 4" {
         wholeGigabytes(StrengthPreflight.MIN_FREE_BYTES) shouldBe 4L
     }

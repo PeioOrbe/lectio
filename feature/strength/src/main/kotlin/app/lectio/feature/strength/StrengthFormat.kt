@@ -110,6 +110,36 @@ private fun oneDecimal(
     return format.format(value)
 }
 
+/**
+ * Unos kilos como se dicen, con el separador decimal del idioma y sin ceros de más: «100», «72,5», «22,25». Los discos
+ * de 1,25 kg dan cuartos de kilo, así que caben dos decimales; no se redondea nada que pese algo.
+ */
+internal fun kgAmount(
+    kg: Double,
+    locale: Locale,
+): String = NumberFormat.getNumberInstance(locale).apply {
+    minimumFractionDigits = 0
+    maximumFractionDigits = KG_DECIMALS
+}.format(kg)
+
+/**
+ * Una pausa en segundos, con un decimal solo si lo tiene y hacia abajo, como las duraciones: 15 000 ms son «15», y
+ * 12 500 ms, «12,5».
+ */
+internal fun secondsAmount(
+    millis: Int,
+    locale: Locale,
+): String = NumberFormat.getNumberInstance(locale).apply {
+    minimumFractionDigits = 0
+    maximumFractionDigits = 1
+    roundingMode = RoundingMode.DOWN
+}.format(BigDecimal.valueOf(millis.toLong(), MILLIS_SCALE))
+
+private const val KG_DECIMALS = 2
+
+/** Los milisegundos son segundos con tres decimales. */
+private const val MILLIS_SCALE = 3
+
 /** Por debajo de cuántos megas el tamaño lleva un decimal. */
 private const val ONE_DECIMAL_BELOW_MB = 10L
 
@@ -124,6 +154,15 @@ internal fun durationText(micros: Long?): String = when (val parts = micros?.let
     is DurationParts.Minutes -> stringResource(R.string.strength_duration_minutes, parts.minutes)
     is DurationParts.Hours -> stringResource(R.string.strength_duration_hours, parts.hours, parts.minutes)
 }
+
+/** «100 kg», «72,5 kg». */
+@Composable
+internal fun kgText(kg: Double): String = stringResource(R.string.strength_kg, kgAmount(kg, screenLocale()))
+
+/** «15 s», «12,5 s». */
+@Composable
+internal fun secondsText(millis: Int): String =
+    stringResource(R.string.strength_seconds, secondsAmount(millis, screenLocale()))
 
 /** «120 MB», «3,4 GB». */
 @Composable
@@ -146,7 +185,7 @@ internal fun startedText(at: LocalDateTime): String = at.format(
  * biblioteca).
  */
 @Composable
-private fun screenLocale(): Locale = LocalContext.current.resources.configuration.locales[0]
+internal fun screenLocale(): Locale = LocalContext.current.resources.configuration.locales[0]
 
 private const val MICROS_PER_SECOND = 1_000_000L
 private const val SECONDS_PER_MINUTE = 60L

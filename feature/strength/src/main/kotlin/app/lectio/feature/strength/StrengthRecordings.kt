@@ -1,8 +1,10 @@
 package app.lectio.feature.strength
 
 import app.lectio.core.model.StrengthSessionRecord
+import app.lectio.core.model.StrengthSetRecord
 import app.lectio.core.model.StrengthUploadState
 import app.lectio.domain.strength.RecordingFiles
+import app.lectio.domain.strength.StrengthLiveStore
 import app.lectio.domain.strength.StrengthSessionRepository
 import app.lectio.domain.strength.UploadErrors
 import app.lectio.domain.strength.UploadOutcome
@@ -23,10 +25,11 @@ import kotlinx.coroutines.withContext
  * Las grabaciones de la sección tal como las ven sus pantallas (fase 12, G750; contrato de la capa B §4.3 y §4.4): las
  * últimas sesiones con el tamaño de su fichero, una sesión suelta, las que faltan por subir y la subida, que es una a
  * la vez para toda la app (`UploadPendingRecording`, `@Singleton`) y con el mismo [progress] en las dos pantallas que
- * la lanzan, Fuerza y «Sesión terminada».
+ * la lanzan, Fuerza y «Sesión terminada»; y las series escritas de una sesión ([sets], capa D), para la «Sesión
+ * terminada» de una que ya no tiene sesión en vivo.
  *
- * Junta tres puertos que esas pantallas piden siempre juntos, y mira el tamaño del fichero **fuera del hilo
- * principal** ([io]): es un `stat` por fila pendiente, pero es disco.
+ * Junta los puertos que esas pantallas piden siempre juntos, y mira el tamaño del fichero y las series **fuera del hilo
+ * principal** ([io]): es un `stat` por fila pendiente y una consulta, pero es disco.
  *
  * **Lo que no hace**: no decide cuándo se sube —eso lo dicen las pantallas, solo con la sección abierta y el PC
  * respondiendo— ni escribe nada en la base: lo que escribe la subida lo escribe `UploadPendingRecording`.
@@ -35,6 +38,7 @@ class StrengthRecordings internal constructor(
     private val sessions: StrengthSessionRepository,
     private val files: RecordingFiles,
     private val uploads: UploadPendingRecording,
+    private val liveStore: StrengthLiveStore,
     private val io: CoroutineDispatcher,
 ) {
     @Inject
@@ -42,7 +46,8 @@ class StrengthRecordings internal constructor(
         sessions: StrengthSessionRepository,
         files: RecordingFiles,
         uploads: UploadPendingRecording,
-    ) : this(sessions, files, uploads, Dispatchers.IO)
+        liveStore: StrengthLiveStore,
+    ) : this(sessions, files, uploads, liveStore, Dispatchers.IO)
 
     /** La subida en curso, la misma para todas las pantallas; null sin ninguna. */
     val progress: StateFlow<UploadProgress?>
@@ -54,6 +59,12 @@ class StrengthRecordings internal constructor(
 
     /** Una sesión con su tamaño; null si no está. */
     suspend fun session(id: String): RecordedSession? = withContext(io) { sessions.session(id)?.let(::withSize) }
+
+    /**
+     * Las series escritas de [id], por `orderIndex`: las que dejó el directo, para decir cuántas y de qué cuando ya no
+     * hay sesión en vivo que lo diga —la parada falló y la sesión se cerró como interrumpida—.
+     */
+    suspend fun sets(id: String): List<StrengthSetRecord> = withContext(io) { liveStore.setsOf(id) }
 
     /**
      * Las cerradas que faltan por subir entre las [UPLOAD_SCAN_LIMIT] más recientes, **de la más vieja a la más

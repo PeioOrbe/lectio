@@ -2,11 +2,14 @@ package app.lectio.feature.strength
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.model.DoubtKind
 import app.lectio.core.model.StrengthEndReason
+import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthLinkMode
 import app.lectio.core.model.StrengthUploadState
 import app.lectio.domain.strength.PcState
 import app.lectio.domain.strength.UploadErrors
+import app.lectio.engine.strength.LoadDoubt
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,8 +21,11 @@ import org.robolectric.annotation.GraphicsMode
  * la subida; falta subirla y se está subiendo, con su barra; falta y el PC no responde; falta, paró la batería y la
  * última subida no cuadró; espera a que suba otra; perdida tras cerrarse mal; y una que no se pudo leer.
  *
- * En todas las que tienen sesión: «sin analizar» junto a la duración, que todavía no se analiza, y que la grabación se
- * queda en la tableta (contrato §4.3).
+ * En todas esas, sin análisis en vivo: «sin analizar» junto a la duración, que no lo hubo, y que la grabación se queda
+ * en la tableta (contrato §4.3).
+ *
+ * **Con análisis en vivo** (capa D, G760): provisional, con preguntas del final y poco fiable, subiéndose (maqueta «Al
+ * parar»); definitivo; del modo de prueba; una pregunta del final, contestándose; y con la letra al 200 %.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = TABLET)
@@ -96,9 +102,80 @@ class StoppedScreenshotTest {
     }
 
     @Test
+    fun enVivoProvisionalConPreguntasYPocoFiable() {
+        capture("stopped_live_questions", liveQuestions())
+    }
+
+    @Test
+    fun enVivoDefinitivo() {
+        capture(
+            "stopped_live_definitive",
+            StoppedUiState(
+                ready(
+                    uploadState = StrengthUploadState.NOT_NEEDED,
+                    live = analyzed(sets = 4, exercises = listOf(StrengthExercise.BENCH_PRESS)).copy(definitive = true),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun enVivoDelModoDePrueba() {
+        capture(
+            "stopped_live_replay",
+            StoppedUiState(
+                ready(
+                    uploadState = StrengthUploadState.NOT_NEEDED,
+                    live = analyzed(sets = 2, exercises = listOf(StrengthExercise.SQUAT)).copy(replay = true),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun contestandoUnaDelFinal() {
+        val question = Question.Doubt(
+            doubtId = "d",
+            number = 9,
+            exercise = ExerciseView(StrengthExercise.SQUAT, unconfirmed = false),
+            kind = DoubtKind.LOAD,
+            seen = Seen.Nothing,
+            loadReasons = setOf(LoadDoubt.NO_READING),
+            options = AnswerOptions.forDoubt(DoubtKind.LOAD, Seen.Nothing, CONFIG),
+            picker = null,
+            ordinal = null,
+            maxRestDoubts = CONFIG.maxRestDoubts,
+            unreliable = true,
+        )
+        capture("stopped_answering", liveQuestions().copy(question = question, remaining = 2))
+    }
+
+    @Test
+    fun enVivoConLetraGrande() {
+        capture("stopped_live_large_font", liveQuestions(), fontScale = LARGE_FONT_SCALE)
+    }
+
+    @Test
     fun noSePudoLeer() {
         capture("stopped_missing", StoppedUiState(StoppedContent.Missing))
     }
+
+    /** La maqueta «Al parar»: 9 series de tres ejercicios, provisional por los cortes, 2 preguntas y poco fiable. */
+    private fun liveQuestions() = StoppedUiState(
+        ready(
+            liveGapCount = 1,
+            live = analyzed(
+                sets = 9,
+                exercises = listOf(StrengthExercise.SQUAT, StrengthExercise.BENCH_PRESS, StrengthExercise.PULL_UP),
+            ).copy(unreliable = true, pending = 2),
+        ),
+        UploadLine.Uploading(1_200_000_000, 3_400_000_000),
+    )
+
+    private fun analyzed(
+        sets: Int,
+        exercises: List<StrengthExercise>,
+    ) = NOT_ANALYZED.copy(analyzed = true, sets = sets, exercises = exercises)
 
     @Suppress("LongParameterList") // cada parte de la sesión con su nombre; cada captura pone solo las suyas
     private fun ready(
@@ -109,6 +186,7 @@ class StoppedScreenshotTest {
         lastError: String? = null,
         durationMicros: Long? = 2_460_000_000L,
         fileBytes: Long? = 3_400_000_000L,
+        live: LiveSummary = NOT_ANALYZED,
     ) = StoppedContent.Ready(
         durationMicros = durationMicros,
         endReason = endReason,
@@ -117,6 +195,7 @@ class StoppedScreenshotTest {
         uploadState = uploadState,
         lastError = lastError,
         fileBytes = fileBytes,
+        live = live,
     )
 
     private fun capture(

@@ -2,9 +2,13 @@
 // Cuatro pantallas —Fuerza, Grabando, Sesión terminada y El PC— sobre los casos de uso de `:domain` y, en el proceso,
 // lo que de una grabación no puede vivir en una pantalla (`StrengthRecordingHost`).
 //
+// Desde la capa D (G760), «Grabando» pinta lo que cuenta en vivo la sesión de `:domain` —el recuento, el descanso y lo
+// dudoso, con sus preguntas— y «Sesión terminada», lo contado y las preguntas que quedan; los pitidos los toca el
+// anfitrión del proceso (`StrengthRecordingHost`, con `ToneBeepPlayer`).
+//
 // Lo que estas pantallas no hacen, y es de diseño:
-//  - **no cuentan nada en vivo ni enseñan un análisis**: en esta capa el PC solo recibe y guarda (§5.1), así que cada
-//    sesión dice «sin analizar» y la pantalla de grabación dice que no hay recuento (CLAUDE.md regla 2, docs/00 P1);
+//  - **no deciden nada de lo contado**: qué es una serie, qué es dudoso y cuándo se pregunta es del dominio; aquí se
+//    dice, con su origen, y sin análisis se dice «sin analizar» (CLAUDE.md regla 2, docs/00 P1);
 //  - **no borran ninguna grabación** (§4.3): eso es de la capa E, con el registro definitivo;
 //  - **no suben nada con la sección cerrada** (§4.4): sin WorkManager en esta capa.
 

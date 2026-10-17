@@ -1,15 +1,25 @@
 package app.lectio.feature.strength
 
+import app.lectio.core.model.FieldOrigin
 import app.lectio.core.model.StrengthEndReason
+import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthLinkMode
+import app.lectio.core.model.StrengthRegistryState
+import app.lectio.core.model.StrengthSessionRecord
+import app.lectio.core.model.StrengthSetRecord
 import app.lectio.core.model.StrengthUploadState
+import app.lectio.domain.strength.LivePhase
+import app.lectio.domain.strength.LiveView
 import app.lectio.domain.strength.PcState
+import app.lectio.domain.strength.StopStrengthSession
 import app.lectio.domain.strength.UploadProgress
+import app.lectio.engine.strength.StrengthTotals
 
 /*
- * «Sesión terminada» (fase 12, G750; contrato de la capa B §4.3 y §6.1; maqueta «Al parar»): lo que duró la grabación,
- * por qué paró si no fue a mano, si el PC la tiene entera o falta subirla —con su barra—, y que **todavía no se
- * analiza**. Lo que la maqueta enseñaba de series, preguntas pendientes y registro definitivo es de capas siguientes.
+ * «Sesión terminada» (fase 12, G750 y G760; contratos de la capa B §4.3 y §6.1 y de la capa D §6; maqueta «Al parar»):
+ * lo que duró la grabación y lo que se contó en vivo —cuántas series y de qué—, por qué paró si no fue a mano, si el
+ * registro quedó definitivo o es provisional y por qué, las preguntas que quedan, con «Contestarlas ahora», y si el PC
+ * tiene la grabación entera o falta subirla, con su barra. Sin análisis en vivo, «sin analizar», como en la capa B.
  */
 
 /** Lo que se sabe de la sesión. */
@@ -24,6 +34,7 @@ sealed interface StoppedContent {
      * @property lastError el código del último intento de subida que no acabó (`UploadErrors`); nunca un texto de la
      * red.
      * @property fileBytes lo que ocupa la grabación, si está pendiente y se pudo mirar.
+     * @property live lo que se contó en vivo y cómo quedó el registro.
      */
     data class Ready(
         val durationMicros: Long?,
@@ -33,8 +44,37 @@ sealed interface StoppedContent {
         val uploadState: StrengthUploadState,
         val lastError: String?,
         val fileBytes: Long?,
+        val live: LiveSummary,
     ) : StoppedContent
 }
+
+/**
+ * Lo que se contó en vivo de una sesión, como lo dice «Sesión terminada» (contrato de la capa D, §4.3 y §6).
+ *
+ * @property analyzed hubo análisis en vivo: sin él, «sin analizar», y nada más de aquí se dice.
+ * @property sets las series que salieron, sin las que el usuario dijo que no lo eran.
+ * @property exercises sus ejercicios, sin repetir y en el orden en que salieron; sin los que están «sin confirmar».
+ * @property definitive el registro quedó definitivo al parar; si no, es provisional.
+ * @property replay lo contó el modo de prueba del PC, que reproduce un guion
+ *   (`StopStrengthSession.REPLAY_ANALYZER_PREFIX`): no es una medida. Solo se sabe si la sesión tiene alguna serie,
+ *   que es cuando se escribe su analizador (G722).
+ * @property detectorChanged el PC cambió de análisis a mitad: desde ahí no se contó nada.
+ * @property unreliable las dudas del detector pasaron del tope: «poco fiable».
+ * @property maxRestDoubts el tope congelado de dudas en los descansos: el de «más de N dudas».
+ * @property pending las preguntas del final que quedan y se pueden contestar aquí, con la sesión en vivo todavía
+ *   preguntando.
+ */
+data class LiveSummary(
+    val analyzed: Boolean,
+    val sets: Int,
+    val exercises: List<StrengthExercise>,
+    val definitive: Boolean,
+    val replay: Boolean,
+    val detectorChanged: Boolean,
+    val unreliable: Boolean,
+    val maxRestDoubts: Int,
+    val pending: Int,
+)
 
 /** Por qué una sesión parada sigue pendiente de subir, en el orden en que se comprueba (§4.3). */
 enum class PendingReason {
@@ -74,17 +114,35 @@ sealed interface UploadLine {
     data class NoPc(val pc: PcState) : UploadLine
 }
 
+/**
+ * @property question la pregunta del final que se contesta ahora, una a una tras «Contestarlas ahora»; null en el
+ *   resumen.
+ * @property remaining las que quedan, contando esa.
+ * @property answerFailed la última respuesta no se pudo guardar: la pregunta sigue ahí.
+ */
 data class StoppedUiState(
     val content: StoppedContent = StoppedContent.Loading,
     val upload: UploadLine = UploadLine.Idle,
+    val question: Question.Doubt? = null,
+    val remaining: Int = 0,
+    val answerFailed: Boolean = false,
 )
 
 sealed interface StoppedIntent {
     /** «Volver a probar» la subida. */
     data object RetryUpload : StoppedIntent
 
-    /** «Volver a Fuerza»: navegación. */
+    /** «Volver a Fuerza»: navegación; lo que no se contestó pasa a «sin confirmar». */
     data object BackToStrength : StoppedIntent
+
+    /** «Contestarlas ahora»: las preguntas del final, una a una. */
+    data object AnswerNow : StoppedIntent
+
+    /** «Volver al resumen», o atrás mientras se contesta: las que quedan siguen ahí. */
+    data object StopAnswering : StoppedIntent
+
+    /** Lo que se hace con la pregunta en pantalla. */
+    data class Ask(val intent: QuestionIntent) : StoppedIntent
 }
 
 /** En qué va la subida que pidió esta pantalla, sin el progreso, que es de `UploadPendingRecording`. */
@@ -100,8 +158,11 @@ internal sealed interface UploadPhase {
 }
 
 internal object StoppedMapping {
-    /** La sesión tal como se enseña; null es que no se pudo leer o no está. */
-    fun content(session: RecordedSession?): StoppedContent {
+    /** La sesión tal como se enseña, con lo que se contó en vivo ([live]); null es que no se pudo leer o no está. */
+    fun content(
+        session: RecordedSession?,
+        live: (StrengthSessionRecord) -> LiveSummary,
+    ): StoppedContent {
         val record = session?.record ?: return StoppedContent.Missing
         return StoppedContent.Ready(
             durationMicros = record.recordedDurationMicros,
@@ -111,7 +172,51 @@ internal object StoppedMapping {
             uploadState = record.uploadState,
             lastError = record.uploadLastError,
             fileBytes = session.fileBytes,
+            live = live(record),
         )
+    }
+
+    /**
+     * Lo que se contó en vivo de [record], con sus [sets] tal como están: cuántas series —sin las que no lo eran— y de
+     * qué ejercicios —sin los que están «sin confirmar»—. Si es definitivo y si lo contó el modo de prueba, de la fila;
+     * lo demás, de quien lo sabe: la sesión en vivo, lo que devolvió la parada o la fila.
+     */
+    @Suppress("LongParameterList") // cada parte de lo contado con su nombre, de una de tres fuentes
+    fun summary(
+        record: StrengthSessionRecord,
+        sets: List<StrengthSetRecord>,
+        analyzed: Boolean,
+        unreliable: Boolean,
+        detectorChanged: Boolean,
+        pending: Int,
+    ): LiveSummary {
+        val real = sets.filterNot(StrengthTotals::isNotASet)
+        val known = real.filter { it.exerciseOrigin != FieldOrigin.UNCONFIRMED }
+        return LiveSummary(
+            analyzed = analyzed,
+            sets = real.size,
+            exercises = known.mapNotNull { it.exercise }.distinct(),
+            definitive = record.registryState == StrengthRegistryState.DEFINITIVE,
+            replay = record.analyzerId?.startsWith(StopStrengthSession.REPLAY_ANALYZER_PREFIX) == true,
+            detectorChanged = detectorChanged,
+            unreliable = unreliable,
+            maxRestDoubts = record.config.maxRestDoubts,
+            pending = pending,
+        )
+    }
+
+    /**
+     * La primera de las preguntas que quedan al terminar ([ended]), como se pregunta, con «Otra» abierto si [other] es
+     * suyo; null si no queda ninguna. Las de la serie que se encuentra entre las de [ended] llevan su rótulo.
+     */
+    fun question(
+        ended: LivePhase.Ended,
+        view: LiveView,
+        other: Overlay.Other?,
+    ): Question.Doubt? {
+        val first = ended.pending.firstOrNull() ?: return null
+        val set = ended.sets.firstOrNull { it.set.id == first.doubt.setId }?.set
+        return LivePanels.doubt(first, set, view.config, view.unreliable, other)
     }
 
     /**

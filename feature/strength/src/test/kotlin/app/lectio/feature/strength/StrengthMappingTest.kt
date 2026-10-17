@@ -2,6 +2,8 @@ package app.lectio.feature.strength
 
 import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthLinkMode
+import app.lectio.core.model.StrengthRegistryState
+import app.lectio.core.model.StrengthSessionRecord
 import app.lectio.core.model.StrengthUploadState
 import app.lectio.domain.strength.CameraUnavailableException
 import app.lectio.domain.strength.CaptureFailure
@@ -128,6 +130,22 @@ class StrengthMappingTest : StringSpec({
         }
     }
 
+    "el registro de cada fila: «sin analizar» solo sin análisis; con series, provisional o definitivo (capa D, §6)" {
+        fun registry(session: StrengthSessionRecord) =
+            StrengthMapping.row(RecordedSession(session, null), null, null, ZoneOffset.UTC).registry
+
+        val closed = closedSession("s")
+        registry(closed) shouldBe RowRegistry.NOT_ANALYZED
+        registry(closed.copy(analyzerId = "fuerza-0.2", analyzerThresholdsHash = "h")) shouldBe RowRegistry.PROVISIONAL
+        registry(
+            closed.copy(
+                analyzerId = "fuerza-0.2",
+                analyzerThresholdsHash = "h",
+                registryState = StrengthRegistryState.DEFINITIVE,
+            ),
+        ) shouldBe RowRegistry.DEFINITIVE
+    }
+
     "por qué falta subirla, en el orden de G746 al revés" {
         val base = StoppedContent.Ready(
             durationMicros = 1L,
@@ -137,6 +155,7 @@ class StrengthMappingTest : StringSpec({
             uploadState = StrengthUploadState.PENDING,
             lastError = null,
             fileBytes = null,
+            live = NOT_ANALYZED,
         )
         StoppedMapping.pendingReason(base.copy(linkMode = StrengthLinkMode.OFFLINE, liveGapCount = 3)) shouldBe
             PendingReason.OFFLINE
@@ -163,7 +182,7 @@ class StrengthMappingTest : StringSpec({
     }
 
     "una sesión que no se pudo leer dice que no está" {
-        StoppedMapping.content(null) shouldBe StoppedContent.Missing
+        StoppedMapping.content(null) { NOT_ANALYZED } shouldBe StoppedContent.Missing
     }
 
     "lo que dice «Probar conexión»: las frases de §4.5, y sin token no se dice que responde" {

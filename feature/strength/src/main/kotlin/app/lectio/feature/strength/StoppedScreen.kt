@@ -2,6 +2,7 @@ package app.lectio.feature.strength
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -17,24 +19,29 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.LectioReaderTheme
 import app.lectio.core.model.StrengthEndReason
+import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthUploadState
 import app.lectio.domain.strength.BatteryGuard
 import app.lectio.domain.strength.UploadErrors
 
 /**
- * «Sesión terminada», sin estado (fase 12, G750; maqueta «Al parar»), en oscuro como la de grabación, que es la que
- * sustituye: lo que duró el vídeo con «sin analizar», por qué paró si no fue a mano, si el PC tiene la grabación entera
- * o falta subirla —con la barra de la subida—, que **todavía no se analiza** y que la grabación se queda en la tableta.
+ * «Sesión terminada», sin estado (fase 12, G750 y G760; maqueta «Al parar»), en oscuro como la de grabación, que es la
+ * que sustituye: lo que duró el vídeo con lo que se contó en vivo —«41 min · 9 series · sentadilla, banca y
+ * dominadas»— o «sin analizar» si no hubo análisis; por qué paró si no fue a mano; «poco fiable» si lo es; las
+ * preguntas que quedan, con «Contestarlas ahora», que las pregunta una a una con los mismos botones que el descanso; si
+ * el registro quedó definitivo o es provisional y por qué, con la subida si falta; y que la grabación se queda en la
+ * tableta.
  *
- * Lo que la maqueta decía del registro («provisional», «lo que el PC saque de ella sustituirá a lo que viste en vivo»)
- * y de las preguntas que no cupieron en los descansos no se dice: en esta capa no hay registro, ni nada en vivo, ni
- * preguntas. Y no se promete nada sobre el análisis: se dice que todavía no lo hay.
+ * Lo que la maqueta decía de lo que vendrá —que lo que el PC saque de la grabación sustituirá a lo que se vio en vivo,
+ * que el vídeo se borrará, «Ver el registro»— no se dice: esta versión todavía no analiza la grabación después, ni
+ * borra ninguna, ni tiene registro que ver.
  */
 @Composable
 fun StoppedScreen(
@@ -69,13 +76,17 @@ fun StoppedScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(stringResource(R.string.strength_stopped_title), style = MaterialTheme.typography.displaySmall)
-                when (val content = state.content) {
-                    StoppedContent.Loading -> Unit
-                    StoppedContent.Missing -> Text(
-                        stringResource(R.string.strength_stopped_missing),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    is StoppedContent.Ready -> ReadyContent(content, state.upload, onIntent)
+                val question = state.question
+                when {
+                    question != null -> Answering(question, state, onIntent)
+                    else -> when (val content = state.content) {
+                        StoppedContent.Loading -> Unit
+                        StoppedContent.Missing -> Text(
+                            stringResource(R.string.strength_stopped_missing),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        is StoppedContent.Ready -> ReadyContent(content, state.upload, onIntent)
+                    }
                 }
             }
         }
@@ -88,18 +99,86 @@ private fun ReadyContent(
     upload: UploadLine,
     onIntent: (StoppedIntent) -> Unit,
 ) {
-    Text(
-        stringResource(R.string.strength_row_not_analyzed, durationText(content.durationMicros)),
-        style = MaterialTheme.typography.headlineSmall,
-    )
+    val live = content.live
+    Text(summaryText(content), style = MaterialTheme.typography.headlineSmall)
     endReasonText(content.endReason)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+    if (live.analyzed && live.unreliable) {
+        Text(
+            stringResource(R.string.strength_stopped_unreliable, live.maxRestDoubts),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+    // en el orden de la maqueta: primero el registro, y después lo que queda por contestar
     PcCard(content, upload, onIntent)
-    Note(stringResource(R.string.strength_not_analyzed_note))
+    if (live.pending > 0) QuestionsCard(live.pending, onIntent)
+    if (!live.analyzed) Note(stringResource(R.string.strength_not_analyzed_note))
     // una perdida no tiene grabación en la tableta que quedarse
     if (content.uploadState != StrengthUploadState.LOST) Note(stringResource(R.string.strength_stopped_kept))
 }
 
-/** Si el PC tiene la grabación entera, si falta subirla y cómo va, o que se perdió. */
+/** Las preguntas del final: cuántas, cuáles se preguntan aquí y qué pasa con las que no se contestan. */
+@Composable
+private fun QuestionsCard(
+    pending: Int,
+    onIntent: (StoppedIntent) -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                pluralStringResource(R.plurals.strength_questions_title, pending, pending),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Body(stringResource(R.string.strength_questions_which))
+            Body(stringResource(R.string.strength_questions_unconfirmed))
+            Button(
+                onClick = { onIntent(StoppedIntent.AnswerNow) },
+                modifier = Modifier.heightIn(min = BUTTON_HEIGHT_DP.dp),
+            ) { Text(stringResource(R.string.strength_questions_answer_now), style = buttonStyle()) }
+        }
+    }
+}
+
+/** Una pregunta del final, con los mismos botones que en el descanso; debajo, cuántas quedan y volver al resumen. */
+@Composable
+private fun Answering(
+    question: Question.Doubt,
+    state: StoppedUiState,
+    onIntent: (StoppedIntent) -> Unit,
+) {
+    QuestionPanel(
+        question = question,
+        enabled = true,
+        failed = state.answerFailed,
+        onIntent = { onIntent(StoppedIntent.Ask(it)) },
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            pluralStringResource(R.plurals.strength_questions_remaining, state.remaining, state.remaining),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedButton(
+            onClick = { onIntent(StoppedIntent.StopAnswering) },
+            modifier = Modifier.heightIn(min = BUTTON_HEIGHT_DP.dp),
+        ) { Text(stringResource(R.string.strength_questions_back), style = buttonStyle()) }
+    }
+    Note(stringResource(R.string.strength_questions_unconfirmed))
+}
+
+/**
+ * Con análisis en vivo, si el registro quedó definitivo o es provisional y por qué, con la subida si falta; sin él, si
+ * el PC tiene la grabación entera o falta subirla y cómo va, o que se perdió.
+ */
 @Composable
 private fun PcCard(
     content: StoppedContent.Ready,
@@ -111,13 +190,57 @@ private fun PcCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.strength_stopped_pc_title), style = MaterialTheme.typography.titleLarge)
-            when (content.uploadState) {
-                StrengthUploadState.NOT_NEEDED -> Body(stringResource(R.string.strength_stopped_not_needed))
-                StrengthUploadState.DONE -> Body(stringResource(R.string.strength_stopped_done))
-                StrengthUploadState.LOST -> Body(stringResource(R.string.strength_stopped_lost))
-                StrengthUploadState.PENDING -> PendingBody(content, upload, onIntent)
+            val live = content.live
+            val title = when {
+                !live.analyzed -> R.string.strength_stopped_pc_title
+                live.definitive -> R.string.strength_registry_definitive
+                else -> R.string.strength_registry_provisional
             }
+            Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
+            when {
+                !live.analyzed -> RecordingBody(content, upload, onIntent)
+                live.definitive -> Body(stringResource(R.string.strength_registry_definitive_detail))
+                else -> ProvisionalBody(content, upload, onIntent)
+            }
+        }
+    }
+}
+
+/** Sin análisis en vivo, como en la capa B: dónde está la grabación. */
+@Composable
+private fun RecordingBody(
+    content: StoppedContent.Ready,
+    upload: UploadLine,
+    onIntent: (StoppedIntent) -> Unit,
+) {
+    when (content.uploadState) {
+        StrengthUploadState.NOT_NEEDED -> Body(stringResource(R.string.strength_stopped_not_needed))
+        StrengthUploadState.DONE -> Body(stringResource(R.string.strength_stopped_done))
+        StrengthUploadState.LOST -> Body(stringResource(R.string.strength_stopped_lost))
+        StrengthUploadState.PENDING -> PendingBody(content, upload, onIntent)
+    }
+}
+
+/**
+ * Por qué el registro es provisional, con lo que se sabe: lo contó el modo de prueba, el PC cambió de análisis, falta
+ * subir la grabación —y por qué—, ya está subida pero esta versión no la vuelve a analizar, o algo de lo que mandó el
+ * PC en vivo no se pudo usar.
+ */
+@Composable
+private fun ProvisionalBody(
+    content: StoppedContent.Ready,
+    upload: UploadLine,
+    onIntent: (StoppedIntent) -> Unit,
+) {
+    val live = content.live
+    if (live.replay) Body(stringResource(R.string.strength_registry_replay))
+    if (live.detectorChanged) Body(stringResource(R.string.strength_registry_detector_changed))
+    when (content.uploadState) {
+        StrengthUploadState.PENDING -> PendingBody(content, upload, onIntent)
+        StrengthUploadState.DONE -> Body(stringResource(R.string.strength_registry_uploaded))
+        StrengthUploadState.LOST -> Body(stringResource(R.string.strength_stopped_lost))
+        StrengthUploadState.NOT_NEEDED -> if (!live.replay && !live.detectorChanged) {
+            Body(stringResource(R.string.strength_registry_incomplete))
         }
     }
 }
@@ -188,6 +311,48 @@ private fun Note(text: String) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onBackground.copy(alpha = NOTE_ALPHA),
     )
+}
+
+/**
+ * «41 min · 9 series · sentadilla, banca y dominadas»; sin análisis en vivo, «41 min · sin analizar», y con análisis y
+ * ninguna serie, que en vivo no se contó ninguna. Los ejercicios, sin los que están «sin confirmar».
+ */
+@Composable
+private fun summaryText(content: StoppedContent.Ready): String {
+    val duration = durationText(content.durationMicros)
+    val live = content.live
+    val exercises = exerciseList(live.exercises)
+    return when {
+        !live.analyzed -> stringResource(R.string.strength_row_not_analyzed, duration)
+        live.sets == 0 -> stringResource(
+            R.string.strength_stopped_summary,
+            duration,
+            stringResource(R.string.strength_stopped_no_sets),
+        )
+        exercises == null -> stringResource(
+            R.string.strength_stopped_summary,
+            duration,
+            pluralStringResource(R.plurals.strength_stopped_sets, live.sets, live.sets),
+        )
+        else -> stringResource(
+            R.string.strength_stopped_summary_exercises,
+            duration,
+            pluralStringResource(R.plurals.strength_stopped_sets, live.sets, live.sets),
+            exercises,
+        )
+    }
+}
+
+/** «sentadilla, banca y dominadas»; null sin ninguno. */
+@Composable
+private fun exerciseList(exercises: List<StrengthExercise>): String? {
+    val locale = screenLocale()
+    val names = exercises.map { exerciseName(it).lowercase(locale) }
+    return when (names.size) {
+        0 -> null
+        1 -> names.single()
+        else -> stringResource(R.string.strength_list_last, names.dropLast(1).joinToString(", "), names.last())
+    }
 }
 
 /** Por qué paró, si no fue a mano; null si se paró a mano. */

@@ -344,7 +344,7 @@ private fun RecordBlock(
     }
 }
 
-/** Las últimas sesiones: cuándo, lo que duró el vídeo, «sin analizar» y dónde está la grabación. */
+/** Las últimas sesiones: cuándo, lo que duró el vídeo con su registro, y dónde está la grabación. */
 @Composable
 private fun RecentBlock(recent: RecentSessions) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -381,7 +381,14 @@ private fun SessionRowItem(row: SessionRow) {
     ) {
         Text(startedText(row.startedAt), style = MaterialTheme.typography.titleSmall)
         Text(
-            stringResource(R.string.strength_row_not_analyzed, durationText(row.durationMicros)),
+            stringResource(
+                when (row.registry) {
+                    RowRegistry.NOT_ANALYZED -> R.string.strength_row_not_analyzed
+                    RowRegistry.PROVISIONAL -> R.string.strength_row_provisional
+                    RowRegistry.DEFINITIVE -> R.string.strength_row_definitive
+                },
+                durationText(row.durationMicros),
+            ),
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(

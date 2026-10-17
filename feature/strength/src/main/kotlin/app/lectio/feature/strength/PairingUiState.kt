@@ -32,6 +32,8 @@ enum class PairingResult {
 }
 
 /**
+ * @property tokenVisible si el token se enseña en claro. Oculto de fábrica, para que abrir «El PC» no lo deje a la
+ *   vista de cualquiera; se enseña con «Mostrar» para copiarlo sin errores.
  * @property testing «Probar conexión» está preguntando: un `hello`, que con el PC apagado tarda lo que el plazo del
  *   enlace en dar por perdido el intento.
  * @property result lo último que dijeron «Probar conexión» o «Guardar»; se borra al editar, porque ya no hablaría de lo
@@ -40,6 +42,7 @@ enum class PairingResult {
 data class PairingUiState(
     val address: String = "",
     val token: String = "",
+    val tokenVisible: Boolean = false,
     val testing: Boolean = false,
     val saving: Boolean = false,
     val result: PairingResult? = null,
@@ -49,6 +52,9 @@ sealed interface PairingIntent {
     data class ChangeAddress(val text: String) : PairingIntent
 
     data class ChangeToken(val text: String) : PairingIntent
+
+    /** «Mostrar» u «Ocultar» el token. No borra el resultado: no cambia lo que hay escrito. */
+    data object ToggleTokenVisible : PairingIntent
 
     data object Test : PairingIntent
 

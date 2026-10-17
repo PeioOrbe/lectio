@@ -1,16 +1,20 @@
 package app.lectio.feature.strength
 
+import app.lectio.core.model.DoubtKind
 import app.lectio.domain.strength.CaptureFailure
 import app.lectio.domain.strength.LiveLinkState
+import app.lectio.domain.strength.LivePhase
+import app.lectio.domain.strength.LiveView
 import app.lectio.domain.strength.RecordingStatus
 
 /*
- * La pantalla de grabación (fase 12, G750; contrato de la capa B §6.1; maqueta «Grabando sin PC»), en oscuro: el tiempo
- * grabado corriendo, el enlace con el PC y «Mantén pulsado para parar».
+ * La pantalla de grabación (fase 12, G750 y G760; contratos de la capa B §6.1 y de la capa D §6), en oscuro: el tiempo
+ * grabado corriendo, el enlace con el PC y «Mantén pulsado para parar», y encima **lo que cuenta el PC en vivo**
+ * ([LivePanel]): sin recuento, esperando la primera serie, en serie, o en el descanso con su duda.
  *
- * **Sin recuento**, y la pantalla lo dice: en esta capa el PC solo guarda la grabación. El tiempo que corre no es un
- * resultado sino lo que lleva el vídeo, contado con el reloj monótono desde el primer fotograma (`LiveRecording`,
- * G719); la duración de la sesión es la del último fotograma, y la da «Sesión terminada».
+ * El tiempo que corre no es un resultado sino lo que lleva el vídeo, contado con el reloj monótono desde el primer
+ * fotograma (`LiveRecording`, G719), y el descanso, lo mismo desde el final de la última rep. El recuento de una serie
+ * abierta es en curso, como el WPM del lector (G726); el resultado de una serie sale al cerrarla, con su origen.
  */
 
 /**
@@ -21,6 +25,9 @@ import app.lectio.domain.strength.RecordingStatus
  * @property stopping se pidió parar, o ya no graba: hasta que «Sesión terminada» sustituya a esta pantalla, que espera
  *   como mucho el `ack` final del PC (10 s, `StopStrengthSession.FINAL_ACK_TIMEOUT_MILLIS`).
  * @property backHint atrás se tocó: atrás no para nada, y la pantalla dice cómo se para.
+ * @property panel lo que cuenta el PC en vivo, por fase; null mientras no hay sesión en vivo que mirar y al terminar.
+ * @property detectorChanged el PC mandó otro análisis: desde ahí no se cuenta nada (`LiveView.detectorChanged`).
+ * @property answerFailed la última respuesta no se pudo guardar: la pregunta sigue ahí.
  */
 data class RecordingUiState(
     val elapsedMicros: Long? = null,
@@ -29,6 +36,9 @@ data class RecordingUiState(
     val failure: CaptureFailure? = null,
     val stopping: Boolean = false,
     val backHint: Boolean = false,
+    val panel: LivePanel? = null,
+    val detectorChanged: Boolean = false,
+    val answerFailed: Boolean = false,
 )
 
 sealed interface RecordingIntent {
@@ -37,6 +47,33 @@ sealed interface RecordingIntent {
 
     /** Atrás del sistema: no para (`BackHandler`), dice cómo se para. */
     data object Back : RecordingIntent
+
+    /** «Corregir esta serie», en el descanso sin ninguna duda delante. */
+    data object CorrectSet : RecordingIntent
+
+    /** Lo que se hace con la pregunta en pantalla: la duda que toca o «Corregir esta serie». */
+    data class Ask(val intent: QuestionIntent) : RecordingIntent
+}
+
+/** Lo que se hace con una pregunta: la misma en el descanso, al corregir y en «Sesión terminada». */
+sealed interface QuestionIntent {
+    /** La pantalla enseña la duda [doubtId]: se apunta cuándo (`LiveSession.shown`), una vez. */
+    data class Shown(val doubtId: String) : QuestionIntent
+
+    /** Una respuesta, en forma canónica (`StrengthDoubtValues`). */
+    data class Answer(val answer: String) : QuestionIntent
+
+    /** «Otra»: abre el selector. */
+    data object Other : QuestionIntent
+
+    /** «Una menos» o «una más» en el selector de reps. */
+    data class Step(val delta: Int) : QuestionIntent
+
+    /** «Volver»: cierra el selector, o vuelve a elegir qué se corrige, o deja de corregir. */
+    data object Back : QuestionIntent
+
+    /** Lo que se corrige de la serie. */
+    data class Choose(val kind: DoubtKind) : QuestionIntent
 }
 
 internal object RecordingMapping {
@@ -54,4 +91,45 @@ internal object RecordingMapping {
         failure = status.failure,
         stopping = stopRequested || !status.recording,
     )
+}
+
+/**
+ * Lo que hace con lo abierto cada gesto sobre una pregunta, igual en «Grabando» y en «Sesión terminada»: el selector de
+ * reps no baja de 0 ni pasa de [MAX_REPS], y «Volver» deshace un paso.
+ */
+internal object Overlays {
+    /** «Corregir esta serie» de la serie cuyo descanso corre en [view], si no hay ninguna duda delante; null si no. */
+    fun correcting(view: LiveView): Overlay.Correction? {
+        val rest = (view.phase as? LivePhase.Rest)?.takeIf { it.doubt == null } ?: return null
+        return Overlay.Correction(rest.set.set.id, kind = null, reps = rest.set.set.repCount)
+    }
+
+    /** Lo que se corrige, elegido; sin «Corregir esta serie» abierto no cambia nada. */
+    fun choose(
+        overlay: Overlay?,
+        kind: DoubtKind,
+    ): Overlay? = (overlay as? Overlay.Correction)?.copy(kind = kind) ?: overlay
+
+    fun step(
+        overlay: Overlay?,
+        delta: Int,
+    ): Overlay? = when (overlay) {
+        is Overlay.Other -> step(overlay, delta)
+        is Overlay.Correction -> overlay.copy(reps = stepped(overlay.reps, delta))
+        null -> null
+    }
+
+    fun step(
+        other: Overlay.Other,
+        delta: Int,
+    ): Overlay.Other = other.copy(reps = stepped(other.reps, delta))
+
+    private fun stepped(
+        reps: Int,
+        delta: Int,
+    ): Int = (reps + delta).coerceIn(0, MAX_REPS)
+
+    /** Un paso atrás: del valor a elegir qué se corrige, y de ahí, o de «Otra», a nada. */
+    fun back(overlay: Overlay?): Overlay? =
+        (overlay as? Overlay.Correction)?.takeIf { it.kind != null }?.copy(kind = null)
 }

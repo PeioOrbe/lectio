@@ -29,6 +29,19 @@ class PairingViewModelTest : StringSpec({
         vm.uiState.value.token shouldBe LAN_PAIRING.token
     }
 
+    "el token sale oculto, y «Mostrar» lo enseña sin borrar lo que dijo la prueba" {
+        val vm = StrengthWorld(pairing = LAN_PAIRING).pairingViewModel()
+        vm.uiState.value.tokenVisible shouldBe false
+        vm.onIntent(PairingIntent.Test)
+
+        vm.onIntent(PairingIntent.ToggleTokenVisible)
+
+        vm.uiState.value.tokenVisible shouldBe true
+        vm.uiState.value.result shouldBe PairingResult.RESPONDS
+        vm.onIntent(PairingIntent.ToggleTokenVisible)
+        vm.uiState.value.tokenVisible shouldBe false
+    }
+
     "probar con el token: el PC responde, y el token vale" {
         val world = StrengthWorld(pairing = null)
         val vm = world.pairingViewModel()
