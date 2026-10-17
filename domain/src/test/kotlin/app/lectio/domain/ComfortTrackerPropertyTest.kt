@@ -286,18 +286,19 @@ private class CountedVisit(
 
 /**
  * Lo que dicen las reglas de un paso, calculado aquí y no desde la máquina: si contaba según G581, si vuelve a
- * aterrizar ([lands]) y, al pasar adelante, las palabras que la página dejaba leer en el tiempo que estuvo a la vista.
+ * aterrizar ([lands]), al pasar adelante, las palabras que la página dejaba leer en el tiempo que estuvo a la vista,
+ * y desde cuándo se ve lo que se ve tras él ([shownSince], con [changesView]).
  */
 private class ByRule(
     val counted: CountedVisit?,
     val landing: Boolean,
     val seenWithTime: IntRange?,
+    val shownSince: Long,
 )
 
 /**
  * Un paso del recorrido: el estado de antes, el evento, lo que devolvió la máquina, lo que dicen las reglas, los runs
- * abiertos según los efectos, los fragmentos guardados hasta él y, según las reglas, desde cuándo se ve lo que se ve
- * tras él ([shownSince]).
+ * abiertos según los efectos y los fragmentos guardados hasta él.
  */
 private class ComfortWalkTurn(
     val before: ComfortState,
@@ -306,11 +307,11 @@ private class ComfortWalkTurn(
     val byRule: ByRule,
     val openAfter: Set<Long>,
     val savedSoFar: Set<ComfortEffect.Save>,
-    val shownSince: Long,
 ) {
     val counted: CountedVisit? get() = byRule.counted
     val landing: Boolean get() = byRule.landing
     val seenWithTime: IntRange? get() = byRule.seenWithTime
+    val shownSince: Long get() = byRule.shownSince
 }
 
 /** Una sesión tal como la dejan los efectos: su trozo, su primera palabra local, sus fragmentos y su cierre. */
@@ -550,12 +551,15 @@ private class ComfortWalk(
         if (event is ComfortEvent.Lapsed && before.run?.id == event.run) sessions[event.run]?.lapsed = true
         step.effects.filterIsInstance<ComfortEffect.Save>().forEach { saved += it }
         val open = sessions.values.filterNot { it.ended }.map { it.run }.toSet()
-        val byRule = ByRule(
-            counted = countedVisit(before, event, shownSince),
-            landing = lands(bounds, before, event),
-            seenWithTime = seenWithTime(before, event, shownSince),
-        )
+        val counted = countedVisit(before, event, shownSince)
+        val seen = seenWithTime(before, event, shownSince)
         if (changesView(event)) shownSince = event.at
+        val byRule = ByRule(
+            counted = counted,
+            landing = lands(bounds, before, event),
+            seenWithTime = seen,
+            shownSince = shownSince,
+        )
         turns += ComfortWalkTurn(
             before = before,
             event = event,
@@ -563,7 +567,6 @@ private class ComfortWalk(
             byRule = byRule,
             openAfter = open,
             savedSoFar = saved.toSet(),
-            shownSince = shownSince,
         )
     }
 
