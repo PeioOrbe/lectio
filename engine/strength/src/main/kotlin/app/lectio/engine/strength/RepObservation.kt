@@ -7,8 +7,9 @@ import app.lectio.core.model.StrengthExercise
  * **micros del vídeo** —el `presentationTimeUs` del fotograma menos el del primero de la grabación (PTS − PTS₀,
  * G719), nunca la hora de llegada por la red, que depende de la Wi-Fi y no de lo que se hizo— y lo que se midió de
  * ella. El PC solo detecta; lo que se decide con esto —la serie, el ejercicio, si se pregunta— lo decide la tableta
- * (G723). Es la entrada de [SetSegmentation], [ExerciseVerdicts] y [RepCountVerdicts]; la fila que se guarda es
- * `StrengthRepRecord`, que lleva además su serie y su índice.
+ * (G723). Es la entrada de [LiveSegmenter] y [SetSegmentation], que las juntan en series, y de [SetJudge], que juzga
+ * cada serie con [ExerciseVerdicts] y [RepCountVerdicts]; la fila que se guarda es `StrengthRepRecord`, que lleva
+ * además su serie y su índice.
  *
  * **Toda rep cuenta** (encargo §2): una parcial o una fallida es una rep con sus atributos en falso. Lo que el plano
  * frontal no deja medir es null, nunca adivinado.

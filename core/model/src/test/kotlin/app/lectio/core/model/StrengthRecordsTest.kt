@@ -3,10 +3,18 @@ package app.lectio.core.model
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
+import io.kotest.property.arbitrary.arbitrary
+import io.kotest.property.arbitrary.choice
 import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.map
+import io.kotest.property.arbitrary.numericDouble
+import io.kotest.property.arbitrary.orNull
 import io.kotest.property.arbitrary.string
 import io.kotest.property.checkAll
 import java.time.Instant
@@ -14,9 +22,14 @@ import kotlinx.serialization.json.Json
 
 /**
  * Los tipos de la fuerza que no son solo datos: la forma canónica de los valores de una duda (G715), que es lo que
- * deja comparar lo detectado con lo respondido con un `==`, y que un registro viaja entero por el volcado.
+ * deja comparar lo detectado con lo respondido con un `==`; la de los discos leídos, que vuelve letra a letra; y que
+ * un registro viaja entero por el volcado.
  */
 class StrengthRecordsTest : StringSpec({
+    // Un lado de la barra: ilegible, sin discos o con hasta cinco, de pesos de verdad —múltiplos de 0,25 kg— o de
+    // cualquier número positivo, también los extremos de un Double, para probar la forma y no solo los discos.
+    val discWeights = Arb.choice(Arb.int(1..200).map { it / 4.0 }, Arb.numericDouble(min = Double.MIN_VALUE))
+    val sides = Arb.list(discWeights, 0..5).orNull(nullProbability = 0.2)
 
     "las reps se escriben en decimal y se leen igual, y una forma ajena no se lee" {
         checkAll(Arb.int(0..1_000)) { reps ->
@@ -52,6 +65,16 @@ class StrengthRecordsTest : StringSpec({
         StrengthDoubtValues.isCanonical(DoubtKind.LOAD, StrengthDoubtValues.UNMEASURED) shouldBe true
     }
 
+    "una carga de tantas cifras que no cabe en un Double no se lee como infinita, y no es canónica" {
+        val huge = "1" + "0".repeat(400)
+        StrengthDoubtValues.decodeLoad(huge).shouldBeNull()
+        StrengthDoubtValues.isCanonical(DoubtKind.LOAD, huge) shouldBe false
+        // la más grande que sí cabe se lee, y es la suya
+        val largest = StrengthDoubtValues.encodeLoad(Double.MAX_VALUE)
+        StrengthDoubtValues.decodeLoad(largest) shouldBe Double.MAX_VALUE
+        StrengthDoubtValues.isCanonical(DoubtKind.LOAD, largest) shouldBe true
+    }
+
     "el ejercicio va por su nombre, y «no era una serie» no se confunde con «no se entiende»" {
         StrengthExercise.entries.forEach { exercise ->
             val text = StrengthDoubtValues.encodeExercise(exercise)
@@ -70,6 +93,108 @@ class StrengthRecordsTest : StringSpec({
             withClue("«$text» no puede ser a la vez unas reps y un ejercicio") {
                 (asReps && asExercise) shouldBe false
             }
+        }
+    }
+
+    "«dejó de tener sentido» va al final: ninguna pregunta ya guardada cambia de nombre ni de sitio (G433)" {
+        DoubtOutcome.entries.map { it.name } shouldBe
+            listOf("PENDING", "CONFIRMED", "CORRECTED", "UNANSWERED", "MOOT")
+    }
+
+    "los discos de cada lado de dentro afuera y unidos por +; sin discos, nada; ilegible, ?; y los dos lados por |" {
+        val rows = listOf(
+            Triple(listOf(20.0, 10.0), listOf(20.0, 10.0), "20+10|20+10"),
+            Triple(listOf(20.0), null, "20|?"),
+            Triple(null, listOf(15.0, 5.0), "?|15+5"),
+            Triple(emptyList(), emptyList(), "|"),
+            Triple(null, null, "?|?"),
+            Triple(listOf(2.5, 1.25), emptyList(), "2.5+1.25|"),
+        )
+        rows.forEach { (left, right, text) ->
+            StrengthDoubtValues.encodeDiscs(left, right) shouldBe text
+            StrengthDoubtValues.decodeDiscs(text) shouldBe DiscsRead(leftKg = left, rightKg = right)
+        }
+    }
+
+    "un disco que no pesa nada no se escribe: cero, negativo o que no es un número" {
+        listOf(0.0, -0.0, -5.0, Double.NaN, Double.POSITIVE_INFINITY).forEach { kg ->
+            withClue("un disco de $kg kg") {
+                shouldThrow<IllegalArgumentException> { StrengthDoubtValues.encodeDiscs(listOf(20.0, kg), null) }
+                shouldThrow<IllegalArgumentException> { StrengthDoubtValues.encodeDiscs(emptyList(), listOf(kg)) }
+            }
+        }
+    }
+
+    "unos discos escritos se leen tal cual, cualquiera que sea el peso de cada uno" {
+        checkAll(sides, sides) { left, right ->
+            val text = StrengthDoubtValues.encodeDiscs(left, right)
+            StrengthDoubtValues.decodeDiscs(text) shouldBe DiscsRead(leftKg = left, rightKg = right)
+        }
+    }
+
+    "lo que se lee se vuelve a escribir letra a letra, y son discos de verdad" {
+        // Una forma buena con hasta tres erratas —una letra de más, de menos o cambiada—: unas siguen siendo una
+        // forma buena y otras no, y hay de las dos (lo cuentan las dos últimas líneas).
+        val alphabet = "0123456789.+|?-e, "
+        val texts = arbitrary { rs ->
+            val chars = StrengthDoubtValues.encodeDiscs(sides.bind(), sides.bind()).toMutableList()
+            repeat(rs.random.nextInt(0, 4)) {
+                val at = rs.random.nextInt(0, chars.size + 1)
+                when {
+                    at == chars.size || rs.random.nextInt(3) == 0 -> chars.add(at, alphabet.random(rs.random))
+                    rs.random.nextBoolean() -> chars.removeAt(at)
+                    else -> chars[at] = alphabet.random(rs.random)
+                }
+            }
+            chars.joinToString("")
+        }
+        var read = 0
+        var refused = 0
+        checkAll(texts) { text ->
+            val discs = StrengthDoubtValues.decodeDiscs(text)
+            if (discs == null) {
+                refused++
+            } else {
+                read++
+                StrengthDoubtValues.encodeDiscs(discs.leftKg, discs.rightKg) shouldBe text
+                val all = discs.leftKg.orEmpty() + discs.rightKg.orEmpty()
+                all.all { it.isFinite() && it > 0.0 }.shouldBeTrue()
+            }
+        }
+        read shouldBeGreaterThan 0
+        refused shouldBeGreaterThan 0
+    }
+
+    "una forma parecida no se lee: ni un lado de más o de menos, ni un peso fuera de su forma, ni un disco de 0" {
+        val near = listOf(
+            "",
+            "20",
+            "20|20|20",
+            "||",
+            "20.0|20",
+            "020|20",
+            "20+|20",
+            "+20|20",
+            "20++10|20",
+            "0|0",
+            "20+0|20+0",
+            "-5|-5",
+            "1e2|1e2",
+            "20,5|20,5",
+            "? |?",
+            "??|?",
+            "?+20|20",
+            " 20|20",
+            "20|20 ",
+            "NaN|NaN",
+            "Infinity|?",
+            "1" + "0".repeat(400) + "|?",
+            // se lee como 0,1, pero no es como se escribe 0,1
+            "0.1000000000000000055511151231257827|?",
+            "UNMEASURED|UNMEASURED",
+        )
+        near.forEach { text ->
+            withClue("«$text» no es la forma de unos discos") { StrengthDoubtValues.decodeDiscs(text).shouldBeNull() }
         }
     }
 

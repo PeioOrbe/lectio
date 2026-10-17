@@ -392,6 +392,13 @@ object VariableDictionary {
         |  detectado y lo respondido en la misma forma: con eso se mide cuánto se equivocó el detector,
         |  sin memoria de nadie. `reask_of` enlaza una pregunta repetida al final con la del descanso,
         |  que no se reescribió.
+        |- **Cómo acabó cada pregunta** (`outcome`): `PENDING`, todavía se podía contestar cuando se
+        |  exportó; `CONFIRMED` y `CORRECTED`, la respuesta igual o distinta de lo detectado; `UNANSWERED`,
+        |  se dejó de poder contestar sin que nadie lo hiciera; y `MOOT`, otra respuesta sobre la misma
+        |  serie la volvió inútil, como las reps y la carga de lo que «no era una serie».
+        |- **Los discos leídos** (`discs_read`): cada lado de dentro afuera, sus pesos en kg unidos por
+        |  `+`, y los dos lados unidos por `|`, primero el izquierdo: `20+10|20+10`. Un lado que no se pudo
+        |  leer es `?`, y uno sin discos va vacío (`|` es la barra sola).
         |- **El 1RM estimado no viaja**: es una cuenta con la fórmula de `cfg_one_rm_formula_id`
         |  (`epley_v1`: la propia carga con una rep, `carga × (1 + reps / 30)` de 2 a 12, nada fuera), y no
         |  una medida. Nadie levantó ese peso.

@@ -140,8 +140,9 @@ enum class DoubtRaisedBy {
 
 /**
  * Cuándo se preguntó. [REST], en el descanso siguiente, que es lo normal. [END], al terminar: las que pasaron
- * del tope de la sesión y las que la pasada definitiva no pudo volver a casar (encargo §3). Las dos se distinguen
- * por [StrengthDoubtRecord.reaskOf]: una que se vuelve a preguntar lo lleva, una que no cupo en los descansos no.
+ * del tope de la sesión, las de la serie que se cierra al parar —que no tiene descanso detrás—, las del descanso
+ * que nadie contestó antes de parar y las que la pasada definitiva no pudo volver a casar (encargo §3, G759). Las
+ * que se vuelven a preguntar se distinguen por [StrengthDoubtRecord.reaskOf]: lo llevan, y las demás no.
  */
 enum class DoubtMoment {
     REST,
@@ -149,14 +150,24 @@ enum class DoubtMoment {
 }
 
 /**
- * Cómo acabó una pregunta. [UNANSWERED] es final: la sesión terminó sin respuesta, y lo que preguntaba queda
- * «sin confirmar». [PENDING] es que todavía se puede contestar.
+ * Cómo acabó una pregunta. [PENDING] es que todavía se puede contestar. [CONFIRMED] y [CORRECTED] salen de
+ * comparar la respuesta con lo detectado, las dos en su forma canónica (G715): iguales, o no. Las otras dos son
+ * finales y sin respuesta: [UNANSWERED], se dejó de poder contestar sin que nadie lo hiciera —se salió de «Sesión
+ * terminada», o la sesión se interrumpió y nadie la preguntó (G759)—, y lo que preguntaba queda «sin confirmar»;
+ * [MOOT], otra respuesta la volvió inútil.
  */
 enum class DoubtOutcome {
     PENDING,
     CONFIRMED,
     CORRECTED,
     UNANSWERED,
+
+    /**
+     * Dejó de tener sentido, porque otra respuesta sobre la misma serie la volvió inútil (G758): las reps y la carga
+     * de una serie que «no era una serie», que no entra en nada, o la carga de una que resultó ser de dominadas, que
+     * es el peso corporal y no se lee. Es final, como [UNANSWERED].
+     */
+    MOOT,
 }
 
 /**
@@ -271,7 +282,11 @@ data class StrengthSessionRecord(
     val analyzerId: String?,
     /** El hash de los umbrales de ese análisis; null solo sin series. */
     val analyzerThresholdsHash: String?,
-    /** Hubo más dudas que [StrengthConfigSnapshot.maxRestDoubts]: «poco fiable» (encargo §3). */
+    /**
+     * Las dudas del detector de la sesión, **todas** —las de los descansos, las del final y las que nacen de una
+     * respuesta—, pasaron de [StrengthConfigSnapshot.maxRestDoubts]: «poco fiable» (encargo §3, docs/04 §9.2, G759).
+     * Las que abre el usuario al corregir una serie no cuentan: no dicen nada del detector.
+     */
     val unreliable: Boolean,
     val uploadState: StrengthUploadState,
     val uploadAttempts: Int,
@@ -319,7 +334,10 @@ data class StrengthSetRecord(
     /** Lo que leyó el detector, aunque luego se corrigiera; null si no leyó nada. */
     val detectedLoadKg: Double?,
     val loadConfidence: Double?,
-    /** Los discos leídos de dentro afuera, izquierda y derecha: `"20+10|20+10"`; null sin lectura. */
+    /**
+     * Los discos leídos, en la forma de [StrengthDoubtValues.encodeDiscs]: de dentro afuera, el lado izquierdo y el
+     * derecho, `"20+10|20+10"`, o `"20|?"` con un lado ilegible; null sin lectura.
+     */
     val discsRead: String?,
     /** El clip de la serie en el PC: su nombre y su SHA-256. Los clips no están en la tableta (encargo §3). */
     val clipName: String?,
@@ -407,6 +425,9 @@ data class BodyWeightRecord(
  * - Carga: los kg con punto y sin ceros sobrantes, `"100"` o `"62.5"`; o [UNMEASURED], «no lo sé».
  * - Ejercicio: el nombre del enum, `"SQUAT"`; o [NONE], «no era una serie».
  *
+ * Y una que no es de una duda sino de la serie: la de los discos leídos ([encodeDiscs]), que va en
+ * [StrengthSetRecord.discsRead] con cada peso en la forma de la carga.
+ *
  * Los `decode` devuelven null si el texto no es de su forma, y nunca un valor por defecto: un valor inventado en
  * una medida no se distingue de una medida (docs/00 P1).
  */
@@ -428,8 +449,13 @@ object StrengthDoubtValues {
         return java.math.BigDecimal.valueOf(kg).stripTrailingZeros().toPlainString()
     }
 
-    /** null si no es una carga escrita en su forma; [UNMEASURED] se lee aparte con [isUnmeasured]. */
-    fun decodeLoad(text: String): Double? = text.takeIf { LOAD_FORM.matches(it) }?.toDoubleOrNull()
+    /**
+     * null si no es una carga escrita en su forma, ni una de tantas cifras que no cabe en un `Double` —se leería
+     * como infinita—; [UNMEASURED] se lee aparte con [isUnmeasured].
+     */
+    fun decodeLoad(text: String): Double? = text.takeIf { LOAD_FORM.matches(it) }
+        ?.toDoubleOrNull()
+        ?.takeIf { it.isFinite() }
 
     fun isUnmeasured(text: String): Boolean = text == UNMEASURED
 
@@ -455,7 +481,47 @@ object StrengthDoubtValues {
         DoubtKind.EXERCISE -> text == NONE || StrengthExercise.entries.any { it.name == text }
     }
 
+    /**
+     * Los discos que leyó el detector en la barra, en un texto (G758): cada lado, sus discos de dentro afuera en
+     * la forma de [encodeLoad] y unidos por `+`; un lado sin discos, vacío; uno que no se pudo leer (null), `?`; y
+     * los dos, el izquierdo y el derecho, unidos por `|`. `"20+10|20+10"`; `"20|?"`, con el derecho ilegible; `"|"`,
+     * la barra sola; `"?|?"`, ninguno legible. Es lo que guarda [StrengthSetRecord.discsRead].
+     *
+     * Un disco pesa algo: uno de cero, negativo o que no es un número se rechaza, como en la lectura del detector.
+     */
+    fun encodeDiscs(
+        leftKg: List<Double>?,
+        rightKg: List<Double>?,
+    ): String = listOf(leftKg, rightKg).joinToString(SIDE_SEPARATOR) { side ->
+        side?.joinToString(DISC_SEPARATOR) { kg ->
+            require(kg.isFinite() && kg > 0.0) { "un disco pesa algo: $leftKg | $rightKg" }
+            encodeLoad(kg)
+        } ?: UNREADABLE_SIDE
+    }
+
+    /**
+     * Los dos lados de [text], o null si no está escrito **exactamente** en la forma de [encodeDiscs]: un `|` y solo
+     * uno, y a cada lado `?`, nada o sus pesos unidos por `+`, cada uno en su forma canónica y mayor que cero. Así lo
+     * que se lee se vuelve a escribir igual, letra a letra, y una forma parecida no pasa por otra.
+     */
+    fun decodeDiscs(text: String): DiscsRead? = text.split(SIDE_SEPARATOR)
+        .takeIf { it.size == 2 }
+        ?.map { side ->
+            when {
+                side == UNREADABLE_SIDE -> null
+                side.isEmpty() -> emptyList()
+                else -> side.split(DISC_SEPARATOR).map { disc ->
+                    decodeLoad(disc)?.takeIf { it > 0.0 && encodeLoad(it) == disc } ?: return null
+                }
+            }
+        }
+        ?.let { (left, right) -> DiscsRead(leftKg = left, rightKg = right) }
+
     private val LOAD_FORM = Regex("""(0|[1-9]\d*)(\.\d*[1-9])?""")
+
+    private const val SIDE_SEPARATOR = "|"
+    private const val DISC_SEPARATOR = "+"
+    private const val UNREADABLE_SIDE = "?"
 }
 
 /** Lo que dice una respuesta sobre el ejercicio de una serie ([StrengthDoubtValues.decodeExercise]). */
@@ -465,3 +531,13 @@ sealed interface ExerciseAnswer {
     /** «No era una serie»: lo que el detector tomó por reps no lo eran. */
     data object NotASet : ExerciseAnswer
 }
+
+/**
+ * Los discos que dice un [StrengthSetRecord.discsRead] ([StrengthDoubtValues.decodeDiscs]), cada lado de dentro
+ * afuera y en kg, como los da la lectura del detector: una lista vacía, ese lado no lleva discos; null, no se pudo
+ * leer.
+ */
+data class DiscsRead(
+    val leftKg: List<Double>?,
+    val rightKg: List<Double>?,
+)

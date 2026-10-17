@@ -107,7 +107,8 @@ sealed interface LoadVerdict {
  * congela (G309).
  *
  * Lo que **no** hace: no lee colores —eso es del detector del PC— ni elige la lectura de la serie ([LoadForSet]), y
- * no sabe de dominadas, cuya carga es el peso corporal vigente y no se lee (G716).
+ * no sabe de dominadas, cuya carga es el peso corporal vigente y no se lee (G716): qué camino lleva la carga de una
+ * serie lo decide [SetJudge].
  */
 object LoadRules {
     /**

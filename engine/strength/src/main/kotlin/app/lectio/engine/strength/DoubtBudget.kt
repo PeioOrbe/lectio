@@ -19,9 +19,10 @@ data class Placement(
  * terminar. Preguntar sin tope convertiría cada descanso en un formulario, que es justo lo que no se puede hacer
  * entre dos series.
  *
- * Lo que **no** hace: no decide qué es una duda ([ExerciseVerdicts], [RepCountVerdicts], [LoadRules]), y no sabe de
- * las que se vuelven a preguntar al terminar porque la pasada definitiva no pudo casarlas con su serie
- * ([Reconciliation]): cuenta las dudas que le pasan, y si esas entran en la cuenta lo decide quien la llama.
+ * Lo que **no** hace: no decide qué es una duda ([SetJudge], con [ExerciseVerdicts], [RepCountVerdicts] y
+ * [LoadRules]), y no sabe de las que se vuelven a preguntar al terminar porque la pasada definitiva no pudo casarlas
+ * con su serie ([Reconciliation]): cuenta las dudas que le pasan, y si esas entran en la cuenta lo decide quien la
+ * llama.
  */
 object DoubtBudget {
     fun place(

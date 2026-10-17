@@ -5,6 +5,7 @@ import app.lectio.core.model.CaptureFormat
 import app.lectio.core.model.DiscSpec
 import app.lectio.core.model.FieldOrigin
 import app.lectio.core.model.LoadOrigin
+import app.lectio.core.model.StrengthConfigSnapshot
 import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthLinkMode
@@ -126,19 +127,26 @@ internal object StrengthFixtures {
         kg: Double = 80.0,
     ): BodyWeightRecord = BodyWeightRecord(id = id, recordedAt = recordedAt, kg = kg)
 
+    /**
+     * El congelado de fábrica —pausa de 15 s, barra de 20 kg y dos discos de 5, 10, 15 y 20 kg— con los umbrales de
+     * las dudas que pida cada test (0,80 los tres de fábrica).
+     */
+    fun config(
+        exerciseThreshold: Double = 0.8,
+        repThreshold: Double = 0.8,
+        loadThreshold: Double = 0.8,
+    ): StrengthConfigSnapshot = StrengthPreferences(
+        exerciseDoubtThreshold = exerciseThreshold,
+        repDoubtThreshold = repThreshold,
+        loadDoubtThreshold = loadThreshold,
+    ).snapshot(CAPTURE)
+
     /** Una sesión de 45 minutos con el congelado de fábrica; solo cambian su id y si su registro es definitivo. */
     fun session(
         id: String = "s1",
         registryState: StrengthRegistryState = StrengthRegistryState.DEFINITIVE,
     ): StrengthSessionRecord {
         val definitive = registryState == StrengthRegistryState.DEFINITIVE
-        val capture = CaptureFormat(
-            widthPx = 1080,
-            heightPx = 1920,
-            fps = 30,
-            bitrateBps = 8_000_000,
-            lens = StrengthPreferences.FRONT_LENS,
-        )
         return StrengthSessionRecord(
             id = id,
             startedAt = SESSION_START,
@@ -160,9 +168,18 @@ internal object StrengthFixtures {
             videoDeletedAt = null,
             deviceModel = "tableta de prueba",
             appVersionCode = 3,
-            config = StrengthPreferences().snapshot(capture),
+            config = config(),
         )
     }
 
     private val SESSION_START: Instant = Instant.parse("2026-10-16T18:00:00Z")
+
+    /** La captura de la tableta en vertical, la de fábrica. */
+    private val CAPTURE = CaptureFormat(
+        widthPx = 1080,
+        heightPx = 1920,
+        fps = 30,
+        bitrateBps = 8_000_000,
+        lens = StrengthPreferences.FRONT_LENS,
+    )
 }

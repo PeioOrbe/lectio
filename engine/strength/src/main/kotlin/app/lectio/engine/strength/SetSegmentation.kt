@@ -8,8 +8,9 @@ package app.lectio.engine.strength
  *
  * Por construcción, una serie solo se sabe cerrada **cuando la pausa ya ha pasado**, no en su última rep: el pitido
  * de fin de serie llega con ese retraso, y la pantalla lo dice en vez de disimularlo (encargo §3). Este objeto no
- * sabe nada de eso: parte una lista de reps, la del directo o la de la pasada del fichero, y con las dos hace lo
- * mismo, porque el detector es uno y sus entradas, dos.
+ * sabe nada de eso: parte una lista de reps entera, la de la pasada del fichero. En el directo las parte
+ * [LiveSegmenter] a medida que llegan, con esta misma regla, y con la promesa del PC salen las mismas series (G758):
+ * el detector es uno y sus entradas, dos.
  *
  * Lo que **no** hace: no decide el ejercicio ([ExerciseVerdicts]), no descarta reps —toda rep cuenta— y no mira la
  * hora de llegada, solo los instantes del vídeo.
