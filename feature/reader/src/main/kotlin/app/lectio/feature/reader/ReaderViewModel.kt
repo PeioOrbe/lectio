@@ -80,11 +80,16 @@ sealed interface ReaderEvent {
     data class StepDone(val sessionId: String) : ReaderEvent
 
     /**
-     * El cuestionario del libro de [textId] (fase 9), desde el resumen de una tanda de corrido. Sale por la
-     * navegación porque es otra pantalla con su propio ViewModel, y lo natural es que sustituya al lector:
-     * la tanda ya está cerrada y no queda nada que hacer en él.
+     * El cuestionario del libro de [textId] (fase 9) o, con [chapterSegmentId], el de ese capítulo (fase 11,
+     * G609), desde el resumen de una tanda de corrido. Sale por la navegación porque es otra pantalla con su
+     * propio ViewModel, y lo natural es que sustituya al lector: la tanda ya está cerrada y no queda nada que
+     * hacer en él. Sin valor por defecto: quien lo manda dice siempre de qué alcance es.
      */
-    data class OpenBookQuiz(val textId: String) : ReaderEvent
+    data class OpenBookQuiz(
+        val textId: String,
+        /** El segmento CHAPTER del cuestionario de un capítulo; null, el del libro. */
+        val chapterSegmentId: String?,
+    ) : ReaderEvent
 
     /**
      * Dónde se quedó una tanda de corrido al pararla, al llegar al final del libro o al no saber qué trozo
@@ -123,8 +128,9 @@ sealed interface ReaderEvent {
  * **De corrido** (fase 9) es una [FreeSession] que encadena: al acabar un trozo no hay resumen, sino otra
  * pasada sobre el trozo siguiente a la velocidad que se llevaba, sin navegar —navegar crearía una entrada
  * de la pila y un ViewModel por trozo, y perdería la suma de la tanda—. Parar, o llegar al final del libro,
- * enseña el resumen de la tanda ([ReaderUiState.SittingEnded]) sin salir del lector, con «Seguir leyendo»
- * y, al final, el cuestionario del libro. Entre dos trozos solo la cuenta atrás de siempre: ningún `delay`
+ * enseña el resumen de la tanda ([ReaderUiState.SittingEnded]) sin salir del lector, con «Seguir leyendo»,
+ * al final el cuestionario del libro y, si está listo, el del último capítulo que la tanda dejó leído entero
+ * (fase 11, G609). Entre dos trozos solo la cuenta atrás de siempre: ningún `delay`
  * nuevo (regla 4), y el trozo siguiente se prepara cuando el anterior ya no presenta (docs/02 §5). Desde el
  * lector en páginas (fase 11) la tanda empieza en la palabra que se pide, y al terminarse dice dónde se
  * quedó ([ReaderEvent.StoppedAt]) para que las páginas vuelvan ahí.
@@ -256,8 +262,11 @@ class ReaderViewModel internal constructor(
     private var pendingReading: Reading? = null
     private var device: DeviceContext? = null
 
-    /** El cuestionario del libro ya se pidió a la navegación: no se vuelve a pedir ([openBookQuiz]). */
-    private var bookQuizRequested = false
+    /**
+     * Un cuestionario del resumen de la tanda —el del libro o el del capítulo— ya se pidió a la navegación: no
+     * se vuelve a pedir ninguno ([openBookQuiz]).
+     */
+    private var quizRequested = false
 
     /**
      * La sesión cuyo cuestionario ya se pidió a la navegación ([requestMeasure]): «Medir» no se vuelve a
@@ -504,24 +513,32 @@ class ReaderViewModel internal constructor(
             ReaderIntent.ReadAgain, ReaderIntent.RepeatChunk -> readAgain()
             ReaderIntent.NextChunk -> nextChunk()
             ReaderIntent.ContinueReading -> continueReading()
-            ReaderIntent.OpenBookQuiz -> openBookQuiz(state)
+            ReaderIntent.OpenBookQuiz -> openBookQuiz(state, chapter = false)
+            ReaderIntent.OpenChapterQuiz -> openBookQuiz(state, chapter = true)
             else -> onPassIntent(state, intent)
         }
     }
 
     /**
-     * «Responder las preguntas del libro» desde el resumen de la tanda (fase 9): se pide a la navegación
-     * **una sola vez** (R6, hallazgo 23). El resumen sigue en pantalla, y el lector compuesto y
-     * escuchando, mientras dura el fundido hacia el cuestionario: un doble toque, Intro con teclado o una
-     * segunda activación de TalkBack emitían otro evento, y la navegación apilaba un segundo cuestionario
-     * encima del primero —`StartBookQuiz` no tiene cerrojo—. La navegación sustituye el lector por el
-     * cuestionario, así que una vez por lector es una vez por resumen.
+     * «Responder las preguntas del libro» o, con [chapter], «… del capítulo» desde el resumen de la tanda (fases
+     * 9 y 11): se pide a la navegación **una sola vez** (R6, hallazgo 23), y uno solo de los dos. El resumen
+     * sigue en pantalla, y el lector compuesto y escuchando, mientras dura el fundido hacia el cuestionario: un
+     * doble toque, Intro con teclado o una segunda activación de TalkBack emitían otro evento, y la navegación
+     * apilaba un segundo cuestionario encima del primero —`StartBookQuiz` no tiene cerrojo—. La navegación
+     * sustituye el lector por el cuestionario, así que una vez por lector es una vez por resumen; y tocar el
+     * otro botón durante el fundido abriría un segundo cuestionario igual que el doble toque.
+     *
+     * El del capítulo es el que el resumen ofrece (`SittingSummary.chapterQuiz`); sin oferta no se pide nada.
      */
-    private fun openBookQuiz(state: ReaderUiState) {
+    private fun openBookQuiz(
+        state: ReaderUiState,
+        chapter: Boolean,
+    ) {
         val summary = (state as? ReaderUiState.SittingEnded)?.summary ?: return
-        if (bookQuizRequested) return
-        bookQuizRequested = true
-        emit(ReaderEvent.OpenBookQuiz(summary.textId))
+        val chapterSegmentId = if (chapter) summary.chapterQuiz?.chapterSegmentId else null
+        if (quizRequested || (chapter && chapterSegmentId == null)) return
+        quizRequested = true
+        emit(ReaderEvent.OpenBookQuiz(summary.textId, chapterSegmentId))
     }
 
     /** Lo que llega con una lectura en marcha: primero la pasada, y si no es suyo, [onReadingIntent]. */
@@ -752,7 +769,7 @@ class ReaderViewModel internal constructor(
      * se leyó a medias, la siguiente a la última leída (R7)—, con la cuenta atrás de siempre y sin resumen;
      * los avisos previos no vuelven a salir. Sin trozo detrás, el resumen de la tanda con el final del libro;
      * si no se sabe qué sigue, el resumen de la tanda como si se hubiera parado, y dónde se quedó
-     * ([ReaderEvent.StoppedAt]), como al parar.
+     * ([ReaderEvent.StoppedAt]), como al parar ([showStopped]).
      */
     private suspend fun continueSitting(
         b: FreeSession,
@@ -765,34 +782,40 @@ class ReaderViewModel internal constructor(
                 beginPass(b.carriedToNext(s.wpm))
             }
             is ContinuousStep.BookEnd -> endSitting(b, step)
-            ContinuousStep.Unavailable -> {
-                _uiState.value = ReaderUiState.SittingEnded(
-                    ContinuousReading.summary(b.textId, b.sittingSessions(), b.stoppedPlace(), bookFinished = false),
-                )
-                handBack(b.stoppedAt())
-            }
+            ContinuousStep.Unavailable -> showStopped(b)
         }
     }
 
     /**
      * Parar de corrido (fase 9): la sesión del trozo se cierra incompleta con el fragmento ya guardado, y
-     * sale el resumen de la tanda sin salir del lector. Ni salida ni cuestionario: la palabra queda para
-     * «Seguir leyendo», y de corrido no se mide nada. Y se dice dónde se quedó ([ReaderEvent.StoppedAt],
-     * fase 11), por si quien la abrió fue el lector en páginas: es la misma palabra que la del resumen.
+     * sale el resumen de la tanda sin salir del lector ([showStopped]). Ni salida ni cuestionario: la palabra
+     * queda para «Seguir leyendo», y de corrido no se mide nada.
      */
     private suspend fun stopSitting(b: FreeSession) {
         b.stop()
+        showStopped(b)
+    }
+
+    /**
+     * El resumen de una tanda parada —o que no sabe qué trozo sigue, que termina igual—, en el lugar al que se
+     * llegó. Se dice dónde se quedó ([ReaderEvent.StoppedAt], fase 11), por si quien la abrió fue el lector en
+     * páginas: es la misma palabra que la del resumen. Y, después, el cuestionario del último capítulo que la
+     * tanda dejó leído entero, si está listo ([offerChapterQuiz], G609).
+     */
+    private suspend fun showStopped(b: FreeSession) {
         _uiState.value = ReaderUiState.SittingEnded(
             ContinuousReading.summary(b.textId, b.sittingSessions(), b.stoppedPlace(), bookFinished = false),
         )
         handBack(b.stoppedAt())
+        offerChapterQuiz(b)
     }
 
     /**
      * El final del libro de corrido: el resumen de la tanda con el final del trozo como lugar, terminado solo
      * si no queda ningún trozo sin leer (H13), y ese mismo final como lugar al que volver
      * ([ReaderEvent.StoppedAt], fase 11). La oferta del cuestionario del libro llega después, como el trozo
-     * siguiente del resumen de un trozo: el resumen no la espera para enseñarse.
+     * siguiente del resumen de un trozo: el resumen no la espera para enseñarse. Detrás, la del último
+     * capítulo terminado ([offerChapterQuiz], G609).
      */
     private suspend fun endSitting(
         b: FreeSession,
@@ -813,6 +836,21 @@ class ReaderViewModel internal constructor(
         _uiState.update { state ->
             (state as? ReaderUiState.SittingEnded)
                 ?.let { it.copy(summary = ContinuousReading.withBookQuiz(it.summary, offer)) }
+                ?: state
+        }
+        offerChapterQuiz(b)
+    }
+
+    /**
+     * El cuestionario del último capítulo que la tanda dejó leído entero (fase 11, G609 y G633), sobre el
+     * resumen ya enseñado: llega después, como el del libro, y solo si sus preguntas están listas (G632,
+     * [ContinuousReading.withChapterQuiz]). Si entretanto el resumen se fue —«Seguir leyendo»—, no se toca nada.
+     */
+    private suspend fun offerChapterQuiz(b: FreeSession) {
+        val finished = b.lastFinishedChapterOffer() ?: return
+        _uiState.update { state ->
+            (state as? ReaderUiState.SittingEnded)
+                ?.let { it.copy(summary = ContinuousReading.withChapterQuiz(it.summary, finished)) }
                 ?: state
         }
     }

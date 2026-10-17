@@ -1,6 +1,8 @@
 package app.lectio.feature.reader
 
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
@@ -15,6 +17,7 @@ import app.lectio.domain.BookContext
 import app.lectio.domain.BookGeneration
 import app.lectio.domain.BookPlace
 import app.lectio.domain.BookQuizOffer
+import app.lectio.domain.ChapterQuizSelection
 import app.lectio.domain.RecordBlock
 import app.lectio.domain.RemoteModelAccess
 import app.lectio.domain.SessionLifecycle
@@ -37,7 +40,8 @@ import java.time.Instant
 
 /**
  * Las decisiones puras de la lectura de corrido (fase 9): cuándo va de corrido, cuándo sale la tarjeta del
- * capítulo, qué suma el resumen de la tanda y con qué regla ofrece el cuestionario del libro.
+ * capítulo, qué suma el resumen de la tanda y con qué regla ofrece el cuestionario del libro; y, desde la fase
+ * 11, el del último capítulo terminado (G609 y G632).
  */
 class ContinuousReadingTest : StringSpec({
     val table = LevelTable()
@@ -198,6 +202,56 @@ class ContinuousReadingTest : StringSpec({
         // sin oferta —la consulta falló—, el resumen como estaba
         ContinuousReading.withBookQuiz(base, null) shouldBe base
     }
+
+    "el cuestionario del capítulo sale solo con sus preguntas listas: nunca por visible ni sin oferta (G632)" {
+        val base = ContinuousReading.summary("t", emptyList(), place = null, bookFinished = false)
+        // sin capítulo terminado, o con una oferta que no llegó: como estaba (null no es «listo», D1-d)
+        ContinuousReading.withChapterQuiz(base, null) shouldBe base
+        ContinuousReading.withChapterQuiz(base, FinishedChapter("c1", "La memoria", offer = null)) shouldBe base
+        // acceso, preguntas del capítulo, trozos leídos del capítulo → se ofrece
+        val rows = listOf(
+            Triple(RemoteModelAccess.READY, 6, 2) to true,
+            // con la función apagada y preguntas de antes: están, y `StartBookQuiz` las usa
+            Triple(RemoteModelAccess.OFF, 6, 2) to true,
+            // encendida y sin ninguna todavía: la ficha enseñaría la tarjeta (`visible`), y aquí no hay nada
+            Triple(RemoteModelAccess.READY, 0, 2) to false,
+            Triple(RemoteModelAccess.NOT_CONFIRMED, 0, 2) to false,
+            Triple(RemoteModelAccess.NO_SERVER, 0, 2) to false,
+            Triple(RemoteModelAccess.OFF, 0, 2) to false,
+            // nada leído del capítulo
+            Triple(RemoteModelAccess.READY, 0, 0) to false,
+        )
+        rows.forEach { (input, ready) ->
+            val (access, questions, read) = input
+            val offer = chapterOffer(access, questions, chunksRead = read)
+            withClue("acceso $access, preguntas $questions, leídos $read, visible ${offer.visible}") {
+                val summary = ContinuousReading.withChapterQuiz(base, FinishedChapter("c1", " La memoria ", offer))
+                if (ready) {
+                    summary shouldBe base.copy(chapterQuiz = SittingChapterQuiz("c1", "La memoria", offer.quizSize))
+                } else {
+                    summary shouldBe base
+                }
+            }
+        }
+        // el caso que G632 corta: la tarjeta de la ficha se vería, y el resumen no ofrece nada
+        chapterOffer(RemoteModelAccess.READY, questions = 0, chunksRead = 2).visible shouldBe true
+    }
+
+    "el número del capítulo es el del cuestionario que se empezaría, y ninguno si se retoma uno empezado" {
+        val base = ContinuousReading.summary("t", emptyList(), place = null, bookFinished = false)
+        // nueve listas y un cuestionario de ocho como mucho (`ChapterQuizSelection.TARGET`): se promete el ocho
+        val many = chapterOffer(RemoteModelAccess.READY, questions = 9, chunksRead = 2, quizSize = 8)
+        ContinuousReading.withChapterQuiz(base, FinishedChapter("c1", "La memoria", many))
+            .chapterQuiz shouldBe SittingChapterQuiz("c1", "La memoria", questions = 8)
+        // uno empezado sobre lo leído de hoy: «Empezar» lo retoma con las suyas, que la oferta no cuenta
+        val open = chapterOffer(RemoteModelAccess.READY, questions = 0, chunksRead = 2, open = true)
+        open.unavailable.shouldBeNull()
+        ContinuousReading.withChapterQuiz(base, FinishedChapter("c1", "La memoria", open))
+            .chapterQuiz shouldBe SittingChapterQuiz("c1", "La memoria", questions = 0)
+        // un capítulo sin título se queda sin título: la pantalla lo nombra como lo que va antes del primero
+        ContinuousReading.withChapterQuiz(base, FinishedChapter("c0", "  ", many))
+            .chapterQuiz shouldBe SittingChapterQuiz("c0", "", questions = 8)
+    }
 })
 
 private const val SEED = 20_260_930L
@@ -244,6 +298,46 @@ private fun offer(
     generation = BookGeneration.idle(access),
     openQuiz = null,
     lastCompleted = null,
+)
+
+/**
+ * La oferta del cuestionario del capítulo `c1` (G631): sus preguntas, sus trozos leídos de dos y, con [open],
+ * uno empezado sobre lo leído de hoy. [quizSize] es el de un cuestionario empezado ahora, como mucho
+ * `ChapterQuizSelection.TARGET`; por defecto, todas.
+ */
+private fun chapterOffer(
+    access: RemoteModelAccess,
+    questions: Int,
+    chunksRead: Int,
+    quizSize: Int = questions,
+    open: Boolean = false,
+) = BookQuizOffer(
+    textId = "t",
+    textEligible = true,
+    eligible = questions,
+    quizSize = quizSize,
+    chunksRead = chunksRead,
+    chunkCount = 2,
+    bookFinished = false,
+    generation = BookGeneration.idle(access),
+    openQuiz = if (open) openChapterQuiz(chunksRead) else null,
+    lastCompleted = null,
+)
+
+/** Un cuestionario del capítulo `c1` empezado y sin entregar, sobre [chunksRead] trozos leídos de dos. */
+private fun openChapterQuiz(chunksRead: Int) = BookQuizRecord(
+    id = "q1",
+    textId = "t",
+    seed = SEED,
+    selectionId = ChapterQuizSelection.ID,
+    createdAt = Instant.EPOCH,
+    completedAt = null,
+    bookFinished = false,
+    chunksRead = chunksRead,
+    chunkCount = 2,
+    chunksPending = 0,
+    scope = BookQuizScope.CHAPTER,
+    chapterSegmentId = "c1",
 )
 
 /** Una sesión de trozo cerrada de una tanda, con sus palabras y su tiempo. */

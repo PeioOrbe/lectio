@@ -35,13 +35,28 @@ internal sealed interface ContinuousStep {
 }
 
 /**
+ * El último capítulo que una tanda dejó leído entero (fase 11, G633), con la oferta de su cuestionario tal como
+ * está ahora: lo que `FreeSession.lastFinishedChapterOffer` encuentra y [ContinuousReading.withChapterQuiz]
+ * decide si se ofrece.
+ */
+internal data class FinishedChapter(
+    /** El segmento CHAPTER. */
+    val segmentId: String,
+    /** Su título tal como vino; vacío en uno sin título. */
+    val label: String,
+    /** La oferta de su cuestionario (`ObserveBookQuizOffer` con el capítulo); null si no se pudo leer. */
+    val offer: BookQuizOffer?,
+)
+
+/**
  * Lo que el lector decide sobre la lectura de corrido (fase 9), en funciones puras como [ReaderProgram] y
  * [ReaderChunks]: `FreeSession` y `ReaderViewModel` solo les pasan lo que ya saben.
  *
  * De corrido se lee **un libro propio de principio a fin sin decidir cuánto**: al acabar un trozo empieza
  * el siguiente sin navegar, sin resumen y sin preguntas, cada uno en su sesión —la sesión es la unidad de
  * medida y el trozo la del libro (docs/03 §2.3)—. La **tanda** es lo leído sin parar, y solo existe para
- * el resumen que se enseña al parar o al llegar al final: [summary].
+ * el resumen que se enseña al parar o al llegar al final: [summary], con el cuestionario del libro
+ * ([withBookQuiz]) y el del último capítulo terminado ([withChapterQuiz], fase 11).
  */
 internal object ContinuousReading {
     private const val DONE_PERCENT = 100
@@ -131,6 +146,37 @@ internal object ContinuousReading {
         offer.textEligible && offer.generation.access == RemoteModelAccess.OFF ->
             summary.copy(offerBookQuiz = false, bookQuizTurnedOff = true)
         else -> summary.copy(offerBookQuiz = false, bookQuizTurnedOff = false)
+    }
+
+    /**
+     * El resumen con el cuestionario del último capítulo que la tanda dejó leído entero ([finished], G609 y
+     * G633), **solo si sus preguntas están listas** (G632): con una oferta y sin motivo para no empezar
+     * (`unavailable == null`: hay preguntas del capítulo, o uno empezado que retomar). Nunca con
+     * [BookQuizOffer.visible], que es cierto con la función encendida aunque no haya ninguna, y nunca con una
+     * oferta que no llegó: null es que la consulta falló o que el texto ya no está, no que esté listo.
+     *
+     * Sin capítulo terminado, sin oferta o sin preguntas listas, el resumen se queda como estaba: lo más
+     * frecuente al terminar un capítulo es que sus preguntas esperen todavía al modelo del PC, y no se dice
+     * nada, porque el índice del lector en páginas las ofrece cuando lleguen.
+     */
+    fun withChapterQuiz(
+        summary: SittingSummary,
+        finished: FinishedChapter?,
+    ): SittingSummary {
+        val offer = finished?.offer
+        // `offer != null` y no `offer?.unavailable == null`: una oferta que no llegó no está lista
+        return if (finished == null || offer == null || offer.unavailable != null) {
+            summary
+        } else {
+            summary.copy(
+                chapterQuiz = SittingChapterQuiz(
+                    chapterSegmentId = finished.segmentId,
+                    label = finished.label.trim(),
+                    // con uno empezado, «Empezar» lo retoma con las suyas, que la oferta no cuenta: sin número
+                    questions = if (offer.openQuiz != null) 0 else offer.quizSize.coerceAtLeast(0),
+                ),
+            )
+        }
     }
 
     /** La etiqueta del lugar con el final del libro que dicen los trozos, no la última palabra (H13). */

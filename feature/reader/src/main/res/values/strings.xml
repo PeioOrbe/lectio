@@ -78,4 +78,18 @@
     <string name="reader_sitting_book_questions_note">Las escribe un modelo de lenguaje en tu PC a partir de lo que has leído. No son una medida: no cambian tu entrenamiento ni tus estadísticas.</string>
     <!-- la oferta no se ve porque la función está apagada: se dice dónde se enciende, sin prometer preguntas -->
     <string name="reader_sitting_book_questions_off">Las preguntas del libro, que escribe un modelo de lenguaje en tu PC, están apagadas. Se encienden en Ajustes, en la sección Avanzado / experimental.</string>
+    <!--
+      el cuestionario del último capítulo que la tanda dejó leído entero (fase 11, G609): sale solo con sus
+      preguntas listas (G632), y la nota de que no son una medida es la del libro (reader_sitting_book_questions_note).
+      «Leído entero» y no «terminado ahora»: una relectura desde una página también lo deja leído, y es verdad
+    -->
+    <string name="reader_sitting_chapter_read">Has leído entero el capítulo «%1$s».</string>
+    <!-- un capítulo sin título es lo que va antes del primero que lo tiene, como lo nombra el cuestionario -->
+    <string name="reader_sitting_chapter_read_untitled">Has leído entero lo que va antes del primer título.</string>
+    <!-- el número de preguntas con que empezaría el cuestionario ahora (BookQuizOffer.quizSize) -->
+    <plurals name="reader_sitting_chapter_quiz_size">
+        <item quantity="one">Tiene listo un cuestionario de %d pregunta.</item>
+        <item quantity="other">Tiene listo un cuestionario de %d preguntas.</item>
+    </plurals>
+    <string name="reader_sitting_chapter_questions">Responder las preguntas del capítulo</string>
 </resources>

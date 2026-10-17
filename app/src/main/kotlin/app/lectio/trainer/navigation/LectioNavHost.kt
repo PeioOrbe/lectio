@@ -201,12 +201,13 @@ internal fun NavGraphBuilder.lectioGraph(
             // (SessionNavigation.kt).
             onMeasure = navController::readerToQuestions,
             // Al terminar el libro de corrido, el cuestionario del libro sustituye al lector, igual que el de
-            // un trozo: atrás vuelve a donde se empezó a leer y no a un lector que ya llegó al final.
+            // un trozo: atrás vuelve a donde se empezó a leer y no a un lector que ya llegó al final. Lo mismo
+            // el del último capítulo que la tanda dejó leído entero (fase 11, G609), con su capítulo.
             // Un solo cuestionario aunque se toque dos veces, como desde la ficha (R6): el segundo toque llega
             // con el lector ya fuera de la pila, su `popUpTo` no encuentra nada que quitar y, sin
             // `launchSingleTop`, apilaría otro `BookQuiz` que crearía otro cuestionario del mismo alcance.
-            onOpenBookQuiz = { textId ->
-                navController.navigate(BookQuiz(textId)) {
+            onOpenBookQuiz = { textId, chapterSegmentId ->
+                navController.navigate(BookQuiz(textId, chapterSegmentId)) {
                     popUpTo<Reader> { inclusive = true }
                     launchSingleTop = true
                 }

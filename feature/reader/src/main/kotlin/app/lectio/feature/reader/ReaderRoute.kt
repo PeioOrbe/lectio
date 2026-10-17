@@ -67,9 +67,11 @@ import kotlinx.coroutines.withContext
  * con [levelId] o un paso se leen como siempre. De corrido el trozo lo elige el marcador del libro, así que
  * [segmentId] no cuenta; con [sessionId] se retoma esa sesión y se sigue encadenando después. Parar pasa
  * por el diálogo «¿Parar aquí?» y enseña el resumen de la tanda sin salir del lector, y al llegar al final
- * del libro ese resumen puede ofrecer el cuestionario del libro, que se abre con [onOpenBookQuiz]: lo
- * natural es que **sustituya** al lector (`popUpTo(<ruta del lector>) { inclusive = true }`), como el
- * cuestionario de un trozo, para que atrás no vuelva a un lector que ya llegó al final.
+ * del libro ese resumen puede ofrecer el cuestionario del libro, que se abre con [onOpenBookQuiz] sin
+ * capítulo. Al parar y al final, puede ofrecer también el del último capítulo que la tanda dejó leído entero
+ * (fase 11, G609), que se abre con [onOpenBookQuiz] y ese capítulo. Lo natural es que los dos **sustituyan**
+ * al lector (`popUpTo(<ruta del lector>) { inclusive = true }`), como el cuestionario de un trozo, para que
+ * atrás no vuelva a un lector cuya tanda ya está cerrada, y con `launchSingleTop`: el lector pide uno solo.
  *
  * Con [startWord] (fase 11, «Entrenar desde aquí» en el lector en páginas) y [continuous], la tanda empieza
  * en el trozo [segmentId] y en esa palabra, contada desde 0 dentro del trozo, y no en el marcador. Una entrada
@@ -104,8 +106,11 @@ fun ReaderRoute(
     onStepDone: (sessionId: String) -> Unit,
     /** Leer de corrido (fase 9); una petición que el lector puede no atender. */
     continuous: Boolean = false,
-    /** «Responder las preguntas del libro», del resumen de la tanda al terminar el libro de corrido. */
-    onOpenBookQuiz: (textId: String) -> Unit,
+    /**
+     * «Responder las preguntas del libro» ([chapterSegmentId] null) o «… del capítulo» (ese capítulo), del
+     * resumen de la tanda de corrido.
+     */
+    onOpenBookQuiz: (textId: String, chapterSegmentId: String?) -> Unit,
     /** Dónde se quedó la tanda de corrido, para el lector en páginas de debajo (fase 11). */
     onStoppedAt: (segmentId: String, word: Int) -> Unit,
     /** La palabra del trozo [segmentId] por la que empieza la tanda de corrido (fase 11); null, el marcador. */
@@ -146,7 +151,7 @@ fun CalibrationRoute(
         onReadChunk = { _, _, _ -> },
         onMeasure = {},
         onStepDone = {},
-        onOpenBookQuiz = {},
+        onOpenBookQuiz = { _, _ -> },
         // sin tanda de corrido no hay dónde se quedó
         onStoppedAt = { _, _ -> },
     )
@@ -178,7 +183,7 @@ private fun ReaderHost(
     onReadChunk: (textId: String, segmentId: String, guided: Boolean) -> Unit,
     onMeasure: (sessionId: String) -> Unit,
     onStepDone: (sessionId: String) -> Unit,
-    onOpenBookQuiz: (textId: String) -> Unit,
+    onOpenBookQuiz: (textId: String, chapterSegmentId: String?) -> Unit,
     onStoppedAt: (segmentId: String, word: Int) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -193,7 +198,7 @@ private fun ReaderHost(
                 is ReaderEvent.ReadChunk -> onReadChunk(event.textId, event.segmentId, event.guided)
                 is ReaderEvent.Measure -> onMeasure(event.sessionId)
                 is ReaderEvent.StepDone -> onStepDone(event.sessionId)
-                is ReaderEvent.OpenBookQuiz -> onOpenBookQuiz(event.textId)
+                is ReaderEvent.OpenBookQuiz -> onOpenBookQuiz(event.textId, event.chapterSegmentId)
                 is ReaderEvent.StoppedAt -> onStoppedAt(event.segmentId, event.word)
             }
         }

@@ -11,8 +11,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -72,6 +74,8 @@ import org.robolectric.annotation.GraphicsMode
  *   línea del lugar en el libro en el sitio de la del trozo. Con el reloj de Compose a mano: la cuenta atrás
  *   corre por fotogramas y así se queda en su «3».
  * - **El diálogo de parar**, que vive en su propia ventana y se captura con `captureScreenRoboImage`.
+ * - **Las preguntas del último capítulo terminado** (fase 11, G609), debajo de los botones de siempre; y,
+ *   sin captura, que sin ellas no se dice nada del capítulo y que su nota no se repite junto a la del libro.
  *
  * Y, sin captura, lo que las capturas no pueden vigilar solas: que el WPM no sale nunca sin su «sin medir»,
  * qué acciones salen al parar y al acabar el libro, que **con trozos sin terminar no dice «Terminado»**
@@ -113,6 +117,15 @@ class SittingScreenshotTest {
     @Test
     fun resumenDeUnaTandaParadaConLetraGrande() {
         captureSummary("sitting_stopped_large_font", stopped(), fontScale = LARGE_FONT_SCALE)
+    }
+
+    /**
+     * Parada a mitad del capítulo 4 con el 3 leído entero y sus preguntas listas (fase 11, G609): el bloque del
+     * capítulo debajo de «Seguir leyendo» y «Terminar», con su nombre, el tamaño del cuestionario y la nota.
+     */
+    @Test
+    fun resumenConLasPreguntasDelUltimoCapituloTerminado() {
+        captureSummary("sitting_chapter_quiz", stopped(chapterQuiz = chapterQuiz()))
     }
 
     @Test
@@ -234,6 +247,67 @@ class SittingScreenshotTest {
         ).assertExists()
         compose.onNodeWithText(context.getString(R.string.reader_sitting_continue)).assertExists()
         compose.onNodeWithText(context.getString(R.string.reader_sitting_book_questions)).assertDoesNotExist()
+    }
+
+    // ---- las preguntas del capítulo (fase 11, G609) ----
+
+    /**
+     * Con las preguntas del último capítulo terminado listas: dice qué capítulo es y de cuántas sería el
+     * cuestionario, que no son una medida (regla 8), y su botón pide ese cuestionario; va **debajo** de los
+     * botones de siempre, que no se mueven al llegar.
+     */
+    @Test
+    fun lasPreguntasDelCapituloSeOfrecenDebajoConSuNombreYSuBotonLasPide() {
+        val sent = mutableListOf<ReaderIntent>()
+        showSummary(stopped(chapterQuiz = chapterQuiz()), sent::add)
+        compose.onNodeWithText(context.getString(R.string.reader_sitting_chapter_read, CHAPTER)).assertExists()
+        compose.onNodeWithText(
+            context.resources.getQuantityString(R.plurals.reader_sitting_chapter_quiz_size, QUIZ_SIZE, QUIZ_SIZE),
+        ).assertExists()
+        compose.onNodeWithText(context.getString(R.string.reader_sitting_book_questions_note)).assertExists()
+        val finish = boundsOf(context.getString(I18nR.string.reader_summary_finish))
+        val chapter = boundsOf(context.getString(R.string.reader_sitting_chapter_read, CHAPTER))
+        withClue("el bloque del capítulo llega tarde: debajo de «Terminar», para no moverlo") {
+            (chapter.top >= finish.bottom) shouldBe true
+        }
+        compose.onNodeWithText(context.getString(R.string.reader_sitting_chapter_questions)).performScrollTo()
+            .performClick()
+        sent shouldContainExactly listOf(ReaderIntent.OpenChapterQuiz)
+    }
+
+    /** Sin las preguntas del capítulo listas (G632) no se dice nada del capítulo: ni botón ni nota. */
+    @Test
+    fun sinLasPreguntasDelCapituloNoSeDiceNadaDelCapitulo() {
+        showSummary(stopped())
+        compose.onNodeWithText(context.getString(R.string.reader_sitting_chapter_questions)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.reader_sitting_book_questions_note)).assertDoesNotExist()
+    }
+
+    /** Al final del libro con las dos ofertas, los dos botones y la nota de que no son una medida una sola vez. */
+    @Test
+    fun conLasPreguntasDelLibroYLasDelCapituloLaNotaNoSeRepite() {
+        val sent = mutableListOf<ReaderIntent>()
+        showSummary(bookEnd(offer = true).copy(chapterQuiz = chapterQuiz()), sent::add)
+        compose.onAllNodesWithText(context.getString(R.string.reader_sitting_book_questions_note)).assertCountEquals(1)
+        compose.onNodeWithText(context.getString(R.string.reader_sitting_book_questions)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.reader_sitting_chapter_questions)).performScrollTo()
+            .performClick()
+        sent shouldContainExactly listOf(ReaderIntent.OpenChapterQuiz)
+    }
+
+    /**
+     * Un capítulo sin título se nombra como lo que va antes del primer título, como en el cuestionario, y no
+     * con unas comillas vacías; y con uno empezado que retomar no se promete ningún número.
+     */
+    @Test
+    fun unCapituloSinTituloSeNombraPorLoQueVaAntesYUnoEmpezadoNoDiceNumero() {
+        showSummary(stopped(chapterQuiz = SittingChapterQuiz("c0", label = "", questions = 0)))
+        compose.onNodeWithText(context.getString(R.string.reader_sitting_chapter_read_untitled)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.reader_sitting_chapter_read, "")).assertDoesNotExist()
+        compose.onNodeWithText(
+            context.resources.getQuantityString(R.plurals.reader_sitting_chapter_quiz_size, 0, 0),
+        ).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.reader_sitting_chapter_questions)).assertExists()
     }
 
     /** La función apagada en un texto que podría ir al PC: se dice dónde se enciende, sin botón (P1). */
@@ -462,8 +536,11 @@ class SittingScreenshotTest {
         }
     }
 
-    /** Parada a mitad del capítulo 4: once trozos terminados en algo más de veinte minutos. */
-    private fun stopped() = SittingSummary(
+    /**
+     * Parada a mitad del capítulo 4: once trozos terminados en algo más de veinte minutos. Con [chapterQuiz], las
+     * preguntas del capítulo 3, el último que la tanda dejó leído entero (fase 11).
+     */
+    private fun stopped(chapterQuiz: SittingChapterQuiz? = null) = SittingSummary(
         textId = TEXT_ID,
         wordsPresented = 5_712,
         activeMillis = 1_284_000,
@@ -476,7 +553,11 @@ class SittingScreenshotTest {
         chunksLeft = 0,
         offerBookQuiz = false,
         bookQuizTurnedOff = false,
+        chapterQuiz = chapterQuiz,
     )
+
+    /** Las preguntas del capítulo 3, listas: un cuestionario de [QUIZ_SIZE]. */
+    private fun chapterQuiz() = SittingChapterQuiz(chapterSegmentId = "c3", label = CHAPTER, questions = QUIZ_SIZE)
 
     /** Parada en la cuenta atrás del primer trozo, al principio del libro: nada presentado, ningún WPM. */
     private fun nothingRead() = SittingSummary(
@@ -536,6 +617,7 @@ class SittingScreenshotTest {
         const val WPM = 300
         const val FRAME_NANOS = 16_666_667L
         const val GAPS = 3
+        const val QUIZ_SIZE = 5
         const val TEXT_ID = "t"
         const val LARGE_FONT_SCALE = 2f
 

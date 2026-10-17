@@ -26,6 +26,7 @@ import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.core.ui.text.bookPlaceText
 import app.lectio.feature.reader.R
 import app.lectio.feature.reader.ReaderIntent
+import app.lectio.feature.reader.SittingChapterQuiz
 import app.lectio.feature.reader.SittingSummary
 import java.text.NumberFormat
 import kotlin.math.roundToInt
@@ -50,6 +51,9 @@ import kotlin.math.roundToInt
  * (`BookQuizOffer.visible`), y solo al terminar el libro. Con la función apagada en un texto que podría
  * ir al PC se dice dónde se enciende en lugar de ofrecer un botón que no llevaría a ninguna pregunta (P1);
  * en un texto que no va al PC —curado o reservado— no se dice nada, porque encenderla no cambiaría nada.
+ *
+ * El del último capítulo que la tanda dejó leído entero (fase 11, G609) sale al parar y al final, debajo de
+ * todo y solo con sus preguntas listas ([ChapterQuizOffer]); sin ellas no se dice nada del capítulo.
  *
  * Sin estado propio (docs/02 §3.1), salvo lo que rueda; cabe en un teléfono y rueda con la letra grande.
  */
@@ -105,6 +109,8 @@ fun SittingSummaryScreen(
             )
             Text(stringResource(R.string.reader_sitting_unmeasured_note), style = MaterialTheme.typography.bodySmall)
             if (summary.bookFinished) BookEndActions(summary, onIntent) else StoppedActions(onIntent)
+            // llega tarde, como la oferta del libro: debajo de los botones, para no moverlos (ChapterQuizOffer)
+            summary.chapterQuiz?.let { ChapterQuizOffer(it, withNote = !summary.offerBookQuiz, onIntent) }
         }
     }
 }
@@ -158,6 +164,57 @@ private fun BookEndActions(
             else -> null
         }
         note?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+/**
+ * El cuestionario del último capítulo que la tanda dejó leído entero (fase 11, G609 y G633). Solo llega con sus
+ * preguntas listas (G632), así que aquí no hay función apagada ni espera que explicar: qué capítulo es —uno sin
+ * título es lo que va antes del primero, como en el cuestionario—, de cuántas preguntas sería el cuestionario
+ * si se empieza ahora (sin número si lo que se abre es uno empezado), el botón y que no son una medida (regla 8),
+ * con la nota del libro, que vale igual; [withNote] es falso si esa nota ya está encima, junto al botón del
+ * libro, para no decir lo mismo dos veces.
+ *
+ * Va **debajo** de los botones de siempre y no encima, porque llega un momento después de pintarse el resumen:
+ * encima empujaría «Seguir leyendo» o «Terminar» justo cuando el dedo ya va hacia ellos. Y no se le reserva el
+ * hueco, como al botón del libro, porque casi nunca sale en el momento (G632): el hueco se quedaría vacío en
+ * casi todos los resúmenes. Con TalkBack se lee entero, en este orden.
+ */
+@Composable
+private fun ChapterQuizOffer(
+    quiz: SittingChapterQuiz,
+    withNote: Boolean,
+    onIntent: (ReaderIntent) -> Unit,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+    ) {
+        Text(
+            if (quiz.label.isBlank()) {
+                stringResource(R.string.reader_sitting_chapter_read_untitled)
+            } else {
+                stringResource(R.string.reader_sitting_chapter_read, quiz.label)
+            },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (quiz.questions > 0) {
+            Text(
+                pluralStringResource(R.plurals.reader_sitting_chapter_quiz_size, quiz.questions, quiz.questions),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+        OutlinedButton(onClick = { onIntent(ReaderIntent.OpenChapterQuiz) }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.reader_sitting_chapter_questions))
+        }
+        if (withNote) {
+            Text(
+                stringResource(R.string.reader_sitting_book_questions_note),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 

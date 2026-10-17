@@ -12,6 +12,7 @@ import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.coherent
+import app.lectio.core.model.finishedChunk
 import app.lectio.domain.BlockOutcome
 import app.lectio.domain.BlockSpec
 import app.lectio.domain.BookContext
@@ -22,6 +23,7 @@ import app.lectio.domain.ReadingMaterial
 import app.lectio.domain.SessionLifecycle.Companion.canResume
 import app.lectio.domain.SessionProgress
 import app.lectio.domain.continuationStartOf
+import app.lectio.domain.lastChapterFinishedAmong
 import app.lectio.domain.nextToReadAfter
 import app.lectio.domain.readerMode
 import app.lectio.domain.restore
@@ -62,7 +64,8 @@ import kotlinx.coroutines.flow.first
  * sesiones que enseña el resumen. Cada tanda escribe en sus sesiones un `sittingId` propio, que es lo que
  * la cuenta como una sola sesión de entrenamiento (`trainingSessionsIn`). «Entrenar desde aquí» en el
  * lector en páginas (fase 11) es una tanda que empieza en un trozo y una palabra pedidos en vez de en el
- * marcador ([requestedStartWord]), y al parar dice dónde se quedó ([stoppedAt], [endAt]).
+ * marcador ([requestedStartWord]), y al parar dice dónde se quedó ([stoppedAt], [endAt]). Y el resumen de la
+ * tanda ofrece el cuestionario del último capítulo que dejó leído entero ([lastFinishedChapterOffer], G609).
  *
  * Con nivel es una **sesión del programa** (docs/07 §6): modo 5 con la presentación del nivel
  * congelada, `origin = LEVEL_PROGRAM`, la guía y las palabras por fijación bloqueadas ([locks]), y al
@@ -653,6 +656,28 @@ internal class FreeSession(
 
     /** La oferta del cuestionario del libro de este texto, ahora; null si no se puede leer. */
     suspend fun bookQuizOffer(): BookQuizOffer? = tolerantly { use.bookQuizOffer(textId).first() }
+
+    /**
+     * El último capítulo que esta tanda dejó leído entero, con la oferta de su cuestionario ahora (fase 11, G609
+     * y G633). Se recorren los trozos que las sesiones de la tanda dejaron leídos (`finishedChunk`), en el orden
+     * en que se cerraron, del último al primero, y se toma el primer capítulo que tenga todos sus trozos leídos en
+     * la ficha —también los leídos antes de la tanda— (`lastChapterFinishedAmong`): no vale «el capítulo del
+     * último trozo», que puede estar a medias.
+     *
+     * null si la tanda no dejó ningún trozo leído, si ninguno completa un capítulo de verdad —un texto sin
+     * títulos no tiene cuestionario de capítulo— o si la ficha no se puede leer. La oferta, null si no se pudo
+     * leer; si se ofrece lo decide [ContinuousReading.withChapterQuiz]. Solo lee: no despierta la cola del modelo.
+     */
+    suspend fun lastFinishedChapterOffer(): FinishedChapter? {
+        val finished = sitting.filter { it.finishedChunk }.mapNotNull { it.segmentId }
+        // sin ningún trozo leído en la tanda no hay capítulo que buscar, y la ficha ni se lee
+        val chapter = finished.takeIf { it.isNotEmpty() }
+            ?.let { ids -> tolerantly { use.observeTextOverview(textId).first() }?.lastChapterFinishedAmong(ids) }
+            ?.chapter
+            ?: return null
+        val offer = tolerantly { use.bookQuizOffer(textId, chapter.id).first() }
+        return FinishedChapter(segmentId = chapter.id, label = chapter.label, offer = offer)
+    }
 
     /** Una sesión cerrada, en la tanda: una misma sesión cerrada dos veces cuenta una. */
     private fun remember(closed: SessionRecord) {

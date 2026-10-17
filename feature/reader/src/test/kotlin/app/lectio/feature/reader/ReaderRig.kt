@@ -12,6 +12,7 @@ import app.lectio.domain.ApplySessionOutcome
 import app.lectio.domain.BookGeneration
 import app.lectio.domain.BookGenerationStatus
 import app.lectio.domain.BookProgress
+import app.lectio.domain.BookQuizRepository
 import app.lectio.domain.CompleteReadingStep
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.EnsureSegments
@@ -112,6 +113,12 @@ internal class ReaderRig(
      */
     var remoteAccess: RemoteModelAccess = RemoteModelAccess.OFF
 
+    /**
+     * Las preguntas del libro y los cuestionarios que lee la oferta (`ObserveBookQuizOffer`): ninguno por
+     * defecto. Un test que las necesita —las de un capítulo, fase 11— pone las suyas antes de [viewModel].
+     */
+    var bookQuizzes: BookQuizRepository = NoBookQuizzes()
+
     private val segmentIds = CountingIds("k")
 
     /** Lo que el lector pidió a la navegación, en orden. */
@@ -159,7 +166,7 @@ internal class ReaderRig(
             bookProgress = ObserveBookProgress(overview, sessions),
             bookQuizOffer = ObserveBookQuizOffer(
                 overview,
-                NoBookQuizzes(),
+                bookQuizzes,
                 BookGenerationStatus { flowOf(BookGeneration.idle(remoteAccess)) },
             ),
         )

@@ -450,9 +450,9 @@ class ReaderContinuousTest : StringSpec({
             // un doble toque —o Intro con teclado, o TalkBack— con el resumen aún en pantalla durante el
             // fundido: la navegación recibe un solo cuestionario, y ninguno más después (R6)
             rig.send(vm, ReaderIntent.OpenBookQuiz, ReaderIntent.OpenBookQuiz)
-            rig.events shouldContainExactly listOf(end, ReaderEvent.OpenBookQuiz(text.id))
+            rig.events shouldContainExactly listOf(end, ReaderEvent.OpenBookQuiz(text.id, chapterSegmentId = null))
             rig.send(vm, ReaderIntent.OpenBookQuiz)
-            rig.events shouldContainExactly listOf(end, ReaderEvent.OpenBookQuiz(text.id))
+            rig.events shouldContainExactly listOf(end, ReaderEvent.OpenBookQuiz(text.id, chapterSegmentId = null))
         }
     }
 

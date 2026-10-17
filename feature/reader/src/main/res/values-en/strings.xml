@@ -56,4 +56,11 @@
     <string name="reader_sitting_book_questions">Answer the book\'s questions</string>
     <string name="reader_sitting_book_questions_note">A language model on your PC writes them from what you\'ve read. They aren\'t a measurement: they don\'t change your training or your statistics.</string>
     <string name="reader_sitting_book_questions_off">The book\'s questions, written by a language model on your PC, are turned off. You can turn them on in Settings, in the Advanced / experimental section.</string>
+    <string name="reader_sitting_chapter_read">You\'ve read the whole chapter “%1$s”.</string>
+    <string name="reader_sitting_chapter_read_untitled">You\'ve read all of what comes before the first heading.</string>
+    <plurals name="reader_sitting_chapter_quiz_size">
+        <item quantity="one">A quiz of %d question is ready for it.</item>
+        <item quantity="other">A quiz of %d questions is ready for it.</item>
+    </plurals>
+    <string name="reader_sitting_chapter_questions">Answer the chapter\'s questions</string>
 </resources>
