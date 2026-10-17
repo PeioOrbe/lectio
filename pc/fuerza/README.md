@@ -148,9 +148,8 @@ es lo primero que hay que mirar.
 
 ### 6.1 A demanda (recomendado)
 
-El PC lo menos expuesto posible: **el puerto 11435 solo está abierto mientras el servicio escucha**, y solo para tu
-red local. Una sola vez, desde cualquier PowerShell y en la carpeta del repositorio (pide él solo el permiso de
-administrador, y lo demás sale en una ventana que espera a que la leas):
+El servicio solo corre mientras lo usas. Una sola vez, desde cualquier PowerShell y en la carpeta del repositorio
+(pide él solo el permiso de administrador, y lo demás sale en una ventana que espera a que la leas):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-acceso.ps1
@@ -161,10 +160,21 @@ Para el servicio si está arrancado, lo pone al día (`instalar.ps1`), deja la r
 confirmación, y el acceso directo **«Lectio fuerza»** en el menú Inicio y en el escritorio. Y quita el de la carpeta
 Inicio (§6.2), si lo había. Para actualizar el servicio después de un cambio, basta con volver a ejecutarlo.
 
-Para usarlo: **abre «Lectio fuerza»**. Sale una ventana con el servicio y, mientras siga abierta, la tableta llega al
-PC. **Para pararlo todo, cierra la ventana** (o Ctrl+C): el puerto se cierra solo en unos segundos. Lo vigila la tarea
-de abrir, que apaga la regla en cuanto el servicio deja de escuchar —también si la ventana se cierra de golpe o el
-servicio se cae— y la otra la vuelve a apagar al entrar en Windows, por si el PC se apagó con ella encendida.
+Para usarlo: **abre «Lectio fuerza»**. Sale una ventana con el servicio; **para pararlo todo, cierra la ventana** (o
+Ctrl+C). Hay dos maneras de que la tableta llegue al PC:
+
+- **Por el cable USB, que es lo de fábrica, y el PC no abre nada a la red.** El servicio escucha solo en `127.0.0.1`,
+  y la ventana monta con `adb` el túnel que lleva el `127.0.0.1:11435` de la tableta al del PC (`adb reverse`); lo
+  vuelve a montar si desconectas y reconectas el cable, y lo quita al acabar. En la tableta, Fuerza → El PC es
+  `127.0.0.1:11435`. Hace falta `adb` (las *platform-tools* del SDK de Android; lo busca en `ANDROID_HOME`, en la carpeta
+  de Android Studio y en el `PATH`) y la depuración USB de la tableta autorizada en este PC. Ni la regla del cortafuegos,
+  ni Norton, ni la VPN entran en juego: nada viene de la red.
+- **Por la wifi**, lanzando el lanzador con `-Wifi` (`abrir.ps1 -Wifi` en la carpeta del servicio, o añadiéndolo al
+  acceso directo). El servicio escucha en todas las interfaces y **el puerto 11435 solo está abierto mientras escucha**:
+  lo vigila la tarea de abrir, que apaga la regla en cuanto el servicio deja de escuchar —también si la ventana se
+  cierra de golpe o el servicio se cae—, y la otra la vuelve a apagar al entrar en Windows. Antes hay que dejar entrar
+  esa conexión en lo que la bloquee: «Bloquear todas las conexiones entrantes» de la red privada de Windows, el
+  cortafuegos de Norton y, con una VPN con *kill switch*, su opción de permitir la red local (§3).
 
 - **Por qué tareas programadas**: encender una regla del cortafuegos pide administrador. Con las tareas, eso se
   concede una vez, aquí, y el servicio corre siempre como tu usuario, sin privilegios. Lo que hacen va **dentro** de

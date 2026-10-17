@@ -49,3 +49,12 @@ def test_the_rule_is_the_one_the_readme_and_the_tasks_name() -> None:
 
 def test_installer_copies_the_launcher_next_to_the_service() -> None:
     assert "'abrir.ps1'" in (ROOT / "instalar.ps1").read_text(encoding="ascii")
+
+
+def test_the_launcher_goes_by_usb_unless_told_wifi() -> None:
+    launcher = (ROOT / "abrir.ps1").read_text(encoding="ascii")
+    # Por el cable, el servicio solo en el propio PC y el tunel de adb; la wifi, solo con -Wifi.
+    assert "'--host', '127.0.0.1'" in launcher
+    assert "'reverse', \"tcp:$Port\", \"tcp:$Port\"" in launcher
+    assert "param([switch]$Wifi)" in launcher
+

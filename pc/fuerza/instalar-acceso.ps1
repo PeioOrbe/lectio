@@ -229,8 +229,9 @@ Disable-NetFirewallRule -DisplayName 'Lectio fuerza (TCP 11435)' -ErrorAction Si
 
     Write-Host ''
     Write-Host 'Hecho. Para usarlo, "Lectio fuerza" en el menu Inicio o en el escritorio.' -ForegroundColor Green
-    Write-Host 'Abre una ventana con el servicio: mientras siga abierta, la tableta llega al PC. Cierrala (o Ctrl+C) y'
-    Write-Host 'el puerto se cierra solo en unos segundos.'
+    Write-Host 'Abre una ventana con el servicio; cierrala (o Ctrl+C) para pararlo todo. De fabrica va por el cable USB:'
+    Write-Host 'el PC no abre ningun puerto a la red, y en la tableta El PC es 127.0.0.1:11435. Por la wifi, con'
+    Write-Host 'abrir.ps1 -Wifi, la regla y las tareas abren el puerto solo mientras el servicio escucha.'
     Wait-Reader
 } catch {
     Fail $_.Exception.Message
