@@ -229,6 +229,15 @@ interface RecordingFiles {
         offset: Long,
         length: Int,
     ): ByteArray
+
+    /**
+     * Borra la grabación [fileName] de la tableta (capa E, G767): solo la de una sesión definitiva cuyas series tienen
+     * ya todos sus clips en el PC (`TidyDefinitiveSessions`). true si ya no está —también si no estaba: una sesión
+     * restaurada en otra tableta no la tiene—; false si no se pudo. **Solo nombres de grabación** (los de
+     * [fileNameFor], `<id>.lfz`): cualquier otro se rechaza con false sin tocar nada, porque en la misma carpeta vive
+     * el emparejamiento.
+     */
+    suspend fun delete(fileName: String): Boolean
 }
 
 /** El PC emparejado: su dirección y su token (§4.5). */
@@ -402,4 +411,88 @@ interface StrengthPcLink {
         bytes: Long,
         sha256: String,
     ): CompleteResult
+
+    /**
+     * `POST …/clips` (capa E, G765): que el PC corte de su copia de la grabación un clip por cada [requests] y diga su
+     * nombre y su SHA-256. Puede tardar —lee gigas y escribe MP4—, así que va con su propio plazo largo y sin
+     * reintentos.
+     */
+    suspend fun cutClips(
+        pairing: PcPairing,
+        sessionId: String,
+        requests: List<ClipRequest>,
+    ): ClipsResult
+
+    /**
+     * `GET …/clips/{name}`: el clip, descargado entero **en flujo a un fichero** de la caché de la tableta y comprobado
+     * contra [sha256], el que se guardó al cortarlo. El fichero es de quien lo pide, que lo borra al acabar: los clips
+     * no viven en la tableta.
+     */
+    suspend fun downloadClip(
+        pairing: PcPairing,
+        sessionId: String,
+        name: String,
+        sha256: String,
+    ): ClipDownload
+
+    /**
+     * `DELETE …/recording`: el PC borra su grabación entera de la sesión y deja los clips. true si confirma que ya no
+     * la tiene (también si no la tenía); false si no contestó o no pudo.
+     */
+    suspend fun deleteRecording(
+        pairing: PcPairing,
+        sessionId: String,
+    ): Boolean
+}
+
+/** Un clip que se le pide al PC: el de la serie [setId], del puesto [orderIndex], con sus instantes del vídeo. */
+data class ClipRequest(
+    val setId: String,
+    val orderIndex: Int,
+    val startMicros: Long,
+    val endMicros: Long,
+)
+
+/** Un clip cortado: su nombre en el PC, su tamaño y su SHA-256, que la tableta guarda en la serie. */
+data class CutClip(
+    val setId: String,
+    val name: String,
+    val bytes: Long,
+    val sha256: String,
+)
+
+/** Lo que contesta `POST …/clips` (`pc/fuerza/protocol.md` §2.4). */
+sealed interface ClipsResult {
+    /**
+     * Cortados los de [clips]; los de [missing] (sus `setId`) no se pudieron cortar enteros de ninguna copia —caen en
+     * un hueco, o no hay nada—: la grabación de la tableta es entonces la única de la que podrían salir.
+     */
+    data class Cut(
+        val clips: List<CutClip>,
+        val missing: List<String>,
+    ) : ClipsResult
+
+    /** `404 {"error": "no_recording"}`, con ese cuerpo exacto: el PC no tiene ninguna grabación de esa sesión. */
+    data object NoRecording : ClipsResult
+
+    /** Cualquier otra cosa: la red, un 5xx, un 404 sin ese cuerpo. [reason] es para el registro, nunca para la base. */
+    data class Failed(val reason: String) : ClipsResult
+}
+
+/** Lo que da [StrengthPcLink.downloadClip]. */
+sealed interface ClipDownload {
+    /** Descargado y comprobado, en [file]. */
+    data class Saved(val file: java.io.File) : ClipDownload
+
+    /** El PC responde y no tiene ese clip. */
+    data object NotOnPc : ClipDownload
+
+    /** El PC no acepta el token. */
+    data object Unauthorized : ClipDownload
+
+    /** El PC no responde. */
+    data object Unreachable : ClipDownload
+
+    /** Llegó, y su SHA-256 no es el guardado (o pasó del tope): no se enseña, y el fichero ya está borrado. */
+    data object Corrupt : ClipDownload
 }

@@ -2,7 +2,8 @@
 // Room de las cinco tablas, sus traductores de entidad a registro —los únicos del proyecto—, lo que el volcado y la
 // restauración le piden por el puerto StrengthBackup, y la actividad de la fuerza para la copia diaria. Desde la capa
 // B, también la cámara frontal y la grabación local en LFZ1 (G741, G743), el emparejamiento con el PC (G748) y el
-// estado de la tableta, y con la cámara el permiso CAMERA, que solo puede venir de aquí (su manifiesto).
+// estado de la tableta, y con la cámara el permiso CAMERA, que solo puede venir de aquí (su manifiesto). Desde la capa
+// E (G769), lo que leen el registro y el panel, el borrado de la grabación y la lectura del color de un disco.
 
 plugins {
     id("lectio.android.library")

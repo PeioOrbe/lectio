@@ -2,6 +2,8 @@ package app.lectio.data.strength.remote
 
 import app.lectio.core.model.RemoteEndpoint
 import app.lectio.data.strength.remote.di.StrengthRemoteModule
+import app.lectio.domain.strength.ClipDownload
+import app.lectio.domain.strength.ClipsResult
 import app.lectio.domain.strength.CompleteResult
 import app.lectio.domain.strength.LiveState
 import app.lectio.domain.strength.PcHello
@@ -42,7 +44,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         withPc { pc ->
             pc.enqueue(reply(200, exampleText("hello.json")))
 
-            val hello = OkHttpStrengthPcLink().hello(pc.endpoint, TOKEN)
+            val hello = testLink().hello(pc.endpoint, TOKEN)
 
             hello shouldBe PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = true)
             val request = pc.nextRequest()
@@ -56,7 +58,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         withPc { pc ->
             pc.enqueue(reply(200, exampleText("hello-unauthorized.json")))
 
-            val hello = OkHttpStrengthPcLink().hello(pc.endpoint, token = null)
+            val hello = testLink().hello(pc.endpoint, token = null)
 
             hello shouldBe PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = false)
             pc.nextRequest().headers["Authorization"].shouldBeNull()
@@ -67,7 +69,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         withPc { pc ->
             pc.enqueue(reply(200, exampleText("hello-unauthorized.json")))
 
-            val hello = OkHttpStrengthPcLink().hello(pc.endpoint, "contraseña con eñe")
+            val hello = testLink().hello(pc.endpoint, "contraseña con eñe")
 
             withClue("OkHttp lanzaría con un carácter que no es ASCII; el token del PC no puede tenerlo") {
                 hello shouldBe PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = false)
@@ -80,7 +82,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         withPc { pc ->
             pc.enqueue(reply(403, exampleText("forbidden.json")))
 
-            OkHttpStrengthPcLink().hello(pc.endpoint, TOKEN) shouldBe PcHello.NotLocal
+            testLink().hello(pc.endpoint, TOKEN) shouldBe PcHello.NotLocal
         }
     }
 
@@ -97,7 +99,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
             "un 500" to reply(500, """{"error": "storage", "message": "disco lleno"}"""),
         )
         withPc { pc ->
-            val link = OkHttpStrengthPcLink()
+            val link = testLink()
             answers.forEach { (what, answer) ->
                 pc.enqueue(answer)
                 withClue(what) { link.hello(pc.endpoint, TOKEN) shouldBe PcHello.NotLectio }
@@ -109,7 +111,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         withPc { pc ->
             pc.enqueue(reply(200, """{"service": "lectio-fuerza", "protocol": 2}"""))
 
-            val hello = OkHttpStrengthPcLink().hello(pc.endpoint, TOKEN)
+            val hello = testLink().hello(pc.endpoint, TOKEN)
 
             hello shouldBe PcHello.Lectio(protocol = 2, version = "", authorized = false)
         }
@@ -117,13 +119,13 @@ class OkHttpStrengthPcLinkTest : StringSpec({
 
     "un PC que no contesta es Unreachable: apagado, o que corta la conexión sin responder" {
         val off = RemoteEndpoint(RemoteEndpoint.HTTP, LOOPBACK, closedPort())
-        OkHttpStrengthPcLink().hello(off, TOKEN) shouldBe PcHello.Unreachable
+        testLink().hello(off, TOKEN) shouldBe PcHello.Unreachable
 
         withPc { pc ->
             // Tres: OkHttp puede reintentar una vez una conexión que se cae.
             repeat(3) { pc.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.ShutdownConnection).build()) }
 
-            OkHttpStrengthPcLink().hello(pc.endpoint, TOKEN) shouldBe PcHello.Unreachable
+            testLink().hello(pc.endpoint, TOKEN) shouldBe PcHello.Unreachable
         }
     }
 
@@ -131,7 +133,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         withPc { pc ->
             val https = RemoteEndpoint(RemoteEndpoint.HTTPS, LOOPBACK, pc.port)
             val pairing = PcPairing(https, TOKEN)
-            val link = OkHttpStrengthPcLink()
+            val link = testLink()
 
             link.hello(https, TOKEN) shouldBe PcHello.NotLocal
             link.uploadedBytes(pairing, SAMPLE_ID).shouldBeNull()
@@ -140,6 +142,12 @@ class OkHttpStrengthPcLinkTest : StringSpec({
             val refused = link.openLive(pairing, SAMPLE_ID)
             refused.state.value shouldBe LiveState.Failed("not_local", storageFull = false)
             withClue("sus eventos, ninguno, y acabados") { refused.events.toList().shouldBeEmpty() }
+            withClue("los clips y el borrado de la grabación (capa E, G769), tampoco") {
+                link.cutClips(pairing, SAMPLE_ID, emptyList()) shouldBe ClipsResult.Failed("not_local")
+                link.downloadClip(pairing, SAMPLE_ID, "20261016_200000-serie-01.mp4", SAMPLE_SHA256) shouldBe
+                    ClipDownload.Unreachable
+                link.deleteRecording(pairing, SAMPLE_ID) shouldBe false
+            }
 
             withClue("https es cifrado, pero no es el servicio de la fuerza: no se le pide nada") {
                 pc.requestCount shouldBe 0
@@ -147,7 +155,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         }
         withClue("http a una IP pública: NotLocal sin intentar conectar, que daría Unreachable") {
             val public = RemoteEndpoint(RemoteEndpoint.HTTP, "203.0.113.7", 11_435)
-            OkHttpStrengthPcLink().hello(public, TOKEN) shouldBe PcHello.NotLocal
+            testLink().hello(public, TOKEN) shouldBe PcHello.NotLocal
         }
     }
 
@@ -155,7 +163,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         withPc { pc ->
             pc.enqueue(reply(200, exampleText("upload-status.json")))
 
-            val received = OkHttpStrengthPcLink().uploadedBytes(pc.pairing(), SAMPLE_ID)
+            val received = testLink().uploadedBytes(pc.pairing(), SAMPLE_ID)
 
             received shouldBe 67_108_864L
             val request = pc.nextRequest()
@@ -167,7 +175,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
 
     "GET …/upload que no dice cuánto tiene el PC es null: otro estado, otro cuerpo o ningún PC" {
         withPc { pc ->
-            val link = OkHttpStrengthPcLink()
+            val link = testLink()
             listOf(
                 reply(401, exampleText("unauthorized.json")),
                 reply(200, "{}"),
@@ -179,7 +187,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
             }
         }
         val off = PcPairing(RemoteEndpoint(RemoteEndpoint.HTTP, LOOPBACK, closedPort()), TOKEN)
-        OkHttpStrengthPcLink().uploadedBytes(off, SAMPLE_ID).shouldBeNull()
+        testLink().uploadedBytes(off, SAMPLE_ID).shouldBeNull()
     }
 
     "PUT …/upload?offset=N manda los bytes tal cual, con su tipo y el token, y lee lo que tiene ahora el PC" {
@@ -187,7 +195,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
             val sample = exampleBytes("sample.lfz")
             pc.enqueue(reply(200, """{"received": 67109246}"""))
 
-            val result = OkHttpStrengthPcLink().upload(pc.pairing(), SAMPLE_ID, offset = 67_108_864, bytes = sample)
+            val result = testLink().upload(pc.pairing(), SAMPLE_ID, offset = 67_108_864, bytes = sample)
 
             result shouldBe UploadResult.Received(67_109_246)
             val request = pc.nextRequest()
@@ -202,7 +210,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
 
     "un 409 dice lo que tiene el PC; lo demás es Failed, y nunca un éxito (protocol.md §2.3)" {
         withPc { pc ->
-            val link = OkHttpStrengthPcLink()
+            val link = testLink()
             pc.enqueue(reply(409, exampleText("upload-status.json")))
             link.upload(pc.pairing(), SAMPLE_ID, 0, byteArrayOf(1)) shouldBe UploadResult.Conflict(67_108_864)
 
@@ -224,7 +232,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         withPc { pc ->
             pc.enqueue(reply(200, exampleText("complete-ok.json")))
 
-            val result = OkHttpStrengthPcLink().complete(pc.pairing(), SAMPLE_ID, 382, SAMPLE_SHA256)
+            val result = testLink().complete(pc.pairing(), SAMPLE_ID, 382, SAMPLE_SHA256)
 
             result shouldBe CompleteResult.Ok
             val request = pc.nextRequest()
@@ -238,7 +246,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
 
     "un 422 mismatch es Mismatch; lo demás es Failed, también un 200 sin ok (protocol.md §2.3)" {
         withPc { pc ->
-            val link = OkHttpStrengthPcLink()
+            val link = testLink()
             pc.enqueue(reply(422, exampleText("complete-mismatch.json")))
             link.complete(pc.pairing(), SAMPLE_ID, 382, SAMPLE_SHA256) shouldBe CompleteResult.Mismatch
 
@@ -257,7 +265,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
 
     "subir a un PC apagado es Failed con un código fijo, nunca una excepción" {
         val off = PcPairing(RemoteEndpoint(RemoteEndpoint.HTTP, LOOPBACK, closedPort()), TOKEN)
-        val link = OkHttpStrengthPcLink()
+        val link = testLink()
         // En Windows, un puerto cerrado de 127.0.0.1 tarda en rechazar: puede llegar antes el plazo de conectar.
         val codes = listOf("connection_refused", "timeout")
 
@@ -269,9 +277,9 @@ class OkHttpStrengthPcLinkTest : StringSpec({
     }
 
     "el cliente es el del contrato: sin proxy, sin redirecciones, sus plazos y nada comprimido (§4.2)" {
-        val link = StrengthRemoteModule.strengthPcLink().shouldBeInstanceOf<OkHttpStrengthPcLink>()
+        val link = StrengthRemoteModule.strengthPcLink(testClipsDirectory()).shouldBeInstanceOf<OkHttpStrengthPcLink>()
 
-        listOf(link.client, link.completeClient, link.uploadClient).forEach { client ->
+        listOf(link.client, link.completeClient, link.uploadClient, link.clipsClient).forEach { client ->
             client.proxy shouldBe Proxy.NO_PROXY
             client.followRedirects shouldBe false
             client.followSslRedirects shouldBe false
@@ -285,11 +293,13 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         }
         link.client.readTimeoutMillis shouldBe 15_000
         link.uploadClient.readTimeoutMillis shouldBe 15_000
-        withClue("complete espera a que el PC lea la grabación entera") {
+        withClue("complete y el corte de los clips esperan a que el PC lea la grabación entera") {
             link.completeClient.readTimeoutMillis shouldBe 300_000
+            link.clipsClient.readTimeoutMillis shouldBe 300_000
         }
-        withClue("el PUT no lo repite OkHttp por su cuenta; hello y las preguntas, sí") {
+        withClue("el PUT y el corte no los repite OkHttp por su cuenta; hello y las preguntas, sí") {
             link.uploadClient.retryOnConnectionFailure shouldBe false
+            link.clipsClient.retryOnConnectionFailure shouldBe false
             link.client.retryOnConnectionFailure shouldBe true
         }
     }
@@ -299,7 +309,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
             pc.enqueue(reply(408, """{"error": "body_timeout", "received": 5}"""))
             pc.enqueue(reply(409, """{"received": 5}"""))
 
-            val result = OkHttpStrengthPcLink().upload(pc.pairing(), SAMPLE_ID, 0, exampleBytes("sample.lfz"))
+            val result = testLink().upload(pc.pairing(), SAMPLE_ID, 0, exampleBytes("sample.lfz"))
 
             result shouldBe UploadResult.Failed("http_408")
             withClue("OkHttp, de fábrica, repite una petición que recibe un 408") { pc.requestCount shouldBe 1 }
@@ -315,7 +325,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
                 ProxySelector.setDefault(everythingThrough(proxy.port))
                 val hello = try {
                     // Creado con el proxy ya puesto: OkHttp lee el del sistema al construir el cliente.
-                    OkHttpStrengthPcLink().hello(pc.endpoint, TOKEN)
+                    testLink().hello(pc.endpoint, TOKEN)
                 } finally {
                     ProxySelector.setDefault(previous)
                 }
@@ -332,7 +342,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
             pc.enqueue(MockResponse.Builder().code(302).addHeader("Location", "/v1/otra").build())
             pc.enqueue(reply(200, exampleText("hello.json")))
 
-            OkHttpStrengthPcLink().hello(pc.endpoint, TOKEN) shouldBe PcHello.NotLectio
+            testLink().hello(pc.endpoint, TOKEN) shouldBe PcHello.NotLectio
 
             pc.requestCount shouldBe 1
         }
@@ -340,7 +350,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
             pc.enqueue(MockResponse.Builder().code(307).addHeader("Location", "/v1/otra").build())
             pc.enqueue(reply(200, """{"received": 1}"""))
 
-            val result = OkHttpStrengthPcLink().upload(pc.pairing(), SAMPLE_ID, 0, byteArrayOf(1))
+            val result = testLink().upload(pc.pairing(), SAMPLE_ID, 0, byteArrayOf(1))
 
             result shouldBe UploadResult.Failed("http_307")
             pc.requestCount shouldBe 1

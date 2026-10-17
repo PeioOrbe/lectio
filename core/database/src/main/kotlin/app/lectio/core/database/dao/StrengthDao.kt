@@ -9,7 +9,9 @@ import androidx.room.Update
 import app.lectio.core.database.entity.BodyWeightEntity
 import app.lectio.core.database.entity.StrengthDoubtEntity
 import app.lectio.core.database.entity.StrengthRepEntity
+import app.lectio.core.database.entity.StrengthSessionDetail
 import app.lectio.core.database.entity.StrengthSessionEntity
+import app.lectio.core.database.entity.StrengthSessionWithSets
 import app.lectio.core.database.entity.StrengthSetEntity
 import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthUploadState
@@ -53,13 +55,19 @@ interface StrengthDao {
 
     /**
      * Las series de una sesión, con sus reps, **sustituidas enteras o nada** (G714): borra las que había —sus reps
-     * caen en cascada— y escribe [sets] y [reps]. Es lo que hará la pasada del fichero (capas C y E): sus series no
-     * se casan una a una con las del directo, las sustituyen. **El directo no la usa**: escribe serie a serie, cada
-     * una al cerrarse, con [closeSet].
+     * caen en cascada— y escribe [sets] y [reps]. Es lo que hará la pasada del fichero (capa C): sus series no se
+     * casan una a una con las del directo, las sustituyen. **El directo no la usa**: escribe serie a serie, cada una
+     * al cerrarse, con [closeSet].
+     *
+     * **Quien observa la sesión ve las de antes o las de después, nunca unas series con las reps de otras** (capa E,
+     * G769): todo va en esta transacción, y cada emisión de [observeSessionsSince] y [observeSessionDetail] sale de
+     * una sola lectura, en la suya. Leer las series y las reps con dos flujos separados podría juntar las nuevas con
+     * las viejas, y el motor las rechaza (`SessionRecords`).
      *
      * **Las dudas no se tocan.** No cuelgan de la serie, así que lo que el usuario contestó sigue ahí aunque la
      * serie por la que se le preguntó ya no exista (`StrengthDoubtEntity`). Tampoco el analizador de la sesión: el de
-     * las series nuevas lo escribe quien las trae (G722).
+     * las series nuevas lo escribe quien las trae (G722). Ni los clips: las series nuevas traen los suyos, o ninguno,
+     * y los del PC siguen allí con su nombre.
      *
      * Las series tienen que ser de [sessionId] y las reps, de esas series: lo contrario se rechaza antes de
      * escribir. Una serie cuyo `id` ya está en otra sesión, o dos en el mismo puesto, hacen fallar la inserción y
@@ -275,12 +283,72 @@ interface StrengthDao {
         at: Instant,
     ): Int
 
+    // --- lo que queda de una sesión (fase 12, capa E, G769) ---
+    // Lo que leen el registro y el panel, y lo que escriben los clips y el borrado del vídeo. **Cada lectura de una
+    // sesión con lo suyo es una sola consulta en una transacción** (`@Transaction` con `@Relation`,
+    // `StrengthRelations.kt`): la sesión, sus series y las reps de esas series se leen juntas, y un flujo vuelve a
+    // emitir, entero, cuando cambia cualquiera de las tres tablas que lee. Las filas de una `@Relation` llegan sin
+    // orden: lo pone quien las traduce. Las dos escrituras son puntuales, como las de la capa B: su columna y nada más.
+    // Nada de esto cambia el esquema ni el `1.json`.
+
+    /**
+     * Las sesiones que empezaron en [from] o después, de la más antigua a la más reciente —y, a igual inicio, por su
+     * id—, cada una con sus series y sus reps, al día: lo que lee el panel de las últimas semanas.
+     */
+    @Transaction
+    @Query("SELECT * FROM strength_session WHERE startedAt >= :from ORDER BY startedAt, id")
+    fun observeSessionsSince(from: Instant): Flow<List<StrengthSessionWithSets>>
+
+    /** Una sesión con sus series, sus reps y sus dudas, al día: su registro. Null mientras no esté. */
+    @Transaction
+    @Query("SELECT * FROM strength_session WHERE id = :id")
+    fun observeSessionDetail(id: String): Flow<StrengthSessionDetail?>
+
+    /**
+     * Las sesiones con el registro definitivo y la grabación de la tableta sin borrar (`videoDeletedAt` nulo), de la
+     * más antigua a la más reciente, con sus series y sus reps: las que quedan por ordenar —sus clips y el borrado del
+     * vídeo—. Una sin `videoFileName` también sale: qué hacer con ella lo decide `:domain`.
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM strength_session WHERE registryState = 'DEFINITIVE' AND videoDeletedAt IS NULL
+        ORDER BY startedAt, id
+        """,
+    )
+    suspend fun definitiveWithVideo(): List<StrengthSessionWithSets>
+
+    /**
+     * El clip de una serie en el PC: su nombre y su SHA-256, los que dio el corte. Devuelve las filas cambiadas: 1, o 0
+     * si la serie ya no está —la pasada del fichero la sustituyó mientras se cortaba—, y entonces no se escribe nada.
+     */
+    @Query("UPDATE strength_set SET clipName = :name, clipSha256 = :sha256 WHERE id = :setId")
+    suspend fun setClip(
+        setId: String,
+        name: String,
+        sha256: String,
+    ): Int
+
+    /**
+     * La grabación de la tableta ya no está, desde [at]; `videoFileName` se queda, como el nombre de lo que hubo.
+     * **Solo la primera vez**: con `videoDeletedAt` ya puesto no se cambia, porque cuándo se borró es lo que pasó la
+     * primera. Devuelve las filas cambiadas: 1, o 0 si la sesión no está o ya estaba marcada.
+     */
+    @Query("UPDATE strength_session SET videoDeletedAt = :at WHERE id = :id AND videoDeletedAt IS NULL")
+    suspend fun markVideoDeleted(
+        id: String,
+        at: Instant,
+    ): Int
+
     // --- lectura ---
 
     @Query("SELECT * FROM strength_session WHERE id = :id")
     suspend fun session(id: String): StrengthSessionEntity?
 
-    /** Las sesiones, de la más reciente a la más antigua, al día: la lista de la sección. */
+    /**
+     * Las sesiones, de la más reciente a la más antigua, al día: la lista entera, de la que se llega al registro de
+     * cualquiera (capa E). Con el orden de [observeRecent], que son sus primeras.
+     */
     @Query("SELECT * FROM strength_session ORDER BY startedAt DESC, id DESC")
     fun observeSessions(): Flow<List<StrengthSessionEntity>>
 

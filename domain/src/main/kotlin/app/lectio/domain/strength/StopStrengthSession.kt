@@ -1,5 +1,6 @@
 package app.lectio.domain.strength
 
+import app.lectio.core.model.StrengthDefinitions
 import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthUploadState
 import java.time.Clock
@@ -136,8 +137,12 @@ class StopStrengthSession(
         /**
          * El principio del `id` de un analizador del modo de prueba (`pc/fuerza/protocol.md` §3.4): lo que manda es un
          * guion y no una medida, y una sesión analizada por él no se hace definitiva nunca.
+         *
+         * Es **un alias** de [StrengthDefinitions.REPLAY_ANALYZER_PREFIX], que es donde vive desde la capa E porque lo
+         * miran la parada y el panel, y tienen que decir lo mismo (G309, G766). Queda para quien todavía lo nombra por
+         * aquí —«Sesión terminada»—; lo nuevo nombra el de `:core:model`.
          */
-        const val REPLAY_ANALYZER_PREFIX = "replay/"
+        const val REPLAY_ANALYZER_PREFIX = StrengthDefinitions.REPLAY_ANALYZER_PREFIX
     }
 }
 
@@ -240,7 +245,7 @@ internal fun notDefinitive(
     if (upload != StrengthUploadState.NOT_NEEDED) add(NotDefinitive.UPLOAD_NEEDED)
     if (duration == null) add(NotDefinitive.NOTHING_RECORDED)
     if (live.analyzer == null) add(NotDefinitive.NOT_ANALYZED)
-    if (live.analyzer?.id?.startsWith(StopStrengthSession.REPLAY_ANALYZER_PREFIX) == true) add(NotDefinitive.REPLAY)
+    if (live.analyzer?.id?.startsWith(StrengthDefinitions.REPLAY_ANALYZER_PREFIX) == true) add(NotDefinitive.REPLAY)
     if (live.malformed > 0) add(NotDefinitive.MALFORMED)
     if (live.violations > 0) add(NotDefinitive.PROMISE_BROKEN)
     if (live.analyzerConflict) add(NotDefinitive.ANALYZER_CONFLICT)

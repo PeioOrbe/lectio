@@ -23,7 +23,8 @@ import org.robolectric.annotation.Config
 /**
  * Las grabaciones de la tableta (contrato de la capa B, §4.1; G725): dónde están, cómo se escanea una que se cortó a
  * mitad —un corte de luz deja un registro a medias, y eso no es un error—, cómo se leen sus trozos para subirlas y su
- * SHA-256, y que un nombre que no es de una grabación no lleva a ningún otro fichero.
+ * SHA-256, que un nombre que no es de una grabación no lleva a ningún otro fichero, y que borrar solo borra una
+ * grabación (capa E, G769).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -120,6 +121,31 @@ class FileRecordingFilesTest {
                 shouldThrow<FileNotFoundException> { files.read(name, offset = 0, length = 3) }
             }
         }
+    }
+
+    /**
+     * Borrar una grabación (capa E, G769): la que está se borra, y una que ya no está cuenta como borrada. Ningún otro
+     * fichero —el emparejamiento, `pc.bin`, vive en la misma carpeta—, ni una carpeta, ni nada de fuera se toca.
+     */
+    @Test
+    fun soloSeBorraUnaGrabacionYUnaQueYaNoEstaCuentaComoBorrada() = runTest {
+        write("s1.lfz", recording(frames = 1))
+        write("pc.bin", byteArrayOf(9, 9))
+        File(dir, "carpeta.lfz").mkdirs()
+        File(dir.parentFile, "fuera.lfz").writeBytes(byteArrayOf(1))
+
+        files.delete("s1.lfz") shouldBe true
+        File(dir, "s1.lfz").exists() shouldBe false
+        withClue("otra vez, o una que nunca estuvo: ya no está") {
+            files.delete("s1.lfz") shouldBe true
+            files.delete("nunca-estuvo.lfz") shouldBe true
+        }
+        listOf("pc.bin", ".lfz", "carpeta.lfz", "../fuera.lfz", "sub/x.lfz", "s1.lfz.part", "").forEach { name ->
+            withClue("«$name»") { files.delete(name) shouldBe false }
+        }
+        File(dir, "pc.bin").isFile shouldBe true
+        File(dir, "carpeta.lfz").isDirectory shouldBe true
+        File(dir.parentFile, "fuera.lfz").isFile shouldBe true
     }
 
     private fun write(

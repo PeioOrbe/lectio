@@ -376,7 +376,7 @@ class OkHttpLiveChannelTest : StringSpec({
         // Un PC que acepta la conexión y no contesta nunca: la apertura se queda esperando su respuesta.
         ServerSocket(0, 1, InetAddress.getByName(LOOPBACK)).use { silent ->
             val pairing = PcPairing(RemoteEndpoint(RemoteEndpoint.HTTP, LOOPBACK, silent.localPort), TOKEN)
-            val channel = OkHttpStrengthPcLink().openLive(pairing, SAMPLE_ID)
+            val channel = testLink().openLive(pairing, SAMPLE_ID)
 
             channel.state.value shouldBe LiveState.Connecting
             channel.send(sampleParts().first()) shouldBe false
@@ -407,7 +407,7 @@ class OkHttpLiveChannelTest : StringSpec({
         withPc { pc ->
             pc.enqueue(reply(401, exampleText("unauthorized.json")))
 
-            val channel = OkHttpStrengthPcLink().openLive(pc.pairing(), SAMPLE_ID)
+            val channel = testLink().openLive(pc.pairing(), SAMPLE_ID)
 
             channel.awaitState { it != LiveState.Connecting } shouldBe LiveState.Failed("handshake_401", false)
             withClue("y sus events se acaban sin nada dentro") {
@@ -415,7 +415,7 @@ class OkHttpLiveChannelTest : StringSpec({
             }
         }
         val off = PcPairing(RemoteEndpoint(RemoteEndpoint.HTTP, LOOPBACK, closedPort()), TOKEN)
-        val down = OkHttpStrengthPcLink().openLive(off, SAMPLE_ID)
+        val down = testLink().openLive(off, SAMPLE_ID)
         down.awaitState { it != LiveState.Connecting }.shouldBeInstanceOf<LiveState.Failed>().storageFull shouldBe false
         withTimeout(WAIT_MILLIS) { down.events.toList() }.shouldBeEmpty()
     }

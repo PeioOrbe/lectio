@@ -30,13 +30,15 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /*
- * Dobles en memoria de cada puerto de la capa B y de la D de la fuerza, con la semántica que piden sus KDoc: la cámara
+ * Dobles en memoria de cada puerto de las capas B, D y E de la fuerza, con la semántica que piden sus KDoc: la cámara
  * escribe de verdad un `LFZ1` en los ficheros de mentira, el canal guarda lo que se le manda y entrega lo que manda el
  * PC como el de OkHttp, el PC de las subidas se comporta como el de `pc/fuerza/protocol.md` §2.3 (añade en su offset,
  * contesta 409 si no lo es y trunca a 0 si `complete` no cuadra) y lo que escribe la sesión en vivo lo guarda un
@@ -215,6 +217,9 @@ class FakeStrengthSettings(
 class FakeStrengthSessions : StrengthSessionRepository {
     private val rows = MutableStateFlow<Map<String, StrengthSessionRecord>>(emptyMap())
 
+    /** Las filas, como flujo: lo que lee el registro de las sesiones ([FakeStrengthHistory]), que es la misma tabla. */
+    val changes: StateFlow<Map<String, StrengthSessionRecord>> = rows.asStateFlow()
+
     /** Cada `setLiveGapCount`, en orden. */
     val gapWrites = mutableListOf<Pair<String, Int>>()
 
@@ -347,6 +352,27 @@ class FakeFiles : RecordingFiles {
         reads += offset to length
         val all = checkNotNull(bytesOf(fileName)) { "no está $fileName" }
         return all.copyOfRange(offset.toInt(), offset.toInt() + length)
+    }
+
+    /** Cada `delete` que se pidió, por su nombre y en orden. */
+    val deletes = mutableListOf<String>()
+
+    /** Los ficheros que el sistema no deja borrar: su `delete` da false y no toca nada. */
+    var undeletable: Set<String> = emptySet()
+
+    /**
+     * Como `FileRecordingFiles`: solo nombres de grabación, `<id>.lfz` —cualquier otro, false sin tocar nada—, y un
+     * fichero que ya no estaba cuenta como borrado.
+     */
+    override suspend fun delete(fileName: String): Boolean {
+        deletes += fileName
+        val deleted = RECORDING_NAME.matches(fileName) && fileName !in undeletable
+        if (deleted) contents.remove(fileName)
+        return deleted
+    }
+
+    private companion object {
+        val RECORDING_NAME = Regex("""[A-Za-z0-9_-]+\.lfz""")
     }
 }
 
@@ -593,6 +619,58 @@ class FakePcLink : StrengthPcLink {
         }
     }
 
+    /** Cada `POST …/clips`: de qué sesión, y qué pidió. */
+    val clipRequests = mutableListOf<Pair<String, List<ClipRequest>>>()
+
+    /**
+     * Lo que contestan los próximos `POST …/clips`, en orden; vacía, corta todo lo pedido ([cutAll]), como un PC que
+     * tiene la grabación entera.
+     */
+    val clipsScript = ArrayDeque<ClipsResult>()
+
+    /** Lo que pasa mientras el PC corta, antes de contestar: para ver qué hace la tableta si entretanto se graba. */
+    var whileCutting: suspend () -> Unit = {}
+
+    /** Cada `DELETE …/recording`, por su sesión. */
+    val recordingDeletes = mutableListOf<String>()
+
+    /** Lo que contesta `DELETE …/recording`: true, el PC confirma que ya no la tiene. */
+    var deletesRecording = true
+
+    /** Cada `GET …/clips/{name}`: la sesión, el nombre y el SHA-256 con que se comprueba. */
+    val clipDownloads = mutableListOf<Triple<String, String, String>>()
+
+    /** Lo que da el próximo `GET …/clips/{name}`. */
+    var downloadAnswer: ClipDownload = ClipDownload.NotOnPc
+
+    override suspend fun cutClips(
+        pairing: PcPairing,
+        sessionId: String,
+        requests: List<ClipRequest>,
+    ): ClipsResult {
+        clipRequests += sessionId to requests
+        whileCutting()
+        return clipsScript.removeFirstOrNull() ?: cutAll(requests)
+    }
+
+    override suspend fun downloadClip(
+        pairing: PcPairing,
+        sessionId: String,
+        name: String,
+        sha256: String,
+    ): ClipDownload {
+        clipDownloads += Triple(sessionId, name, sha256)
+        return downloadAnswer
+    }
+
+    override suspend fun deleteRecording(
+        pairing: PcPairing,
+        sessionId: String,
+    ): Boolean {
+        recordingDeletes += sessionId
+        return deletesRecording
+    }
+
     private fun storeAt(
         sessionId: String,
         offset: Long,
@@ -732,6 +810,13 @@ class FakeStrengthLiveStore(
     private val sets = LinkedHashMap<String, StrengthSetRecord>()
     private val reps = HashMap<String, List<StrengthRepRecord>>()
     private val doubts = LinkedHashMap<String, StrengthDoubtRecord>()
+    private val version = MutableStateFlow(0L)
+
+    /**
+     * Sube **después** de cada cambio de las series, las reps o las dudas: lo que hace volver a emitir al registro de
+     * las sesiones ([FakeStrengthHistory]), como Room al cambiar una tabla.
+     */
+    val changes: StateFlow<Long> = version.asStateFlow()
 
     /** Cada escritura, por el nombre de su método y en orden: para ver qué se escribió y cuántas veces. */
     val writes = mutableListOf<String>()
@@ -759,10 +844,38 @@ class FakeStrengthLiveStore(
     ) {
         sets[set.id] = set
         reps[set.id] = setReps
+        changed()
     }
 
     fun seedDoubt(doubt: StrengthDoubtRecord) {
         doubts[doubt.id] = doubt
+        changed()
+    }
+
+    /**
+     * Las series de [sessionId], con sus reps, sustituidas por [replacement]: lo que hace la pasada del fichero
+     * (`StrengthDao.replaceSets`). Las dudas no se tocan: cuelgan de la sesión (G714).
+     */
+    fun replaceSetsOf(
+        sessionId: String,
+        replacement: List<StrengthSetRecord>,
+    ) {
+        val gone = sets.values.filter { it.sessionId == sessionId }.map { it.id }
+        gone.forEach { id ->
+            sets.remove(id)
+            reps.remove(id)
+        }
+        replacement.forEach { sets[it.id] = it }
+        changed()
+    }
+
+    /** Una serie que ya está, cambiada por fuera de la sesión en vivo: el clip que guarda `StrengthHistory.setClip`. */
+    fun patchSet(
+        id: String,
+        transform: (StrengthSetRecord) -> StrengthSetRecord,
+    ) {
+        sets[id]?.let { sets[id] = transform(it) }
+        changed()
     }
 
     override suspend fun closeSet(
@@ -786,6 +899,7 @@ class FakeStrengthLiveStore(
         sets[set.id] = set
         this.reps[set.id] = reps
         doubts.forEach { this.doubts[it.id] = it }
+        changed()
         sessions.update(set.sessionId) { session ->
             if (session.analyzerId == null) {
                 session.copy(analyzerId = analyzerId, analyzerThresholdsHash = analyzerThresholdsHash)
@@ -798,17 +912,20 @@ class FakeStrengthLiveStore(
     override suspend fun updateSet(set: StrengthSetRecord) {
         write("updateSet")
         if (set.id in sets) sets[set.id] = set
+        changed()
     }
 
     override suspend fun insertDoubt(doubt: StrengthDoubtRecord) {
         write("insertDoubt")
         check(doubt.id !in doubts) { "la duda ${doubt.id} ya estaba" }
         doubts[doubt.id] = doubt
+        changed()
     }
 
     override suspend fun updateDoubt(doubt: StrengthDoubtRecord) {
         write("updateDoubt")
         if (doubt.id in doubts) doubts[doubt.id] = doubt
+        changed()
     }
 
     override suspend fun setsOf(sessionId: String): List<StrengthSetRecord> = setsOfSession(sessionId)
@@ -825,6 +942,7 @@ class FakeStrengthLiveStore(
         write("closePendingDoubts")
         val pending = doubtsOfSession(sessionId).filter { it.outcome == DoubtOutcome.PENDING }
         pending.forEach { doubts[it.id] = it.copy(outcome = DoubtOutcome.UNANSWERED, answeredAt = null) }
+        changed()
         return pending.size
     }
 
@@ -860,13 +978,32 @@ class FakeStrengthLiveStore(
         if (name in failing) throw IOException("la base no se deja: $name")
         writes += name
     }
+
+    private fun changed() {
+        version.value++
+    }
 }
 
-/** Los pesos corporales apuntados; [failure], si no es null, es lo que lanza leerlos. */
+/**
+ * Los pesos corporales apuntados, con los dos puertos que en la app implementa una sola clase (`RoomBodyWeights`): la
+ * lectura de la sesión en vivo ([BodyWeightSource]) y la del registro y el panel, que además apunta ([BodyWeightLog]).
+ * [failure], si no es null, es lo que lanza leerlos con [entries]; [recordFailure], lo que lanza apuntar uno.
+ */
 class FakeBodyWeights(
-    var weights: List<BodyWeightRecord> = emptyList(),
-) : BodyWeightSource {
+    weights: List<BodyWeightRecord> = emptyList(),
+) : BodyWeightSource,
+    BodyWeightLog {
+    private val state = MutableStateFlow(weights)
+
+    /** Los apuntados, en el orden en que se apuntaron. */
+    var weights: List<BodyWeightRecord>
+        get() = state.value
+        set(value) {
+            state.value = value
+        }
+
     var failure: Throwable? = null
+    var recordFailure: Throwable? = null
     var reads = 0
         private set
 
@@ -874,6 +1011,15 @@ class FakeBodyWeights(
         reads++
         failure?.let { throw it }
         return weights
+    }
+
+    override fun observe(): Flow<List<BodyWeightRecord>> = state.map { all -> all.sortedByDescending { it.recordedAt } }
+
+    /** Una fila nueva, como el `INSERT` de Room: un id que ya está hace fallar la inserción. */
+    override suspend fun record(entry: BodyWeightRecord) {
+        recordFailure?.let { throw it }
+        check(state.value.none { it.id == entry.id }) { "el peso ${entry.id} ya estaba" }
+        state.value += entry
     }
 }
 
@@ -912,6 +1058,10 @@ class StrengthWorld(
     val stop = StopStrengthSession(recorder, clock)
     val answer = AnswerStrengthDoubt(recorder)
     val closeInterrupted = CloseInterruptedStrengthSessions(recorder, files, clock)
+
+    /** Lo que queda de las sesiones (capa E), sobre las mismas filas que escriben la grabación y la sesión en vivo. */
+    val history = FakeStrengthHistory(sessions, liveStore)
+    val tidy = TidyDefinitiveSessions(history, files, pairings, recorder, clock)
 
     /** El canal que dará el próximo `openLive`. */
     fun liveChannel(state: LiveState = LiveState.Open): FakeLiveChannel = FakeLiveChannel(state).also {

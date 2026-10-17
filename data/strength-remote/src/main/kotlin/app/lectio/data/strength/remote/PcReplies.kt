@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
  * Lo que significa para la tableta cada respuesta HTTP del PC (`pc/fuerza/protocol.md` §2, G742). Una respuesta que no
  * trae el cuerpo que el protocolo dice para su estado no es del protocolo, aunque el estado sí lo sea: un `200` sin
  * `received` no dice cuánto tiene el PC, y un `200` sin `{"ok": true}` no dice que la grabación cuadre. Lo que no es
- * del protocolo nunca se toma por un éxito.
+ * del protocolo nunca se toma por un éxito. Las de los clips y el borrado de la grabación (§2.4), en `PcClips.kt`.
  */
 
 private const val HTTP_OK = 200
@@ -89,11 +89,12 @@ private fun receivedOf(body: String): Long? =
 private fun okOf(body: String): Boolean =
     orNullIfInvalid { pcJson.decodeFromString(OkReply.serializer(), body) }?.ok == true
 
-private fun errorOf(body: String): String? =
+/** El código de un error del PC (`{"error": "<código>"}`, `protocol.md` §2.1), o null si [body] no lo trae. */
+internal fun errorOf(body: String): String? =
     orNullIfInvalid { pcJson.decodeFromString(ErrorReply.serializer(), body) }?.error
 
 /** Un código fijo para el registro: el estado, nunca el cuerpo, que es texto de la red. */
-private fun failureOf(reply: PcReply): String = if (reply.status == HTTP_OK) BAD_RESPONSE else "http_${reply.status}"
+internal fun failureOf(reply: PcReply): String = if (reply.status == HTTP_OK) BAD_RESPONSE else "http_${reply.status}"
 
 /** Todo opcional: qué falta lo decide [lectioOf], según la versión del protocolo. */
 @Serializable

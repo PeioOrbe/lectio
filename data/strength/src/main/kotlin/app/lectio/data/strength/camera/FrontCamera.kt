@@ -7,7 +7,9 @@ import androidx.annotation.MainThread
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
@@ -58,15 +60,17 @@ internal class FrontCamera(private val context: Context) : LifecycleOwner {
         CameraSelector.DEFAULT_FRONT_CAMERA.filter(provider().availableCameraInfos).firstOrNull()
 
     /**
-     * Enlaza [preview] a la frontal, con el dueño en `STARTED`. Lanza [CameraUnavailableException] si no hay frontal o
-     * CameraX no deja enlazar.
+     * Enlaza [useCase] a la frontal, junto a lo que ya esté enlazado, con el dueño en `STARTED`: el `Preview` del
+     * encuadre o el de grabar, o la lectura del color (capa E), que va con el del encuadre. Lanza
+     * [CameraUnavailableException] si no hay frontal o CameraX no deja enlazar —tampoco esa combinación—, y entonces no
+     * enlaza nada.
      */
     @MainThread
-    suspend fun bind(preview: Preview): Camera {
+    suspend fun bind(useCase: UseCase): Camera {
         val cameraProvider = provider()
         registry.currentState = Lifecycle.State.STARTED
         return try {
-            cameraProvider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, preview)
+            cameraProvider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, useCase)
         } catch (e: IllegalArgumentException) {
             throw CameraUnavailableException("la tableta no tiene cámara frontal", e)
         } catch (e: IllegalStateException) {
@@ -75,8 +79,8 @@ internal class FrontCamera(private val context: Context) : LifecycleOwner {
     }
 
     @MainThread
-    fun unbind(preview: Preview) {
-        provider?.unbind(preview)
+    fun unbind(useCase: UseCase) {
+        provider?.unbind(useCase)
     }
 
     /** Nada enlazado y el dueño en `CREATED`: la cámara se cierra. */
@@ -95,7 +99,7 @@ internal fun capturePreview(
     request: VideoRequest,
     frameRate: IntRange,
 ): Preview = Preview.Builder()
-    .setResolutionSelector(resolutionFor(request))
+    .setResolutionSelector(resolutionFor(request.longSidePx, request.shortSidePx))
     .setTargetFrameRate(Range(frameRate.first, frameRate.last))
     .build()
 
@@ -104,14 +108,32 @@ internal fun capturePreview(
  * sea lo que se va a grabar; sin fotogramas por segundo fijos, que al encuadre no le hacen falta.
  */
 internal fun viewfinderPreview(request: VideoRequest): Preview = Preview.Builder()
-    .setResolutionSelector(resolutionFor(request))
+    .setResolutionSelector(resolutionFor(request.longSidePx, request.shortSidePx))
     .build()
 
-private fun resolutionFor(request: VideoRequest): ResolutionSelector = ResolutionSelector.Builder()
+/**
+ * La lectura del color de un disco (capa E, G769): a 16:9 como el encuadre —así ven lo mismo y su recuadro central es
+ * el que pinta la pantalla (`ColorSampleBox`)—, pequeña, en `YUV_420_888` y con solo el último fotograma, que para una
+ * media de unos miles de píxeles no hace falta más. Solo se enlaza mientras se lee, junto al encuadre.
+ */
+internal fun colorAnalysis(): ImageAnalysis = ImageAnalysis.Builder()
+    .setResolutionSelector(resolutionFor(COLOR_LONG_SIDE_PX, COLOR_SHORT_SIDE_PX))
+    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
+    .build()
+
+/** Los lados que se le piden a la lectura del color 🟦: con el recuadro de `ColorSampleBox`, unos 2.900 píxeles. */
+private const val COLOR_LONG_SIDE_PX = 640
+private const val COLOR_SHORT_SIDE_PX = 360
+
+private fun resolutionFor(
+    longSidePx: Int,
+    shortSidePx: Int,
+): ResolutionSelector = ResolutionSelector.Builder()
     .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
     .setResolutionStrategy(
         ResolutionStrategy(
-            Size(request.longSidePx, request.shortSidePx),
+            Size(longSidePx, shortSidePx),
             ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
         ),
     )

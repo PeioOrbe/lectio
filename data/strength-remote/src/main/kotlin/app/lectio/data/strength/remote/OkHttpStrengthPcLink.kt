@@ -1,12 +1,16 @@
 package app.lectio.data.strength.remote
 
 import app.lectio.core.model.RemoteEndpoint
+import app.lectio.domain.strength.ClipDownload
+import app.lectio.domain.strength.ClipRequest
+import app.lectio.domain.strength.ClipsResult
 import app.lectio.domain.strength.CompleteResult
 import app.lectio.domain.strength.LiveChannel
 import app.lectio.domain.strength.PcHello
 import app.lectio.domain.strength.PcPairing
 import app.lectio.domain.strength.StrengthPcLink
 import app.lectio.domain.strength.UploadResult
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import okhttp3.MediaType.Companion.toMediaType
@@ -15,10 +19,11 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * El enlace de la tableta con el servicio de la fuerza del PC (fase 12, contrato de la capa B, §3 y §4; G742 y G745),
- * sobre OkHttp: `hello`, el directo por WebSocket ([OkHttpLiveChannel]) y la subida de la grabación entera, tal como
- * los define `pc/fuerza/protocol.md`. Es `@Singleton` (`StrengthRemoteModule`) y tiene **un solo cliente**,
- * [strengthHttpClient], sin proxy, sin redirecciones y sin comprimir; [completeClient] y [uploadClient] son ese mismo,
- * con sus conexiones y sus hilos, y otro plazo o sin reintentos.
+ * sobre OkHttp: `hello`, el directo por WebSocket ([OkHttpLiveChannel]), la subida de la grabación entera y, desde la
+ * capa E (G769), los clips de cada serie y el borrado de la grabación en el PC, tal como los define
+ * `pc/fuerza/protocol.md`. Es `@Singleton` (`StrengthRemoteModule`) y tiene **un solo cliente**,
+ * [strengthHttpClient], sin proxy, sin redirecciones y sin comprimir; [completeClient], [uploadClient] y [clipsClient]
+ * son ese mismo, con sus conexiones y sus hilos, y otro plazo o sin reintentos.
  *
  * **La regla 7 antes de cada petición y de cada conexión** ([lanUrl]): con una dirección que no es `http` de la red
  * local no se abre nada —`hello` da [PcHello.NotLocal], el directo nace [app.lectio.domain.strength.LiveState.Failed]
@@ -27,14 +32,25 @@ import okhttp3.RequestBody.Companion.toRequestBody
  *
  * **Nunca lanza por la red**: un PC que no contesta es [PcHello.Unreachable], null o un `Failed` con un código fijo
  * ([reasonOf]); y cancelar a quien espera cancela la petición. Lo que contesta el PC se traduce en [helloOf],
- * [uploadResultOf] y [completeResultOf], y lo que no es del protocolo nunca cuenta como un éxito.
+ * [uploadResultOf], [completeResultOf], [clipsResultOf] y [recordingDeletedOf], y lo que no es del protocolo nunca
+ * cuenta como un éxito.
  *
- * **Lo que no hace**: decidir nada —si se graba con directo, qué es un hueco, cuándo se reintenta o cuánto mide un
- * trozo es de `:domain`—, leer la grabación del disco, ni registrar nada: ni cuerpos ni el token. Tampoco resuelve los
- * nombres para comprobarlos: `localhost` y los `.local` son locales por su forma ([RemoteEndpoint.isLocalHost]), y el
- * riesgo de un `.local` que alguien de la red conteste con una IP de fuera es el que ya acepta esa política.
+ * **Un clip se descarga en flujo a un fichero nuevo de [clipsDirectory]**, la caché de la tableta, comprobado contra
+ * su SHA-256 mientras se escribe y con un tope de [maxClipBytes] ([download]): nunca entero en memoria, y nunca por
+ * `exchange`, que lee como mucho [MAX_REPLY_BYTES]. El fichero es de quien lo pide, que lo borra al acabar.
+ *
+ * **Lo que no hace**: decidir nada —si se graba con directo, qué es un hueco, cuándo se reintenta, cuánto mide un
+ * trozo o qué clips se piden y cuándo se borra es de `:domain`—, leer la grabación del disco, ni registrar nada: ni
+ * cuerpos ni el token. Tampoco resuelve los nombres para comprobarlos: `localhost` y los `.local` son locales por su
+ * forma ([RemoteEndpoint.isLocalHost]), y el riesgo de un `.local` que alguien de la red conteste con una IP de fuera
+ * es el que ya acepta esa política.
  */
-internal class OkHttpStrengthPcLink : StrengthPcLink {
+internal class OkHttpStrengthPcLink(
+    /** Donde se descargan los clips: una carpeta de la caché de la tableta (`StrengthRemoteModule`). */
+    private val clipsDirectory: File,
+    /** El tope de un clip ([MAX_CLIP_BYTES]); las pruebas le ponen uno pequeño. */
+    private val maxClipBytes: Long = MAX_CLIP_BYTES,
+) : StrengthPcLink {
     /** El cliente de todo el enlace ([strengthHttpClient]). */
     internal val client: OkHttpClient = strengthHttpClient()
 
@@ -53,6 +69,17 @@ internal class OkHttpStrengthPcLink : StrengthPcLink {
      * (`UploadPendingRecording`), que empieza siempre preguntando con [uploadedBytes]; el `408` le llega tal cual.
      */
     internal val uploadClient: OkHttpClient = client.newBuilder()
+        .retryOnConnectionFailure(false)
+        .build()
+
+    /**
+     * El mismo cliente con 300 s para leer y **sin los reintentos de OkHttp**, para `POST …/clips` (capa E, G769):
+     * el PC lee la grabación entera y escribe un MP4 por serie antes de contestar (`protocol.md` §2.4). Un reintento
+     * callado de OkHttp volvería a esperar el cerrojo de la sesión en el PC detrás del corte que ya estaba en marcha;
+     * quien decide repetir es `TidyDefinitiveSessions`, en su próxima pasada.
+     */
+    internal val clipsClient: OkHttpClient = client.newBuilder()
+        .readTimeout(CLIPS_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
         .build()
 
@@ -133,12 +160,61 @@ internal class OkHttpStrengthPcLink : StrengthPcLink {
             CompleteResult.Failed(reasonOf(e))
         }
     }
+
+    /**
+     * `POST /v1/sessions/{id}/clips` (`protocol.md` §2.4) con [requests] en su orden, esperando hasta 300 s y una sola
+     * vez ([clipsClient]). Un PC que no contesta a tiempo es `Failed` con su código, y los clips que llegara a cortar
+     * se quedan en el PC: la próxima vez los da sin volver a cortarlos, porque el corte es idempotente.
+     */
+    override suspend fun cutClips(
+        pairing: PcPairing,
+        sessionId: String,
+        requests: List<ClipRequest>,
+    ): ClipsResult {
+        val url = pairing.endpoint.lanUrl(sessionPath(sessionId, CLIPS)) ?: return ClipsResult.Failed(NOT_LOCAL)
+        val request = requestTo(url, pairing.token).post(clipsBody(requests).toRequestBody(JSON)).build()
+        return try {
+            clipsResultOf(clipsClient.exchange(request), requests)
+        } catch (e: IOException) {
+            ClipsResult.Failed(reasonOf(e))
+        }
+    }
+
+    /**
+     * `GET /v1/sessions/{id}/clips/{name}` (`protocol.md` §2.4), en flujo a un fichero nuevo de [clipsDirectory]
+     * ([download]). Una dirección que no es `http` de la red local no abre nada, y para quien lo enseña es que el PC no
+     * responde: el puerto no tiene una respuesta para eso, y ninguna otra sería verdad.
+     */
+    override suspend fun downloadClip(
+        pairing: PcPairing,
+        sessionId: String,
+        name: String,
+        sha256: String,
+    ): ClipDownload {
+        val url = pairing.endpoint.lanUrl(sessionPath(sessionId, CLIPS, name)) ?: return ClipDownload.Unreachable
+        return client.download(requestTo(url, pairing.token).build(), ClipTarget(clipsDirectory, sha256, maxClipBytes))
+    }
+
+    /** `DELETE /v1/sessions/{id}/recording` (`protocol.md` §2.4): true solo con su `200 {"deleted": n}`. */
+    override suspend fun deleteRecording(
+        pairing: PcPairing,
+        sessionId: String,
+    ): Boolean {
+        val url = pairing.endpoint.lanUrl(sessionPath(sessionId, RECORDING)) ?: return false
+        return try {
+            recordingDeletedOf(client.exchange(requestTo(url, pairing.token).delete().build()))
+        } catch (ignored: IOException) {
+            false
+        }
+    }
 }
 
 private const val LIVE = "live"
 private const val UPLOAD = "upload"
 private const val COMPLETE = "complete"
 private const val OFFSET = "offset"
+private const val CLIPS = "clips"
+private const val RECORDING = "recording"
 
 private val HELLO_PATH = listOf("v1", "hello")
 private val OCTET_STREAM = "application/octet-stream".toMediaType()

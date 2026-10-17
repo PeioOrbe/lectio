@@ -13,8 +13,9 @@ import app.lectio.core.model.StrengthSetRecord
 
 /*
  * Los traductores entre las entidades de `strength.db` y los registros de `:core:model` (fase 12, docs/03 §7):
- * **los únicos del proyecto**. Los usan el repositorio de la sesión en vivo, el volcado y la restauración, y vivir en
- * un solo sitio es lo que impide que dos copias se separen sin que nadie lo note (docs/09 G309, G718).
+ * **los únicos del proyecto**. Los usan el repositorio de la sesión en vivo, el del registro y el panel
+ * (`RoomStrengthHistory`, que solo los compone), el volcado y la restauración, y vivir en un solo sitio es lo que
+ * impide que dos copias se separen sin que nadie lo note (docs/09 G309, G718).
  *
  * Son campo a campo y con argumentos con nombre: una entidad y su registro tienen los mismos campos, y un campo
  * nuevo que no se traduzca no compila en vez de viajar vacío. El congelado de la sesión no se traduce: la entidad lo

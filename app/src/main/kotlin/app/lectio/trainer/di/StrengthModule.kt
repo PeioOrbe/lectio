@@ -3,40 +3,51 @@ package app.lectio.trainer.di
 import app.lectio.domain.IdSource
 import app.lectio.domain.strength.AnswerStrengthDoubt
 import app.lectio.domain.strength.BatteryGuard
+import app.lectio.domain.strength.BodyWeightLog
 import app.lectio.domain.strength.BodyWeightSource
 import app.lectio.domain.strength.CloseInterruptedStrengthSessions
 import app.lectio.domain.strength.DeviceStatus
+import app.lectio.domain.strength.FetchClip
 import app.lectio.domain.strength.MonotonicClock
+import app.lectio.domain.strength.ObserveSessionLog
+import app.lectio.domain.strength.ObserveStrengthPanel
 import app.lectio.domain.strength.PairPc
 import app.lectio.domain.strength.PcPairingStore
 import app.lectio.domain.strength.PcStatus
+import app.lectio.domain.strength.RecordBodyWeight
 import app.lectio.domain.strength.RecordingFiles
 import app.lectio.domain.strength.StartStrengthSession
 import app.lectio.domain.strength.StopStrengthSession
 import app.lectio.domain.strength.StrengthCamera
+import app.lectio.domain.strength.StrengthHistory
 import app.lectio.domain.strength.StrengthLiveStore
 import app.lectio.domain.strength.StrengthPcLink
 import app.lectio.domain.strength.StrengthRecorder
 import app.lectio.domain.strength.StrengthSessionRepository
 import app.lectio.domain.strength.StrengthSettingsRepository
 import app.lectio.domain.strength.StrengthTimer
+import app.lectio.domain.strength.TidyDefinitiveSessions
+import app.lectio.domain.strength.UpdateDiscs
 import app.lectio.domain.strength.UploadPendingRecording
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import java.time.Clock
+import java.time.ZoneId
 import javax.inject.Singleton
 import kotlinx.coroutines.delay
 
 /**
- * Los casos de uso de la fuerza de las capas B y D (fase 12, contrato de la capa B §6.2 y §8.2, G751; de la capa D §4,
- * G759), construidos como los de [DomainModule]: Kotlin puro sin anotaciones, con sus puertos ya resueltos. Los puertos
- * los ponen en el grafo `:data:strength` —la cámara, los ficheros, el emparejamiento, la base, lo que escribe la sesión
- * en vivo, los pesos corporales y el estado del dispositivo— y `:data:strength-remote` —el enlace con el PC—; los
- * ajustes, `StrengthDataModule`; el reloj y los ids, [DomainModule]. Aquí no se vuelve a decidir de dónde sale ninguno.
+ * Los casos de uso de la fuerza de las capas B, D y E (fase 12, contrato de la capa B §6.2 y §8.2, G751; de la capa D
+ * §4, G759; de la capa E §3, G767), construidos como los de [DomainModule]: Kotlin puro sin anotaciones, con sus
+ * puertos ya resueltos. Los puertos los ponen en el grafo `:data:strength` —la cámara, los ficheros, el
+ * emparejamiento, la base, lo que escribe la sesión en vivo, lo que queda de las sesiones, los pesos corporales y el
+ * estado del dispositivo— y
+ * `:data:strength-remote` —el enlace con el PC—; los ajustes, `StrengthDataModule`; el reloj y los ids,
+ * [DomainModule]. Aquí no se vuelve a decidir de dónde sale ninguno.
  *
- * **Tres son `@Singleton` porque guardan estado del proceso**, y dos instancias lo partirían en dos:
+ * **Cuatro son `@Singleton` porque guardan estado del proceso**, y dos instancias lo partirían en dos:
  * - [StrengthRecorder] guarda **la** grabación en curso y **la sesión en vivo de la última parada**, que sigue
  *   contestando sus dudas del final: con dos, «Grabar» empezaría una segunda cámara, la pantalla de grabación no
  *   encontraría la que se graba, y una respuesta en «Sesión terminada» no llegaría a la sesión en vivo que la ordena
@@ -44,9 +55,12 @@ import kotlinx.coroutines.delay
  * - [StartStrengthSession] lleva el cerrojo que hace que un doble toque en «Grabar» no abra dos sesiones.
  * - [UploadPendingRecording] lleva el cerrojo de «una subida a la vez» y el progreso que ven las dos pantallas que la
  *   lanzan (§4.4).
+ * - [TidyDefinitiveSessions] lleva el cerrojo de «una pasada a la vez» y la pasada en curso, que «Grabar» cancela
+ *   desde otra pantalla que la que la lanzó: con dos, la cancelación no llegaría a la que corre.
  *
  * [AnswerStrengthDoubt] y [CloseInterruptedStrengthSessions] no guardan nada: lo que tienen que saber —qué sesión en
- * vivo pregunta todavía— lo leen del [StrengthRecorder] en cada llamada.
+ * vivo pregunta todavía— lo leen del [StrengthRecorder] en cada llamada. Los de la capa E que leen o escriben una vez
+ * —el panel, el registro, el peso corporal, los discos y «Ver clip»— tampoco.
  *
  * El ámbito donde corre la grabación no se provee aquí: es de `StrengthRecordingHost`, en `:feature:strength`, que es
  * quien la empieza y la vigila (su KDoc dice por qué tiene que ser del proceso y no de un ViewModel).
@@ -150,4 +164,48 @@ object StrengthModule {
         pairings: PcPairingStore,
         link: StrengthPcLink,
     ): PairPc = PairPc(pairings, link)
+
+    /**
+     * Los días del panel, en la zona del sistema (§3.2): «el martes» es el de quien entrena. Se lee al construirlo, con
+     * cada pantalla que lo pide, como la de la copia diaria (`SessionsModule`).
+     */
+    @Provides
+    fun observeStrengthPanel(
+        history: StrengthHistory,
+        bodyWeights: BodyWeightLog,
+        clock: Clock,
+    ): ObserveStrengthPanel = ObserveStrengthPanel(history, bodyWeights, clock, ZoneId.systemDefault())
+
+    @Provides
+    fun observeSessionLog(
+        history: StrengthHistory,
+        bodyWeights: BodyWeightLog,
+    ): ObserveSessionLog = ObserveSessionLog(history, bodyWeights)
+
+    @Provides
+    fun recordBodyWeight(
+        bodyWeights: BodyWeightLog,
+        clock: Clock,
+        ids: IdSource,
+    ): RecordBodyWeight = RecordBodyWeight(bodyWeights, clock, ids)
+
+    @Provides
+    fun updateDiscs(settings: StrengthSettingsRepository): UpdateDiscs = UpdateDiscs(settings)
+
+    @Provides
+    fun fetchClip(
+        history: StrengthHistory,
+        pairings: PcPairingStore,
+        link: StrengthPcLink,
+    ): FetchClip = FetchClip(history, pairings, link)
+
+    @Provides
+    @Singleton
+    fun tidyDefinitiveSessions(
+        history: StrengthHistory,
+        files: RecordingFiles,
+        pairings: PcPairingStore,
+        recorder: StrengthRecorder,
+        clock: Clock,
+    ): TidyDefinitiveSessions = TidyDefinitiveSessions(history, files, pairings, recorder, clock)
 }

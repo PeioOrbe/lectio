@@ -7,8 +7,10 @@ import app.lectio.domain.strength.PcPairing
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +61,30 @@ internal suspend fun MockWebServer.nextRequest(): RecordedRequest =
 /** Un puerto de 127.0.0.1 en el que no escucha nadie: un PC apagado. */
 internal fun closedPort(): Int = ServerSocket(0, 1, InetAddress.getByName(LOOPBACK)).use { it.localPort }
 
+/**
+ * La carpeta de los clips de las pruebas que no descargan ninguno: una del temporal del sistema, la misma para todas.
+ * Las que descargan usan la suya ([withClipsDirectory]), para ver qué queda dentro.
+ */
+internal fun testClipsDirectory(): File = sharedClipsDirectory
+
+/** El enlace de verdad, con su carpeta de clips y su tope; de fábrica, los de [testClipsDirectory] y la app. */
+internal fun testLink(
+    clipsDirectory: File = testClipsDirectory(),
+    maxClipBytes: Long = MAX_CLIP_BYTES,
+): OkHttpStrengthPcLink = OkHttpStrengthPcLink(clipsDirectory, maxClipBytes)
+
+/** Una carpeta nueva y vacía para los clips que descarga [block], borrada al acabar. */
+internal inline fun <T> withClipsDirectory(block: (File) -> T): T {
+    val directory = Files.createTempDirectory("lectio-clips-").toFile()
+    try {
+        return block(directory)
+    } finally {
+        directory.deleteRecursively()
+    }
+}
+
+private val sharedClipsDirectory: File by lazy { Files.createTempDirectory("lectio-clips-").toFile() }
+
 /** El primer estado del canal que cumple [predicate]; falla si no llega. */
 internal suspend fun LiveChannel.awaitState(predicate: (LiveState) -> Boolean): LiveState =
     withTimeout(WAIT_MILLIS) { state.first(predicate) }
@@ -76,7 +102,7 @@ internal class LivePc(
     val server: MockWebServer,
     val pc: FakePcSocket,
 ) {
-    val link = OkHttpStrengthPcLink()
+    val link = testLink()
     private val opened = mutableListOf<LiveChannel>()
 
     /** El directo de la sesión de `sample.lfz`, que el PC acepta abrir. */

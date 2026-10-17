@@ -300,7 +300,10 @@ data class StrengthSessionRecord(
     /** Un código, nunca un mensaje leído de la red. */
     val uploadLastError: String?,
     val uploadLastAttemptAt: Instant?,
-    /** La grabación en la tableta; null cuando se borró o nunca llegó a existir. */
+    /**
+     * La grabación en la tableta, por su nombre; null si nunca llegó a existir. **Borrarla no lo vuelve null** (capa E,
+     * G767): se queda como el nombre de lo que hubo, y que ya no está lo dice [videoDeletedAt].
+     */
     val videoFileName: String?,
     val videoDeletedAt: Instant?,
     /** `DeviceModel.of(...)`, como `session.deviceModel`: otra cámara es otra serie (docs/10 §25d). */

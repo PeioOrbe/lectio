@@ -35,6 +35,13 @@ internal const val READ_TIMEOUT_SECONDS = 15L
 internal const val COMPLETE_READ_TIMEOUT_SECONDS = 300L
 
 /**
+ * Leer la respuesta de `POST …/clips` 🟦 (capa E, G769), como la de `complete`: el PC lee la grabación entera y escribe
+ * un MP4 por serie antes de contestar (`protocol.md` §2.4). Aparte del de `complete`, porque uno puede cambiar sin el
+ * otro.
+ */
+internal const val CLIPS_READ_TIMEOUT_SECONDS = 300L
+
+/**
  * Escribir: el de fábrica de OkHttp, puesto aquí porque el PC cuenta con él. El PC da por cortado el cuerpo de un `PUT`
  * que deja de llegar 30 s (`pc/fuerza/fuerza/config.py`), por encima de esto: a una tableta que solo va despacio no la
  * corta él, y una que se ha atascado se entera antes por su lado.
@@ -45,8 +52,9 @@ internal const val WRITE_TIMEOUT_SECONDS = 10L
 internal const val PING_INTERVAL_SECONDS = 10L
 
 /**
- * Lo más que se lee del cuerpo de una respuesta. Las del protocolo ocupan menos de doscientos bytes; con un tope, un
- * servidor roto de la red no llena la memoria, y lo leído, cortado, no se entiende como JSON.
+ * Lo más que se lee del cuerpo de una respuesta. Las del protocolo ocupan menos de doscientos bytes —la de los clips,
+ * unos ciento cincuenta por serie—; con un tope, un servidor roto de la red no llena la memoria, y lo leído, cortado,
+ * no se entiende como JSON. Un clip no pasa por aquí: se descarga en flujo a un fichero (`PcDownload.kt`).
  */
 internal const val MAX_REPLY_BYTES = 64L * 1024
 
@@ -72,9 +80,10 @@ private const val BEARER = "Bearer"
  *   (`protocol.md` §3.1); con este tope, aunque otro servidor lo aceptara, la tableta no comprimiría nada.
  *
  * Deja los reintentos de fábrica de OkHttp —una conexión de la reserva que el PC ya había cerrado, un `408`— para lo
- * que se puede repetir sin coste: `hello`, las preguntas y `complete`, que da lo mismo dos veces (`protocol.md` §2.3).
- * El `PUT` de la subida va sin ellos (`OkHttpStrengthPcLink.uploadClient`). No registra nada: ni cuerpos ni
- * cabeceras, y el token va en una.
+ * que se puede repetir sin coste: `hello`, las preguntas, `complete`, que da lo mismo dos veces (`protocol.md` §2.3),
+ * pedir un clip y borrar la grabación (§2.4). El `PUT` de la subida y el corte de los clips van sin ellos
+ * (`OkHttpStrengthPcLink.uploadClient` y `clipsClient`). No registra nada: ni cuerpos ni cabeceras, y el token va en
+ * una.
  */
 internal fun strengthHttpClient(): OkHttpClient = OkHttpClient.Builder()
     .proxy(Proxy.NO_PROXY)

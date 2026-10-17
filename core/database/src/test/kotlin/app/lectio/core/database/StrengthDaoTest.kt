@@ -9,6 +9,7 @@ import app.lectio.core.database.dao.StrengthDao
 import app.lectio.core.database.entity.BodyWeightEntity
 import app.lectio.core.database.entity.StrengthDoubtEntity
 import app.lectio.core.database.entity.StrengthRepEntity
+import app.lectio.core.database.entity.StrengthSessionDetail
 import app.lectio.core.database.entity.StrengthSessionEntity
 import app.lectio.core.database.entity.StrengthSetEntity
 import app.lectio.core.model.DiscSpec
@@ -32,9 +33,12 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import java.time.Instant
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import org.junit.After
@@ -50,7 +54,9 @@ import org.robolectric.annotation.Config
  * que vuelve igual, y las consultas de la capa B (contrato de la capa B, §4.6): las abiertas, las últimas y las tres
  * escrituras puntuales, que cambian sus columnas y ninguna más. Y las de la sesión en vivo (capa D, G759): cada serie
  * entera o nada con el analizador solo la primera vez (G722), las dudas pendientes y su cierre, «poco fiable» y el
- * registro definitivo, que no pisa el analizador que había.
+ * registro definitivo, que no pisa el analizador que había. Y las de lo que queda de una sesión (capa E, G769): cada
+ * sesión con lo suyo en una sola lectura, que se refresca entera al sustituir las series, las que quedan por ordenar, y
+ * el clip de una serie y el borrado del vídeo, puntuales.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -579,6 +585,111 @@ class StrengthDaoTest {
         withClue("una sesión que no está no cambia nada, y el 0 lo dice") {
             dao.markDefinitive("nadie", at(1), ANALYZER, THRESHOLDS) shouldBe 0
             dao.session("nadie").shouldBeNull()
+        }
+    }
+
+    /**
+     * Lo que leen el panel y el registro (capa E, G769): cada sesión desde una fecha con sus series y las reps de cada
+     * una, y una sesión con sus dudas —también la de una serie que ya no está—, en una sola lectura.
+     */
+    @Test
+    fun lasSesionesSeLeenConSusSeriesSusRepsYSusDudas() = runTest {
+        dao.insertSession(sessionRow("lunes", startedAt = at(0)))
+        dao.insertSession(sessionRow("martes", startedAt = at(DAY)))
+        dao.insertSession(sessionRow("miércoles", startedAt = at(2 * DAY)))
+        val tuesdaySets = listOf(setRow("martes", 1), setRow("martes", 0))
+        dao.replaceSets("martes", tuesdaySets, repRows("martes-0", 3) + repRows("martes-1", 2))
+        val asked = doubtRow("d1", "martes", setId = "martes-1", askedAt = at(DAY + 5))
+        val stray = doubtRow("d2", "martes", setId = "ya-no-esta")
+        dao.insertDoubt(asked)
+        dao.insertDoubt(stray)
+
+        val since = dao.observeSessionsSince(at(DAY)).first()
+
+        withClue("desde el martes, el martes incluido, de la más antigua a la más reciente") {
+            since.map { it.session.id } shouldContainExactly listOf("martes", "miércoles")
+        }
+        val tuesday = since.first()
+        tuesday.session shouldBe dao.session("martes")
+        withClue("cada serie con sus reps y ninguna otra; el orden lo pone quien las traduce") {
+            val repCounts = mapOf("martes-0" to 3, "martes-1" to 2)
+            tuesday.sets.map { it.set }.toSet() shouldBe tuesdaySets.toSet()
+            tuesday.sets.forEach { (set, reps) ->
+                reps.toSet() shouldBe repRows(set.id, repCounts.getValue(set.id)).toSet()
+            }
+        }
+        since.last().sets.shouldBeEmpty()
+
+        val detail = dao.observeSessionDetail("martes").first().shouldNotBeNull()
+        detail.session shouldBe dao.session("martes")
+        detail.sets.map { it.set.id }.toSet() shouldBe setOf("martes-0", "martes-1")
+        withClue("las dudas de la sesión, también la de una serie que ya no está (G714)") {
+            detail.doubts.toSet() shouldBe setOf(asked, stray)
+        }
+        dao.observeSessionDetail("nadie").first().shouldBeNull()
+    }
+
+    /**
+     * El registro se refresca solo cuando la pasada del fichero sustituye las series (`replaceSets`), y la emisión
+     * nueva trae las series nuevas con sus reps: nunca unas series con las reps de otras (G769).
+     */
+    @Test
+    fun alSustituirLasSeriesElRegistroVuelveAEmitirConLasNuevasYSusReps() = runTest {
+        dao.insertSession(sessionRow("s1"))
+        dao.replaceSets("s1", listOf(setRow("s1", 0), setRow("s1", 1)), repRows("s1-0", 3) + repRows("s1-1", 2))
+        val seen = Channel<StrengthSessionDetail?>(Channel.UNLIMITED)
+        backgroundScope.launch { dao.observeSessionDetail("s1").collect { seen.send(it) } }
+        val before = seen.receive().shouldNotBeNull().sets.map { it.set.id }.toSet()
+        before shouldBe setOf("s1-0", "s1-1")
+
+        dao.replaceSets("s1", listOf(setRow("s1", 0, id = "f-0")), repRows("f-0", 4))
+
+        // Una emisión repetida con lo de antes no es un fallo: lo que no puede llegar es una mezcla.
+        var after = seen.receive().shouldNotBeNull()
+        while (after.sets.map { it.set.id }.toSet() == before) {
+            after = seen.receive().shouldNotBeNull()
+        }
+        after.sets.map { it.set.id } shouldContainExactly listOf("f-0")
+        after.sets.single().reps.map { it.repIndex }.sorted() shouldContainExactly listOf(0, 1, 2, 3)
+    }
+
+    /**
+     * Las que quedan por ordenar son las definitivas con la grabación sin borrar; el clip de una serie y el borrado del
+     * vídeo tocan su columna y ninguna más, y el borrado se queda con la primera hora y saca la sesión de las que
+     * quedan (G769).
+     */
+    @Test
+    fun losClipsYElBorradoDelVideoSonPuntualesYSacanLaSesionDeLasQueQuedan() = runTest {
+        val definitive = sessionRow("definitiva", startedAt = at(DAY)).closedAt(at(DAY + 60))
+            .copy(registryState = StrengthRegistryState.DEFINITIVE, definitiveAt = at(DAY + 90))
+        dao.insertSession(sessionRow("provisional"))
+        dao.insertSession(definitive)
+        dao.insertSession(fullSessionRow("ya-borrada"))
+        val sets = listOf(setRow("definitiva", 0), setRow("definitiva", 1))
+        dao.replaceSets("definitiva", sets, repRows("definitiva-0", 2))
+
+        val pending = dao.definitiveWithVideo()
+        pending.map { it.session.id } shouldContainExactly listOf("definitiva")
+        pending.single().sets.map { it.set }.toSet() shouldBe sets.toSet()
+
+        dao.setClip("definitiva-1", "20261017_080000-serie-02.mp4", "ab".repeat(32)) shouldBe 1
+        withClue("el clip de una serie, y de las demás columnas ninguna") {
+            dao.setsOf("definitiva") shouldContainExactly listOf(
+                sets[0],
+                sets[1].copy(clipName = "20261017_080000-serie-02.mp4", clipSha256 = "ab".repeat(32)),
+            )
+        }
+        dao.setClip("no-esta", "20261017_080000-serie-09.mp4", "cd".repeat(32)) shouldBe 0
+
+        dao.markVideoDeleted("definitiva", at(DAY + 120)) shouldBe 1
+        withClue("videoFileName se queda, como el nombre de lo que hubo") {
+            dao.session("definitiva") shouldBe definitive.copy(videoDeletedAt = at(DAY + 120))
+        }
+        dao.definitiveWithVideo().shouldBeEmpty()
+        withClue("otra vez no la cambia: cuándo se borró es la primera vez, y una que no está da 0") {
+            dao.markVideoDeleted("definitiva", at(DAY + 500)) shouldBe 0
+            dao.session("definitiva")?.videoDeletedAt shouldBe at(DAY + 120)
+            dao.markVideoDeleted("nadie", at(1)) shouldBe 0
         }
     }
 

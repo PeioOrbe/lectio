@@ -1,7 +1,8 @@
 // El enlace de la tableta con el servicio de la fuerza del PC (fase 12, capa B; docs/09 G742 y G745; módulo 48,
-// G703): el directo por WebSocket y la subida de la grabación entera, según `pc/fuerza/protocol.md`. Implementa el
-// puerto `StrengthPcLink` de :domain y nada más: **no decide nada** —qué es un hueco, cuándo se reconecta o si hace
-// falta subir son de los casos de uso— y dice qué contestó el PC.
+// G703): el directo por WebSocket, la subida de la grabación entera y, desde la capa E (G769), los clips de cada serie
+// y el borrado de la grabación en el PC, según `pc/fuerza/protocol.md`. Implementa el puerto `StrengthPcLink` de
+// :domain y nada más: **no decide nada** —qué es un hueco, cuándo se reconecta, si hace falta subir o cuándo se borra
+// son de los casos de uso— y dice qué contestó el PC.
 //
 // **El segundo y último módulo con INTERNET** (CLAUDE.md, regla 7), detrás de :qgen:remote: lo declara su manifiesto,
 // y la política de red —solo `http` de la red local, `RemoteEndpoint.isLanHttp`— se aplica antes de cada petición y
