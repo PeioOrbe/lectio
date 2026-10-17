@@ -314,6 +314,10 @@ class CsvTest : StringSpec({
             readme shouldContain "**`scope` dice de qué es el cuestionario**"
             readme shouldContain "`chapter_segment_id`"
             readme shouldContain "**`chunks_read` y `chunk_count` son los del alcance**"
+            withClue("G631: en uno de capítulo, si el libro estaba terminado y lo pendiente siguen siendo del libro") {
+                readme shouldContain "**`book_finished` y `chunks_pending` son siempre del libro**"
+                readme shouldContain "`selection_id = book_quiz_chapter_v1`"
+            }
         }
         withClue("las marcas: offsets del cuerpo entero, no del trozo, y la nota vacía es «sin nota»") {
             readme shouldContain "## Marcadores y subrayados (no son una medida)"

@@ -21,7 +21,8 @@ import org.robolectric.annotation.GraphicsMode
  *
  * **Ninguna captura enseña una medida**: arriba de todas, que no lo son; ningún porcentaje y ningún WPM
  * (CLAUDE.md, regla 2); los aciertos en recuento, en total y por capítulo, con el capítulo por su título. La
- * corrección rueda y la ventana es alta para que la captura la enseñe entera.
+ * corrección rueda y la ventana es alta para que la captura la enseñe entera. Y desde la fase 11, el de un
+ * capítulo, con su título.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -65,15 +66,25 @@ class BookQuizScreenshotTest {
         )
     }
 
+    /**
+     * El cuestionario de un capítulo (fase 11, G595): titulado con su capítulo y diciendo el capítulo entero, no
+     * lo leído del libro (G631). La misma pantalla y la misma etiqueta de que no son una medida.
+     */
+    @Test
+    fun elDeUnCapituloSeTitulaConSuCapitulo() {
+        capture("book_quiz_chapter", BookQuizStates.answeringChapter(), subject = BookQuizStates.CHAPTER_SUBJECT)
+    }
+
     private fun capture(
         name: String,
         state: BookQuizUiState,
         fontScale: Float = 1f,
+        subject: BookQuizSubject = BookQuizSubject.Book,
     ) {
         compose.setContent {
             WithFontScale(fontScale) {
                 LectioTheme(dynamicColor = false) {
-                    BookQuizScreen(state = state, onIntent = {}, onDone = {}, onOpenSettings = {})
+                    BookQuizScreen(state = state, onIntent = {}, onDone = {}, onOpenSettings = {}, subject = subject)
                 }
             }
         }

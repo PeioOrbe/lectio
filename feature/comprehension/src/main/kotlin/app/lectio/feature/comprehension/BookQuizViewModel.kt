@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.coherent
 import app.lectio.domain.BookQuizAnswer
 import app.lectio.domain.BookQuizOutcome
@@ -56,6 +57,10 @@ import kotlinx.coroutines.launch
  * De los ajustes solo lee **el nombre del modelo** (R1): la oferta dice que a tu PC le falta, no cuál, y el
  * que se nombra es el de Ajustes, que es el que envía la cola (confirmar el aviso guarda también el modelo
  * escrito). Si se cambia, la frase se pone al día con él.
+ *
+ * Con `chapterSegmentId` en la ruta (fase 11, G595), es el cuestionario **de ese capítulo**: la oferta y el
+ * arranque se piden con él, y la pantalla se titula con su capítulo ([subject]), cuyo título se lee una vez
+ * del segmento (`TextRepository.segment`). Sigue sin ser una medida: los casos de uso son los mismos.
  */
 @HiltViewModel
 @Suppress("TooManyFunctions") // la espera, el cuestionario y la corrección son una sola pantalla con un solo estado
@@ -71,8 +76,18 @@ class BookQuizViewModel @Inject constructor(
     /** El texto del libro: la clave es la propiedad de la ruta `BookQuiz`. */
     private val textId: String = checkNotNull(savedState["textId"])
 
+    /** El capítulo del cuestionario, o null en el del libro: la otra propiedad de la ruta `BookQuiz` (G595). */
+    private val chapterSegmentId: String? = savedState["chapterSegmentId"]
+
     private val _state = MutableStateFlow<BookQuizUiState>(BookQuizUiState.Loading)
     val state: StateFlow<BookQuizUiState> = _state.asStateFlow()
+
+    private val _subject = MutableStateFlow<BookQuizSubject>(
+        if (chapterSegmentId == null) BookQuizSubject.Book else BookQuizSubject.Chapter(label = null),
+    )
+
+    /** De qué es el cuestionario, para el título: del libro, o del capítulo con su título cuando se ha leído. */
+    val subject: StateFlow<BookQuizSubject> = _subject.asStateFlow()
 
     /** Lo que mira la oferta mientras no se ha empezado; null respondiendo o corregido. */
     private var watching: Job? = null
@@ -95,6 +110,7 @@ class BookQuizViewModel @Inject constructor(
     private var correcting = false
 
     init {
+        chapterSegmentId?.let(::nameChapter)
         watch(first = true)
     }
 
@@ -129,7 +145,7 @@ class BookQuizViewModel @Inject constructor(
         watching = viewModelScope.launch {
             var deciding = first
             val ended = attempt(StepFailure.PREPARE, "no se pudo seguir la oferta del libro $textId") {
-                combine(offers(textId), models(), ::Pair).collect { (offer, model) ->
+                combine(offers(textId, chapterSegmentId), models(), ::Pair).collect { (offer, model) ->
                     // empezar cancela este trabajo: una emisión que llegue detrás no pisa lo que ya se enseña
                     if (!isActive) return@collect
                     when (val reading = offerReadingOf(offer, deciding, model)) {
@@ -156,7 +172,7 @@ class BookQuizViewModel @Inject constructor(
         _state.value = BookQuizUiState.Loading
         viewModelScope.launch {
             val next = attempt(StepFailure.PREPARE, "no se pudo empezar el cuestionario del libro $textId") {
-                stateOf(start(textId), models().first())
+                stateOf(start(textId, chapterSegmentId), models().first())
             }
             starting = false
             _state.value = next
@@ -179,6 +195,22 @@ class BookQuizViewModel @Inject constructor(
             BookQuizUiState.Loading
         } else {
             BookQuizUiState.Unavailable(started.reason, started.generation, model)
+        }
+    }
+
+    /**
+     * Lee el título del capítulo [segmentId] para la cabecera. Solo si es un capítulo **de este texto**: un
+     * trozo, un segmento de otro texto o uno que ya no existe dejan el título sin nombre, que es lo único que se
+     * sabe. Un fallo al leerlo tampoco tumba la pantalla: va al registro y el título se queda sin nombre.
+     */
+    private fun nameChapter(segmentId: String) {
+        viewModelScope.launch {
+            val segment = runCatching { texts.segment(segmentId) }
+                .onFailure { if (it is CancellationException) throw it }
+                .onFailure { Log.w(TAG, "no se pudo leer el capítulo $segmentId del libro $textId", it) }
+                .getOrNull()
+                ?.takeIf { it.kind == SegmentKind.CHAPTER && it.textId == textId }
+            _subject.value = BookQuizSubject.Chapter(segment?.let { chapterLabelOf(it.id, it.label) })
         }
     }
 

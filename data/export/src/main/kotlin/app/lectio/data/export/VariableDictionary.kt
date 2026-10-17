@@ -385,10 +385,16 @@ object VariableDictionary {
         |- **`scope` dice de qué es el cuestionario** (las dos últimas columnas de `book_quizzes.csv`,
         |  desde la versión 12): `BOOK`, del libro leído hasta ahí, o `CHAPTER`, de un capítulo terminado
         |  de leer, que es `chapter_segment_id` (vacío en uno del libro). Uno de capítulo pregunta por los
-        |  trozos leídos de ese capítulo y por el capítulo entero, nunca por el libro. Los anteriores a la
-        |  versión 12 son todos `BOOK`, y es el hecho: no existía el de capítulo.
+        |  trozos leídos de ese capítulo y por el capítulo entero, nunca por el libro, y lleva
+        |  `selection_id = book_quiz_chapter_v1`. Los anteriores a la versión 12 son todos `BOOK`, y es el
+        |  hecho: no existía el de capítulo.
         |- **`chunks_read` y `chunk_count` son los del alcance**: los trozos del libro en uno `BOOK`, y los
         |  del capítulo `chapter_segment_id` en uno `CHAPTER`. No sumes los de un capítulo a los del libro.
+        |- **`book_finished` y `chunks_pending` son siempre del libro**, también en uno `CHAPTER`:
+        |  `book_finished` dice si el libro entero estaba leído, no el capítulo (que está leído entero cuando
+        |  `chunks_read = chunk_count`), y en uno de capítulo no cambia lo que se pregunta; `chunks_pending`
+        |  cuenta los trozos leídos de todo el libro que tu PC no había procesado, porque la cola no lo
+        |  lleva por capítulos.
         |- Una misma pregunta puede salir en el cuestionario de su capítulo y en el del libro: la app pone
         |  antes las que no han salido en ninguno de los dos, pero no las excluye.
         |- La app da el resultado **en recuento** («11 de 15»), nunca en porcentaje: con una a tres

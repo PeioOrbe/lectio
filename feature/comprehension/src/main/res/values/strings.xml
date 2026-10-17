@@ -348,11 +348,20 @@
       aquí no hay medida que filtrar.
     -->
     <string name="book_quiz_title">Preguntas del libro</string>
+    <!-- El cuestionario de un capítulo (fase 11, G595): el mismo, con su título y lo leído del capítulo. -->
+    <string name="book_quiz_title_chapter">Preguntas del capítulo «%1$s»</string>
+    <string name="book_quiz_title_chapter_untitled">Preguntas de lo que va antes del primer título</string>
+    <string name="book_quiz_title_chapter_unnamed">Preguntas del capítulo</string>
     <string name="book_quiz_not_a_measure">Preguntas generadas por un modelo en tu PC. No son una medida: no cuentan en tus estadísticas ni cambian tu entrenamiento.</string>
     <string name="book_quiz_scope_book">Sobre el libro entero.</string>
     <plurals name="book_quiz_scope_read">
         <item quantity="one">Sobre lo leído hasta ahora: %1$d de %2$d trozo.</item>
         <item quantity="other">Sobre lo leído hasta ahora: %1$d de %2$d trozos.</item>
+    </plurals>
+    <string name="book_quiz_scope_chapter">Sobre el capítulo entero.</string>
+    <plurals name="book_quiz_scope_chapter_read">
+        <item quantity="one">Sobre lo leído del capítulo hasta ahora: %1$d de %2$d trozo.</item>
+        <item quantity="other">Sobre lo leído del capítulo hasta ahora: %1$d de %2$d trozos.</item>
     </plurals>
     <string name="book_quiz_resumed">Sigues el cuestionario que empezaste: son las mismas preguntas.</string>
     <plurals name="book_quiz_ready">
@@ -361,6 +370,7 @@
     </plurals>
     <string name="book_quiz_none_ready">Todavía no hay ninguna pregunta lista.</string>
     <string name="book_quiz_pick_note">Cada cuestionario elige como mucho %1$d, y entre ellas no más de %2$d sobre un mismo capítulo entero ni más de %3$d sobre el libro entero.</string>
+    <string name="book_quiz_pick_note_chapter">Cada cuestionario de un capítulo elige como mucho %1$d, y entre ellas no más de %2$d sobre el capítulo entero.</string>
     <plurals name="book_quiz_waiting_chunks">
         <item quantity="one">%1$d trozo espera a que tu PC lo procese.</item>
         <item quantity="other">%1$d trozos esperan a que tu PC los procese.</item>
@@ -387,6 +397,7 @@
     <string name="book_quiz_unavailable_title">No hay preguntas que responder</string>
     <string name="book_quiz_unavailable_missing">Este texto ya no está en la app.</string>
     <string name="book_quiz_unavailable_nothing_read">Todavía no has leído entero ningún trozo de este libro.</string>
+    <string name="book_quiz_unavailable_nothing_read_chapter">Todavía no has leído entero ningún trozo de este capítulo.</string>
     <string name="book_quiz_unavailable_not_eligible">Este texto no se envía a tu PC: es del corpus, está reservado para una medida o se quitó de la biblioteca.</string>
     <string name="book_quiz_unavailable_disabled">Las preguntas del libro las escribe un modelo en tu PC, y la función está apagada. Se enciende en Ajustes, en la sección Avanzado / experimental.</string>
     <string name="book_quiz_unavailable_no_server">La función está encendida, pero falta la dirección de tu PC o no se entiende. Se escribe en Ajustes, en la sección Avanzado / experimental.</string>
@@ -397,6 +408,7 @@
     <string name="book_quiz_unavailable_not_sent">Todavía no se ha enviado nada de este libro a tu PC: se envía lo que leas con la función encendida.</string>
     <string name="book_quiz_unavailable_held">Lo que leíste de este libro antes de confirmar el aviso de Ajustes no se envía a tu PC hasta que vuelvas a leerlo: entonces se enviará junto con lo nuevo.</string>
     <string name="book_quiz_unavailable_none">Tu PC procesó lo leído y no quedó ninguna pregunta utilizable.</string>
+    <string name="book_quiz_unavailable_none_chapter">Tu PC procesó lo leído y no quedó ninguna pregunta utilizable sobre este capítulo.</string>
     <!--
       R1: lo que la cola no puede arreglar sola. La dirección que no responde como Ollama y el modelo que el
       PC no tiene se arreglan en el PC o en Ajustes, y ofrecen abrirlos; nunca «se pone al día sola». El texto

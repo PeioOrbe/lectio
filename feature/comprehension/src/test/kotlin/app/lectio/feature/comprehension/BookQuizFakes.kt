@@ -391,6 +391,22 @@ internal object BookQuizStates {
         resumed = true,
     )
 
+    /** El cuestionario del capítulo «La crecida del río» (G595), con su título. */
+    val CHAPTER_SUBJECT = BookQuizSubject.Chapter(CRECIDA)
+
+    /**
+     * Respondiendo el de «La crecida del río» leído entero —tres trozos de tres— con el libro sin terminar: dice
+     * el capítulo entero, no lo leído del libro (G631). Tres de sus trozos y la del capítulo.
+     */
+    fun answeringChapter() = BookQuizUiState.Answering(
+        questions = listOf(STEPS, FLOOD, WELL, CHAPTER_IDEA),
+        groups = listOf(CRECIDA, CRECIDA, CRECIDA, CRECIDA),
+        index = 0,
+        selected = emptyMap(),
+        scope = BookQuizScope(bookFinished = false, chunksRead = 3, chunkCount = 3),
+        resumed = false,
+    )
+
     /** Seis de ocho: el prólogo, 1 de 1; «La crecida del río», 4 de 5; el libro entero, 1 de 2 con una en blanco. */
     fun reviewed() = BookQuizUiState.Reviewed(
         groups = listOf(
@@ -547,8 +563,14 @@ internal class BookQuizRig(
     private val overview = ObserveTextOverview(texts, sessions)
     private var ids = 0
 
-    fun viewModel(textId: String = BookQuizFixtures.TEXT): BookQuizViewModel = BookQuizViewModel(
-        savedState = SavedStateHandle(mapOf("textId" to textId)),
+    /** El cuestionario del libro [textId] o, con [chapterSegmentId], el de ese capítulo (G595), como la ruta. */
+    fun viewModel(
+        textId: String = BookQuizFixtures.TEXT,
+        chapterSegmentId: String? = null,
+    ): BookQuizViewModel = BookQuizViewModel(
+        savedState = SavedStateHandle(
+            mapOf("textId" to textId) + listOfNotNull(chapterSegmentId?.let { "chapterSegmentId" to it }),
+        ),
         offers = ObserveBookQuizOffer(overview, quizzes, status),
         start = StartBookQuiz(overview, quizzes, status, IdSource { "quiz${++ids}" }, SeedSource { 7L }, clock),
         complete = CompleteBookQuiz(quizzes, clock),

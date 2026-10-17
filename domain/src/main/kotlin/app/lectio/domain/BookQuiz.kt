@@ -2,7 +2,6 @@ package app.lectio.domain
 
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
-import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SummaryLevel
@@ -22,6 +21,10 @@ import kotlinx.coroutines.flow.flowOf
  * en ninguna media. El resultado se da en recuento, nunca en porcentaje ni junto a un WPM (CLAUDE.md,
  * regla 2).
  *
+ * Desde la fase 11 (G595 y G631) ofrecer y empezar admiten un **capítulo**: el cuestionario de ese capítulo,
+ * con sus recuentos y su selección (`ChapterQuizSelection`). Sin capítulo, todo es lo de la fase 9. Lo que
+ * cambia con el alcance se decide en un solo sitio, `QuizReach`; entregar no cambia.
+ *
  * Qué tiene pendiente el modelo del PC, y si los ajustes le dejan enviar, sale de una sola casa:
  * [BookGeneration], con su [BookGeneration.access]. Ninguno de estos casos de uso lee los ajustes por
  * su cuenta, para no decir «apagado» con un dato y «esperando a tu PC» con otro.
@@ -30,6 +33,11 @@ import kotlinx.coroutines.flow.flowOf
 /**
  * Lo que la ficha de un texto enseña de su cuestionario del libro, al día ([ObserveBookQuizOffer]): si
  * se ofrece, cuántas preguntas hay listas, qué falta y el último resultado.
+ *
+ * Es la oferta **de un alcance** (G595): la del libro, o la de un capítulo si se pidió con uno. En la de un
+ * capítulo, las preguntas, los recuentos, el empezado y el último entregado son los de ese capítulo, y
+ * [bookFinished] sigue siendo el del libro (G631). Lo pendiente ([generation]) es siempre el del libro: la
+ * cola no lo cuenta por capítulos.
  */
 data class BookQuizOffer(
     val textId: String,
@@ -39,26 +47,37 @@ data class BookQuizOffer(
      * tarjeta diría «todavía ninguna» para siempre.
      */
     val textEligible: Boolean,
-    /** Las preguntas que se pueden preguntar hoy, sobre lo leído (`BookQuizSelection.eligible`). */
+    /**
+     * Las preguntas que se pueden preguntar hoy, sobre lo leído (`BookQuizSelection.eligible`); en la de un
+     * capítulo, solo las de ese capítulo (`ChapterQuizSelection.eligible`).
+     */
     val eligible: Int,
     /**
      * Cuántas tendría un cuestionario empezado ahora (`BookQuizSelection.sizeOf`): como mucho unas 15,
-     * con los topes de las del libro y las de cada capítulo. Es el número que se puede prometer en
-     * «Empezar con N preguntas»; [eligible] no.
+     * con los topes de las del libro y las de cada capítulo; en la de un capítulo, como mucho
+     * `ChapterQuizSelection.TARGET`. Es el número que se puede prometer en «Empezar con N preguntas»;
+     * [eligible] no.
      */
     val quizSize: Int,
+    /** Trozos leídos enteros del alcance: los del libro, o los del capítulo en la de un capítulo (G631). */
     val chunksRead: Int,
+    /** Trozos del alcance: los del libro, o los del capítulo en la de un capítulo (G631). */
     val chunkCount: Int,
-    /** `chunksRead == chunkCount > 0`: solo entonces entran las preguntas del libro entero. */
+    /**
+     * El **libro** está terminado —todos sus trozos leídos—, también en la de un capítulo (G631): solo
+     * entonces entran las preguntas del libro entero en el del libro. En la del libro es
+     * `chunksRead == chunkCount > 0`; en la de un capítulo no se deduce de sus recuentos.
+     */
     val bookFinished: Boolean,
     /** Lo que el modelo del PC tiene pendiente de este libro y si los ajustes le dejan enviar. */
     val generation: BookGeneration,
     /**
-     * El más reciente **del libro** empezado y sin entregar **si su alcance es el de hoy**: el que «Empezar»
-     * retoma. Uno de capítulo (v12, G595) no sale aquí: esta oferta es la del libro.
+     * El más reciente **de este alcance** empezado y sin entregar **si se hizo sobre lo leído de hoy**: el que
+     * «Empezar» retoma. En la del libro no sale uno de capítulo (v12, G595), ni en la de un capítulo uno del
+     * libro o de otro capítulo.
      */
     val openQuiz: BookQuizRecord?,
-    /** El último **del libro** entregado, con su recuento; null si no se entregó ninguno. */
+    /** El último **de este alcance** entregado, con su recuento; null si no se entregó ninguno. */
     val lastCompleted: BookQuizSummary?,
 ) {
     /** La función está encendida en Ajustes, deje o no enviar todavía ([BookGeneration.access]). */
@@ -100,6 +119,13 @@ data class BookQuizOffer(
  * La oferta del cuestionario del libro de un texto, al día: vuelve a emitir cuando se lee un trozo, llega
  * una pregunta, cambia lo pendiente o se crea o entrega un cuestionario. null si el texto no existe.
  *
+ * Con un capítulo (fase 11, G595), la oferta del cuestionario **de ese capítulo**: sus preguntas, sus
+ * recuentos (G631) y sus cuestionarios, nunca los del libro ni los de otro capítulo. Un capítulo sin nada
+ * leído, o que no está en la ficha, da una oferta que no se puede empezar —su `unavailable` es
+ * [BookQuizUnavailable.NOTHING_READ], o el motivo que vaya antes, como [BookQuizUnavailable.NOT_ELIGIBLE]—, y
+ * no null: null es solo que el texto no existe. Quien la ofrece en el
+ * momento —el fin de capítulo, el resumen de la tanda— mira `unavailable == null` (G632), nunca `visible`.
+ *
  * Solo lee: no despierta la cola del modelo ni crea nada. La ficha lo pinta y el cuestionario lo mira
  * mientras espera.
  */
@@ -108,45 +134,51 @@ class ObserveBookQuizOffer(
     private val quizzes: BookQuizRepository,
     private val generation: BookGenerationStatus,
 ) {
+    /** La oferta del libro de [textId] o, con [chapterSegmentId], la del cuestionario de ese capítulo. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    operator fun invoke(textId: String): Flow<BookQuizOffer?> = overview(textId)
+    operator fun invoke(
+        textId: String,
+        chapterSegmentId: String? = null,
+    ): Flow<BookQuizOffer?> = overview(textId)
         .flatMapLatest { view ->
             if (view == null) {
                 flowOf(null)
             } else {
+                val reach = QuizReach(view, chapterSegmentId)
                 combine(
                     quizzes.observeRemoteQuestionsOf(textId, view.text.contentHash),
                     quizzes.observeSummariesOf(textId),
                     generation.observe(textId),
-                ) { stored, summaries, status -> offerOf(view, stored, summaries, status) }
+                ) { stored, summaries, status -> offerOf(reach, stored, summaries, status) }
             }
         }
         .distinctUntilChanged()
 
     private fun offerOf(
-        view: TextOverview,
+        reach: QuizReach,
         stored: List<StoredBookQuestion>,
         summaries: List<BookQuizSummary>,
         status: BookGeneration,
     ): BookQuizOffer {
         // las veces preguntadas no cambian cuántas hay ni cuántas entrarían
-        val candidates = BookQuizSelection.eligible(view, stored, emptyMap())
-        // la oferta es la del libro: los de capítulo (v12, G595) no se retoman ni se enseñan como el último
-        val ofBook = summaries.filter { it.quiz.scope == BookQuizScope.BOOK }
-        val open = ofBook.filter { it.quiz.completedAt == null }
+        val candidates = reach.eligible(stored, emptyMap())
+        // la oferta es la de su alcance (v12, G595): en la del libro, uno de capítulo no se retoma ni se
+        // enseña como el último; en la de un capítulo, tampoco uno del libro ni uno de otro capítulo
+        val own = summaries.filter { reach.owns(it.quiz) }
+        val open = own.filter { it.quiz.completedAt == null }
             .maxWithOrNull(compareBy<BookQuizSummary>({ it.quiz.createdAt }, { it.quiz.id }))
-        val last = ofBook.filter { it.quiz.completedAt != null }
+        val last = own.filter { it.quiz.completedAt != null }
             .maxWithOrNull(compareBy<BookQuizSummary>({ it.quiz.completedAt }, { it.quiz.createdAt }, { it.quiz.id }))
         return BookQuizOffer(
-            textId = view.text.id,
-            textEligible = SummaryPlanner.isEligible(view.text),
+            textId = reach.view.text.id,
+            textEligible = SummaryPlanner.isEligible(reach.view.text),
             eligible = candidates.size,
-            quizSize = BookQuizSelection.sizeOf(candidates),
-            chunksRead = view.chunksRead,
-            chunkCount = view.chunkCount,
-            bookFinished = BookQuizSelection.isFinished(view),
+            quizSize = reach.sizeOf(candidates),
+            chunksRead = reach.chunksRead,
+            chunkCount = reach.chunkCount,
+            bookFinished = reach.bookFinished,
             generation = status,
-            openQuiz = open?.quiz?.takeIf { it.hasScopeOf(view) },
+            openQuiz = open?.quiz?.takeIf { it.hasScopeOf(reach) },
             lastCompleted = last,
         )
     }
@@ -299,6 +331,13 @@ sealed interface BookQuizStart {
  *
  * Uno nuevo congela lo que se enseña ([BookQuizItemRecord]) y el alcance, con la semilla de [seeds]. Con
  * la función apagada y preguntas de antes, se crea igual: son del libro y ya están.
+ *
+ * Con un capítulo (fase 11, G595 y G631), lo mismo para el cuestionario **de ese capítulo**: retoma solo uno
+ * de ese capítulo con sus mismos trozos leídos, y uno nuevo se elige con `ChapterQuizSelection` y congela
+ * `scope = CHAPTER`, el capítulo, sus recuentos —los del capítulo— y si el **libro** está terminado. Leer otro
+ * capítulo, también el último trozo del libro, no rehace el de este. `chunksPending` es siempre lo pendiente
+ * del libro, que la cola no cuenta por capítulos. Un capítulo sin nada leído, o que no está en la ficha, no se
+ * puede empezar: [BookQuizUnavailable.NOTHING_READ], o el motivo que vaya antes, y no se crea nada.
  */
 class StartBookQuiz(
     private val overview: ObserveTextOverview,
@@ -308,35 +347,40 @@ class StartBookQuiz(
     private val seeds: SeedSource,
     private val clock: Clock,
 ) {
-    suspend operator fun invoke(textId: String): BookQuizStart {
+    /** El del libro de [textId] o, con [chapterSegmentId], el de ese capítulo. */
+    suspend operator fun invoke(
+        textId: String,
+        chapterSegmentId: String? = null,
+    ): BookQuizStart {
         val view = overview(textId).first()
         // también sin texto: es lo que hay, y nunca un «nada pendiente» inventado (ver BookGeneration.idle)
         val status = generation.observe(textId).first()
+        val reach = view?.let { QuizReach(it, chapterSegmentId) }
         return when {
-            view == null -> BookQuizStart.Unavailable(BookQuizUnavailable.TEXT_MISSING, status)
+            reach == null -> BookQuizStart.Unavailable(BookQuizUnavailable.TEXT_MISSING, status)
             // sin nada leído no hay nada que preguntar ni uno empezado: el motivo, en su orden
-            view.chunksRead == 0 -> BookQuizStart.Unavailable(reasonOf(view, status), status)
-            else -> resumable(view) ?: create(view, status)
+            reach.chunksRead == 0 -> BookQuizStart.Unavailable(reasonOf(reach, status), status)
+            else -> resumable(reach) ?: create(reach, status)
         }
     }
 
     private fun reasonOf(
-        view: TextOverview,
+        reach: QuizReach,
         status: BookGeneration,
     ): BookQuizUnavailable = BookQuizUnavailable.withoutQuestions(
-        textEligible = SummaryPlanner.isEligible(view.text),
-        chunksRead = view.chunksRead,
+        textEligible = SummaryPlanner.isEligible(reach.view.text),
+        chunksRead = reach.chunksRead,
         generation = status,
     )
 
     /**
-     * El empezado y sin entregar **del libro** de este texto, con sus preguntas, si su alcance es el de
-     * [view]. Uno de capítulo (v12, G595) no se retoma aquí aunque los recuentos coincidan: no es de lo
-     * que se pide.
+     * El empezado y sin entregar **de este alcance** de este texto, con sus preguntas, si se hizo sobre lo
+     * leído de hoy. Uno de otro alcance (v12, G595) no se retoma aquí aunque los recuentos coincidan: no es de
+     * lo que se pide.
      */
-    private suspend fun resumable(view: TextOverview): BookQuizStart.Ready? {
-        val open = quizzes.openOf(view.text.id, BookQuizScope.BOOK, chapterSegmentId = null)
-            ?.takeIf { it.hasScopeOf(view) }
+    private suspend fun resumable(reach: QuizReach): BookQuizStart.Ready? {
+        val open = quizzes.openOf(reach.view.text.id, reach.scope, reach.chapterSegmentId)
+            ?.takeIf { it.hasScopeOf(reach) }
             ?: return null
         return quizzes.itemsOf(open.id)
             .takeIf { it.isNotEmpty() }
@@ -344,30 +388,30 @@ class StartBookQuiz(
     }
 
     private suspend fun create(
-        view: TextOverview,
+        reach: QuizReach,
         status: BookGeneration,
     ): BookQuizStart {
-        val textId = view.text.id
-        val stored = quizzes.observeRemoteQuestionsOf(textId, view.text.contentHash).first()
-        val candidates = BookQuizSelection.eligible(view, stored, quizzes.timesAskedIn(textId))
-        if (candidates.isEmpty()) return BookQuizStart.Unavailable(reasonOf(view, status), status)
+        val text = reach.view.text
+        val stored = quizzes.observeRemoteQuestionsOf(text.id, text.contentHash).first()
+        val candidates = reach.eligible(stored, quizzes.timesAskedIn(text.id))
+        if (candidates.isEmpty()) return BookQuizStart.Unavailable(reasonOf(reach, status), status)
         val seed = seeds.nextSeed()
         val quiz = BookQuizRecord(
             id = ids.newId(),
-            textId = textId,
+            textId = text.id,
             seed = seed,
-            selectionId = BookQuizSelection.ID,
+            selectionId = reach.selectionId,
             createdAt = clock.instant(),
             completedAt = null,
-            bookFinished = BookQuizSelection.isFinished(view),
-            chunksRead = view.chunksRead,
-            chunkCount = view.chunkCount,
+            bookFinished = reach.bookFinished,
+            chunksRead = reach.chunksRead,
+            chunkCount = reach.chunkCount,
             chunksPending = status.chunksPending,
             // escritos y no por defecto: es parte del alcance congelado, y aquí se decide (G595)
-            scope = BookQuizScope.BOOK,
-            chapterSegmentId = null,
+            scope = reach.scope,
+            chapterSegmentId = reach.chapterSegmentId,
         )
-        val items = BookQuizSelection.select(candidates, seed).mapIndexed { i, pick -> pick.toItem(quiz.id, i) }
+        val items = reach.select(candidates, seed).mapIndexed { i, pick -> pick.toItem(quiz.id, i) }
         quizzes.create(quiz, items)
         return BookQuizStart.Ready(quiz, items, resumed = false)
     }
@@ -495,22 +539,17 @@ class CompleteBookQuiz(
 }
 
 /**
- * El cuestionario **del libro** se hizo sobre lo mismo que hay leído en [view]: es del libro y no de un
- * capítulo (v12, G595), y lo leído es lo mismo —los mismos trozos leídos de los mismos y el libro igual de
- * terminado—. Los trozos leídos no se desleen, así que el mismo número es el mismo conjunto.
+ * El cuestionario se hizo sobre lo mismo que hay leído hoy en el alcance [reach] (G631): es de ese alcance
+ * —del libro, o de ese mismo capítulo (v12, G595)— y lo leído es lo mismo: los mismos trozos leídos de los
+ * mismos, del libro en uno del libro y del capítulo en uno de capítulo, y en uno del libro, el libro igual
+ * de terminado. Los trozos leídos no se desleen, así que el mismo número es el mismo conjunto.
  *
  * El alcance va primero: el de un capítulo con los mismos recuentos no pregunta por lo mismo, y retomarlo
- * como el del libro enseñaría solo las preguntas de ese capítulo. El alcance de un capítulo se compara en
- * la capa que lo selecciona.
+ * como el del libro enseñaría solo las preguntas de ese capítulo; ni el del capítulo 4 es el del 3. Uno de
+ * capítulo no mira si el libro está terminado: no tiene preguntas del libro, y leer otro capítulo no rehace
+ * el de este. La regla entera, en `QuizReach.matches`.
  */
-private fun BookQuizRecord.hasScopeOf(view: TextOverview): Boolean {
-    val finished = BookQuizSelection.isFinished(view)
-    return scope == BookQuizScope.BOOK &&
-        chapterSegmentId == null &&
-        chunksRead == view.chunksRead &&
-        chunkCount == view.chunkCount &&
-        bookFinished == finished
-}
+private fun BookQuizRecord.hasScopeOf(reach: QuizReach): Boolean = reach.matches(this)
 
 /**
  * La pregunta de [quizId] en la posición [orderIndex], congelada tal como se enseña: opciones barajadas,
