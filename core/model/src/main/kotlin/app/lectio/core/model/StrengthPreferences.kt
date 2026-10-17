@@ -143,6 +143,12 @@ object StrengthLimits {
     val VIDEO_FPS = 15..60
     val VIDEO_BITRATE_BPS = 1_000_000..40_000_000
 
+    /**
+     * Un peso corporal que se puede apuntar 🟦 (G767). No es un ajuste ni se acota: un peso fuera de aquí no se apunta,
+     * porque un peso acotado sería un peso inventado, y una medida no se inventa.
+     */
+    val BODY_WEIGHT_KG = 30.0..250.0
+
     /** Un disco de más de 50 kg no es de un gimnasio de casa; uno de 0 no es un disco. */
     val DISC_KG = 0.25..50.0
     const val MAX_DISC_COUNT = 8

@@ -146,7 +146,7 @@ class StrengthTotalsTest : StringSpec({
             set(1, loadKg = 80.0, repCount = 3),
             set(2, loadKg = 70.0),
         )
-        StrengthTotals.bestSet(sets, bodyWeightKg = null) shouldBe sets[1]
+        StrengthTotals.bestSet(sets) { null } shouldBe sets[1]
     }
 
     "con la misma carga, la de más reps; con las mismas, la primera de la sesión" {
@@ -155,7 +155,7 @@ class StrengthTotalsTest : StringSpec({
             set(0, loadKg = 80.0, repCount = 3),
             set(1, loadKg = 80.0, repCount = 5),
         )
-        StrengthTotals.bestSet(sets, bodyWeightKg = null) shouldBe sets[2]
+        StrengthTotals.bestSet(sets) { null } shouldBe sets[2]
     }
 
     "las dominadas compiten con el peso corporal vigente; sin él, no" {
@@ -163,8 +163,29 @@ class StrengthTotalsTest : StringSpec({
             set(0, exercise = squat, loadKg = 60.0, repCount = 5),
             set(1, exercise = pullUp, loadKg = null, loadOrigin = LoadOrigin.BODY_WEIGHT, repCount = 6),
         )
-        StrengthTotals.bestSet(sets, bodyWeightKg = 80.0) shouldBe sets[1]
-        StrengthTotals.bestSet(sets, bodyWeightKg = null) shouldBe sets[0]
+        StrengthTotals.bestSet(sets) { 80.0 } shouldBe sets[1]
+        StrengthTotals.bestSet(sets) { null } shouldBe sets[0]
+    }
+
+    "cada serie compite con el peso corporal de su sesión, y solo se pregunta por el de las dominadas" {
+        val sets = listOf(
+            set(0, exercise = squat, loadKg = 75.0, repCount = 5, sessionId = "a"),
+            set(1, exercise = pullUp, loadKg = null, loadOrigin = LoadOrigin.BODY_WEIGHT, sessionId = "a"),
+            set(
+                0,
+                exercise = pullUp,
+                loadKg = null,
+                loadOrigin = LoadOrigin.BODY_WEIGHT,
+                repCount = 3,
+                sessionId = "b",
+            ),
+        )
+        val weights = mapOf("a" to 70.0, "b" to 80.0)
+        val asked = mutableListOf<String>()
+        StrengthTotals.bestSet(sets) { set -> weights[set.sessionId].also { asked += set.id } } shouldBe sets[2]
+        asked.sorted() shouldBe listOf("a-1", "b-0")
+        // sin peso en la sesión b, sus dominadas no tienen carga, y las de a pesan menos que la sentadilla
+        StrengthTotals.bestSet(sets) { set -> weights[set.sessionId].takeIf { set.sessionId == "a" } } shouldBe sets[0]
     }
 
     "una serie sin carga conocida o que no cuenta no puede ser la mejor" {
@@ -172,8 +193,8 @@ class StrengthTotalsTest : StringSpec({
             set(0, loadKg = null, loadOrigin = LoadOrigin.UNMEASURED),
             set(1, loadKg = 200.0, exerciseOrigin = FieldOrigin.UNCONFIRMED),
         )
-        StrengthTotals.bestSet(sets, bodyWeightKg = 80.0).shouldBeNull()
-        StrengthTotals.bestSet(emptyList(), bodyWeightKg = 80.0).shouldBeNull()
+        StrengthTotals.bestSet(sets) { 80.0 }.shouldBeNull()
+        StrengthTotals.bestSet(emptyList()) { 80.0 }.shouldBeNull()
     }
 
     "el descanso medio es el de las series adyacentes del mismo ejercicio que cuentan" {
@@ -182,9 +203,26 @@ class StrengthTotalsTest : StringSpec({
             set(1, startMicros = 120 * SECOND, endMicros = 150 * SECOND),
             set(2, startMicros = 270 * SECOND, endMicros = 300 * SECOND),
         )
-        StrengthTotals.meanRestMicros(sets) shouldBe 105 * SECOND
+        StrengthTotals.meanRestMicros(sets, null) shouldBe 105 * SECOND
         // el orden es el de la sesión, no el de la lista
-        StrengthTotals.meanRestMicros(sets.reversed()) shouldBe 105 * SECOND
+        StrengthTotals.meanRestMicros(sets.reversed(), null) shouldBe 105 * SECOND
+    }
+
+    "con un ejercicio, solo las parejas de ese ejercicio; sin él, las de todos" {
+        val sets = listOf(
+            set(0, exercise = squat, startMicros = 0, endMicros = 30 * SECOND),
+            set(1, exercise = squat, startMicros = 120 * SECOND, endMicros = 150 * SECOND),
+            set(2, exercise = bench, startMicros = 270 * SECOND, endMicros = 300 * SECOND),
+            set(3, exercise = bench, startMicros = 400 * SECOND, endMicros = 430 * SECOND),
+        )
+        StrengthTotals.meanRestMicros(sets, squat) shouldBe 90 * SECOND
+        StrengthTotals.meanRestMicros(sets, bench) shouldBe 100 * SECOND
+        StrengthTotals.meanRestMicros(sets, pullUp).shouldBeNull()
+        StrengthTotals.meanRestMicros(sets, null) shouldBe 95 * SECOND
+        // una sentadilla sin confirmar en medio corta la pareja de la banca aunque se pida solo la banca
+        val unsure = set(4, exercise = squat, startMicros = 500 * SECOND, repCountOrigin = FieldOrigin.UNCONFIRMED)
+        val split = sets + unsure + set(5, exercise = bench, startMicros = 600 * SECOND, endMicros = 630 * SECOND)
+        StrengthTotals.meanRestMicros(split, bench) shouldBe 100 * SECOND
     }
 
     "el paso de un ejercicio a otro no es un descanso" {
@@ -193,7 +231,7 @@ class StrengthTotalsTest : StringSpec({
             set(1, exercise = bench, startMicros = 120 * SECOND, endMicros = 150 * SECOND),
             set(2, exercise = bench, startMicros = 240 * SECOND, endMicros = 270 * SECOND),
         )
-        StrengthTotals.meanRestMicros(sets) shouldBe 90 * SECOND
+        StrengthTotals.meanRestMicros(sets, null) shouldBe 90 * SECOND
     }
 
     "una serie sin confirmar en medio corta la pareja: nunca hay un descanso de la 1 a la 3" {
@@ -208,9 +246,9 @@ class StrengthTotalsTest : StringSpec({
             set(1, startMicros = 100 * SECOND, exercise = null),
         )
         middles.forEach { middle ->
-            withClue(middle) { StrengthTotals.meanRestMicros(around(middle)).shouldBeNull() }
+            withClue(middle) { StrengthTotals.meanRestMicros(around(middle), null).shouldBeNull() }
         }
-        StrengthTotals.meanRestMicros(emptyList()).shouldBeNull()
+        StrengthTotals.meanRestMicros(emptyList(), null).shouldBeNull()
     }
 
     "una que no lo era se quita antes de emparejar, así que no corta la pareja" {
@@ -219,7 +257,7 @@ class StrengthTotalsTest : StringSpec({
             set(1, exercise = null, exerciseOrigin = FieldOrigin.CORRECTED, startMicros = 60 * SECOND),
             set(2, startMicros = 120 * SECOND, endMicros = 150 * SECOND),
         )
-        StrengthTotals.meanRestMicros(sets) shouldBe 90 * SECOND
+        StrengthTotals.meanRestMicros(sets, null) shouldBe 90 * SECOND
     }
 
     "series de sesiones distintas no se emparejan, y la media se redondea hacia abajo" {
@@ -230,8 +268,8 @@ class StrengthTotalsTest : StringSpec({
             set(1, startMicros = 12, endMicros = 20, sessionId = "b"),
         )
         // 1 µs en una y 2 µs en la otra: 1,5 µs, que se queda en 1
-        StrengthTotals.meanRestMicros(sets) shouldBe 1L
-        StrengthTotals.meanRestMicros(listOf(sets[0], sets[3])).shouldBeNull()
+        StrengthTotals.meanRestMicros(sets, null) shouldBe 1L
+        StrengthTotals.meanRestMicros(listOf(sets[0], sets[3]), null).shouldBeNull()
     }
 
     "cuántas completas: las dos marcas en verdadero" {

@@ -190,14 +190,14 @@ class StrengthTotalsProperties : StringSpec({
         checkAll(sessions, bodyWeights) { sets, bodyWeight ->
             val unclassified = set(sets.size, exercise = null, loadKg = 500.0)
             val unconfirmed = set(sets.size + 1, loadKg = 500.0, exerciseOrigin = FieldOrigin.UNCONFIRMED)
-            StrengthTotals.bestSet(sets + unclassified + unconfirmed, bodyWeight) shouldBe
-                StrengthTotals.bestSet(sets, bodyWeight)
+            StrengthTotals.bestSet(sets + unclassified + unconfirmed) { bodyWeight } shouldBe
+                StrengthTotals.bestSet(sets) { bodyWeight }
         }
     }
 
     "la mejor serie cuenta y tiene su carga, y ninguna la supera: ni en carga, ni con la misma en reps" {
         checkAll(sessions, bodyWeights) { sets, bodyWeight ->
-            val best = StrengthTotals.bestSet(sets, bodyWeight)
+            val best = StrengthTotals.bestSet(sets) { bodyWeight }
             val rivals = sets.filter { StrengthTotals.counts(it) && loadOf(it, bodyWeight) != null }
             if (rivals.isEmpty()) {
                 best.shouldBeNull()
@@ -213,13 +213,14 @@ class StrengthTotalsProperties : StringSpec({
     }
 
     "el descanso medio, si lo hay, cae entre el menor y el mayor de los descansos entre adyacentes que cuentan" {
-        checkAll(sessions) { sets ->
+        checkAll(sessions, targets) { sets, target ->
             val rests = sets
                 .filterNot { it.exercise == null && it.exerciseOrigin == FieldOrigin.CORRECTED }
                 .zipWithNext()
                 .filter { (a, b) -> StrengthTotals.counts(a) && StrengthTotals.counts(b) && a.exercise == b.exercise }
+                .filter { (a, _) -> target == null || a.exercise == target }
                 .map { (a, b) -> b.startMicros - a.endMicros }
-            val mean = StrengthTotals.meanRestMicros(sets)
+            val mean = StrengthTotals.meanRestMicros(sets, target)
             if (rests.isEmpty()) {
                 mean.shouldBeNull()
             } else {

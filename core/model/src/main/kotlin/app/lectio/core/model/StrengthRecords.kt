@@ -46,6 +46,13 @@ object StrengthDefinitions {
      * fuerza sin puerto no puede acabar en el modelo, que además no contesta `"service": "lectio-fuerza"`.
      */
     const val PC_PORT = 11435
+
+    /**
+     * El principio del `analyzerId` del modo de prueba del PC (`pc/fuerza/protocol.md` §3.4, G757): lo que manda es un
+     * guion y no una medida. Una sesión analizada por él no se hace definitiva nunca y no entra en el panel. Aquí y no
+     * en quien lo mira, porque lo miran dos —la parada y el panel— y tienen que decir lo mismo (G309).
+     */
+    const val REPLAY_ANALYZER_PREFIX = "replay/"
 }
 
 /** Los tres ejercicios que el detector sabe reconocer (encargo §2). Lo que no encaja en ninguno no es un cuarto. */

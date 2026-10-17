@@ -44,6 +44,7 @@ sealed interface Tonnage {
  *
  * Lo que **no** hace: no junta sesiones en un tonelaje, y [bestSet] no separa por ejercicio —quien llama le pasa las
  * series que quiere comparar—; no busca el peso corporal vigente ([BodyWeights]) y no estima el 1RM ([OneRepMax]).
+ * Lo que junta las sesiones de un periodo es [StrengthPanel].
  */
 object StrengthTotals {
     /**
@@ -95,32 +96,39 @@ object StrengthTotals {
     }
 
     /**
-     * La mejor serie de [sets]: la de más carga entre las que cuentan y tienen la carga conocida (con [bodyWeightKg]
-     * en las dominadas); con la misma carga, la de más reps; con las mismas, la primera de su sesión (`orderIndex`),
-     * y si aun así empatan, la primera de la lista. null si ninguna cumple: una serie con la carga sin medir no puede
-     * ser la mejor, porque no se sabe.
+     * La mejor serie de [sets]: la de más carga entre las que cuentan y tienen la carga conocida; con la misma carga,
+     * la de más reps; con las mismas, la primera de su sesión (`orderIndex`), y si aun así empatan, la primera de la
+     * lista. null si ninguna cumple: una serie con la carga sin medir no puede ser la mejor, porque no se sabe.
+     *
+     * La carga de las dominadas es el peso corporal vigente **de la sesión de cada serie**, que da [bodyWeightKg] —null
+     * si esa sesión no tiene ninguno—: las series de un periodo son de sesiones con pesos distintos (G766). Solo se le
+     * pregunta por las que llevan el peso corporal.
      */
     fun bestSet(
         sets: List<StrengthSetRecord>,
-        bodyWeightKg: Double?,
+        bodyWeightKg: (StrengthSetRecord) -> Double?,
     ): StrengthSetRecord? = sets
         .filter { counts(it) }
-        .mapNotNull { set -> loadOf(set, bodyWeightKg)?.let { load -> Candidate(set, load) } }
+        .mapNotNull { set -> knownLoad(set, bodyWeightKg)?.let { load -> Candidate(set, load) } }
         .minWithOrNull(BEST_FIRST)
         ?.set
 
     /**
      * El descanso medio, en micros del vídeo y redondeado hacia abajo: la media de los descansos entre series
-     * **adyacentes** de una misma sesión (por `orderIndex`) que cuentan las dos y son del mismo ejercicio; el que va
-     * de la banca a la sentadilla no es el descanso de ninguna de las dos. null si no hay ninguno.
+     * **adyacentes** de una misma sesión (por `orderIndex`) que cuentan las dos y son del mismo ejercicio —de
+     * [exercise] si se pide uno, y de cualquiera con null—; el que va de la banca a la sentadilla no es el descanso de
+     * ninguna de las dos. null si no hay ninguno.
      *
      * Antes de emparejar solo se quitan las que no eran una serie ([isNotASet]): una sin confirmar en medio **corta**
      * la pareja, porque podría ser otra serie del mismo ejercicio, y la 1 con la 3 sería un descanso con una serie
-     * dentro. Por lo mismo hay que pasarle todas las series de cada sesión, no solo las de un ejercicio. Las de
-     * sesiones distintas no se emparejan nunca.
+     * dentro. Por lo mismo hay que pasarle todas las series de cada sesión, también con un ejercicio: no solo las de
+     * ese. Las de sesiones distintas no se emparejan nunca.
      */
-    fun meanRestMicros(sets: List<StrengthSetRecord>): Long? {
-        val rests = sets.filterNot { isNotASet(it) }.groupBy { it.sessionId }.values.flatMap { restsOf(it) }
+    fun meanRestMicros(
+        sets: List<StrengthSetRecord>,
+        exercise: StrengthExercise?,
+    ): Long? {
+        val rests = sets.filterNot { isNotASet(it) }.groupBy { it.sessionId }.values.flatMap { restsOf(it, exercise) }
         return if (rests.isEmpty()) null else Math.floorDiv(rests.sum(), rests.size.toLong())
     }
 
@@ -147,25 +155,39 @@ object StrengthTotals {
 
     /**
      * La carga de una serie, o null si no se sabe: sin medir, sin la carga apuntada aunque su origen diga que la hay,
-     * o dominadas sin peso corporal vigente. Una carga que no es un número, o es negativa, tampoco se sabe.
+     * o dominadas sin peso corporal vigente ([bodyWeightKg] null). Una carga que no es un número, o es negativa,
+     * tampoco se sabe. La comparten el panel y el registro, para que una carga se sepa o no en los dos a la vez.
      */
-    private fun loadOf(
+    internal fun loadOf(
         set: StrengthSetRecord,
         bodyWeightKg: Double?,
+    ): Double? = knownLoad(set) { bodyWeightKg }
+
+    /** [loadOf] con el peso corporal de la serie, que solo se pide si lo lleva. */
+    private fun knownLoad(
+        set: StrengthSetRecord,
+        bodyWeightKg: (StrengthSetRecord) -> Double?,
     ): Double? {
         val load = when (set.loadOrigin) {
-            LoadOrigin.BODY_WEIGHT -> bodyWeightKg
+            LoadOrigin.BODY_WEIGHT -> bodyWeightKg(set)
             LoadOrigin.UNMEASURED -> null
             LoadOrigin.DETECTED, LoadOrigin.CONFIRMED, LoadOrigin.CORRECTED -> set.loadKg
         }
         return load?.takeIf { it.isFinite() && it >= 0.0 }
     }
 
-    /** Los descansos de una sesión entre series adyacentes que cuentan las dos y son del mismo ejercicio. */
-    private fun restsOf(session: List<StrengthSetRecord>): List<Long> = session
+    /**
+     * Los descansos de una sesión entre series adyacentes que cuentan las dos y son del mismo ejercicio: el pedido, o
+     * cualquiera con null.
+     */
+    private fun restsOf(
+        session: List<StrengthSetRecord>,
+        exercise: StrengthExercise?,
+    ): List<Long> = session
         .sortedBy { it.orderIndex }
         .zipWithNext()
         .filter { (previous, next) -> counts(previous) && counts(next) && previous.exercise == next.exercise }
+        .filter { (previous, _) -> exercise == null || previous.exercise == exercise }
         .map { (previous, next) -> next.startMicros - previous.endMicros }
 
     private class Candidate(

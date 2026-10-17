@@ -3,9 +3,14 @@ package app.lectio.engine.strength
 import app.lectio.core.model.BodyWeightRecord
 import app.lectio.core.model.CaptureFormat
 import app.lectio.core.model.DiscSpec
+import app.lectio.core.model.DoubtKind
+import app.lectio.core.model.DoubtMoment
+import app.lectio.core.model.DoubtOutcome
+import app.lectio.core.model.DoubtRaisedBy
 import app.lectio.core.model.FieldOrigin
 import app.lectio.core.model.LoadOrigin
 import app.lectio.core.model.StrengthConfigSnapshot
+import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthLinkMode
@@ -82,6 +87,7 @@ internal object StrengthFixtures {
         startMicros: Long = orderIndex * 120 * SECOND,
         endMicros: Long = startMicros + 30 * SECOND,
         sessionId: String = "s1",
+        discsRead: String? = null,
     ): StrengthSetRecord = StrengthSetRecord(
         id = "$sessionId-$orderIndex",
         sessionId = sessionId,
@@ -99,26 +105,61 @@ internal object StrengthFixtures {
         loadOrigin = loadOrigin,
         detectedLoadKg = loadKg,
         loadConfidence = 0.9,
-        discsRead = null,
+        discsRead = discsRead,
         clipName = null,
         clipSha256 = null,
     )
 
+    @Suppress("LongParameterList") // los instantes, las marcas y la velocidad: cada test pone solo los suyos
     fun repRecord(
         bottomReached: Boolean?,
         topReached: Boolean?,
         setId: String = "s1-0",
+        repIndex: Int = 0,
+        startMicros: Long = 0,
+        turnMicros: Long = startMicros + SECOND,
+        endMicros: Long = turnMicros + SECOND,
+        velocityCmPerS: Double? = null,
     ): StrengthRepRecord = StrengthRepRecord(
         setId = setId,
-        repIndex = 0,
-        startMicros = 0,
-        turnMicros = SECOND,
-        endMicros = 2 * SECOND,
+        repIndex = repIndex,
+        startMicros = startMicros,
+        turnMicros = turnMicros,
+        endMicros = endMicros,
         confidence = 0.9,
         bottomReached = bottomReached,
         topReached = topReached,
-        meanConcentricVelocityCmPerS = null,
+        meanConcentricVelocityCmPerS = velocityCmPerS,
         rangeOfMotionCm = null,
+    )
+
+    /** Una duda sobre la serie [setId] de la sesión `"s1"`, contestada o no, con lo detectado y lo respondido. */
+    @Suppress("LongParameterList") // cada campo que dice cómo se contestó, con su nombre
+    fun doubt(
+        id: String,
+        setId: String?,
+        kind: DoubtKind,
+        detected: String?,
+        answer: String?,
+        outcome: DoubtOutcome,
+        moment: DoubtMoment = DoubtMoment.REST,
+        raisedBy: DoubtRaisedBy = DoubtRaisedBy.DETECTOR,
+        sessionId: String = "s1",
+    ): StrengthDoubtRecord = StrengthDoubtRecord(
+        id = id,
+        sessionId = sessionId,
+        setId = setId,
+        setStartMicros = 0,
+        kind = kind,
+        raisedBy = raisedBy,
+        moment = moment,
+        confidence = if (raisedBy == DoubtRaisedBy.DETECTOR) 0.5 else null,
+        detected = detected,
+        answer = answer,
+        outcome = outcome,
+        askedAt = null,
+        answeredAt = null,
+        reaskOf = null,
     )
 
     fun weight(
@@ -141,23 +182,31 @@ internal object StrengthFixtures {
         loadDoubtThreshold = loadThreshold,
     ).snapshot(CAPTURE)
 
-    /** Una sesión de 45 minutos con el congelado de fábrica; solo cambian su id y si su registro es definitivo. */
+    /**
+     * Una sesión de 45 minutos con el congelado de fábrica; cambian su id, cuándo empieza, si su registro es
+     * definitivo, qué la analizó, cuánto duró y, si hace falta, el congelado.
+     */
+    @Suppress("LongParameterList") // cada campo que decide el panel, con su nombre; cada test pone solo los suyos
     fun session(
         id: String = "s1",
         registryState: StrengthRegistryState = StrengthRegistryState.DEFINITIVE,
+        startedAt: Instant = SESSION_START,
+        analyzerId: String? = "detector-de-prueba",
+        recordedDurationMicros: Long? = 45L * 60 * SECOND,
+        config: StrengthConfigSnapshot = config(),
     ): StrengthSessionRecord {
         val definitive = registryState == StrengthRegistryState.DEFINITIVE
         return StrengthSessionRecord(
             id = id,
-            startedAt = SESSION_START,
-            endedAt = SESSION_START.plusSeconds(45L * 60),
+            startedAt = startedAt,
+            endedAt = startedAt.plusSeconds(45L * 60),
             endReason = StrengthEndReason.USER_STOPPED,
-            recordedDurationMicros = 45L * 60 * SECOND,
+            recordedDurationMicros = recordedDurationMicros,
             linkMode = StrengthLinkMode.LIVE,
             liveGapCount = 0,
             registryState = registryState,
-            definitiveAt = if (definitive) SESSION_START.plusSeconds(46L * 60) else null,
-            analyzerId = "detector-de-prueba",
+            definitiveAt = if (definitive) startedAt.plusSeconds(46L * 60) else null,
+            analyzerId = analyzerId,
             analyzerThresholdsHash = "umbrales-de-prueba",
             unreliable = false,
             uploadState = StrengthUploadState.NOT_NEEDED,
@@ -168,11 +217,12 @@ internal object StrengthFixtures {
             videoDeletedAt = null,
             deviceModel = "tableta de prueba",
             appVersionCode = 3,
-            config = config(),
+            config = config,
         )
     }
 
-    private val SESSION_START: Instant = Instant.parse("2026-10-16T18:00:00Z")
+    /** Cuándo empieza la sesión de fábrica: el 16-10-2026 a las 18:00 UTC. */
+    val SESSION_START: Instant = Instant.parse("2026-10-16T18:00:00Z")
 
     /** La captura de la tableta en vertical, la de fábrica. */
     private val CAPTURE = CaptureFormat(
