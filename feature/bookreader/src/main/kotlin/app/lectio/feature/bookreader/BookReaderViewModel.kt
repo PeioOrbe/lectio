@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.HighlightColor
 import app.lectio.core.model.coherent
+import app.lectio.core.ui.marks.MarkKey
 import app.lectio.core.ui.reading.ReadingStopwatch
 import app.lectio.domain.BookSearch
 import app.lectio.domain.ComfortBook
@@ -179,6 +180,9 @@ class BookReaderViewModel internal constructor(
     private var screenHeld = true
     private var pageVersion = 0
 
+    /** El porcentaje del libro en un offset del cuerpo (el de cada marca); una sola función, para la igualdad. */
+    private val percentOf: (Int) -> Int = { offset -> book?.words?.let { it.percentAt(it.wordAt(offset)) } ?: 0 }
+
     init {
         collect(touches.screenTimeout()) { release() }
     }
@@ -211,6 +215,7 @@ class BookReaderViewModel internal constructor(
             BookReaderIntent.ClearSelection -> setSelection(null)
             is BookReaderIntent.Highlight -> highlight(intent.color)
             BookReaderIntent.DeleteHighlight -> deleteHighlight()
+            is BookReaderIntent.DeleteMark -> deleteMark(intent.key)
             is BookReaderIntent.SaveNote -> saveNote(intent.text)
             is BookReaderIntent.OpenSheet -> openSheet(intent.sheet)
             BookReaderIntent.CloseSheet -> closeSheet()
@@ -224,6 +229,7 @@ class BookReaderViewModel internal constructor(
             is BookReaderIntent.Focus -> onFocus(intent.focused)
             BookReaderIntent.Touched -> hold()
             BookReaderIntent.Back -> back()
+            BookReaderIntent.Leave -> exit()
         }
     }
 
@@ -607,6 +613,12 @@ class BookReaderViewModel internal constructor(
         launchSafely { writer.remove(id) }
     }
 
+    /** Quita una marca de «Marcadores y subrayados» (G612); si era el subrayado seleccionado, se va con él. */
+    private fun deleteMark(key: MarkKey) {
+        if (key is MarkKey.Highlight && selection?.highlightId == key.id) setSelection(null)
+        launchSafely { use.removeMark(key) }
+    }
+
     /** La nota del panel: la de su subrayado o la de lo seleccionado, que se subraya al guardarla. */
     private fun saveNote(text: String?) {
         val writer = marksWriter ?: return
@@ -750,6 +762,7 @@ class BookReaderViewModel internal constructor(
             readChapters = readChaptersOf(b, overview),
             bookQuizVisible = bookQuizVisible,
             pageVersion = pageVersion,
+            percentAt = percentOf,
         )
     }
 
@@ -807,6 +820,12 @@ class BookReaderViewModel internal constructor(
         @OptIn(FlowPreview::class)
         fun Flow<Long>.screenTimeout(): Flow<Long> = debounce(SCREEN_HOLD_MILLIS)
     }
+}
+
+/** Quita la marca [key]: el marcador o el subrayado, con su nota. No toca ninguna sesión: no es una medida. */
+private suspend fun BookReaderUseCases.removeMark(key: MarkKey) = when (key) {
+    is MarkKey.Bookmark -> markActions.removeBookmark(key.id)
+    is MarkKey.Highlight -> markActions.removeHighlight(key.id)
 }
 
 /**

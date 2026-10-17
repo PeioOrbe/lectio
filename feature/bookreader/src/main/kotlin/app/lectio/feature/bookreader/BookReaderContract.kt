@@ -2,6 +2,7 @@ package app.lectio.feature.bookreader
 
 import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.HighlightColor
+import app.lectio.core.ui.marks.MarkKey
 import app.lectio.domain.BookChapter
 import app.lectio.domain.ComfortUnavailable
 import app.lectio.domain.DeviceContext
@@ -118,6 +119,10 @@ sealed interface BookReaderUiState {
      * - [readChapters]: los `BookChapter.index` de los capítulos con todos sus trozos leídos (la marca del índice).
      * - [bookQuizVisible]: «Fin» ofrece el cuestionario del libro, con la regla de la ficha (`visible`).
      * - [pageVersion]: cambia con la página, las marcas o la selección: el lienzo la lee al dibujar.
+     * - [percentAt]: el porcentaje del libro en un offset del cuerpo, con la regla de la ficha
+     *   (`BodyWordMap.percentAt` de `wordAt`): el de cada marca en «Marcadores y subrayados». Es un **sitio** y no
+     *   lo leído. Es siempre la misma función mientras el libro está abierto, así que no cambia la igualdad del
+     *   estado de una pasada a otra.
      */
     data class Reading(
         val title: String,
@@ -147,6 +152,7 @@ sealed interface BookReaderUiState {
         val readChapters: Set<Int>,
         val bookQuizVisible: Boolean,
         val pageVersion: Int,
+        val percentAt: (bodyOffset: Int) -> Int,
     ) : BookReaderUiState {
         /** «Quedan N páginas del capítulo»: solo con X e Y conocidos; 0 es «Última página del capítulo». */
         val pagesLeftInChapter: Int?
@@ -210,6 +216,12 @@ sealed interface BookReaderIntent {
     /** Borrar el subrayado seleccionado, con su nota. */
     data object DeleteHighlight : BookReaderIntent
 
+    /**
+     * Quitar una marca desde «Marcadores y subrayados» (G612): el marcador o el subrayado [key], con su nota. Si es
+     * el subrayado seleccionado, la selección se va con él. La lista ya pidió confirmación si tenía nota.
+     */
+    data class DeleteMark(val key: MarkKey) : BookReaderIntent
+
     /** Guardar la nota del panel [ReaderSheet.Note]; null o en blanco, sin nota. */
     data class SaveNote(val text: String?) : BookReaderIntent
 
@@ -249,6 +261,13 @@ sealed interface BookReaderIntent {
 
     /** «Atrás»: cierra la selección, el panel, las barras y, si no queda nada, sale. */
     data object Back : BookReaderIntent
+
+    /**
+     * Salir ya, **sin** recorrer el orden de [Back]: la flecha de la barra de arriba, «Cerrar el libro» de «Fin» y
+     * «Volver» de «No disponible». Sale como [Back] cuando no queda nada que cerrar: guarda y cierra la sesión,
+     * espera a que esté escrito y pide [BookReaderEvent.Exit]. Con las barras a la vista, [Back] solo las escondería.
+     */
+    data object Leave : BookReaderIntent
 }
 
 /** Lo que el lector cómodo le pide a la navegación. */
