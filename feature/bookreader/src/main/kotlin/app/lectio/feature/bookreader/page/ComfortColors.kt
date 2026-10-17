@@ -3,6 +3,7 @@ package app.lectio.feature.bookreader.page
 import androidx.compose.ui.graphics.Color
 import app.lectio.core.model.HighlightColor
 import app.lectio.core.model.ReaderTheme
+import app.lectio.core.ui.marks.markTone
 
 // Lo que la página rica pinta además del texto (capa C, §4 «Dibujo»): los subrayados (G594), la selección y
 // el adorno del cambio de escena. Todo va **debajo** del texto o aparte de él, y con transparencia: el texto
@@ -15,7 +16,8 @@ import app.lectio.core.model.ReaderTheme
 //
 // Un subrayado se guarda por su nombre ([HighlightColor]): el color que se pinta lo decide aquí el tema, así
 // que el mismo amarillo sale más apagado en los temas oscuros, donde un amarillo vivo al 45 % dejaría el
-// texto claro por debajo del 4,5:1.
+// texto claro por debajo del 4,5:1. Los tonos opacos son los de `markTone` (`:core:ui`), que comparte la ficha
+// (G639); aquí se les pone la transparencia de la página.
 
 /** La transparencia de un subrayado en los temas claros (claro y sepia). */
 private const val LIGHT_HIGHLIGHT_ALPHA = 0.35f
@@ -29,17 +31,8 @@ private const val SELECTION_ALPHA = 0.25f
 /** El adorno del cambio de escena: el color del texto al 60 % (§4 «Bloques»). */
 private const val DECORATION_ALPHA = 0.6f
 
-// Los tonos de cada subrayado, antes de su transparencia. En los temas claros, vivos; en los oscuros, más
-// apagados. Los contrastes con el texto, compuestos sobre el fondo, los da `ComfortColorsTest`: el peor es
-// el amarillo del tema oscuro, con 5,7:1.
-private val YELLOW_ON_LIGHT = Color(0xFFFFD23F)
-private val GREEN_ON_LIGHT = Color(0xFF5CC46B)
-private val BLUE_ON_LIGHT = Color(0xFF4C9BEA)
-private val PINK_ON_LIGHT = Color(0xFFF2709C)
-private val YELLOW_ON_DARK = Color(0xFFD9A92B)
-private val GREEN_ON_DARK = Color(0xFF4FA85A)
-private val BLUE_ON_DARK = Color(0xFF4A8FD9)
-private val PINK_ON_DARK = Color(0xFFD9617F)
+// Los contrastes del texto con cada tono a su transparencia, compuestos sobre el fondo, los da
+// `ComfortColorsTest`: el peor es el amarillo del tema oscuro, con 5,7:1.
 
 /**
  * El color con que se pinta un subrayado [color] en el tema [theme], **ya con su transparencia**: al 35 % en
@@ -50,13 +43,7 @@ fun highlightColor(
     theme: ReaderTheme,
 ): Color {
     val dark = theme.isDarkPage()
-    val tone = when (color) {
-        HighlightColor.YELLOW -> if (dark) YELLOW_ON_DARK else YELLOW_ON_LIGHT
-        HighlightColor.GREEN -> if (dark) GREEN_ON_DARK else GREEN_ON_LIGHT
-        HighlightColor.BLUE -> if (dark) BLUE_ON_DARK else BLUE_ON_LIGHT
-        HighlightColor.PINK -> if (dark) PINK_ON_DARK else PINK_ON_LIGHT
-    }
-    return tone.copy(alpha = if (dark) DARK_HIGHLIGHT_ALPHA else LIGHT_HIGHLIGHT_ALPHA)
+    return markTone(color, dark).copy(alpha = if (dark) DARK_HIGHLIGHT_ALPHA else LIGHT_HIGHLIGHT_ALPHA)
 }
 
 /**

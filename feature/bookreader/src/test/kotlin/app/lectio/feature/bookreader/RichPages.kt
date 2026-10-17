@@ -4,6 +4,7 @@ import android.content.Context
 import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.StyleKind
 import app.lectio.core.model.StyleSpan
+import app.lectio.core.ui.layout.WIDE_MIN_WIDTH_DP
 import app.lectio.feature.bookreader.page.BookLayoutInput
 import app.lectio.feature.bookreader.page.BookPaginator
 import app.lectio.feature.bookreader.page.Decoration
@@ -22,7 +23,7 @@ internal object RichPages {
     /**
      * La pantalla entera de [context] —ancho, alto y densidad de sus `displayMetrics`— con los ajustes
      * [comfort], sin recorte de cámara y sin barras: la página a pantalla completa, como la medirá el lector
-     * cómodo. La tableta es la clase de ancho de G618, `screenWidthDp ≥ 700` 🟦.
+     * cómodo. La tableta es la clase de ancho de G618, `screenWidthDp ≥ WIDE_MIN_WIDTH_DP` 🟦, el umbral de `:core:ui`.
      */
     fun screenSpec(
         context: Context,
@@ -36,7 +37,7 @@ internal object RichPages {
             cutoutTopPx = 0,
             cutoutBottomPx = 0,
             comfort = comfort,
-            tablet = context.resources.configuration.screenWidthDp >= TABLET_MIN_WIDTH_DP,
+            tablet = context.resources.configuration.screenWidthDp >= WIDE_MIN_WIDTH_DP,
         )
     }
 
@@ -106,9 +107,6 @@ internal object RichPages {
     /** Si [page] dibuja los tres puntos de un cambio de escena: si lleva el primer renglón de su adorno. */
     private fun LaidOutPage.drawsSceneBreak(): Boolean =
         slices.any { it.decoration == Decoration.SCENE_BREAK && it.firstLine == 0 }
-
-    /** G618 🟦: desde este ancho, en dp, la pantalla es una tableta y cambian los márgenes de arriba y abajo. */
-    private const val TABLET_MIN_WIDTH_DP = 700
 
     /** Lo más que se espera al paginador antes de dar el test por colgado. */
     private const val TIMEOUT_MS = 120_000L

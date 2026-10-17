@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.lectio.core.i18n.R as I18nR
 import app.lectio.domain.BookChapter
 import app.lectio.feature.bookreader.R
 import app.lectio.feature.bookreader.bars.ComfortChrome
@@ -212,12 +213,13 @@ private fun stateText(
 /**
  * El nombre de un capítulo en el lector cómodo: su etiqueta, tal como vino; sin ella, «Antes del primer título» si
  * tiene segmento (lo que va antes del primer título de un libro con capítulos) o «El texto entero» si no lo tiene
- * (el único capítulo de un texto sin capítulos), como en el cuestionario del libro.
+ * (el único capítulo de un texto sin capítulos), como en el cuestionario del libro. «Antes del primer título» es la
+ * cadena de `:core:i18n` que comparte con la pestaña «Capítulos» de la ficha (G654): el mismo tramo, el mismo nombre.
  */
 @Composable
 internal fun chapterTitle(chapter: BookChapter): String = when {
     chapter.label.isNotBlank() -> chapter.label
-    chapter.segmentId != null -> stringResource(R.string.bookreader_toc_untitled_start)
+    chapter.segmentId != null -> stringResource(I18nR.string.book_untitled_start)
     else -> stringResource(R.string.bookreader_toc_whole_text)
 }
 

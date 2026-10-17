@@ -197,19 +197,19 @@ fun MarksList(
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     val shown = remember(rows, filter) { rows.filter(filter::admits) }
     Column(modifier) {
-        if (rows.isNotEmpty()) FilterRow(rows, filter, onFilter = { filter = it })
+        if (rows.isNotEmpty()) MarkFilterRow(rows, filter, onFilter = { filter = it })
         when {
             rows.isEmpty() -> EmptyMarks(R.string.marks_empty, R.string.marks_empty_hint)
             shown.isEmpty() -> EmptyMarks(emptyTextOf(filter), hint = null)
             else -> LazyColumn(Modifier.fillMaxWidth()) {
                 items(shown, key = { it.listKey }) { row ->
-                    MarkItem(
+                    MarkRowItem(
                         row = row,
                         swatch = swatch,
                         onOpen = onOpen,
                         onEditNote = onEditNote,
                         onRemove = {
-                            if (row.key is MarkKey.Highlight && row.hasNote) {
+                            if (row.removalNeedsConfirmation) {
                                 removing = row.key.id
                             } else {
                                 onDelete(row.key)
@@ -230,6 +230,13 @@ fun MarksList(
         )
     }
 }
+
+/**
+ * Si quitar la marca de [this] pide confirmación (G612): solo un subrayado con una nota que enseñar, porque la nota
+ * es texto del lector que no se rehace subrayando otra vez. La regla de [MarksList], pública para que la pestaña
+ * «Marcas» de la ficha pregunte en el mismo caso.
+ */
+val MarkRow.removalNeedsConfirmation: Boolean get() = key is MarkKey.Highlight && hasNote
 
 /**
  * La confirmación de quitar un subrayado **con nota**: «¿Quitar el subrayado?», que se lleva su nota. La usan la
@@ -282,8 +289,13 @@ internal fun displayedQuote(row: MarkRow): String {
     return if (cut && text.isNotEmpty()) "$text$ELLIPSIS" else text
 }
 
+/**
+ * Los tres filtros de la maqueta con su cuenta —«Todo · 5», «Marcadores · 2», «Con nota · 1»—, en una fila que se
+ * desplaza si no caben. Elegir uno llama a [onFilter]; el elegido lo guarda quien la usa. Pública para la pestaña
+ * «Marcas» de la ficha, que pone las filas dentro de su propia lista (G655).
+ */
 @Composable
-private fun FilterRow(
+fun MarkFilterRow(
     rows: List<MarkRow>,
     filter: MarkFilter,
     onFilter: (MarkFilter) -> Unit,
@@ -323,8 +335,9 @@ private fun FilterRow(
     }
 }
 
+/** El aviso de una lista sin marcas que enseñar: [text] y, debajo y en gris, [hint] si lo hay. */
 @Composable
-private fun EmptyMarks(
+fun EmptyMarks(
     @StringRes text: Int,
     @StringRes hint: Int?,
 ) {
@@ -339,13 +352,20 @@ private fun EmptyMarks(
     }
 }
 
+/**
+ * Una fila de la lista (G612): la barra del color, dónde está, la cita, la nota y sus acciones, con la raya de
+ * debajo. Tocarla llama a [onOpen] con su [MarkRow.bodyOffset]; «Quitar» llama a [onRemove] sin preguntar —la
+ * confirmación la decide quien la usa, con [removalNeedsConfirmation]—. Con [editable] en false no ofrece añadir
+ * ni editar la nota (la ficha: la nota se edita en el lector, G655), y [onEditNote] no se llama nunca.
+ */
 @Composable
-private fun MarkItem(
+fun MarkRowItem(
     row: MarkRow,
     swatch: (HighlightColor) -> Color,
     onOpen: (Int) -> Unit,
     onEditNote: (String) -> Unit,
     onRemove: () -> Unit,
+    editable: Boolean = true,
 ) {
     Row(
         Modifier
@@ -373,7 +393,7 @@ private fun MarkItem(
                 overflow = TextOverflow.Ellipsis,
             )
             if (row.hasNote) NoteBox(row.note.orEmpty())
-            MarkActionsRow(row, onEditNote, onRemove)
+            MarkActionsRow(row, editable, onEditNote, onRemove)
         }
     }
     HorizontalDivider(color = dividerColor())
@@ -411,12 +431,13 @@ private fun NoteBox(note: String) {
 @Composable
 private fun MarkActionsRow(
     row: MarkRow,
+    editable: Boolean,
     onEditNote: (String) -> Unit,
     onRemove: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val key = row.key
-        if (key is MarkKey.Highlight) {
+        if (editable && key is MarkKey.Highlight) {
             TextButton(onClick = { onEditNote(key.id) }, contentPadding = ACTION_PADDING) {
                 Text(stringResource(if (row.hasNote) R.string.marks_note_edit else R.string.marks_note_add))
             }

@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.TextGenre
+import app.lectio.core.ui.cover.CoverArt
 import app.lectio.core.ui.text.genreLabel
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle

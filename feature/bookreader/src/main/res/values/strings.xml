@@ -84,7 +84,6 @@
     <string name="bookreader_toc_current">Estás aquí</string>
     <string name="bookreader_toc_read">Leído</string>
     <string name="bookreader_toc_current_read">Estás aquí · Leído</string>
-    <string name="bookreader_toc_untitled_start">Antes del primer título</string>
     <string name="bookreader_toc_whole_text">El texto entero</string>
     <string name="bookreader_toc_quiz">Preguntas (%1$d)</string>
     <plurals name="bookreader_toc_quiz_description">

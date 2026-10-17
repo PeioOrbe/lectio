@@ -23,6 +23,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lectio.core.model.ComfortPreferences
+import app.lectio.core.ui.layout.WIDE_MIN_WIDTH_DP
 import app.lectio.core.ui.presentation.ReadingWindowEffects
 import app.lectio.core.ui.presentation.deviceContext
 import app.lectio.core.ui.reading.WindowFocusEffect
@@ -172,5 +173,8 @@ private fun MeasuredScreen(
     }
 }
 
-/** G618 🟦: desde este ancho, en dp, la pantalla es una tableta (márgenes de arriba y abajo, barra en una fila). */
-internal const val TABLET_MIN_WIDTH_DP = 700
+/**
+ * G618 🟦: desde este ancho, en dp, la pantalla es una tableta (márgenes de arriba y abajo, barra en una fila). Es el
+ * umbral de toda la app, `WIDE_MIN_WIDTH_DP` de `:core:ui` (G639): aquí solo conserva su nombre.
+ */
+internal const val TABLET_MIN_WIDTH_DP = WIDE_MIN_WIDTH_DP

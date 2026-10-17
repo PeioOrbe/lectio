@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lectio.core.ui.icons.LineIcons
 import app.lectio.feature.bookreader.R
 
 /**
@@ -87,7 +88,7 @@ fun TopBar(
     ) {
         if (tablet) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BarIcon(ComfortIcons.back, stringResource(R.string.bookreader_bar_back), chrome, onBack)
+                BarIcon(LineIcons.back, stringResource(R.string.bookreader_bar_back), chrome, onBack)
                 TitleBlock(title, chapter, chrome, Modifier.weight(1f))
                 ToolIcons(tools, chrome)
                 if (canBookmark) BookmarkIcon(bookmarked, chrome, onBookmark)
@@ -98,7 +99,7 @@ fun TopBar(
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BarIcon(ComfortIcons.back, stringResource(R.string.bookreader_bar_back), chrome, onBack)
+                BarIcon(LineIcons.back, stringResource(R.string.bookreader_bar_back), chrome, onBack)
                 TitleBlock(title, chapter, chrome, Modifier.weight(1f))
                 if (canBookmark) BookmarkIcon(bookmarked, chrome, onBookmark)
             }
@@ -158,9 +159,9 @@ private fun ToolIcons(
     tools: BarTools,
     chrome: ComfortChrome,
 ) {
-    BarIcon(ComfortIcons.toc, stringResource(R.string.bookreader_bar_toc), chrome, tools.onToc)
-    BarIcon(ComfortIcons.marks, stringResource(R.string.bookreader_bar_marks), chrome, tools.onMarks)
-    BarIcon(ComfortIcons.search, stringResource(R.string.bookreader_bar_search), chrome, tools.onSearch)
+    BarIcon(LineIcons.toc, stringResource(R.string.bookreader_bar_toc), chrome, tools.onToc)
+    BarIcon(LineIcons.marks, stringResource(R.string.bookreader_bar_marks), chrome, tools.onMarks)
+    BarIcon(LineIcons.search, stringResource(R.string.bookreader_bar_search), chrome, tools.onSearch)
     AaButton(chrome, tools.onAa)
 }
 
@@ -189,7 +190,7 @@ private fun BookmarkIcon(
     )
     IconButton(onClick = onClick, modifier = Modifier.size(TOUCH_TARGET)) {
         Icon(
-            if (bookmarked) ComfortIcons.bookmarked else ComfortIcons.bookmark,
+            if (bookmarked) LineIcons.bookmarked else LineIcons.bookmark,
             contentDescription = description,
             tint = if (bookmarked) chrome.accent else chrome.content,
         )
@@ -230,7 +231,7 @@ private fun TrainPill(
         contentPadding = PaddingValues(start = 10.dp, end = 14.dp),
         modifier = modifier.heightIn(min = TOUCH_TARGET),
     ) {
-        Icon(ComfortIcons.train, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(LineIcons.train, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text(
             stringResource(R.string.bookreader_bar_train),
