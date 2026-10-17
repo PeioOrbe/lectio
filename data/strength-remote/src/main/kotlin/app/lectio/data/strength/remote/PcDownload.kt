@@ -7,6 +7,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
@@ -46,11 +47,17 @@ private const val HEX_RADIX = 16
 private const val CLIP_PREFIX = "clip-"
 private const val CLIP_SUFFIX = ".mp4"
 
-/** Adónde va un clip y cómo se comprueba: su carpeta, el SHA-256 que tiene que tener y el tope. */
+/**
+ * Adónde va un clip y cómo se comprueba: su carpeta, el SHA-256 que tiene que tener y el tope.
+ *
+ * @property leftovers true hasta que se guarda el primer clip de este proceso, que antes borra los que dejó en
+ *   [directory] uno anterior ([sweep]); lo comparten todas las descargas del enlace.
+ */
 internal class ClipTarget(
     val directory: File,
     val sha256: String,
     val maxBytes: Long,
+    val leftovers: AtomicBoolean = AtomicBoolean(false),
 )
 
 /**
@@ -108,6 +115,7 @@ private fun save(
     body: ResponseBody,
     target: ClipTarget,
 ): ClipDownload {
+    if (target.leftovers.compareAndSet(true, false)) sweep(target.directory)
     val file = if (body.contentLength() > target.maxBytes) null else newClipFile(target.directory)
     var outcome: ClipDownload = ClipDownload.Corrupt
     try {
@@ -160,6 +168,16 @@ private fun copy(
         }
     }
     return if (total > maxBytes) null else digest.digest().toHex()
+}
+
+/**
+ * Borra de [directory] los clips que dejó un proceso anterior: uno que murió con un clip abierto no llegó a borrarlo, y
+ * si no, se quedaría en la caché hasta que el sistema la purgara. Se hace al guardar el primero de cada proceso, cuando
+ * ninguno de los que hay puede ser de este: quien enseña un clip no pide otro hasta cerrarlo.
+ */
+private fun sweep(directory: File) {
+    directory.listFiles { file -> file.name.startsWith(CLIP_PREFIX) && file.name.endsWith(CLIP_SUFFIX) }
+        ?.forEach { it.delete() }
 }
 
 /** Un fichero nuevo y vacío en [directory], con un nombre que no tiene otro; null si no se puede crear. */

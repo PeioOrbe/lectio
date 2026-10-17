@@ -13,6 +13,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
+import java.io.File
 import java.security.MessageDigest
 import kotlin.random.Random
 import kotlinx.serialization.json.Json
@@ -119,6 +120,38 @@ class OkHttpClipsTest : StringSpec({
                 withClue("el SHA-256 guardado se compara sin mirar mayúsculas, y cada descarga va a su fichero") {
                     val again = link.downloadClip(pc.pairing(), SAMPLE_ID, SAMPLE_CLIP, sha256Hex(clip).uppercase())
                     (again.shouldBeInstanceOf<ClipDownload.Saved>().file == file) shouldBe false
+                }
+            }
+        }
+    }
+
+    "el primer clip que se guarda en un proceso borra los que dejó otro; los siguientes no tocan nada" {
+        val clip = Random(17).nextBytes(3_000)
+        withClipsDirectory { directory ->
+            withPc { pc ->
+                val leftover = File(directory, "clip-123.mp4").apply { writeBytes(byteArrayOf(1)) }
+                val unrelated = File(directory, "otra-cosa.txt").apply { writeBytes(byteArrayOf(2)) }
+                val link = testLink(directory)
+                pc.enqueue(reply(404, """{"error": "not_found"}"""))
+                withClue("sin guardar ninguno, no se borra nada") {
+                    link.downloadClip(pc.pairing(), SAMPLE_ID, SAMPLE_CLIP, sha256Hex(clip)) shouldBe
+                        ClipDownload.NotOnPc
+                    leftover.exists() shouldBe true
+                }
+
+                pc.enqueue(mp4(clip))
+                val first = link.downloadClip(pc.pairing(), SAMPLE_ID, SAMPLE_CLIP, sha256Hex(clip))
+                    .shouldBeInstanceOf<ClipDownload.Saved>().file
+
+                withClue("el del proceso anterior, fuera; lo que no es un clip, se queda") {
+                    leftover.exists() shouldBe false
+                    unrelated.exists() shouldBe true
+                }
+                pc.enqueue(mp4(clip))
+                link.downloadClip(pc.pairing(), SAMPLE_ID, SAMPLE_CLIP, sha256Hex(clip))
+                    .shouldBeInstanceOf<ClipDownload.Saved>()
+                withClue("el segundo no borra el primero, que puede estar enseñándose") {
+                    first.exists() shouldBe true
                 }
             }
         }

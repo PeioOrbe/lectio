@@ -13,6 +13,7 @@ import app.lectio.domain.strength.UploadResult
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -37,7 +38,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
  *
  * **Un clip se descarga en flujo a un fichero nuevo de [clipsDirectory]**, la caché de la tableta, comprobado contra
  * su SHA-256 mientras se escribe y con un tope de [maxClipBytes] ([download]): nunca entero en memoria, y nunca por
- * `exchange`, que lee como mucho [MAX_REPLY_BYTES]. El fichero es de quien lo pide, que lo borra al acabar.
+ * `exchange`, que lee como mucho [MAX_REPLY_BYTES]. El fichero es de quien lo pide, que lo borra al acabar; el primero
+ * que se guarda en cada proceso borra antes los que dejó uno anterior que murió con un clip abierto ([leftovers]).
  *
  * **Lo que no hace**: decidir nada —si se graba con directo, qué es un hueco, cuándo se reintenta, cuánto mide un
  * trozo o qué clips se piden y cuándo se borra es de `:domain`—, leer la grabación del disco, ni registrar nada: ni
@@ -53,6 +55,9 @@ internal class OkHttpStrengthPcLink(
 ) : StrengthPcLink {
     /** El cliente de todo el enlace ([strengthHttpClient]). */
     internal val client: OkHttpClient = strengthHttpClient()
+
+    /** Si quedan por borrar los clips de un proceso anterior: hasta que se guarda el primero de este ([ClipTarget]). */
+    private val leftovers = AtomicBoolean(true)
 
     /**
      * El mismo cliente —su reserva de conexiones y sus hilos— con 300 s para leer: `complete` espera a que el PC lea la
@@ -192,7 +197,8 @@ internal class OkHttpStrengthPcLink(
         sha256: String,
     ): ClipDownload {
         val url = pairing.endpoint.lanUrl(sessionPath(sessionId, CLIPS, name)) ?: return ClipDownload.Unreachable
-        return client.download(requestTo(url, pairing.token).build(), ClipTarget(clipsDirectory, sha256, maxClipBytes))
+        val target = ClipTarget(clipsDirectory, sha256, maxClipBytes, leftovers)
+        return client.download(requestTo(url, pairing.token).build(), target)
     }
 
     /** `DELETE /v1/sessions/{id}/recording` (`protocol.md` §2.4): true solo con su `200 {"deleted": n}`. */
