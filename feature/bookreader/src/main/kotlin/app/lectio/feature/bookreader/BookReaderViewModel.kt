@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.HighlightColor
 import app.lectio.core.model.coherent
+import app.lectio.core.ui.cover.CoverUi
 import app.lectio.core.ui.marks.MarkKey
 import app.lectio.core.ui.reading.ReadingStopwatch
 import app.lectio.domain.BookSearch
@@ -19,6 +20,7 @@ import app.lectio.domain.ComfortPaceSample
 import app.lectio.domain.ComfortPresentation
 import app.lectio.domain.ComfortSessions
 import app.lectio.domain.ComfortStep
+import app.lectio.domain.CoverLookup
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.FindFirstUnread
 import app.lectio.domain.MarkActions
@@ -80,9 +82,10 @@ import kotlinx.coroutines.withContext
  * (ajuste 13) se cambia una vez por la de verdad cuando las fronteras llegan a ella.
  *
  * **Al abrir** se aterriza como dice [Landings.first]; antes, se cierra la sesión que un proceso muerto dejó
- * abierta (G634). **Regla 6 con la geometría** (ajuste 1): la presentación congelada es `ComfortPresentation(ajustes,
- * margen resuelto)`; se recalcula con cada cambio de pantalla y de «Aa» y, si ya no es la de la sesión abierta, la
- * cierra —con «Aa» abierto, al cerrarlo—.
+ * abierta (G634), y se busca una vez la portada de la cabecera del índice ([BookReaderUseCases.coverOf], G671).
+ * **Regla 6 con la geometría** (ajuste 1): la presentación congelada es `ComfortPresentation(ajustes, margen
+ * resuelto)`; se recalcula con cada cambio de pantalla y de «Aa» y, si ya no es la de la sesión abierta, la cierra
+ * —con «Aa» abierto, al cerrarlo—.
  *
  * Todo lo que toca el estado corre en el hilo principal; lo que cambia la página a la vista, además, de uno en uno
  * ([nav]). Lo que falla al leer o escribir fuera del ejecutor se registra ([warn]) y no se lleva el proceso; si lo que
@@ -106,21 +109,22 @@ class BookReaderViewModel internal constructor(
     @Inject
     @Suppress("LongParameterList") // un caso de uso por dependencia, como los inyecta Hilt
     constructor(
-        openBook: OpenComfortBook,
+        opener: OpenComfortBook,
         comfort: ComfortSessions,
         progress: ObserveBookProgress,
         overview: ObserveTextOverview,
         offers: ObserveBookQuizOffer,
         marks: ObserveTextMarks,
         actions: MarkActions,
-        firstUnread: FindFirstUnread,
+        unread: FindFirstUnread,
         history: ComfortHistory,
         lang: LanguageProfile,
+        covers: CoverLookup,
         settings: SettingsRepository,
         paginator: PaginatorFactory,
         savedState: SavedStateHandle,
     ) : this(
-        BookReaderUseCases(openBook, comfort, progress, overview, offers, marks, actions, firstUnread, history, lang),
+        BookReaderUseCases(opener, comfort, progress, overview, offers, marks, actions, unread, history, lang, covers),
         settings,
         paginator::create,
         savedState,
@@ -150,6 +154,7 @@ class BookReaderViewModel internal constructor(
     private var textId: String? = null
     private var bodyOffset: Int? = null
     private var book: ComfortBook? = null
+    private var cover: CoverUi? = null
     private var landings: Landings? = null
     private var marksWriter: ReaderMarks? = null
     private var input: BookLayoutInput? = null
@@ -250,6 +255,7 @@ class BookReaderViewModel internal constructor(
                 markPercents = MarkPercents.of(b, use.profile)
                 input = layoutInputOf(b)
                 chapterTicks = ticksOf(b)
+                cover = use.coverOf(b) { warn("el lector en páginas no pudo buscar la portada", it) }
                 landings = Landings(b, use, memory, { checkNotNull(pages) }, ::bookEndNow)
                 marksWriter = ReaderMarks(use, b)
                 book = b
@@ -799,6 +805,8 @@ class BookReaderViewModel internal constructor(
             bookQuizVisible = bookQuizVisible,
             pageVersion = pageVersion,
             percentAt = percentOf,
+            author = b.text.author,
+            cover = cover,
         )
     }
 
@@ -818,26 +826,26 @@ class BookReaderViewModel internal constructor(
     private fun launchNav(block: suspend () -> Unit) {
         viewModelScope.launch(handler) { nav.withLock { block() } }
     }
-
-    private companion object {
-        const val TAG = "BookReader"
-
-        /** Lo que dura la pantalla encendida sin tocar nada (G620) 🟦: 10 minutos. */
-        const val SCREEN_HOLD_MILLIS = 600_000L
-
-        /** La búsqueda espera a que se deje de escribir 🟦 (capas-cd §5). */
-        const val SEARCH_DEBOUNCE_MILLIS = 250L
-
-        /** Los fragmentos cómodos más recientes que dan el ritmo de G608 🟦. */
-        const val PACE_FRAGMENTS = 20
-
-        /** La marca de «Entrenar desde aquí» cuando el texto aún no tenía ninguna sesión (ajuste 2). */
-        const val NO_SESSION = ""
-
-        @OptIn(FlowPreview::class)
-        fun Flow<Long>.screenTimeout(): Flow<Long> = debounce(SCREEN_HOLD_MILLIS)
-    }
 }
+
+// Las constantes del ViewModel, fuera de la clase para que no pase del tope de detekt (600 líneas).
+
+private const val TAG = "BookReader"
+
+/** Lo que dura la pantalla encendida sin tocar nada (G620) 🟦: 10 minutos. */
+private const val SCREEN_HOLD_MILLIS = 600_000L
+
+/** La búsqueda espera a que se deje de escribir 🟦 (capas-cd §5). */
+private const val SEARCH_DEBOUNCE_MILLIS = 250L
+
+/** Los fragmentos cómodos más recientes que dan el ritmo de G608 🟦. */
+private const val PACE_FRAGMENTS = 20
+
+/** La marca de «Entrenar desde aquí» cuando el texto aún no tenía ninguna sesión (ajuste 2). */
+private const val NO_SESSION = ""
+
+@OptIn(FlowPreview::class)
+private fun Flow<Long>.screenTimeout(): Flow<Long> = debounce(SCREEN_HOLD_MILLIS)
 
 /** Quita la marca [key]: el marcador o el subrayado, con su nota. No toca ninguna sesión: no es una medida. */
 private suspend fun BookReaderUseCases.removeMark(key: MarkKey) = when (key) {

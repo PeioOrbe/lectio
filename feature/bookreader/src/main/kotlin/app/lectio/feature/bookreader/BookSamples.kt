@@ -4,6 +4,7 @@ import app.lectio.core.model.StyleKind
 import app.lectio.core.model.StyleSpan
 import app.lectio.core.model.StyledHeading
 import app.lectio.core.model.TextStyles
+import app.lectio.core.ui.cover.CoverUi
 import app.lectio.engine.tokenizer.Tokenizer
 import app.lectio.feature.bookreader.page.BookLayoutInput
 import app.lectio.feature.bookreader.page.ChapterRange
@@ -30,6 +31,12 @@ internal object BookSamples {
     /** El idioma de las tres: parte las palabras con guion (G604). */
     const val LANGUAGE: String = "es"
 
+    /** El título de [quijote], como lo guardaría la importación de su EPUB: el de la cabecera del índice (G671). */
+    const val QUIJOTE_TITLE: String = "El ingenioso hidalgo don Quijote de la Mancha"
+
+    /** El autor de [quijote], entero, como lo guardaría la importación. */
+    const val QUIJOTE_AUTHOR: String = "Miguel de Cervantes"
+
     /**
      * Cervantes, «El ingenioso hidalgo don Quijote de la Mancha» (1605): seis párrafos del capítulo I y cuatro
      * del II. Dos capítulos y tres trozos, dos en el primero y uno en el segundo. Lo que ejercita:
@@ -46,6 +53,13 @@ internal object BookSamples {
      * cita en bloque, que en el original va entre comillas dentro del párrafo de su narrador.
      */
     fun quijote(): BookLayoutInput = SampleBook(QUIJOTE).build()
+
+    /**
+     * La portada de [quijote] en el índice (G671): la **generada**, sin ruta, con el autor corto en el pie
+     * («M. de Cervantes»), con la regla del libro abierto ([readerCoverOf]). Las capturas no usan portadas reales:
+     * se descodifican fuera del hilo principal y podrían llegar antes o después de la captura.
+     */
+    fun quijoteCover(): CoverUi = readerCoverOf(QUIJOTE_TITLE, QUIJOTE_AUTHOR, imagePath = null)
 
     /**
      * Bécquer, «Los ojos verdes» (1861): la introducción y el principio de la parte I. Un capítulo y dos trozos;

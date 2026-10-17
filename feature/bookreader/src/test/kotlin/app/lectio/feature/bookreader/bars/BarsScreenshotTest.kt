@@ -64,7 +64,7 @@ import org.robolectric.annotation.GraphicsMode
  * - `large_font`: `two_rows` con la letra del sistema al 130 %: las barras la siguen y la página no.
  * - `aa`: el panel «Aa» con los ajustes de fábrica, sin velo sobre la página.
  * - `toc`: el índice en el «Capítulo III», con los dos de antes leídos y preguntas listas en ellos, y el primero sin
- *   título.
+ *   título; arriba, la cabecera con la portada generada del libro, su título y su autor (G671).
  * - `chapter_end`: «Fin del capítulo» del «Capítulo primero» con 6 preguntas.
  * - `book_end_finished` y `book_end_gaps`: «Fin» con el libro leído entero y con 3 trozos sin leer, los dos con las
  *   preguntas del libro.
@@ -197,6 +197,9 @@ class BarsPhoneScreenshotTest : BarsScreenshotTest() {
                 onPick = {},
                 onQuiz = {},
                 onDismiss = {},
+                cover = BookSamples.quijoteCover(),
+                title = BookSamples.QUIJOTE_TITLE,
+                author = BookSamples.QUIJOTE_AUTHOR,
             )
         }
     }

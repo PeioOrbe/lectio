@@ -295,6 +295,9 @@ private fun ReaderSheets(
                 }
             },
             onDismiss = close,
+            cover = state.cover,
+            title = state.title,
+            author = state.author,
         )
         ReaderSheet.Marks -> MarksSheet(
             marks = state.marks,

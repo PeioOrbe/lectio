@@ -2,6 +2,7 @@ package app.lectio.feature.bookreader
 
 import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.HighlightColor
+import app.lectio.core.ui.cover.CoverUi
 import app.lectio.core.ui.marks.MarkKey
 import app.lectio.domain.BookChapter
 import app.lectio.domain.ComfortUnavailable
@@ -142,6 +143,9 @@ sealed interface BookReaderUiState {
      *   lo leído. Ya está calculado cuando llega la marca —fuera del hilo principal y sin tocar las palabras de la
      *   página, `MarkPercents`—: pedirlo no tokeniza nada. Es siempre la misma función mientras el libro está
      *   abierto, así que no cambia la igualdad del estado de una pasada a otra.
+     * - [author] y [cover]: la cabecera del índice (G671), con [title]. [cover] es la portada que se buscó una vez
+     *   al abrir el libro —la real de un EPUB que la trae o la generada, con el autor corto en el pie—; null, sin
+     *   cabecera. [author] es el autor entero, como lo guardó la importación; null si no lo tiene.
      */
     data class Reading(
         val title: String,
@@ -173,6 +177,8 @@ sealed interface BookReaderUiState {
         val bookQuizVisible: Boolean,
         val pageVersion: Int,
         val percentAt: (bodyOffset: Int) -> Int,
+        val author: String? = null,
+        val cover: CoverUi? = null,
     ) : BookReaderUiState {
         /** «Quedan N páginas del capítulo»: solo con X e Y conocidos; 0 es «Última página del capítulo». */
         val pagesLeftInChapter: Int?

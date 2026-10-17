@@ -32,6 +32,7 @@ import app.lectio.domain.ComfortOpening
 import app.lectio.domain.ComfortPaceSample
 import app.lectio.domain.ComfortPresentation
 import app.lectio.domain.ComfortSessions
+import app.lectio.domain.CoverLookup
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.EnsureSegments
 import app.lectio.domain.FindFirstUnread
@@ -411,6 +412,8 @@ internal class ComfortReaderRig(
             ): List<ComfortPaceSample> = paceOf(textId, limit)
         },
         profile = profile,
+        // sin portadas reales: el índice pinta la generada (G671), y nada de lo que prueba el lector mira la ruta
+        covers = CoverLookup { null },
     )
 
     /** El `nanoTime` del cronómetro del lector, lejos de cero como en un móvil. */

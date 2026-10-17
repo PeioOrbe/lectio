@@ -3,9 +3,12 @@ package app.lectio.feature.bookreader
 import app.lectio.core.model.BookmarkRecord
 import app.lectio.core.model.HighlightColor
 import app.lectio.core.model.HighlightRecord
+import app.lectio.core.ui.cover.CoverArt
+import app.lectio.core.ui.cover.CoverUi
 import app.lectio.domain.ComfortBook
 import app.lectio.domain.ComfortHistory
 import app.lectio.domain.ComfortSessions
+import app.lectio.domain.CoverLookup
 import app.lectio.domain.FindFirstUnread
 import app.lectio.domain.MarkActions
 import app.lectio.domain.ObserveBookProgress
@@ -15,6 +18,7 @@ import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.OpenComfortBook
 import app.lectio.engine.tokenizer.LanguageProfile
 import app.lectio.feature.bookreader.page.LaidOutPage
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -40,6 +44,7 @@ import kotlinx.coroutines.flow.map
  * - [history]: lo leído en páginas, para «aprox. N min de capítulo» (G608).
  * - [profile]: el idioma con que se cuentan las palabras, el mismo que el del libro abierto: con él se hace el mapa
  *   de palabras propio del porcentaje de las marcas ([MarkPercents]), para no tocar el de la página.
+ * - [covers]: dónde está la portada real del libro, para la cabecera del índice (G671, [coverOf]).
  */
 @Suppress("LongParameterList") // un caso de uso por dependencia, como los inyecta Hilt
 internal class BookReaderUseCases(
@@ -53,7 +58,41 @@ internal class BookReaderUseCases(
     val firstUnread: FindFirstUnread,
     val history: ComfortHistory,
     val profile: LanguageProfile,
-)
+    val covers: CoverLookup,
+) {
+    /**
+     * La portada de [book] para la cabecera del índice (G671): la real si [covers] la encuentra —solo la trae un EPUB
+     * propio (G666)— y si no la generada, con el autor corto en el pie ([readerCoverOf]). El ViewModel la pide **una
+     * vez**, al abrir el libro.
+     *
+     * Buscarla no es motivo para no abrir el libro: si la búsqueda falla, se dice a [failed] y sale la generada, que
+     * es lo mismo que se pinta cuando el fichero de la portada no se deja leer. La cancelación y los `Error` siguen
+     * su camino.
+     */
+    suspend fun coverOf(
+        book: ComfortBook,
+        failed: (Exception) -> Unit,
+    ): CoverUi {
+        val text = book.text
+        val found = runCatching { covers.pathOf(text) }
+        found.exceptionOrNull()?.let { error ->
+            if (error is CancellationException || error !is Exception) throw error
+            failed(error)
+        }
+        return readerCoverOf(text.title, text.author, found.getOrNull())
+    }
+}
+
+/**
+ * La portada de un libro en el lector cómodo (G671): [title], el autor corto de [author] en el pie (G640:
+ * «M. de Cervantes»), sin pie si no tiene autor, y la portada real de [imagePath] si la hay. La misma regla para
+ * el libro abierto ([BookReaderUseCases.coverOf]) y para las muestras de las capturas.
+ */
+internal fun readerCoverOf(
+    title: String,
+    author: String?,
+    imagePath: String?,
+): CoverUi = CoverUi(title, author?.takeIf { it.isNotBlank() }?.let(CoverArt::shortAuthor), imagePath)
 
 /**
  * Las preguntas listas de cada capítulo de [textId] (ajuste 8 y G632), por su segmento CHAPTER: las de los
