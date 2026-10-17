@@ -893,4 +893,24 @@ Escrito con la capa B de la fase 12 (17-10-2026), la que trae las primeras panta
 
 ### 11.3 Capturas
 
-Las 33 de `feature/strength/src/test/screenshots/`, a 900 × 1.440 dp, el tamaño de las maquetas y no uno medido en la tableta: cada pantalla en sus estados, una de Fuerza en el tamaño de un móvil, y las cuatro con la letra del sistema al 200 % (§10).
+Las 33 de la capa B en `feature/strength/src/test/screenshots/` (53 con las de la D, §11.4), a 900 × 1.440 dp, el tamaño de las maquetas y no uno medido en la tableta: cada pantalla en sus estados, una de Fuerza en el tamaño de un móvil, y las cuatro con la letra del sistema al 200 % (§10).
+
+### 11.4 Las pantallas de la capa D (17-10-2026)
+
+Con la sesión en vivo (doc. 02 §8.8, G760), según las maquetas elegidas: **en serie, la B**; **entre series, la A**; **la duda**; y **al parar**. Todas viven en «Grabando» y en «Sesión terminada»: no hay destinos de navegación nuevos.
+
+- **Grabando, sin análisis**: sin PC, «Sin PC no hay recuento en vivo…» y que, si el PC vuelve a responder, el recuento sigue desde ahí —desde la D es verdad: una sesión empezada sin PC reintenta—; con un PC que no analiza (el de la capa B), que guarda la grabación pero todavía no cuenta.
+- **Esperando la primera serie**, cuando el PC ya analiza y no ha llegado ninguna rep.
+- **En serie** (maqueta B): el **recuento enorme**, el ejercicio y la carga, cada una con su origen debajo: «leído en los discos antes de empezar», «carga por confirmar» —nunca «leído en los discos» si es dudosa—, «confirmado por ti» o «corregido por ti», y en dominadas «con tu peso, X kg» o «peso corporal sin introducir». Lo provisional, en gris.
+- **En el descanso** (maqueta A): arriba el resultado de la serie —ejercicio, reps, «N completas» solo si todas sus reps tienen las dos marcas medidas y el número no está sin confirmar, y la carga con su origen—; el **descanso corriendo**, contado con el reloj monótono desde el final de su última rep hasta que empieza la siguiente; «la serie se cerró tras N s sin repeticiones», con la pausa **congelada** de esa sesión y sin decir cuándo sonó el pitido; y «Corregir esta serie».
+- **La duda**, dentro del descanso: la pregunta, lo que detectó el PC con el porqué si es de la carga, **cuatro botones grandes** —reps: lo contado, uno menos, uno más y «Otra»; carga: lo leído, la carga posible justo por debajo y justo por encima con el inventario congelado (±10 kg con los discos del usuario) y «Otra / sin medir»; ejercicio: los tres y «Ninguno: no era una serie»—, «Si no contestas antes de la serie siguiente, se vuelve a preguntar al terminar», «Pregunta k de N en esta sesión» y «poco fiable» si lo es.
+- **Sesión terminada**: la duración, las series y sus ejercicios; si el registro es **definitivo** o **provisional, y por qué** (falta subirla; el PC la tiene entera pero esta versión todavía no la analiza después; lo contó el modo de prueba, que no es una medida; o algo de lo que mandó el PC no se pudo usar); las preguntas que quedan, una a una con los mismos botones, y que lo que no se conteste queda «sin confirmar». Salir de la pantalla las cierra.
+- **Los pitidos** (G760): uno corto por cada rep (150 ms) y otro doble y más largo al cerrarse una serie (400 ms), con el volumen de los medios. Los toca el anfitrión del proceso, no una pantalla, y **no suena nada que llegue más de 3 s 🟦 tarde** respecto al vídeo: una reconexión o el vaciado del final traen varias reps de golpe.
+- **El PC**: el token sale **oculto de fábrica**, con «Mostrar» para copiarlo sin errores (G764).
+
+### 11.5 Lo que dicen las pantallas de la capa D, y lo que no
+
+- **El recuento en curso no es un resultado** (como el WPM del lector, G726): es lo que lleva la serie abierta, y lo que queda es la serie cerrada, con sus orígenes.
+- **Lo dudoso que nadie contestó es «sin confirmar»**, y una carga sin valor, «sin medir»; ninguna de las dos se enseña como si fuera un número medido.
+- **Una sesión sin análisis dice «sin analizar»** y por qué: no hubo análisis en vivo y esta versión todavía no analiza la grabación después (la pasada del fichero es de las capas C y E), así que no promete que nada lo vaya a sustituir.
+- `ForbiddenClaimsTest` y `TranslationsTest` pasan sobre las cadenas nuevas, en español y en inglés.

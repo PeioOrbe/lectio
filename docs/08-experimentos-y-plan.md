@@ -1383,6 +1383,17 @@ Del criterio, la capa A cumple **por dentro el punto 5** —la v1 con su `1.json
 
 Del criterio, la capa B cumple **por dentro el punto 4** —las dos guardas, probadas en negativo— y **la mitad del 8**: los tests de `pc/fuerza/` ya corren en un trabajo propio del CI. **El 2 está a medias**: una sesión sin PC se graba y se sube, pero el «mismo registro que en directo» pide el detector, que es la capa C. **Lo que falta para seguir es del usuario y de la tableta**: instalar el servicio en el PC, abrir el cortafuegos, emparejar, y grabar las primeras sesiones, que son el material del detector. El recorrido de la capa se ha visto **en el emulador** —grabar, transmitir con una copia idéntica en el PC, grabar sin PC y subir después—, y no en la tableta: la cámara, el códec, el Keystore y la Wi-Fi de verdad los prueban las primeras sesiones (doc. 09 §20).
 
+**Capa D hecha el 17-10-2026, antes que la C** (doc. 09 G755): la C, el detector, se escribe sobre sesiones grabadas de verdad, que todavía no había. Con un contrato criticado (12 hallazgos), tres oleadas de agentes y una integración, y desde ese día **sin CI de GitHub y probando solo lo tocado**, por decisión del usuario. Las decisiones, G755–G764 en doc. 09 §20.
+
+- **El protocolo crece sin cambiar de versión** (G756): el PC manda lo que cuenta —`analyzer`, `rep`, `load` y `progress`, que es una promesa— y la tableta decide.
+- **Un PC de pega** (`serve --replay`, G757) que reproduce un guion, aislado de los datos de verdad y que nunca deja una sesión definitiva: con él se prueba la D sin detector.
+- **El motor en vivo** (G758): las series según llegan las reps, el juicio de cada serie y las respuestas, con la misma regla en todas partes.
+- **La sesión en vivo** (G759): un actor por sesión que escribe cada serie con sus dudas en una transacción, la parada que espera lo último del PC y el registro **definitivo** solo con el directo completo.
+- **Las pantallas y los pitidos** (G760): el recuento enorme, el descanso con el resultado arriba, la duda con cuatro botones, «Sesión terminada» con lo que quedó por preguntar, y un pitido por rep y otro por serie.
+- **El acceso del PC, a demanda y por el cable USB** (G763): el PC del usuario no deja entrar nada de su red, y el servicio escucha solo en el propio PC mientras su ventana está abierta, con un túnel de `adb` hasta la tableta.
+
+Del criterio, la capa D cumple **por dentro el 3** en su parte de lo dudoso —se pregunta en el descanso, y lo que nadie contesta queda «sin confirmar»— y deja preparado el **7**, que pide además el registro y el panel de la E y el recorrido en el emulador, que se hará al cerrar la fase. **La tableta del usuario** tiene Lectio dev de la capa B, emparejada por el cable: lo que falta para la C son **sus primeras sesiones de verdad**. El punto 9 cambia de forma, no de fondo: el servicio ya no arranca con el PC ni abre el cortafuegos, sino que se abre a demanda y va por USB.
+
 ### 8.1 Camino corto
 
 Si hay que recortar, el mínimo que sigue siendo un entrenador honesto es **0 → 1 → 2 → 3 → 5**. Unas diez semanas a tiempo parcial. Con eso hay: lectura RSVP y ORP con timing verificado, importación de PDF, medida de comprensión con corpus curado, y adaptación de velocidad basada en comprensión. Todo lo demás es ampliación.

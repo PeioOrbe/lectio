@@ -269,6 +269,16 @@ Ninguna de estas cifras se enseña como medida: deciden **qué se pregunta, cuá
 | **El PC: da por muerta una tableta a los 30 s** (20 sin nada y 10 sin contestar al ping), **una subida parada a los 30 s, un `ack` por segundo como mucho y mensajes de 9 MiB** | 🟦 **HIPÓTESIS DE ESTA APP** | Para que una tableta que desaparece no deje un fichero abierto ni bloquee la sesión para otra subida. Los 9 MiB son lo que cabe el registro más grande (8 MiB y su prefijo). |
 | **Los plazos del cliente: conectar 3 s, leer 15 s, 300 s para comprobar una subida, un ping cada 10 s** | 🟦 **HIPÓTESIS DE ESTA APP** | Los de la fase 9 para «el PC no está» (doc. 01 §2.16), más los de esta: comprobar una subida es leer gigas en el PC, que con un disco normal son segundos; el ping mantiene vivo el WebSocket entre fotogramas. |
 
+**Las de la capa D** (17-10-2026), la sesión en vivo. Tampoco tocan ningún número que la app enseñe como resultado: deciden **cuánto se espera al PC al parar, cada cuánto habla, cuándo un pitido llega tarde y cada cuánto se miran el cable y la regla**. Todas son 🟦 **hipótesis de esta app**, y las corrigen las primeras sesiones con detector, que todavía no hay (la capa C).
+
+| Cifra | Etiqueta | Qué es y qué la sostiene |
+|---|---|---|
+| **10 s para lo último del PC al parar** (`EventRelay.DRAIN_WAIT_MILLIS`) | 🟦 **HIPÓTESIS DE ESTA APP** | Lo que la parada espera a que el PC entregue sus últimos eventos y el `ack` final, que van en el mismo flujo. En una red sana llegan en milisegundos; con el PC colgado, «Sesión terminada» no puede quedarse esperando más. Lo que no llegue a tiempo deja la sesión provisional, nunca un registro definitivo a medias |
+| **Un `progress` por segundo como mucho** | 🟦 **HIPÓTESIS DE ESTA APP** | Cada cuánto el PC promete hasta dónde ha analizado. Es lo que retrasa, como mucho, el cierre de una serie respecto a su pausa: un segundo sobre 15 no se nota, y más a menudo solo serían más mensajes |
+| **El PC de pega en el 11436** | 🟦 **HIPÓTESIS DE ESTA APP** | El de la fuerza más uno, para que el de pega y el de verdad puedan estar arrancados a la vez sin pisarse |
+| **Un pitido que llega más de 3 s tarde no suena** | 🟦 **HIPÓTESIS DE ESTA APP** | Una reconexión o el vaciado del final traen varias reps de golpe; un pitido por cada una sería una ráfaga que no dice nada. Tres segundos dejan pasar el retraso normal de la red y del análisis |
+| **El cable, cada 3 s; la regla de la wifi, cada 5 s y 60 s de gracia al abrir** | 🟦 **HIPÓTESIS DE ESTA APP** | Cada cuánto el lanzador mira si hay una tableta nueva por el cable (y le monta el túnel), y cada cuánto la tarea de la wifi mira si el servicio sigue escuchando para apagar la regla; los 60 s son lo que tiene el servicio para empezar a escuchar antes de que la regla se apague sola. Plazos de mantenimiento, no medidas |
+
 ---
 
 ## 3. Lo que esta revisión implica para el producto

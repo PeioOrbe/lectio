@@ -746,17 +746,18 @@ Tras una primera instalación, el script recuerda dos cosas que no puede hacer �
 
 ## 8. La fuerza: el servicio del PC y el enlace (fase 12)
 
-Escrito con la capa B de la fase 12 (16 y 17-10-2026), después de compilarla. El contrato de los dos lados, byte a byte y mensaje a mensaje, es **`pc/fuerza/protocol.md`**, con sus ejemplos sintéticos en `pc/fuerza/protocol/examples/`: aquí va el porqué y el reparto. Las decisiones, G741–G754 en doc. 09 §20.
+Escrito con la capa B de la fase 12 (16 y 17-10-2026), después de compilarla, y ampliado con la D (17-10-2026): la sesión en vivo (§8.8) y el cable USB como camino del usuario (§8.9). El contrato de los dos lados, byte a byte y mensaje a mensaje, es **`pc/fuerza/protocol.md`**, con sus ejemplos sintéticos en `pc/fuerza/protocol/examples/`: aquí va el porqué y el reparto. Las decisiones, G741–G754 y G755–G763 en doc. 09 §20.
 
 ### 8.1 El reparto
 
 ```
 tableta (Lectio)                                         PC del usuario (pc/fuerza)
 ─────────────────                                        ──────────────────────────
-:feature:strength   pantallas                            fuerza.server  aiohttp, puerto 11435
-:domain (strength)  grabar, huecos, parar, subir         fuerza.records el mismo LFZ1, en Python
-:data:strength      cámara, códec, fichero LFZ1,         fuerza.storage sesiones\<id>\live-k.lfz,
-                    emparejamiento, Room                                upload.lfz, log.jsonl
+:feature:strength   pantallas, pitidos                   fuerza.server  aiohttp, puerto 11435
+:domain (strength)  grabar, huecos, parar, subir,        fuerza.records el mismo LFZ1, en Python
+                    la sesión en vivo (LiveSession)      fuerza.storage sesiones\<id>\live-k.lfz,
+:data:strength      cámara, códec, fichero LFZ1,                        upload.lfz, log.jsonl
+                    emparejamiento, Room                 fuerza.replay  el PC de pega (capa D)
 :data:strength-remote  OkHttp: hello, WebSocket, subida  (capa C: el detector; capa E: los clips)
 ```
 
@@ -783,12 +784,26 @@ Lo que **no prueba ningún test**, y se dice: todo el pegamento con CameraX y el
 - **Red de casa y nada más.** La tableta solo conecta por `http` a una dirección de la red local, y el PC solo atiende a `192.168.0.0/16` y a sí mismo (otras redes, con `LECTIO_FUERZA_ALLOW`); no a la `10.0.0.0/8` entera, por la VPN del PC. Nada escucha en la tableta: es ella quien conecta.
 - **Un token** que el servicio genera la primera vez y enseña en su consola, y que el usuario copia en la tableta, en «El PC». Todo menos el saludo lo pide. En la tableta va cifrado con una clave del Keystore en `noBackupFilesDir/strength/pc.bin`, fuera del respaldo (G748).
 - **En claro**, como Ollama (doc. 09 G474): dentro de casa, el token y la red local hacen lo que haría un TLS con certificado propio.
-- **El cortafuegos de Windows**, una regla de entrada **por puerto** y solo para el perfil privado, que el usuario ejecuta como administrador (`pc/fuerza/README.md`). Por programa no sirve: el `pythonw` del `.venv` relanza el del sistema.
+- **El cortafuegos de Windows**, una regla de entrada **por puerto**, solo para el perfil privado y solo desde la subred local, **apagada** salvo mientras el servicio escucha por la wifi (§8.9). Por programa no sirve: el `pythonw` del `.venv` relanza el del sistema. Por el cable no hace falta ninguna: el servicio escucha solo en el propio PC.
 
 ### 8.6 El servicio en el PC
 
-Python 3.13 y aiohttp, con todo fijado en `pc/fuerza/requirements.txt` y Dependabot mirándolo. `instalar.ps1` lo copia a `%LOCALAPPDATA%\LectioFuerza\servicio` con su `.venv`, y `instalar-inicio.ps1` pone el acceso directo de la carpeta Inicio que lo arranca con el PC, sin consola (G749). Guarda en `%LOCALAPPDATA%\LectioFuerza\datos`: el token, por sesión los ficheros del directo (`live-1.lfz`, `live-2.lfz`… uno por conexión), el de la subida y un `log.jsonl` con cada suceso, y un registro del servicio que rota, porque sin consola no habría dónde mirar. Sin telemetría. Si una tableta desaparece a mitad, el PC lo nota a los 30 s 🟦 (20 sin nada y 10 sin contestar al ping) y cierra su fichero, que queda legible. Sus tests (224, pytest) corren en un trabajo propio del CI, `pc-fuerza`.
+Python 3.13 y aiohttp, con todo fijado en `pc/fuerza/requirements.txt` y Dependabot mirándolo. `instalar.ps1` lo copia a `%LOCALAPPDATA%\LectioFuerza\servicio` con su `.venv` y el lanzador del acceso a demanda (`abrir.ps1`); `instalar-acceso.ps1` —una vez, y se pide él solo el administrador— pone el acceso directo «Lectio fuerza», que arranca el servicio **solo mientras su ventana está abierta** (§8.9, G763). Arrancarlo siempre con el PC, desde la carpeta Inicio y sin consola (`instalar-inicio.ps1`, G749), queda como opción. Guarda en `%LOCALAPPDATA%\LectioFuerza\datos`: el token, por sesión los ficheros del directo (`live-1.lfz`, `live-2.lfz`… uno por conexión), el de la subida y un `log.jsonl` con cada suceso, y un registro del servicio que rota, porque sin consola no habría dónde mirar. Sin telemetría. Si una tableta desaparece a mitad, el PC lo nota a los 30 s 🟦 (20 sin nada y 10 sin contestar al ping) y cierra su fichero, que queda legible. Sus tests (224, pytest) corren en un trabajo propio del CI, `pc-fuerza`.
 
 ### 8.7 Lo que el usuario hace una vez
 
-Instalar el servicio y abrir el cortafuegos (las dos órdenes, en el README), arrancarlo la primera vez en una consola para ver el token, y en la tableta, en Lectio dev → Fuerza → El PC, la dirección del PC (`http://192.168.1.39:11435` en su red de hoy) y el token, «Probar conexión» y «Guardar».
+Instalar el servicio, arrancarlo la primera vez en una consola para ver el token, y poner el acceso a demanda (`instalar-acceso.ps1`); y en la tableta, en Lectio dev → Fuerza → El PC, la dirección y el token, «Probar conexión» y «Guardar». **Por el cable**, que es lo que eligió el usuario (§8.9), la dirección es `127.0.0.1:11435` y la tableta va enchufada al PC con la depuración USB autorizada; por la wifi, la del PC en su red (`192.168.1.39:11435` el 17-10-2026). Para entrenar: abrir «Lectio fuerza» y, al acabar, cerrar su ventana.
+
+### 8.8 La sesión en vivo (capa D)
+
+Con un detector en el PC, el directo lleva también **lo que cuenta** (G756): un `analyzer` al empezar cada conexión, una `rep` cuando el PC ve su final, una `load` por cada lectura de los discos y, cada segundo como mucho, un `progress` que es **una promesa** —nada de lo que llegue después empezará antes—. El PC solo detecta; **la tableta decide** (G723): `LiveSession` (`:domain`, G759) es un actor por sesión que lee en orden, de un canal sin límite, los eventos de cada conexión adoptada, las respuestas del usuario y el final, y es lo único que escribe series, reps y dudas mientras se graba. Cierra cada serie con `LiveSegmenter`, la juzga con `SetJudge` y la escribe en una transacción (doc. 04 §9.7, doc. 03 §7.9); su vista (`LiveView`) es todo lo que la pantalla necesita para no decidir nada, y sus señales (`LiveSignal`), con instantes del vídeo, son las que hacen sonar los pitidos.
+
+**Al parar**, en orden: la cámara; el `stop` al PC; los eventos **hasta el `ack` final**, que el canal mete en el mismo flujo detrás de todo lo anterior —así la última serie no se pierde—; la serie abierta; y el registro **definitivo** solo si no hace falta subir y el directo fue completo. Si no, sigue provisional para la pasada del fichero. Un PC sin detector no manda nada de esto, y la sesión se graba y se transmite como en la capa B.
+
+**Para probarla sin detector**, el PC de pega (G757): `python -m fuerza serve --replay guion.jsonl` manda las reps y las lecturas de un guion según llega el vídeo, solo en `127.0.0.1` y en el 11436, con su carpeta y su token, y un analizador `replay/…` que nunca deja una sesión definitiva.
+
+### 8.9 Por el cable o por la wifi
+
+El PC del usuario **no deja entrar nada de su red de casa**, y es a propósito: la red privada de Windows tiene «bloquear todas las conexiones entrantes» —con eso no vale ninguna regla de permitir—, Norton 360 es el cortafuegos y Proton VPN tiene el kill switch (G763). En vez de aflojar las tres cosas, **la tableta va por el cable USB**: el lanzador «Lectio fuerza» (`abrir.ps1`) arranca el servicio **solo en `127.0.0.1`**, sin abrir ningún puerto a la red, y monta con `adb reverse` el túnel que lleva el `127.0.0.1:11435` de la tableta al del PC; lo vuelve a montar si el cable se desconecta y se reconecta, y lo quita al acabar. Para el protocolo no cambia nada: `127.0.0.1` es de la red local para `RemoteEndpoint.isLanHttp`, y el servicio admite el propio PC. De paso, la tableta carga.
+
+**Por la wifi** (`abrir.ps1 -Wifi`), el servicio escucha en todas las interfaces y el puerto se abre **solo mientras escucha**: dos tareas programadas que `instalar-acceso.ps1` registra con privilegios altos encienden y apagan la regla, la de abrir la vigila y la apaga en cuanto el servicio deja de escuchar, y la de cerrar corre además al entrar en Windows. Lo que ejecutan va dentro de cada tarea, no en un fichero del usuario, y el servicio corre siempre sin privilegios. Para usarla hay que dejar entrar esa conexión en lo que la bloquee en el PC del usuario (`pc/fuerza/README.md` §3).
