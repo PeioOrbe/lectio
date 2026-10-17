@@ -5,15 +5,19 @@ import android.util.Log
 import app.lectio.core.database.dao.StrengthDao
 import app.lectio.data.strength.AndroidDeviceStatus
 import app.lectio.data.strength.FileRecordingFiles
+import app.lectio.data.strength.RoomBodyWeights
+import app.lectio.data.strength.RoomStrengthLiveStore
 import app.lectio.data.strength.RoomStrengthSessions
 import app.lectio.data.strength.camera.STRENGTH_TAG
 import app.lectio.data.strength.camera.StrengthCameraController
 import app.lectio.data.strength.pairing.KeystorePcPairingStore
 import app.lectio.data.strength.pairing.KeystoreTokenCipher
+import app.lectio.domain.strength.BodyWeightSource
 import app.lectio.domain.strength.DeviceStatus
 import app.lectio.domain.strength.PcPairingStore
 import app.lectio.domain.strength.RecordingFiles
 import app.lectio.domain.strength.StrengthCamera
+import app.lectio.domain.strength.StrengthLiveStore
 import app.lectio.domain.strength.StrengthSessionRepository
 import dagger.Module
 import dagger.Provides
@@ -26,12 +30,14 @@ import javax.inject.Singleton
 /**
  * Lo que la capa B de la fuerza pone en el grafo desde `:data:strength` (fase 12, contrato de la capa B, §4.1, §4.5 y
  * §4.6): la cámara, las grabaciones, el emparejamiento con el PC, las sesiones y el estado de la tableta, cada uno
- * detrás de su puerto de `:domain`. Los casos de uso que los usan los construye `:app` (`StrengthModule`).
+ * detrás de su puerto de `:domain`. Desde la capa D (G759), también lo que escribe la sesión en vivo —las series, sus
+ * reps y sus dudas— y los pesos corporales que lee para las dominadas. Los casos de uso que los usan los construye
+ * `:app` (`StrengthModule`).
  *
  * **Un módulo aparte de [StrengthDataModule]**, que es la base y los ajustes de la capa A: así cada uno se lee en su
  * sitio. Son `@Singleton` los que guardan estado —la cámara, con su captura y su `Mutex`; el emparejamiento, con el
- * suyo; y las grabaciones, que la cámara recibe para escribir donde las demás leen—. Las sesiones y el estado de la
- * tableta no guardan nada.
+ * suyo; y las grabaciones, que la cámara recibe para escribir donde las demás leen—. Las sesiones, lo del directo, los
+ * pesos y el estado de la tableta no guardan nada: lo que hay que ordenar lo ordena quien escribe, la sesión en vivo.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -63,6 +69,14 @@ object StrengthCaptureModule {
 
     @Provides
     fun strengthSessions(dao: StrengthDao): StrengthSessionRepository = RoomStrengthSessions(dao)
+
+    /** Las series, las reps y las dudas que escribe la sesión en vivo (capa D, G759). */
+    @Provides
+    fun strengthLiveStore(dao: StrengthDao): StrengthLiveStore = RoomStrengthLiveStore(dao)
+
+    /** Los pesos corporales apuntados, para la carga de las dominadas (G716). */
+    @Provides
+    fun bodyWeightSource(dao: StrengthDao): BodyWeightSource = RoomBodyWeights(dao)
 
     @Provides
     fun deviceStatus(@ApplicationContext context: Context): DeviceStatus =

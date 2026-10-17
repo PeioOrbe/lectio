@@ -25,7 +25,8 @@ dependencies {
     // RemoteEndpoint: la política de red, que se mira antes de cada petición y de cada conexión.
     implementation(project(":core:model"))
     // El puerto que implementa (StrengthPcLink, LiveChannel y sus resultados) y la versión del protocolo que habla la
-    // app (PcStatus.PROTOCOL), que vive allí una sola vez.
+    // app (PcStatus.PROTOCOL), que vive allí una sola vez. Desde la capa D, también los eventos del detector (PcEvent),
+    // en los tipos del motor (RepObservation, LoadReading), que llegan por el `api` de :domain hacia :engine:strength.
     implementation(project(":domain"))
     implementation(libs.okhttp)
     // Los mensajes del protocolo, en JSON, con los nombres exactos de protocol.md.

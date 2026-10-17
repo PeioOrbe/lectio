@@ -5,9 +5,10 @@ import app.lectio.core.model.StrengthUploadState
 import java.time.Clock
 
 /**
- * Cerrar las sesiones que el proceso dejó abiertas al morir (fase 12, contrato de la capa B, §4.1, §4.3 y §8.2). Una
- * sesión **nunca se cierra sola**: si el sistema mata el proceso a mitad, la fila se queda con `endedAt` nulo, y es
- * esto, al volver a la sección, lo que la cierra con lo que diga su fichero.
+ * Cerrar las sesiones que el proceso dejó abiertas al morir, y las dudas que ya no tienen quien las pregunte (fase 12,
+ * contrato de la capa B, §4.1, §4.3 y §8.2, y de la capa D, §4.3). Una sesión **nunca se cierra sola**: si el sistema
+ * mata el proceso a mitad, la fila se queda con `endedAt` nulo, y es esto, al volver a la sección, lo que la cierra con
+ * lo que diga su fichero.
  *
  * Cada abierta **que no es la activa** —la que se graba ahora o se está abriendo, [StrengthRecorder.activeSessionId]—
  * se cierra como `INTERRUPTED_PROCESS`, con `endedAt` ahora —es cuándo se descubrió, no cuándo dejó de grabarse—, la
@@ -21,22 +22,34 @@ import java.time.Clock
  *   hay nada que subir ni nada perdido. Es lo mismo que al parar en orden sin ningún fotograma (`StopStrengthSession`,
  *   G746).
  *
+ * **Las dudas pendientes** de las sesiones que cierra, y de cualquier otra ya terminada que no sea la que todavía
+ * pregunta —la sesión en vivo de la última parada, [StrengthRecorder.lastStopped]—, pasan a `UNANSWERED`: nadie las va
+ * a preguntar, y lo que preguntaban se queda «sin confirmar». Las de la activa no se tocan: se preguntan en sus
+ * descansos.
+ *
  * **Lo que no hace**: no borra ningún fichero (eso es de la capa E) ni mira el directo, que murió con el proceso. Un
  * fallo de lectura de verdad sube y deja las siguientes para la próxima vez.
  */
 class CloseInterruptedStrengthSessions(
-    private val sessions: StrengthSessionRepository,
+    private val recorder: StrengthRecorder,
     private val files: RecordingFiles,
     private val clock: Clock,
 ) {
-    /** Las cierra y devuelve sus ids, en el orden de [StrengthSessionRepository.openSessions]. */
-    suspend operator fun invoke(activeSessionId: String?): List<String> {
+    /**
+     * Las cierra y devuelve sus ids, en el orden de [StrengthSessionRepository.openSessions]. [activeSessionId] es la
+     * que no se toca, la de [StrengthRecorder.activeSessionId]: quien llama la lee bajo el mismo cerrojo con que
+     * empieza las grabaciones, para que una que se está abriendo no se le escape (`StrengthRecordingHost`).
+     */
+    suspend operator fun invoke(activeSessionId: String? = recorder.activeSessionId): List<String> {
+        // La activa antes que la que pregunta: una grabación que se para empieza a preguntar antes de dejar de ser la
+        // activa (`StrengthRecorder.park`), así que leídas en este orden ninguna se escapa entre las dos.
+        val askingSessionId = recorder.lastStopped.value?.sessionId
         val now = clock.instant()
-        return sessions.openSessions()
+        val closed = recorder.sessions.openSessions()
             .filter { it.id != activeSessionId }
             .map { session ->
                 val scan = session.videoFileName?.let { files.scan(it) }
-                sessions.finish(
+                recorder.sessions.finish(
                     id = session.id,
                     endedAt = now,
                     endReason = StrengthEndReason.INTERRUPTED_PROCESS,
@@ -45,6 +58,10 @@ class CloseInterruptedStrengthSessions(
                 )
                 session.id
             }
+        recorder.liveStore.sessionsWithPendingDoubts()
+            .filter { it != activeSessionId && it != askingSessionId }
+            .forEach { recorder.liveStore.closePendingDoubts(it) }
+        return closed
     }
 }
 

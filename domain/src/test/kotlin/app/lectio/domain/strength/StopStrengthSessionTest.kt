@@ -232,9 +232,7 @@ class StopStrengthSessionTest : StringSpec({
             channel.cancelled.shouldBeTrue()
             world.recorder.active.value.shouldBeNull()
             world.sessions.row("s1").endedAt.shouldBeNull()
-            val closed = CloseInterruptedStrengthSessions(world.sessions, world.files, world.clock)(
-                world.recorder.activeSessionId,
-            )
+            val closed = world.closeInterrupted(world.recorder.activeSessionId)
             closed shouldContainExactly listOf("s1")
             world.sessions.row("s1").recordedDurationMicros shouldBe 66_667
         }

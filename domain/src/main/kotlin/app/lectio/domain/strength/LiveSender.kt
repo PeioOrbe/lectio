@@ -40,12 +40,16 @@ internal class LiveSender(
     private var storageFull = false
     private var closed = false
 
-    /** Un registro del códec, ya escrito en el fichero. */
+    /**
+     * Un registro del códec, ya escrito en el fichero. La configuración se recuerda **aunque no haya canal**: una
+     * sesión que empezó sin directo la recibe antes de que se adopte ninguna conexión, y volver sin ella mandaría
+     * fotogramas que el PC no puede decodificar (capa D, §4.3).
+     */
     fun offer(record: Outgoing) {
         synchronized(lock) {
-            val current = channel
-            if (closed || current == null) return
+            if (closed) return
             if (record.isConfig) lastConfig = record.bytes
+            val current = channel ?: return
             val knownHeader = header
             when {
                 knownHeader == null && sending -> hold(record)
@@ -95,7 +99,10 @@ internal class LiveSender(
         }
     }
 
-    /** Una conexión nueva tras reconectar: sin cabecera todavía, que irá con el próximo fotograma clave. */
+    /**
+     * Una conexión nueva tras reconectar, o la primera de una sesión que empezó sin directo: sin cabecera todavía, que
+     * irá con el próximo fotograma clave, delante de la última configuración.
+     */
     fun adopt(next: LiveChannel): Boolean = synchronized(lock) {
         if (!closed) {
             channel = next

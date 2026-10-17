@@ -9,6 +9,7 @@ import app.lectio.domain.strength.PcPairing
 import app.lectio.domain.strength.UploadResult
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldBeIn
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -21,6 +22,7 @@ import java.net.Proxy
 import java.net.ProxySelector
 import java.net.SocketAddress
 import java.net.URI
+import kotlinx.coroutines.flow.toList
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import mockwebserver3.SocketEffect
@@ -135,7 +137,9 @@ class OkHttpStrengthPcLinkTest : StringSpec({
             link.uploadedBytes(pairing, SAMPLE_ID).shouldBeNull()
             link.upload(pairing, SAMPLE_ID, 0, exampleBytes("sample.lfz")) shouldBe UploadResult.Failed("not_local")
             link.complete(pairing, SAMPLE_ID, 382, SAMPLE_SHA256) shouldBe CompleteResult.Failed("not_local")
-            link.openLive(pairing, SAMPLE_ID).state.value shouldBe LiveState.Failed("not_local", storageFull = false)
+            val refused = link.openLive(pairing, SAMPLE_ID)
+            refused.state.value shouldBe LiveState.Failed("not_local", storageFull = false)
+            withClue("sus eventos, ninguno, y acabados") { refused.events.toList().shouldBeEmpty() }
 
             withClue("https es cifrado, pero no es el servicio de la fuerza: no se le pide nada") {
                 pc.requestCount shouldBe 0

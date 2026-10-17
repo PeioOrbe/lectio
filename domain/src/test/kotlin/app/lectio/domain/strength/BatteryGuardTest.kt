@@ -61,7 +61,9 @@ class BatteryGuardTest : StringSpec({
             world.sessions.row("s1").recordedDurationMicros shouldBe 0
             world.camera.stops shouldBe 1
             val waits = world.timer.requested.filter { it != StrengthRecorder.OPEN_WAIT_MILLIS }
-            waits shouldContainExactly listOf(30_000L)
+            withClue("la guarda espera 30 s; los 10 s de detrás son de la parada, que espera lo último del PC") {
+                waits shouldContainExactly listOf(30_000L, EventRelay.DRAIN_WAIT_MILLIS)
+            }
         }
     }
 

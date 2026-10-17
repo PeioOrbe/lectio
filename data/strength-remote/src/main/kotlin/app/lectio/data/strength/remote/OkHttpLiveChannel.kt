@@ -3,9 +3,11 @@ package app.lectio.data.strength.remote
 import app.lectio.domain.strength.LiveAck
 import app.lectio.domain.strength.LiveChannel
 import app.lectio.domain.strength.LiveState
+import app.lectio.domain.strength.PcEvent
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Response
@@ -71,8 +74,17 @@ private const val ACK_BUFFER = 16
  * final, además, por lo que espera [stop], que así no se lo puede perder. Un `type` desconocido se ignora; un mensaje
  * binario del PC no existe en la v1 y también se ignora. [acks] no se acaba cuando el canal se acaba.
  *
- * **Lo que no hace**: reconectar, pedir un fotograma clave, contar huecos ni mirar qué hay dentro de los registros. Ni
- * registra nada: ni lo que manda ni lo que recibe.
+ * **Los eventos del detector** (capa D, G759) son otra cosa, porque cada uno cuenta y ninguno resume a los anteriores:
+ * salen por [events], un canal **sin tope** que los guarda desde que nace el canal, en el orden en que OkHttp los
+ * entrega —uno detrás de otro, desde su hilo—, y que no pierde ninguno aunque nadie lo lea todavía. Un solo lector: la
+ * sesión que adopta la conexión. Uno de los cuatro que no se entiende llega como [PcEvent.Malformed] ([pcEventOf]). El
+ * ack final entra también ahí, como [PcEvent.FinalAck], detrás de todo lo anterior y **antes** de soltar a quien espera
+ * en [stop]: quien recibe el ack de [stop] sabe que en [events] ya está todo. Y [events] se acaba cuando el estado pasa
+ * a final, con lo que tuviera dentro todavía por entregar.
+ *
+ * **Lo que no hace**: reconectar, pedir un fotograma clave, contar huecos ni mirar qué hay dentro de los registros; ni
+ * decidir nada de lo que cuenta el PC —qué es una serie, qué se hace con un evento que no se entiende—, que es de
+ * `:domain`. Ni registra nada: ni lo que manda ni lo que recibe.
  */
 internal class OkHttpLiveChannel(connect: (WebSocketListener) -> WebSocket) : LiveChannel {
     private val mutableState = MutableStateFlow<LiveState>(LiveState.Connecting)
@@ -81,14 +93,26 @@ internal class OkHttpLiveChannel(connect: (WebSocketListener) -> WebSocket) : Li
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
 
+    /** Lo que cuenta el PC, hasta que se lea ([events]); se cierra en [end], y lo que tenga dentro se entrega igual. */
+    private val pcEvents = Channel<PcEvent>(Channel.UNLIMITED)
+
     /** El ack final, o null si el canal se acabó sin él; lo primero que llegue de las dos cosas. */
     private val finalAck = CompletableDeferred<LiveAck?>()
     private val sending = Any()
+
+    /**
+     * Ordena el ack final con el final del canal ([received] y [end]): o el ack final entra en [events] y suelta a
+     * [stop], o el canal ya se había acabado y no hace ninguna de las dos. Sin esto, [stop] podría devolver null por un
+     * [cancel] que se cruza con el ack final y [events] traerlo igual.
+     */
+    private val ending = Any()
     private var stopSent = false
 
     override val state: StateFlow<LiveState> = mutableState.asStateFlow()
 
     override val acks: Flow<LiveAck> = mutableAcks.asSharedFlow()
+
+    override val events: Flow<PcEvent> = pcEvents.receiveAsFlow()
 
     /** Lo último: OkHttp puede llamar a [Events] desde su hilo antes de que esto vuelva, y lo de arriba ya está. */
     private val socket: WebSocket = connect(Events())
@@ -139,20 +163,38 @@ internal class OkHttpLiveChannel(connect: (WebSocketListener) -> WebSocket) : Li
         state.value == LiveState.Open && socket.queueSize() + size <= limit && offer()
     }
 
-    /** El estado final [next], si no lo era ya; y lo que espera [stop] ya no va a llegar. */
+    /**
+     * El estado final [next], si no lo era ya; [events] cerrado —con `close`, que entrega lo que ya tiene dentro, y no
+     * con `cancel`, que lo tiraría—; y lo que espera [stop] ya no va a llegar. En este orden: quien recibe el null de
+     * [stop] porque el canal se acabó tiene ya [events] cerrado detrás de lo último que llegó.
+     */
     private fun end(next: LiveState) {
-        mutableState.update { current -> if (current.isFinal) current else next }
-        finalAck.complete(null)
+        synchronized(ending) {
+            mutableState.update { current -> if (current.isFinal) current else next }
+            pcEvents.close()
+            finalAck.complete(null)
+        }
     }
 
     private fun received(message: PcMessage) {
         when (message) {
             is PcMessage.Ack -> {
                 mutableAcks.tryEmit(message.ack)
-                // Antes que el cierre que viene detrás: OkHttp entrega los mensajes en orden, en el mismo hilo.
-                if (message.ack.final) finalAck.complete(message.ack)
+                if (message.ack.final) finished(message.ack)
             }
+            is PcMessage.Event -> pcEvents.trySend(message.event)
             is PcMessage.Error -> end(LiveState.Failed(message.code, storageFull = message.code == ERROR_STORAGE))
+        }
+    }
+
+    /**
+     * El ack final: primero a [events], detrás de todo lo anterior, y después a quien espera en [stop]. Antes que el
+     * cierre que viene detrás: OkHttp entrega los mensajes en orden, en el mismo hilo. Si el canal ya se acabó, ni lo
+     * uno ni lo otro: [stop] ya devolvió null ([ending]).
+     */
+    private fun finished(ack: LiveAck) {
+        synchronized(ending) {
+            if (pcEvents.trySend(PcEvent.FinalAck(ack)).isSuccess) finalAck.complete(ack)
         }
     }
 
@@ -198,12 +240,15 @@ internal class OkHttpLiveChannel(connect: (WebSocketListener) -> WebSocket) : Li
 
 /**
  * El directo que no se abre porque la dirección no es `http` de la red local (G745): nace en [LiveState.Failed] y no
- * abre nada, ni lo intenta. Así [OkHttpStrengthPcLink.openLive] no lanza nunca, como pide el puerto.
+ * abre nada, ni lo intenta. Así [OkHttpStrengthPcLink.openLive] no lanza nunca, como pide el puerto. Sus [events] están
+ * vacíos y acabados desde el principio, como los de un canal que se acabó sin que el PC dijera nada.
  */
 internal class RefusedLiveChannel(cause: String) : LiveChannel {
     override val state: StateFlow<LiveState> = MutableStateFlow(LiveState.Failed(cause, storageFull = false))
 
     override val acks: Flow<LiveAck> = emptyFlow()
+
+    override val events: Flow<PcEvent> = emptyFlow()
 
     override fun queuedBytes(): Long = 0
 

@@ -1,13 +1,18 @@
 package app.lectio.domain.strength
 
+import app.lectio.core.model.BodyWeightRecord
 import app.lectio.core.model.CaptureFormat
+import app.lectio.core.model.DoubtOutcome
 import app.lectio.core.model.Lfz1Header
 import app.lectio.core.model.RemoteEndpoint
+import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthLinkMode
 import app.lectio.core.model.StrengthPreferences
 import app.lectio.core.model.StrengthRegistryState
+import app.lectio.core.model.StrengthRepRecord
 import app.lectio.core.model.StrengthSessionRecord
+import app.lectio.core.model.StrengthSetRecord
 import app.lectio.core.model.StrengthUploadState
 import app.lectio.domain.CountingIds
 import app.lectio.domain.DeviceContext
@@ -15,20 +20,28 @@ import app.lectio.domain.MutableClock
 import app.lectio.domain.strength.lfz.Lfz1
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.HexFormat
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /*
- * Dobles en memoria de cada puerto de la capa B de la fuerza, con la semántica que piden sus KDoc: la cámara escribe
- * de verdad un `LFZ1` en los ficheros de mentira, el canal guarda lo que se le manda y el PC de las subidas se comporta
- * como el de `pc/fuerza/protocol.md` §2.3 (añade en su offset, contesta 409 si no lo es y trunca a 0 si `complete` no
- * cuadra). Así una prueba de «el PC tiene una copia exacta» compara bytes de verdad y no lo que dice un doble.
+ * Dobles en memoria de cada puerto de la capa B y de la D de la fuerza, con la semántica que piden sus KDoc: la cámara
+ * escribe de verdad un `LFZ1` en los ficheros de mentira, el canal guarda lo que se le manda y entrega lo que manda el
+ * PC como el de OkHttp, el PC de las subidas se comporta como el de `pc/fuerza/protocol.md` §2.3 (añade en su offset,
+ * contesta 409 si no lo es y trunca a 0 si `complete` no cuadra) y lo que escribe la sesión en vivo lo guarda un
+ * almacén con las reglas de `StrengthDao`. Así una prueba de «el PC tiene una copia exacta» compara bytes de verdad y
+ * no lo que dice un doble.
  */
 
 /**
@@ -216,6 +229,8 @@ class FakeStrengthSessions : StrengthSessionRepository {
 
     fun row(id: String): StrengthSessionRecord = rows.value.getValue(id)
 
+    fun rowOrNull(id: String): StrengthSessionRecord? = rows.value[id]
+
     fun all(): List<StrengthSessionRecord> = rows.value.values.toList()
 
     override suspend fun create(session: StrengthSessionRecord) {
@@ -272,6 +287,17 @@ class FakeStrengthSessions : StrengthSessionRepository {
                 uploadLastAttemptAt = lastAttemptAt,
             )
         }
+    }
+
+    /**
+     * Una escritura puntual en la fila de [id], como las del directo (`StrengthLiveStore`): sobre una fila que no está
+     * no hace nada, como el `UPDATE` que la hace en Room.
+     */
+    fun update(
+        id: String,
+        transform: (StrengthSessionRecord) -> StrengthSessionRecord,
+    ) {
+        rows.value[id]?.let { rows.value += id to transform(it) }
     }
 
     private fun change(
@@ -353,6 +379,11 @@ data class StopCall(
 /**
  * Un canal del directo que guarda lo que acepta. Su `ack` final, por defecto, es el que daría el PC con lo recibido
  * ([echoAck]): sus recuentos y el SHA-256 de esos bytes, que son los que el PC escribe en su fichero.
+ *
+ * **Lo que manda el PC** ([events]) se porta como en `OkHttpLiveChannel`: lo que el test le hace mandar ([pcSends]) se
+ * guarda aunque nadie lo lea todavía; el `ack` final de [stop] entra también ahí, detrás de lo anterior y antes de
+ * volver; y el flujo se acaba cuando el canal acaba —se cierre, falle o se cancele—, con lo que tuviera dentro ya
+ * entregado.
  */
 class FakeLiveChannel(
     initial: LiveState = LiveState.Open,
@@ -360,6 +391,47 @@ class FakeLiveChannel(
     override val state = MutableStateFlow(initial)
 
     override val acks: Flow<LiveAck> = MutableSharedFlow()
+
+    private val inbox = Channel<PcEvent>(Channel.UNLIMITED)
+
+    override val events: Flow<PcEvent> = flow {
+        coroutineScope {
+            val closer = launch {
+                state.first { it is LiveState.Closed || it is LiveState.Failed }
+                if (eventsEndWithConnection) inbox.close()
+            }
+            try {
+                for (event in inbox) emit(event)
+            } finally {
+                closer.cancel()
+            }
+        }
+    }
+
+    /**
+     * Lo que el PC manda al recibir `stop`, antes del `ack` final (contrato de la capa D, §1): lo que tenía a medio
+     * analizar y su `progress` final.
+     */
+    var beforeFinalAck: (FakeLiveChannel) -> Unit = {}
+
+    /** false: un canal roto, que devuelve el `ack` final en [stop] y lo pierde en [events]. */
+    var finalAckInEvents = true
+
+    /**
+     * false: una conexión que tarda en vaciarse, cuyo flujo no se acaba cuando ella acaba —ni al cancelarla—, sino
+     * cuando lo diga [endEvents]; mientras, lo que el test le hace mandar sigue entrando.
+     */
+    var eventsEndWithConnection = true
+
+    /** El flujo de [events] se acaba, con lo que tenga dentro ya entregado. */
+    fun endEvents() {
+        inbox.close()
+    }
+
+    /** Lo que el PC manda por esta conexión, en este orden y detrás de lo anterior. */
+    fun pcSends(vararg sent: PcEvent) {
+        sent.forEach { event -> check(inbox.trySend(event).isSuccess) { "la conexión ya se acabó: $event" } }
+    }
 
     /** Lo que dice tener en cola. */
     var queued = 0L
@@ -398,7 +470,11 @@ class FakeLiveChannel(
         timeoutMillis: Long,
     ): LiveAck? {
         stops += StopCall(recordedDurationMicros, records, bytes, timeoutMillis)
-        return finalAck(this)
+        beforeFinalAck(this)
+        val ack = finalAck(this)
+        // Como en OkHttp: el ack final entra en events detrás de todo lo anterior, y si la conexión ya se acabó no hay.
+        val lost = ack?.final == true && finalAckInEvents && inbox.trySend(PcEvent.FinalAck(ack)).isFailure
+        return ack.takeUnless { lost }
     }
 
     override fun cancel() {
@@ -406,6 +482,7 @@ class FakeLiveChannel(
         if (state.value == LiveState.Open || state.value == LiveState.Connecting) {
             state.value = LiveState.Failed("cancelado", storageFull = false)
         }
+        if (eventsEndWithConnection) inbox.close()
     }
 
     /** Todo lo que recibió, en orden y sin separar: el `live-<k>.lfz` del PC. */
@@ -642,8 +719,168 @@ class FakeCamera(
 }
 
 /**
+ * `strength.db` vista por la sesión en vivo, en memoria, con lo que hace la de Room (`RoomStrengthLiveStore` sobre
+ * `StrengthDao`): [closeSet] entera o nada —la sesión tiene que existir, el id y el puesto de la serie no pueden estar
+ * ya, y sus reps y sus dudas tienen que ser suyas—; una duda con un id que ya está hace fallar la inserción; el
+ * analizador, solo si la sesión no tiene ninguno; y lo de la sesión —el analizador, «poco fiable» y el registro—,
+ * escrito en su fila de [sessions], que en la app es la misma tabla.
+ */
+@Suppress("TooManyFunctions") // implementa StrengthLiveStore entero, y lo que el test mira de él
+class FakeStrengthLiveStore(
+    private val sessions: FakeStrengthSessions,
+) : StrengthLiveStore {
+    private val sets = LinkedHashMap<String, StrengthSetRecord>()
+    private val reps = HashMap<String, List<StrengthRepRecord>>()
+    private val doubts = LinkedHashMap<String, StrengthDoubtRecord>()
+
+    /** Cada escritura, por el nombre de su método y en orden: para ver qué se escribió y cuántas veces. */
+    val writes = mutableListOf<String>()
+
+    /** Las escrituras que fallan, por el nombre de su método, con un `IOException` y sin escribir nada. */
+    var failing: Set<String> = emptySet()
+
+    fun set(id: String): StrengthSetRecord = sets.getValue(id)
+
+    fun setsOfSession(sessionId: String): List<StrengthSetRecord> =
+        sets.values.filter { it.sessionId == sessionId }.sortedBy { it.orderIndex }
+
+    fun repsOfSet(setId: String): List<StrengthRepRecord> = reps[setId].orEmpty()
+
+    fun doubt(id: String): StrengthDoubtRecord = doubts.getValue(id)
+
+    /** Las dudas de [sessionId], en el orden en que se escribieron. */
+    fun doubtsOfSession(sessionId: String): List<StrengthDoubtRecord> =
+        doubts.values.filter { it.sessionId == sessionId }
+
+    /** Lo que dejó escrito un proceso que ya no está: una serie con sus reps, sin pasar por [closeSet]. */
+    fun seedSet(
+        set: StrengthSetRecord,
+        setReps: List<StrengthRepRecord> = emptyList(),
+    ) {
+        sets[set.id] = set
+        reps[set.id] = setReps
+    }
+
+    fun seedDoubt(doubt: StrengthDoubtRecord) {
+        doubts[doubt.id] = doubt
+    }
+
+    override suspend fun closeSet(
+        set: StrengthSetRecord,
+        reps: List<StrengthRepRecord>,
+        doubts: List<StrengthDoubtRecord>,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    ) {
+        write("closeSet")
+        checkNotNull(sessions.session(set.sessionId)) { "la serie ${set.id} es de una sesión que no está" }
+        check(set.id !in sets) { "la serie ${set.id} ya estaba" }
+        check(sets.values.none { it.sessionId == set.sessionId && it.orderIndex == set.orderIndex }) {
+            "el puesto ${set.orderIndex} de ${set.sessionId} ya estaba"
+        }
+        require(reps.all { it.setId == set.id }) { "las reps de ${set.id} tienen que ser suyas" }
+        require(
+            doubts.all { it.sessionId == set.sessionId && it.setId == set.id && it.setStartMicros == set.startMicros },
+        ) { "las dudas de ${set.id} tienen que ser suyas" }
+        check(doubts.none { it.id in this.doubts }) { "una duda de ${set.id} ya estaba" }
+        sets[set.id] = set
+        this.reps[set.id] = reps
+        doubts.forEach { this.doubts[it.id] = it }
+        sessions.update(set.sessionId) { session ->
+            if (session.analyzerId == null) {
+                session.copy(analyzerId = analyzerId, analyzerThresholdsHash = analyzerThresholdsHash)
+            } else {
+                session
+            }
+        }
+    }
+
+    override suspend fun updateSet(set: StrengthSetRecord) {
+        write("updateSet")
+        if (set.id in sets) sets[set.id] = set
+    }
+
+    override suspend fun insertDoubt(doubt: StrengthDoubtRecord) {
+        write("insertDoubt")
+        check(doubt.id !in doubts) { "la duda ${doubt.id} ya estaba" }
+        doubts[doubt.id] = doubt
+    }
+
+    override suspend fun updateDoubt(doubt: StrengthDoubtRecord) {
+        write("updateDoubt")
+        if (doubt.id in doubts) doubts[doubt.id] = doubt
+    }
+
+    override suspend fun setsOf(sessionId: String): List<StrengthSetRecord> = setsOfSession(sessionId)
+
+    override suspend fun repsOf(setId: String): List<StrengthRepRecord> = repsOfSet(setId)
+
+    override suspend fun pendingDoubts(sessionId: String): List<StrengthDoubtRecord> = doubtsOfSession(sessionId)
+        .filter { it.outcome == DoubtOutcome.PENDING }
+        .sortedWith(compareBy({ it.setStartMicros }, { it.id }))
+
+    override suspend fun doubtsOf(sessionId: String): List<StrengthDoubtRecord> = doubtsOfSession(sessionId)
+
+    override suspend fun closePendingDoubts(sessionId: String): Int {
+        write("closePendingDoubts")
+        val pending = doubtsOfSession(sessionId).filter { it.outcome == DoubtOutcome.PENDING }
+        pending.forEach { doubts[it.id] = it.copy(outcome = DoubtOutcome.UNANSWERED, answeredAt = null) }
+        return pending.size
+    }
+
+    override suspend fun sessionsWithPendingDoubts(): List<String> = doubts.values
+        .filter { it.outcome == DoubtOutcome.PENDING }
+        .map { it.sessionId }
+        .distinct()
+        .sortedWith(compareBy({ sessions.rowOrNull(it)?.startedAt }, { it }))
+
+    override suspend fun setUnreliable(sessionId: String) {
+        write("setUnreliable")
+        sessions.update(sessionId) { it.copy(unreliable = true) }
+    }
+
+    override suspend fun markDefinitive(
+        sessionId: String,
+        at: Instant,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    ) {
+        write("markDefinitive")
+        sessions.update(sessionId) { session ->
+            session.copy(
+                registryState = StrengthRegistryState.DEFINITIVE,
+                definitiveAt = at,
+                analyzerId = session.analyzerId ?: analyzerId,
+                analyzerThresholdsHash = session.analyzerThresholdsHash ?: analyzerThresholdsHash,
+            )
+        }
+    }
+
+    private fun write(name: String) {
+        if (name in failing) throw IOException("la base no se deja: $name")
+        writes += name
+    }
+}
+
+/** Los pesos corporales apuntados; [failure], si no es null, es lo que lanza leerlos. */
+class FakeBodyWeights(
+    var weights: List<BodyWeightRecord> = emptyList(),
+) : BodyWeightSource {
+    var failure: Throwable? = null
+    var reads = 0
+        private set
+
+    override suspend fun entries(): List<BodyWeightRecord> {
+        reads++
+        failure?.let { throw it }
+        return weights
+    }
+}
+
+/**
  * Una tableta de mentira para los casos de uso de la grabación, con todo cableado como en la app. El PC, de fábrica,
- * está emparejado en la red local; los canales del directo se le dan con [liveChannel].
+ * está emparejado en la red local; los canales del directo se le dan con [liveChannel]. Las series y las dudas sacan
+ * sus ids de una cuenta aparte de la de las sesiones (`id1`, `id2`…), para que las sesiones sigan siendo `s1`, `s2`…
  */
 class StrengthWorld(
     pairing: PcPairing? = LAN_PAIRING,
@@ -657,9 +894,24 @@ class StrengthWorld(
     val timer = TestTimer()
     val clock = MutableClock(T0)
     val settings = FakeStrengthSettings()
-    val recorder = StrengthRecorder(camera, sessions, pairings, link, monotonic, timer)
+    val liveStore = FakeStrengthLiveStore(sessions)
+    val bodyWeights = FakeBodyWeights()
+    val recorder = StrengthRecorder(
+        camera = camera,
+        sessions = sessions,
+        pairings = pairings,
+        link = link,
+        monotonic = monotonic,
+        timer = timer,
+        liveStore = liveStore,
+        bodyWeights = bodyWeights,
+        clock = clock,
+        ids = CountingIds("id"),
+    )
     val start = StartStrengthSession(settings, files, recorder, clock, CountingIds("s"))
     val stop = StopStrengthSession(recorder, clock)
+    val answer = AnswerStrengthDoubt(recorder)
+    val closeInterrupted = CloseInterruptedStrengthSessions(recorder, files, clock)
 
     /** El canal que dará el próximo `openLive`. */
     fun liveChannel(state: LiveState = LiveState.Open): FakeLiveChannel = FakeLiveChannel(state).also {

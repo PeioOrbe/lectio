@@ -53,11 +53,13 @@ interface StrengthDao {
 
     /**
      * Las series de una sesión, con sus reps, **sustituidas enteras o nada** (G714): borra las que había —sus reps
-     * caen en cascada— y escribe [sets] y [reps]. Es lo que hace la pasada que da el registro, la del directo o la
-     * del fichero: sus series no se casan una a una con las anteriores, las sustituyen.
+     * caen en cascada— y escribe [sets] y [reps]. Es lo que hará la pasada del fichero (capas C y E): sus series no
+     * se casan una a una con las del directo, las sustituyen. **El directo no la usa**: escribe serie a serie, cada
+     * una al cerrarse, con [closeSet].
      *
      * **Las dudas no se tocan.** No cuelgan de la serie, así que lo que el usuario contestó sigue ahí aunque la
-     * serie por la que se le preguntó ya no exista (`StrengthDoubtEntity`).
+     * serie por la que se le preguntó ya no exista (`StrengthDoubtEntity`). Tampoco el analizador de la sesión: el de
+     * las series nuevas lo escribe quien las trae (G722).
      *
      * Las series tienen que ser de [sessionId] y las reps, de esas series: lo contrario se rechaza antes de
      * escribir. Una serie cuyo `id` ya está en otra sesión, o dos en el mismo puesto, hacen fallar la inserción y
@@ -152,6 +154,125 @@ interface StrengthDao {
         attempts: Int,
         lastError: String?,
         lastAttemptAt: Instant?,
+    ): Int
+
+    // --- la sesión en vivo (fase 12, capa D, G759) ---
+    // Lo que escribe la sesión en vivo mientras se graba, al parar y al contestar después: cada serie al cerrarse, con
+    // sus reps y sus dudas; las respuestas, fila a fila; y el final. De la sesión, como en la capa B, solo sus columnas
+    // —el analizador, `unreliable`, el registro—, porque la subida escribe la misma fila a la vez. En el SQL los enums
+    // van por su nombre, que es como los guarda Room (G433). Nada de esto cambia el esquema ni el `1.json`.
+
+    /**
+     * Una serie cerrada, sus reps y sus dudas, **enteras o nada**; y, si la sesión todavía no tiene analizador, el de
+     * esta serie, que es el que dio todas las que tiene (G722). Con uno ya puesto no lo cambia aunque [analyzerId] sea
+     * otro: qué hacer con una conexión de otro analizador lo decide `:domain`, que no escribe sus series.
+     *
+     * Las reps tienen que ser de la serie, y las dudas, de la serie y de su sesión, con el inicio de la serie con que
+     * se vuelven a casar (`setStartMicros`, G714): lo contrario se rechaza antes de escribir. **ABORT** en las tres
+     * inserciones: una serie cuyo id o cuyo puesto ya están, una rep repetida o una duda con un id que ya está hacen
+     * fallar la transacción entera, y de esta serie no queda nada.
+     */
+    @Transaction
+    suspend fun closeSet(
+        set: StrengthSetEntity,
+        reps: List<StrengthRepEntity>,
+        doubts: List<StrengthDoubtEntity>,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    ) {
+        require(reps.all { it.setId == set.id }) { "las reps de la serie ${set.id} tienen que ser suyas" }
+        require(
+            doubts.all { it.sessionId == set.sessionId && it.setId == set.id && it.setStartMicros == set.startMicros },
+        ) { "las dudas de la serie ${set.id} tienen que ser suyas: su sesión, su id y su inicio" }
+        insertSets(listOf(set))
+        insertReps(reps)
+        doubts.forEach { insertDoubt(it) }
+        setAnalyzerIfNone(set.sessionId, analyzerId, analyzerThresholdsHash)
+    }
+
+    /**
+     * El analizador de una sesión que todavía no tiene ninguno (G722); con uno puesto, nada. Las dos columnas van
+     * juntas. Devuelve las filas cambiadas: 1, o 0 si la sesión no está o ya tenía analizador. Lo usan [closeSet] y
+     * [markDefinitive], para que «solo si no hay ninguno» esté escrito una vez.
+     */
+    @Query(
+        """
+        UPDATE strength_session SET analyzerId = :analyzerId, analyzerThresholdsHash = :analyzerThresholdsHash
+        WHERE id = :id AND analyzerId IS NULL
+        """,
+    )
+    suspend fun setAnalyzerIfNone(
+        id: String,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    ): Int
+
+    /** La fila entera de una serie, con una respuesta aplicada. Cuántas filas cambió: 1, o 0 si la serie no existe. */
+    @Update
+    suspend fun updateSet(set: StrengthSetEntity): Int
+
+    /**
+     * Las dudas de una sesión que todavía se pueden contestar (`PENDING`), por el inicio de su serie y luego por su
+     * id. Es un orden estable y nada más: en qué orden se preguntan lo decide `:domain`.
+     */
+    @Query(
+        """
+        SELECT * FROM strength_doubt WHERE sessionId = :sessionId AND outcome = 'PENDING'
+        ORDER BY setStartMicros, id
+        """,
+    )
+    suspend fun pendingDoubtsOf(sessionId: String): List<StrengthDoubtEntity>
+
+    /**
+     * Las pendientes de una sesión, cerradas como `UNANSWERED` —ya no se pueden contestar, y lo que preguntaban queda
+     * «sin confirmar» (G759)— y sin hora de respuesta. Las demás no se tocan. Devuelve cuántas cerró.
+     */
+    @Query(
+        """
+        UPDATE strength_doubt SET outcome = 'UNANSWERED', answeredAt = NULL
+        WHERE sessionId = :sessionId AND outcome = 'PENDING'
+        """,
+    )
+    suspend fun closePendingDoubts(sessionId: String): Int
+
+    /**
+     * Las sesiones que tienen alguna duda `PENDING`, cada una una vez, de la más antigua a la más reciente, como
+     * [openSessions]. Una duda cuelga siempre de su sesión, así que todas están.
+     */
+    @Query(
+        """
+        SELECT id FROM strength_session
+        WHERE id IN (SELECT sessionId FROM strength_doubt WHERE outcome = 'PENDING')
+        ORDER BY startedAt, id
+        """,
+    )
+    suspend fun sessionsWithPendingDoubts(): List<String>
+
+    /** «Poco fiable» (docs/04 §9.2): las dudas del detector pasaron del tope. 1, o 0 si la sesión no existe. */
+    @Query("UPDATE strength_session SET unreliable = 1 WHERE id = :id")
+    suspend fun setUnreliable(id: String): Int
+
+    /**
+     * El registro, definitivo desde [at], y el analizador si la sesión no tenía ninguno —una sesión definitiva sin
+     * series también dice qué análisis dijo que no había ninguna—, en una transacción. El que ya había no se pisa: es
+     * el de las series que hay (G722). Devuelve las filas cambiadas: 1, o 0 si la sesión no existe.
+     */
+    @Transaction
+    suspend fun markDefinitive(
+        id: String,
+        at: Instant,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    ): Int {
+        setAnalyzerIfNone(id, analyzerId, analyzerThresholdsHash)
+        return setDefinitive(id, at)
+    }
+
+    /** Solo para [markDefinitive], que pone el analizador en la misma transacción. */
+    @Query("UPDATE strength_session SET registryState = 'DEFINITIVE', definitiveAt = :at WHERE id = :id")
+    suspend fun setDefinitive(
+        id: String,
+        at: Instant,
     ): Int
 
     // --- lectura ---

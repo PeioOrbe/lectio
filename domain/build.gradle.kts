@@ -25,6 +25,9 @@ dependencies {
     // regla de niveles lee el historial. api: esos tipos están en las firmas, y la pantalla que conduce
     // la pasada (`:feature:drills`) llega al motor por aquí, como a los demás.
     api(project(":engine:drills"))
+    // La fuerza (docs/04 §9, fase 12): la sesión en vivo cierra las series, las juzga y aplica las respuestas con las
+    // reglas del motor, y sus tipos (RepObservation, LoadReading) están en los puertos del directo. api, como los demás.
+    api(project(":engine:strength"))
     // El contrato de los generadores de preguntas (docs/06 §1). Es el único módulo de qgen que
     // :domain puede nombrar, y la guarda de lectio.jvm.engine lo dice por su ruta exacta: el
     // resolutor conoce el contrato y la política, nunca a los generadores.

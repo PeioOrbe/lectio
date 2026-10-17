@@ -1,6 +1,7 @@
 package app.lectio.data.strength.remote
 
 import app.lectio.domain.strength.LiveAck
+import app.lectio.domain.strength.PcEvent
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -8,9 +9,10 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /*
  * Los mensajes de texto del protocolo de la fuerza (`pc/fuerza/protocol.md` §2.3 y §3, G742), los que salen y los que
- * se entienden. Los nombres de los campos son **exactamente** los de protocol.md: las pruebas comparan lo que sale de
- * aquí con los ejemplos de `pc/fuerza/protocol/examples`, que el lado del PC compara con lo suyo, y así los dos lados
- * no se pueden separar sin que falle un test.
+ * se entienden; desde la capa D, también los cuatro eventos del detector (§3.4, G756), que se leen en `PcEvents.kt`.
+ * Los nombres de los campos son **exactamente** los de protocol.md: las pruebas comparan lo que sale de aquí con los
+ * ejemplos de `pc/fuerza/protocol/examples`, que el lado del PC compara con lo suyo, y así los dos lados no se pueden
+ * separar sin que falle un test.
  *
  * Lo que el PC escribe en `message` —un texto en español para su registro— no se lee nunca: la tableta no lo enseña ni
  * lo interpreta (protocol.md §2.1). Y ningún motivo de fallo de este módulo es un texto leído de la red.
@@ -46,24 +48,49 @@ internal sealed interface PcMessage {
 
     /** Un `error`: el PC cierra detrás. [code] es uno de los de `protocol.md` §3.4 o [UNKNOWN_ERROR]. */
     data class Error(val code: String) : PcMessage
+
+    /** Uno de los cuatro eventos del detector, o uno de ellos que no se entiende ([PcEvent.Malformed]). */
+    data class Event(val event: PcEvent) : PcMessage
 }
 
 /**
- * Lo que dice un mensaje de texto del PC, o null si se ignora: un `type` desconocido —la capa C añadirá los eventos
- * del detector a este canal—, un texto que no es un objeto JSON con `type`, o un `ack` al que le falta un recuento o
- * lo trae con otro tipo. Un `error` vale aunque su código no se entienda: el PC cierra detrás de él igual.
+ * Lo que dice un mensaje de texto del PC, o null si se ignora: un `type` desconocido, un texto que no es un objeto
+ * JSON con `type`, o un `ack` al que le falta un recuento o lo trae con otro tipo. Un `error` vale aunque su código no
+ * se entienda: el PC cierra detrás de él igual. Y un evento del detector **no se ignora nunca**: si no se entiende,
+ * llega como [PcEvent.Malformed] ([pcEventOf]). El texto se lee una sola vez, sea lo que sea.
  */
 internal fun pcMessageOf(text: String): PcMessage? {
-    val message = orNullIfInvalid { pcJson.parseToJsonElement(text) } as? JsonObject ?: return null
-    return when (message.typeOf()) {
-        TYPE_ACK -> orNullIfInvalid { pcJson.decodeFromJsonElement(AckMessage.serializer(), message) }
-            ?.let { PcMessage.Ack(it.toLiveAck()) }
-        TYPE_ERROR -> {
-            val code = orNullIfInvalid { pcJson.decodeFromJsonElement(ErrorMessage.serializer(), message) }?.code
-            PcMessage.Error(code?.takeIf { it in LIVE_ERROR_CODES } ?: UNKNOWN_ERROR)
-        }
-        else -> null
+    val message = orNullIfInvalid { pcJson.parseToJsonElement(text) } as? JsonObject
+    val type = message?.typeOf()
+    return if (message != null && type != null) messageOf(type, message) else null
+}
+
+/**
+ * Uno de los cuatro eventos del detector —`analyzer`, `rep`, `load` y `progress` (`protocol.md` §3.4, G756)— en los
+ * tipos del motor, o null si [text] no es ninguno de ellos: un `ack` o un `error` ([pcMessageOf]), otro `type`, o algo
+ * que no es un objeto JSON con `type`. El ack final llega a `LiveChannel.events` por otro sitio: lo pone el canal
+ * ([OkHttpLiveChannel]), que es quien sabe cuál es el final.
+ *
+ * **Uno de los cuatro que no se entiende no es null: es [PcEvent.Malformed]** con su `type`. Le falta un campo —también
+ * uno de los que admiten `null`: no traerlo no es traerlo nulo—, lo trae con otro tipo —un instante con decimales, con
+ * exponente o entre comillas; un booleano por un número; un número por un booleano—, trae un número que no es finito o
+ * un ejercicio que no es de los tres, o trae algo que el constructor del motor rechaza: un giro fuera de su rep, una
+ * confianza fuera de 0..1, un disco que no pesa. Los campos que no conoce, los ignora.
+ */
+internal fun pcEventOf(text: String): PcEvent? = (pcMessageOf(text) as? PcMessage.Event)?.event
+
+/** Lo que dice el mensaje [type] del PC, ya leído como [message]; null si [type] no es de la tableta. */
+private fun messageOf(
+    type: String,
+    message: JsonObject,
+): PcMessage? = when (type) {
+    TYPE_ACK -> orNullIfInvalid { pcJson.decodeFromJsonElement(AckMessage.serializer(), message) }
+        ?.let { PcMessage.Ack(it.toLiveAck()) }
+    TYPE_ERROR -> {
+        val code = orNullIfInvalid { pcJson.decodeFromJsonElement(ErrorMessage.serializer(), message) }?.code
+        PcMessage.Error(code?.takeIf { it in LIVE_ERROR_CODES } ?: UNKNOWN_ERROR)
     }
+    else -> eventOf(type, message)?.let { PcMessage.Event(it) }
 }
 
 /** `{"type": "gap", "afterPtsMicros": P}` (`protocol.md` §3.2). */

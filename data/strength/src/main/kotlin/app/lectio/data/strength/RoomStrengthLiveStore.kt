@@ -1,0 +1,80 @@
+package app.lectio.data.strength
+
+import app.lectio.core.database.dao.StrengthDao
+import app.lectio.core.model.StrengthDoubtRecord
+import app.lectio.core.model.StrengthRepRecord
+import app.lectio.core.model.StrengthSetRecord
+import app.lectio.domain.strength.StrengthLiveStore
+import java.time.Instant
+
+/**
+ * Lo que la sesión en vivo escribe en `strength.db` (fase 12, capa D, G759; docs/03 §7): cada serie al cerrarse, con
+ * sus reps y sus dudas en una transacción (`StrengthDao.closeSet`); las respuestas, fila a fila; y el final —las dudas
+ * que ya nadie va a contestar, «poco fiable», el registro definitivo—. Con los traductores de `StrengthMappers`, que
+ * son los únicos (G718).
+ *
+ * **De la sesión, escrituras puntuales**, como [RoomStrengthSessions]: la subida escribe la misma fila a la vez, así
+ * que aquí solo se tocan sus columnas —el analizador, `unreliable`, el registro— y nunca la fila entera. El analizador,
+ * en los dos sitios donde se pone, solo si la sesión no tiene ninguno: es el que dio las series que hay (G722).
+ *
+ * Una escritura sobre una fila que no está no cambia nada y no lanza, como el `UPDATE` que la hace. Una inserción que
+ * choca, sí: **ABORT**, y en [closeSet] con ella la serie entera, que no deja nada a medias.
+ */
+@Suppress("TooManyFunctions") // implementa StrengthLiveStore entero: un repositorio por agregado
+class RoomStrengthLiveStore(private val dao: StrengthDao) : StrengthLiveStore {
+    override suspend fun closeSet(
+        set: StrengthSetRecord,
+        reps: List<StrengthRepRecord>,
+        doubts: List<StrengthDoubtRecord>,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    ) = dao.closeSet(
+        set = set.toEntity(),
+        reps = reps.map { it.toEntity() },
+        doubts = doubts.map { it.toEntity() },
+        analyzerId = analyzerId,
+        analyzerThresholdsHash = analyzerThresholdsHash,
+    )
+
+    override suspend fun updateSet(set: StrengthSetRecord) {
+        dao.updateSet(set.toEntity())
+    }
+
+    /** **ABORT**: una duda con ese id ya escrita se queda, y esto lanza. */
+    override suspend fun insertDoubt(doubt: StrengthDoubtRecord) = dao.insertDoubt(doubt.toEntity())
+
+    override suspend fun updateDoubt(doubt: StrengthDoubtRecord) {
+        dao.updateDoubt(doubt.toEntity())
+    }
+
+    override suspend fun setsOf(sessionId: String): List<StrengthSetRecord> =
+        dao.setsOf(sessionId).map { it.toRecord() }
+
+    override suspend fun repsOf(setId: String): List<StrengthRepRecord> = dao.repsOf(setId).map { it.toRecord() }
+
+    /** Por el inicio de su serie y luego por id: un orden estable, no el de preguntar, que es de `:domain`. */
+    override suspend fun pendingDoubts(sessionId: String): List<StrengthDoubtRecord> =
+        dao.pendingDoubtsOf(sessionId).map { it.toRecord() }
+
+    /** Todas, en el orden en que se enseñaron, y delante las que todavía no se enseñaron (`StrengthDao.doubtsOf`). */
+    override suspend fun doubtsOf(sessionId: String): List<StrengthDoubtRecord> =
+        dao.doubtsOf(sessionId).map { it.toRecord() }
+
+    override suspend fun closePendingDoubts(sessionId: String): Int = dao.closePendingDoubts(sessionId)
+
+    /** De la sesión más antigua a la más reciente, como `openSessions`. */
+    override suspend fun sessionsWithPendingDoubts(): List<String> = dao.sessionsWithPendingDoubts()
+
+    override suspend fun setUnreliable(sessionId: String) {
+        dao.setUnreliable(sessionId)
+    }
+
+    override suspend fun markDefinitive(
+        sessionId: String,
+        at: Instant,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    ) {
+        dao.markDefinitive(sessionId, at, analyzerId, analyzerThresholdsHash)
+    }
+}

@@ -1,5 +1,7 @@
 package app.lectio.domain.strength
 
+import app.lectio.core.model.StrengthLinkMode
+import app.lectio.core.model.StrengthUploadState
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -20,6 +22,7 @@ import kotlinx.coroutines.test.runTest
  * El dueño de los huecos del directo (contrato de la capa B, §8.2; G751): qué sale por el canal y cuándo se tira, un
  * hueco por transición y guardado en el acto, el `gap` al PC si el canal sigue abierto, los reintentos cada 10 s —y
  * ninguno tras `storage`—, el fotograma clave que se pide al volver y el tiempo grabado desde el primer fotograma.
+ * Desde la capa D (§4.3), los reintentos también para una sesión que empezó sin directo, si hay un PC emparejado.
  *
  * Los plazos pasan con [TestTimer.elapse] y las corrutinas corren con `runCurrent()`: nada espera tiempo de verdad.
  */
@@ -321,7 +324,7 @@ class LiveRecordingTest : StringSpec({
         }
     }
 
-    "sin directo al empezar no se abre nada mientras se graba, y el tiempo corre igual" {
+    "sin PC emparejado no se intenta nada mientras se graba, y el tiempo corre igual" {
         runTest {
             val world = StrengthWorld(pairing = null)
             val recording = world.start(DEVICE, backgroundScope)
@@ -333,6 +336,69 @@ class LiveRecordingTest : StringSpec({
             world.link.openedFor.shouldBeEmpty()
             recording.status.value.liveGapCount shouldBe 0
             recording.elapsedMicros() shouldBe 0
+        }
+    }
+
+    // Cambia con la capa D (contrato §4.3): en la B, una sesión que empezaba sin directo no lo intentaba nunca. Ahora,
+    // con un PC emparejado, lo intenta cada 10 s, porque si vuelve a responder el recuento sigue desde ahí.
+    "sin directo al empezar y con un PC emparejado, lo intenta cada 10 s; si abre, manda y cuenta, y sigue OFFLINE" {
+        runTest {
+            val world = StrengthWorld()
+            world.liveChannel(LiveState.Failed("el PC no responde", storageFull = false))
+            val recording = world.start(DEVICE, backgroundScope)
+            runCurrent()
+            recording.status.value.link shouldBe LiveLinkState.OFFLINE
+            recording.live.view.value.linkDown.shouldBeTrue()
+            world.camera.config()
+            world.camera.frame(0, key = true)
+            world.camera.frame(33_333)
+            world.timer.elapse(9_999)
+            runCurrent()
+            world.link.openedFor.size shouldBe 1
+            val late = world.liveChannel()
+            world.timer.elapse(1)
+            runCurrent()
+            world.link.openedFor.size shouldBe 2
+            world.camera.keyFrameRequests shouldBe 1
+            withClue("sin fotograma clave no hay desde dónde empezar") { late.sent.shouldBeEmpty() }
+            val key = world.camera.frame(1_000_000, key = true)
+            withClue("la cabecera, la configuración que llegó antes de tener canal y el fotograma clave") {
+                late.sent.map { it.toList() } shouldContainExactly listOf(
+                    world.files.bytesOf("s1.lfz").shouldNotBeNull().copyOf(late.sent[0].size).toList(),
+                    configRecord().toList(),
+                    key.toList(),
+                )
+            }
+            recording.status.value.link shouldBe LiveLinkState.SENDING
+            withClue("no tener directo al empezar no es un corte") { recording.status.value.liveGapCount shouldBe 0 }
+
+            late.pcSends(ANALYZER, rep(2_000_000))
+            runCurrent()
+            recording.live.view.value.linkDown.shouldBeFalse()
+            (recording.live.view.value.phase as LivePhase.InSet).reps.size shouldBe 1
+            world.sessions.row("s1").linkMode shouldBe StrengthLinkMode.OFFLINE
+
+            val stopped = world.stop(recording)
+            withClue("el PC no tiene el principio: hay que subirla, y lo de en vivo no es completo") {
+                stopped.uploadState shouldBe StrengthUploadState.PENDING
+                stopped.definitive.shouldBeFalse()
+            }
+            stopped.sets.single().reps.size shouldBe 1
+            late.stops.size shouldBe 1
+        }
+    }
+
+    "sin directo al empezar porque el PC no tiene espacio, no se vuelve a intentar" {
+        runTest {
+            val world = StrengthWorld()
+            world.liveChannel(LiveState.Failed("storage", storageFull = true))
+            val recording = world.start(DEVICE, backgroundScope)
+            runCurrent()
+            world.timer.elapse(600_000)
+            runCurrent()
+            world.link.openedFor.size shouldBe 1
+            recording.status.value.link shouldBe LiveLinkState.OFFLINE
+            world.timer.pending shouldBe 0
         }
     }
 

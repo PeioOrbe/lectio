@@ -17,7 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
  * `:data:strength-remote` (el enlace con el PC). **Las decisiones son de `:domain`**: qué es un hueco del directo,
  * cuándo hace falta subir y cuándo se para una sesión; los adaptadores hacen lo que se les pide y dicen qué pasó.
  *
- * En esta capa el PC **solo recibe y guarda**: no hay detección, ni series, ni registro definitivo.
+ * En la capa B el PC **solo recibía y guardaba**. Lo que cuenta en vivo desde la capa D —las reps, las lecturas de los
+ * discos y hasta dónde ha analizado— está en `LivePorts.kt`.
  */
 
 /**
@@ -307,6 +308,14 @@ interface LiveChannel {
     val state: StateFlow<LiveState>
 
     val acks: Flow<LiveAck>
+
+    /**
+     * Lo que el PC manda por esta conexión (capa D, G759), **en orden y sin perder nada** aunque nadie lo lea todavía:
+     * se guarda desde que se abre, y el `ack` final va también aquí, como [PcEvent.FinalAck], detrás de todo lo
+     * anterior. **Un solo lector**, que es la sesión que adopta la conexión. Se acaba cuando se acaba la conexión, con
+     * lo que quedara dentro ya entregado.
+     */
+    val events: Flow<PcEvent>
 
     /** Lo que tiene en cola sin enviar, en bytes. */
     fun queuedBytes(): Long

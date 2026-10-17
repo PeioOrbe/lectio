@@ -183,8 +183,7 @@ class StartStrengthSessionTest : StringSpec({
                 world.sessions.row("s1").endedAt.shouldBeNull()
                 world.recorder.active.value.shouldBeNull()
                 world.recorder.activeSessionId shouldBe "s1"
-                val close = CloseInterruptedStrengthSessions(world.sessions, world.files, world.clock)
-                close(world.recorder.activeSessionId).shouldBeEmpty()
+                world.closeInterrupted(world.recorder.activeSessionId).shouldBeEmpty()
             } finally {
                 gate.complete(Unit)
             }

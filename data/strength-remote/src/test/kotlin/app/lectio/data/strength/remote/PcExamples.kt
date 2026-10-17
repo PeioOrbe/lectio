@@ -1,5 +1,9 @@
 package app.lectio.data.strength.remote
 
+import app.lectio.core.model.StrengthExercise
+import app.lectio.domain.strength.PcEvent
+import app.lectio.engine.strength.LoadReading
+import app.lectio.engine.strength.RepObservation
 import io.kotest.assertions.withClue
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -30,6 +34,39 @@ internal const val SAMPLE_SHA256 = "1bed46b7322bab3964b60b6c64337f3bbc7f9b56bf55
 /** Un token de prueba con la forma de los del PC: `secrets.token_urlsafe(24)`, 32 caracteres URL-safe. */
 internal const val TOKEN = "q3J8vKp2-x_Lm9RtZ0aBcD4eF6gH7iJk"
 
+// Lo que dicen los cuatro ejemplos del detector (`protocol.md` §5.4), en los tipos del motor: los números exactos del
+// contrato de la capa D, §1. Son lo esperado, y por eso están escritos aquí: lo que se compara con ellos sale siempre
+// de los ficheros (`PcEventsTest`).
+
+/** `analyzer.json`. */
+internal val SAMPLE_ANALYZER = PcEvent.Analyzer(id = "fuerza-0.2+pose-x", thresholdsHash = "h-umbrales-1")
+
+/** `rep.json`: una sentadilla de 12 a 15,1 s, con el giro a 13,9 y sin medir la profundidad. */
+internal val SAMPLE_REP = RepObservation(
+    startMicros = 12_000_000,
+    turnMicros = 13_900_000,
+    endMicros = 15_100_000,
+    exercise = StrengthExercise.SQUAT,
+    exerciseConfidence = 0.97,
+    confidence = 0.95,
+    bottomReached = null,
+    topReached = true,
+    meanConcentricVelocityCmPerS = 41.5,
+    rangeOfMotionCm = null,
+)
+
+/** `load.json`: 20 + 10 kg por lado a los 11 s, 80 kg con la barra de 20. */
+internal val SAMPLE_LOAD = LoadReading(
+    atMicros = 11_000_000,
+    leftKg = listOf(20.0, 10.0),
+    rightKg = listOf(20.0, 10.0),
+    confidence = 0.93,
+    referenceCardVisible = true,
+)
+
+/** El `analyzedUpToMicros` de `progress.json`. */
+internal const val SAMPLE_PROGRESS_MICROS = 16_000_000L
+
 private const val HEADER_PREFIX_BYTES = 8
 private const val HEADER_LENGTH_AT = 4
 private const val RECORD_PREFIX_BYTES = 18
@@ -51,6 +88,21 @@ internal fun exampleBytes(name: String): ByteArray {
 internal fun exampleText(name: String): String = exampleBytes(name).decodeToString()
 
 internal fun exampleJson(name: String): JsonElement = Json.parseToJsonElement(exampleText(name))
+
+/**
+ * El mensaje de ejemplo [name], compacto, con los campos de [changes] cambiados por su texto **tal cual** —otro tipo,
+ * `NaN`, `1e400`, lo que no escribiría nunca un codificador de JSON—, o quitados si su texto es null. Lo demás, como en
+ * el ejemplo; un campo nuevo se añade.
+ */
+internal fun exampleWith(
+    name: String,
+    vararg changes: Pair<String, String?>,
+): String {
+    val replaced = changes.toMap()
+    val kept = exampleJson(name).jsonObject.filterKeys { it !in replaced }.map { (key, value) -> "\"$key\":$value" }
+    val added = replaced.mapNotNull { (key, raw) -> raw?.let { "\"$key\":$it" } }
+    return (kept + added).joinToString(separator = ",", prefix = "{", postfix = "}")
+}
 
 /** El `type` de un mensaje de texto del directo, o null si no lo tiene. */
 internal fun typeOf(text: String): String? = Json.parseToJsonElement(text).jsonObject["type"]?.jsonPrimitive?.content

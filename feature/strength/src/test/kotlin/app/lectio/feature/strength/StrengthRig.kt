@@ -1,17 +1,23 @@
 package app.lectio.feature.strength
 
 import androidx.camera.core.SurfaceRequest
+import app.lectio.core.model.BodyWeightRecord
 import app.lectio.core.model.CaptureFormat
+import app.lectio.core.model.DoubtOutcome
 import app.lectio.core.model.RemoteEndpoint
+import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthLinkMode
 import app.lectio.core.model.StrengthPreferences
 import app.lectio.core.model.StrengthRegistryState
+import app.lectio.core.model.StrengthRepRecord
 import app.lectio.core.model.StrengthSessionRecord
+import app.lectio.core.model.StrengthSetRecord
 import app.lectio.core.model.StrengthUploadState
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.IdSource
 import app.lectio.domain.strength.BatteryGuard
+import app.lectio.domain.strength.BodyWeightSource
 import app.lectio.domain.strength.CaptureFailure
 import app.lectio.domain.strength.CloseInterruptedStrengthSessions
 import app.lectio.domain.strength.CompleteResult
@@ -22,6 +28,7 @@ import app.lectio.domain.strength.LiveChannel
 import app.lectio.domain.strength.LiveState
 import app.lectio.domain.strength.MonotonicClock
 import app.lectio.domain.strength.PairPc
+import app.lectio.domain.strength.PcEvent
 import app.lectio.domain.strength.PcHello
 import app.lectio.domain.strength.PcPairing
 import app.lectio.domain.strength.PcPairingStore
@@ -32,6 +39,7 @@ import app.lectio.domain.strength.RecordingOutcome
 import app.lectio.domain.strength.StartStrengthSession
 import app.lectio.domain.strength.StopStrengthSession
 import app.lectio.domain.strength.StrengthCamera
+import app.lectio.domain.strength.StrengthLiveStore
 import app.lectio.domain.strength.StrengthPcLink
 import app.lectio.domain.strength.StrengthRecorder
 import app.lectio.domain.strength.StrengthSessionRepository
@@ -49,11 +57,13 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.withTimeout
 
 /*
@@ -237,12 +247,103 @@ class FakeSessions : StrengthSessionRepository {
         )
     }
 
-    private fun change(
+    /** La fila de [id], cambiada; también la usa [FakeLiveStore], que escribe en la misma sesión. */
+    fun change(
         id: String,
         transform: (StrengthSessionRecord) -> StrengthSessionRecord,
     ) {
         rows.value += id to transform(rows.value.getValue(id))
     }
+}
+
+/**
+ * Las series, las reps y las dudas de la sesión en vivo, en memoria y con las reglas de `StrengthDao`: el analizador
+ * se pone solo si la sesión no tiene ninguno, y lo de la sesión se escribe en la misma fila que guarda [sessions].
+ */
+@Suppress("TooManyFunctions") // un doble del puerto entero
+class FakeLiveStore(
+    private val sessions: FakeSessions,
+) : StrengthLiveStore {
+    private val sets = MutableStateFlow<Map<String, StrengthSetRecord>>(emptyMap())
+    private val reps = mutableMapOf<String, List<StrengthRepRecord>>()
+    private val doubts = MutableStateFlow<Map<String, StrengthDoubtRecord>>(emptyMap())
+
+    /** Todas las dudas, para que los tests miren cómo acabaron. */
+    fun allDoubts(): List<StrengthDoubtRecord> = doubts.value.values.toList()
+
+    override suspend fun closeSet(
+        set: StrengthSetRecord,
+        reps: List<StrengthRepRecord>,
+        doubts: List<StrengthDoubtRecord>,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    ) {
+        sets.value += set.id to set
+        this.reps[set.id] = reps
+        this.doubts.value += doubts.associateBy { it.id }
+        sessions.change(set.sessionId) { session ->
+            if (session.analyzerId == null) {
+                session.copy(analyzerId = analyzerId, analyzerThresholdsHash = analyzerThresholdsHash)
+            } else {
+                session
+            }
+        }
+    }
+
+    override suspend fun updateSet(set: StrengthSetRecord) {
+        sets.value += set.id to set
+    }
+
+    override suspend fun insertDoubt(doubt: StrengthDoubtRecord) {
+        doubts.value += doubt.id to doubt
+    }
+
+    override suspend fun updateDoubt(doubt: StrengthDoubtRecord) {
+        doubts.value += doubt.id to doubt
+    }
+
+    override suspend fun setsOf(sessionId: String): List<StrengthSetRecord> =
+        sets.value.values.filter { it.sessionId == sessionId }.sortedBy { it.orderIndex }
+
+    override suspend fun repsOf(setId: String): List<StrengthRepRecord> = reps[setId].orEmpty()
+
+    override suspend fun pendingDoubts(sessionId: String): List<StrengthDoubtRecord> =
+        doubtsOf(sessionId).filter { it.outcome == DoubtOutcome.PENDING }
+
+    override suspend fun doubtsOf(sessionId: String): List<StrengthDoubtRecord> =
+        doubts.value.values.filter { it.sessionId == sessionId }.sortedBy { it.id }
+
+    override suspend fun closePendingDoubts(sessionId: String): Int {
+        val pending = pendingDoubts(sessionId)
+        doubts.value += pending.associate { it.id to it.copy(outcome = DoubtOutcome.UNANSWERED, answeredAt = null) }
+        return pending.size
+    }
+
+    override suspend fun sessionsWithPendingDoubts(): List<String> =
+        doubts.value.values.filter { it.outcome == DoubtOutcome.PENDING }.map { it.sessionId }.distinct()
+
+    override suspend fun setUnreliable(sessionId: String) = sessions.change(sessionId) { it.copy(unreliable = true) }
+
+    override suspend fun markDefinitive(
+        sessionId: String,
+        at: Instant,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    ) = sessions.change(sessionId) { session ->
+        val analyzed = if (session.analyzerId == null) {
+            session.copy(analyzerId = analyzerId, analyzerThresholdsHash = analyzerThresholdsHash)
+        } else {
+            session
+        }
+        analyzed.copy(registryState = StrengthRegistryState.DEFINITIVE, definitiveAt = at)
+    }
+}
+
+/** Los pesos corporales apuntados: de fábrica, ninguno, como en la capa D (se apuntan en la E). */
+class FakeBodyWeights(
+    var entries: List<BodyWeightRecord> = emptyList(),
+) : BodyWeightSource {
+    override suspend fun entries(): List<BodyWeightRecord> = entries
 }
 
 /** Los ficheros de las grabaciones: lo que escribe la cámara, y lo que dice `scan` de cada uno. */
@@ -296,13 +397,28 @@ class FakePairings(
     }
 }
 
-/** Un directo que acepta todo lo que se le manda y no contesta el `ack` final. */
+/**
+ * Un directo que acepta todo lo que se le manda y no contesta el `ack` final. Lo que el PC cuenta en vivo se le da
+ * con [emit], y sale por [events] en ese orden, como del de OkHttp; el flujo se acaba cuando se cancela el canal, o
+ * desde el principio si nace acabado.
+ */
 class FakeChannel(
     initial: LiveState = LiveState.Open,
 ) : LiveChannel {
     override val state = MutableStateFlow(initial)
     override val acks: Flow<LiveAck> = MutableSharedFlow()
+    private val pcEvents = Channel<PcEvent>(Channel.UNLIMITED)
+    override val events: Flow<PcEvent> = pcEvents.receiveAsFlow()
     val sent = mutableListOf<ByteArray>()
+
+    init {
+        if (initial is LiveState.Closed || initial is LiveState.Failed) pcEvents.close()
+    }
+
+    /** Lo que diría el PC por este directo: una rep, una lectura, un progress... */
+    fun emit(event: PcEvent) {
+        pcEvents.trySend(event)
+    }
 
     override fun queuedBytes(): Long = 0
 
@@ -321,6 +437,7 @@ class FakeChannel(
         if (state.value == LiveState.Open || state.value == LiveState.Connecting) {
             state.value = LiveState.Failed("cancelado", storageFull = false)
         }
+        pcEvents.close()
     }
 }
 
@@ -499,7 +616,21 @@ class StrengthWorld(
     val viewfinder = FakeViewfinder()
     val clock: Clock = Clock.fixed(T0.plusSeconds(86_400), ZoneOffset.UTC)
     private var ids = 0
-    val recorder = StrengthRecorder(camera, sessions, pairings, link, monotonic, timer)
+    private var liveIds = 0
+    val liveStore = FakeLiveStore(sessions)
+    val bodyWeights = FakeBodyWeights()
+    val recorder = StrengthRecorder(
+        camera = camera,
+        sessions = sessions,
+        pairings = pairings,
+        link = link,
+        monotonic = monotonic,
+        timer = timer,
+        liveStore = liveStore,
+        bodyWeights = bodyWeights,
+        clock = clock,
+        ids = IdSource { "vivo-${++liveIds}" },
+    )
     val stop = StopStrengthSession(recorder, clock)
     val uploads = UploadPendingRecording(sessions, files, pairings, link, clock)
     val pcStatus = PcStatus(pairings, link)
@@ -510,7 +641,7 @@ class StrengthWorld(
         startSession = StartStrengthSession(FakeSettings(), files, recorder, clock, IdSource { "nueva-${++ids}" }),
         stopSession = stop,
         battery = BatteryGuard(device, stop, timer),
-        closeInterruptedSessions = CloseInterruptedStrengthSessions(sessions, files, clock),
+        closeInterruptedSessions = CloseInterruptedStrengthSessions(recorder, files, clock),
         scope = processScope,
     )
     val recordings = StrengthRecordings(sessions, files, uploads, Dispatchers.Unconfined)

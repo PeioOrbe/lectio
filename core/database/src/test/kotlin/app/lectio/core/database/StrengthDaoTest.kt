@@ -48,7 +48,9 @@ import org.robolectric.annotation.Config
  * desde la serie, la sustitución de las series que deja las dudas (G714), el puesto único de una serie, la última
  * actividad para la copia diaria (G712), la restauración que no reescribe nada (G724), el congelado con sus discos,
  * que vuelve igual, y las consultas de la capa B (contrato de la capa B, §4.6): las abiertas, las últimas y las tres
- * escrituras puntuales, que cambian sus columnas y ninguna más.
+ * escrituras puntuales, que cambian sus columnas y ninguna más. Y las de la sesión en vivo (capa D, G759): cada serie
+ * entera o nada con el analizador solo la primera vez (G722), las dudas pendientes y su cierre, «poco fiable» y el
+ * registro definitivo, que no pisa el analizador que había.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -407,6 +409,179 @@ class StrengthDaoTest {
         }
     }
 
+    /**
+     * La sesión en vivo escribe cada serie al cerrarse (capa D, G759): la serie, sus reps y sus dudas juntas, y el
+     * analizador de la sesión con la primera, que es el que dio todas (G722). La segunda no lo cambia aunque traiga
+     * otro, y de la sesión no se toca nada más.
+     */
+    @Test
+    fun cerrarUnaSerieEscribeSusRepsYSusDudasYElAnalizadorSoloConLaPrimera() = runTest {
+        val open = sessionRow("s1")
+        val other = sessionRow("s2", startedAt = at(DAY))
+        dao.insertSession(open)
+        dao.insertSession(other)
+        val first = setRow("s1", 0)
+        val doubts = listOf(liveDoubtRow("d1", first, DoubtKind.EXERCISE), liveDoubtRow("d2", first, DoubtKind.REPS))
+
+        dao.closeSet(first, repRows(first.id, 3), doubts, ANALYZER, THRESHOLDS)
+
+        dao.setsOf("s1") shouldContainExactly listOf(first)
+        dao.repsOf(first.id) shouldContainExactly repRows(first.id, 3)
+        dao.doubtsOf("s1") shouldContainExactly doubts
+        dao.session("s1") shouldBe open.copy(analyzerId = ANALYZER, analyzerThresholdsHash = THRESHOLDS)
+
+        val second = setRow("s1", 1)
+        dao.closeSet(second, repRows(second.id, 2), emptyList(), "replay/16592c4a17e2", "replay")
+
+        dao.setsOf("s1") shouldContainExactly listOf(first, second)
+        dao.repsOf(second.id) shouldContainExactly repRows(second.id, 2)
+        withClue("el analizador de la primera se queda: es el que dio las series que hay (G722)") {
+            dao.session("s1") shouldBe open.copy(analyzerId = ANALYZER, analyzerThresholdsHash = THRESHOLDS)
+        }
+        withClue("la otra sesión no se toca") { dao.session("s2") shouldBe other }
+    }
+
+    @Test
+    fun unaSerieQueNoSeEscribeEnteraNoDejaNadaAMedias() = runTest {
+        dao.insertSession(sessionRow("s1"))
+        val earlier = doubtRow("d1", "s1", setId = null)
+        dao.insertDoubt(earlier)
+        val set = setRow("s1", 0)
+
+        withClue("una duda que choca con otra deshace la serie y sus reps, ya escritas, y no pone el analizador") {
+            shouldThrow<SQLiteConstraintException> {
+                dao.closeSet(set, repRows(set.id, 3), listOf(liveDoubtRow("d1", set, DoubtKind.REPS)), "a", "h")
+            }
+            dao.setsOf("s1").shouldBeEmpty()
+            dao.repsOf(set.id).shouldBeEmpty()
+            dao.doubtsOf("s1") shouldContainExactly listOf(earlier)
+            dao.session("s1")?.analyzerId.shouldBeNull()
+        }
+        withClue("una rep repetida, igual") {
+            shouldThrow<SQLiteConstraintException> {
+                dao.closeSet(set, repRows(set.id, 2) + repRow(set.id, 1), emptyList(), "a", "h")
+            }
+            dao.setsOf("s1").shouldBeEmpty()
+        }
+        withClue("una serie de una sesión que no está: la clave ajena la rechaza") {
+            shouldThrow<SQLiteConstraintException> {
+                dao.closeSet(setRow("nadie", 0), emptyList(), emptyList(), "a", "h")
+            }
+        }
+        withClue("unas reps o unas dudas que no son de la serie se rechazan antes de escribir") {
+            shouldThrow<IllegalArgumentException> { dao.closeSet(set, repRows("otra", 1), emptyList(), "a", "h") }
+            listOf(
+                liveDoubtRow("d2", setRow("s1", 1), DoubtKind.REPS),
+                liveDoubtRow("d2", set, DoubtKind.REPS).copy(sessionId = "s2"),
+                liveDoubtRow("d2", set, DoubtKind.REPS).copy(setStartMicros = set.startMicros + 1),
+            ).forEach { stranger ->
+                shouldThrow<IllegalArgumentException> { dao.closeSet(set, emptyList(), listOf(stranger), "a", "h") }
+            }
+            dao.setsOf("s1").shouldBeEmpty()
+            dao.session("s1")?.analyzerId.shouldBeNull()
+        }
+        withClue("y entra entera cuando está bien") {
+            dao.closeSet(set, repRows(set.id, 3), emptyList(), "a", "h")
+            dao.setsOf("s1") shouldContainExactly listOf(set)
+            dao.repsOf(set.id) shouldContainExactly repRows(set.id, 3)
+        }
+    }
+
+    /**
+     * Las pendientes de una sesión, en un orden estable —por el inicio de su serie, y luego por id—, y las sesiones
+     * que tienen alguna, cada una una vez y de la más antigua a la más reciente. Cerrarlas las deja `UNANSWERED` sin
+     * tocar nada más de ellas —ni cuándo se enseñaron—, ni las ya contestadas o que habían dejado de tener sentido.
+     */
+    @Test
+    fun lasPendientesSeLeenSeCierranSinContestarYDicenDeQueSesionesSon() = runTest {
+        dao.insertSession(sessionRow("lunes", startedAt = at(0)))
+        dao.insertSession(sessionRow("martes", startedAt = at(DAY)))
+        dao.insertSession(sessionRow("miércoles", startedAt = at(2 * DAY)))
+        val late = doubtRow("d1", "martes", setId = "martes-1", askedAt = at(DAY + 3))
+        val early = doubtRow("d2", "martes", setId = "martes-0").copy(setStartMicros = 0L)
+        val answered = doubtRow("d3", "martes", setId = "martes-0", askedAt = at(DAY + 5), answeredAt = at(DAY + 6))
+        val moot = doubtRow("d4", "martes", setId = "martes-0").copy(setStartMicros = 0L, outcome = DoubtOutcome.MOOT)
+        val monday = doubtRow("d5", "lunes", setId = "lunes-0")
+        val wednesday =
+            doubtRow("d6", "miércoles", setId = null, askedAt = at(2 * DAY + 1), answeredAt = at(2 * DAY + 2))
+        listOf(late, early, answered, moot, monday, wednesday).forEach { dao.insertDoubt(it) }
+
+        dao.pendingDoubtsOf("martes") shouldContainExactly listOf(early, late)
+        withClue("cada sesión una vez, aunque tenga dos, y la que no tiene ninguna no sale") {
+            dao.sessionsWithPendingDoubts() shouldContainExactly listOf("lunes", "martes")
+        }
+
+        dao.closePendingDoubts("martes") shouldBe 2
+
+        val unanswered = { doubt: StrengthDoubtEntity -> doubt.copy(outcome = DoubtOutcome.UNANSWERED) }
+        dao.pendingDoubtsOf("martes").shouldBeEmpty()
+        withClue("sin contestar, con lo demás como estaba; las contestadas y las de MOOT no se tocan") {
+            dao.doubtsOf("martes") shouldContainExactly listOf(unanswered(early), moot, unanswered(late), answered)
+        }
+        dao.sessionsWithPendingDoubts() shouldContainExactly listOf("lunes")
+        withClue("otra vez no cierra nada, la de otra sesión sigue pendiente y una sesión que no está da 0") {
+            dao.closePendingDoubts("martes") shouldBe 0
+            dao.pendingDoubtsOf("lunes") shouldContainExactly listOf(monday)
+            dao.closePendingDoubts("nadie") shouldBe 0
+        }
+    }
+
+    @Test
+    fun unaRespuestaReescribeSuSerieYPocoFiableSoloTocaSuColumna() = runTest {
+        val open = sessionRow("s1")
+        dao.insertSession(open)
+        val set = setRow("s1", 0)
+        dao.closeSet(set, repRows(set.id, 5), emptyList(), ANALYZER, THRESHOLDS)
+
+        val corrected = set.copy(repCount = 6, repCountOrigin = FieldOrigin.CORRECTED)
+        dao.updateSet(corrected) shouldBe 1
+
+        dao.setsOf("s1") shouldContainExactly listOf(corrected)
+        withClue("sus reps no se tocan") { dao.repsOf(set.id) shouldContainExactly repRows(set.id, 5) }
+        withClue("una serie que no está no cambia nada, y el 0 lo dice") {
+            dao.updateSet(setRow("s1", 1)) shouldBe 0
+            dao.setsOf("s1") shouldContainExactly listOf(corrected)
+        }
+
+        dao.setUnreliable("s1") shouldBe 1
+        val analyzed = open.copy(analyzerId = ANALYZER, analyzerThresholdsHash = THRESHOLDS)
+        dao.session("s1") shouldBe analyzed.copy(unreliable = true)
+        dao.setUnreliable("nadie") shouldBe 0
+    }
+
+    @Test
+    fun hacerDefinitivoElRegistroPoneElAnalizadorSoloSiNoHabiaNinguno() = runTest {
+        val empty = sessionRow("sin-series")
+        val analyzed = sessionRow("con-series", startedAt = at(DAY))
+        dao.insertSession(empty)
+        dao.insertSession(analyzed)
+        dao.closeSet(setRow("con-series", 0), emptyList(), emptyList(), ANALYZER, THRESHOLDS)
+
+        dao.markDefinitive("sin-series", at(90), ANALYZER, THRESHOLDS) shouldBe 1
+        dao.markDefinitive("con-series", at(DAY + 90), "otro", "otros-umbrales") shouldBe 1
+
+        withClue("una sesión definitiva sin series dice qué análisis dijo que no había ninguna") {
+            dao.session("sin-series") shouldBe empty.copy(
+                registryState = StrengthRegistryState.DEFINITIVE,
+                definitiveAt = at(90),
+                analyzerId = ANALYZER,
+                analyzerThresholdsHash = THRESHOLDS,
+            )
+        }
+        withClue("el analizador que había, el de sus series, no se pisa (G722)") {
+            dao.session("con-series") shouldBe analyzed.copy(
+                registryState = StrengthRegistryState.DEFINITIVE,
+                definitiveAt = at(DAY + 90),
+                analyzerId = ANALYZER,
+                analyzerThresholdsHash = THRESHOLDS,
+            )
+        }
+        withClue("una sesión que no está no cambia nada, y el 0 lo dice") {
+            dao.markDefinitive("nadie", at(1), ANALYZER, THRESHOLDS) shouldBe 0
+            dao.session("nadie").shouldBeNull()
+        }
+    }
+
     private fun inMemory(): StrengthDatabase =
         Room.inMemoryDatabaseBuilder(context, StrengthDatabase::class.java).allowMainThreadQueries().build()
 }
@@ -530,6 +705,31 @@ private fun doubtRow(
     outcome = if (answeredAt == null) DoubtOutcome.PENDING else DoubtOutcome.CORRECTED,
     askedAt = askedAt, answeredAt = answeredAt, reaskOf = null,
 )
+
+/** El analizador y los umbrales de `analyzer.json` (`pc/fuerza/protocol.md` §5.4). */
+private const val ANALYZER = "fuerza-0.2+pose-x"
+private const val THRESHOLDS = "h-umbrales-1"
+
+/**
+ * Una duda del detector como la escribe la sesión en vivo al cerrar [set] (G759): de esa serie y de su inicio,
+ * pendiente, sin enseñar todavía y en el descanso, con lo detectado en su forma canónica.
+ */
+private fun liveDoubtRow(
+    id: String,
+    set: StrengthSetEntity,
+    kind: DoubtKind,
+): StrengthDoubtEntity {
+    val detected = when (kind) {
+        DoubtKind.REPS -> StrengthDoubtValues.encodeReps(set.repCount)
+        DoubtKind.LOAD -> set.detectedLoadKg?.let(StrengthDoubtValues::encodeLoad)
+        DoubtKind.EXERCISE -> StrengthDoubtValues.encodeExercise(set.exercise)
+    }
+    return StrengthDoubtEntity(
+        id = id, sessionId = set.sessionId, setId = set.id, setStartMicros = set.startMicros, kind = kind,
+        raisedBy = DoubtRaisedBy.DETECTOR, moment = DoubtMoment.REST, confidence = 0.55, detected = detected,
+        answer = null, outcome = DoubtOutcome.PENDING, askedAt = null, answeredAt = null, reaskOf = null,
+    )
+}
 
 private fun bodyWeightRow(
     id: String,
