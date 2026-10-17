@@ -33,6 +33,8 @@ import kotlinx.coroutines.test.runCurrent
  * - **La regla 6** (G586 y el ajuste 1): cambiar «Aa» —al cerrar el panel— o la pantalla cierra la sesión, y la
  *   siguiente pasada abre otra en la misma palabra con la presentación nueva congelada.
  * - **El puente con el RSVP** (G605, G627, G628 y los ajustes 2 y 14).
+ * - **Aterrizar en una palabra** va a la página de su último carácter (G603, capa C): con páginas cortadas a mitad
+ *   de palabra, la de su primer carácter sería la de antes.
  * - **Lo que sobrevive** a la muerte del proceso, a `ON_PAUSE` y a los 30 minutos fuera (G629, G634).
  * - **Lo que la pantalla necesita saber**: las teclas de volumen (G636), el orden de «Atrás» y la pantalla encendida
  *   (G620).
@@ -246,6 +248,41 @@ class BookReaderViewModelTest : StringSpec({
             val session = rig.sessions.all.single()
             session.segmentId shouldBe chunks[1].id
             rig.sessions.blocks.single().startWordIndex shouldBe RETURNED_WORD
+        }
+    }
+
+    "una palabra partida entre dos páginas es de la segunda: el marcador y el regreso aterrizan en ella (G603)" {
+        comfortReaderTest { rig ->
+            rig.splitWords = true
+            val text = rig.importBook()
+            val words = rig.book(text.id).words
+            val glance = rig.viewModel()
+            rig.open(glance, text.id)
+            // las palabras que una página empieza a mitad: su primer carácter queda en la página de antes
+            val split = rig.sources.single().real.values.flatten()
+                .map { words.wordAt(it.startOffset) to it.startOffset }
+                .filter { (w, start) -> w < words.totalWords && words.startOffsetOf(w) < start }
+                .map { (w, _) -> w }
+            val marker = split.first { it > 0 && words.locate(it).chunk == 0 }
+            val returned = words.locate(split.first { words.locate(it).chunk == 1 })
+
+            rig.readInAnotherSitting(text.id, chunk = 0, words = 0 until marker, finish = false)
+            rig.markerWord(text.id) shouldBe marker
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            withClue("el marcador, en la página de su último carácter (landingOffsetOf), no en la de antes") {
+                vm.reading().page.shouldBeInstanceOf<ShownPage.Text>().page shouldBeSameInstanceAs
+                    rig.sources.last().realAt(words.landingOffsetOf(marker))
+                vm.reading().sliderWord shouldBe marker
+            }
+
+            rig.send(vm, BookReaderIntent.Returned(ReturnedPlace(returned.segmentId, returned.word)))
+            val global = words.globalOf(returned.segmentId, returned.word).shouldNotBeNull()
+            withClue("el regreso del RSVP, también en la página que contiene la palabra") {
+                val span = vm.reading().page.span
+                (global in span.first until span.end) shouldBe true
+                vm.reading().sliderWord shouldBe global
+            }
         }
     }
 

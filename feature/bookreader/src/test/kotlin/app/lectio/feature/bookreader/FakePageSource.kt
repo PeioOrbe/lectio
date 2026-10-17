@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.StateFlow
  * [charsPerPage] caracteres, cada una empezando en una palabra, contiguas y sin maqueta (`slices` vacíos). Lo único
  * que el ViewModel mira de una página son sus offsets, su capítulo y su número, así que no hace falta más.
  *
+ * - **Con [splitWords]** corta justo a los [charsPerPage] caracteres, también a mitad de una palabra, como el
+ *   paginador tras un guion de corte (G603): la palabra partida empieza en una página y es de la siguiente, que es
+ *   lo que distingue aterrizar con `landingOffsetOf` de hacerlo con `startOffsetOf` (capa C).
  * - **Las fronteras ya cortadas** de cada capítulo salen de [cutPages]: con null, todo el libro está cortado; con un
  *   número por capítulo, solo sus primeras páginas, y pedir más allá da una página **provisional** (sin número) que
  *   empieza en el párrafo del sitio pedido, con sus propias fronteras, como la del paginador (ajuste 13). [cutAll]
@@ -27,6 +30,7 @@ internal class FakePageSource(
     override val geometry: ComfortGeometry,
     private val charsPerPage: Int,
     cutPages: Map<Int, Int>? = null,
+    private val splitWords: Boolean = false,
 ) : PageSource {
     private val chapters: List<ChapterRange> =
         input.chapters.ifEmpty { listOf(ChapterRange(0, null, "", 0, input.body.length)) }
@@ -132,7 +136,10 @@ internal class FakePageSource(
         target: Int,
     ): Int = (input.body.lastIndexOf('\n', target - 1) + 1).coerceIn(chapter.bodyStart, chapter.bodyEnd)
 
-    /** Las páginas de [chapter] desde [from]: de unos [charsPerPage] caracteres, cortando tras un blanco. */
+    /**
+     * Las páginas de [chapter] desde [from]: de unos [charsPerPage] caracteres, cortando tras un blanco o, con
+     * [splitWords], donde caiga.
+     */
     private fun cut(
         chapter: ChapterRange,
         from: Int,
@@ -143,7 +150,7 @@ internal class FakePageSource(
         var start = from
         while (start < chapter.bodyEnd || pages.isEmpty()) {
             var end = minOf(start + charsPerPage, chapter.bodyEnd)
-            while (end < chapter.bodyEnd && !body[end - 1].isWhitespace()) end++
+            while (!splitWords && end < chapter.bodyEnd && !body[end - 1].isWhitespace()) end++
             pages += LaidOutPage(
                 section = SectionKey(chapter.index, 0),
                 index = if (numbered) pages.size else null,

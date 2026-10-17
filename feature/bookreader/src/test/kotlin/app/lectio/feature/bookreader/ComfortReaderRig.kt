@@ -395,6 +395,9 @@ internal class ComfortReaderRig(
     /** Cuántas páginas de cada capítulo da cortadas cada fuente nueva; null, todas. */
     var cutPages: Map<Int, Int>? = null
 
+    /** Si cada fuente nueva corta las páginas también a mitad de una palabra ([FakePageSource]). */
+    var splitWords = false
+
     var device = DeviceContext("rig", appVersionCode = 1, displayRefreshHz = 60f, powerSaveActive = false)
 
     /** Las fuentes de páginas que ha pedido el lector, la última la vigente. */
@@ -542,7 +545,7 @@ internal class ComfortReaderRig(
             pageHeightPx = spec.heightPx.toFloat(),
             marginDp = spec.widthPx / MARGIN_DIVISOR,
         )
-        return FakePageSource(input, geometry, chars, cutPages).also { sources += it }
+        return FakePageSource(input, geometry, chars, cutPages, splitWords).also { sources += it }
     }
 
     private fun paceOf(
