@@ -60,6 +60,9 @@ if (Test-Path $Package) { Remove-Item -Recurse -Force -LiteralPath $Package }
 New-Item -ItemType Directory -Force -Path $Package | Out-Null
 Copy-Item -Path (Join-Path $Source 'fuerza\*.py') -Destination $Package
 Copy-Item -LiteralPath (Join-Path $Source 'requirements.txt') -Destination $Requirements -Force
+# El lanzador del acceso a demanda (instalar-acceso.ps1, README seccion 6) va con el servicio y no se lanza nunca
+# desde el repositorio; al actualizar se pone al dia con lo demas.
+Copy-Item -LiteralPath (Join-Path $Source 'abrir.ps1') -Destination (Join-Path $Dest 'abrir.ps1') -Force
 
 # Un .venv cuyo python ya no arranca (por ejemplo, tras desinstalar el Python del sistema) se rehace.
 if (Test-Path $Python) {
@@ -93,5 +96,8 @@ Write-Host ''
 Write-Host 'Hecho. La primera vez, arrancalo a mano en una consola para ver el token:' -ForegroundColor Green
 Write-Host "    cd `"$Dest`""
 Write-Host '    .\.venv\Scripts\python.exe -m fuerza serve'
-Write-Host 'Y para que arranque solo al entrar en Windows:'
+Write-Host 'Despues, para arrancarlo solo cuando lo uses y con el puerto cerrado el resto del tiempo (recomendado),'
+Write-Host 'una vez y en una PowerShell como administrador:'
+Write-Host '    powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-acceso.ps1'
+Write-Host 'O, para que arranque siempre al entrar en Windows:'
 Write-Host '    powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-inicio.ps1'

@@ -57,14 +57,19 @@ Para cambiar el token: para el servicio, borra `token.txt` (§7), arráncalo otr
 
 ## 3. El cortafuegos
 
-En una PowerShell **como administrador**, una regla por **puerto**, solo para el perfil **privado**:
+**Con el acceso a demanda (§6.1), que es lo recomendado, la regla la pone `instalar-acceso.ps1`** y no hace falta lo
+de este párrafo: se queda apagada, y solo se enciende mientras el servicio escucha. Si prefieres el servicio siempre
+arrancado (§6.2), en una PowerShell **como administrador**, una regla por **puerto**, solo para el perfil **privado** y
+solo desde tu **subred local**:
 
 ```powershell
-New-NetFirewallRule -DisplayName "Lectio fuerza (TCP 11435)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 11435 -Profile Private
+New-NetFirewallRule -DisplayName "Lectio fuerza (TCP 11435)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 11435 -Profile Private -RemoteAddress LocalSubnet
 ```
 
 Por puerto y no por programa porque el `pythonw.exe` del `.venv` relanza el Python del sistema, y una regla para el
-del `.venv` no se aplicaría. Solo privado porque en una red pública (un bar, un tren) no debe entrar nadie.
+del `.venv` no se aplicaría. Solo privado porque en una red pública (un bar, un tren) no debe entrar nadie, y solo la
+subred local porque la tableta está en tu misma red: si la del router de la tableta fuera otra (algunas redes de
+invitados o en malla lo hacen), la tableta no llegaría, y entonces hay que quitar `-RemoteAddress LocalSubnet`.
 
 **Que la red de casa sea privada.** Mira la categoría de la conexión que usa el PC:
 
@@ -139,16 +144,43 @@ nunca `10.0.0.0/8` entero, que incluye la VPN.
 Las peticiones rechazadas quedan apuntadas en `servicio.log` con la dirección que las hizo: si la tableta no conecta,
 es lo primero que hay que mirar.
 
-## 6. Que arranque con el PC
+## 6. Arrancarlo: a demanda o siempre
+
+### 6.1 A demanda (recomendado)
+
+El PC lo menos expuesto posible: **el puerto 11435 solo está abierto mientras el servicio escucha**, y solo para tu
+red local. Una sola vez, en una PowerShell **como administrador** (menú Inicio → PowerShell → botón derecho →
+«Ejecutar como administrador»), desde la carpeta del repositorio:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-acceso.ps1
+```
+
+Pone la regla del cortafuegos **apagada** (privada y solo desde la subred local), dos tareas programadas en
+`\Lectio\` que la encienden y la apagan sin pedir confirmación, y el acceso directo **«Lectio fuerza»** en el menú
+Inicio y en el escritorio. Y quita el de la carpeta Inicio (§6.2), si lo había.
+
+Para usarlo: **abre «Lectio fuerza»**. Sale una ventana con el servicio y, mientras siga abierta, la tableta llega al
+PC. **Para pararlo todo, cierra la ventana** (o Ctrl+C): el puerto se cierra solo en unos segundos. Lo vigila la tarea
+de abrir, que apaga la regla en cuanto el servicio deja de escuchar —también si la ventana se cierra de golpe o el
+servicio se cae— y la otra la vuelve a apagar al entrar en Windows, por si el PC se apagó con ella encendida.
+
+- **Por qué tareas programadas**: encender una regla del cortafuegos pide administrador. Con las tareas, eso se
+  concede una vez, aquí, y el servicio corre siempre como tu usuario, sin privilegios. Lo que hacen va **dentro** de
+  cada tarea y no en un fichero de tu carpeta, que podría cambiar cualquier programa tuyo.
+- **Quitarlo todo** (las tareas, la regla y los accesos directos; el servicio y tus datos se quedan), como
+  administrador: `powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-acceso.ps1 -Quitar`.
+
+### 6.2 Siempre, al entrar en Windows
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-inicio.ps1
 ```
 
-Crea el acceso directo **«Lectio fuerza»** en tu carpeta Inicio (`shell:startup`), que lanza
-`pythonw.exe -m fuerza serve` del `.venv` instalado, sin ventana, cada vez que entras en Windows. No pide
-administrador. Para arrancarlo ahora sin cerrar sesión, haz doble clic en él (o `Invoke-Item` con su ruta, que el
-script te escribe).
+Con la regla del cortafuegos de §3. Crea el acceso directo **«Lectio fuerza»** en tu carpeta Inicio
+(`shell:startup`), que lanza `pythonw.exe -m fuerza serve` del `.venv` instalado, sin ventana, cada vez que entras en
+Windows. No pide administrador. Para arrancarlo ahora sin cerrar sesión, haz doble clic en él (o `Invoke-Item` con su
+ruta, que el script te escribe).
 
 - **Quitarlo**: borra el acceso directo (Win+R → `shell:startup`) o ejecuta el script con `-Quitar`.
 - **Pararlo**: en el Administrador de tareas, los procesos de Python (`pythonw.exe`); o, en PowerShell, el que
