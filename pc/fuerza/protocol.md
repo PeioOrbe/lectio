@@ -2,17 +2,19 @@
 
 El contrato entre la tableta (Lectio dev, `:domain` y `:data:strength-remote`) y el servicio del PC
 (`pc/fuerza/fuerza/`). Es la versión escrita de G741 (el formato `LFZ1`) y G742 (el protocolo), del contrato de la
-capa B de la fase 12, §2, §3 y §11, y de G756 (los eventos del detector) y G757 (el modo de prueba), del de la capa
-D, §1 y §2. **Si este fichero y el código de un lado no dicen lo mismo, el defecto es del código**; y si este fichero
-está mal, se arregla aquí y en los dos lados a la vez.
+capa B de la fase 12, §2, §3 y §11; de G756 (los eventos del detector) y G757 (el modo de prueba), del de la capa
+D, §1 y §2; y de G765 (los clips y el borrado de la grabación), del de la capa E, §1. **Si este fichero y el código
+de un lado no dicen lo mismo, el defecto es del código**; y si este fichero está mal, se arregla aquí y en los dos
+lados a la vez.
 
 Los ejemplos de `protocol/examples/` (§5) son la parte que se comprueba: los dos lados leen `sample.lfz` y
 `truncated.lfz` en sus tests, y el del PC compara sus respuestas con los JSON. Los genera
 `protocol/examples/generar.py` y **no se editan a mano**.
 
-El servicio **recibe, guarda y responde «recibido»**: no detecta nada (capa C) ni corta clips (capa E). Los eventos
-del detector ya están en el protocolo (§3.4), y hoy solo los manda el **modo de prueba** (`serve --replay`,
-`README.md` §8), que reproduce un guion y no mide nada.
+El servicio **recibe, guarda y responde «recibido»**, y desde la capa E corta un clip por serie de su copia de la
+grabación y la borra cuando la tableta se lo pide (§2.4). No detecta nada (capa C): los eventos del detector ya están
+en el protocolo (§3.4), y hoy solo los manda el **modo de prueba** (`serve --replay`, `README.md` §8), que reproduce un
+guion y no mide nada.
 
 Convenciones: todos los enteros binarios van en **big-endian**; `u8`, `u32` sin signo, `i64` con signo en complemento a
 dos. 1 KiB = 1.024 bytes y 1 MiB = 1.048.576 bytes. «SHA-256» es siempre su forma en **64 dígitos hexadecimales en
@@ -127,25 +129,27 @@ válido. Lo que el vídeo diga de sí mismo es cosa del detector (capa C).
 - **El orden de las comprobaciones**: red (403), token (401), id (400) y, al final, la ruta (404 si no existe, 405
   si el método no es suyo). Una petición que no pasa una no llega a la siguiente: sin token, ni siquiera se sabe si
   la ruta existe.
-- **Los cuerpos** son JSON en UTF-8 (`application/json`), menos el de un `PUT` de subida, que son bytes. Los errores
-  llevan siempre `{"error": "<código>"}` y a veces `"message"`, un texto en español para el registro: **la tableta no
-  lo enseña ni lo interpreta**.
+- **Los cuerpos** son JSON en UTF-8 (`application/json`), menos el de un `PUT` de subida, que son bytes, y el de un
+  clip (§2.4), que es un MP4. Los errores llevan siempre `{"error": "<código>"}` y a veces `"message"`, un texto en
+  español para el registro: **la tableta no lo enseña ni lo interpreta**.
 
 | Estado | Cuerpo | Cuándo |
 |---|---|---|
 | 400 | `{"error": "bad_session_id"}` | el `{id}` no cumple el patrón |
 | 400 | `{"error": "bad_offset"}` | un `PUT` sin `offset` o con uno que no es un entero decimal ≥ 0 |
-| 400 | `{"error": "bad_request"}` | el cuerpo de `complete` no es el JSON de §2.3 |
+| 400 | `{"error": "bad_request"}` | el cuerpo de `complete` no es el JSON de §2.3, el de `clips` no es el de §2.4, o el `{name}` de un clip no es el nombre de un clip |
 | 400 | `{"error": "not_websocket"}` | `live` sin la cabecera `Upgrade: websocket` |
 | 400 | `{"error": "incomplete_body", "received": R}` | el cuerpo de un `PUT` se cortó a medias (casi nunca llega: la tableta ya no está) |
 | 401 | `{"error": "unauthorized"}` | sin token o con otro |
 | 403 | `{"error": "forbidden"}` | la dirección de la tableta no es de una red admitida |
-| 404 | `{"error": "not_found"}` | la ruta no existe |
+| 404 | `{"error": "not_found"}` | la ruta no existe, o el clip pedido no está (§2.4) |
+| 404 | `{"error": "no_recording"}` | `clips` de una sesión sin ninguna grabación de la que cortar (§2.4) |
 | 405 | `{"error": "method_not_allowed"}` | la ruta existe, el método no |
 | 408 | `{"error": "body_timeout", "received": R}` | el cuerpo de un `PUT` dejó de llegar 30 s 🟦 |
 | 409 | `{"received": R}` | el `offset` de un `PUT` no es lo que tiene el PC |
 | 422 | `{"error": "mismatch", "received": 0}` | `complete` no cuadra |
 | 500 | `{"error": "storage", "message": "…"}` | el PC no pudo escribir o leer su disco |
+| 500 | `{"error": "clips_unavailable", "message": "…"}` | el PC no tiene PyAV y no puede cortar clips (§2.4); lo demás funciona |
 
 ### 2.2 `GET /v1/hello`
 
@@ -169,8 +173,9 @@ válido. Lo que el vídeo diga de sí mismo es cosa del detector (capa C).
 ### 2.3 La subida de la grabación entera
 
 La tableta sube **su fichero `LFZ1` entero**, tal cual, cuando el directo no dejó en el PC una copia exacta (G746,
-G747). El PC lo guarda en `upload.lfz` de la sesión. **Una petición de subida a la vez por sesión**: una segunda
-(`PUT` o `complete`) de la misma sesión espera a que acabe la primera.
+G747). El PC lo guarda en `upload.lfz` de la sesión. **Una petición a la vez por sesión** entre las de subida (`PUT`
+y `complete`) y las de §2.4 que tocan la grabación (`clips` y el borrado): un cerrojo por sesión, y la segunda espera
+a que acabe la primera.
 
 **`GET /v1/sessions/{id}/upload`** → `200 {"received": N}`: lo que tiene, en bytes; **0** si nada. No espera a un
 `PUT` en curso: mientras uno escribe, `N` solo puede crecer, y quien mande desde un `N` que se quedó corto recibe un
@@ -187,18 +192,84 @@ G747). El PC lo guarda en `upload.lfz` de la sesión. **Una petición de subida 
 - Si el cuerpo deja de llegar durante 30 s 🟦, el PC contesta `408 {"error": "body_timeout", "received": R}` y
   cierra: lo que llegó también se queda. Sin eso, una conexión medio muerta dejaría la sesión bloqueada para
   cualquier otra subida.
+- Un `PUT` que va a escribir quita antes `upload.ok` (abajo): `upload.lfz` deja de ser la grabación entera que dijo
+  el último `complete`. Uno que contesta 409 no escribe nada y no lo toca.
 - `400 {"error": "bad_offset"}` si `offset` falta o no es un entero decimal ≥ 0; `500 {"error": "storage", …}` si
   el PC no pudo escribir (lo escrito hasta ese momento se queda).
 
 **`POST /v1/sessions/{id}/upload/complete`**, con `{"bytes": N, "sha256": "…"}`:
 - El PC compara `N` con el tamaño de `upload.lfz` y `sha256` con el SHA-256 de ese fichero, que calcula leyéndolo
   entero (con gigas, segundos: la tableta espera hasta 300 s 🟦). `sha256` se acepta en mayúscula o minúscula.
-- Si los dos cuadran: `200 {"ok": true}`. Repetirlo da lo mismo, así que un `complete` cuya respuesta se perdió se
-  puede volver a mandar.
-- Si alguno no cuadra: el PC **trunca `upload.lfz` a 0 bytes** y contesta `422 {"error": "mismatch", "received": 0}`.
-  La siguiente subida empieza de cero (G747).
+- Si los dos cuadran: `200 {"ok": true}`, y el PC lo apunta en **`upload.ok`** de la sesión —`{"bytes":N,"sha256":"…"}`,
+  en el disco antes de contestar—: desde ahí, los clips salen de `upload.lfz` (§2.4). Repetirlo da lo mismo, así que
+  un `complete` cuya respuesta se perdió se puede volver a mandar.
+- Si alguno no cuadra: el PC quita `upload.ok`, **trunca `upload.lfz` a 0 bytes** y contesta `422 {"error":
+  "mismatch", "received": 0}`. La siguiente subida empieza de cero (G747).
 - `400 {"error": "bad_request"}` si el cuerpo no es un objeto JSON con `bytes` entero ≥ 0 y `sha256` de 64 dígitos
   hexadecimales.
+
+### 2.4 Los clips y el borrado de la grabación (capa E, G765)
+
+El PC corta **un clip por serie** de su propia copia de la grabación y lo guarda; la tableta guarda su nombre y su
+SHA-256, y se lo pide para verlo. Los clips viven en `<datos>/clips/<id>/`, fuera de `sessions/` (`README.md` §7), y
+**no se borran nunca** desde la tableta: lo que se borra, cuando ella lo pide, es la grabación entera. Las tres rutas
+llevan el token como todas, y `protocol` sigue en 1: son rutas nuevas, y un PC de antes contesta a ellas un 404 sin
+el cuerpo de `no_recording`.
+
+**`POST /v1/sessions/{id}/clips`**, con
+
+```json
+{"clips": [{"setId": "5d0c7a2e-1b3f-4c6d-8e9f-0a1b2c3d4e01", "orderIndex": 0, "startMicros": 4000000,
+            "endMicros": 17600000}]}
+```
+
+- `setId`: el id de la serie en la tableta, un texto con algo; vuelve tal cual. `orderIndex`: su puesto en la sesión,
+  un entero de 0 a 2.147.483.647, que da el número del nombre. `startMicros` ≤ `endMicros`: el inicio y el fin de la
+  serie en micros del vídeo (los `ptsMicros` de §1.3), enteros de 64 bits. Dos con el mismo `orderIndex` no valen:
+  serían el mismo clip. Los campos que no conoce, los ignora. Si no es eso: `400 {"error": "bad_request"}`.
+- Contesta `200 {"clips": [...]}`, **uno por cada pedido y en su orden**:
+  - `{"setId": "…", "name": "20261016_200000-serie-01.mp4", "bytes": B, "sha256": "…"}`: el clip está en el PC, con su
+    tamaño y su SHA-256;
+  - `{"setId": "…", "missing": true}`: no se pudo cortar **entero** de ninguna copia —cae en un hueco, o no hay nada—.
+    La grabación de la tableta es entonces la única de la que podría salir.
+- **Qué corta**: `[startMicros − 3 s 🟦, endMicros + 3 s 🟦]`, acotado a la grabación, desde el **fotograma clave** de
+  ese instante o el anterior hasta el último fotograma que no pasa del final. La grabación empieza en 0 (§1.3) y acaba
+  en su último fotograma: el de `upload.lfz`, o, si el clip sale del directo, el `recordedDurationMicros` del `stop`
+  (§3.2). Sin un `stop` recibido el PC no sabe dónde acaba, y **no acota el final**: un clip que llegaría hasta el
+  borde de lo que recibió sale `missing`.
+- **De qué copia**: de `upload.lfz` si su `complete` cuadró (`upload.ok`, §2.3), que es el fichero de la tableta byte
+  a byte. Si no, de los `live-<k>.lfz`: cada clip, del primero que cubra su intervalo **entero**, sin juntar dos
+  conexiones. En un `live-<k>.lfz`, un registro de configuración después de algún fotograma es un hueco —así sigue la
+  tableta tras un `gap`, §3.2— o un cambio del códec, que no se distinguen: un clip que lo cruce no sale de ese
+  fichero. Ante la duda, `missing`. Cada fichero se lee una sola vez por petición.
+- **Cómo es**: un **MP4** con el H.264 **copiado, sin recodificar**, y sus instantes los de la grabación, desde 0 en el
+  fotograma clave del que empieza. **La rotación** de la cabecera (`rotationDegrees`, §1.2) va en la matriz del
+  `tkhd`, para que cualquier reproductor lo enseñe de pie: la que escribe `MediaMuxer.setOrientationHint` de Android
+  para esa rotación, con la traslación que deja la imagen girada en su sitio. Sin espejo: `mirrored` no se aplica.
+- **El nombre**: `<AAAAMMDD>_<HHMMSS>-serie-<NN>.mp4`, con la fecha y la hora **locales del PC** del `startedAt` de la
+  cabecera (si no se lee como fecha, las del primer fichero de la grabación en el PC) y `NN = orderIndex + 1`, con dos
+  cifras como poco.
+- **Idempotente y atómico**: si el nombre ya existe, no se vuelve a cortar y se contesta con el tamaño y el SHA-256
+  del fichero que hay. Un clip aparece **entero o no aparece**: se escribe en `<nombre>.part`, se lleva al disco y se
+  renombra.
+- Puede tardar —lee la grabación entera— y la tableta espera hasta 300 s 🟦. Mientras corta, las otras peticiones de
+  esa sesión de §2.3 y §2.4 esperan; el directo y las demás sesiones, no.
+- Errores: `404 {"error": "no_recording"}` si la sesión no tiene ninguna grabación de la que cortar —ni `upload.lfz`
+  que cuadrara ni ningún `live-<k>.lfz`—, **con ese cuerpo exacto**: un 404 sin él no es eso. `500 {"error":
+  "clips_unavailable", "message": "…"}` si el PC no tiene PyAV: el resto del servicio funciona. `500 {"error":
+  "storage", "message": "…"}` si no pudo leer o escribir su disco: los clips que acabó se quedan, y del que fallaba no
+  queda nada.
+
+**`GET /v1/sessions/{id}/clips/{name}`** → `200` con el MP4 (`video/mp4`), en flujo y con su `Content-Length`, o
+`404 {"error": "not_found"}` si no está. `{name}` tiene que ser el nombre de un clip,
+`[0-9]{8}_[0-9]{6}-serie-[0-9]{2,}\.mp4`, y quedar dentro de `clips/<id>/`; si no, `400 {"error": "bad_request"}`.
+No espera al cerrojo de la sesión: un clip está entero o no está.
+
+**`DELETE /v1/sessions/{id}/recording`** → borra la grabación de la sesión —sus `live-<k>.lfz`, `upload.lfz` y
+`upload.ok`, este el primero— y deja los clips y `log.jsonl`: `200 {"deleted": n}`, los ficheros que borró (0 si no
+había nada). La tableta lo pide cuando el registro de la sesión es definitivo y ya tiene **todos** sus clips: hasta
+entonces, la grabación es la única copia de los que faltan. Si un fichero no se puede borrar, `500 {"error":
+"storage", …}`: lo borrado, borrado está, y repetirlo sigue con lo que quede.
 
 ---
 
@@ -385,9 +456,10 @@ y la sesión **no puede ser definitiva**. Los campos que no conoce, los ignora.
 
 Los eventos del detector **ya están** (§3.4, G756), pero el detector de verdad no: es la capa C, que se escribirá
 sobre las primeras sesiones reales, y hasta entonces solo los manda el modo de prueba, que reproduce un guion
-(`README.md` §8). Siguen fuera: pedir clips (capa E), borrar o listar sesiones, retomar una subida a medias de otra
-forma que con `offset`, y cualquier cosa fuera de la red local. Ningún mensaje del PC lleva conclusiones sobre la
-sesión: dice lo que recibió y lo que detectó, y lo demás lo decide la tableta (G723).
+(`README.md` §8). Los clips y el borrado de la grabación entraron con la capa E (§2.4, G765). Siguen fuera: listar
+sesiones o clips, borrar un clip, retomar una subida a medias de otra forma que con `offset`, y cualquier cosa fuera
+de la red local. Ningún mensaje del PC lleva conclusiones sobre la sesión: dice lo que recibió y lo que detectó, y lo
+demás lo decide la tableta (G723).
 
 ---
 
@@ -471,3 +543,15 @@ un `load` de §3.4, con las claves en el orden de los ejemplos y LF al final de 
 |---|---|---|
 | `guion-dos-series.jsonl` | `16592c4a17e2c0fc43689b1e3c5b41d9da55d210619e8f7f3a1121a92bc8823e` | `replay/16592c4a17e2` |
 | `guion-dominadas.jsonl` | `e35e700891f1dada73379350946ac226b09f17f37c28e1727050965723bcb57d` | `replay/e35e700891f1` |
+
+### 5.5 Los clips (G765)
+
+| Fichero | Qué es |
+|---|---|
+| `clips.json` | `POST …/clips` con las dos series de `guion-dos-series.jsonl`, de su primera rep a su última: de 4 a 17,6 s y de 45 a 58,6 s |
+| `clips-cut.json` | su respuesta de un PC que corta la primera y no tiene de dónde cortar entera la segunda. El nombre es el de `sample.lfz` (18:00 UTC) en un PC con la hora de Madrid; el tamaño y el SHA-256, inventados: en los ejemplos no hay vídeo |
+| `no-recording.json` | el 404 de `clips` de una sesión sin grabación de la que cortar |
+| `recording-deleted.json` | `DELETE …/recording` de una sesión con dos conexiones del directo y la subida entera, con su `upload.ok` |
+
+Los tests del PC cortan clips de un H.264 de verdad, que no es un ejemplo del protocolo:
+`tests/fixtures/escena-emulador.h264`, tres GOP de la escena sintética del emulador (no es vídeo del usuario).

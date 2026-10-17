@@ -1,14 +1,16 @@
 # El servicio de la fuerza (pc/fuerza, contrato de la capa B de la fase 12, §5.8), Python 3.13.
 # Todo fijado, también lo transitivo: es el `pip freeze` de pc/fuerza/.venv. Lo usan ese .venv, el CI (trabajo
-# pc-fuerza) e instalar.ps1, que instala solo lo del servicio (`pip install -c requirements.txt aiohttp`).
+# pc-fuerza) e instalar.ps1, que instala solo lo del servicio (`pip install -c requirements.txt aiohttp av`).
 # Dependabot lo sube cada semana (.github/dependabot.yml).
 #
-# Para rehacerlo: crear el .venv, `pip install aiohttp==… pytest==… pytest-aiohttp==… pytest-asyncio==…` y
-# `pip freeze`. colorama solo lo pide pytest en Windows: con la marca, el CI de Linux no lo instala.
+# Para rehacerlo: crear el .venv, `pip install aiohttp==… av==… pytest==… pytest-aiohttp==… pytest-asyncio==…` y
+# `pip freeze`. colorama solo lo pide pytest en Windows: con la marca, el CI de Linux no lo instala. PyAV (av) corta
+# los clips de la capa E (G765) y trae su propio FFmpeg dentro, sin más dependencias.
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.5
 aiosignal==1.4.0
 attrs==26.1.0
+av==19.0.1
 colorama==0.4.6 ; sys_platform == "win32"
 frozenlist==1.8.0
 idna==3.20

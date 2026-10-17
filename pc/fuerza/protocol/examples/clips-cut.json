@@ -1,0 +1,14 @@
+{
+  "clips": [
+    {
+      "setId": "5d0c7a2e-1b3f-4c6d-8e9f-0a1b2c3d4e01",
+      "name": "20261016_200000-serie-01.mp4",
+      "bytes": 19604211,
+      "sha256": "6794f9581f94970acc9a7e0d2ea5ba5445e9887d2d0be359b62ef4d55e0e24cf"
+    },
+    {
+      "setId": "5d0c7a2e-1b3f-4c6d-8e9f-0a1b2c3d4e02",
+      "missing": true
+    }
+  ]
+}

@@ -102,7 +102,7 @@ async def test_two_puts_at_the_same_time_one_writes_and_the_other_is_409(client:
     second: asyncio.Future[Any] | None = None
     try:
         # El primero ya está dentro, con el cerrojo, esperando su cuerpo.
-        lock = client.server.app[STATE].upload_lock(SAMPLE_ID)
+        lock = client.server.app[STATE].session_lock(SAMPLE_ID)
         for _ in range(300):
             if lock.locked():
                 break
@@ -232,6 +232,27 @@ async def test_complete_that_does_not_match_truncates_to_zero(
     await upload_sample(client)
     response = await client.post(COMPLETE, json=example_json("complete.json"), headers=AUTH)
     assert response.status == 200
+
+
+async def test_a_complete_that_matches_leaves_upload_ok_and_a_put_or_a_mismatch_removes_it(
+    client: TestClient, home: Path
+) -> None:
+    # upload.ok dice que upload.lfz es la grabación entera, y entonces los clips salen de ahí (protocol.md §2.4).
+    ok = session_dir(home) / "upload.ok"
+    sample = await upload_sample(client)
+    assert (await client.post(COMPLETE, json=example_json("complete.json"), headers=AUTH)).status == 200
+    assert json.loads(ok.read_bytes()) == example_json("complete.json")
+    # Un complete que no cuadra la quita, con lo subido.
+    wrong = {**example_json("complete.json"), "sha256": hashlib.sha256(b"otra cosa").hexdigest()}
+    assert (await client.post(COMPLETE, json=wrong, headers=AUTH)).status == 422
+    assert not ok.exists()
+    await upload_sample(client)
+    assert (await client.post(COMPLETE, json=example_json("complete.json"), headers=AUTH)).status == 200
+    # Un PUT que no escribe (409) no la toca; uno que escribe, sí: upload.lfz deja de ser lo que cuadró.
+    assert (await put(client, 0, b"z")).status == 409
+    assert ok.exists()
+    assert (await put(client, len(sample), b"z")).status == 200
+    assert not ok.exists()
 
 
 async def test_complete_without_anything_uploaded_is_a_mismatch(client: TestClient) -> None:

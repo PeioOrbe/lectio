@@ -34,6 +34,8 @@ HEARTBEAT_SECONDS = 20.0
 # medio muerta bloquearía todas las subidas de esa sesión hasta reiniciar el servicio. Por encima del tiempo de
 # escritura de OkHttp (10 s de fábrica), para no cortar a quien solo va despacio.
 BODY_IDLE_SECONDS = 30.0
+# 🟦 Lo que lleva cada clip antes del inicio de su serie y después de su fin (encargo de la fase 12, §3; clips.py).
+CLIP_MARGIN_MICROS = 3_000_000
 
 
 @dataclass(frozen=True)

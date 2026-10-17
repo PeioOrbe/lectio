@@ -1,7 +1,8 @@
 # Instala (o actualiza) el servicio de la fuerza de Lectio en este PC: pc/fuerza/README.md, seccion 1.
 #
 # Copia el codigo a %LOCALAPPDATA%\LectioFuerza\servicio y crea alli su propio .venv con las versiones fijadas de
-# requirements.txt. El servicio no corre nunca desde el repositorio ni desde un worktree, que se borra al fusionar.
+# requirements.txt: aiohttp y PyAV (av), que corta los clips de cada serie. El servicio no corre nunca desde el
+# repositorio ni desde un worktree, que se borra al fusionar.
 # Los datos (el token, las grabaciones y los registros) estan aparte, en %LOCALAPPDATA%\LectioFuerza\datos, y este
 # script no los toca.
 #
@@ -83,16 +84,19 @@ if (-not (Test-Path $Python)) {
     if ($LASTEXITCODE -ne 0) { Fail 'no se pudo crear el .venv.' }
 }
 
-# Solo lo que usa el servicio (aiohttp y sus dependencias): -c impone las versiones de requirements.txt sin
-# instalar pytest, que es de los tests.
-Write-Host 'Instalando aiohttp con las versiones fijadas de requirements.txt...'
-& $Python -m pip install --disable-pip-version-check --quiet -c $Requirements aiohttp
-if ($LASTEXITCODE -ne 0) { Fail 'pip no pudo instalar aiohttp: mira el mensaje de arriba.' }
+# Solo lo que usa el servicio (aiohttp, PyAV y sus dependencias): -c impone las versiones de requirements.txt sin
+# instalar pytest, que es de los tests. PyAV trae su propio FFmpeg: la primera vez son unos 30 MB.
+Write-Host 'Instalando aiohttp y PyAV (av) con las versiones fijadas de requirements.txt...'
+& $Python -m pip install --disable-pip-version-check --quiet -c $Requirements aiohttp av
+if ($LASTEXITCODE -ne 0) { Fail 'pip no pudo instalar aiohttp y av: mira el mensaje de arriba.' }
 
 Push-Location $Dest
 try {
     & $Python -c "import fuerza, aiohttp; print('lectio-fuerza', fuerza.__version__, '/ aiohttp', aiohttp.__version__)"
     if ($LASTEXITCODE -ne 0) { Fail 'el servicio instalado no arranca.' }
+    # Sin PyAV el servicio arranca igual, pero no corta clips: mejor saberlo ahora que al pedir el primero.
+    & $Python -c "import av; print('PyAV', av.__version__, '/ FFmpeg', av.ffmpeg_version_info)"
+    if ($LASTEXITCODE -ne 0) { Fail 'PyAV (av) no se importa: el servicio no podria cortar los clips.' }
 } finally {
     Pop-Location
 }

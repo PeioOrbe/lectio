@@ -2,12 +2,13 @@
 
 Un programa pequeño en Python que corre en tu PC y recibe lo que graba la tableta en la sección de **Fuerza** de
 Lectio: el vídeo en directo por la red de casa y, si el directo falló, la grabación entera cuando la tableta la sube.
-Lo guarda en el PC y le contesta a la tableta «recibido».
+Lo guarda en el PC y le contesta a la tableta «recibido». Cuando la tableta se lo pide, corta de ahí **un clip de
+cada serie**, que se queda en tu PC para verlo (§7).
 
 **Lo que todavía no hace**: no detecta nada —ni el ejercicio, ni las repeticiones, ni las series, ni la carga—; eso
 llega con la capa C, escrita sobre tus primeras sesiones grabadas. Para probar la tableta sin él está el modo de
-prueba (§8), que no mide nada. Tampoco corta clips (capa E). **Lo que no hace nunca**: mandar nada fuera de tu red
-local, telemetría o tocar Ollama, que sigue en su puerto 11434 como lo dejó la fase 9. Escucha en el **11435**.
+prueba (§8), que no mide nada. **Lo que no hace nunca**: mandar nada fuera de tu red local, telemetría o tocar Ollama,
+que sigue en su puerto 11434 como lo dejó la fase 9. Escucha en el **11435**.
 
 El contrato con la tableta está en [`protocol.md`](protocol.md).
 
@@ -26,8 +27,9 @@ powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar.ps1
 ```
 
 Copia el servicio a `%LOCALAPPDATA%\LectioFuerza\servicio\` y crea **allí** su propio `.venv` con las versiones
-fijadas de `requirements.txt`. El servicio no corre nunca desde el repositorio: una rama o un worktree se borran al
-fusionar, y el servicio se quedaría sin código.
+fijadas de `requirements.txt`: aiohttp y PyAV (`av`), que es lo que corta los clips y trae su propio FFmpeg (la
+primera vez son unos 30 MB de descarga). Al acabar comprueba que los dos se importan. El servicio no corre nunca desde
+el repositorio: una rama o un worktree se borran al fusionar, y el servicio se quedaría sin código.
 
 **Para actualizarlo** tras un cambio en `pc/fuerza/`, para el servicio (§6) y vuelve a ejecutar `instalar.ps1`. Tus
 datos no se tocan: están en otra carpeta (§7).
@@ -216,14 +218,23 @@ Todo en `%LOCALAPPDATA%\LectioFuerza\datos\` (en el Explorador: Win+R → `%LOCA
 | `servicio.log` | el registro del servicio: arranques, peticiones, rechazos por red y errores. Hasta cuatro ficheros de 1 MB. **No** lleva el token |
 | `sessions\<id>\live-1.lfz`, `live-2.lfz`… | lo que llegó por cada conexión del directo de esa sesión (una por reconexión) |
 | `sessions\<id>\upload.lfz` | la grabación entera, si la tableta la subió |
-| `sessions\<id>\log.jsonl` | una línea por cosa que pasó en esa sesión: conexiones, huecos, paradas, subidas, errores |
+| `sessions\<id>\upload.ok` | que `upload.lfz` está entera: su tamaño y su SHA-256 cuadraron con los de la tableta |
+| `sessions\<id>\log.jsonl` | una línea por cosa que pasó en esa sesión: conexiones, huecos, paradas, subidas, clips, borrados, errores |
+| `clips\<id>\20261017_191233-serie-01.mp4`… | el clip de cada serie: un MP4 con la fecha y la hora de la sesión (las de tu PC) y el número de la serie |
 
 Los `.lfz` no son MP4: son el formato de Lectio (`protocol.md` §1), que aguanta un corte de luz a mitad de sesión. No
 los abre un reproductor; los leerá el detector.
 
-Ocupan: a 8 Mbps, unos **3,6 GB por hora** de sesión. **En esta capa no se borra nada**: esas grabaciones son el
-material con el que se escribirá el detector (capa C), así que no las borres todavía. Para guardar los datos en otro
-disco, antes de la primera sesión:
+**Los clips sí son MP4**, y se ven de pie con cualquier reproductor: abre la carpeta `clips` y la de la sesión. Cada
+uno va de 3 s 🟦 antes de la serie a 3 s después; es el vídeo tal como lo grabó la tableta, sin recodificar. La
+tableta los pide para enseñártelos, pero **no los guarda ni los borra nunca**: son tuyos, y solo se van si los borras
+tú.
+
+Ocupan: a 8 Mbps, unos **3,6 GB por hora** de sesión. **La grabación entera de una sesión** —sus `.lfz` y
+`upload.ok`— **se borra solo cuando la tableta lo pide**, y la tableta solo lo pide cuando el registro de esa sesión es
+definitivo **y** ya tiene todos sus clips; `log.jsonl` y los clips se quedan. Hasta que exista el detector (capa C)
+ninguna sesión es definitiva y no se borra ninguna; y esas grabaciones son el material con el que se escribirá: no las
+borres tú tampoco. Para guardar los datos en otro disco, antes de la primera sesión:
 
 ```powershell
 setx LECTIO_FUERZA_HOME "D:\LectioFuerza"
@@ -280,8 +291,8 @@ desde el primer fotograma de la grabación; las `rep`, en orden de fin y sin que
 anterior. Se comprueba al arrancar: si una línea no vale, no arranca y dice cuál.
 
 **Su carpeta es solo suya**: el modo de prueba no mira nunca `LECTIO_FUERZA_HOME`, la variable de tus datos de verdad
-(§7), así que no puede guardar entre ellos ni usar su token aunque la hayas puesto con `setx`. Su carpeta se cambia
-con su propia variable:
+(§7), así que no puede guardar entre ellos ni usar su token aunque la hayas puesto con `setx`. Si se le piden clips,
+los corta igual, de lo que recibió, y en su carpeta. Su carpeta se cambia con su propia variable:
 
 ```powershell
 $env:LECTIO_FUERZA_REPLAY_HOME = "$env:TEMP\fuerza-replay"
@@ -313,5 +324,10 @@ pc/fuerza/.venv/Scripts/python -m pytest pc/fuerza -q
   ```
 
 - El código: `fuerza/server.py` (las rutas y el directo), `records.py` (el formato), `storage.py` (dónde guarda),
-  `auth.py` (el token), `netcheck.py` (las redes admitidas), `config.py` (las cifras), `replay.py` (el modo de
-  prueba, §8) y `__main__.py` (las órdenes).
+  `clips.py` (el corte de los clips, con PyAV), `auth.py` (el token), `netcheck.py` (las redes admitidas),
+  `config.py` (las cifras), `replay.py` (el modo de prueba, §8) y `__main__.py` (las órdenes). Todo en `fuerza\*.py`,
+  sin subcarpetas: es lo que copia `instalar.ps1`.
+- PyAV se importa al cortar el primer clip, no al arrancar: un servicio sin él funciona igual, y los clips contestan
+  `clips_unavailable` (`protocol.md` §2.4).
+- Los tests de los clips cortan de un H.264 de verdad, `tests/fixtures/escena-emulador.h264`: tres segundos de la
+  escena sintética del emulador, no vídeo tuyo.

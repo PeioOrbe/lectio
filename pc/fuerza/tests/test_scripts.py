@@ -51,6 +51,20 @@ def test_installer_copies_the_launcher_next_to_the_service() -> None:
     assert "'abrir.ps1'" in (ROOT / "instalar.ps1").read_text(encoding="ascii")
 
 
+def test_installer_installs_pyav_and_checks_that_it_imports() -> None:
+    # Los clips (capa E, G765) los corta PyAV: instalar.ps1 lo instala con la versión fijada, como aiohttp, y comprueba
+    # que se importa, porque sin él el servicio arranca igual y el fallo saldría al pedir el primer clip.
+    installer = (ROOT / "instalar.ps1").read_text(encoding="ascii")
+    assert "-c $Requirements aiohttp av" in installer
+    assert '-c "import av;' in installer
+    requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
+    assert len([line for line in requirements if line.startswith("av==")]) == 1
+    # Copia fuerza\*.py y nada más: el código del servicio, el de los clips incluido, no puede ir en una subcarpeta.
+    assert "'fuerza\\*.py'" in installer
+    assert not [path.name for path in (ROOT / "fuerza").iterdir() if path.is_dir() and path.name != "__pycache__"]
+    assert (ROOT / "fuerza" / "clips.py").is_file()
+
+
 def test_the_launcher_goes_by_usb_unless_told_wifi() -> None:
     launcher = (ROOT / "abrir.ps1").read_text(encoding="ascii")
     # Por el cable, el servicio solo en el propio PC y el tunel de adb; la wifi, solo con -Wifi.

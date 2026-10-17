@@ -26,7 +26,9 @@ from support import (
 )
 
 from fuerza import __version__
+from fuerza.clips import Clip, ClipOutcome, CutReport, parse_requests
 from fuerza.replay import Script
+from fuerza.storage import CLIP_NAME
 
 SCRIPTS = ("guion-dos-series.jsonl", "guion-dominadas.jsonl")
 
@@ -193,6 +195,29 @@ def test_the_scripts_pass_the_validation_of_the_replay() -> None:
     assert [event.instant for event in pull_ups.events] == [7_600_000 + 3_000_000 * k for k in range(6)]
     for script, name in ((two_sets, "guion-dos-series.jsonl"), (pull_ups, "guion-dominadas.jsonl")):
         assert script.analyzer_id == "replay/" + hashlib.sha256(example_bytes(name)).hexdigest()[:12]
+
+
+# --------------------------------------------------------------------------------------------- los clips
+
+
+def test_the_clips_examples_are_what_the_service_reads_and_answers() -> None:
+    # La petición es la de las dos series de guion-dos-series.jsonl, de su primera rep a su última (protocol.md §2.4).
+    requests = parse_requests(example_json("clips.json"))
+    lines = script_lines("guion-dos-series.jsonl")
+    reps = [line for line in lines if line["type"] == "rep"]
+    assert [(r.order_index, r.start_micros, r.end_micros) for r in requests] == [
+        (0, reps[0]["startMicros"], reps[4]["endMicros"]),
+        (1, reps[5]["startMicros"], reps[9]["endMicros"]),
+    ]
+    cut, missing = example_json("clips-cut.json")["clips"]
+    outcomes = (
+        ClipOutcome(requests[0], cut["name"], Clip(cut["name"], cut["bytes"], cut["sha256"]), "upload.lfz", None),
+        ClipOutcome(requests[1], "20261016_200000-serie-02.mp4", None, None, None),
+    )
+    # La respuesta es, campo a campo y en su orden, la que escribe el servicio.
+    answer = CutReport(live=False, files=("upload.lfz",), recording_end=None, outcomes=outcomes).to_json()
+    assert compact(answer) == compact(example_json("clips-cut.json"))
+    assert CLIP_NAME.fullmatch(cut["name"])
 
 
 def test_protocol_md_carries_the_sha256_of_each_script() -> None:

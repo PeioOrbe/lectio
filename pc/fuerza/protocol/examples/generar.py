@@ -16,6 +16,9 @@ el tipo de NAL), lo justo para que se reconozcan al mirarlos. El vídeo del usua
 Desde la capa D, también los eventos del detector (`protocol.md` §3.4; contrato de la capa D, §1) y los dos guiones
 del modo de prueba (§2.1), un JSON compacto por línea. Tampoco importa `fuerza.replay`: es `test_examples.py` quien
 comprueba que los dos guiones pasan su validación.
+
+Desde la capa E, los mensajes de los clips (`protocol.md` §2.4), con las dos series de `guion-dos-series.jsonl`. No
+importa `fuerza.clips`: `test_examples.py` comprueba que el servicio lee la petición y escribe la respuesta así.
 """
 
 from __future__ import annotations
@@ -85,6 +88,16 @@ LOAD_JSON = (
     '"referenceCardVisible":true}'
 )
 PROGRESS_JSON = '{"type":"progress","analyzedUpToMicros":16000000}'
+
+# Los clips (protocol.md §2.4): las dos series de guion-dos-series.jsonl, de la primera rep de cada una a su última. Los
+# ids son de mentira, con la forma de los de la tableta (UUID en minúscula). El nombre es el de sample.lfz
+# (2026-10-16T18:00:00Z) en un PC con la hora de Madrid, UTC+2 en octubre; el tamaño y el SHA-256, inventados: en los
+# ejemplos no hay vídeo.
+SET_IDS = ("5d0c7a2e-1b3f-4c6d-8e9f-0a1b2c3d4e01", "5d0c7a2e-1b3f-4c6d-8e9f-0a1b2c3d4e02")
+SETS = ((4_000_000, 17_600_000), (45_000_000, 58_600_000))
+CLIP_NAME = "20261016_200000-serie-01.mp4"
+CLIP_BYTES = 19_604_211
+CLIP_SHA256 = hashlib.sha256(CLIP_NAME.encode("ascii")).hexdigest()
 
 
 def header_bytes() -> bytes:
@@ -262,6 +275,26 @@ def examples() -> dict[str, bytes]:
         # Los guiones del modo de prueba (contrato de la capa D, §2.1).
         "guion-dos-series.jsonl": jsonl_file(two_sets()),
         "guion-dominadas.jsonl": jsonl_file(pull_ups()),
+        # Los clips (protocol.md §2.4): la petición de las dos series, la respuesta de un PC que corta la primera y no
+        # tiene de dónde cortar la segunda, su 404 sin grabación y el borrado de una con dos conexiones y la subida.
+        "clips.json": json_file(
+            {
+                "clips": [
+                    {"setId": set_id, "orderIndex": index, "startMicros": start, "endMicros": end}
+                    for index, (set_id, (start, end)) in enumerate(zip(SET_IDS, SETS, strict=True))
+                ]
+            }
+        ),
+        "clips-cut.json": json_file(
+            {
+                "clips": [
+                    {"setId": SET_IDS[0], "name": CLIP_NAME, "bytes": CLIP_BYTES, "sha256": CLIP_SHA256},
+                    {"setId": SET_IDS[1], "missing": True},
+                ]
+            }
+        ),
+        "no-recording.json": json_file({"error": "no_recording"}),
+        "recording-deleted.json": json_file({"deleted": 4}),
     }
 
 

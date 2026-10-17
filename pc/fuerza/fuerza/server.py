@@ -1,24 +1,29 @@
 """La aplicación aiohttp del servicio (contrato §5.3; `protocol.md` §2 y §3).
 
-Tres cosas y nada más: `hello`, el directo por WebSocket y la subida de la grabación entera. Cada petición pasa
-primero por la red (403), después por el token (401, menos `hello`) y después por el id de sesión (400).
+`hello`, el directo por WebSocket, la subida de la grabación entera y, desde la capa E (G765), los clips de cada serie
+y el borrado de la grabación cuando la tableta ya los tiene. Cada petición pasa primero por la red (403), después por
+el token (401, menos `hello`) y después por el id de sesión (400).
 
 Lo que las opciones de fábrica de aiohttp romperían, y por eso se cambian (contrato §5.3):
 - `max_msg_size` a 9 MiB: con 4 MiB, un fotograma clave grande cerraría el directo con 1009.
 - `compress=False`: el H.264 no se comprime, y desinflarlo solo gastaría CPU en los dos lados.
 - Los `PUT` se leen en flujo de `request.content` a disco y nunca con `request.read()`, que con el
   `client_max_size` de fábrica (1 MiB) daría 413 y además metería en memoria trozos de 64 MiB.
-- El SHA-256 de `complete` se calcula en otro hilo (`asyncio.to_thread`): leer gigas no puede parar el bucle.
+- El SHA-256 de `complete` se calcula en otro hilo (`asyncio.to_thread`): leer gigas no puede parar el bucle. El
+  corte de los clips, también (`clips.py`): el directo de otra sesión sigue contestando sus ping mientras tanto.
 
 Las escrituras al disco del directo y de la subida, en cambio, se hacen en el propio bucle: son de un registro
 (≤ 8 MiB) o de lo que aiohttp tenga en su búfer (decenas de KiB), van a la caché del sistema y tardan poco
 (milisegundos con el registro más grande). Así el orden de lo escrito es el de llegada sin más, y una cancelación no
 puede dejar una escritura a medias en otro hilo con el cerrojo de la sesión ya suelto.
 
-Lo que **no** hace: detectar (capa C), cortar clips (capa E), juntar los `live-<k>.lfz` de una sesión o borrar
-nada. Con `serve --replay`, el modo de prueba (`replay.py`) se engancha al directo en cuatro sitios —la cabecera
-aceptada, cada registro escrito, el `gap` y el `stop`— y manda a la tableta los eventos de un guion; sin él, ninguno
-de esos enganches hace nada y el directo es el de siempre.
+Un cerrojo por sesión lo comparten la subida, el corte de los clips y el borrado de la grabación: ninguno de los
+tres ve a medias lo que hace otro.
+
+Lo que **no** hace: detectar (capa C) ni juntar los `live-<k>.lfz` de una sesión; y no borra nada que la tableta no
+pida, ni nunca un clip. Con `serve --replay`, el modo de prueba (`replay.py`) se engancha al directo en cuatro sitios
+—la cabecera aceptada, cada registro escrito, el `gap` y el `stop`— y manda a la tableta los eventos de un guion; sin
+él, ninguno de esos enganches hace nada y el directo es el de siempre. Los clips los corta igual, de lo que recibió.
 """
 
 from __future__ import annotations
@@ -38,6 +43,7 @@ from aiohttp import WSCloseCode, WSMsgType, hdrs, web
 
 from . import PROTOCOL, SERVICE, __version__
 from .auth import check_bearer
+from .clips import ClipRequest, ClipsUnavailable, NoRecording, cut_clips, parse_requests
 from .config import MAX_WS_MESSAGE, Config
 from .netcheck import is_allowed
 from .records import HeaderError, RecordError, decode_header_message, decode_record_message
@@ -64,23 +70,24 @@ Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 
 
 class ServiceState:
-    """Lo que vive mientras el servicio está arrancado: las conexiones del directo y los cerrojos de la subida."""
+    """Lo que vive mientras el servicio está arrancado: las conexiones del directo y los cerrojos de las sesiones."""
 
     def __init__(self, config: Config, script: Script | None = None) -> None:
         self.config = config
         self.storage = Storage(config.home)
         self.live: dict[str, LiveConnection] = {}
-        self._upload_locks: dict[str, asyncio.Lock] = {}
+        self._session_locks: dict[str, asyncio.Lock] = {}
         self._background: set[asyncio.Task[None]] = set()
         # El modo de prueba, con su cursor por sesión; sin guion, nada.
         self.replay = Replay(script, config.clock, config.progress_interval) if script is not None else None
 
-    def upload_lock(self, session_id: str) -> asyncio.Lock:
-        """Un cerrojo por sesión: una petición de subida a la vez (`protocol.md` §2.3)."""
+    def session_lock(self, session_id: str) -> asyncio.Lock:
+        """Un cerrojo por sesión, que comparten la subida, el corte de los clips y el borrado de la grabación: una
+        petición de esas a la vez (`protocol.md` §2.3 y §2.4)."""
         key = self.storage.key(session_id)
-        lock = self._upload_locks.get(key)
+        lock = self._session_locks.get(key)
         if lock is None:
-            lock = self._upload_locks[key] = asyncio.Lock()
+            lock = self._session_locks[key] = asyncio.Lock()
         return lock
 
     def spawn(self, coroutine: Awaitable[None]) -> asyncio.Task[None]:
@@ -107,6 +114,9 @@ def create_app(config: Config, script: Script | None = None) -> web.Application:
     app.router.add_get("/v1/sessions/{id}/upload", _upload_status)
     app.router.add_put("/v1/sessions/{id}/upload", _upload_put)
     app.router.add_post("/v1/sessions/{id}/upload/complete", _upload_complete)
+    app.router.add_post("/v1/sessions/{id}/clips", _clips_post)
+    app.router.add_get("/v1/sessions/{id}/clips/{name}", _clip_get)
+    app.router.add_delete("/v1/sessions/{id}/recording", _recording_delete)
     app.on_shutdown.append(_on_shutdown)
     return app
 
@@ -230,7 +240,7 @@ async def _upload_put(request: web.Request) -> web.StreamResponse:
     session_id = _session_id(request)
     offset = _offset(request)
     state = request.app[STATE]
-    async with state.upload_lock(session_id):
+    async with state.session_lock(session_id):
         try:
             received = state.storage.upload_size(session_id)
         except OSError as exc:
@@ -238,6 +248,12 @@ async def _upload_put(request: web.Request) -> web.StreamResponse:
         if offset != received:
             state.storage.log(session_id, "upload_conflict", offset=offset, received=received)
             return web.json_response({"received": received}, status=409)
+        # upload.lfz va a cambiar: deja de ser la grabación entera que dijo el último `complete` (§2.3), y los clips ya
+        # no salen de ahí hasta otro `complete` que cuadre (§2.4).
+        try:
+            state.storage.clear_upload_ok(session_id)
+        except OSError as exc:
+            return _storage_error(state, session_id, "quitar upload.ok", exc)
         return await _append_body(request, state, session_id, offset)
 
 
@@ -346,21 +362,27 @@ def _truncate(path: Path) -> None:
 
 
 async def _upload_complete(request: web.Request) -> web.Response:
-    """`POST …/upload/complete`: 200 si tamaño y SHA-256 cuadran; si no, trunca a 0 y 422 (§2.3, G747)."""
+    """`POST …/upload/complete`: 200 si tamaño y SHA-256 cuadran, y lo apunta en `upload.ok`; si no, quita `upload.ok`,
+    trunca a 0 y 422 (§2.3, G747). Con `upload.ok`, los clips salen de `upload.lfz` (§2.4)."""
     session_id = _session_id(request)
     expected_size, expected_sha = await _complete_body(request)
     state = request.app[STATE]
     storage = state.storage
-    async with state.upload_lock(session_id):
+    async with state.session_lock(session_id):
         path = storage.upload_path(session_id)
         try:
             size, digest = await asyncio.to_thread(_size_and_sha256, path)
         except OSError as exc:
             return _storage_error(state, session_id, "leer upload.lfz", exc)
         if size == expected_size and digest == expected_sha:
+            try:
+                await asyncio.to_thread(storage.mark_upload_ok, session_id, size, digest)
+            except OSError as exc:
+                return _storage_error(state, session_id, "apuntar upload.ok", exc)
             storage.log(session_id, "upload_complete", bytes=size, sha256=digest)
             return web.json_response({"ok": True})
         try:
+            storage.clear_upload_ok(session_id)
             _truncate(path)
         except OSError as exc:
             return _storage_error(state, session_id, "truncar upload.lfz", exc)
@@ -372,6 +394,87 @@ async def _upload_complete(request: web.Request) -> web.Response:
             received=0,
         )
         return web.json_response({"error": "mismatch", "received": 0}, status=422)
+
+
+# --------------------------------------------------------------------------------------------- los clips (capa E)
+
+
+async def _clips_body(request: web.Request) -> list[ClipRequest]:
+    try:
+        body = await request.json()
+    except (ValueError, web.HTTPRequestEntityTooLarge):
+        raise _error(web.HTTPBadRequest, "bad_request") from None
+    try:
+        return parse_requests(body)
+    except ValueError:
+        raise _error(web.HTTPBadRequest, "bad_request") from None
+
+
+async def _clips_post(request: web.Request) -> web.Response:
+    """`POST …/clips`: un clip por serie, cortado de la mejor copia de la grabación que tenga el PC (§2.4, G765).
+
+    El corte va en otro hilo y con el cerrojo de la sesión: mientras dura, la subida y el borrado de esta sesión
+    esperan, y lo demás sigue.
+    """
+    session_id = _session_id(request)
+    clip_requests = await _clips_body(request)
+    state = request.app[STATE]
+    storage = state.storage
+    async with state.session_lock(session_id):
+        try:
+            report = await asyncio.to_thread(cut_clips, storage, session_id, clip_requests)
+        except NoRecording:
+            return web.json_response({"error": "no_recording"}, status=404)
+        except ClipsUnavailable as exc:
+            logger.error("sesión %s: no se cortan clips: %s", session_id, exc)
+            storage.log(session_id, "clips_unavailable", error=str(exc))
+            return web.json_response({"error": "clips_unavailable", "message": str(exc)}, status=500)
+        except OSError as exc:
+            return _storage_error(state, session_id, "cortar los clips", exc)
+    storage.log(session_id, "clips", **report.to_log())
+    return web.json_response(report.to_json())
+
+
+async def _clip_get(request: web.Request) -> web.StreamResponse:
+    """`GET …/clips/{name}`: el MP4 de un clip, en flujo desde el disco (§2.4).
+
+    Sin cerrojo: un clip aparece entero o no aparece (`os.replace`), y verlo no tiene que esperar a que se corte otro.
+    """
+    session_id = _session_id(request)
+    path = request.app[STATE].storage.clip_path(session_id, request.match_info["name"])
+    if path is None:
+        raise _error(web.HTTPBadRequest, "bad_request")
+    if not path.is_file():
+        return web.json_response({"error": "not_found"}, status=404)
+    return web.FileResponse(path, headers={hdrs.CONTENT_TYPE: "video/mp4"})
+
+
+async def _recording_delete(request: web.Request) -> web.Response:
+    """`DELETE …/recording`: borra la grabación de la sesión —sus `live-<k>.lfz`, `upload.lfz` y `upload.ok`— y deja
+    los clips y `log.jsonl` (§2.4). La tableta lo pide cuando el registro es definitivo y ya tiene todos sus clips.
+
+    Si un fichero no se puede borrar, 500 `storage`: lo borrado, borrado está, y la próxima vez sigue con lo que quede.
+    """
+    session_id = _session_id(request)
+    state = request.app[STATE]
+    storage = state.storage
+    deleted: list[str] = []
+    async with state.session_lock(session_id):
+        try:
+            for path in storage.recording_files(session_id):
+                try:
+                    path.unlink()
+                except FileNotFoundError:
+                    continue
+                deleted.append(path.name)
+        except OSError as exc:
+            if deleted:
+                storage.log(session_id, "recording_deleted", files=deleted, complete=False)
+            return _storage_error(state, session_id, "borrar la grabación", exc)
+    # Sin nada que borrar no se apunta nada: preguntar por una sesión que no hay no le crea carpeta.
+    if deleted:
+        storage.log(session_id, "recording_deleted", files=deleted, complete=True)
+    return web.json_response({"deleted": len(deleted)})
 
 
 # --------------------------------------------------------------------------------------------- el directo
