@@ -316,12 +316,14 @@ internal fun abandonedIn(steps: List<SessionStepRecord>): List<SessionStepRecord
  *   pasos y lo junta [measuredBaselineOf].
  * - **La validez**: el timing vale si vale en todos los pasos; la extracción es mala si lo es la de algún
  *   texto de los que lee; el jitter es el mayor de los pasos. La exclusión, con la regla de siempre
- *   ([withExclusion]).
+ *   ([withExclusion]); [readInPagesBefore], la sexta causa (G676), la deduce quien cierra de sus pasos y vale
+ *   si alguna de sus lecturas se había leído antes en páginas, igual que la mala extracción de cualquiera.
  */
 internal fun SessionRecord.closedWithSteps(
     steps: List<SessionStepRecord>,
     endedAt: Instant,
     completed: Boolean,
+    readInPagesBefore: Boolean,
 ): SessionRecord {
     val principal = steps.firstOrNull { it.forLevel }
     return copy(
@@ -342,5 +344,5 @@ internal fun SessionRecord.closedWithSteps(
         timingValid = timingValid && steps.all { it.timingValid },
         timingJitterP95Nanos = maxOf(timingJitterP95Nanos, steps.maxOfOrNull { it.timingJitterP95Nanos } ?: 0L),
         extractionQualityLow = extractionQualityLow || steps.any { it.textId != null && it.extractionQualityLow },
-    ).withExclusion()
+    ).withExclusion(readInPagesBefore)
 }

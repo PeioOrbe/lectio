@@ -343,7 +343,7 @@ class CompleteReadingStep(
         }
         requireNotNull(step.textId) { "el paso $stepIndex de $sessionId no lee ningún texto" }
         if (step.status != StepStatus.PENDING) return step
-        val done = step.closedIn(session, texts, completed, clock.instant())
+        val done = step.closedIn(session, texts, sessions, completed, clock.instant())
         sessions.updateStep(done)
         return done
     }
@@ -351,31 +351,42 @@ class CompleteReadingStep(
 
 /**
  * El paso de lectura cerrado en [at] (docs/04 §6.6): `DONE`, [completed] y fuera del análisis con la
- * regla de la sesión ([isExcludedFromAnalysis], las cinco causas): si no se completó, si su timing no fue
+ * regla de la sesión ([isExcludedFromAnalysis], las seis causas): si no se completó, si su timing no fue
  * válido, si su texto se extrajo mal —lo marcó el plan o lo dice el texto ahora—, si [session] va con el
- * ahorro de batería o si el paso es en páginas (G577). Sus agregados son los que trae.
+ * ahorro de batería, si el paso es en páginas (G577) o si su trozo ya tenía palabras leídas en páginas
+ * antes de que el paso empezara (G676), que se deduce de [sessions] solo si ninguna de las otras lo aparta
+ * ya (`closedWithPagesReadBefore`). Sus agregados son los que trae.
  */
 internal suspend fun SessionStepRecord.closedIn(
     session: SessionRecord,
     texts: TextRepository,
+    sessions: SessionRepository,
     completed: Boolean,
     at: Instant,
 ): SessionStepRecord {
     val qualityLow = extractionQualityLow ||
         textId?.let { texts.get(it) }?.let { it.extractionQuality < SessionLifecycle.LOW_EXTRACTION_QUALITY } == true
-    return copy(
+    val done = copy(
         status = StepStatus.DONE,
         completed = completed,
         completedAt = at,
         extractionQualityLow = qualityLow,
-        excludedFromAnalysis = isExcludedFromAnalysis(
-            completed = completed,
-            timingValid = timingValid,
-            extractionQualityLow = qualityLow,
-            powerSaveActive = session.powerSaveActive,
-            mode = mode,
-        ),
     )
+    return sessions.closedWithPagesReadBefore<SessionStepRecord>(
+        readings = listOf(done),
+        excluded = { it.excludedFromAnalysis },
+    ) { pages ->
+        done.copy(
+            excludedFromAnalysis = isExcludedFromAnalysis(
+                completed = completed,
+                timingValid = timingValid,
+                extractionQualityLow = qualityLow,
+                powerSaveActive = session.powerSaveActive,
+                mode = mode,
+                readInPagesBefore = pages,
+            ),
+        )
+    }
 }
 
 /** Los agregados de un paso de lectura a partir de lo acumulado en su texto, como `withProgress` en la sesión. */

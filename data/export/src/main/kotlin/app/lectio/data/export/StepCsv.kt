@@ -1,6 +1,8 @@
 package app.lectio.data.export
 
+import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.SessionStepRecord
+import app.lectio.domain.readInPagesBeforeAmong
 
 /**
  * `steps.csv`: una fila por paso de sesión, desde la v7 (docs/03 §5).
@@ -32,6 +34,11 @@ import app.lectio.core.model.SessionStepRecord
  * ninguna de las dos tandas de añadidos. Significan lo mismo que en `sessions.csv` —la continuación
  * que terminó su trozo y la tanda de lectura de corrido—, y en el paso 0 de una sesión de un texto son
  * espejo de la sesión. Un trozo está leído si `completed` o `continued_to_end`.
+ *
+ * `read_in_pages_before` (v12, fase 11, G676) va detrás del bloque `cfg_*`, por lo mismo: `1` si el paso es una
+ * lectura medida de un trozo del que ya se habían leído palabras en páginas antes de que empezara, la sexta causa
+ * de `excluded_from_analysis`. No se guarda: se deduce de los pasos y los fragmentos con `readInPagesBeforeAmong`,
+ * de `:domain`, y por eso [file] pide los fragmentos. Lo mismo que en `sessions.csv`, por paso.
  */
 object StepCsv {
     val HEADER = listOf(
@@ -80,10 +87,14 @@ object StepCsv {
         "accuracy",
         "continued_to_end",
         "sitting_id",
-    ) + ConfigCsv.HEADER
+    ) + ConfigCsv.HEADER + "read_in_pages_before"
 
+    /** [readInPagesBefore] es `read_in_pages_before`, y lo calcula quien tiene los fragmentos delante: ver [file]. */
     @Suppress("LongMethod")
-    fun row(step: SessionStepRecord): List<String> = CsvRow()
+    fun row(
+        step: SessionStepRecord,
+        readInPagesBefore: Boolean,
+    ): List<String> = CsvRow()
         .text(step.sessionId)
         .int(step.stepIndex)
         .text(step.kind.name)
@@ -130,7 +141,14 @@ object StepCsv {
         .number(step.accuracy)
         .flag(step.continuedToEnd)
         .text(step.sittingId)
-        .build() + ConfigCsv.cells(step.config)
+        .build() + ConfigCsv.cells(step.config) + CsvRow().flag(readInPagesBefore).build()
 
-    fun file(steps: List<SessionStepRecord>): String = Csv.file(HEADER, steps.map { row(it) })
+    /** El fichero entero, con los fragmentos de los que sale `read_in_pages_before`. */
+    fun file(
+        steps: List<SessionStepRecord>,
+        blocks: List<BlockRecord>,
+    ): String {
+        val read = readInPagesBeforeAmong(steps, blocks)
+        return Csv.file(HEADER, steps.map { row(it, readInPagesBefore = (it.sessionId to it.stepIndex) in read) })
+    }
 }

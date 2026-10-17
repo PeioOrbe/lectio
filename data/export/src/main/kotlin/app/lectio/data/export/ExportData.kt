@@ -213,8 +213,9 @@ object ResearchBundleWriter {
             ResearchBundle.SCHEMA,
             BundleSchema.json(TABLES, context.lectioSchemaVersion, context.timingSchemaVersion),
         ),
-        BundleEntry("sessions.csv", SessionCsv.file(data.sessions)),
-        BundleEntry("steps.csv", StepCsv.file(data.steps)),
+        // Las dos con los pasos y los fragmentos: `read_in_pages_before` se deduce de ellos y no se guarda (G676).
+        BundleEntry("sessions.csv", SessionCsv.file(data.sessions, data.steps, data.blocks)),
+        BundleEntry("steps.csv", StepCsv.file(data.steps, data.blocks)),
         BundleEntry("blocks.csv", BlockCsv.file(data.blocks)),
         BundleEntry("segments.csv", SegmentCsv.file(data.segments)),
         BundleEntry("events.csv", EventCsv.file(data.events)),

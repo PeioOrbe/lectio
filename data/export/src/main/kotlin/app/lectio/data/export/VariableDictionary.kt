@@ -85,8 +85,10 @@ object VariableDictionary {
         |
         |Marca las sesiones que la app deja fuera de sus propias medias: incompletas, con la extracción
         |del texto mala, con el ahorro de batería activo, **con el timing fuera de tolerancia**
-        |(`timing_valid = 0`) **o leídas en páginas** (`mode = COMFORT`, siempre: ver «La lectura en
-        |páginas» más abajo). Si las incluyes, no estás replicando lo que la app enseña.
+        |(`timing_valid = 0`), **leídas en páginas** (`mode = COMFORT`, siempre: ver «La lectura en
+        |páginas» más abajo) **o medidas sobre un trozo que ya habías empezado a leer en páginas**
+        |(`read_in_pages_before = 1`, desde la versión 12: ver ese mismo apartado). Si las incluyes, no
+        |estás replicando lo que la app enseña.
         |
         |### 3. Un WPM sin su comprensión no es un resultado
         |
@@ -280,6 +282,24 @@ object VariableDictionary {
         |  en los ajustes del entrenamiento, que la página no usa. La apariencia que congeló cada fila
         |  —letra, tamaño, interlineado, márgenes, justificado, guiones y animación del paso de página— está
         |  en `lectio-full.json`.
+        |
+        |### `read_in_pages_before`: la medida de un trozo que ya habías empezado en páginas
+        |
+        |La última columna de `sessions.csv` y de `steps.csv`, detrás de las `cfg_*`, desde la versión 12.
+        |Vale `1` en una lectura **medida** —de cualquier modo salvo `COMFORT`— de un trozo del que ya habías
+        |leído alguna palabra en páginas antes de empezarla: algún fragmento `COMFORT` de ese mismo trozo, con
+        |al menos una palabra (`blocks.csv`, `words_presented > 0`), terminó no más tarde de lo que empezó la
+        |lectura (el `started_at` de su paso). En `sessions.csv` vale `1` si lo vale alguno de sus pasos. Esa
+        |lectura empieza en la palabra 0 con parte del trozo ya leído a gusto, así que su velocidad y su
+        |comprensión no son las de una primera lectura: la app la deja fuera del análisis y del ajuste de la
+        |velocidad (es la sexta causa de `excluded_from_analysis`, decisión del 17-10-2026), y sigue contando
+        |como entrenamiento. Para replicarla, quédate con `read_in_pages_before = 0`.
+        |
+        |No es un dato que se guarde: se deduce al exportar de los pasos y los fragmentos, que están en este
+        |paquete, así que se puede comprobar. Dice el hecho y no la causa que pesó: una fila con `1` puede
+        |estar fuera además por otra. Lo que se lea en páginas **después** de empezar la lectura medida no la
+        |marca. Las sesiones cerradas antes de la versión que trajo esta regla pueden llevar `1` aquí y `0` en
+        |`excluded_from_analysis`, porque la exclusión se decide al cerrar.
     """.trimMargin()
 
     private val EXPERIMENTS = """

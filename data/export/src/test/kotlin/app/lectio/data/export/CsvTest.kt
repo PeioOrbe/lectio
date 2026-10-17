@@ -103,19 +103,19 @@ class CsvTest : StringSpec({
         }
     }
 
-    "sessions.csv y steps.csv acaban en el bloque cfg_*, y detrás de las dos de la v11" {
+    "sessions.csv y steps.csv acaban en read_in_pages_before, detrás del bloque cfg_* y de las dos de la v11" {
         // Cada tanda de columnas nuevas va AL FINAL, detrás de la anterior: un script que lee por
         // posición no se entera de ninguna. Así que lo que se fija es la secuencia del final entera,
-        // no solo la última tanda, y que lo de antes no se haya movido.
-        val cola = listOf("continued_to_end", "sitting_id") + ConfigCsv.HEADER
+        // no solo la última tanda, y que lo de antes no se haya movido. La de la v12 (G676) es la última.
+        val cola = listOf("continued_to_end", "sitting_id") + ConfigCsv.HEADER + "read_in_pages_before"
         SessionCsv.HEADER.takeLast(cola.size) shouldBe cola
         StepCsv.HEADER.takeLast(cola.size) shouldBe cola
         SessionCsv.HEADER.first() shouldBe "session_id"
         SessionCsv.HEADER[SessionCsv.HEADER.size - cola.size - 1] shouldBe "experiment_arm"
         StepCsv.HEADER[StepCsv.HEADER.size - cola.size - 1] shouldBe "accuracy"
         withClue("y el bloque es el mismo y en el mismo orden en los dos: quien lea los dos ficheros") {
-            SessionCsv.HEADER.takeLast(ConfigCsv.HEADER.size) shouldBe
-                StepCsv.HEADER.takeLast(ConfigCsv.HEADER.size)
+            SessionCsv.HEADER.takeLast(ConfigCsv.HEADER.size + 1) shouldBe
+                StepCsv.HEADER.takeLast(ConfigCsv.HEADER.size + 1)
         }
     }
 
@@ -135,11 +135,11 @@ class CsvTest : StringSpec({
 
         val columna = SessionCsv.HEADER.indexOf("cfg_column_count")
         columna shouldBeGreaterThan -1
-        SessionCsv.row(control)[columna] shouldBe "1"
-        SessionCsv.row(enColumnas)[columna] shouldBe "2"
+        SessionCsv.row(control, false)[columna] shouldBe "1"
+        SessionCsv.row(enColumnas, false)[columna] shouldBe "2"
         withClue("y el modo, que es por lo que se agruparía sin esta columna, es el mismo en las dos") {
             val modo = SessionCsv.HEADER.indexOf("mode")
-            SessionCsv.row(control)[modo] shouldBe SessionCsv.row(enColumnas)[modo]
+            SessionCsv.row(control, false)[modo] shouldBe SessionCsv.row(enColumnas, false)[modo]
         }
     }
 
@@ -154,10 +154,10 @@ class CsvTest : StringSpec({
 
         val grupos = StepCsv.HEADER.indexOf("cfg_words_per_fixation")
         val guia = StepCsv.HEADER.indexOf("cfg_guide_level")
-        StepCsv.row(paso)[grupos] shouldBe "3"
-        StepCsv.row(paso)[guia] shouldBe "2"
+        StepCsv.row(paso, false)[grupos] shouldBe "3"
+        StepCsv.row(paso, false)[guia] shouldBe "2"
         withClue("la sesión sigue diciendo la suya, que es otra") {
-            SessionCsv.row(sesion)[SessionCsv.HEADER.indexOf("cfg_words_per_fixation")] shouldBe
+            SessionCsv.row(sesion, false)[SessionCsv.HEADER.indexOf("cfg_words_per_fixation")] shouldBe
                 sesion.config.wordsPerFixation.toString()
         }
     }
@@ -174,8 +174,8 @@ class CsvTest : StringSpec({
         )
 
         val p = SessionCsv.HEADER.indexOf("cfg_orp_proportion")
-        SessionCsv.row(proporcional)[p] shouldBe "0.350"
-        SessionCsv.row(geometrica)[p] shouldBe ""
+        SessionCsv.row(proporcional, false)[p] shouldBe "0.350"
+        SessionCsv.row(geometrica, false)[p] shouldBe ""
     }
 
     "el diccionario explica las cfg_* empezando por la que separa la lectura en columnas" {
@@ -209,11 +209,11 @@ class CsvTest : StringSpec({
 
         // Por nombre y no por el final de la fila: detrás va el bloque cfg_*, y la siguiente tanda de
         // columnas nuevas volvería a desplazarlo. Que estén al final lo fija su propio test.
-        fun SessionRecord.v11() = SessionCsv.row(this).let { fila ->
+        fun SessionRecord.v11() = SessionCsv.row(this, false).let { fila ->
             listOf("continued_to_end", "sitting_id").map { fila[SessionCsv.HEADER.indexOf(it)] }
         }
 
-        fun SessionStepRecord.v11() = StepCsv.row(this).let { fila ->
+        fun SessionStepRecord.v11() = StepCsv.row(this, false).let { fila ->
             listOf("continued_to_end", "sitting_id").map { fila[StepCsv.HEADER.indexOf(it)] }
         }
 
@@ -224,8 +224,10 @@ class CsvTest : StringSpec({
             SessionStepRecord.mirrorOf(deAntes).v11() shouldBe listOf("0", "")
         }
         withClue("las filas caben en su cabecera: si no, Csv.file lo rechazaría") {
-            SessionCsv.file(listOf(deCorrido, deAntes)).lines().first() shouldBe SessionCsv.HEADER.joinToString(",")
-            StepCsv.file(listOf(SessionStepRecord.mirrorOf(deCorrido))).lines().size shouldBe 3
+            SessionCsv.file(listOf(deCorrido, deAntes), steps = emptyList(), blocks = emptyList())
+                .lines().first() shouldBe SessionCsv.HEADER.joinToString(",")
+            StepCsv.file(listOf(SessionStepRecord.mirrorOf(deCorrido)), blocks = emptyList())
+                .lines().size shouldBe 3
         }
     }
 
@@ -280,7 +282,11 @@ class CsvTest : StringSpec({
         readme shouldContain "**`nominal_wpm` es `0`**"
         readme shouldContain "**`comprehension` va vacía**"
         withClue("y la lista de causas del aviso 2 la nombra, que es donde se busca primero") {
-            readme shouldContain "**o leídas en páginas** (`mode = COMFORT`"
+            readme shouldContain "**leídas en páginas** (`mode = COMFORT`"
+        }
+        withClue("y también la sexta, la medida de un trozo ya empezado en páginas (G676), con su columna") {
+            readme shouldContain "(`read_in_pages_before = 1`"
+            readme shouldContain "### `read_in_pages_before`"
         }
     }
 

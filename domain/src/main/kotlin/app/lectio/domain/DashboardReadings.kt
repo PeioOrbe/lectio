@@ -42,8 +42,8 @@ enum class ReadingOmission {
 
     /**
      * La lectura está fuera del análisis (`session_step.excludedFromAnalysis`): no se completó, su
-     * timing no vale, su texto se extrajo mal o la sesión corría con ahorro de batería. Se mide igual y
-     * **no entra en ninguna media** (G57).
+     * timing no vale, su texto se extrajo mal, la sesión corría con ahorro de batería o su trozo ya tenía
+     * palabras leídas en páginas antes de empezarla (G676). Se mide igual y **no entra en ninguna media** (G57).
      */
     EXCLUDED_FROM_ANALYSIS,
 

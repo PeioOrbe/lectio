@@ -47,7 +47,7 @@ class ComfortReadingGatesTest : StringSpec({
         endedAt = Instant.ofEpochMilli(atMillis + 60_000),
         completed = true,
         sittingId = sitting,
-    ).withExclusion()
+    ).withExclusion(readInPagesBefore = false)
 
     // --- G577: la quinta causa de exclusión ---
 

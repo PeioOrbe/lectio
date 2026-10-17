@@ -131,10 +131,20 @@ class SessionLifecycle(
         }
         val now = clock.instant()
         val closed = if (session.planKind == SessionPlanKind.READING) {
-            session.copy(endedAt = now, completed = completed, continuedToEnd = continuedToEnd).withExclusion()
+            val ended = session.copy(endedAt = now, completed = completed, continuedToEnd = continuedToEnd)
+            // la sexta causa (G676) se deduce de su espejo, que es su lectura
+            sessions.closedWithPagesReadBefore<SessionRecord>(
+                readings = listOf(SessionStepRecord.mirrorOf(ended)),
+                excluded = { it.excludedFromAnalysis },
+            ) { pages -> ended.withExclusion(readInPagesBefore = pages) }
         } else {
             val steps = sessions.stepsOf(session.id)
-            session.closedWithSteps(steps, now, completed || abandonedIn(steps).isEmpty())
+            val done = completed || abandonedIn(steps).isEmpty()
+            // la sexta causa (G676), de cualquiera de sus lecturas, como la mala extracción de sus textos
+            sessions.closedWithPagesReadBefore<SessionRecord>(
+                readings = steps,
+                excluded = { it.excludedFromAnalysis },
+            ) { pages -> session.closedWithSteps(steps, now, done, readInPagesBefore = pages) }
         }
         sessions.close(closed, addToTotals = closed.addsToTotals)
         return closed
@@ -342,38 +352,52 @@ internal data class SessionOpening(
 /**
  * La sesión cerrada con su exclusión del análisis, por [isExcludedFromAnalysis]: la misma regla que cada
  * paso de lectura al cerrarse (`closedIn`). En una de un texto el paso 0 la copia de la sesión (su espejo).
+ *
+ * [readInPagesBefore] es la sexta causa (G676), que no está en la fila y se deduce de la base
+ * (`closedWithPagesReadBefore`, en `PagesReadBefore.kt`). Sin valor por defecto, para que ningún cierre se
+ * quede sin decidirla.
  */
-internal fun SessionRecord.withExclusion(): SessionRecord = copy(
+internal fun SessionRecord.withExclusion(readInPagesBefore: Boolean): SessionRecord = copy(
     excludedFromAnalysis = isExcludedFromAnalysis(
         completed = completed,
         timingValid = timingValid,
         extractionQualityLow = extractionQualityLow,
         powerSaveActive = powerSaveActive,
         mode = mode,
+        readInPagesBefore = readInPagesBefore,
     ),
 )
 
 /**
  * Fuera del análisis si no se completó, si el timing no fue válido, si el texto se extrajo mal, si el
- * ahorro de batería bajó el refresco (docs/10 §106d) o si es una lectura del lector cómodo
- * ([ReadingMode.COMFORT], la quinta causa, G577). Es **la** regla, con un solo dueño: la usan la sesión
- * ([withExclusion]) y cada paso de lectura (`closedIn`), y con dos copias una causa nueva podría llegar a
- * una y no a la otra. Ningún plan programa hoy un paso en páginas, así que en los pasos la quinta no
- * aparta nada todavía; está para que el día que alguno lo haga no entre en el análisis.
+ * ahorro de batería bajó el refresco (docs/10 §106d), si es una lectura del lector cómodo
+ * ([ReadingMode.COMFORT], la quinta causa, G577) o si es una lectura medida de un trozo del que ya se
+ * habían leído palabras en páginas antes de empezarla ([readInPagesBefore], la sexta, G676). Es **la**
+ * regla, con un solo dueño: la usan la sesión ([withExclusion]) y cada paso de lectura (`closedIn`), y con
+ * dos copias una causa nueva podría llegar a una y no a la otra. Ningún plan programa hoy un paso en
+ * páginas, así que en los pasos la quinta no aparta nada todavía; está para que el día que alguno lo haga
+ * no entre en el análisis.
  *
  * La quinta no depende de cómo fue la lectura sino de qué es: una lectura en páginas completa, con el
  * timing válido y el texto bien extraído **no es una medida** —no tiene WPM objetivo, ni marcapasos, ni
  * preguntas, y la letra y los márgenes los elige quien lee—, así que entrar en el análisis la mezclaría
  * con las lecturas que sí lo son.
+ *
+ * La sexta es la única que no está en la fila que se cierra: es un hecho de **otras** sesiones, los
+ * fragmentos en páginas del mismo trozo, y la deduce quien cierra (`readInPagesBefore`, en
+ * `PagesReadBefore.kt`). Lo que sí se guarda, como con las otras cinco, es la consecuencia.
  */
+@Suppress("LongParameterList") // una causa por parámetro, cada una con su nombre
 internal fun isExcludedFromAnalysis(
     completed: Boolean,
     timingValid: Boolean,
     extractionQualityLow: Boolean,
     powerSaveActive: Boolean,
     mode: ReadingMode,
+    readInPagesBefore: Boolean,
 ): Boolean = !completed ||
     !timingValid ||
     extractionQualityLow ||
     powerSaveActive ||
-    mode == ReadingMode.COMFORT
+    mode == ReadingMode.COMFORT ||
+    readInPagesBefore

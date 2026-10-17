@@ -17,7 +17,7 @@
     <string name="stats_unmeasured_note">Averages cover measured readings that count towards the analysis. Left out: %1$d without a measurement and %2$d excluded.</string>
     <string name="stats_effective">Effective speed</string>
     <string name="stats_percent">%1$d %%</string>
-    <string name="stats_excluded">Excluded from analysis: it was left unfinished, the timing was not valid, the text extracted badly, or battery saver was on.</string>
+    <string name="stats_excluded">Excluded from analysis: it was left unfinished, the timing was not valid, the text extracted badly, battery saver was on, or you had read part of the chunk in pages before measuring it.</string>
     <string name="stats_empty">No finished sessions yet.</string>
     <string name="stats_caveat">A single reader, with no control group. A change in these numbers may come from the training, from the practice of taking these tests, or from both. The most informative comparison is with your own baseline, and even that is an observation, not a demonstration.</string>
     <string name="stats_effective_note">Combining speed and comprehension into a single number is this app’s own idea, not an established measure: it compares your own sessions with each other.</string>
