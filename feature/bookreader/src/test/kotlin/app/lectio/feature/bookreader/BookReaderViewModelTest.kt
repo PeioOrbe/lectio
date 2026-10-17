@@ -2,8 +2,10 @@ package app.lectio.feature.bookreader
 
 import androidx.lifecycle.SavedStateHandle
 import app.lectio.core.model.ComfortPreferences
+import app.lectio.core.model.HighlightColor
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.ui.marks.MarkKey
 import app.lectio.domain.ComfortUnavailable
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -36,8 +38,8 @@ import kotlinx.coroutines.test.runCurrent
  * - **Aterrizar en una palabra** va a la página de su último carácter (G603, capa C): con páginas cortadas a mitad
  *   de palabra, la de su primer carácter sería la de antes.
  * - **Lo que sobrevive** a la muerte del proceso, a `ON_PAUSE` y a los 30 minutos fuera (G629, G634).
- * - **Lo que la pantalla necesita saber**: las teclas de volumen (G636), el orden de «Atrás» y la pantalla encendida
- *   (G620).
+ * - **Lo que la pantalla necesita saber**: las teclas de volumen (G636), el orden de «Atrás», «Salir» sin ese orden,
+ *   quitar una marca desde la lista (G612) y la pantalla encendida (G620).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookReaderViewModelTest : StringSpec({
@@ -462,6 +464,57 @@ class BookReaderViewModelTest : StringSpec({
 
             rig.send(vm, BookReaderIntent.Back)
             rig.events shouldContainExactly listOf(BookReaderEvent.Exit)
+        }
+    }
+
+    "«Salir» (la flecha, «Cerrar el libro», «Volver») sale sin recorrer el orden de «Atrás» y cierra la sesión" {
+        comfortReaderTest { rig ->
+            val text = rig.importBook()
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.readPage(vm)
+            val session = rig.sessions.all.single()
+            val page = vm.reading().page.shouldBeInstanceOf<ShownPage.Text>().page
+            rig.send(
+                vm,
+                BookReaderIntent.ToggleBars,
+                BookReaderIntent.Select(page.startOffset, page.startOffset + SELECTED_CHARS),
+            )
+
+            rig.send(vm, BookReaderIntent.Leave)
+            withClue("con la selección y las barras a la vista, sale a la primera") {
+                rig.events shouldContainExactly listOf(BookReaderEvent.Exit)
+            }
+            rig.sessions.get(session.id).shouldNotBeNull().isOpen shouldBe false
+        }
+    }
+
+    "quitar una marca desde la lista la borra; si es el subrayado seleccionado, la selección se va con él (G612)" {
+        comfortReaderTest { rig ->
+            val text = rig.importBook()
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            val page = vm.reading().page.shouldBeInstanceOf<ShownPage.Text>().page
+            rig.send(
+                vm,
+                BookReaderIntent.ToggleBookmark,
+                BookReaderIntent.Select(page.startOffset, page.startOffset + SELECTED_CHARS),
+                BookReaderIntent.Highlight(HighlightColor.YELLOW),
+            )
+            val highlight = rig.highlights.all.single()
+            val bookmark = rig.bookmarks.all.single()
+            rig.send(vm, BookReaderIntent.Select(highlight.startOffset, highlight.endOffset))
+            vm.reading().selection?.highlightId shouldBe highlight.id
+
+            rig.send(vm, BookReaderIntent.DeleteMark(MarkKey.Highlight(highlight.id)))
+            rig.highlights.all.shouldBeEmpty()
+            vm.reading().selection.shouldBeNull()
+            vm.reading().bookmarked shouldBe true
+
+            rig.send(vm, BookReaderIntent.DeleteMark(MarkKey.Bookmark(bookmark.id)))
+            rig.bookmarks.all.shouldBeEmpty()
+            vm.reading().bookmarked shouldBe false
+            withClue("las marcas no son una medida: no escriben ninguna sesión") { rig.sessions.all.shouldBeEmpty() }
         }
     }
 

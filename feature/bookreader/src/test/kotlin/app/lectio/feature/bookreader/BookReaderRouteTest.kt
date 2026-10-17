@@ -291,13 +291,12 @@ class BookReaderRouteTest {
     private fun lifecycleIntents(): List<BookReaderIntent> =
         intents.filter { it == BookReaderIntent.Background || it == BookReaderIntent.Foreground }
 
-    private fun BookReaderIntent.isRouteHousekeeping(): Boolean =
-        this is BookReaderIntent.Layout ||
-            this is BookReaderIntent.Device ||
-            this is BookReaderIntent.Focus ||
-            this == BookReaderIntent.Foreground ||
-            this == BookReaderIntent.Background ||
-            this == BookReaderIntent.Touched
+    private fun BookReaderIntent.isRouteHousekeeping(): Boolean = this is BookReaderIntent.Layout ||
+        this is BookReaderIntent.Device ||
+        this is BookReaderIntent.Focus ||
+        this == BookReaderIntent.Foreground ||
+        this == BookReaderIntent.Background ||
+        this == BookReaderIntent.Touched
 
     private fun pressBack() {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
