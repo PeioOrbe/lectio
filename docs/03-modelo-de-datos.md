@@ -1763,3 +1763,14 @@ La capa D **tampoco cambia el esquema**: `strength.db` sigue en la v1. Lo que a�
 - **La sesión**: `unreliable` en cuanto las dudas del detector, todas, pasan del tope (`setUnreliable`), y **`DEFINITIVE`** con su `definitiveAt` cuando el directo fue completo (`markDefinitive`, que pone el analizador si la sesión no tenía, para que una definitiva sin series diga qué análisis dijo que no había ninguna).
 
 **Cuándo queda definitiva** (G759): solo al parar en orden, y solo si **no hace falta subir** (`uploadState = NOT_NEEDED` con fotogramas grabados, §7.8) **y** el directo fue completo: un solo analizador y que no sea el del PC de pega (`replay/…`, G757), ninguna rep ni lectura que rompa la promesa del PC, ningún mensaje malformado, una sola conexión sin huecos, nada que no se pudiera escribir y el último `progress` hasta el final del vídeo. En cualquier otro caso sigue `PROVISIONAL`, y la hará definitiva la pasada del fichero (capas C y E), que es la que sustituye las series (`replaceSets`). Sin detector —el PC de la capa B— no hay ninguna serie y la sesión queda provisional, como en §7.8.
+
+### 7.10 Lo que escribe lo que queda de una sesión (capa E, 17-10-2026)
+
+**Tampoco cambia el esquema**: todo lo que necesita la E ya estaba en la v1.
+
+- **Los clips**: `strength_set.clipName` y `clipSha256`, los que dio el corte del PC (`setClip`, una actualización por id que no hace nada si la serie ya no está).
+- **El borrado de la grabación de la tableta**: `strength_session.videoDeletedAt`, solo la primera vez. `videoFileName` **se queda**, como el nombre de lo que hubo: lo que dice si la grabación sigue en la tableta es `videoDeletedAt`.
+- **El peso corporal**: una fila nueva de `body_weight` por cada uno que se apunta, nunca una reescrita, y solo entre 30 y 250 kg 🟦: fuera de ahí no se apunta nada.
+- **Los discos**: su nombre, su color (`colorArgb`, de una foto), su diámetro y su grosor, en `StrengthPreferences.discs`, que la próxima sesión congela; las anteriores conservan el suyo.
+
+Lo que se lee para el registro y el panel sale en **una sola consulta por emisión**, con `@Relation` anidadas —la sesión, sus series, sus reps y, en el registro, sus dudas— dentro de una transacción (`StrengthRelations`), para que una sustitución de las series no junte series nuevas con reps viejas.

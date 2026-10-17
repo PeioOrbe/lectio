@@ -979,3 +979,18 @@ Tres piezas más, con las que la tableta decide **mientras se graba** (G758). La
 **Aplicar una respuesta** (`AnswerRules`), con **la misma regla** en el descanso, al terminar y al corregir una serie sin que se pregunte: confirmar o corregir sale de comparar la respuesta con lo detectado, las dos en su forma canónica. Pasar unas dominadas a una barra lee la carga (y si sale dudosa, abre una duda nueva); pasar a dominadas la deja en el peso corporal y vuelve inútil (`MOOT`) la duda de la carga; «no era una serie» deja la serie sin ejercicio, corregida, y vuelve inútiles sus otras dudas. **Una respuesta solo cambia su serie**: que una pase a «no era una serie» agranda la ventana de la lectura de la siguiente, y esa carga no se vuelve a juzgar.
 
 Con ellas, `:engine:strength` tiene **163 tests** y el **100 %** de sus líneas cubiertas.
+
+### 9.8 El panel, el registro y los colores (capa E, 17-10-2026)
+
+**El panel** (`StrengthPanel`, G766), por ejercicio y en las últimas 8 semanas 🟦, con la zona horaria del usuario para decir qué es «un día»:
+
+- **Fuera siempre** las sesiones del PC de pega: su analizador es `replay/…`, y lo que mandan es un guion.
+- **La mejor serie de cada día, el 1RM estimado, el descanso medio y la duración media salen solo de sesiones definitivas**; **el tonelaje por sesión**, de todas, con sus cuatro respuestas (§9.4): una provisional es «incompleto». Un ejercicio **sale** en una sesión si tiene alguna serie suya que cuenta; si no salió, no hay tonelaje suyo en esa sesión, que no es lo mismo que «incompleto».
+- La carga de las dominadas es el peso corporal vigente **de cada sesión** (§9.5), sobre todos los pesos apuntados; por eso `StrengthTotals.bestSet` recibe el peso por serie, y `meanRestMicros`, el ejercicio.
+- El 1RM, con la fórmula congelada de la sesión de la mejor serie del periodo y con esa serie al lado; nada fuera de 1–12 reps.
+
+**El registro de una sesión** (`SessionLog`): las series en orden, agrupadas por ejercicio consecutivo —una «no era una serie» no parte el grupo—, cada una con sus valores y orígenes, cómo se contestó cada duda, el **tempo** de cada rep (bajada del inicio al giro y subida del giro al fin; en dominadas, al revés, así que solo con el ejercicio seguro o contestado) y el descanso que la sigue, que una «no era una serie» ni tiene ni corta. Lo que resume sus reps —el tempo medio, la velocidad media si todas la tienen y «N completas»— sale **solo si sus reps son la serie**: su número seguro o contestado y una rep guardada por cada una. De una corregida de 5 a 6 con las reps de 5 no se puede decir cómo fueron sus 6. De una carga «sin medir» dice solo lo que se puede leer en `discsRead` —un lado ilegible, dos lados distintos—, nunca una razón que no se guardó.
+
+**Los colores de los discos** (`DiscColors`): para cada pareja, la distancia ΔE2000 en CIELAB con la luz de la foto y con la luz atenuada a un cuarto 🟦 (escalada en lineal y contra el mismo blanco, como cae la tarde), con un umbral de 15 🟦 en las dos. Es una ayuda para elegir el papel de cada disco, no una garantía: lo que vale es lo que lea el detector.
+
+Con todo, `:engine:strength` tiene **194 tests** y el **100 %** de sus líneas cubiertas.

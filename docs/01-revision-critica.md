@@ -279,6 +279,18 @@ Ninguna de estas cifras se enseña como medida: deciden **qué se pregunta, cuá
 | **Un pitido que llega más de 3 s tarde no suena** | 🟦 **HIPÓTESIS DE ESTA APP** | Una reconexión o el vaciado del final traen varias reps de golpe; un pitido por cada una sería una ráfaga que no dice nada. Tres segundos dejan pasar el retraso normal de la red y del análisis |
 | **El cable, cada 3 s; la regla de la wifi, cada 5 s y 60 s de gracia al abrir** | 🟦 **HIPÓTESIS DE ESTA APP** | Cada cuánto el lanzador mira si hay una tableta nueva por el cable (y le monta el túnel), y cada cuánto la tarea de la wifi mira si el servicio sigue escuchando para apagar la regla; los 60 s son lo que tiene el servicio para empezar a escuchar antes de que la regla se apague sola. Plazos de mantenimiento, no medidas |
 
+**Las de la capa E** (17-10-2026), lo que queda de una sesión. Ninguna es una medida del entrenamiento: deciden **cuánto vídeo lleva un clip, cuántas semanas enseña el panel, qué peso corporal se admite, cuándo dos colores se confunden y cuánto se espera al PC**. Todas 🟦, y las corrigen las primeras sesiones definitivas, que llegarán con el detector.
+
+| Cifra | Etiqueta | Qué es y qué la sostiene |
+|---|---|---|
+| **3 s antes y después de cada serie, en su clip** | 🟦 **HIPÓTESIS DE ESTA APP** | Lo bastante para ver cómo se coge la barra y cómo se deja, sin que el clip sea medio descanso. Empieza en el fotograma clave anterior, así que puede llevar hasta un segundo más |
+| **El panel, 8 semanas** | 🟦 **HIPÓTESIS DE ESTA APP** | Las que enseña la maqueta elegida: unas veinte sesiones a dos o tres por semana, bastantes para ver una tendencia sin que el gráfico se apriete |
+| **El peso corporal, de 30 a 250 kg** | 🟦 **HIPÓTESIS DE ESTA APP** | Un rango que cualquier adulto cumple y que deja fuera lo que no puede ser un peso: un 7,5 tecleado por 75. Fuera de él no se apunta nada, nunca se acota |
+| **Dos colores se confunden por debajo de ΔE 15, con su luz y con un cuarto de ella** | 🟦 **HIPÓTESIS DE ESTA APP** | Mucho más que lo que se nota a simple vista (alrededor de 1), porque el detector verá una tira de papel de pocos píxeles a 3–4 m, en H.264 con la mitad de resolución de color. Con los colores de la maqueta, la pareja más cercana (amarillo y blanco) queda en 27,8 y 23,5 |
+| **La lectura de un color: 400 ms para que la cámara se asiente, 5 fotogramas de media, 3 s como mucho, y un recuadro de 0,15 del lado corto** | 🟦 **HIPÓTESIS DE ESTA APP** | Para que la exposición automática se asiente antes de medir y una sola imagen no decida; el recuadro, lo bastante pequeño para caber en el papel del canto sostenido delante de la cámara |
+| **El corte de los clips, 300 s; la descarga, 1 GiB como mucho** | 🟦 **HIPÓTESIS DE ESTA APP** | Cortar es leer gigas y escribir MP4: como comprobar una subida (§2.20, capa B). El tope de la descarga es una defensa contra un servidor que no acaba, no una medida: a la tasa de fábrica son casi 18 minutos de clip |
+| **El eje de la mejor serie del panel abarca 10 kg como poco** | 🟦 **HIPÓTESIS DE ESTA APP** | Lo que va de una carga a la siguiente con los discos del usuario, dos de 5 kg. Con menos, medio kilo de peso corporal en las dominadas llenaría el gráfico entero y parecería un salto |
+
 ---
 
 ## 3. Lo que esta revisión implica para el producto

@@ -1394,6 +1394,15 @@ Del criterio, la capa B cumple **por dentro el punto 4** —las dos guardas, pro
 
 Del criterio, la capa D cumple **por dentro el 3** en su parte de lo dudoso —se pregunta en el descanso, y lo que nadie contesta queda «sin confirmar»— y deja preparado el **7**, que pide además el registro y el panel de la E y el recorrido en el emulador, que se hará al cerrar la fase. **La tableta del usuario** tiene Lectio dev de la capa B, emparejada por el cable: lo que falta para la C son **sus primeras sesiones de verdad**. El punto 9 cambia de forma, no de fondo: el servicio ya no arranca con el PC ni abre el cortafuegos, sino que se abre a demanda y va por USB.
 
+**Capa E hecha el 17-10-2026**, también antes que la C y con el mismo método: un contrato criticado (12 hallazgos), tres oleadas de agentes y una integración, en local, sin CI de GitHub y probando solo lo tocado. Es lo que queda de una sesión (G765–G775):
+
+- **Los clips, en el PC** (G765): un MP4 por serie, cortado de su mejor copia de la grabación, que la tableta descarga para verlo y borra al cerrarlo.
+- **El borrado de la grabación entera** (G767, G770): solo de una sesión definitiva y solo con el clip de cada serie ya en el PC, primero en el PC y después en la tableta. Si falta algún clip, no se borra nada y la sesión se vuelve a subir.
+- **El panel, el registro y los colores** en el motor (G766), sin guardar nada: el panel deja fuera lo dudoso y el modo de prueba, y saca la mejor serie y el 1RM solo de sesiones definitivas.
+- **Las pantallas** (G768): todas las sesiones, el registro con sus clips y su corrección, el panel, y los discos con sus colores y el peso corporal.
+
+Del criterio, la capa E cumple **por dentro el 6** —la grabación entera se borra del PC y de la tableta en cuanto el registro es definitivo y el PC tiene el clip de cada serie; la tableta enseña los clips con el PC encendido y dice «el PC no responde» sin él— y trae lo que el **7** pide de pantallas: el registro y el panel. **Ninguna de las dos cosas se ha visto sobre una sesión real**, y no por descuido: sin detector ninguna sesión es definitiva, así que ni se corta un clip ni se borra un fichero de verdad; lo probaron dobles y el PC de pega. Quedan tres cosas: el servicio del PC que tiene instalado el usuario es el de la capa B y **no trae PyAV**, así que habrá que volver a ejecutar `instalar-acceso.ps1` antes de que el PC corte su primer clip; la tarjeta de referencia dice que el detector no existe, y esa frase la tiene que cambiar la capa C; y la exportación y la restauración, que el encargo quiere «probadas de punta a punta» en esta capa, siguen probadas solo por dentro (capa A): sobre un fichero de verdad se probarán al cerrar la fase, con las sesiones del usuario.
+
 ### 8.1 Camino corto
 
 Si hay que recortar, el mínimo que sigue siendo un entrenador honesto es **0 → 1 → 2 → 3 → 5**. Unas diez semanas a tiempo parcial. Con eso hay: lectura RSVP y ORP con timing verificado, importación de PDF, medida de comprensión con corpus curado, y adaptación de velocidad basada en comprensión. Todo lo demás es ampliación.
