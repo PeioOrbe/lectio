@@ -44,7 +44,9 @@
 | HTML → texto | **Jsoup** | MIT | Para limpiar el XHTML del EPUB. **No entra**: iba a llegar en la fase 9 con el EPUB, y el EPUB salió del plan. El Markdown lo lee commonmark-java sin pasar por HTML |
 | ~~LLM en dispositivo (opcional)~~ | ~~MediaPipe `tasks-genai`~~ | — | **No entra** (fase 9, doc. 10 §149c): no hay LLM en el dispositivo, el modelo local corre en el PC del usuario. MediaPipe `tasks-genai` está además en modo de solo mantenimiento, y Google remite a LiteRT-LM |
 | Cliente del modelo del PC | **`java.net.HttpURLConnection`** de la plataforma | — | Fase 9, en `:qgen:remote`. **Sin biblioteca de red nueva**: son tres rutas de la API propia de Ollama (`/api/chat`, `/api/version` y `/api/tags`), y OkHttp o Ktor traerían su pila entera para eso; cada dependencia nueva es, además, un sitio más por donde podría colarse otro `INTERNET` en el manifiesto fusionado (§6). El JSON va con kotlinx.serialization, que ya estaba. El catálogo no cambió en la fase |
-| Tests | JUnit5, **Kotest** (incluida `kotest-property`), **Turbine**, **Robolectric**, **Roborazzi** | | |
+| Cámara (fase 12) | **CameraX** 1.6.2 (`androidx.camera`: `core`, `camera2`, `lifecycle` y `compose`) | Apache-2.0 | En `:data:strength`, y el encuadre de Compose en `:feature:strength`. La grabación no es la de CameraX (`VideoCapture` escribe MP4): el `Preview` alimenta un `MediaCodec` propio, que escribe `LFZ1` (§8.2, doc. 09 G741, G743) |
+| Cliente del servicio de la fuerza (fase 12) | **OkHttp** 5.5.0 (con Okio) | Apache-2.0; lleva dentro la lista de sufijos públicos, MPL-2.0 (`THIRD_PARTY.md`) | Solo en `:data:strength-remote`: un WebSocket por sesión y la subida, que con `HttpURLConnection` no se pueden hacer. Trae su propio `INTERNET`, que la guarda de la regla 7 admite solo junto a ese módulo (§8.4, doc. 09 G745) |
+| Tests | JUnit5, **Kotest** (incluida `kotest-property`), **Turbine**, **Robolectric**, **Roborazzi**; `mockwebserver3` en `:data:strength-remote` | | |
 
 **PdfBox-Android sin BouncyCastle** (fase 2). La dependencia se declara excluyendo el grupo `org.bouncycastle`, que son 10,6 MB de los que el APK se libra: `bcprov` 8,9, `bcpkix` 1,0 y `bcutil` 0,7. PdfBox lo usa para el cifrado de clave pública y para las firmas digitales, y aquí no se lee ninguna de las dos cosas. Los tres cifrados de contraseña que se encuentran en la práctica —RC4 de 128 bits, AES de 128 y AES de 256— se descifran con el `javax.crypto` y el `java.security` de la plataforma, y eso es lo que permite quitarlo: hay un test con un PDF de cada uno de los tres que falla si alguna vez deja de ser verdad (doc. 05 §2.1).
 
@@ -408,7 +410,8 @@ lectio-trainer/
 │   ├── ingest-epub/                  # ZIP + XHTML — fuera del plan desde la fase 9 (doc. 10 §66)
 │   ├── ingest-text/                  # TXT / Markdown / texto compartido
 │   ├── export/                       # CSV, JSON, paquete de investigación (.zip)
-│   └── strength/                     # strength.db, los ajustes de la fuerza y su copia de seguridad (fase 12)
+│   ├── strength/                     # strength.db, la cámara, la grabación LFZ1 y el emparejamiento (fase 12)
+│   └── strength-remote/              # el enlace con el servicio del PC de la fuerza: SEGUNDO módulo con INTERNET
 │
 ├── qgen/                             # generadores de preguntas (enchufables)
 │   ├── api/                          # interfaz QuestionGenerator + modelos
@@ -431,6 +434,7 @@ lectio-trainer/
 │   ├── stats/                        # dashboard
 │   ├── experiments/                  # preregistro, informe de un experimento y ronda de transferencia
 │   ├── profile/                      # perfil, niveles, progreso
+│   ├── strength/                     # la fuerza: encuadre, grabar, la sesión terminada, el PC (fase 12)
 │   └── settings/
 │
 └── tools/
@@ -456,7 +460,12 @@ El árbol tiene **46 módulos**, sin contar `build-logic` (`docs/10` §15a habla
 - **`:engine:strength`, el 46.** Las reglas de la fuerza (doc. 04 §9): cerrar las series por la pausa, el ejercicio por voto, lo dudoso de las reps y de la carga, la carga desde los discos leídos, el tope de preguntas, la reconciliación con la pasada definitiva, los totales, el peso corporal vigente y el 1RM estimado. Motor como todos —`lectio.jvm.engine`, Kover al 85 % y `checkPresentationTiming`—, con `api(project(":core:model"))` porque sus reglas nombran los registros de la fuerza en su firma. No sabe nada de red ni de cámara: las aplica la tableta sobre lo que el detector del PC le da (G723).
 - **`:data:strength`, el 47.** El **dueño único de `strength.db`** (G718): `RoomStrengthBackup`, que implementa el puerto `StrengthBackup` de `:data:export` —el volcado, la restauración y la actividad de la copia diaria lo usan desde `:data:sessions`, sin abrir la base—, los traductores de entidad a registro, que son los únicos, y el módulo de Hilt que provee la base, su DAO, el puerto y los ajustes de la fuerza (`strength_settings.pb`, G702). El encargo lo traía en la capa B con la cámara; nace en la A porque el volcado ya lee y escribe esa base, y la cámara y la grabación local entrarán aquí con la B, y con ellas `CAMERA`, que solo podrá venir de este módulo. Depende de `:core:model`, `:core:database`, `:core:datastore`, `:domain` y `:data:export`; lo incluye `:app`, y `:data:sessions` solo en sus tests, que restauran sobre una `strength.db` de verdad para probar que su transacción envuelve la de la lectura (G711).
 
-La base vive en `:core:database` con las otras dos (`StrengthDatabase`, doc. 03 §7) y el proto de los ajustes, en `:core:datastore`. Lo que llega con las capas siguientes —`:data:strength-remote`, el segundo módulo con `INTERNET`, y `:feature:strength`— tendrá su número al nacer.
+La base vive en `:core:database` con las otras dos (`StrengthDatabase`, doc. 03 §7) y el proto de los ajustes, en `:core:datastore`.
+
+**Y dos más de la capa B** (17-10-2026), también provisionales:
+
+- **`:data:strength-remote`, el 48.** El enlace con el servicio del PC (§8.4): OkHttp, el saludo, el directo por WebSocket y la subida. Es **el segundo y último módulo con `INTERNET`** (regla 7), y depende solo de `:core:model` y `:domain`: no ve Room ni la cámara. La capa B le dio además a `:data:strength` la cámara frontal, la grabación `LFZ1`, el emparejamiento cifrado y el permiso `CAMERA`, que solo puede venir de allí (`CameraPermissionOriginTest`).
+- **`:feature:strength`, el 49.** Las pantallas de la fuerza (doc. 07 §11). Depende de `:data:strength` para el encuadre —el `SurfaceRequest` de CameraX no cabe en un puerto de `:domain`—, como `:feature:settings` depende de `:data:export`; y guarda en un `@Singleton` del proceso lo que no puede morir con una pantalla: la grabación en curso y la subida.
 
 ### 3.1 Estructura interna de un módulo de feature
 
@@ -734,3 +743,52 @@ Tras una primera instalación, el script recuerda dos cosas que no puede hacer �
 - **`ExpiredTargetSdkVersion` es fatal en `lintVital`.** El día que Google Play exija un `targetSdk` mayor que el 36 —fijado a propósito, §1.1—, `assembleRelease` se parará aunque el APK vaya al móvil por `adb` y no a Play. Hay que decidirlo entonces.
 - **Con AGP 9 no hay `testReleaseUnitTest`** (G556): `android.onlyEnableUnitTestForTheTestedBuildType` vale `true`, y solo la de depuración tiene tests unitarios. Las guardas de `:app` —`NetworkPermissionOriginTest` entre ellas (§6)— miran `src/main` y el informe del fusionado de depuración, y eso vale para la de publicación **solo porque ningún módulo tiene `src/release` ni `src/debug`** y ninguno declara una dependencia solo para la de publicación: las dos salen de las mismas fuentes. No hay que crearlos; y `.gitignore` ignora cualquier carpeta `release/`, así que un `src/release` ni siquiera llegaría al repositorio, y ninguna revisión lo vería.
 - **Al publicar en Google Play** (doc. 10 §163), a Play App Signing se sube **esta misma clave**, y no se deja que Google genere otra: con otra, la versión de Play no actualizaría la instalada a mano, y se volvería a §7.6. Por la misma regla de Android, el primer `versionCode` de Play tendrá que seguir la serie de las `movil-vN`.
+
+## 8. La fuerza: el servicio del PC y el enlace (fase 12)
+
+Escrito con la capa B de la fase 12 (16 y 17-10-2026), después de compilarla. El contrato de los dos lados, byte a byte y mensaje a mensaje, es **`pc/fuerza/protocol.md`**, con sus ejemplos sintéticos en `pc/fuerza/protocol/examples/`: aquí va el porqué y el reparto. Las decisiones, G741–G754 en doc. 09 §20.
+
+### 8.1 El reparto
+
+```
+tableta (Lectio)                                         PC del usuario (pc/fuerza)
+─────────────────                                        ──────────────────────────
+:feature:strength   pantallas                            fuerza.server  aiohttp, puerto 11435
+:domain (strength)  grabar, huecos, parar, subir         fuerza.records el mismo LFZ1, en Python
+:data:strength      cámara, códec, fichero LFZ1,         fuerza.storage sesiones\<id>\live-k.lfz,
+                    emparejamiento, Room                                upload.lfz, log.jsonl
+:data:strength-remote  OkHttp: hello, WebSocket, subida  (capa C: el detector; capa E: los clips)
+```
+
+La tableta **graba siempre**, tenga PC o no: cada fotograma que saca el códec va **primero al fichero** y después, si el directo está abierto, al PC. La red no frena nunca la grabación. El PC, en esta capa, **solo recibe y guarda**; el detector es de la capa C y los clips, de la E. El PC no guarda ningún registro de la sesión: solo el vídeo, y más adelante sus clips (doc. 10 §210).
+
+### 8.2 La grabación: `LFZ1`
+
+Un fichero propio y no un MP4 (G741): el MP4 de `MediaMuxer` escribe su índice al cerrar, y una sesión que el sistema mata o la batería apaga dejaría un fichero ilegible. `LFZ1` es una cabecera —`LFZ1`, la longitud y un JSON con el formato real: tamaño del fotograma codificado, rotación, espejo, fotogramas por segundo, tasa, objetivo y hora de inicio— y registros que se añaden uno detrás de otro, cada uno con su tipo (la configuración del códec o un fotograma), si es clave, **su instante en el vídeo** (el `presentationTimeUs` menos el del primer fotograma, G719), su longitud, su CRC32 y el H.264 tal cual. Se lee hasta el último registro bueno; lo de detrás es cola ignorada. En la tableta vive en `noBackupFilesDir/strength/<sesión>.lfz` (G725): fuera del respaldo, y fuera del alcance de la limpieza de cachés del sistema.
+
+### 8.3 La captura
+
+`StrengthCameraController` (`:data:strength`, G743): CameraX con la frontal, un `Preview` a 16:9 lo más cerca de lo pedido, con la frecuencia fija —la más cercana que admita la cámara— y, al grabar, la superficie de un `MediaCodec` H.264 en perfil Baseline, sin fotogramas B, un fotograma clave por segundo 🟦 y la tasa acotada a lo que admita el códec. **Vive en el proceso con su propio `LifecycleOwner`**, no en una pantalla. Antes de grabar, su superficie es el encuadre (`CameraXViewfinder` de `camera-compose`, en la pantalla de Fuerza); al grabar, el códec, y la pantalla enseña la sesión y no la cámara. `prepare` espera al primer fotograma codificado (6 s 🟦) para que una cámara ocupada falle antes de que exista la fila de la sesión. El fichero se sincroniza con el disco cada 2 s 🟦, en otro hilo. Lo que no está: un servicio en primer plano (G744), así que con la app en segundo plano Android le quita la cámara y la sesión acaba interrumpida.
+
+Lo que **no prueba ningún test**, y se dice: todo el pegamento con CameraX y el códec, que Robolectric no tiene. Los tests prueban la tubería que decide qué se escribe, con una fuente de fotogramas falsa; lo demás lo prueba la tableta.
+
+### 8.4 El enlace
+
+`:data:strength-remote` (G745), el segundo y último módulo con `INTERNET` (regla 7): OkHttp, sin proxy, sin redirecciones, sin comprimir. **Antes de cada petición y de cada conexión**, la dirección tiene que ser `http` y de la red local (`RemoteEndpoint.isLanHttp`, por la forma de la dirección y sin resolver nombres). El canal del directo no decide nada: manda lo que le dan y dice cuánto tiene sin enviar. **Los huecos los decide `:domain`** (`LiveRecording`, G751): con más de 4 MiB 🟦 sin enviar, o un envío rechazado, se tira hasta el siguiente fotograma clave, se avisa al PC (`gap`) y se cuenta un hueco; si el canal cae, se reintenta cada 10 s 🟦. La cola de OkHttp nunca pasa de 15 MiB, porque a los 16 cierra la conexión. La subida va con un cliente sin reintentos: OkHttp repetía solo un `PUT` que recibía un 408, con el trozo entero.
+
+**Al parar** (G746): la tableta manda `stop` y espera el `ack` final 10 s 🟦. Si hubo una sola conexión, ningún hueco y el SHA-256 del PC es el del fichero, el PC tiene una copia exacta y no hace falta subir nada. Si no, la sesión queda **pendiente de subir**, y la sube la sección de Fuerza mientras está abierta (G747): reanudable, en trozos de 8 MiB 🟦, con el tamaño y el SHA-256 al final.
+
+### 8.5 El emparejamiento y la seguridad
+
+- **Red de casa y nada más.** La tableta solo conecta por `http` a una dirección de la red local, y el PC solo atiende a `192.168.0.0/16` y a sí mismo (otras redes, con `LECTIO_FUERZA_ALLOW`); no a la `10.0.0.0/8` entera, por la VPN del PC. Nada escucha en la tableta: es ella quien conecta.
+- **Un token** que el servicio genera la primera vez y enseña en su consola, y que el usuario copia en la tableta, en «El PC». Todo menos el saludo lo pide. En la tableta va cifrado con una clave del Keystore en `noBackupFilesDir/strength/pc.bin`, fuera del respaldo (G748).
+- **En claro**, como Ollama (doc. 09 G474): dentro de casa, el token y la red local hacen lo que haría un TLS con certificado propio.
+- **El cortafuegos de Windows**, una regla de entrada **por puerto** y solo para el perfil privado, que el usuario ejecuta como administrador (`pc/fuerza/README.md`). Por programa no sirve: el `pythonw` del `.venv` relanza el del sistema.
+
+### 8.6 El servicio en el PC
+
+Python 3.13 y aiohttp, con todo fijado en `pc/fuerza/requirements.txt` y Dependabot mirándolo. `instalar.ps1` lo copia a `%LOCALAPPDATA%\LectioFuerza\servicio` con su `.venv`, y `instalar-inicio.ps1` pone el acceso directo de la carpeta Inicio que lo arranca con el PC, sin consola (G749). Guarda en `%LOCALAPPDATA%\LectioFuerza\datos`: el token, por sesión los ficheros del directo (`live-1.lfz`, `live-2.lfz`… uno por conexión), el de la subida y un `log.jsonl` con cada suceso, y un registro del servicio que rota, porque sin consola no habría dónde mirar. Sin telemetría. Si una tableta desaparece a mitad, el PC lo nota a los 30 s 🟦 (20 sin nada y 10 sin contestar al ping) y cierra su fichero, que queda legible. Sus tests (224, pytest) corren en un trabajo propio del CI, `pc-fuerza`.
+
+### 8.7 Lo que el usuario hace una vez
+
+Instalar el servicio y abrir el cortafuegos (las dos órdenes, en el README), arrancarlo la primera vez en una consola para ver el token, y en la tableta, en Lectio dev → Fuerza → El PC, la dirección del PC (`http://192.168.1.39:11435` en su red de hoy) y el token, «Probar conexión» y «Guardar».

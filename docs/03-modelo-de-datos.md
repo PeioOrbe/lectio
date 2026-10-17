@@ -1731,3 +1731,25 @@ Los dos umbrales que faltaban se añadieron al final (13 y 14) y no junto al pri
 `strength.db`, con sus tres auxiliares de SQLite, y `strength_settings.pb` **viajan en Auto Backup**, a la nube y en la transferencia entre dispositivos (G701). Los dos XML de respaldo no tienen ningún `<include>`, así que lo que no se excluye viaja y no hubo que tocarlos; `StrengthBackupRulesTest`, en `:app` (G739), lee los dos y exige que la fuerza viaje entera a los tres destinos, para que mañana una exclusión demasiado ancha no la deje fuera sin que nada falle.
 
 **La grabación no viaja**: irá a `noBackupFilesDir/strength/` (G725), que Android deja fuera del respaldo —son gigas, y pasar de 25 MB tumba el respaldo entero— y que no purga como `cacheDir` antes de que el registro sea definitivo. Cuando lo es, el vídeo entero se borra en la tableta y en el PC, y quedan los clips en el PC (doc. 10 §212). La escribe la capa B.
+
+### 7.8 Lo que escribe la grabación (capa B, 17-10-2026)
+
+La capa B **no cambia el esquema**: `strength.db` sigue en la v1, y lo que añade son consultas y dos ficheros fuera de la base.
+
+- **Consultas nuevas en `StrengthDao`**, todas puntuales —cada una toca solo sus columnas—, porque la grabación y la subida escriben la misma fila a la vez y una actualización de la fila entera desde dos sitios pisaría lo del otro: las sesiones **abiertas** (`endedAt` nulo), las **recientes**, el recuento de **huecos** del directo (se guarda en el acto, en cada hueco, para que sobreviva a la muerte del proceso), **cerrar** una sesión (`endedAt`, `endReason`, `recordedDurationMicros`, `uploadState`) y el estado de la **subida** (`uploadState`, `uploadAttempts`, `uploadLastError`, `uploadLastAttemptAt`).
+- **La grabación**, `noBackupFilesDir/strength/<sesión>.lfz`, en el formato `LFZ1` (doc. 02 §8.2, G741); su nombre va en `videoFileName`. Fuera del respaldo (G725) y nunca borrada en esta capa.
+- **El emparejamiento**, `noBackupFilesDir/strength/pc.bin`: la dirección del PC y el token, este cifrado con AES-GCM y una clave del Android Keystore (`lectio_strength_pc`). Fuera del respaldo a propósito: la clave no viaja, y un token restaurado en otra tableta no se podría descifrar (G748). Un fichero que no se lee es «sin emparejar».
+
+**Cómo queda `uploadState`** (G746):
+
+| Cómo acabó | `uploadState` |
+|---|---|
+| Parada a mano, una sola conexión, ningún hueco y el `ack` final con el SHA-256 del fichero | `NOT_NEEDED`: el PC tiene una copia exacta |
+| Parada a mano sin ningún fotograma grabado | `NOT_NEEDED`: no hay nada que subir |
+| Parada a mano en cualquier otro caso (sin directo, con cortes, sin `ack` a tiempo) | `PENDING` |
+| Interrumpida, con un fichero que tiene algún fotograma | `PENDING` |
+| Interrumpida, con un fichero que se lee y no tiene ninguno | `NOT_NEEDED` |
+| Interrumpida, sin fichero o con la cabecera rota | `LOST` |
+| Subida y comprobada por el PC (tamaño y SHA-256) | `DONE` |
+
+`registryState` sigue en `PROVISIONAL` en todas: sin detector no hay análisis, y `analyzerId` es nulo. Lo que esta capa no escribe nunca son series, reps ni dudas.

@@ -1373,6 +1373,16 @@ hecho: allí no se ha abierto ni una vez. Ninguno de esos puntos ha cambiado de 
 
 Del criterio, la capa A cumple **por dentro el punto 5** —la v1 con su `1.json` y su test de creación, la guarda que exige una migración por salto, el viaje de exportar a restaurar en una base vacía sobre bases de verdad, el paquete con su diccionario y un volcado de antes de la fase que se sigue restaurando—; lo que le falta es lo de siempre: ningún fichero real se ha restaurado, porque no hay todavía ni una sesión. Y la parte del punto 3 que no necesita pantallas: lo no confirmado no entra en ningún total (doc. 04 §9.4). Lo demás espera a las capas siguientes.
 
+**Capa B hecha el 17-10-2026**, compilada con Gradle módulo a módulo y con el CI de GitHub: la app **graba, transmite y sube**, y el PC **recibe y guarda**. Con el mismo método que la A —contrato, crítica (14 hallazgos), dos oleadas de agentes sin compilar e integración—. Lo que deja (doc. 02 §8, doc. 07 §11, G741–G754):
+
+- **La grabación**, con la cámara frontal y un códec H.264 propio, en un formato de registros (`LFZ1`) que se lee aunque el proceso muera a mitad, en `noBackupFilesDir`, y **la cámara en el proceso**, no en una pantalla.
+- **El enlace**: `:data:strength-remote` (el módulo **48**), el segundo con `INTERNET`, solo `http` y solo en casa; el directo por WebSocket con sus huecos contados uno por corte; y la subida reanudable cuando el PC no tiene una copia exacta.
+- **El servicio del PC** (`pc/fuerza/`), en Python, que recibe, guarda y responde, con su protocolo escrito para los dos lados (`protocol.md`), 224 tests y un trabajo propio en el CI; se instala fuera del repositorio y arranca con el PC.
+- **Las primeras pantallas** (`:feature:strength`, el **49**): Fuerza, grabando, la sesión terminada y El PC, con «sin analizar» en cada sesión y sin recuento, porque el PC todavía no detecta; solo en Lectio dev (G704).
+- **Guardas nuevas**: `CAMERA` solo desde `:data:strength`; `INTERNET` y el texto en claro solo desde los dos módulos de red, con `okhttp-android` solo junto al suyo; la entrada solo con la app depurable; y ningún código del APK con métodos de flujos de la API 33.
+
+Del criterio, la capa B cumple **por dentro el punto 4** —las dos guardas, probadas en negativo— y **la mitad del 8**: los tests de `pc/fuerza/` ya corren en un trabajo propio del CI. **El 2 está a medias**: una sesión sin PC se graba y se sube, pero el «mismo registro que en directo» pide el detector, que es la capa C. **Lo que falta para seguir es del usuario y de la tableta**: instalar el servicio en el PC, abrir el cortafuegos, emparejar, y grabar las primeras sesiones, que son el material del detector. Nada de la cámara, del códec, del Keystore ni de la red de verdad se ha visto todavía en un aparato.
+
 ### 8.1 Camino corto
 
 Si hay que recortar, el mínimo que sigue siendo un entrenador honesto es **0 → 1 → 2 → 3 → 5**. Unas diez semanas a tiempo parcial. Con eso hay: lectura RSVP y ORP con timing verificado, importación de PDF, medida de comprensión con corpus curado, y adaptación de velocidad basada en comprensión. Todo lo demás es ampliación.
