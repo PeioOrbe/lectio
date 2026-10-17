@@ -94,8 +94,7 @@ class ScenarioPages(
      * carácter de su núcleo (`landingOffsetOf`), porque una palabra partida empieza en la página anterior. El total
      * del libro es «Fin».
      */
-    fun indexOfWord(global: Int): Int =
-        if (global >= words.totalWords) size else indexAt(words.landingOffsetOf(global))
+    fun indexOfWord(global: Int): Int = if (global >= words.totalWords) size else indexAt(words.landingOffsetOf(global))
 }
 
 /**
