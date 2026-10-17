@@ -75,6 +75,9 @@
     <string name="library_continue_reading">Continue reading</string>
     <string name="library_start_reading">Start reading</string>
     <string name="library_continue_reading_hint">Continuously: when a chunk ends the next one starts, with no summary or questions in between. To measure comprehension, open a chunk from the list.</string>
+    <!-- Reading in pages (phase 11), own texts only: the comfort reader, at the same bookmark. Not a measurement. -->
+    <string name="library_read_in_pages">Read in pages</string>
+    <string name="library_read_in_pages_hint">Page by page and at leisure, from where you are in the book. It is not a measurement: it does not count as training.</string>
     <string name="library_read">Read</string>
     <string name="library_chapters">Chapters</string>
     <string name="library_chunks">Chunks</string>

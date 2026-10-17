@@ -294,8 +294,10 @@ private fun chunkCountLabel(header: TextHeader): String = when {
  * Seguir o repetir (docs/10 §70d). Un texto sin trozos se trocea antes, y entonces solo hay «Leer».
  *
  * En un texto propio, seguir va de corrido (fase 9): «Seguir leyendo» —o «Empezar a leer», sin ninguna
- * lectura— con el lugar del libro debajo y lo que eso significa. Repetir, el modo 1, el marcapasos y el
- * modo 5 siguen sobre un trozo, con sus preguntas: medir sigue a un toque.
+ * lectura— con el lugar del libro debajo y lo que eso significa. Debajo, «Leer en páginas» (fase 11), también
+ * con el libro terminado: el lector cómodo, que se abre en el mismo marcador. Es la entrada mínima, que la
+ * capa E rehará. Repetir, el modo 1, el marcapasos y el modo 5 siguen sobre un trozo, con sus preguntas:
+ * medir sigue a un toque.
  */
 @Composable
 private fun ReadingActions(
@@ -325,6 +327,8 @@ private fun ReadingActions(
                 ) { Text(continueLabel(target)) }
             }
         }
+        // un curado no: leerlo a gusto antes de medirlo lo dejaría leído para la medida (G579)
+        if (content.continuous) ReadInPagesAction(onIntent)
         content.repeat?.let { target ->
             OutlinedButton(
                 onClick = { onIntent(TextDetailIntent.OpenChunk(target.segmentId)) },
@@ -384,6 +388,19 @@ private fun ContinuousAction(
         Text(bookPlaceText(place), style = MaterialTheme.typography.bodyMedium)
     }
     Text(stringResource(R.string.library_continue_reading_hint), style = MaterialTheme.typography.bodySmall)
+}
+
+/**
+ * «Leer en páginas»: el libro página a página, a gusto, y qué quiere decir leer así —no es una medida—. Se abre en
+ * el marcador del libro, como «Seguir leyendo», y no nombra ningún trozo.
+ */
+@Composable
+private fun ReadInPagesAction(onIntent: (TextDetailIntent) -> Unit) {
+    OutlinedButton(
+        onClick = { onIntent(TextDetailIntent.ReadInPages) },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(R.string.library_read_in_pages)) }
+    Text(stringResource(R.string.library_read_in_pages_hint), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

@@ -113,6 +113,10 @@ dependencies {
     implementation(project(":data:ingest-text"))
     implementation(project(":data:ingest-epub"))
     implementation(project(":tracking:api"))
+    // El lector en páginas (fase 11), el módulo 45: sin él `LectioNavHost` no ve `BookReaderRoute` ni el destino
+    // `BookReader` tiene pantalla. No trae permisos: su manifiesto solo declara el `<queries>` del diccionario
+    // (G610), e INTERNET sigue llegando solo de :qgen:remote (NetworkPermissionOriginTest).
+    implementation(project(":feature:bookreader"))
     implementation(project(":feature:home"))
     implementation(project(":feature:comprehension"))
     implementation(project(":feature:drills"))

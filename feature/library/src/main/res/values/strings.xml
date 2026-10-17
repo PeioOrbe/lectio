@@ -91,6 +91,12 @@
     <string name="library_continue_reading">Seguir leyendo</string>
     <string name="library_start_reading">Empezar a leer</string>
     <string name="library_continue_reading_hint">De corrido: al acabar un trozo empieza el siguiente, sin resumen ni preguntas entre uno y otro. Para medir la comprensión, abre un trozo de la lista.</string>
+    <!--
+      Leer en páginas (fase 11), solo en un texto propio: el lector cómodo, en el mismo marcador. No es una
+      condición de lectura ni una medida (G577), así que no enseña ningún WPM.
+    -->
+    <string name="library_read_in_pages">Leer en páginas</string>
+    <string name="library_read_in_pages_hint">Página a página y a gusto, desde donde vas en el libro. No es una medida: no cuenta como entrenamiento.</string>
     <string name="library_read">Leer</string>
     <string name="library_chapters">Capítulos</string>
     <string name="library_chunks">Trozos</string>

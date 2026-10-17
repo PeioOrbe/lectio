@@ -114,6 +114,7 @@ class TextDetailViewModel @Inject constructor(
             is TextDetailIntent.ReadGuided,
             is TextDetailIntent.ReadPaced,
             TextDetailIntent.ReadContinuously,
+            TextDetailIntent.ReadInPages,
             TextDetailIntent.OpenBookQuiz,
             TextDetailIntent.Back,
             -> Unit

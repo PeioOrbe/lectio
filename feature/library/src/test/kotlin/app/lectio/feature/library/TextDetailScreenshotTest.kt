@@ -3,9 +3,11 @@ package app.lectio.feature.library
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -267,7 +269,8 @@ class TextDetailScreenshotTest {
  * La ficha pintada por su ruta, con el ViewModel de verdad sobre puertos de mentira: a dónde lleva cada
  * botón nuevo de la fase 9. En un texto propio, «Seguir leyendo» —o «Empezar a leer»— va de corrido y no
  * nombra trozo; en uno curado, «Seguir» abre su trozo, como siempre; y el botón de la tarjeta del libro
- * abre el cuestionario.
+ * abre el cuestionario. Y el de la fase 11: «Leer en páginas» abre el lector cómodo en un texto propio, y en
+ * uno curado no sale.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp")
@@ -278,6 +281,7 @@ class TextDetailRouteTest {
     private val chunks = mutableListOf<Pair<String, String>>()
     private val continuous = mutableListOf<String>()
     private val quizzes = mutableListOf<String>()
+    private val pages = mutableListOf<String>()
 
     @Test
     fun enUnTextoPropioSeSigueDeCorridoSinTrozo() {
@@ -313,6 +317,46 @@ class TextDetailRouteTest {
 
         chunks shouldContainExactly listOf("t1" to "k1")
         continuous.shouldBeEmpty()
+    }
+
+    @Test
+    fun enUnTextoPropioLeerEnPaginasAbreElLectorComodo() {
+        show(
+            Fixtures.text(isCurated = false),
+            FakeSessionRepository(listOf(readingOfK1(completed = false)), listOf(Fixtures.session("s1"))),
+        )
+
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(READ_IN_PAGES))
+        compose.onNodeWithText(READ_IN_PAGES).performClick()
+        compose.waitForIdle()
+
+        pages shouldContainExactly listOf("t1")
+        continuous.shouldBeEmpty()
+        chunks.shouldBeEmpty()
+    }
+
+    /** Un libro propio terminado también se abre en páginas: aterriza en «Fin» (G630). */
+    @Test
+    fun enUnTextoPropioTerminadoTambienSeLeeEnPaginas() {
+        show(
+            Fixtures.text(isCurated = false),
+            FakeSessionRepository(listOf(readingOfK1(completed = true)), listOf(Fixtures.session("s1"))),
+        )
+
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(READ_IN_PAGES))
+        compose.onNodeWithText(READ_IN_PAGES).performClick()
+        compose.waitForIdle()
+
+        pages shouldContainExactly listOf("t1")
+    }
+
+    /** Un curado no se abre en páginas por ningún camino (G579), y la ficha no lo ofrece. */
+    @Test
+    fun enUnTextoCuradoNoSeOfreceLeerEnPaginas() {
+        show(Fixtures.text(isCurated = true), FakeSessionRepository(emptyList()))
+
+        compose.onAllNodesWithText(READ_IN_PAGES).assertCountEquals(0)
+        pages.shouldBeEmpty()
     }
 
     @Test
@@ -353,6 +397,7 @@ class TextDetailRouteTest {
                     onReadGuided = { _, _ -> },
                     onReadPaced = { _, _ -> },
                     onReadContinuously = { continuous += it },
+                    onReadInPages = { pages += it },
                     onOpenBookQuiz = { quizzes += it },
                     onBack = {},
                     viewModel = viewModel,
@@ -447,3 +492,6 @@ private object DetailStates {
 
 /** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
 private const val LARGE_FONT_SCALE = 2f
+
+/** El botón del lector en páginas (fase 11): el texto de `library_read_in_pages`. */
+private const val READ_IN_PAGES = "Leer en páginas"

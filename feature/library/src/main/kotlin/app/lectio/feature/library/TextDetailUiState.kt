@@ -233,6 +233,13 @@ sealed interface TextDetailIntent {
      */
     data object ReadContinuously : TextDetailIntent
 
+    /**
+     * «Leer en páginas» (fase 11): el lector cómodo, a gusto y fuera de la medida, en el marcador del libro. Solo
+     * en un texto propio ([TextDetailContent.continuous]); un curado no se abre en páginas (G579). Lo resuelve la
+     * navegación, como [ReadContinuously].
+     */
+    data object ReadInPages : TextDetailIntent
+
     /** Abrir el cuestionario del libro desde su tarjeta. Lo resuelve la navegación. */
     data object OpenBookQuiz : TextDetailIntent
 

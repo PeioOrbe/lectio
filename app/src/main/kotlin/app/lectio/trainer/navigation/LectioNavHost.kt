@@ -1,8 +1,11 @@
 package app.lectio.trainer.navigation
 
+import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -13,6 +16,7 @@ import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import app.lectio.core.model.DrillType
 import app.lectio.core.model.SessionOrigin
+import app.lectio.feature.bookreader.BookReaderRoute
 import app.lectio.feature.comprehension.AdjustmentRoute
 import app.lectio.feature.comprehension.BookQuizRoute
 import app.lectio.feature.comprehension.ComprehensionRoute
@@ -161,9 +165,12 @@ internal fun NavGraphBuilder.lectioGraph(
             // un trozo de la lista, «Repetir» y el «Seguir leyendo» de un curado: trozo a trozo, con preguntas
             onRead = navController::readChunk,
             onReadContinuously = navController::readContinuously,
-            // La entrada al cuestionario del libro **cuando quieras** (fase 9): la otra, la del final del
-            // libro en el lector, solo existe al acabarlo. Encima de la ficha: atrás vuelve a ella. Lo que
-            // vigila que siga aquí es `ReachableDestinationsTest`, que la busca en este bloque por su nombre.
+            // «Leer en páginas» (fase 11): el lector cómodo encima de la ficha, en el marcador del libro
+            onReadInPages = navController::readInPages,
+            // La entrada al cuestionario del libro **cuando quieras** (fase 9): las otras, la del resumen de una
+            // tanda de corrido y las del lector en páginas, solo salen al parar, en «Fin» o con un capítulo
+            // leído entero. Encima de la ficha: atrás vuelve a ella. Lo que vigila que siga aquí es
+            // `ReachableDestinationsTest`, que la busca en este bloque por su nombre.
             // Un solo cuestionario aunque se toque dos veces: `StartBookQuiz` no tiene cerrojo.
             onOpenBookQuiz = { textId -> navController.navigate(BookQuiz(textId)) { launchSingleTop = true } },
             onReadConventional = { textId, segmentId ->
@@ -213,10 +220,27 @@ internal fun NavGraphBuilder.lectioGraph(
                 }
             },
             onStepDone = backToHost,
-            // Dónde se quedó una tanda de corrido (fase 11, G628). Provisional mientras no existe el lector en
-            // páginas: hoy no hay ninguno debajo al que devolverlo, y no se navega a ninguna parte. Lo cambia
-            // la oleada que cablea ese destino por la función que lo apunta en su entrada.
-            onStoppedAt = { _, _ -> },
+            // Dónde se quedó una tanda de corrido (fase 11, G628): se apunta en la entrada de debajo solo si es
+            // el lector en páginas, que es quien abrió este RSVP con «Entrenar desde aquí». No navega.
+            onStoppedAt = navController::handBackToPages,
+        )
+    }
+    // El lector en páginas (fase 11): un libro propio, a gusto y fuera de la medida. Dónde se paró el RSVP de
+    // «Entrenar desde aquí» (G628) llega por el `SavedStateHandle` de **esta entrada**, que no es el que Hilt da
+    // al ViewModel: la ruta lo pasa al lector en cuanto lo ve y lo quita para que no vuelva a aterrizar ahí.
+    composable<BookReader> { entry ->
+        val route = entry.toRoute<BookReader>()
+        val returned by entry.savedStateHandle
+            .getStateFlow<Bundle?>(PagesReturn.KEY, null)
+            .collectAsStateWithLifecycle()
+        BookReaderRoute(
+            textId = route.textId,
+            bodyOffset = route.bodyOffset,
+            returned = returned?.let(PagesReturn::placeOf),
+            onReturnHandled = { entry.savedStateHandle.remove<Bundle>(PagesReturn.KEY) },
+            onExit = { navController.goBackFrom<BookReader>() },
+            onTrainFromHere = navController::trainFromHere,
+            onOpenQuiz = navController::openQuizOverPages,
         )
     }
     composable<Conventional> { entry ->

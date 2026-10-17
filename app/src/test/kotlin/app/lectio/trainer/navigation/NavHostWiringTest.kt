@@ -92,6 +92,9 @@ private val SCREENS = listOf(
     // pregunta, la corrección y el recorte de la evidencia; y es otra pantalla porque no es una medida y no
     // escribe en ninguna sesión
     Screen("BookQuiz", "app.lectio.feature.comprehension.BookQuizRouteKt", "BookQuizRoute"),
+    // el lector en páginas (fase 11), en :feature:bookreader, el módulo 45: no es una condición de lectura ni
+    // una medida, así que no vive en :feature:reader, y su aislamiento lo vigila BookReaderIsolationTest
+    Screen("BookReader", "app.lectio.feature.bookreader.BookReaderRouteKt", "BookReaderRoute"),
     Screen("Settings", "app.lectio.feature.settings.SettingsRouteKt", "SettingsRoute"),
     Screen("Stats", "app.lectio.feature.stats.StatsRouteKt", "StatsRoute"),
     Screen("Profile", "app.lectio.feature.profile.ProfileRouteKt", "ProfileRoute"),

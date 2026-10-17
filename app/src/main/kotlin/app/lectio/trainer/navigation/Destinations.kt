@@ -158,8 +158,12 @@ data class RetentionProbe(val probeId: String)
  * serie, racha ni adaptativo puede contarlas aunque alguien se olvide de filtrarlas. Tampoco abre ni cierra
  * nada: salir sin entregar deja el cuestionario empezado, y volver con el mismo alcance lo retoma.
  *
- * Se llega desde la ficha del texto, **cuando quieras** —es la entrada que `ReachableDestinationsTest` ata por
- * su nombre—, y desde el resumen de la tanda al terminar el libro, que lo pone en lugar del lector.
+ * Se llega por tres caminos. Desde la ficha del texto, **cuando quieras**: es la entrada que
+ * `ReachableDestinationsTest` ata por su nombre. Desde el resumen de una tanda de corrido, que lo pone en lugar
+ * del lector: el del libro al terminarlo, o el del último capítulo que la tanda dejó leído entero al pararla
+ * (fase 11, G609). Y desde el lector en páginas (fase 11), que lo abre **encima**, con atrás de vuelta a la
+ * misma página: el de un capítulo desde su página «Fin del capítulo» o desde el índice, y el del libro desde
+ * «Fin».
  * `BookQuizViewModel` lee [textId] del `SavedStateHandle` **con esta misma clave**: renombrarla compila y deja
  * la pantalla sin saber de qué libro preguntar, y lo que lo nota es `LectioNavGraphTest`.
  *
@@ -171,6 +175,23 @@ data class RetentionProbe(val probeId: String)
 data class BookQuiz(
     val textId: String,
     val chapterSegmentId: String? = null,
+)
+
+/**
+ * **El lector en páginas** (fase 11, el lector cómodo): el texto propio [textId] leído página a página, a gusto y
+ * **fuera de la medida** (`ReadingMode.COMFORT`, G577): no es una condición de lectura, no pasa por el adaptativo
+ * y al salir no deja resumen ni preguntas. Aterriza en el marcador del libro, el mismo que «Seguir leyendo»; con
+ * [bodyOffset], en la página de ese offset del cuerpo, solo la primera vez que esta entrada aterriza.
+ *
+ * Se llega desde la ficha («Leer en páginas»). Desde aquí, «Entrenar desde aquí» abre el RSVP de corrido encima,
+ * y al pararlo el RSVP apunta en **esta entrada** dónde se quedó (G628), para que al volver se aterrice ahí; y los
+ * cuestionarios del capítulo y del libro se abren encima, con atrás de vuelta a la misma página. Un texto curado o
+ * quitado no se abre aunque se llegue aquí por una ruta restaurada: el lector dice por qué y vuelve (G579).
+ */
+@Serializable
+data class BookReader(
+    val textId: String,
+    val bodyOffset: Int? = null,
 )
 
 /** El bloque de calibración de docs/08 §7; también por el deep link `lectio://calibration`, que usa `/timing`. */

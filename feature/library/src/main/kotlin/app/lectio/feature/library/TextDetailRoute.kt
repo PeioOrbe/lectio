@@ -15,9 +15,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  *
  * En un texto propio, «Seguir leyendo» va **de corrido** (fase 9) con [onReadContinuously]: sin trozo,
  * porque el lector lo elige por el marcador —el trozo y la palabra por los que va la lectura— y al acabar
- * cada trozo empieza el siguiente. [onOpenBookQuiz] abre el cuestionario del libro desde su tarjeta. Los
- * dos no llevan valor por defecto: una ficha cableada sin ellos compilaría con dos botones que no hacen
- * nada.
+ * cada trozo empieza el siguiente. [onOpenBookQuiz] abre el cuestionario del libro desde su tarjeta, y
+ * [onReadInPages], el lector en páginas (fase 11), que aterriza en el mismo marcador. Ninguno lleva valor
+ * por defecto: una ficha cableada sin ellos compilaría con botones que no hacen nada.
  *
  * El destino viene en el estado y no por un flujo de eventos: la biblioteca no bloquea la
  * orientación —solo el lector durante el bloque—, y girar el móvil mientras se trocea recrea la
@@ -32,6 +32,7 @@ fun TextDetailRoute(
     onReadGuided: (textId: String, segmentId: String) -> Unit,
     onReadPaced: (textId: String, segmentId: String) -> Unit,
     onReadContinuously: (textId: String) -> Unit,
+    onReadInPages: (textId: String) -> Unit,
     onOpenBookQuiz: (textId: String) -> Unit,
     onBack: () -> Unit,
     viewModel: TextDetailViewModel = hiltViewModel(),
@@ -53,6 +54,7 @@ fun TextDetailRoute(
             is TextDetailIntent.ReadGuided -> onReadGuided(textId, intent.segmentId)
             is TextDetailIntent.ReadPaced -> onReadPaced(textId, intent.segmentId)
             TextDetailIntent.ReadContinuously -> onReadContinuously(textId)
+            TextDetailIntent.ReadInPages -> onReadInPages(textId)
             TextDetailIntent.OpenBookQuiz -> onOpenBookQuiz(textId)
             TextDetailIntent.Back -> onBack()
             else -> Unit
