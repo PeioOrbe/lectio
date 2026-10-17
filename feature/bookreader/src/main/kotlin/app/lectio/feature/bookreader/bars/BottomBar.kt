@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -121,7 +123,12 @@ fun BottomBar(
     }
 }
 
-/** Lo que queda del capítulo, en páginas y en minutos; cada parte solo con su dato, y nada sin ninguno. */
+/**
+ * Lo que queda del capítulo, en páginas y en minutos; cada parte solo con su dato, y nada sin ninguno. Van en un
+ * renglón, a los dos lados; si no caben (la letra del sistema grande), los minutos bajan al renglón siguiente en vez
+ * de estrujar las páginas en tres renglones.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChapterLeft(
     pagesLeft: Int?,
@@ -129,16 +136,17 @@ private fun ChapterLeft(
     chrome: ComfortChrome,
 ) {
     if (pagesLeft == null && minutesLeft == null) return
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    FlowRow(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(
             pagesLeft?.let { pagesLeftText(it) }.orEmpty(),
             color = chrome.content,
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
+            // el hueco con los minutos cuando van en el mismo renglón
+            modifier = Modifier.padding(end = 12.dp),
         )
         if (minutesLeft != null) {
             Text(

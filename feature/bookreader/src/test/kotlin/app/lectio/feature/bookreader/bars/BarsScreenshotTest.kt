@@ -101,17 +101,18 @@ abstract class BarsScreenshotTest {
     }
 
     /**
-     * Pinta [page] a pantalla completa en [theme], con [overlay] encima y la letra del sistema a [fontScale], y la
-     * compara con `bars_<name>.png`. Con [wholeScreen], todas las ventanas: la de una hoja también.
+     * Pinta la página del título ([titlePage]) a pantalla completa en [theme], con [overlay] encima y la letra del
+     * sistema a [fontScale], y la compara con `bars_<name>.png`. Con [wholeScreen], todas las ventanas: la de una hoja
+     * también.
      */
     protected fun captureOverPage(
         name: String,
-        page: LaidOutPage,
         theme: ReaderTheme = ReaderTheme.SEPIA,
         fontScale: Float = 1f,
         wholeScreen: Boolean = false,
         overlay: @Composable BoxScope.() -> Unit,
     ) {
+        val page = titlePage(theme)
         val colors = theme.colors()
         capture(name, theme, fontScale, wholeScreen) {
             Canvas(Modifier.fillMaxSize()) {
@@ -160,34 +161,34 @@ abstract class BarsScreenshotTest {
 class BarsPhoneScreenshotTest : BarsScreenshotTest() {
     @Test
     fun barrasEnDosFilas() {
-        captureOverPage("two_rows", titlePage()) { Bars(BarData.FULL, tablet = false) }
+        captureOverPage("two_rows") { Bars(BarData.FULL, tablet = false) }
     }
 
     @Test
     fun barrasSinDatos() {
-        captureOverPage("without_data", titlePage()) { Bars(BarData.EMPTY, tablet = false) }
+        captureOverPage("without_data") { Bars(BarData.EMPTY, tablet = false) }
     }
 
     @Test
     fun barrasEnOscuro() {
-        captureOverPage("dark", titlePage(ReaderTheme.DARK), ReaderTheme.DARK) { Bars(BarData.FULL, tablet = false) }
+        captureOverPage("dark", ReaderTheme.DARK) { Bars(BarData.FULL, tablet = false) }
     }
 
     @Test
     fun barrasConLaLetraAl130() {
-        captureOverPage("large_font", titlePage(), fontScale = LARGE_FONT_SCALE) { Bars(BarData.FULL, tablet = false) }
+        captureOverPage("large_font", fontScale = LARGE_FONT_SCALE) { Bars(BarData.FULL, tablet = false) }
     }
 
     @Test
     fun panelAa() {
-        captureOverPage("aa", titlePage(), wholeScreen = true) {
+        captureOverPage("aa", wholeScreen = true) {
             AaSheet(ComfortPreferences(), onChange = {}, onDismiss = {})
         }
     }
 
     @Test
     fun indice() {
-        captureOverPage("toc", titlePage(), wholeScreen = true) {
+        captureOverPage("toc", wholeScreen = true) {
             TocSheet(
                 chapters = BarsSamples.chapters,
                 current = 3,
@@ -224,12 +225,12 @@ class BarsPhoneScreenshotTest : BarsScreenshotTest() {
 class BarsTabletScreenshotTest : BarsScreenshotTest() {
     @Test
     fun barrasEnUnaFila() {
-        captureOverPage("one_row_tablet", titlePage()) { Bars(BarData.FULL, tablet = true) }
+        captureOverPage("one_row_tablet") { Bars(BarData.FULL, tablet = true) }
     }
 
     @Test
     fun panelAaEnLaTableta() {
-        captureOverPage("aa_tablet", titlePage(), wholeScreen = true) {
+        captureOverPage("aa_tablet", wholeScreen = true) {
             AaSheet(ComfortPreferences(), onChange = {}, onDismiss = {})
         }
     }
