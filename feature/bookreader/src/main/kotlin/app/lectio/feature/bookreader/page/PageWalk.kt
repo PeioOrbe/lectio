@@ -93,6 +93,19 @@ internal class PageWalk(
         return listOfNotNull(next, previous)
     }
 
+    /**
+     * La corrida provisional de [ref] si todavía no tiene cortada la página que sigue a la suya y es por ella por
+     * donde se pasará página ([after]): la de verdad aún no llega al final de [ref]. Lo de fondo la adelanta antes
+     * que a las de verdad, hasta que [neighbours] da esa siguiente y se monta: así pasar página en una provisional
+     * tampoco mide nada. null si [ref] es de verdad, si su corrida está cerrada o si ya tiene la siguiente.
+     */
+    fun provisionalToCut(ref: PageRef): PageFlow? {
+        val flow = ref.flow
+        val end = flow.pages.getOrNull(ref.position)?.endOffset
+        val pending = !flow.isReal && !flow.complete && flow.pages.size == ref.position + 1
+        return flow.takeIf { pending && end != null && !flows.real(flow.chapter).covers(end) }
+    }
+
     /** La provisional de [page] en la corrida vigente de su capítulo; null si esa corrida ya es otra. */
     private fun provisionalRef(
         chapter: Int,

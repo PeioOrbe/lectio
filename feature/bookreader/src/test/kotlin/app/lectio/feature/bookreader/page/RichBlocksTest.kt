@@ -61,6 +61,22 @@ class RichBlocksTest : StringSpec({
         blocksOf(body, chapter = labelled.copy(label = " ")).filterIsInstance<RichBlock.Heading>() shouldBe emptyList()
     }
 
+    "un adorno sin palabras delante del título no lo repite: el título abre el capítulo y el adorno va detrás" {
+        // un TXT o un PDF dejan el «* * *» en el cuerpo, y SegmentPlanner lo pone al principio del primer capítulo
+        // porque no tiene palabras; el título sigue en el principio del párrafo al que nombra
+        val body = "* * *\nEn un lugar de la Mancha.\nNo ha mucho tiempo."
+        val start = body.indexOf("En un")
+        val styles = TextStyles(emptyList(), listOf(StyledHeading("Capítulo primero", 1, start)))
+        val chapter = ChapterRange(0, "c1", "Capítulo primero", 0, body.length)
+        blocksOf(body, styles, chapter) shouldBe listOf(
+            RichBlock.Heading("Capítulo primero", HeadingRole.TITLE, 1, start),
+            paragraph(body, "* * *", indent = false),
+            // el primer párrafo con palabras es el primero del capítulo: sin sangría
+            paragraph(body, "En un lugar de la Mancha.", indent = false),
+            paragraph(body, "No ha mucho tiempo.", indent = true),
+        )
+    }
+
     "el título de un capítulo es suyo: el que abre el siguiente no se cuela al final del anterior" {
         val body = "Fin del primero.\nEmpieza el segundo.\nSigue."
         val second = body.indexOf("Empieza")

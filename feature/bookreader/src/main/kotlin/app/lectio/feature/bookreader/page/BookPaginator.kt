@@ -3,6 +3,7 @@ package app.lectio.feature.bookreader.page
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,11 +26,13 @@ import kotlinx.coroutines.yield
  *   [CATCH_UP_WORDS] palabras— y la monta. Si se aterriza más lejos de lo ya cortado, sale una página
  *   **provisional**, que empieza en el párrafo del ancla y no tiene número en el capítulo; cuando las fronteras
  *   llegan a ella ([paginatedUpTo]), pedir otra vez el mismo sitio da la de verdad, que lleva la misma palabra
- *   ([PageWalk]).
+ *   ([PageWalk]). El sitio de una palabra es su `BodyWordMap.landingOffsetOf`, el último carácter de su núcleo:
+ *   con el primero, una palabra partida entre dos páginas daría la anterior.
  * - **En segundo plano**, tras cada página pedida, se montan sus dos vecinas en cuanto están cortadas —así
- *   pasar página no mide nada— y se sigue cortando su capítulo, después el siguiente y después el anterior.
- *   Cuando un capítulo queda cortado entero, su número de páginas sale en [chapterPageCounts] (G607). No se
- *   corta el libro entero: solo lo que está alrededor de lo que se lee.
+ *   pasar página no mide nada—. Si la página es provisional, antes se sigue cortando su corrida hasta tener su
+ *   siguiente, que también se monta. Después se sigue cortando su capítulo de verdad, el siguiente y el
+ *   anterior. Cuando un capítulo queda cortado entero, su número de páginas sale en [chapterPageCounts] (G607).
+ *   No se corta el libro entero: solo lo que está alrededor de lo que se lee.
  * - **Un solo hilo**: todo, lo que se pide y lo de fondo, corre en [work], de paralelismo 1, porque un
  *   `TextMeasurer` no se comparte entre hilos. Lo de fondo suelta el hilo tras cada paso —medir un bloque o
  *   montar una vecina—, así que lo pedido espera como mucho uno de esos pasos.
@@ -55,7 +58,14 @@ internal class BookPaginator(
     private var focus: PageRef? = null
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private val quiet = MutableStateFlow(true)
-    private val background = scope.launch(work, start = CoroutineStart.LAZY) { inBackground() }
+    private val ahead = MutableStateFlow(0)
+
+    /**
+     * Lo de fondo, que arranca con la primera página pedida y que [close] cancela: sin eso seguiría cortando y
+     * llenando las cachés de una fuente cerrada, y se quedaría esperando otra página dentro del ámbito de quien
+     * la creó, con la fuente entera retenida. Para los tests.
+     */
+    val background: Job = scope.launch(work, start = CoroutineStart.LAZY) { inBackground() }
 
     override val sections: List<SectionRange> get() = index.sections
 
@@ -81,6 +91,14 @@ internal class BookPaginator(
      */
     val measuredByLastRequest: Int get() = lastRequestMeasured
 
+    /**
+     * Cuántas páginas ha montado lo de fondo desde la última página pedida: sus vecinas, también la siguiente de
+     * una provisional. Para los tests, que esperan a que una vecina esté montada sin esperar a que todo esté
+     * cortado ([idle]). Vuelve a 0 con cada página pedida, en el mismo hilo que lo de fondo, así que lo que cuenta
+     * después es de esa página.
+     */
+    val laidOutSinceRequest: StateFlow<Int> = ahead.asStateFlow()
+
     override suspend fun pageAt(bodyOffset: Int): LaidOutPage = checkNotNull(request { walk.locate(bodyOffset) })
 
     override suspend fun next(page: LaidOutPage): LaidOutPage? = request { walk.after(page) }
@@ -105,6 +123,7 @@ internal class BookPaginator(
         val before = paragraphs.measured
         val page = find()?.let(::show)
         lastRequestMeasured = paragraphs.measured - before
+        ahead.value = 0
         page
     }
 
@@ -136,14 +155,18 @@ internal class BookPaginator(
     }
 
     /**
-     * Un paso de lo de fondo, por orden: montar una vecina ya cortada de la página a la vista o, si están las
-     * dos, cortar un bloque más de su capítulo, del siguiente o del anterior. Devuelve si había algo que hacer.
+     * Un paso de lo de fondo, por orden: montar una vecina ya cortada de la página a la vista; si es provisional y
+     * aún no tiene cortada la siguiente, cortar un bloque más de su corrida ([PageWalk.provisionalToCut]); y si no,
+     * un bloque más de su capítulo de verdad, del siguiente o del anterior. Devuelve si había algo que hacer.
      */
     private fun stepInBackground(): Boolean {
         val ref = focus ?: return false
         val neighbour = walk.neighbours(ref).firstOrNull { it.key !in pages }
-        val flow = if (neighbour == null) unfinishedAround(ref.flow.chapter) else null
-        neighbour?.let { laidOut(it) }
+        val flow = if (neighbour == null) walk.provisionalToCut(ref) ?: unfinishedAround(ref.flow.chapter) else null
+        neighbour?.let {
+            laidOut(it)
+            ahead.value++
+        }
         flow?.let { flows.step(it) }
         return neighbour != null || flow != null
     }

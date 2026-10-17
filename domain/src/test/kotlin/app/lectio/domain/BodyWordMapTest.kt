@@ -117,6 +117,42 @@ class BodyWordMapTest : StringSpec({
         (0..7).map { map.wordAt(map.startOffsetOf(it)) } shouldBe (0..7).toList()
     }
 
+    "la página de una palabra se busca por el último carácter de su núcleo, y el final del libro es el del cuerpo" {
+        val map = exampleMap()
+        val lasts = listOf(
+            example.indexOf("Qué") + 2,
+            example.indexOf("hora") + 3,
+            example.indexOf("es?") + 1,
+            example.indexOf("cuidado") + 6,
+            example.indexOf("dijo") + 3,
+            example.indexOf(" el ") + 2,
+            example.indexOf("buitre") + 5,
+        )
+        (0..6).map { map.landingOffsetOf(it) } shouldBe lasts
+        map.landingOffsetOf(7) shouldBe example.length
+        map.landingOffsetOf(40) shouldBe example.length
+        map.landingOffsetOf(-2) shouldBe lasts[0]
+        (0..7).map { map.wordAt(map.landingOffsetOf(it)) } shouldBe (0..7).toList()
+    }
+
+    "una palabra partida entre dos páginas es de la que empieza a mitad de ella, y se aterriza en esa" {
+        // un compuesto es una sola palabra, y el renglón se puede partir tras su guion; con un guion de corte
+        // («felici-» / «dad») pasa lo mismo: la página siguiente empieza dentro de la palabra
+        val body = "Un teórico-práctico y la felicidad."
+        val one = TestRecords.segment("u", "t", SegmentKind.CHUNK, 0, 0, body.length).copy(wordCount = 5)
+        val map = BodyWordMap(body, listOf(one), SpanishProfile())
+        listOf(body.indexOf("práctico") to 1, body.indexOf("dad.") to 4).forEach { (pageStart, word) ->
+            withClue("una página que empieza en $pageStart") {
+                map.wordAt(pageStart) shouldBe word
+                // su primer carácter está en la página anterior; el último, en la que empieza en pageStart
+                (map.startOffsetOf(word) < pageStart) shouldBe true
+                (map.landingOffsetOf(word) >= pageStart) shouldBe true
+            }
+        }
+        map.landingOffsetOf(1) shouldBe body.indexOf(" y") - 1
+        map.landingOffsetOf(4) shouldBe body.indexOf('.') - 1
+    }
+
     "locate y globalOf van de palabra global a trozo y palabra local, acotadas; el final del libro es el del último" {
         val map = exampleMap()
         map.bounds.starts.toList() shouldBe listOf(0, 3)
@@ -234,6 +270,22 @@ class BodyWordMapTest : StringSpec({
             (0 until map.totalWords).filter { map.startOffsetOf(it) != book.words[it].start }.shouldBeEmpty()
             (0..map.totalWords).filter { map.wordAt(map.startOffsetOf(it)) != it }.shouldBeEmpty()
             map.startOffsetOf(map.totalWords) shouldBe book.body.length
+        }
+    }
+
+    "la página de una palabra se busca por el último carácter de su núcleo, que wordAt devuelve a ella (propiedad)" {
+        checkAll(config, books) { c ->
+            val book = bookOf(c)
+            val map = BodyWordMap(book.body, book.chunks.shuffled(Random(book.body.length)), SpanishProfile())
+            (0 until map.totalWords).filter { map.landingOffsetOf(it) != book.words[it].end - 1 }.shouldBeEmpty()
+            (0..map.totalWords).filter { map.wordAt(map.landingOffsetOf(it)) != it }.shouldBeEmpty()
+            map.landingOffsetOf(map.totalWords) shouldBe book.body.length
+            // una página que empieza en cualquier offset —también a mitad de una palabra— lleva la palabra que
+            // wordAt le da, y el offset de aterrizaje de esa palabra no cae antes que ella, en la anterior
+            (0 until book.body.length).filter { pageStart ->
+                val word = map.wordAt(pageStart)
+                word < map.totalWords && map.landingOffsetOf(word) < pageStart
+            }.shouldBeEmpty()
         }
     }
 

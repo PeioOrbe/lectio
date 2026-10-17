@@ -1,7 +1,16 @@
 package app.lectio.feature.bookreader.page
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -10,11 +19,15 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioFontFamily
 import app.lectio.core.designsystem.theme.LiterataFontFamily
+import app.lectio.core.model.ComfortLimits
 import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.FontFamilyId
 import app.lectio.core.model.StyleKind
@@ -33,8 +46,9 @@ import org.robolectric.annotation.GraphicsMode
  * Los estilos de la página rica (§4 «Bloques» y «Medida»): la letra de cada identificador, el párrafo con el
  * interlineado, la alineación, los guiones, el corte de renglón y el idioma de los ajustes, la sangría, la
  * cita, el epígrafe, los tres títulos y el cambio de escena; el texto que se mide de cada bloque con su
- * cursiva y su negrita; y el bloque medido, con los offsets del cuerpo de cada renglón. Con Robolectric
- * porque medir pide la maquetación de Android.
+ * cursiva y su negrita; el bloque medido, con los offsets del cuerpo de cada renglón; y que un párrafo mide justo
+ * sus renglones por el interlineado, con cualquier letra e interlineado de «Aa», sin que se salgan sus glifos.
+ * Con Robolectric porque medir pide la maquetación de Android.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = PHONE_QUALIFIERS)
@@ -191,6 +205,71 @@ class ComfortTypographyTest {
         height shouldBe (2 * typography.lineHeightPx(density) plusOrMinus 1f)
     }
 
+    /**
+     * Un párrafo mide justo sus renglones por el interlineado, con las tres letras, los tres interlineados y el
+     * tamaño más pequeño, el de fábrica y el más grande: sin el relleno que Compose le pone arriba y abajo cuando
+     * el interlineado no llega al alto de la letra (Literata a 1,4), que dejaba un hueco entre cada dos párrafos.
+     * Y los glifos de su primer y su último renglón —mayúsculas con tilde arriba, rasgos de la j y la g abajo— no
+     * se salen de esa franja, que es la que el lienzo recorta.
+     */
+    @Test
+    fun unParrafoMideJustoSusRenglonesYSusGlifosNoSeSalen() {
+        val density = 2.625f
+        val measurer = comfortTextMeasurer(RuntimeEnvironment.getApplication(), density)
+        for (font in ComfortLimits.FONTS) {
+            for (lineHeight in ComfortLimits.LINE_HEIGHTS) {
+                for (size in SIZES) {
+                    val comfort = ComfortPreferences(font = font, fontSizeSp = size, lineHeightEm = lineHeight)
+                    val typography = ComfortTypography(comfort, "es")
+                    val block = RichBlock.Paragraph(0, TALL.length, ParagraphKind.NORMAL, false, emptyList())
+                    val layout = measurer.measure(
+                        text = typography.textOf(block, TALL),
+                        style = typography.styleOf(block),
+                        constraints = Constraints.fixedWidth(COLUMN_PX),
+                    )
+                    withClue("$font a $size sp con interlineado $lineHeight: ${layout.lineCount} renglones") {
+                        checkParagraph(layout, typography.lineHeightPx(density))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun checkParagraph(
+        layout: TextLayoutResult,
+        lineHeightPx: Float,
+    ) {
+        val last = layout.lineCount - 1
+        (last >= 2) shouldBe true
+        // un renglón de en medio es lo que Compose da al interlineado, ya redondeado al píxel
+        val line = layout.getLineBottom(1) - layout.getLineTop(1)
+        line shouldBe (lineHeightPx plusOrMinus 1f)
+        layout.getLineTop(0) shouldBe 0f
+        withClue("el primer renglón") { layout.getLineBottom(0) shouldBe (line plusOrMinus 1f) }
+        withClue("el último renglón") {
+            layout.getLineBottom(last) - layout.getLineTop(last) shouldBe (line plusOrMinus 1f)
+        }
+        withClue("el párrafo") { layout.getLineBottom(last) shouldBe (layout.lineCount * line plusOrMinus 1f) }
+        val ink = inkRows(layout)
+        withClue("la tinta, en las filas $ink") {
+            (ink.first >= 0) shouldBe true
+            (ink.last < layout.getLineBottom(last)) shouldBe true
+        }
+    }
+
+    /** Las filas de [layout] que tienen tinta, dibujado sin recortar en un lienzo con aire arriba y abajo. */
+    private fun inkRows(layout: TextLayoutResult): IntRange {
+        val height = layout.size.height + 2 * INK_MARGIN_PX
+        val bitmap = ImageBitmap(layout.size.width, height)
+        val size = Size(layout.size.width.toFloat(), height.toFloat())
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bitmap), size) {
+            drawText(layout, Color.Black, topLeft = Offset(0f, INK_MARGIN_PX.toFloat()))
+        }
+        val pixels = bitmap.toPixelMap()
+        val rows = (0 until pixels.height).filter { y -> (0 until pixels.width).any { x -> pixels[x, y].alpha > 0f } }
+        return (rows.first() - INK_MARGIN_PX)..(rows.last() - INK_MARGIN_PX)
+    }
+
     private fun languagesOf(style: TextStyle): List<String>? = style.localeList?.map { it.toLanguageTag() }
 
     private fun paragraph(
@@ -207,5 +286,21 @@ class ComfortTypographyTest {
 
         /** Donde empieza el párrafo largo; va detrás de [LONG], que se inicializa antes. */
         val FIRST = LONG.indexOf("La marea")
+
+        /**
+         * Un párrafo de varios renglones a cualquier tamaño, con lo más alto de la letra en el primero —mayúsculas
+         * con tilde, la eñe— y lo más hondo en el último: la j, la g, la p, la q y la y.
+         */
+        const val TALL = "ÁNGEL ÍÑIGO ÚRSULA Ñandú ÉPOCA ÓLEO subía despacio entre las barcas amarradas al muelle " +
+            "mientras el viento del norte empujaba la espuma contra las piedras del dique, y nadie en el puerto " +
+            "sabía qué hora era ni quién había encendido el faro aquella noche de agosto; jugó, pagó y quiso gjpqy."
+
+        /** El tamaño más pequeño, el de fábrica y el más grande de «Aa». */
+        val SIZES = listOf(ComfortLimits.MIN_FONT_SP, 19f, ComfortLimits.MAX_FONT_SP)
+
+        const val COLUMN_PX = 900
+
+        /** El aire que se deja encima y debajo del párrafo al buscar su tinta. */
+        const val INK_MARGIN_PX = 40
     }
 }

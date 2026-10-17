@@ -7,6 +7,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
 import io.kotest.property.arbitrary.long
@@ -148,6 +149,44 @@ class PageWalkTest : StringSpec({
         val provisional = far.walk.locate(far.index.body.length * 9 / 10)
         provisional.flow.isReal shouldBe false
         far.walk.neighbours(provisional).filter { it.flow.isReal }.shouldBeEmpty()
+    }
+
+    "lo de fondo adelanta una provisional hasta cortar su siguiente, mientras la de verdad no llega a ella" {
+        val input = ComfortBooks.book(SEED, listOf(20_000), chapters = false, rich = false)
+        val book = Walked(input)
+        val anchor = ComfortBooks.paragraphs(input.body).first { it.start > input.body.length * 9 / 10 }.start
+
+        // la primera de la corrida puede traer cortada ya la siguiente: se va a la última cortada, que no
+        suspend fun Walked.lastCut(): PageRef {
+            var ref = walk.locate(anchor)
+            while (ref.flow.pages.size > ref.position + 1) ref = PageRef(ref.flow, ref.position + 1)
+            return ref
+        }
+        val ref = book.lastCut()
+        ref.flow.isReal shouldBe false
+        book.walk.neighbours(ref).filter { it.position > ref.position }.shouldBeEmpty()
+
+        var steps = 0
+        while (true) {
+            val flow = book.walk.provisionalToCut(ref) ?: break
+            flow shouldBeSameInstanceAs ref.flow
+            book.flows.step(flow)
+            steps++
+        }
+        withClue("tras $steps pasos") {
+            (steps > 0) shouldBe true
+            book.walk.neighbours(ref).map { it.position } shouldBe listOf(ref.position + 1, ref.position - 1)
+                .filter { it >= 0 }
+        }
+        // la de verdad no se adelanta así: la corta lo de fondo después, por su cuenta
+        book.walk.provisionalToCut(book.walk.locate(0)).shouldBeNull()
+
+        // cuando la de verdad ya llega al final de la provisional, pasar página va a ella: nada que adelantar
+        val again = Walked(input)
+        val last = again.lastCut()
+        again.walk.provisionalToCut(last).shouldNotBeNull()
+        again.flows.advance(again.flows.real(0)) { it.covers(last.flow.pages[last.position].endOffset) }
+        again.walk.provisionalToCut(last).shouldBeNull()
     }
 
     "un capítulo en blanco y sin título es una página vacía que se pasa como cualquier otra" {

@@ -8,6 +8,12 @@ import app.lectio.core.model.ComfortMargins
 import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.FontFamilyId
 import app.lectio.core.model.ReaderTheme
+import app.lectio.core.model.SegmentKind
+import app.lectio.core.model.TextSegmentRecord
+import app.lectio.domain.BodyWordMap
+import app.lectio.engine.tokenizer.SpanishProfile
+import app.lectio.engine.tokenizer.Tokenizer
+import app.lectio.feature.bookreader.BookSamples
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.ints.shouldBeGreaterThan
@@ -17,6 +23,7 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -37,7 +44,9 @@ import org.robolectric.annotation.GraphicsMode
  * con la letra más grande salen más páginas y el mismo sitio sigue en su página; que aterrizar lejos da una
  * página provisional y después la de verdad con la misma palabra; que el número de páginas de un capítulo
  * sale cuando está cortado entero; que el idioma, los guiones y la alineación llegan a la maqueta; que el
- * tema no cambia ni una frontera; y que pasar página a una vecina ya montada no mide nada.
+ * tema no cambia ni una frontera; que pasar página a una vecina ya montada no mide nada, tampoco en una
+ * provisional; que cada página se encuentra por su primera palabra, aunque empiece a mitad de ella; y que
+ * cerrar la fuente para lo de fondo.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = PHONE_QUALIFIERS)
@@ -120,6 +129,37 @@ class BookPaginatorTest {
         val before = source.previous(provisional).shouldNotBeNull()
         before.provisional shouldBe false
         (before.startOffset <= anchor - 1 && anchor - 1 < before.endOffset) shouldBe true
+    }
+
+    /**
+     * S1: cada página con palabras se encuentra por su primera palabra, también la que empieza a mitad de ella
+     * —tras un guion de corte («nom-» / «bre»), que Robolectric pone, o el de un compuesto—: [BodyWordMap.wordAt]
+     * le da la palabra partida a la página que empieza dentro, y buscarla por su primer carácter daría la anterior.
+     */
+    @Test
+    fun cadaPaginaSeAterrizaPorSuPrimeraPalabraTambienSiEmpiezaAMitadDeElla(): Unit = runBlocking {
+        var split = 0
+        for (input in BookSamples.all() + ComfortBooks.book(SEEDS.first(), words = listOf(1_500, 900))) {
+            val words = wordMapOf(input)
+            for (comfort in SPLIT_COMFORTS) {
+                val source = source(input, ComfortBooks.phone(comfort))
+                for (page in walk(source)) {
+                    val first = words.wordAt(page.startOffset)
+                    if (first >= words.wordAt(page.endOffset)) continue // una página sin palabras
+                    if (words.startOffsetOf(first) < page.startOffset) split++
+                    val landed = source.pageAt(words.landingOffsetOf(first))
+                    withClue("[${page.startOffset}, ${page.endOffset}) a ${comfort.fontSizeSp} sp") {
+                        (landed.startOffset to landed.endOffset) shouldBe (page.startOffset to page.endOffset)
+                        landed.index shouldBe page.index
+                    }
+                }
+                source.close()
+            }
+        }
+        println("[S1] páginas que empiezan a mitad de su primera palabra: $split")
+        withClue("ninguna página empezó a mitad de una palabra: el caso no se ha probado") {
+            split shouldBeGreaterThan 0
+        }
     }
 
     @Test
@@ -225,6 +265,57 @@ class BookPaginatorTest {
     }
 
     @Test
+    fun pasarPaginaEnUnaProvisionalTampocoMideNada(): Unit = runBlocking {
+        // un texto sin capítulos aterrizando lejos: la página es provisional, y la de verdad tarda en llegar
+        val input = ComfortBooks.book(SEEDS.first(), words = listOf(20_000), chapters = false, rich = false)
+        val source = source(input)
+        val anchor = ComfortBooks.paragraphs(input.body).first { it.start > input.body.length * 9 / 10 }.start
+        var page = source.pageAt(anchor)
+        page.provisional shouldBe true
+
+        // varias vueltas: la primera página de la corrida puede traer ya cortada su siguiente, pero no todas
+        repeat(TURNS) { turn ->
+            val shown = page
+            // se espera a que lo de fondo monte la siguiente, no a que todo esté cortado: entonces la siguiente
+            // ya sería de verdad; y si la de verdad llega antes, se sale para que el test lo diga
+            withTimeout(TIMEOUT_MS) {
+                combine(source.laidOutSinceRequest, source.paginatedUpTo) { ahead, upTo ->
+                    ahead > 0 || (upTo[0] ?: 0) > shown.endOffset
+                }.first { it }
+            }
+            withClue("vuelta $turn: lo de fondo montó la siguiente antes de que llegara la de verdad") {
+                source.laidOutSinceRequest.value shouldBeGreaterThan 0
+            }
+            page = source.next(shown).shouldNotBeNull()
+            withClue("vuelta $turn") {
+                page.provisional shouldBe true
+                page.startOffset shouldBe shown.endOffset
+                source.measuredByLastRequest shouldBe 0
+            }
+        }
+    }
+
+    @Test
+    fun cerrarLaFuenteConLoDeFondoTrabajandoLoParaYNadaCambiaDespues(): Unit = runBlocking {
+        // dos capítulos largos: al cerrar, lo de fondo está a mitad de cortarlos
+        val input = ComfortBooks.book(SEEDS.first(), words = listOf(20_000, 20_000))
+        val source = source(input)
+        val page = source.pageAt(0)
+        withClue("lo de fondo trabaja al cerrar") { source.idle.value shouldBe false }
+
+        source.close()
+        source.background.isCancelled shouldBe true
+        withTimeout(TIMEOUT_MS) { source.background.join() }
+        val upTo = source.paginatedUpTo.value
+        val counts = source.chapterPageCounts.value
+        withClue("no llegó a cortar los dos capítulos") { (counts.size < input.chapters.size) shouldBe true }
+        // cada página pedida pasa por el hilo del paginador: si lo de fondo siguiera vivo, cortaría entre una y otra
+        repeat(TURNS) { source.pageAt(page.startOffset) }
+        source.paginatedUpTo.value shouldBe upTo
+        source.chapterPageCounts.value shouldBe counts
+    }
+
+    @Test
     fun unaFuenteCerradaNoTrabajaDeFondoPeroSigueRespondiendo(): Unit = runBlocking {
         val input = ComfortBooks.book(SEEDS.first(), words = listOf(800, 800))
         val source = source(input)
@@ -259,6 +350,41 @@ class BookPaginatorTest {
         const val EARLY = 0.2
 
         const val TIMEOUT_MS = 120_000L
+
+        /** Cuántas veces se pasa página, o se pide otra, en los casos de lo de fondo. */
+        const val TURNS = 8
+
+        /** Tamaños con que se buscan páginas que empiezan a mitad de palabra: cuanto mayor, más guiones. */
+        val SPLIT_COMFORTS = listOf(19f, 26f, 32f).map { ComfortPreferences(fontSizeSp = it) }
+
+        /**
+         * Las palabras del libro como las cuenta la app ([BodyWordMap]), con trozos que tienen las palabras del
+         * tokenizador sobre su texto recortado, que es como las numera el mapa.
+         */
+        fun wordMapOf(input: BookLayoutInput): BodyWordMap {
+            val tokenizer = Tokenizer(SpanishProfile())
+            val starts = input.chunks.map { it.bodyStart }.sorted()
+            val chunks = starts.mapIndexed { i, start ->
+                val end = starts.getOrNull(i + 1) ?: input.body.length
+                val words = tokenizer.tokenize(input.body.substring(start, end).trim()).count { it.isWord }
+                TextSegmentRecord(
+                    id = "k$i",
+                    textId = "t",
+                    kind = SegmentKind.CHUNK,
+                    label = "",
+                    orderIndex = i,
+                    charStart = start,
+                    charEnd = end,
+                    contentHash = "",
+                    wordCount = words,
+                    syllableCount = 0,
+                    difficultyScore = 0.0,
+                    genreOverride = null,
+                    hasQuestionSet = false,
+                )
+            }
+            return BodyWordMap(input.body, chunks, SpanishProfile())
+        }
 
         /** Lo que se perdona al sumar alturas en coma flotante. */
         const val FIT_TOLERANCE = 0.5f

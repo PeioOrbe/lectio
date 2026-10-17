@@ -1,5 +1,7 @@
 package app.lectio.feature.bookreader.page
 
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
@@ -43,16 +45,19 @@ fun comfortFontFamily(id: String): FontFamily = when (id) {
  * mueve un renglón y va en `drawText` (por eso el tema no está aquí).
  *
  * - **Párrafo.** La letra y el tamaño de los ajustes, el interlineado en em con los renglones centrados y
- *   sin recortar el primero ni el último (así un párrafo mide justo `renglones × interlineado` y los
- *   párrafos se apilan sin saltos), justificado o a la izquierda, guiones automáticos o ninguno, el corte de
- *   renglón de párrafo, el idioma **del texto** en el `TextStyle` (no en un `ParagraphStyle`: es lo que lee
- *   la partición con guiones, G604) y sin el relleno de la fuente. La sangría de 1,5 em, solo si el bloque
- *   la pide.
+ *   todos del mismo alto, también el primero y el último ([paragraphLineHeightStyle]: así un párrafo mide justo
+ *   `renglones × interlineado` y los párrafos se apilan sin saltos, con las tres letras y los tres
+ *   interlineados), justificado o a la izquierda, guiones automáticos o ninguno, el corte de renglón de
+ *   párrafo, el idioma **del texto** en el `TextStyle` (no en un `ParagraphStyle`: es lo que lee la partición
+ *   con guiones, G604) y sin el relleno de la fuente. La sangría de 1,5 em, solo si el bloque la pide.
  * - **Cita.** Al 0,95× y metida 1,5 em por cada lado ([boxOf]).
  * - **Epígrafe.** Cursiva al 0,9×, a la izquierda, en el 70 % derecho de la columna. Lo que el libro trae en
  *   cursiva dentro de un epígrafe se pone en redonda, que es como se marca un énfasis dentro de una cursiva.
  * - **Títulos.** Centrados, sin guiones y con el corte de renglón de los títulos: el del capítulo a 1,45× en
- *   seminegrita, los subtítulos a 1,1× en cursiva y los de dentro a 1,15× 🟦 en seminegrita.
+ *   seminegrita, los subtítulos a 1,1× en cursiva y los de dentro a 1,15× 🟦 en seminegrita. Su interlineado
+ *   apretado (1,25 em) queda por debajo del alto de Literata y de Atkinson, y conservan el relleno con que
+ *   Compose protege entonces sus glifos: un título nunca se apila contra un párrafo sin aire, así que ese
+ *   relleno no deja un hueco que se note.
  * - **Cambio de escena.** Un renglón en blanco de doble interlineado: el hueco de dos renglones del cuerpo,
  *   que el lienzo adorna con sus tres puntos ([Decoration.SCENE_BREAK]).
  */
@@ -68,7 +73,7 @@ internal class ComfortTypography(
         fontFamily = comfortFontFamily(comfort.font),
         fontSize = sizeSp.sp,
         lineHeight = lineHeightEm.em,
-        lineHeightStyle = CENTERED_UNTRIMMED,
+        lineHeightStyle = paragraphLineHeightStyle(comfort.font, lineHeightEm),
         textAlign = if (comfort.justified) TextAlign.Justify else TextAlign.Start,
         hyphens = if (comfort.hyphenated) Hyphens.Auto else Hyphens.None,
         lineBreak = LineBreak.Paragraph,
@@ -88,6 +93,8 @@ internal class ComfortTypography(
     private val inner: TextStyle = heading(INNER_SCALE, FontWeight.SemiBold, FontStyle.Normal)
     private val scene: TextStyle = body.copy(
         lineHeight = (lineHeightEm * SCENE_BREAK_LINES).em,
+        // dos renglones pasan siempre del alto de la letra: sin recortar, el renglón mide justo eso
+        lineHeightStyle = CENTERED_UNTRIMMED,
         textAlign = TextAlign.Start,
         hyphens = Hyphens.None,
     )
@@ -154,6 +161,8 @@ internal class ComfortTypography(
         fontWeight = weight,
         fontStyle = style,
         lineHeight = HEADING_LINE_HEIGHT_EM.em,
+        // con el relleno de Compose: un interlineado tan apretado recortaría los rasgos de abajo de sus glifos
+        lineHeightStyle = CENTERED_UNTRIMMED,
         textAlign = TextAlign.Center,
         hyphens = Hyphens.None,
         lineBreak = LineBreak.Heading,
@@ -218,6 +227,65 @@ private const val SCENE_BREAK_LINES = 2f
 /** Lo que se mide en un cambio de escena: un blanco, que da un renglón sin nada que pintar. */
 private const val SCENE_BREAK_TEXT = " "
 
+/**
+ * Cómo reparte el interlineado [lineHeightEm] un párrafo con la letra [font]: los renglones centrados y **todos
+ * del mismo alto**, el primero y el último también, para que un párrafo mida `renglones × interlineado` y dos
+ * párrafos se apilen sin hueco (entre ellos no hay aire, [BlockPlacement]). Ningún estilo de Compose lo da con
+ * cualquier interlineado (`LineHeightStyleSpan` y `TextLayout`, ui-text 1.12):
+ *
+ * - **Desde el alto natural de la letra** ([naturalLineHeightEm]), `Fixed` sin recortar: todos los renglones
+ *   miden el interlineado. `Tight` recortando los extremos quitaría el medio interlineado de encima del primero
+ *   y de debajo del último.
+ * - **Por debajo** —Literata a 1,4: su letra mide 1,485 em—, `Fixed` encoge todos los renglones pero añade al
+ *   párrafo un relleno arriba y otro abajo, para no recortar los glifos del primero y del último, y entre cada
+ *   dos párrafos queda un hueco que no es un renglón. Ahí va `Tight` recortando los dos extremos, que deja todos
+ *   los renglones en el interlineado sin relleno; sin recortar, `Tight` haría el primero y el último más altos.
+ *   Los glifos caben igual: los de Literata van de −0,230 a 0,951 em, y un renglón de 1,4 centrado deja unos
+ *   1,13 em encima de la línea base y 0,27 debajo.
+ *
+ * La comparación es en em, sin la densidad: Compose redondea al píxel el interlineado y las métricas de la
+ * letra, así que a un píxel del umbral (con 1 px por dp y letra pequeña) un párrafo puede medir uno o dos
+ * píxeles de más o de menos. Con los interlineados y las letras que se ofrecen, en un móvil no pasa.
+ */
+internal fun paragraphLineHeightStyle(
+    font: String,
+    lineHeightEm: Float,
+): LineHeightStyle = if (lineHeightEm < naturalLineHeightEm(font)) CENTERED_TIGHT else CENTERED_UNTRIMMED
+
+/**
+ * El alto natural de la letra [font], en em: su ascendente más su descendente, lo que mide un renglón sin
+ * interlineado y sin el relleno de la fuente. Las dos empaquetadas, de sus tablas (`hhea`, que coincide con
+ * `OS/2` y su `USE_TYPO_METRICS`; las mismas en la redonda, la cursiva y todos los pesos): Literata 1177 + 308
+ * y Atkinson Hyperlegible Next 984 + 316 por cada 1000. La del sistema cambia de un móvil a otro y se le pregunta
+ * a Android.
+ */
+internal fun naturalLineHeightEm(font: String): Float = when (font) {
+    FontFamilyId.LITERATA -> LITERATA_NATURAL_EM
+    FontFamilyId.ATKINSON_HYPERLEGIBLE_NEXT -> ATKINSON_NATURAL_EM
+    else -> systemNaturalEm
+}
+
+private const val LITERATA_NATURAL_EM = 1.485f
+private const val ATKINSON_NATURAL_EM = 1.3f
+
+/** El alto natural de la letra del sistema, la de `FontFamily.Default`, medido una vez. */
+private val systemNaturalEm: Float by lazy {
+    val paint = Paint().apply {
+        typeface = Typeface.DEFAULT
+        textSize = METRICS_TEXT_SIZE_PX
+    }
+    paint.fontMetrics.let { (it.descent - it.ascent) / METRICS_TEXT_SIZE_PX }
+}
+
+/** El tamaño con que se le piden a Android las métricas de una letra: grande, para que el redondeo no cuente. */
+private const val METRICS_TEXT_SIZE_PX = 1_000f
+
 private val CENTERED_UNTRIMMED = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
+private val CENTERED_TIGHT = LineHeightStyle(
+    LineHeightStyle.Alignment.Center,
+    LineHeightStyle.Trim.Both,
+    LineHeightStyle.Mode.Tight,
+)
 
 private val NO_FONT_PADDING = PlatformTextStyle(includeFontPadding = false)

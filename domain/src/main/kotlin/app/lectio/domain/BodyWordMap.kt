@@ -80,8 +80,8 @@ class BodyWordMap(
     /**
      * La palabra global del offset [bodyOffset] del cuerpo: la palabra cuyo **núcleo** lo contiene o, si cae en un
      * blanco o en un signo (`¿`, `«`, la coma de detrás), la siguiente. Es la que se le da a la página que empieza en
-     * ese offset, también si empieza dentro de una palabra partida con guion. Lo de antes del cuerpo es la palabra 0;
-     * después de la última palabra, [totalWords].
+     * ese offset, también si empieza dentro de una palabra partida con guion (y por eso la página de una palabra se
+     * busca con [landingOffsetOf]). Lo de antes del cuerpo es la palabra 0; después de la última palabra, [totalWords].
      */
     fun wordAt(bodyOffset: Int): Int {
         val chunk = firstAbove(charEnds, bodyOffset)
@@ -94,6 +94,9 @@ class BodyWordMap(
     /**
      * Dónde empieza en el cuerpo el núcleo de la palabra global [global], sin los signos que lleva delante;
      * [totalWords] y lo de después, al final del cuerpo. Es la inversa de [wordAt]: `wordAt(startOffsetOf(w)) == w`.
+     *
+     * **No es el offset con que se busca la página de una palabra**: ese es [landingOffsetOf]. Una palabra partida
+     * entre dos páginas empieza en la anterior, pero es de la siguiente.
      */
     fun startOffsetOf(global: Int): Int {
         val word = global.coerceAtLeast(0)
@@ -101,6 +104,29 @@ class BodyWordMap(
         val chunk = bounds.chunkOf(word)
         // solo si wordCount y el tokenizador no casan falta la palabra; entonces, el final de su trozo
         return wordsOf(chunk).bodyStartOf(word - bounds.startOf(chunk)) ?: ordered[chunk].charEnd
+    }
+
+    /**
+     * El offset con que se busca **la página** de la palabra global [global] (`PageSource.pageAt`): el último
+     * carácter de su núcleo; [totalWords] y lo de después, el final del cuerpo. También es inversa de [wordAt]:
+     * `wordAt(landingOffsetOf(w)) == w`.
+     *
+     * Por qué el último y no el primero ([startOffsetOf]): una página empieza en el principio de su primer renglón,
+     * y ese principio cae **dentro** de una palabra cuando el renglón de antes acaba en un guion de corte
+     * («felici-» / «dad») o tras el guion de un compuesto («teórico-» / «práctico»), que es una sola palabra.
+     * [wordAt] le da esa palabra a la página que empieza a mitad de ella, así que su primer carácter está en la
+     * página anterior y el último, en la suya: una palabra cruza como mucho un corte de página, así que su último
+     * carácter cae en la página a la que pertenece. Es el offset con que se aterriza en la palabra del marcador, en
+     * la del regreso del RSVP y en la primera de la página que se veía antes de repaginar.
+     */
+    fun landingOffsetOf(global: Int): Int {
+        val word = global.coerceAtLeast(0)
+        if (word >= totalWords) return body.length
+        val chunk = bounds.chunkOf(word)
+        val segment = ordered[chunk]
+        // como en startOffsetOf, solo falta la palabra si wordCount y el tokenizador no casan: el final de su trozo
+        return wordsOf(chunk).bodyLastOf(word - bounds.startOf(chunk))
+            ?: (segment.charEnd - 1).coerceAtLeast(segment.charStart)
     }
 
     /**
@@ -226,6 +252,9 @@ private class ChunkWords(
 
     /** Dónde empieza en el cuerpo el núcleo de la palabra [local]; null si el trozo no tiene tantas. */
     fun bodyStartOf(local: Int): Int? = words.getOrNull(local)?.let { text.base + it.start }
+
+    /** El offset del cuerpo del último carácter del núcleo de la palabra [local]; null si el trozo no tiene tantas. */
+    fun bodyLastOf(local: Int): Int? = words.getOrNull(local)?.let { text.base + it.end - 1 }
 }
 
 /** El primer índice de [sorted] —en orden no decreciente— cuyo valor pasa de [value]; `sorted.size` si ninguno. */

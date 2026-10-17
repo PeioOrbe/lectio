@@ -11,17 +11,18 @@ import app.lectio.core.model.TextStyles
  * - **Párrafos.** Las rachas sin `\n`, sin los blancos de los extremos: el texto es la subcadena exacta del
  *   cuerpo (`bodyStart` es su primer carácter que no es blanco), así que el mapa a la maqueta es la identidad
  *   desplazada ([OffsetMap.startingAt]). Una racha en blanco no es párrafo.
- * - **Títulos.** No están en el cuerpo: salen de `styles.headings`. Los que caen entre el principio del
- *   capítulo y su primer carácter son su título: [HeadingRole.TITLE] el primero y [HeadingRole.SUBTITLE] los
- *   demás; los de más adentro, [HeadingRole.INNER]. Si el arranque no trae ninguno —un texto sin estilos—, el
- *   título es la etiqueta **entera** del segmento CHAPTER, sin inventar un subtítulo; un texto sin capítulos
- *   no tiene título.
+ * - **Títulos.** No están en el cuerpo: salen de `styles.headings`. Los del **arranque** del capítulo —de su
+ *   principio a su primer párrafo con palabras, así que también los que van detrás de un `* * *` o un adorno
+ *   sin palabras— son su título: [HeadingRole.TITLE] el primero y [HeadingRole.SUBTITLE] los demás, y abren
+ *   el capítulo, delante de ese adorno; los de más adentro, [HeadingRole.INNER]. Si el arranque no trae
+ *   ninguno —un texto sin estilos—, el título es la etiqueta **entera** del segmento CHAPTER, sin inventar un
+ *   subtítulo; un texto sin capítulos no tiene título.
  * - **Cambios de escena.** [StyleKind.SCENE_BREAK] da un [RichBlock.SceneBreak], salvo en el arranque del
  *   capítulo o donde hay un título: ahí ya hay un corte, y el adorno sobraría.
  * - **Citas.** Un párrafo con [StyleKind.QUOTE] es [ParagraphKind.QUOTE]; los que van justo detrás del título,
  *   antes de cualquier otra cosa, son el epígrafe ([ParagraphKind.EPIGRAPH]).
- * - **Sangría.** El primer renglón de un párrafo normal se sangra, salvo el primero del capítulo y el que va
- *   detrás de un título, un cambio de escena o una cita.
+ * - **Sangría.** El primer renglón de un párrafo normal se sangra, salvo el primero del capítulo con palabras y
+ *   el que va detrás de un título, un cambio de escena, una cita o lo que el arranque tenga sin palabras.
  * - **Cursiva y negrita.** [StyleKind.ITALIC] y [StyleKind.BOLD], recortadas a cada párrafo en offsets locales.
  *
  * Lo que depende de lo anterior —el epígrafe, la sangría del primer párrafo de una sección— se mira en el
@@ -50,6 +51,16 @@ private class ChapterView(
     /** El primer carácter del capítulo que no es blanco; el final del capítulo si no hay ninguno. */
     val textStart: Int = firstNonBlank(body, chapter.bodyStart, chapter.bodyEnd)
 
+    /**
+     * Donde acaba el arranque del capítulo: el principio de su primer párrafo **con palabras** —con una letra o
+     * una cifra, que es lo que el tokenizador cuenta—, o el final del capítulo si no tiene ninguno. Lo de antes
+     * sin palabras —un `* * *` o un adorno que un TXT o un PDF dejan en el cuerpo, y que `SegmentPlanner` pone al
+     * principio del primer capítulo cuando va delante de su título— es del arranque: el título que lo sigue sigue
+     * siendo el del capítulo, y no uno de dentro.
+     */
+    val openingEnd: Int =
+        paragraphsIn(body, textStart, chapter.bodyEnd).firstOrNull { hasWords(body, it) }?.first ?: chapter.bodyEnd
+
     val quotes = QuoteIndex(styles.spans.filter { it.kind == StyleKind.QUOTE })
 
     val titles: List<RichBlock.Heading> = titlesOf()
@@ -58,23 +69,26 @@ private class ChapterView(
     private val marks: List<Int> = run {
         val headings = styles.headings.map { it.bodyOffset }
         val breaks = styles.spans.filter { it.kind == StyleKind.SCENE_BREAK }.map { it.start }
-        (headings + breaks).filter { it > textStart && it < chapter.bodyEnd }
+        (headings + breaks).filter { it > openingEnd && it < chapter.bodyEnd }
     }
 
     /**
-     * Donde acaba el epígrafe: el primer párrafo detrás del título que no es una cita, o lo primero que no es
-     * un párrafo. Sin título no hay epígrafe.
+     * Donde acaba el epígrafe: el primer párrafo con palabras detrás del título que no es una cita, o lo
+     * primero que no es un párrafo. Sin título no hay epígrafe.
      */
     val epigraphEnd: Int = run {
         val firstMark = marks.minOrNull() ?: chapter.bodyEnd
-        val firstProse = paragraphsIn(body, textStart, firstMark).firstOrNull { !quotes.covers(it) }
+        val firstProse = paragraphsIn(body, openingEnd, firstMark).firstOrNull { !quotes.covers(it) }
         if (titles.isEmpty()) textStart else firstProse?.first ?: firstMark
     }
 
-    /** El arranque del capítulo, de su principio a su primer carácter: donde van su título y sus subtítulos. */
+    /**
+     * El arranque del capítulo, de su principio a su primer párrafo con palabras ([openingEnd]): donde van su
+     * título y sus subtítulos.
+     */
     fun inTitleZone(offset: Int): Boolean {
         val inChapter = offset < chapter.bodyEnd || chapter.bodyEnd >= body.length
-        return offset >= chapter.bodyStart && offset <= textStart && inChapter
+        return offset >= chapter.bodyStart && offset <= openingEnd && inChapter
     }
 
     /** Si algún título o cambio de escena de dentro del capítulo cae en `[from, to)`. */
@@ -109,9 +123,15 @@ private class SectionWalk(
             it.end > range.bodyStart
     }
 
+    /**
+     * Los bloques de la sección. La que abre el capítulo empieza por su título y sus subtítulos, también si en
+     * el arranque hay algo sin palabras ([ChapterView.openingEnd]): el título no está en el cuerpo, y la página
+     * de título lo pone arriba. Lo que el arranque tenga sin palabras va detrás, sin sangrar lo que le sigue.
+     */
     fun blocks(): List<RichBlock> {
         val pending = ArrayDeque(marks())
         val blocks = ArrayList<RichBlock>()
+        if (opensChapter) blocks += view.titles
         var afterBreak = startsAfterBreak()
         for (paragraph in paragraphsIn(view.body, range.bodyStart, range.bodyEnd)) {
             while (pending.isNotEmpty() && pending.first().bodyOffset <= paragraph.first) {
@@ -120,26 +140,25 @@ private class SectionWalk(
             }
             val block = paragraphOf(paragraph.first, paragraph.last + 1, afterBreak)
             blocks += block
-            afterBreak = block.kind != ParagraphKind.NORMAL
+            afterBreak = block.kind != ParagraphKind.NORMAL || paragraph.first < view.openingEnd
         }
         blocks += pending
         return blocks
     }
 
-    /** Los títulos y los cambios de escena de la sección, por su offset. */
+    /** Los títulos de dentro y los cambios de escena de la sección, por su offset; los del arranque, no. */
     private fun marks(): List<RichBlock> {
         val inner = view.styles.headings
             .filter { inSection(it.bodyOffset) && !view.inTitleZone(it.bodyOffset) }
             .map { RichBlock.Heading(it.text, HeadingRole.INNER, it.level, it.bodyOffset) }
         val headed = inner.map { it.bodyOffset }.toSet()
         val breaks = view.styles.spans
-            .filter { it.kind == StyleKind.SCENE_BREAK && inSection(it.start) && it.start > view.textStart }
+            .filter { it.kind == StyleKind.SCENE_BREAK && inSection(it.start) && it.start > view.openingEnd }
             .map { it.start }
             .filter { it !in headed }
             .distinct()
             .map { RichBlock.SceneBreak(it) }
-        val titles = if (opensChapter) view.titles else emptyList()
-        return (titles + inner + breaks).sortedBy { it.bodyOffset }
+        return (inner + breaks).sortedBy { it.bodyOffset }
     }
 
     /** Lo de la sección y, en la que acaba el cuerpo, lo que va detrás de su último párrafo. */
@@ -226,6 +245,15 @@ private fun paragraphsIn(
         position = newline + 1
     }
 }
+
+/**
+ * Si [paragraph] tiene alguna palabra: una letra o una cifra, que es lo que hace de un token una palabra o un
+ * número para el tokenizador (`TextScanner`). Un `* * *`, un florón o una raya sola no la tienen.
+ */
+private fun hasWords(
+    body: String,
+    paragraph: IntRange,
+): Boolean = paragraph.any { body[it].isLetterOrDigit() }
 
 /** El primer carácter de `[from, to)` que no es blanco, o [to]. */
 private fun firstNonBlank(
