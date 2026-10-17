@@ -65,6 +65,14 @@ data class Reader(
      * marcador del libro y no mira [segmentId], así que quien la pide no tiene que saber por dónde va.
      */
     val continuous: Boolean = false,
+    /**
+     * **Entrenar desde una palabra** (fase 11): «Entrenar desde aquí» en el lector en páginas pide leer de
+     * corrido el trozo [segmentId] desde esta palabra, contada desde 0 dentro del trozo —la primera de la
+     * página a la vista (G627)—, en vez de desde el marcador. Solo vale con [continuous] y sin [sessionId], y
+     * una entrada restaurada tras matar el proceso no la vuelve a usar: retoma la sesión que abrió. No va al
+     * snapshot: dice dónde empezar, no cómo se presenta.
+     */
+    val startWord: Int? = null,
 )
 
 /**
@@ -154,9 +162,16 @@ data class RetentionProbe(val probeId: String)
  * su nombre—, y desde el resumen de la tanda al terminar el libro, que lo pone en lugar del lector.
  * `BookQuizViewModel` lee [textId] del `SavedStateHandle` **con esta misma clave**: renombrarla compila y deja
  * la pantalla sin saber de qué libro preguntar, y lo que lo nota es `LectioNavGraphTest`.
+ *
+ * Con [chapterSegmentId] (fase 11, G595 y G631), el cuestionario **del capítulo** de ese segmento CHAPTER, con
+ * las preguntas de lo leído de él: otro alcance del mismo cuestionario, que tampoco es una medida. Sin él, el
+ * del libro. `BookQuizViewModel` lo lee con esta misma clave, `savedState["chapterSegmentId"]`.
  */
 @Serializable
-data class BookQuiz(val textId: String)
+data class BookQuiz(
+    val textId: String,
+    val chapterSegmentId: String? = null,
+)
 
 /** El bloque de calibración de docs/08 §7; también por el deep link `lectio://calibration`, que usa `/timing`. */
 @Serializable

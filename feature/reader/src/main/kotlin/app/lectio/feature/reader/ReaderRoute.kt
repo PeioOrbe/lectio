@@ -71,8 +71,18 @@ import kotlinx.coroutines.withContext
  * natural es que **sustituya** al lector (`popUpTo(<ruta del lector>) { inclusive = true }`), como el
  * cuestionario de un trozo, para que atrás no vuelva a un lector que ya llegó al final.
  *
- * [onStepDone] y [onOpenBookQuiz] no tienen valor por defecto, como los demás destinos: un destino olvidado
- * tiene que ser un error de compilación y no un botón que no lleva a ninguna parte (docs/09 §13).
+ * Con [startWord] (fase 11, «Entrenar desde aquí» en el lector en páginas) y [continuous], la tanda empieza
+ * en el trozo [segmentId] y en esa palabra, contada desde 0 dentro del trozo, y no en el marcador. Una entrada
+ * que el sistema restaura tras matar el proceso no la vuelve a usar: retoma la sesión que abrió.
+ *
+ * [onStoppedAt] recibe dónde se quedó una tanda de corrido —al pararla, al llegar al final del libro o al no
+ * saber qué trozo sigue—: el trozo y la palabra. No navega: el lector sigue en pantalla con el resumen de la
+ * tanda. Lo natural es apuntarlo en la entrada de debajo solo si es el lector en páginas, y no hacer nada si
+ * no lo es.
+ *
+ * [onStepDone], [onOpenBookQuiz] y [onStoppedAt] no tienen valor por defecto, como los demás destinos: un
+ * destino olvidado tiene que ser un error de compilación y no un botón que no lleva a ninguna parte (docs/09
+ * §13).
  */
 @Composable
 fun ReaderRoute(
@@ -96,12 +106,25 @@ fun ReaderRoute(
     continuous: Boolean = false,
     /** «Responder las preguntas del libro», del resumen de la tanda al terminar el libro de corrido. */
     onOpenBookQuiz: (textId: String) -> Unit,
+    /** Dónde se quedó la tanda de corrido, para el lector en páginas de debajo (fase 11). */
+    onStoppedAt: (segmentId: String, word: Int) -> Unit,
+    /** La palabra del trozo [segmentId] por la que empieza la tanda de corrido (fase 11); null, el marcador. */
+    startWord: Int? = null,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(textId, segmentId, sessionId, guided, levelId, stepIndex, continuous) {
-        viewModel.start(textId, segmentId, sessionId, guided, levelId, stepIndex, continuous = continuous)
+    LaunchedEffect(textId, segmentId, sessionId, guided, levelId, stepIndex, continuous, startWord) {
+        viewModel.start(
+            textId,
+            segmentId,
+            sessionId,
+            guided,
+            levelId,
+            stepIndex,
+            continuous = continuous,
+            startWord = startWord,
+        )
     }
-    ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk, onMeasure, onStepDone, onOpenBookQuiz)
+    ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk, onMeasure, onStepDone, onOpenBookQuiz, onStoppedAt)
 }
 
 /**
@@ -124,6 +147,8 @@ fun CalibrationRoute(
         onMeasure = {},
         onStepDone = {},
         onOpenBookQuiz = {},
+        // sin tanda de corrido no hay dónde se quedó
+        onStoppedAt = { _, _ -> },
     )
 }
 
@@ -154,6 +179,7 @@ private fun ReaderHost(
     onMeasure: (sessionId: String) -> Unit,
     onStepDone: (sessionId: String) -> Unit,
     onOpenBookQuiz: (textId: String) -> Unit,
+    onStoppedAt: (segmentId: String, word: Int) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val material by viewModel.material.collectAsStateWithLifecycle()
@@ -168,6 +194,7 @@ private fun ReaderHost(
                 is ReaderEvent.Measure -> onMeasure(event.sessionId)
                 is ReaderEvent.StepDone -> onStepDone(event.sessionId)
                 is ReaderEvent.OpenBookQuiz -> onOpenBookQuiz(event.textId)
+                is ReaderEvent.StoppedAt -> onStoppedAt(event.segmentId, event.word)
             }
         }
     }

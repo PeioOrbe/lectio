@@ -60,7 +60,9 @@ import kotlinx.coroutines.flow.first
  * salen del marcador del libro (`ObserveBookProgress`), al acabar un trozo se sigue con el siguiente sin
  * leer ([advance]) en una sesión nueva y sin navegar, y parar ([stop]) cierra la **tanda**, la suma de
  * sesiones que enseña el resumen. Cada tanda escribe en sus sesiones un `sittingId` propio, que es lo que
- * la cuenta como una sola sesión de entrenamiento (`trainingSessionsIn`).
+ * la cuenta como una sola sesión de entrenamiento (`trainingSessionsIn`). «Entrenar desde aquí» en el
+ * lector en páginas (fase 11) es una tanda que empieza en un trozo y una palabra pedidos en vez de en el
+ * marcador ([requestedStartWord]), y al parar dice dónde se quedó ([stoppedAt], [endAt]).
  *
  * Con nivel es una **sesión del programa** (docs/07 §6): modo 5 con la presentación del nivel
  * congelada, `origin = LEVEL_PROGRAM`, la guía y las palabras por fijación bloqueadas ([locks]), y al
@@ -86,6 +88,13 @@ internal class FreeSession(
      * lo que vale es [continuous], que lo decide [ContinuousReading.applies] al preparar.
      */
     private val requestedContinuous: Boolean = false,
+    /**
+     * La palabra del trozo pedido ([requestedSegmentId]) por la que empieza la tanda: la de «Entrenar desde
+     * aquí» en el lector cómodo (fase 11, G627), contada desde 0 dentro del trozo. Manda sobre el marcador
+     * del libro, solo de corrido y solo si no se pidió ninguna sesión que retomar, y se mira una vez, al
+     * preparar por primera vez ([takeStartWord]): ni G12 ni «Seguir leyendo» la vuelven a usar.
+     */
+    private var requestedStartWord: Int? = null,
     /**
      * Cada vez que [open] abre o retoma una sesión, con su id: el lector la apunta para encontrarla si el
      * sistema mata el proceso (docs/10 §103d). Lo llaman la primera, la de cada trozo de corrido, la de
@@ -177,13 +186,23 @@ internal class FreeSession(
      * pantalla restaurada encima del inicio no pasa por `resumable`. Si eso cierra la pedida, su mismo trozo
      * se lee en una sesión nueva desde la primera palabra, con su modo y su nivel ([expired]); de corrido lo
      * resuelve el marcador, con una continuación en la palabra exacta.
+     *
+     * **Desde una palabra** (fase 11, [requestedStartWord]): de corrido y sin sesión pedida, la tanda empieza
+     * en el trozo pedido y en esa palabra, y ni se mira el marcador ni se pasa por `resumable`. Si no es la
+     * 0, es una continuación como cualquier otra —hereda lo de antes sin contarlo y nunca es completa—, y una
+     * sesión abierta de ese trozo no se retoma: «Entrenar desde aquí» dice dónde empezar.
      */
     override suspend fun prepare(): ReadingMaterial? {
         val firstChoice = chosenSegment == null
         bodyMissing = false
+        // antes de mirarla: una sesión pedida manda sobre la palabra pedida también si caduca al mirarla
+        val askedAny = resumeSessionId != null
         val asked = takeAsked()
         var resumed = asked.resumed
-        val mark = if (firstChoice && requestedContinuous && resumed == null) bookmark() else null
+        val startAt = takeStartWord(firstChoice, askedAny)
+        // de corrido, al empezar la tanda sin sesión que retomar, manda el marcador; con palabra pedida, no
+        val byMarker = firstChoice && requestedContinuous && resumed == null
+        val mark = if (byMarker && startAt == null) bookmark() else null
         if (mark?.open != null) resumed = mark.open
         resumedSession = resumed
         val origin = ReaderProgram.origin(level, role, requestedGuided, resumed, calibration = false, use.levelTable)
@@ -195,8 +214,8 @@ internal class FreeSession(
             previous = chosenSegment,
             resuming = resumed != null,
             resumedSegmentId = resumed?.segmentId,
-            // de corrido manda el marcador; sin trozo que seguir (el libro está terminado), el primero; y la
-            // sesión pedida que acaba de caducar, el suyo
+            // de corrido manda el marcador; sin trozo que seguir (el libro está terminado), el primero; la
+            // sesión pedida que acaba de caducar, el suyo; y desde una palabra (fase 11), el pedido
             requested = if (mark != null) mark.segmentId else requestedSegmentId ?: asked.lapsedSegmentId,
             // troceándolo si hace falta (los de la fase 1 se guardaron sin trozos); si no se puede —un
             // texto con trozos ya leídos, un fallo al guardar— se lee entero: no poder partirlo no es
@@ -211,6 +230,8 @@ internal class FreeSession(
         segmentId = m?.segment?.id
         book = m?.book
         continuous = m?.segment != null && ContinuousReading.applies(requestedContinuous, level, m.text)
+        // la palabra pedida, solo si de verdad se lee de corrido: un texto curado o con nivel, desde la 0
+        if (startAt != null) bookmarkWord = startAt.takeIf { continuous }
         if (m == null || !guided) return m
         return m.withSnapshot(ReaderPresentation.presented(m.snapshot, guided = true, level))
     }
@@ -236,6 +257,21 @@ internal class FreeSession(
             resumed = after?.takeIf { it.isOpen && it.mode.canResume },
             lapsedSegmentId = lapsed?.let(::expired),
         )
+    }
+
+    /**
+     * La palabra pedida ([requestedStartWord]), que se consume aquí la primera vez, valga o no: cuenta solo al
+     * preparar por primera vez ([firstChoice]), de corrido y si no se pidió ninguna sesión ([askedAny], que se
+     * mira antes de [takeAsked]). Con una sesión pedida que acaba de caducar tampoco cuenta, y entonces manda
+     * el marcador ([bookmark]): esa palabra era la de antes de la sesión, y el marcador ya sabe por dónde iba.
+     */
+    private fun takeStartWord(
+        firstChoice: Boolean,
+        askedAny: Boolean,
+    ): Int? {
+        val word = requestedStartWord
+        requestedStartWord = null
+        return word?.takeIf { firstChoice && !askedAny && requestedContinuous }
     }
 
     /** Lo que [takeAsked] sabe de la sesión pedida: la que se retoma y el trozo de la que acaba de caducar. */
@@ -308,8 +344,10 @@ internal class FreeSession(
         resumedSession = null
         var p = SessionProgress(m.tokens, compiled.items, m.content)
         // la palabra de partida: la que trae la pasada (G12, o el trozo siguiente de corrido, que empieza en
-        // su marcador o en 0), la del marcador al empezar una tanda, o la primera
-        var word = carried?.word ?: bookmarkWord ?: 0
+        // su marcador o en 0), la del marcador —o la pedida desde una página (fase 11)— al empezar una tanda,
+        // o la primera. Las dos de la tanda se acotan a las palabras del trozo: la pedida la contó otra
+        // pantalla, y una palabra que no está no puede ser el principio de nada
+        var word = carried?.word ?: bookmarkWord?.coerceIn(0, (p.wordCount - 1).coerceAtLeast(0)) ?: 0
         bookmarkWord = null
         var carriedWpm = carried?.wpm
         if (resumed != null) {
@@ -597,6 +635,21 @@ internal class FreeSession(
 
     /** El final del trozo que se acaba de leer, que al llegar al final del libro es el final del libro. */
     fun endPlace(): BookPlace? = book?.let { it.placeAt(it.chunkWords) }
+
+    /**
+     * Dónde se paró, para el lector en páginas que mandó entrenar desde una de ellas (fase 11, G628): el trozo
+     * y la palabra siguiente a la última vista, contada desde 0 dentro del trozo. Es la misma palabra que
+     * [stoppedPlace] y que el marcador del libro, así que la página, el resumen de la tanda y la ficha dicen
+     * lo mismo. null sin trozo.
+     */
+    fun stoppedAt(): Pair<String, Int>? = segmentId?.let { it to ((progress?.lastSeenWord ?: -1) + 1) }
+
+    /**
+     * El final del trozo que se acaba de leer como lugar al que volver (fase 11): el trozo y su número de
+     * palabras, una más allá de la última, como [endPlace]. Al llegar al final del libro, el lector en páginas
+     * aterriza con ella en «Fin». null sin trozo.
+     */
+    fun endAt(): Pair<String, Int>? = book?.let { b -> segmentId?.let { it to b.chunkWords } }
 
     /** La oferta del cuestionario del libro de este texto, ahora; null si no se puede leer. */
     suspend fun bookQuizOffer(): BookQuizOffer? = tolerantly { use.bookQuizOffer(textId).first() }

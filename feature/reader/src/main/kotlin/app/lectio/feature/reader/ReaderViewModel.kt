@@ -85,6 +85,18 @@ sealed interface ReaderEvent {
      * la tanda ya está cerrada y no queda nada que hacer en él.
      */
     data class OpenBookQuiz(val textId: String) : ReaderEvent
+
+    /**
+     * Dónde se quedó una tanda de corrido al pararla, al llegar al final del libro o al no saber qué trozo
+     * sigue (fase 11, G628): el trozo y la palabra contada desde 0 dentro de él —al final del libro, una más
+     * allá de la última—. Lo recoge el lector en páginas que mandó entrenar desde una de ellas, para volver a
+     * esa palabra. **No es navegar**: el lector se queda donde está, con el resumen de la tanda, y la
+     * navegación solo lo apunta si debajo hay un lector en páginas; si no, no hace nada.
+     */
+    data class StoppedAt(
+        val segmentId: String,
+        val word: Int,
+    ) : ReaderEvent
 }
 
 /**
@@ -113,7 +125,9 @@ sealed interface ReaderEvent {
  * de la pila y un ViewModel por trozo, y perdería la suma de la tanda—. Parar, o llegar al final del libro,
  * enseña el resumen de la tanda ([ReaderUiState.SittingEnded]) sin salir del lector, con «Seguir leyendo»
  * y, al final, el cuestionario del libro. Entre dos trozos solo la cuenta atrás de siempre: ningún `delay`
- * nuevo (regla 4), y el trozo siguiente se prepara cuando el anterior ya no presenta (docs/02 §5).
+ * nuevo (regla 4), y el trozo siguiente se prepara cuando el anterior ya no presenta (docs/02 §5). Desde el
+ * lector en páginas (fase 11) la tanda empieza en la palabra que se pide, y al terminarse dice dónde se
+ * quedó ([ReaderEvent.StoppedAt]) para que las páginas vuelvan ahí.
  *
  * **Lo que falla al escribir** (docs/07 §8) no se lleva el proceso: todo lo que escribe en la base —abrir la
  * sesión, cada fragmento, cerrarla, salir— corre en [guarded], cuyo manejador lo registra y deja la pantalla
@@ -264,8 +278,13 @@ class ReaderViewModel internal constructor(
      * libro y [segmentId] no cuenta; con [sessionId] se retoma esa sesión y después se sigue encadenando. Es
      * una petición: un texto curado o una lectura con nivel se leen como siempre (`ContinuousReading.applies`).
      *
+     * Con [startWord] (fase 11, «Entrenar desde aquí» en el lector en páginas), de corrido y sin [sessionId],
+     * la tanda empieza en el trozo [segmentId] y en esa palabra, contada desde 0 dentro del trozo, en vez de
+     * en el marcador del libro. Al parar, el lector dice dónde se quedó ([ReaderEvent.StoppedAt]).
+     *
      * Si esta entrada ya abrió una sesión libre antes de que el sistema matara el proceso
-     * ([OPENED_SESSION_KEY]), manda ella sobre [sessionId] ([restoreOpened]).
+     * ([OPENED_SESSION_KEY]), manda ella sobre [sessionId] y sobre [startWord] ([restoreOpened]): la palabra
+     * pedida es la de antes de leer, y la sesión sabe por dónde iba; si caducó, el marcador lo sabe también.
      */
     // Los argumentos de la ruta del lector, uno a uno; y tres salidas: ya empezado, restaurado tras matar el
     // proceso, o empezar de verdad.
@@ -278,12 +297,14 @@ class ReaderViewModel internal constructor(
         levelId: Int? = null,
         stepIndex: Int? = null,
         continuous: Boolean = false,
+        startWord: Int? = null,
     ) {
         if (startedOnce) return
         startedOnce = true
         fun free(
             text: String,
             resume: String?,
+            fromWord: Int?,
         ) = FreeSession(
             use = use,
             textId = text,
@@ -292,17 +313,19 @@ class ReaderViewModel internal constructor(
             requestedGuided = guided,
             levelId = levelId,
             requestedContinuous = continuous,
+            requestedStartWord = fromWord,
             onOpened = ::rememberOpened,
         )
         val opened = savedState.get<String>(OPENED_SESSION_KEY)
         if (stepIndex == null && textId != null && opened != null) {
-            val restored = free(textId, resume = opened)
+            // sin la palabra pedida: la sesión que se retoma sabe por dónde iba
+            val restored = free(textId, resume = opened, fromWord = null)
             guarded.launch { restoreOpened(opened, restored) }
             return
         }
         binding = when {
             stepIndex != null && sessionId != null -> StepSession(use, sessionId, stepIndex)
-            stepIndex == null && textId != null -> free(textId, resume = sessionId)
+            stepIndex == null && textId != null -> free(textId, resume = sessionId, fromWord = startWord)
             else -> null
         }
         if (binding == null) {
@@ -728,7 +751,8 @@ class ReaderViewModel internal constructor(
      * velocidad que se llevaba al acabar este y desde su marcador —su primera palabra si nadie lo empezó; si
      * se leyó a medias, la siguiente a la última leída (R7)—, con la cuenta atrás de siempre y sin resumen;
      * los avisos previos no vuelven a salir. Sin trozo detrás, el resumen de la tanda con el final del libro;
-     * si no se sabe qué sigue, el resumen de la tanda como si se hubiera parado.
+     * si no se sabe qué sigue, el resumen de la tanda como si se hubiera parado, y dónde se quedó
+     * ([ReaderEvent.StoppedAt]), como al parar.
      */
     private suspend fun continueSitting(
         b: FreeSession,
@@ -741,28 +765,34 @@ class ReaderViewModel internal constructor(
                 beginPass(b.carriedToNext(s.wpm))
             }
             is ContinuousStep.BookEnd -> endSitting(b, step)
-            ContinuousStep.Unavailable -> _uiState.value = ReaderUiState.SittingEnded(
-                ContinuousReading.summary(b.textId, b.sittingSessions(), b.stoppedPlace(), bookFinished = false),
-            )
+            ContinuousStep.Unavailable -> {
+                _uiState.value = ReaderUiState.SittingEnded(
+                    ContinuousReading.summary(b.textId, b.sittingSessions(), b.stoppedPlace(), bookFinished = false),
+                )
+                handBack(b.stoppedAt())
+            }
         }
     }
 
     /**
      * Parar de corrido (fase 9): la sesión del trozo se cierra incompleta con el fragmento ya guardado, y
      * sale el resumen de la tanda sin salir del lector. Ni salida ni cuestionario: la palabra queda para
-     * «Seguir leyendo», y de corrido no se mide nada.
+     * «Seguir leyendo», y de corrido no se mide nada. Y se dice dónde se quedó ([ReaderEvent.StoppedAt],
+     * fase 11), por si quien la abrió fue el lector en páginas: es la misma palabra que la del resumen.
      */
     private suspend fun stopSitting(b: FreeSession) {
         b.stop()
         _uiState.value = ReaderUiState.SittingEnded(
             ContinuousReading.summary(b.textId, b.sittingSessions(), b.stoppedPlace(), bookFinished = false),
         )
+        handBack(b.stoppedAt())
     }
 
     /**
      * El final del libro de corrido: el resumen de la tanda con el final del trozo como lugar, terminado solo
-     * si no queda ningún trozo sin leer (H13). La oferta del cuestionario del libro llega después, como el
-     * trozo siguiente del resumen de un trozo: el resumen no la espera para enseñarse.
+     * si no queda ningún trozo sin leer (H13), y ese mismo final como lugar al que volver
+     * ([ReaderEvent.StoppedAt], fase 11). La oferta del cuestionario del libro llega después, como el trozo
+     * siguiente del resumen de un trozo: el resumen no la espera para enseñarse.
      */
     private suspend fun endSitting(
         b: FreeSession,
@@ -778,6 +808,7 @@ class ReaderViewModel internal constructor(
                 chunksLeft = end.chunksLeft,
             ),
         )
+        handBack(b.endAt())
         val offer = b.bookQuizOffer()
         _uiState.update { state ->
             (state as? ReaderUiState.SittingEnded)
@@ -875,6 +906,11 @@ class ReaderViewModel internal constructor(
 
     private fun emit(event: ReaderEvent) {
         viewModelScope.launch { _events.send(event) }
+    }
+
+    /** Dónde se quedó la tanda ([ReaderEvent.StoppedAt]), el trozo y su palabra; nada si no se leía un trozo. */
+    private fun handBack(place: Pair<String, Int>?) {
+        place?.let { (segmentId, word) -> emit(ReaderEvent.StoppedAt(segmentId, word)) }
     }
 
     internal companion object {

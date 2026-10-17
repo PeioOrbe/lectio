@@ -113,12 +113,16 @@ class ReaderContinuousTest : StringSpec({
             summary.chunksLeft shouldBe 0
             summary.offerBookQuiz shouldBe false
             // el lector y la ficha dicen lo mismo: donde se paró es donde «Seguir leyendo» vuelve
-            summary.place shouldBe rig.progressOf(text.id).shouldNotBeNull().place.shouldNotBeNull().toLabel()
+            val progress = rig.progressOf(text.id).shouldNotBeNull()
+            summary.place shouldBe progress.place.shouldNotBeNull().toLabel()
             summary.place.shouldNotBeNull().finished shouldBe false
-            // ni salida ni cuestionario: la tanda se queda en el lector hasta que se sale
-            rig.events.shouldBeEmpty()
+            // ni salida ni cuestionario: la tanda se queda en el lector hasta que se sale, y solo dice dónde se
+            // quedó (fase 11), que es esa misma palabra
+            val marker = progress.position.shouldNotBeNull()
+            val stoppedAt = ReaderEvent.StoppedAt(marker.chunk.segment.id, marker.word)
+            rig.events shouldContainExactly listOf(stoppedAt)
             rig.send(vm, ReaderIntent.Leave)
-            rig.events shouldContainExactly listOf(ReaderEvent.Exit)
+            rig.events shouldContainExactly listOf(stoppedAt, ReaderEvent.Exit)
         }
     }
 
@@ -140,7 +144,8 @@ class ReaderContinuousTest : StringSpec({
             // ni «0 WPM» ni ninguna otra cifra: no se presentó nada que medir
             summary.achievedWpm.shouldBeNull()
             summary.chunksFinished shouldBe 0
-            rig.events.shouldBeEmpty()
+            // ni salida ni cuestionario; dónde se quedó (fase 11) es la primera palabra, por la que iba a empezar
+            rig.events shouldContainExactly listOf(ReaderEvent.StoppedAt(stopped.segmentId.shouldNotBeNull(), 0))
         }
     }
 
@@ -437,14 +442,17 @@ class ReaderContinuousTest : StringSpec({
                 s.completed shouldBe true
                 s.sittingId shouldBe rig.sessions.all.first().id
             }
-            rig.events.shouldBeEmpty()
+            // ni salida ni cuestionario por sí solo; dónde se quedó (fase 11) es el final del último trozo
+            val last = rig.texts.segments(text.id, SegmentKind.CHUNK).last()
+            val end = ReaderEvent.StoppedAt(last.id, last.wordCount)
+            rig.events shouldContainExactly listOf(end)
 
             // un doble toque —o Intro con teclado, o TalkBack— con el resumen aún en pantalla durante el
             // fundido: la navegación recibe un solo cuestionario, y ninguno más después (R6)
             rig.send(vm, ReaderIntent.OpenBookQuiz, ReaderIntent.OpenBookQuiz)
-            rig.events shouldContainExactly listOf(ReaderEvent.OpenBookQuiz(text.id))
+            rig.events shouldContainExactly listOf(end, ReaderEvent.OpenBookQuiz(text.id))
             rig.send(vm, ReaderIntent.OpenBookQuiz)
-            rig.events shouldContainExactly listOf(ReaderEvent.OpenBookQuiz(text.id))
+            rig.events shouldContainExactly listOf(end, ReaderEvent.OpenBookQuiz(text.id))
         }
     }
 
@@ -460,7 +468,9 @@ class ReaderContinuousTest : StringSpec({
             summary.bookFinished shouldBe true
             summary.offerBookQuiz shouldBe false
             summary.bookQuizTurnedOff shouldBe true
-            rig.events.shouldBeEmpty()
+            // ni salida ni cuestionario: solo dónde se quedó (fase 11), el final del único trozo
+            val only = rig.texts.segments(text.id, SegmentKind.CHUNK).single()
+            rig.events shouldContainExactly listOf(ReaderEvent.StoppedAt(only.id, only.wordCount))
         }
     }
 
@@ -644,8 +654,10 @@ class ReaderContinuousTest : StringSpec({
             restored.start(text.id, segmentId = null, sessionId = null, continuous = true)
             rig.settle()
 
+            // lo primero lo dijo el lector de antes al llegar al final (fase 11): el restaurado ya no lo repite
+            val last = rig.texts.segments(text.id, SegmentKind.CHUNK).last()
             withClue("la última sesión de la tanda está cerrada: se sale, sin abrir el primer trozo otra vez") {
-                rig.events shouldContainExactly listOf(ReaderEvent.Exit)
+                rig.events shouldContainExactly listOf(ReaderEvent.StoppedAt(last.id, last.wordCount), ReaderEvent.Exit)
                 restored.material.value.shouldBeNull()
                 rig.sessions.all shouldBe before
             }

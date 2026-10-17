@@ -224,7 +224,10 @@ internal class ReaderRig(
     suspend fun progressOf(textId: String): BookProgress? =
         ObserveBookProgress(ObserveTextOverview(texts, sessions), sessions)(textId).first()
 
-    /** Lo que hace la ruta al abrir el lector: arrancar, esperar el material, medirlo. */
+    /**
+     * Lo que hace la ruta al abrir el lector: arrancar, esperar el material, medirlo. Con [startWord], como
+     * «Entrenar desde aquí» en el lector en páginas (fase 11).
+     */
     @Suppress("LongParameterList") // los argumentos de la ruta del lector, uno a uno
     fun open(
         vm: ReaderViewModel,
@@ -234,8 +237,9 @@ internal class ReaderRig(
         guided: Boolean = false,
         levelId: Int? = null,
         continuous: Boolean = false,
+        startWord: Int? = null,
     ) {
-        vm.start(textId, segmentId, sessionId, guided, levelId, continuous = continuous)
+        vm.start(textId, segmentId, sessionId, guided, levelId, continuous = continuous, startWord = startWord)
         settle()
         compile(vm)
     }

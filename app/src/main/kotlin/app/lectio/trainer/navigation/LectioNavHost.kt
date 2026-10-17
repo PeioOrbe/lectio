@@ -186,6 +186,7 @@ internal fun NavGraphBuilder.lectioGraph(
             levelId = route.levelId,
             stepIndex = route.stepIndex,
             continuous = route.continuous,
+            startWord = route.startWord,
             // en un paso, al anfitrión de debajo: si al salir se cerró la sesión, él lleva al inicio
             onExit = { navController.leaveStep<Reader>() },
             onOpenSettings = { navController.navigate(Settings) },
@@ -211,6 +212,10 @@ internal fun NavGraphBuilder.lectioGraph(
                 }
             },
             onStepDone = backToHost,
+            // Dónde se quedó una tanda de corrido (fase 11, G628). Provisional mientras no existe el lector en
+            // páginas: hoy no hay ninguno debajo al que devolverlo, y no se navega a ninguna parte. Lo cambia
+            // la oleada que cablea ese destino por la función que lo apunta en su entrada.
+            onStoppedAt = { _, _ -> },
         )
     }
     composable<Conventional> { entry ->
