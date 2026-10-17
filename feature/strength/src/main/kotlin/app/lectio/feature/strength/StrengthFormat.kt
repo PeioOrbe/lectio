@@ -72,25 +72,46 @@ internal data class SizeParts(
 
 /**
  * [bytes] en **unidades decimales** (1 GB = 10⁹ bytes), las mismas del «4 GB» de `StrengthPreflight.MIN_FREE_BYTES`:
- * por debajo de 1 GB, megas sin decimales; desde 1 GB, gigas con uno. Redondeado hacia abajo, como las duraciones: una
- * subida a medias no dice nunca que lleva más de lo que lleva, y «3,4 de 3,4 GB» solo sale con todo enviado o casi.
+ * por debajo de 10 MB, megas con un decimal; hasta 1 GB, megas sin decimales; desde 1 GB, gigas con uno. Redondeado
+ * hacia abajo, como las duraciones: una subida a medias no dice nunca que lleva más de lo que lleva, y «3,4 de 3,4 GB»
+ * solo sale con todo enviado o casi. El decimal de abajo es para que una grabación corta no se lea como la mitad: sin
+ * él, 1,98 MB salían como «1 MB» (visto en el emulador el 17-10-2026).
  */
 internal fun sizeParts(
     bytes: Long,
     locale: Locale,
 ): SizeParts {
     val safe = bytes.coerceAtLeast(0)
-    return if (safe < BYTES_PER_GB) {
-        SizeParts(NumberFormat.getIntegerInstance(locale).format(safe / BYTES_PER_MB), SizeUnit.MB)
-    } else {
-        val gigas = BigDecimal.valueOf(safe).divide(BigDecimal.valueOf(BYTES_PER_GB), 1, RoundingMode.DOWN)
-        val format = NumberFormat.getNumberInstance(locale).apply {
-            minimumFractionDigits = 1
-            maximumFractionDigits = 1
-        }
-        SizeParts(format.format(gigas), SizeUnit.GB)
+    return when {
+        safe < BYTES_PER_MB * ONE_DECIMAL_BELOW_MB -> SizeParts(oneDecimal(safe, BYTES_PER_MB, locale), SizeUnit.MB)
+        safe < BYTES_PER_GB -> SizeParts(wholeUnits(safe, BYTES_PER_MB, locale), SizeUnit.MB)
+        else -> SizeParts(oneDecimal(safe, BYTES_PER_GB, locale), SizeUnit.GB)
     }
 }
+
+/** [bytes] entre [unit], sin decimales y hacia abajo. */
+private fun wholeUnits(
+    bytes: Long,
+    unit: Long,
+    locale: Locale,
+): String = NumberFormat.getIntegerInstance(locale).format(bytes / unit)
+
+/** [bytes] entre [unit], con un decimal y hacia abajo. */
+private fun oneDecimal(
+    bytes: Long,
+    unit: Long,
+    locale: Locale,
+): String {
+    val value = BigDecimal.valueOf(bytes).divide(BigDecimal.valueOf(unit), 1, RoundingMode.DOWN)
+    val format = NumberFormat.getNumberInstance(locale).apply {
+        minimumFractionDigits = 1
+        maximumFractionDigits = 1
+    }
+    return format.format(value)
+}
+
+/** Por debajo de cuántos megas el tamaño lleva un decimal. */
+private const val ONE_DECIMAL_BELOW_MB = 10L
 
 /** Los gigas enteros de [bytes], hacia abajo: el «4 GB» del aviso de espacio, que es un umbral y no una medida. */
 internal fun wholeGigabytes(bytes: Long): Long = bytes.coerceAtLeast(0) / BYTES_PER_GB

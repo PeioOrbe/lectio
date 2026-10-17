@@ -42,8 +42,14 @@ class StrengthFormatTest : StringSpec({
         }
     }
 
-    "los tamaños, en unidades decimales: megas enteros por debajo del giga, gigas con un decimal, hacia abajo" {
+    "los tamaños, en unidades decimales: megas con un decimal por debajo de 10, enteros hasta el giga, gigas con uno" {
         val spanish = Locale.forLanguageTag("es-ES")
+        withClue("una grabación corta no se lee como la mitad: 1,98 MB es «1,9», no «1»") {
+            sizeParts(1_976_551L, spanish) shouldBe SizeParts("1,9", SizeUnit.MB)
+        }
+        sizeParts(0L, spanish) shouldBe SizeParts("0,0", SizeUnit.MB)
+        sizeParts(9_999_999L, spanish) shouldBe SizeParts("9,9", SizeUnit.MB)
+        sizeParts(10_000_000L, spanish) shouldBe SizeParts("10", SizeUnit.MB)
         sizeParts(60_000_000L, spanish) shouldBe SizeParts("60", SizeUnit.MB)
         sizeParts(999_999_999L, spanish) shouldBe SizeParts("999", SizeUnit.MB)
         sizeParts(1_000_000_000L, spanish) shouldBe SizeParts("1,0", SizeUnit.GB)
