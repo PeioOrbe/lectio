@@ -70,11 +70,14 @@ internal object RichPageFixture {
     /** El ancho del lienzo: el renglón con un margen igual a cada lado (G618). */
     const val CANVAS_WIDTH = 1_020
 
+    /** El interlineado del lector cómodo por defecto. */
+    private const val LINE_HEIGHT_EM = 1.6f
+
     /** El estilo con que mide el lector cómodo, sin guiones (ver arriba). */
     val STYLE = TextStyle(
         fontFamily = LiterataFontFamily,
         fontSize = 19.sp,
-        lineHeight = 1.6.em,
+        lineHeight = LINE_HEIGHT_EM.em,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
         textAlign = TextAlign.Justify,
         localeList = LocaleList("es"),
@@ -87,6 +90,17 @@ internal object RichPageFixture {
         val context = RuntimeEnvironment.getApplication()
         val measurer = TextMeasurer(createFontFamilyResolver(context), Density(context), LayoutDirection.Ltr, 0)
         return measurer.measure(AnnotatedString(text), STYLE, constraints = Constraints(maxWidth = COLUMN_PX))
+    }
+
+    /**
+     * Un cambio de escena medido como lo mide el lector cómodo: un espacio, en un renglón con el alto de dos
+     * del cuerpo y sin justificar.
+     */
+    fun measureSceneBreak(): TextLayoutResult {
+        val context = RuntimeEnvironment.getApplication()
+        val measurer = TextMeasurer(createFontFamilyResolver(context), Density(context), LayoutDirection.Ltr, 0)
+        val style = STYLE.copy(lineHeight = (LINE_HEIGHT_EM * 2).em, textAlign = TextAlign.Start)
+        return measurer.measure(AnnotatedString(" "), style, constraints = Constraints(maxWidth = COLUMN_PX))
     }
 
     /**

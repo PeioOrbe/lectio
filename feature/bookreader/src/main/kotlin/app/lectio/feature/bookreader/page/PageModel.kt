@@ -207,8 +207,9 @@ enum class Decoration {
 
 /**
  * Un trozo de página maquetado: los renglones [firstLine] a [lastLine] de [layout], dibujados con su techo a
- * [top] píxeles del borde de arriba de la página y con su borde izquierdo en [left]. Un cambio de escena no
- * tiene maqueta, tiene [decoration]. [offsets] lleva los de [layout] al cuerpo y vuelve.
+ * [top] píxeles del borde de arriba de la página y con su borde izquierdo en [left]. Un cambio de escena lleva
+ * [decoration]: el paginador le da una maqueta en blanco que solo marca su franja, y el lienzo dibuja ahí sus
+ * puntos y nunca su texto. [offsets] lleva los de [layout] al cuerpo y vuelve.
  *
  * El [layout] es **el mismo** que se midió para cortar (G602): paginar y dibujar no pueden discrepar.
  */

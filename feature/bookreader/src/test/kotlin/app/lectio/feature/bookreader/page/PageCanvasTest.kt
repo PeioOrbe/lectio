@@ -107,6 +107,49 @@ class PageCanvasTest {
         pixels[runs[1].center().toInt(), middle] shouldBe Color.Green
     }
 
+    /**
+     * Como lo deja el paginador: una maqueta en blanco de un solo renglón con el alto de dos, que solo marca la
+     * franja. Los puntos van en su centro, del tamaño de un renglón del cuerpo, y el blanco no pinta nada.
+     */
+    @Test
+    fun conLaMaquetaEnBlancoDelPaginadorLosPuntosVanEnElCentroDeSuFranja() {
+        val text = RichPageFixture.measure(PARAGRAPH_B)
+        val line = text.getLineBottom(1) - text.getLineTop(1)
+        val blank = RichPageFixture.measureSceneBreak()
+        val paragraph = LaidOutSlice(text, 0, 1, 100f, LEFT_PX, null, OffsetMap.startingAt(0))
+        val sceneTop = paragraph.bottomOf(text) + 20f
+        val scene = LaidOutSlice(blank, 0, 0, sceneTop, LEFT_PX, Decoration.SCENE_BREAK, OffsetMap.startingAt(0))
+        val page = LaidOutPage(SectionKey(0, 0), 0, 0, 0, listOf(paragraph, scene))
+        val height = (scene.bottomOf(blank) + line).toInt()
+        val pixels = RichPageFixture.render(CANVAS_WIDTH, height) {
+            drawComfortPage(page, Color.Blue, Color.Green, emptyList(), null)
+        }
+        withClue("la franja mide dos renglones del cuerpo") {
+            (scene.bottomOf(blank) - sceneTop) shouldBe (2 * line plusOrMinus 2f)
+        }
+        val green = buildList {
+            for (y in 0 until height) {
+                for (x in 0 until CANVAS_WIDTH) {
+                    if (pixels[x, y].isGreen()) add(x to y)
+                }
+            }
+        }
+        withClue("hay adorno, y solo en su franja") {
+            green.size shouldBeGreaterThan 0
+            green.all { (_, y) -> y >= sceneTop && y <= scene.bottomOf(blank) } shouldBe true
+        }
+        val middle = (green.minOf { it.second } + green.maxOf { it.second }) / 2
+        withClue("a media altura de la franja") { middle.toFloat() shouldBe (sceneTop + line plusOrMinus 2f) }
+        withClue("tres puntos, el de en medio en el centro") {
+            val runs = greenRuns(pixels, middle)
+            runs shouldHaveSize 3
+            runs[1].center() shouldBe (CANVAS_WIDTH / 2f plusOrMinus 1.5f)
+        }
+        withClue("el texto de la maqueta en blanco no pinta nada del color del texto") {
+            pixels.count(sceneTop.toInt()..scene.bottomOf(blank).toInt()) { it == Color.Blue } shouldBe 0
+        }
+    }
+
     /** Si el corte de página parte el adorno, el trozo de su segundo renglón es solo un renglón en blanco. */
     @Test
     fun laSegundaMitadDeUnCambioDeEscenaNoRepiteElAdorno() {

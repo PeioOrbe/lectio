@@ -44,10 +44,12 @@ fun DrawScope.drawComfortPage(
     for (i in page.slices.indices) {
         val slice = page.slices[i]
         val layout = slice.layout
-        if (layout != null) {
-            drawSliceText(slice, layout, text)
-        } else if (slice.decoration == Decoration.SCENE_BREAK) {
+        if (slice.decoration == Decoration.SCENE_BREAK) {
+            // el adorno puede traer una maqueta en blanco que solo marca su franja (el paginador la mide así):
+            // no hay texto que pintar, solo los puntos
             drawSceneBreak(slice, lineHeight, decor)
+        } else if (layout != null) {
+            drawSliceText(slice, layout, text)
         }
     }
 }
@@ -75,11 +77,18 @@ private fun DrawScope.drawSceneBreak(
     lineHeight: Float,
     color: Color,
 ) {
-    if (slice.firstLine != 0 || lineHeight <= 0f) return
-    val lines = slice.lastLine - slice.firstLine + 1
-    val centerY = slice.top + lines * lineHeight / 2f
-    val radius = lineHeight * SCENE_DOT_RADIUS
-    val gap = lineHeight * SCENE_DOT_GAP
+    if (slice.firstLine != 0) return
+    val layout = slice.layout
+    // con maqueta, el renglón de referencia sale del propio adorno si la página no tiene otro: mide dos de texto
+    val unit = if (lineHeight > 0f || layout == null) lineHeight else layout.blankLineHeight() / 2f
+    if (unit <= 0f) return
+    val centerY = if (layout != null) {
+        (slice.top + slice.bottomOf(layout)) / 2f
+    } else {
+        slice.top + (slice.lastLine - slice.firstLine + 1) * unit / 2f
+    }
+    val radius = unit * SCENE_DOT_RADIUS
+    val gap = unit * SCENE_DOT_GAP
     for (k in -1..1) drawCircle(color, radius, Offset(size.width / 2f + k * gap, centerY))
 }
 
@@ -92,12 +101,16 @@ private fun referenceLineHeight(page: LaidOutPage): Float {
     var lowest = 0f
     for (i in page.slices.indices) {
         val slice = page.slices[i]
-        val layout = slice.layout ?: continue
+        // el adorno no es un renglón de texto aunque lleve maqueta
+        val layout = slice.layout.takeIf { slice.decoration == null } ?: continue
         val height = layout.getLineBottom(slice.firstLine) - layout.getLineTop(slice.firstLine)
         if (height > 0f && (lowest == 0f || height < lowest)) lowest = height
     }
     return lowest
 }
+
+/** El alto del primer renglón de una maqueta. */
+private fun TextLayoutResult.blankLineHeight(): Float = getLineBottom(0) - getLineTop(0)
 
 /** El radio de cada punto del adorno, en renglones: el de un punto de la letra, más o menos. */
 private const val SCENE_DOT_RADIUS = 0.045f
