@@ -266,6 +266,11 @@ interface PageSource {
     /**
      * La página que contiene [bodyOffset]. Si las fronteras de su capítulo ya llegan hasta él, la de verdad;
      * si no, una provisional ([LaidOutPage.provisional]) que empieza en el párrafo de [bodyOffset].
+     *
+     * Para ir a la página de una **palabra** —el marcador, el regreso del RSVP, la primera de la página que se
+     * veía antes de repaginar— se pide con `BodyWordMap.landingOffsetOf(palabra)`, el último carácter de su
+     * núcleo, y no con `startOffsetOf`: una palabra partida entre dos páginas empieza en la anterior y es de la
+     * siguiente.
      */
     suspend fun pageAt(bodyOffset: Int): LaidOutPage
 
