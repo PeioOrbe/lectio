@@ -770,7 +770,7 @@ Un fichero propio y no un MP4 (G741): el MP4 de `MediaMuxer` escribe su índice 
 
 `StrengthCameraController` (`:data:strength`, G743): CameraX con la frontal, un `Preview` a 16:9 lo más cerca de lo pedido, con la frecuencia fija —la más cercana que admita la cámara— y, al grabar, la superficie de un `MediaCodec` H.264 en perfil Baseline, sin fotogramas B, un fotograma clave por segundo 🟦 y la tasa acotada a lo que admita el códec. **Vive en el proceso con su propio `LifecycleOwner`**, no en una pantalla. Antes de grabar, su superficie es el encuadre (`CameraXViewfinder` de `camera-compose`, en la pantalla de Fuerza); al grabar, el códec, y la pantalla enseña la sesión y no la cámara. `prepare` espera al primer fotograma codificado (6 s 🟦) para que una cámara ocupada falle antes de que exista la fila de la sesión. El fichero se sincroniza con el disco cada 2 s 🟦, en otro hilo. Lo que no está: un servicio en primer plano (G744), así que con la app en segundo plano Android le quita la cámara y la sesión acaba interrumpida.
 
-Lo que **no prueba ningún test**, y se dice: todo el pegamento con CameraX y el códec, que Robolectric no tiene. Los tests prueban la tubería que decide qué se escribe, con una fuente de fotogramas falsa; lo demás lo prueba la tableta.
+Lo que **no prueba ningún test**, y se dice: todo el pegamento con CameraX y el códec, que Robolectric no tiene. Los tests prueban la tubería que decide qué se escribe, con una fuente de fotogramas falsa; el pegamento se vio funcionar en el emulador el 17-10-2026, con la frontal emulada y el códec por software —872 fotogramas que se decodifican enteros y salen de pie—, y lo que falta lo prueba la tableta.
 
 ### 8.4 El enlace
 
