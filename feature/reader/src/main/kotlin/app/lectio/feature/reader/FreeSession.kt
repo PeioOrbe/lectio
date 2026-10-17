@@ -38,8 +38,8 @@ import kotlinx.coroutines.flow.first
  *   trozos. Una sesión retomada se lee con el snapshot que congeló.
  * - **Abrir** ([open]). Retoma la sesión pedida si sigue abierta, tuvo actividad en los últimos 30
  *   minutos ([prepare], docs/10 §103) y el refresco es el mismo (docs/10 §103d), en la palabra siguiente
- *   a la última vista —de corrido, la del marcador si no guardó ninguna
- *   ([unsavedStartOf])— y a la velocidad del último tramo; si no, abre
+ *   a la última vista —de corrido, si no guardó ninguna, la que apuntó la entrada al abrirla o la del
+ *   marcador ([unsavedStartOf])— y a la velocidad del último tramo; si no, abre
  *   otra con la velocidad y el papel que sugiere el adaptativo del bucket ([SuggestedStart],
  *   docs/07 §2.4), o con los que trae una pasada interrumpida por un ajuste (G12).
  * - **Un ajuste congelado** (hueco G12). El lector la cierra incompleta ([abandon]), guarda el ajuste y
@@ -99,11 +99,20 @@ internal class FreeSession(
      */
     private var requestedStartWord: Int? = null,
     /**
-     * Cada vez que [open] abre o retoma una sesión, con su id: el lector la apunta para encontrarla si el
-     * sistema mata el proceso (docs/10 §103d). Lo llaman la primera, la de cada trozo de corrido, la de
-     * «Leer otra vez» y la de G12.
+     * En una entrada que el sistema restauró tras matar el proceso, la palabra por la que empezó la sesión que esa
+     * entrada había abierto o retomado ([resumeSessionId]), tal como se apuntó con ella ([onOpened]; fase 11, D16).
+     * Vale solo para retomar esa sesión, de corrido, y si no guardó ningún fragmento con palabra: murió en los
+     * avisos o en la cuenta atrás, y no hay otro sitio donde esté por dónde empezaba ([restoreResumed]). Se mira una
+     * vez, al preparar por primera vez ([takeRestoredStartWord]).
      */
-    private val onOpened: (String) -> Unit = {},
+    private var restoredStartWord: Int? = null,
+    /**
+     * Cada vez que [open] abre o retoma una sesión, con su id y la palabra del trozo por la que empieza: el lector
+     * las apunta para encontrarla si el sistema mata el proceso (docs/10 §103d) y, si muere sin guardar ninguna
+     * palabra, saber por dónde empezaba (D16). Lo llaman la primera, la de cada trozo de corrido, la de «Leer otra
+     * vez» y la de G12.
+     */
+    private val onOpened: (sessionId: String, word: Int) -> Unit = { _, _ -> },
 ) : SessionBinding {
     /** El nivel del programa que planificó esta lectura (docs/07 §6); null en una sesión libre. */
     private var level = ReaderProgram.levelFromRoute(levelId, use.levelTable)
@@ -161,6 +170,12 @@ internal class FreeSession(
     /** La palabra del marcador por la que empieza el primer trozo de una tanda de corrido; se usa una vez. */
     private var bookmarkWord: Int? = null
 
+    /**
+     * Por dónde empezó la sesión que se retoma, si la apuntó esta entrada antes de morir ([takeRestoredStartWord]);
+     * la gasta [restoreResumed].
+     */
+    private var openedWord: Int? = null
+
     /** La palabra del marcador del trozo que eligió [advance], por la que empieza al encadenar ([carriedToNext]). */
     private var nextWord = 0
 
@@ -193,7 +208,9 @@ internal class FreeSession(
      * **Desde una palabra** (fase 11, [requestedStartWord]): de corrido y sin sesión pedida, la tanda empieza
      * en el trozo pedido y en esa palabra, y ni se mira el marcador ni se pasa por `resumable`. Si no es la
      * 0, es una continuación como cualquier otra —hereda lo de antes sin contarlo y nunca es completa—, y una
-     * sesión abierta de ese trozo no se retoma: «Entrenar desde aquí» dice dónde empezar.
+     * sesión abierta de ese trozo no se retoma: «Entrenar desde aquí» dice dónde empezar. Restaurada la entrada
+     * tras matar el proceso, no cuenta: manda la sesión que abrió, que, si murió sin guardar ninguna palabra,
+     * vuelve a la palabra por la que empezó ([restoredStartWord]).
      */
     override suspend fun prepare(): ReadingMaterial? {
         val firstChoice = chosenSegment == null
@@ -203,6 +220,7 @@ internal class FreeSession(
         val asked = takeAsked()
         var resumed = asked.resumed
         val startAt = takeStartWord(firstChoice, askedAny)
+        val restoredWord = takeRestoredStartWord(asked.resumed)
         // de corrido, al empezar la tanda sin sesión que retomar, manda el marcador; con palabra pedida, no
         val byMarker = firstChoice && requestedContinuous && resumed == null
         val mark = if (byMarker && startAt == null) bookmark() else null
@@ -235,6 +253,7 @@ internal class FreeSession(
         continuous = m?.segment != null && ContinuousReading.applies(requestedContinuous, level, m.text)
         // la palabra pedida, solo si de verdad se lee de corrido: un texto curado o con nivel, desde la 0
         if (startAt != null) bookmarkWord = startAt.takeIf { continuous }
+        openedWord = restoredWord.takeIf { continuous }
         if (m == null || !guided) return m
         return m.withSnapshot(ReaderPresentation.presented(m.snapshot, guided = true, level))
     }
@@ -275,6 +294,18 @@ internal class FreeSession(
         val word = requestedStartWord
         requestedStartWord = null
         return word?.takeIf { firstChoice && !askedAny && requestedContinuous }
+    }
+
+    /**
+     * Por dónde empezó la sesión de una entrada restaurada ([restoredStartWord]), que se consume aquí la primera vez,
+     * valga o no: solo si esa sesión, la pedida, se retoma ([resumed]) y de corrido. Si caducó al mirarla, no hay
+     * [resumed] y manda el marcador, como con la palabra pedida ([takeStartWord]). Que se use lo decide
+     * [restoreResumed]: solo si la sesión no guardó ninguna palabra.
+     */
+    private fun takeRestoredStartWord(resumed: SessionRecord?): Int? {
+        val word = restoredStartWord
+        restoredStartWord = null
+        return word?.takeIf { resumed != null && requestedContinuous }
     }
 
     /** Lo que [takeAsked] sabe de la sesión pedida: la que se retoma y el trozo de la que acaba de caducar. */
@@ -361,7 +392,7 @@ internal class FreeSession(
             val kept = use.lifecycle.resume(resumed, device)
             if (kept != null) {
                 session = kept
-                onOpened(kept.id)
+                onOpened(kept.id, word)
                 progress = p
                 // una continuación retomada sigue siéndolo: `restore` ya heredó sus palabras de antes, así
                 // que puede terminar el trozo, pero no completarlo; la que no guardó ningún fragmento con
@@ -405,15 +436,15 @@ internal class FreeSession(
             levelId = level?.id,
         )
         session = if (continuous) inSitting(opened) else opened
-        onOpened(opened.id)
+        onOpened(opened.id, word)
         progress = p
         return Opening(start.wpm, word)
     }
 
     /**
      * Repone en [p] lo que guardó la sesión que se retoma (`restore`) y dice por qué palabra sigue: la
-     * siguiente a la última vista o, si no guardó ningún fragmento con palabra, la del marcador del libro
-     * ([unsavedStartOf]), con las de antes heredadas como vistas y sin contarlas, como en toda continuación.
+     * siguiente a la última vista o, si no guardó ningún fragmento con palabra, la de [unsavedStartOf], con las
+     * de antes heredadas como vistas y sin contarlas, como en toda continuación.
      */
     private suspend fun restoreResumed(
         p: SessionProgress,
@@ -422,23 +453,30 @@ internal class FreeSession(
         m: ReadingMaterial,
     ): Int {
         val restored = p.restore(resumed, blocks)
-        val fromMarker = unsavedStartOf(m, blocks) ?: return restored
-        p.markSeen(0, fromMarker - 1)
-        return fromMarker
+        val opened = openedWord
+        openedWord = null
+        val unsaved = unsavedStartOf(m, blocks, opened, p.wordCount) ?: return restored
+        if (unsaved > 0) p.markSeen(0, unsaved - 1)
+        return unsaved
     }
 
     /**
      * Dónde empieza una sesión retomada que no guardó ningún fragmento con palabra (R7, hallazgo 20): en la
-     * palabra del marcador del libro si cae en este trozo y no es la primera; null en otro caso, y entonces
-     * vale la de `restore`.
+     * palabra en que empezó, si esta entrada la apuntó antes de que el sistema matara el proceso ([opened], D16),
+     * acotada a las del trozo; si no, en la del marcador del libro si cae en este trozo y no es la primera; null
+     * en otro caso, y entonces vale la de `restore`.
      *
      * La sesión se abre antes de la cuenta atrás y un fragmento solo se guarda si llegó a enseñar algo, así
      * que una continuación que muere en la cuenta atrás —el sistema mata el proceso, se quita de recientes—
-     * se queda abierta sin fragmentos, y la palabra N en que empezó no está en ninguna parte. Retomada en la
+     * se queda abierta sin fragmentos, y la palabra N en que empezó no está en la base. Retomada en la
      * 0, quien lee repetía N palabras que el inicio y la ficha daban por leídas, y su primer fragmento hacía
      * retroceder el marcador (D8, D11). La palabra sale del mismo sitio que la de esas dos pantallas
      * (`ObserveBookProgress`) y no de `lastWordReadIn` a secas: releer un trozo ya terminado no mueve el
      * marcador (D12), así que una relectura que se quedó abierta sin fragmentos sigue en la 0, donde empezó.
+     *
+     * El marcador no basta cuando la sesión empezó donde él no está (D16): la de «Entrenar desde aquí» empieza en
+     * la página, que puede estar en otro trozo o antes o después del marcador en el mismo; y la de G12 abierta en la
+     * cuenta atrás, en una palabra que ningún fragmento guardó. Por eso, en la entrada restaurada, manda lo apuntado.
      *
      * Solo de corrido, que es donde hay marcador: un texto propio, sin nivel y por trozos. Una sesión del
      * programa o de un texto curado retomada así empieza en la 0 y puede completarse, y es verdad: vería el
@@ -447,13 +485,17 @@ internal class FreeSession(
     private suspend fun unsavedStartOf(
         m: ReadingMaterial,
         blocks: List<BlockRecord>,
+        opened: Int?,
+        wordCount: Int,
     ): Int? {
         val chunkId = m.segment?.id?.takeIf { continuous && !blocks.sawAWord } ?: return null
-        return tolerantly { use.bookProgress(textId).first() }
-            ?.position
-            ?.takeIf { it.chunk.segment.id == chunkId }
-            ?.word
-            ?.takeIf { it > 0 }
+        return opened?.coerceIn(0, (wordCount - 1).coerceAtLeast(0)) ?: markerWordIn(chunkId)
+    }
+
+    /** La palabra del marcador del libro si cae en el trozo [chunkId] y no es la primera; null si no. */
+    private suspend fun markerWordIn(chunkId: String): Int? {
+        val position = tolerantly { use.bookProgress(textId).first() }?.position
+        return position?.takeIf { it.chunk.segment.id == chunkId }?.word?.takeIf { it > 0 }
     }
 
     /**

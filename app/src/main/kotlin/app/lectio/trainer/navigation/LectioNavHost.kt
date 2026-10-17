@@ -223,6 +223,9 @@ internal fun NavGraphBuilder.lectioGraph(
             // Dónde se quedó una tanda de corrido (fase 11, G628): se apunta en la entrada de debajo solo si es
             // el lector en páginas, que es quien abrió este RSVP con «Entrenar desde aquí». No navega.
             onStoppedAt = navController::handBackToPages,
+            // «Seguir leyendo» desde ese resumen empieza otra tanda (D15): lo apuntado al parar ya no vale, y se
+            // quita, para que salir sin parar la nueva no devuelva las páginas a la parada de antes. No navega.
+            onNewSitting = navController::withdrawPagesReturn,
         )
     }
     // El lector en páginas (fase 11): un libro propio, a gusto y fuera de la medida. Dónde se paró el RSVP de

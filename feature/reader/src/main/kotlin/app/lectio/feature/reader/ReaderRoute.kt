@@ -75,16 +75,19 @@ import kotlinx.coroutines.withContext
  *
  * Con [startWord] (fase 11, «Entrenar desde aquí» en el lector en páginas) y [continuous], la tanda empieza
  * en el trozo [segmentId] y en esa palabra, contada desde 0 dentro del trozo, y no en el marcador. Una entrada
- * que el sistema restaura tras matar el proceso no la vuelve a usar: retoma la sesión que abrió.
+ * que el sistema restaura tras matar el proceso no la vuelve a usar: retoma la sesión que abrió, en su palabra
+ * o, si murió sin guardar ninguna, en la que empezó, que el lector apuntó al abrirla.
  *
  * [onStoppedAt] recibe dónde se quedó una tanda de corrido —al pararla, al llegar al final del libro o al no
  * saber qué trozo sigue—: el trozo y la palabra. No navega: el lector sigue en pantalla con el resumen de la
  * tanda. Lo natural es apuntarlo en la entrada de debajo solo si es el lector en páginas, y no hacer nada si
- * no lo es.
+ * no lo es. [onNewSitting] dice que lo apuntado ya no vale: desde ese resumen, «Seguir leyendo» empieza otra
+ * tanda en el mismo lector (D15). Lo natural es quitarlo de la entrada de debajo, para que salir sin parar la
+ * tanda nueva no devuelva las páginas a la parada de antes.
  *
- * [onStepDone], [onOpenBookQuiz] y [onStoppedAt] no tienen valor por defecto, como los demás destinos: un
- * destino olvidado tiene que ser un error de compilación y no un botón que no lleva a ninguna parte (docs/09
- * §13).
+ * [onStepDone], [onOpenBookQuiz], [onStoppedAt] y [onNewSitting] no tienen valor por defecto, como los demás
+ * destinos: un destino olvidado tiene que ser un error de compilación y no un botón que no lleva a ninguna parte
+ * (docs/09 §13).
  */
 @Composable
 fun ReaderRoute(
@@ -113,6 +116,8 @@ fun ReaderRoute(
     onOpenBookQuiz: (textId: String, chapterSegmentId: String?) -> Unit,
     /** Dónde se quedó la tanda de corrido, para el lector en páginas de debajo (fase 11). */
     onStoppedAt: (segmentId: String, word: Int) -> Unit,
+    /** Otra tanda en el mismo lector: lo dicho con [onStoppedAt] ya no vale (fase 11, D15). */
+    onNewSitting: () -> Unit,
     /** La palabra del trozo [segmentId] por la que empieza la tanda de corrido (fase 11); null, el marcador. */
     startWord: Int? = null,
     viewModel: ReaderViewModel = hiltViewModel(),
@@ -129,7 +134,17 @@ fun ReaderRoute(
             startWord = startWord,
         )
     }
-    ReaderHost(viewModel, onExit, onOpenSettings, onReadChunk, onMeasure, onStepDone, onOpenBookQuiz, onStoppedAt)
+    ReaderHost(
+        viewModel = viewModel,
+        onExit = onExit,
+        onOpenSettings = onOpenSettings,
+        onReadChunk = onReadChunk,
+        onMeasure = onMeasure,
+        onStepDone = onStepDone,
+        onOpenBookQuiz = onOpenBookQuiz,
+        onStoppedAt = onStoppedAt,
+        onNewSitting = onNewSitting,
+    )
 }
 
 /**
@@ -152,8 +167,9 @@ fun CalibrationRoute(
         onMeasure = {},
         onStepDone = {},
         onOpenBookQuiz = { _, _ -> },
-        // sin tanda de corrido no hay dónde se quedó
+        // sin tanda de corrido no hay dónde se quedó, ni otra tanda que lo retire
         onStoppedAt = { _, _ -> },
+        onNewSitting = {},
     )
 }
 
@@ -185,6 +201,7 @@ private fun ReaderHost(
     onStepDone: (sessionId: String) -> Unit,
     onOpenBookQuiz: (textId: String, chapterSegmentId: String?) -> Unit,
     onStoppedAt: (segmentId: String, word: Int) -> Unit,
+    onNewSitting: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val material by viewModel.material.collectAsStateWithLifecycle()
@@ -200,6 +217,7 @@ private fun ReaderHost(
                 is ReaderEvent.StepDone -> onStepDone(event.sessionId)
                 is ReaderEvent.OpenBookQuiz -> onOpenBookQuiz(event.textId, event.chapterSegmentId)
                 is ReaderEvent.StoppedAt -> onStoppedAt(event.segmentId, event.word)
+                ReaderEvent.NewSitting -> onNewSitting()
             }
         }
     }

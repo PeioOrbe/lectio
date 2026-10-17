@@ -13,6 +13,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeLessThan
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -25,11 +27,13 @@ import java.time.Duration
  * - **Ida** (G627): «Entrenar desde aquí» abre una tanda de corrido en el trozo y la palabra pedidos
  *   (`startWord`), y no en el marcador del libro ni en la sesión abierta que `resumable` ofrecería. La palabra
  *   se acota a las del trozo, solo vale de corrido y no sobrevive a la muerte del proceso: la entrada
- *   restaurada retoma la sesión que abrió y, si caducó, manda el marcador.
+ *   restaurada retoma la sesión que abrió y, si caducó, manda el marcador. Si esa sesión murió sin guardar
+ *   ninguna palabra —en los avisos o en la cuenta atrás—, empieza donde se abrió, que la entrada apuntó (D16).
  * - **Vuelta** (G628): la tanda dice dónde se quedó ([ReaderEvent.StoppedAt]) al pararla, al llegar al final
  *   del libro —el final del último trozo ([FreeSession.endAt])— y al no saber qué trozo sigue. Decirlo no es
- *   navegar: el lector se queda con el resumen de la tanda. Qué hace la navegación con ello —apuntarlo en la
- *   entrada de debajo solo si es el lector en páginas— no es de este módulo.
+ *   navegar: el lector se queda con el resumen de la tanda. «Seguir leyendo» lo retira
+ *   ([ReaderEvent.NewSitting], D15). Qué hace la navegación con ello —apuntarlo en la entrada de debajo solo si
+ *   es el lector en páginas, y quitarlo— no es de este módulo, aunque aquí se imita para ver qué quedaría.
  */
 class ReaderBridgeTest : StringSpec({
     "desde una palabra, la tanda empieza en ese trozo y en esa palabra, sin el marcador ni resumable()" {
@@ -136,6 +140,113 @@ class ReaderBridgeTest : StringSpec({
         }
     }
 
+    "si el proceso muere en la cuenta atrás, sin ninguna palabra guardada, se retoma en la pedida y no en el trozo 0" {
+        // D16: el marcador está en otro trozo, y la sesión abierta en la palabra pedida no guardó ningún fragmento:
+        // ni `restore` ni el marcador saben dónde empezaba, y se volvía a la palabra 0 del trozo
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            rig.progressOf(text.id).shouldNotBeNull().position.shouldNotBeNull().chunk.segment.id shouldBe chunks[0].id
+            val saved = SavedStateHandle()
+            val open = rig.diedInCountdown(text.id, chunks[1].id, saved)
+
+            val restored = rig.viewModel(savedState = rig.afterDeath(saved))
+            rig.open(restored, text.id, segmentId = chunks[1].id, continuous = true, startWord = START)
+
+            withClue("la misma sesión, en la palabra en que se abrió, que sigue siendo una continuación") {
+                rig.sessions.all.single().id shouldBe open.id
+                restored.reading().runner.currentWord shouldBe START
+                restored.reading().resumed shouldBe true
+            }
+            withClue("y pararla ahí, sin leer nada, devuelve a las páginas esa misma palabra") {
+                rig.send(restored, ReaderIntent.RequestExit, ReaderIntent.ConfirmExit)
+                rig.events shouldContainExactly listOf(ReaderEvent.StoppedAt(chunks[1].id, START))
+            }
+        }
+    }
+
+    "la palabra en que se abrió manda también sobre un marcador anterior del mismo trozo" {
+        // D16: el trozo pedido se empezó antes desde la lista de la ficha y su marcador se quedó al principio;
+        // retomar ahí volvía a presentar palabras que «Entrenar desde aquí» no pidió
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val earlier = rig.viewModel()
+            rig.open(earlier, text.id, segmentId = chunks[1].id)
+            rig.go(earlier)
+            rig.frames(earlier, FRAMES)
+            rig.send(earlier, ReaderIntent.WentToBackground)
+            val marker = rig.progressOf(text.id).shouldNotBeNull().position.shouldNotBeNull()
+            marker.chunk.segment.id shouldBe chunks[1].id
+            marker.word shouldBeGreaterThan 0
+            marker.word shouldBeLessThan START
+            val saved = SavedStateHandle()
+            val open = rig.diedInCountdown(text.id, chunks[1].id, saved)
+
+            val restored = rig.viewModel(savedState = rig.afterDeath(saved))
+            rig.open(restored, text.id, segmentId = chunks[1].id, continuous = true, startWord = START)
+
+            rig.sessions.all shouldHaveSize 2
+            rig.sessions.all.last().id shouldBe open.id
+            restored.reading().runner.currentWord shouldBe START
+        }
+    }
+
+    "la que murió en la cuenta atrás tras reabrirse por un ajuste se retoma en la palabra en que se reabrió (G12)" {
+        // D16, la otra forma: la sesión de G12 se abre en la palabra que traía la pasada, que ningún fragmento
+        // guardó si el ajuste llegó en la cuenta atrás; el marcador no la sabe, y se volvía a la 0
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val saved = SavedStateHandle()
+            val vm = rig.viewModel(savedState = saved)
+            rig.open(vm, text.id, segmentId = chunks[1].id, continuous = true, startWord = START)
+            val first = rig.sessions.all.single()
+            rig.send(vm, ReaderIntent.ToggleOrp)
+            rig.compile(vm)
+            val reopened = rig.sessions.all.last()
+            reopened.id shouldNotBe first.id
+            reopened.isOpen shouldBe true
+            vm.reading().runner.currentWord shouldBe START
+            vm.reading().phase shouldBe Phase.COUNTDOWN
+            rig.sessions.blocks.filter { it.startWordIndex >= 0 }.shouldBeEmpty()
+
+            val restored = rig.viewModel(savedState = rig.afterDeath(saved))
+            rig.open(restored, text.id, segmentId = chunks[1].id, continuous = true, startWord = START)
+
+            rig.sessions.all.last().id shouldBe reopened.id
+            restored.reading().runner.currentWord shouldBe START
+        }
+    }
+
+    "si la sesión que murió sin palabra la abrió «Seguir leyendo», se retoma en el marcador y no en la pedida" {
+        // D16 no resucita la palabra de la ruta: la sesión de la tanda nueva empezó donde se paró la anterior
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val saved = SavedStateHandle()
+            val vm = rig.viewModel(savedState = saved)
+            rig.open(vm, text.id, segmentId = chunks[1].id, continuous = true, startWord = START)
+            rig.go(vm)
+            rig.frames(vm, FRAMES * READ_LONGER)
+            rig.send(vm, ReaderIntent.RequestExit, ReaderIntent.ConfirmExit)
+            val marker = rig.progressOf(text.id).shouldNotBeNull().position.shouldNotBeNull()
+            marker.chunk.segment.id shouldBe chunks[1].id
+            marker.word shouldBeGreaterThan START
+            rig.send(vm, ReaderIntent.ContinueReading)
+            rig.compile(vm)
+            val again = rig.sessions.all.last()
+            again.isOpen shouldBe true
+            vm.reading().runner.currentWord shouldBe marker.word
+
+            val restored = rig.viewModel(savedState = rig.afterDeath(saved))
+            rig.open(restored, text.id, segmentId = chunks[1].id, continuous = true, startWord = START)
+
+            rig.sessions.all.last().id shouldBe again.id
+            restored.reading().runner.currentWord shouldBe marker.word
+        }
+    }
+
     "si la sesión de la entrada restaurada caducó, manda el marcador y no la palabra pedida de antes" {
         readerTest(BOOK_PREFS) { rig ->
             val text = rig.import(BOOK)
@@ -201,6 +312,40 @@ class ReaderBridgeTest : StringSpec({
             // decirlo no es navegar: el resumen de la tanda sigue en el lector hasta que se sale
             rig.send(vm, ReaderIntent.Leave)
             rig.events shouldContainExactly listOf(stoppedAt, ReaderEvent.Exit)
+        }
+    }
+
+    "tras «Seguir leyendo», salir sin parar no deja a las páginas el regreso de la parada de antes" {
+        // D15: la tanda nueva lee el resto del trozo y pasa al siguiente; atrás entre los dos, o «Volver» en un
+        // error, saca el lector sin parar. Lo apuntado al parar la primera aterrizaba las páginas allí, antes de
+        // lo leído, y su primera página pasada hacía retroceder el marcador
+        readerTest(BOOK_PREFS) { rig ->
+            val text = rig.import(BOOK)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, segmentId = chunks[1].id, continuous = true, startWord = START)
+            rig.go(vm)
+            rig.frames(vm, FRAMES * READ_LONGER)
+            rig.send(vm, ReaderIntent.RequestExit, ReaderIntent.ConfirmExit)
+            val stopped = rig.events.single().shouldBeInstanceOf<ReaderEvent.StoppedAt>()
+            pagesReturnAfter(rig.events) shouldBe stopped
+
+            rig.send(vm, ReaderIntent.ContinueReading)
+            rig.compile(vm)
+            rig.go(vm)
+            rig.toEnd(vm)
+            vm.uiState.value shouldBe ReaderUiState.Loading
+            vm.material.value.shouldNotBeNull().segment?.id shouldBe chunks[2].id
+
+            withClue("la parada de antes ya no es dónde está la lectura: sin regreso, las páginas van al marcador") {
+                rig.events shouldContainExactly listOf(stopped, ReaderEvent.NewSitting)
+                pagesReturnAfter(rig.events).shouldBeNull()
+            }
+            withClue("y si la tanda nueva se para, apunta lo suyo") {
+                rig.compile(vm)
+                rig.send(vm, ReaderIntent.RequestExit, ReaderIntent.ConfirmExit)
+                pagesReturnAfter(rig.events) shouldBe ReaderEvent.StoppedAt(chunks[2].id, 0)
+            }
         }
     }
 
@@ -287,6 +432,39 @@ private fun ReaderRig.trainedFrom(
     send(vm, ReaderIntent.WentToBackground)
     sessions.all.last() to sessions.blocks.last()
 }
+
+/**
+ * «Entrenar desde aquí» en [segmentId] desde [START], en una entrada de la navegación con [saved], y el sistema mata
+ * el proceso en la cuenta atrás (D16): la sesión ya está abierta y sin ningún fragmento con palabra, así que la
+ * palabra en que empezó no está en la base. Devuelve esa sesión.
+ */
+private fun ReaderRig.diedInCountdown(
+    textId: String,
+    segmentId: String,
+    saved: SavedStateHandle,
+): SessionRecord = viewModel(savedState = saved).let { vm ->
+    open(vm, textId, segmentId = segmentId, continuous = true, startWord = START)
+    vm.reading().phase shouldBe Phase.COUNTDOWN
+    val unsaved = sessions.all.last()
+    unsaved.isOpen shouldBe true
+    unsaved.segmentId shouldBe segmentId
+    sessions.blocks.none { it.sessionId == unsaved.id && it.startWordIndex >= 0 } shouldBe true
+    unsaved
+}
+
+/**
+ * Lo que la navegación deja apuntado en el lector en páginas de debajo tras [events], como hace `:app`
+ * (`handBackToPages` y `withdrawPagesReturn`): cada [ReaderEvent.StoppedAt] lo apunta, y [ReaderEvent.NewSitting]
+ * lo quita. null si no queda nada, y entonces las páginas aterrizan en el marcador del libro.
+ */
+private fun pagesReturnAfter(events: List<ReaderEvent>): ReaderEvent.StoppedAt? =
+    events.fold<ReaderEvent, ReaderEvent.StoppedAt?>(null) { kept, event ->
+        when (event) {
+            is ReaderEvent.StoppedAt -> event
+            ReaderEvent.NewSitting -> null
+            else -> kept
+        }
+    }
 
 /** [lapsed] se cerró sin completar al caducar, y otra sesión abierta lee [segmentId] en su lugar. */
 private suspend fun ReaderRig.lapsedAndReplaced(

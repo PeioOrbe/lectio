@@ -319,6 +319,14 @@ class CsvTest : StringSpec({
                 readme shouldContain "`selection_id = book_quiz_chapter_v1`"
             }
         }
+        withClue("D17: uno CHAPTER es de lo leído de un capítulo, entero o no: la app lo crea con un trozo leído") {
+            // el párrafo va partido en renglones: se lee como prosa, con los saltos y la sangría como un espacio
+            val prose = readme.replace(Regex("\\s+"), " ")
+            prose shouldNotContain "capítulo terminado de leer"
+            prose shouldContain "`CHAPTER`, de lo leído de un capítulo —entero o no: `chunks_read` de `chunk_count`—"
+            prose shouldContain "una fila `CHAPTER` no dice que el capítulo se terminara"
+            prose shouldContain "y, solo si se leyeron todos, por el capítulo entero"
+        }
         withClue("las marcas: offsets del cuerpo entero, no del trozo, y la nota vacía es «sin nota»") {
             readme shouldContain "## Marcadores y subrayados (no son una medida)"
             readme shouldContain "**Los offsets son del cuerpo entero del texto**"

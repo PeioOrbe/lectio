@@ -383,11 +383,13 @@ object VariableDictionary {
         |  sin título, no un dato que falte. Los offsets de la evidencia son sobre el trozo
         |  `evidence_segment_id` y van vacíos en las de capítulo y de libro, y siempre en `MAIN_IDEA`.
         |- **`scope` dice de qué es el cuestionario** (las dos últimas columnas de `book_quizzes.csv`,
-        |  desde la versión 12): `BOOK`, del libro leído hasta ahí, o `CHAPTER`, de un capítulo terminado
-        |  de leer, que es `chapter_segment_id` (vacío en uno del libro). Uno de capítulo pregunta por los
-        |  trozos leídos de ese capítulo y por el capítulo entero, nunca por el libro, y lleva
-        |  `selection_id = book_quiz_chapter_v1`. Los anteriores a la versión 12 son todos `BOOK`, y es el
-        |  hecho: no existía el de capítulo.
+        |  desde la versión 12): `BOOK`, del libro leído hasta ahí, o `CHAPTER`, de lo leído de un
+        |  capítulo —entero o no: `chunks_read` de `chunk_count`—, que es `chapter_segment_id` (vacío en
+        |  uno del libro). La app lo ofrece en cuanto el capítulo tiene un trozo leído y alguna pregunta
+        |  lista, así que una fila `CHAPTER` no dice que el capítulo se terminara. Uno de capítulo pregunta
+        |  por los trozos leídos de ese capítulo y, solo si se leyeron todos, por el capítulo entero; nunca
+        |  por el libro, y lleva `selection_id = book_quiz_chapter_v1`. Los anteriores a la versión 12 son
+        |  todos `BOOK`, y es el hecho: no existía el de capítulo.
         |- **`chunks_read` y `chunk_count` son los del alcance**: los trozos del libro en uno `BOOK`, y los
         |  del capítulo `chapter_segment_id` en uno `CHAPTER`. No sumes los de un capítulo a los del libro.
         |- **`book_finished` y `chunks_pending` son siempre del libro**, también en uno `CHAPTER`:

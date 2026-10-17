@@ -402,6 +402,49 @@ class LectioNavGraphTest {
     }
 
     /**
+     * **«Seguir leyendo» en el RSVP quita lo apuntado** (D15): empieza otra tanda en el mismo lector, y la parada de
+     * antes ya no es dónde está la lectura. Si se sale sin parar la nueva —atrás entre dos trozos, «Volver» en un
+     * error—, las páginas no reciben ningún regreso y aterrizan en el marcador (ajuste 2); antes aterrizaban en la
+     * parada vieja aunque el RSVP hubiera leído más. Si la nueva se para, lo suyo se apunta como siempre.
+     */
+    @Test
+    fun seguirLeyendoEnElRsvpQuitaElRegresoDeLaParadaDeAntes() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readInPages(TEXT)
+        val pages = topId()
+        nav.trainFromHere(TEXT, CHUNK, START_WORD)
+        nav.handBackToPages(CHUNK, STOPPED_WORD)
+
+        nav.withdrawPagesReturn()
+        val below = checkNotNull(nav.previousBackStackEntry)
+        withClue("sin parada nueva no queda ningún regreso en las páginas") {
+            below.id shouldBe pages
+            below.savedStateHandle.contains(PagesReturn.KEY) shouldBe false
+        }
+
+        // la tanda nueva se para más adelante: eso es lo que vuelve
+        nav.handBackToPages(CHUNK, LATER_WORD)
+        nav.popBackStack()
+        val back = checkNotNull(nav.currentBackStackEntry)
+        back.id shouldBe pages
+        returnedIn(back.savedStateHandle.get<Bundle>(PagesReturn.KEY)) shouldBe ReturnedPlace(CHUNK, LATER_WORD)
+    }
+
+    /** Con la ficha debajo, quitar no toca nada suyo: solo el lector en páginas lleva un regreso. */
+    @Test
+    fun conLaFichaDebajoQuitarElRegresoNoTocaSuEntrada() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readContinuously(TEXT)
+        val detail = checkNotNull(nav.previousBackStackEntry)
+        detail.savedStateHandle[PagesReturn.KEY] = PagesReturn.bundleOf(CHUNK, STOPPED_WORD)
+
+        nav.withdrawPagesReturn()
+
+        stack() shouldBe listOf("Home", "TextDetail", "Reader")
+        returnedIn(detail.savedStateHandle.get<Bundle>(PagesReturn.KEY)) shouldBe ReturnedPlace(CHUNK, STOPPED_WORD)
+    }
+
+    /**
      * **Con la ficha o el inicio debajo no se escribe nada**: el RSVP de corrido de siempre («Seguir leyendo»)
      * también para, y no hay páginas que lo lean. Lo decide el destino de la entrada de debajo, sin ninguna marca
      * aparte (capas-cd §0, `EXPECTS_KEY`).
@@ -502,9 +545,10 @@ class LectioNavGraphTest {
     }
 
     /**
-     * Lo mismo con las cuatro conexiones del lector en páginas (fase 11), cada una escrita a mano como habría salido
+     * Lo mismo con las cinco conexiones del lector en páginas (fase 11), cada una escrita a mano como habría salido
      * sin la tabla. Las dos que entran al RSVP o a las páginas dejan además una entrada sin proteger; la de vuelta,
-     * que no navega, deja el RSVP sin apuntar nada, y las páginas no sabrían dónde se paró.
+     * que no navega, deja el RSVP sin apuntar nada, y las páginas no sabrían dónde se paró; y la que lo retira
+     * (D15), que tampoco navega, deja en las páginas la parada de antes de «Seguir leyendo».
      */
     @Test
     fun lasGuardasCazanLasConexionesDelLectorEnPáginasEscritasAMano() {
@@ -531,6 +575,9 @@ class LectioNavGraphTest {
 
         val back = source.mutated("onStoppedAt = navController::handBackToPages", "onStoppedAt = { _, _ -> }")
         miswired(back) shouldBe listOf("Reader.onStoppedAt")
+
+        val withdraw = source.mutated("onNewSitting = navController::withdrawPagesReturn", "onNewSitting = {}")
+        miswired(withdraw) shouldBe listOf("Reader.onNewSitting")
     }
 
     @Test
@@ -658,6 +705,9 @@ class LectioNavGraphTest {
         const val START_WORD = 37
         const val STOPPED_WORD = 120
 
+        /** Donde se para la tanda que siguió con «Seguir leyendo»: más adelante que la primera parada. */
+        const val LATER_WORD = 180
+
         /** Cada entrada al lector, al modo 1 o al cuestionario desde una pantalla, con la función que le toca. */
         val WIRING = listOf(
             Wire("Home", "onReadChunk", "readChunk"),
@@ -676,6 +726,7 @@ class LectioNavGraphTest {
             Wire("BookReader", "onTrainFromHere", "trainFromHere"),
             Wire("BookReader", "onOpenQuiz", "openQuizOverPages"),
             Wire("Reader", "onStoppedAt", "handBackToPages"),
+            Wire("Reader", "onNewSitting", "withdrawPagesReturn"),
         )
 
         /** Las únicas funciones que pueden navegar a esos cuatro destinos; `readPastedText` sustituye a pegar. */

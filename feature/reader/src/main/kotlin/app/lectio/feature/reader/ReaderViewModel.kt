@@ -102,6 +102,15 @@ sealed interface ReaderEvent {
         val segmentId: String,
         val word: Int,
     ) : ReaderEvent
+
+    /**
+     * Empieza otra tanda en el mismo lector: «Seguir leyendo» desde el resumen de una tanda parada (fase 11, D15).
+     * Lo que dijo la anterior con [StoppedAt] ya no es dónde está la lectura, y la navegación lo quita del lector en
+     * páginas de debajo. Si esta tanda se para, dice lo suyo con su [StoppedAt]; si se sale sin pararla —atrás entre
+     * dos trozos, «Volver» en un error—, las páginas no reciben ningún regreso y aterrizan en el marcador del libro
+     * (ajuste 2), que sí sabe lo que se leyó. Como [StoppedAt], **no es navegar**.
+     */
+    data object NewSitting : ReaderEvent
 }
 
 /**
@@ -133,7 +142,8 @@ sealed interface ReaderEvent {
  * (fase 11, G609). Entre dos trozos solo la cuenta atrás de siempre: ningún `delay`
  * nuevo (regla 4), y el trozo siguiente se prepara cuando el anterior ya no presenta (docs/02 §5). Desde el
  * lector en páginas (fase 11) la tanda empieza en la palabra que se pide, y al terminarse dice dónde se
- * quedó ([ReaderEvent.StoppedAt]) para que las páginas vuelvan ahí.
+ * quedó ([ReaderEvent.StoppedAt]) para que las páginas vuelvan ahí; «Seguir leyendo» lo retira, porque la
+ * tanda nueva ya no está ahí ([ReaderEvent.NewSitting]).
  *
  * **Lo que falla al escribir** (docs/07 §8) no se lleva el proceso: todo lo que escribe en la base —abrir la
  * sesión, cada fragmento, cerrarla, salir— corre en [guarded], cuyo manejador lo registra y deja la pantalla
@@ -151,7 +161,9 @@ sealed interface ReaderEvent {
  * retoma por sus fragmentos y en su palabra, con la ventana de 30 minutos; cerrada —la muerte llegó en el
  * resumen—, el lector sale sin empezar otra lectura, que gastaría otra variante o volvería al primer
  * trozo de un libro ya terminado. Un paso lleva su sesión en la ruta, y la calibración no abre ninguna:
- * ninguno de los dos la apunta.
+ * ninguno de los dos la apunta. Con ella se apunta la palabra en que empezó ([OPENED_WORD_KEY], D16): una
+ * sesión que muere en los avisos o en la cuenta atrás no ha guardado ningún fragmento con palabra, y es el
+ * único sitio donde está por dónde empezaba.
  */
 @Suppress("TooManyFunctions") // una función por transición de la pantalla; la lógica está en la pasada y la sesión
 @HiltViewModel
@@ -294,6 +306,9 @@ class ReaderViewModel internal constructor(
      * Si esta entrada ya abrió una sesión libre antes de que el sistema matara el proceso
      * ([OPENED_SESSION_KEY]), manda ella sobre [sessionId] y sobre [startWord] ([restoreOpened]): la palabra
      * pedida es la de antes de leer, y la sesión sabe por dónde iba; si caducó, el marcador lo sabe también.
+     * Si esa sesión no llegó a guardar ninguna palabra —el sistema la mató en los avisos o en la cuenta atrás—, no
+     * sabe por dónde iba: vuelve a empezar donde empezó, que esta entrada apuntó con ella ([OPENED_WORD_KEY], D16).
+     * En la de «Entrenar desde aquí» es [startWord], también con el marcador en otro trozo.
      */
     // Los argumentos de la ruta del lector, uno a uno; y tres salidas: ya empezado, restaurado tras matar el
     // proceso, o empezar de verdad.
@@ -314,6 +329,7 @@ class ReaderViewModel internal constructor(
             text: String,
             resume: String?,
             fromWord: Int?,
+            restoredWord: Int? = null,
         ) = FreeSession(
             use = use,
             textId = text,
@@ -323,12 +339,15 @@ class ReaderViewModel internal constructor(
             levelId = levelId,
             requestedContinuous = continuous,
             requestedStartWord = fromWord,
+            restoredStartWord = restoredWord,
             onOpened = ::rememberOpened,
         )
         val opened = savedState.get<String>(OPENED_SESSION_KEY)
         if (stepIndex == null && textId != null && opened != null) {
-            // sin la palabra pedida: la sesión que se retoma sabe por dónde iba
-            val restored = free(textId, resume = opened, fromWord = null)
+            // sin la palabra pedida: la sesión que se retoma sabe por dónde iba y, si no guardó ninguna, esta
+            // entrada apuntó dónde empezó (D16)
+            val openedAt = savedState.get<Int>(OPENED_WORD_KEY)
+            val restored = free(textId, resume = opened, fromWord = null, restoredWord = openedAt)
             guarded.launch { restoreOpened(opened, restored) }
             return
         }
@@ -368,9 +387,17 @@ class ReaderViewModel internal constructor(
         beginPass()
     }
 
-    /** Apunta la sesión libre que esta entrada acaba de abrir o retomar, para encontrarla tras matar el proceso. */
-    private fun rememberOpened(sessionId: String) {
+    /**
+     * Apunta la sesión libre que esta entrada acaba de abrir o retomar, para encontrarla tras matar el proceso, y la
+     * palabra por la que empieza, [word] (D16): la pedida desde una página, la del marcador, la que trae G12 o la
+     * siguiente a la última vista al retomar. Si muere antes de guardar ninguna, es la única pista de dónde iba.
+     */
+    private fun rememberOpened(
+        sessionId: String,
+        word: Int,
+    ) {
         savedState[OPENED_SESSION_KEY] = sessionId
+        savedState[OPENED_WORD_KEY] = word
     }
 
     /** El bloque de calibración de docs/08 §7: texto fijo a 400 WPM, sin sesión; el informe va a logcat. */
@@ -858,10 +885,15 @@ class ReaderViewModel internal constructor(
     /**
      * «Seguir leyendo» desde el resumen de la tanda: otra tanda, por la palabra guardada, en una sesión
      * nueva y sin salir del lector. Solo desde ese resumen, y solo en una lectura de corrido.
+     *
+     * Dónde se paró la anterior deja de valer ([ReaderEvent.NewSitting], D15): sin esto, salir de la tanda nueva
+     * sin pararla devolvía las páginas a la parada de antes aunque esta hubiera leído más, y su primera página
+     * pasada hacía retroceder el marcador.
      */
     private fun continueReading() {
         val b = binding as? FreeSession ?: return
         if (_uiState.value !is ReaderUiState.SittingEnded) return
+        emit(ReaderEvent.NewSitting)
         b.restartFromBookmark()
         _uiState.value = ReaderUiState.Loading
         _material.value = null
@@ -960,6 +992,13 @@ class ReaderViewModel internal constructor(
          * argumentos de la ruta, que van en el mismo sitio.
          */
         const val OPENED_SESSION_KEY = "reader.openedSessionId"
+
+        /**
+         * La palabra del trozo, contada desde 0, por la que empezó la sesión de [OPENED_SESSION_KEY] al abrirse o
+         * retomarse (fase 11, D16). Se escriben siempre juntas, así que esta habla siempre de aquella; sin ella —la
+         * apuntó una versión anterior—, manda el marcador, como antes.
+         */
+        const val OPENED_WORD_KEY = "reader.openedWord"
     }
 }
 

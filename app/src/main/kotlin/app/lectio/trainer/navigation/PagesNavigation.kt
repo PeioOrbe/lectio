@@ -1,5 +1,7 @@
 package app.lectio.trainer.navigation
 
+import android.os.Bundle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 
@@ -67,6 +69,23 @@ internal fun NavController.handBackToPages(
     segmentId: String,
     word: Int,
 ) {
-    val pages = previousBackStackEntry?.takeIf { it.destination.hasRoute<BookReader>() } ?: return
+    val pages = pagesBelow() ?: return
     pages.savedStateHandle[PagesReturn.KEY] = PagesReturn.bundleOf(segmentId, word)
 }
+
+/**
+ * «Seguir leyendo» en el resumen de una tanda parada empieza otra en el mismo RSVP (D15): lo que [handBackToPages]
+ * apuntó al parar la anterior ya no es dónde está la lectura, y se quita de la entrada de las páginas de debajo. Si
+ * la tanda nueva se para, apunta lo suyo; si se sale sin pararla —atrás entre dos trozos, «Volver» en un error—, las
+ * páginas no reciben ningún regreso y aterrizan en el marcador del libro (ajuste 2). Sin esto aterrizaban en la
+ * parada de antes aunque el RSVP hubiera leído más, y su primera página pasada hacía retroceder el marcador.
+ *
+ * Con cualquier otra entrada debajo no se toca nada, como en [handBackToPages]: no hay nada apuntado.
+ */
+internal fun NavController.withdrawPagesReturn() {
+    pagesBelow()?.savedStateHandle?.remove<Bundle>(PagesReturn.KEY)
+}
+
+/** La entrada de debajo si es el lector en páginas, el único que abre el RSVP con [trainFromHere]; null si no. */
+private fun NavController.pagesBelow(): NavBackStackEntry? =
+    previousBackStackEntry?.takeIf { it.destination.hasRoute<BookReader>() }
