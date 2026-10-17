@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The page reader's tools (phase 11): the selection bar, a highlight's note, the dictionary (G610), search
+  in the book (G611) and the header of “Bookmarks and highlights” (G612). Every key here exists in
+  values/strings_tools.xml and the other way round; TranslationsTest checks it (G624). None shows a WPM
+  (G608) or makes the claims of docs/00 §4.
+-->
+<resources>
+    <string name="tools_highlight_yellow">Highlight in yellow</string>
+    <string name="tools_highlight_green">Highlight in green</string>
+    <string name="tools_highlight_blue">Highlight in blue</string>
+    <string name="tools_highlight_pink">Highlight in pink</string>
+    <string name="tools_highlight_current">Current colour</string>
+    <string name="tools_highlight_remove">Remove</string>
+    <string name="tools_highlight_remove_description">Remove the highlight</string>
+    <string name="tools_note">Note</string>
+    <string name="tools_dictionary">Dictionary</string>
+    <string name="tools_copy">Copy</string>
+    <string name="tools_search">Search</string>
+
+    <string name="tools_note_new">New note</string>
+    <string name="tools_note_edit">Your note</string>
+    <string name="tools_note_hint">Write your note here</string>
+    <string name="tools_note_save">Save</string>
+    <string name="tools_note_cancel">Cancel</string>
+    <string name="tools_note_remove">Remove the note</string>
+
+    <string name="tools_dictionary_title">Look up “%1$s” with</string>
+    <string name="tools_dictionary_note">The apps on your phone that accept it. Lectio does not use the network for this.</string>
+    <string name="tools_dictionary_empty">No app on your phone accepts a text to look up.</string>
+    <string name="tools_dictionary_empty_hint">If you install a dictionary or a translator that accepts it, it will show up here.</string>
+
+    <string name="tools_search_title">Search in the book</string>
+    <string name="tools_search_hint">A word or a phrase</string>
+    <string name="tools_search_folding">Ignores case and accents, and ñ counts as n.</string>
+    <plurals name="tools_search_hits">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+    <string name="tools_search_capped">The first %1$d results: there may be more.</string>
+    <string name="tools_search_none">No results for “%1$s”.</string>
+    <string name="tools_search_open">Go to the page</string>
+
+    <string name="tools_marks_close">Back to the page</string>
+</resources>

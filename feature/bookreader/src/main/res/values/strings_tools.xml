@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Las herramientas del lector cómodo (fase 11, capas-cd §5 «Herramientas»): la barra de la selección, la
+  nota de un subrayado, el diccionario (G610), la búsqueda en el libro (G611) y la cabecera de «Marcadores y
+  subrayados» (G612), cuya lista lleva sus cadenas en :core:i18n (strings_marks.xml). Sus pares en inglés, en
+  values-en/strings_tools.xml (G624).
+
+  Ninguna dice un WPM (G608) ni hace las afirmaciones de docs/00 §4. El diccionario no usa la red, y lo dice
+  solo de Lectio: lo que haga la app que lo recibe es cosa suya.
+-->
+<resources>
+    <!-- la barra de la selección: los cuatro colores, quitar el subrayado y las cuatro acciones -->
+    <string name="tools_highlight_yellow">Subrayar en amarillo</string>
+    <string name="tools_highlight_green">Subrayar en verde</string>
+    <string name="tools_highlight_blue">Subrayar en azul</string>
+    <string name="tools_highlight_pink">Subrayar en rosa</string>
+    <string name="tools_highlight_current">Color actual</string>
+    <string name="tools_highlight_remove">Quitar</string>
+    <string name="tools_highlight_remove_description">Quitar el subrayado</string>
+    <string name="tools_note">Nota</string>
+    <string name="tools_dictionary">Diccionario</string>
+    <string name="tools_copy">Copiar</string>
+    <string name="tools_search">Buscar</string>
+
+    <!-- la nota de un subrayado -->
+    <string name="tools_note_new">Nota nueva</string>
+    <string name="tools_note_edit">Tu nota</string>
+    <string name="tools_note_hint">Escribe aquí tu nota</string>
+    <string name="tools_note_save">Guardar</string>
+    <string name="tools_note_cancel">Cancelar</string>
+    <string name="tools_note_remove">Quitar la nota</string>
+
+    <!-- el diccionario (G610): las apps del móvil que aceptan un texto -->
+    <string name="tools_dictionary_title">Buscar «%1$s» con</string>
+    <string name="tools_dictionary_note">Las apps de tu móvil que lo admiten. Lectio no abre la red para esto.</string>
+    <string name="tools_dictionary_empty">Ninguna app de tu móvil admite buscar un texto.</string>
+    <string name="tools_dictionary_empty_hint">Si instalas un diccionario o un traductor que lo admita, saldrá aquí.</string>
+
+    <!-- la búsqueda en el libro (G611) -->
+    <string name="tools_search_title">Buscar en el libro</string>
+    <string name="tools_search_hint">Una palabra o una frase</string>
+    <string name="tools_search_folding">No distingue mayúsculas ni tildes, y la ñ cuenta como n.</string>
+    <plurals name="tools_search_hits">
+        <item quantity="one">%1$d resultado</item>
+        <item quantity="other">%1$d resultados</item>
+    </plurals>
+    <string name="tools_search_capped">Los %1$d primeros resultados: puede haber más.</string>
+    <string name="tools_search_none">Ningún resultado para «%1$s».</string>
+    <string name="tools_search_open">Ir a la página</string>
+
+    <!-- la cabecera de «Marcadores y subrayados» (G612) -->
+    <string name="tools_marks_close">Volver a la página</string>
+</resources>
