@@ -37,15 +37,25 @@ package app.lectio.domain
  * ancla ya estaba en el suelo y atrás no cambia nada; tras hojear hacia delante deprisa, volver a donde se estaba sigue
  * contando desde allí, y lo hojeado no deja un hueco en el trozo. Atrás **a otro trozo** (G623) —una página cuya
  * primera palabra cae en un trozo anterior al del run abierto o, sin run, al de `ancla − 1`— cierra la sesión y vuelve
- * a aterrizar en la primera palabra de esa página: la siguiente pasada con tiempo abre otra. Por eso mirar atrás desde
- * «Fin del capítulo» no vuelve a contar nada: su ancla es la palabra que sigue al capítulo, y `ancla − 1` es del
- * último trozo de este. Ese aterrizaje solo baja el suelo: si quedaba más atrás, por un salto, se queda allí, porque
- * subirlo daría por contado lo que se hojeó antes de la página que cruza los dos trozos.
+ * a aterrizar en la primera palabra de esa página: la siguiente pasada con tiempo abre otra. Ese aterrizaje solo baja
+ * el suelo: si quedaba más atrás, por un salto, se queda allí, porque subirlo daría por contado lo que se hojeó antes
+ * de la página que cruza los dos trozos.
+ *
+ * **Atrás desde una página de fin.** Mirar atrás desde «Fin del capítulo» o desde «Fin» no vuelve a contar nada: sin
+ * run, atrás desde ellas es siempre relectura, y el ancla vuelve al suelo. Ahí el ancla es la palabra que sigue al
+ * capítulo, o el total del libro, y la última página empieza en un trozo anterior al último siempre que este tenga
+ * menos palabras que ella; con la regla de `ancla − 1`, volver a ella sería otro aterrizaje, y pasarla de nuevo
+ * volvería a abrir, guardar y cerrar los trozos que cruza. Una última página que se pasó deprisa se sigue pudiendo
+ * contar: el suelo se quedó en ella.
  *
  * **Lo que se pierde, a propósito.** El tiempo de la página a la vista no se acredita hasta pasarla, así que se pierde
- * al cerrar; y el de las palabras sin guardar de un run que ya no está abierto ([ComfortEvent.Lapsed]), también. Lo
- * que nunca pasa es lo contrario: un fragmento con palabras que no se pasaron con tiempo, o con más tiempo del que
- * estuvieron a la vista.
+ * al cerrar; y el de las palabras sin guardar de un run que ya no está abierto ([ComfortEvent.Lapsed]), también. La
+ * visita vuelve a empezar cada vez que cambia lo que se ve —al aterrizar, al pasar página, al repaginar y al cerrar
+ * «Aa» con algo cambiado—, así que el tiempo que la página ya llevaba a la vista se pierde también entonces. Lo que
+ * nunca pasa es lo contrario: un fragmento con palabras que no se pasaron con tiempo, o con más tiempo del que
+ * estuvieron a la vista. Una página repaginada puede tener más palabras que la de antes, y el tiempo de la de antes no
+ * dice nada de ellas; y la sesión que se abra después congela la presentación nueva (regla 6, G586), que no es la que
+ * se pintó mientras corría ese tiempo.
  *
  * **Una página que no sigue a la anterior.** El lector pasa siempre a la página contigua, pero la máquina no se fía:
  * si tras un cambio de página la página a la vista empieza después del ancla, las palabras de en medio no se vieron,
@@ -85,8 +95,10 @@ object ComfortTracker {
         is ComfortEvent.TurnedForward -> forward(s, e, bounds, rules)
         is ComfortEvent.TurnedBackward -> backward(s, e, bounds)
         is ComfortEvent.Repaginated -> repaginated(s, e, bounds)
-        // «Aa» cerrado con algo cambiado (G586): la misma ancla, y la siguiente pasada abre otra sesión en ella
-        is ComfortEvent.PresentationChanged -> ComfortStep(s.copy(run = null), closing(s.run, bounds))
+        // «Aa» cerrado con algo cambiado (G586): la misma ancla, y la siguiente pasada abre otra sesión en ella; la
+        // visita vuelve a empezar, porque la sesión nueva no se lleva el tiempo que se leyó con la presentación vieja
+        is ComfortEvent.PresentationChanged ->
+            ComfortStep(s.copy(run = null, shownAt = e.at), closing(s.run, bounds))
         is ComfortEvent.Backgrounded -> backgrounded(s, bounds)
         // la sesión ya no está abierta: se olvida sin escribir, y lo que quedaba sin guardar se pierde
         is ComfortEvent.Lapsed -> ComfortStep(if (s.run?.id == e.run) s.copy(run = null) else s, emptyList())
@@ -192,16 +204,15 @@ object ComfortTracker {
     /**
      * Atrás: el ancla vuelve al suelo —con un run abierto, su frontera—, y [settled] la sube a la primera palabra de
      * la página si empieza más adelante. Sin un salto antes, el ancla ya estaba en el suelo y no cambia nada; tras un
-     * salto, la página saltada se puede contar. A una página que empieza en un trozo anterior al de referencia (G623)
-     * es un aterrizaje en su primera palabra, que solo baja el suelo: si quedaba más atrás, por un salto, se queda.
+     * salto, la página saltada se puede contar. Atrás a otro trozo ([toOtherChunk], G623) es un aterrizaje en la
+     * primera palabra de la página, que solo baja el suelo: si quedaba más atrás, por un salto, se queda.
      */
     private fun backward(
         s: ComfortState,
         e: ComfortEvent.TurnedBackward,
         bounds: ChunkBounds,
     ): ComfortStep {
-        val reference = s.run?.chunk ?: bounds.chunkOf(s.anchor - 1)
-        val step = if (bounds.chunkOf(e.to.first) < reference) {
+        val step = if (toOtherChunk(s, e.to, bounds)) {
             ComfortStep(
                 state = s.copy(
                     anchor = e.to.first,
@@ -219,11 +230,31 @@ object ComfortTracker {
     }
 
     /**
+     * Si atrás a [to] es atrás a otro trozo (G623): su primera palabra cae en un trozo anterior al del run abierto o,
+     * sin run, al de `ancla − 1`. Sin run y desde una página de fin no lo es nunca: ahí el ancla es la palabra que
+     * sigue al capítulo, o el total del libro, y si el último trozo es más corto que la última página, esta empieza en
+     * uno anterior; volver a aterrizar en ella volvería a contar los trozos que cruza.
+     */
+    private fun toOtherChunk(
+        s: ComfortState,
+        to: PageSpan,
+        bounds: ChunkBounds,
+    ): Boolean {
+        val run = s.run
+        return when {
+            run != null -> bounds.chunkOf(to.first) < run.chunk
+            s.page.kind != PageKind.TEXT -> false
+            else -> bounds.chunkOf(to.first) < bounds.chunkOf(s.anchor - 1)
+        }
+    }
+
+    /**
      * La misma lectura, paginada de nuevo. Si la página nueva contiene la primera palabra de la anterior, no mide nada
-     * y sigue contando el tiempo de la visita: es la misma página con otra letra, y el ancla es la de siempre,
-     * `max(página.first, suelo)`, que tras un salto deja contar lo saltado que la página nueva enseña. Si no, no es la
-     * misma lectura sino un sitio distinto, y se trata como un salto: igual que aterrizar en la primera palabra de la
-     * página nueva.
+     * y el ancla es la de siempre, `max(página.first, suelo)`, que tras un salto deja contar lo saltado que la página
+     * nueva enseña; pero la visita vuelve a empezar, porque lo que se ve es otro: la página nueva puede tener más
+     * palabras que la vieja, y el tiempo que esta estuvo a la vista no dice nada de las que no tenía (G581). Si no, no
+     * es la misma lectura sino un sitio distinto, y se trata como un salto: igual que aterrizar en la primera palabra
+     * de la página nueva.
      */
     private fun repaginated(
         s: ComfortState,
@@ -234,7 +265,7 @@ object ComfortTracker {
         val holds = e.page.first == first || first in e.page.first until e.page.end
         return if (holds) {
             // con un run abierto el suelo es su frontera, que no está antes de la página: el ancla no se mueve
-            ComfortStep(s.copy(anchor = maxOf(e.page.first, s.floor), page = e.page), emptyList())
+            ComfortStep(s.copy(anchor = maxOf(e.page.first, s.floor), page = e.page, shownAt = e.at), emptyList())
         } else {
             landed(s, e.page.first, e.page, e.at, bounds)
         }

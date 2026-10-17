@@ -39,11 +39,15 @@ enum class PageKind {
 
     /**
      * «Fin del capítulo» (G609): sale solo si las preguntas del capítulo están listas (G632). Mirar atrás desde ella
-     * no vuelve a contar nada.
+     * no vuelve a contar nada, tampoco si la última página del capítulo cruza dos trozos: sin run, atrás desde una
+     * página de fin es relectura.
      */
     CHAPTER_END,
 
-    /** «Fin», detrás de la última página (G583): pasar a ella con tiempo cierra el último trozo. */
+    /**
+     * «Fin», detrás de la última página (G583): pasar a ella con tiempo cierra el último trozo. Como desde «Fin del
+     * capítulo», mirar atrás desde ella no vuelve a contar nada.
+     */
     BOOK_END,
 }
 
@@ -140,7 +144,7 @@ sealed interface ComfortEvent {
     /**
      * Se vuelve atrás, a [to]. Atrás no reduce lo visto: el ancla vuelve al suelo ([ComfortState.floor]), así que lo
      * ya contado es relectura y lo que se saltó se puede contar al pasarlo con tiempo. Atrás a una página que empieza
-     * en un trozo anterior al de la sesión abierta la cierra (G623).
+     * en un trozo anterior al de la sesión abierta la cierra (G623); sin sesión y desde una página de fin, nunca.
      */
     data class TurnedBackward(
         val to: PageSpan,
@@ -149,7 +153,8 @@ sealed interface ComfortEvent {
 
     /**
      * La misma lectura, paginada de nuevo —otra letra, otro tamaño de ventana—: [page] es la página nueva que
-     * contiene la primera palabra de la que se veía. No mide nada.
+     * contiene la primera palabra de la que se veía. No mide nada, y la visita vuelve a empezar: la página nueva puede
+     * tener más palabras que la vieja (G581).
      */
     data class Repaginated(
         val page: PageSpan,
@@ -158,7 +163,8 @@ sealed interface ComfortEvent {
 
     /**
      * Cambió algo de lo que congela la sesión cómoda (regla 6, G586): se guarda y se cierra la sesión, y la siguiente
-     * pasada abre otra en la misma palabra, sin avisar.
+     * pasada abre otra en la misma palabra, sin avisar. La visita vuelve a empezar: la sesión nueva no se lleva el
+     * tiempo que la página estuvo a la vista con la presentación de antes.
      */
     data class PresentationChanged(override val at: Long) : ComfortEvent
 
@@ -267,7 +273,8 @@ data class ComfortRun(
  *   abierto es su [ComfortRun.frontier]. Es siempre `max(page.first, floor)`: el suelo, o la primera palabra de la
  *   página si se llegó a ella saltando.
  * - [page]: la página a la vista.
- * - [shownAt]: desde cuándo está a la vista, en tiempo activo, como [ComfortEvent.at].
+ * - [shownAt]: desde cuándo se ve la página tal como se ve —el último aterrizaje, paso de página, repaginación o
+ *   cambio de «Aa»—, en tiempo activo, como [ComfortEvent.at].
  * - [run]: el run abierto, o null; nunca hay más de uno.
  * - [nextRun]: el id del siguiente run. Solo crece, así que un [ComfortEvent.Lapsed] de un run viejo no se confunde
  *   con el abierto.

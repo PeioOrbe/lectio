@@ -221,12 +221,52 @@ class ComfortTrackerTest : StringSpec({
     "mirar atrás desde «Fin del capítulo» no vuelve a contar nada (G623)" {
         val reader = TrackerDriver(anchor = 15, page = p(3))
         reader.forward(CHAPTER_END, at = SECOND)
-        // sin run, la referencia es el trozo de ancla − 1 = 19: el 0, el mismo de la página de atrás
+        // sin run y desde una página de fin, atrás es relectura: el ancla vuelve al suelo, la 20
         reader.backward(p(3), at = 2 * SECOND).shouldBeEmpty()
         reader.state.anchor shouldBe 20
         reader.forward(CHAPTER_END, at = 10 * SECOND).shouldBeEmpty()
         reader.forward(p(4), at = 11 * SECOND).shouldBeEmpty()
         reader.effects shouldBe listOf(Open(1, 0, 15), Save(1, 0, 15, 19, SECOND), continued(1))
+    }
+
+    "mirar atrás desde «Fin del capítulo» o «Fin» no vuelve a contar aunque la última página cruce dos trozos (G623)" {
+        // trozos [0, 20), [20, 24) y [24, 44); el primer capítulo acaba en 24 y su última página, [17, 24), empieza en
+        // el trozo 0: el 1 es más corto que ella. Con 700 ms, cada palabra se lleva 100
+        val short = ChunkBounds(intArrayOf(0, 20, 24), totalWords = 44)
+        val last = PageSpan(17, 24)
+        val chapterEnd = PageSpan(24, 24, PageKind.CHAPTER_END)
+        val bothChunks = listOf(
+            Open(1, 0, 17),
+            Save(1, 0, 17, 19, 300 * MS),
+            continued(1),
+            Open(2, 1, 0),
+            Save(2, 1, 0, 3, 400 * MS),
+            completed(2),
+        )
+        val reader = TrackerDriver(anchor = 17, page = last, bounds = short)
+        reader.forward(chapterEnd, at = 700 * MS) shouldBe bothChunks
+        // sin run, ancla − 1 = 23 es del trozo 1 y [17, 24) empieza en el 0; desde una página de fin es relectura
+        reader.backward(last, at = 2 * SECOND).shouldBeEmpty()
+        reader.state shouldBe ComfortState(anchor = 24, page = last, shownAt = 2 * SECOND, run = null, nextRun = 3)
+        reader.forward(chapterEnd, at = 10 * SECOND).shouldBeEmpty()
+        reader.forward(PageSpan(24, 29), at = 11 * SECOND).shouldBeEmpty()
+        reader.effects shouldBe bothChunks
+
+        // un libro terminado se abre en «Fin» (G630): mirar su última página, que cruza dos trozos, tampoco cuenta
+        val book = ChunkBounds(intArrayOf(0, 20), totalWords = 24)
+        val end = PageSpan(24, 24, PageKind.BOOK_END)
+        val reopened = TrackerDriver(anchor = 24, page = end, bounds = book)
+        reopened.backward(last, at = SECOND).shouldBeEmpty()
+        reopened.state.anchor shouldBe 24
+        reopened.forward(end, at = 10 * SECOND).shouldBeEmpty()
+        reopened.effects.shouldBeEmpty()
+
+        // y si la última página se pasó deprisa, volver a ella desde el fin deja contarla: el suelo se quedó en 17
+        val skimmed = TrackerDriver(anchor = 17, page = last, bounds = short)
+        skimmed.forward(chapterEnd, at = 100 * MS).shouldBeEmpty()
+        skimmed.backward(last, at = 200 * MS).shouldBeEmpty()
+        skimmed.state.anchor shouldBe 17
+        skimmed.forward(chapterEnd, at = 900 * MS) shouldBe bothChunks
     }
 
     "atrás dentro del trozo no reduce lo visto: lo que se vuelve a pasar es relectura" {
@@ -280,19 +320,40 @@ class ComfortTrackerTest : StringSpec({
 
     // --- Repaginated ---
 
-    "Repaginated que conserva la primera palabra no mide nada, y la visita sigue contando" {
+    "Repaginated que conserva la primera palabra no mide nada, y la visita vuelve a empezar (G581)" {
         val reader = TrackerDriver(anchor = 0, page = p(0))
         reader.on(Repaginated(PageSpan(0, 8), at = 200 * MS)).shouldBeEmpty()
-        reader.state shouldBe ComfortState(anchor = 0, page = PageSpan(0, 8), shownAt = 0, run = null, nextRun = 1)
-        // [0, 8) pide 480 ms y está a la vista desde 0, con una letra y con otra
-        reader.forward(PageSpan(8, 16), at = 500 * MS) shouldBe listOf(Open(1, 0, 0), Save(1, 0, 0, 7, 500 * MS))
+        reader.state shouldBe
+            ComfortState(anchor = 0, page = PageSpan(0, 8), shownAt = 200 * MS, run = null, nextRun = 1)
+        // [0, 8) pide 480 ms y con la letra nueva lleva 300 a la vista: es un salto, aunque desde 0 vayan 500
+        reader.forward(PageSpan(8, 16), at = 500 * MS).shouldBeEmpty()
+        reader.state shouldBe
+            ComfortState(anchor = 8, page = PageSpan(8, 16), shownAt = 500 * MS, run = null, nextRun = 1, floor = 0)
+        // con 480 ms desde que se repaginó sí cuenta, y acredita solo esos 480
+        val enough = TrackerDriver(anchor = 0, page = p(0))
+        enough.on(Repaginated(PageSpan(0, 8), at = 200 * MS))
+        enough.forward(PageSpan(8, 16), at = 680 * MS) shouldBe listOf(Open(1, 0, 0), Save(1, 0, 0, 7, 480 * MS))
 
         val running = TrackerDriver(anchor = 0, page = p(0))
         running.forward(p(1), at = SECOND)
         running.forward(p(2), at = 2 * SECOND)
         val before = running.state
         running.on(Repaginated(PageSpan(8, 14), at = 2500 * MS)).shouldBeEmpty()
-        running.state shouldBe before.copy(page = PageSpan(8, 14))
+        running.state shouldBe before.copy(page = PageSpan(8, 14), shownAt = 2500 * MS)
+    }
+
+    "«Aa» que repagina a una página con más palabras no le pasa el tiempo de la vieja (G581, G586)" {
+        val reader = TrackerDriver(anchor = 20, page = p(4))
+        reader.forward(p(5), at = SECOND) shouldBe listOf(Open(1, 1, 0), Save(1, 1, 0, 4, SECOND))
+        // [25, 30) lleva 30 s a la vista; «Aa» la repagina en [25, 40) con el reloj parado, y al cerrarse cierra la
+        // sesión
+        reader.on(Repaginated(PageSpan(25, 40), at = 31 * SECOND)).shouldBeEmpty()
+        reader.on(PresentationChanged(at = 31 * SECOND)) shouldBe listOf(closed(1))
+        // [25, 40) pide 900 ms: pasarla medio segundo después es un salto, y [25, 40) no se da por leído
+        reader.forward(p(8), at = 31_500 * MS).shouldBeEmpty()
+        reader.state shouldBe
+            ComfortState(anchor = 40, page = p(8), shownAt = 31_500 * MS, run = null, nextRun = 2, floor = 25)
+        reader.effects shouldBe listOf(Open(1, 1, 0), Save(1, 1, 0, 4, SECOND), closed(1))
     }
 
     "Repaginated a una página que no tiene la primera palabra de la anterior es un salto" {
@@ -311,15 +372,17 @@ class ComfortTrackerTest : StringSpec({
         reader.forward(p(1), at = SECOND)
         reader.forward(p(2), at = 2 * SECOND)
         reader.on(PresentationChanged(at = 2500 * MS)) shouldBe listOf(Save(1, 0, 5, 9, SECOND), closed(1))
-        reader.state shouldBe ComfortState(anchor = 10, page = p(2), shownAt = 2 * SECOND, run = null, nextRun = 2)
-        reader.forward(p(3), at = 3 * SECOND) shouldBe listOf(Open(2, 0, 10), Save(2, 0, 10, 14, SECOND))
+        reader.state shouldBe
+            ComfortState(anchor = 10, page = p(2), shownAt = 2500 * MS, run = null, nextRun = 2)
+        // la visita vuelve a empezar con la presentación nueva: la sesión nueva no se lleva el medio segundo de antes
+        reader.forward(p(3), at = 3 * SECOND) shouldBe listOf(Open(2, 0, 10), Save(2, 0, 10, 14, 500 * MS))
     }
 
-    "PresentationChanged sin run no hace nada" {
+    "PresentationChanged sin run no escribe nada, y la visita también vuelve a empezar" {
         val reader = TrackerDriver(anchor = 12, page = p(2))
         val before = reader.state
         reader.on(PresentationChanged(at = SECOND)).shouldBeEmpty()
-        reader.state shouldBe before
+        reader.state shouldBe before.copy(shownAt = SECOND)
     }
 
     // --- Backgrounded ---
@@ -512,9 +575,10 @@ class ComfortTrackerTest : StringSpec({
         // [8, 16) contiene la 10, la primera de la página de antes: la misma lectura, con el ancla en max(8, suelo)
         reader.on(Repaginated(PageSpan(8, 16), at = 200 * MS)).shouldBeEmpty()
         reader.state shouldBe
-            ComfortState(anchor = 8, page = PageSpan(8, 16), shownAt = 100 * MS, run = null, nextRun = 1, floor = 5)
-        // [8, 16) pide 480 ms y está a la vista desde los 100
-        reader.forward(PageSpan(16, 24), at = 1100 * MS) shouldBe listOf(Open(1, 0, 8), Save(1, 0, 8, 15, SECOND))
+            ComfortState(anchor = 8, page = PageSpan(8, 16), shownAt = 200 * MS, run = null, nextRun = 1, floor = 5)
+        // [8, 16) pide 480 ms y está a la vista desde los 200, no desde los 100 de la página de antes
+        reader.forward(PageSpan(16, 24), at = 1100 * MS) shouldBe
+            listOf(Open(1, 0, 8), Save(1, 0, 8, 15, 900 * MS))
     }
 })
 

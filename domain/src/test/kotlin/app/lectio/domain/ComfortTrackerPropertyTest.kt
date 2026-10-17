@@ -25,7 +25,9 @@ import kotlin.random.Random
  * alguna sin palabras y con o sin «Fin del capítulo», y hasta 120 eventos de todas las clases, con tiempos que dan
  * saltos, pasos que cuentan y visitas por encima del tope. Algunas veces se pasa a una página que no es la contigua,
  * para que la máquina no dependa de que el lector lo haga bien. Con el suelo: nunca pasa al ancla, y entre dos
- * aterrizajes ninguna palabra se acredita dos veces; y hojear deprisa y volver no deja hueco.
+ * aterrizajes ninguna palabra se acredita dos veces; y hojear deprisa y volver no deja hueco. El tiempo que estuvo a
+ * la vista una página lo calculan los oráculos desde el último cambio de lo que se ve —aterrizar, pasar página,
+ * repaginar o cerrar «Aa» con algo cambiado— y no desde lo que la máquina dice.
  */
 class ComfortTrackerPropertyTest : StringSpec({
     val config = PropTestConfig(seed = 20_261_017L, iterations = 400)
@@ -225,6 +227,31 @@ class ComfortTrackerPropertyTest : StringSpec({
         }
     }
 
+    "la visita empieza en el último cambio de lo que se ve: también al repaginar y al cerrar «Aa» (G581, G586)" {
+        checkAll(config, Arb.long()) { seed ->
+            val walk = ComfortWalk(seed)
+            walk.turns.forEachIndexed { i, turn ->
+                withClue(walk.clue(i)) { turn.step.state.shownAt shouldBe turn.shownSince }
+            }
+        }
+    }
+
+    "sin run, atrás desde una página de fin es relectura: ni escribe, ni baja el suelo, ni vuelve a aterrizar (G623)" {
+        checkAll(config, Arb.long()) { seed ->
+            val walk = ComfortWalk(seed)
+            walk.turns.forEachIndexed { i, turn ->
+                val fromEnd = turn.before.run == null && turn.before.page.kind != PageKind.TEXT
+                if (turn.event is ComfortEvent.TurnedBackward && fromEnd) {
+                    withClue(walk.clue(i)) {
+                        turn.step.effects.shouldBeEmpty()
+                        turn.step.state.floor shouldBe turn.before.floor
+                        turn.landing.shouldBeFalse()
+                    }
+                }
+            }
+        }
+    }
+
     "entrenar desde aquí empieza en la primera palabra de la página, y ni eso ni salir dejan un run abierto" {
         checkAll(config, Arb.long()) { seed ->
             val walk = ComfortWalk(seed)
@@ -269,7 +296,8 @@ private class ByRule(
 
 /**
  * Un paso del recorrido: el estado de antes, el evento, lo que devolvió la máquina, lo que dicen las reglas, los runs
- * abiertos según los efectos y los fragmentos guardados hasta él.
+ * abiertos según los efectos, los fragmentos guardados hasta él y, según las reglas, desde cuándo se ve lo que se ve
+ * tras él ([shownSince]).
  */
 private class ComfortWalkTurn(
     val before: ComfortState,
@@ -278,6 +306,7 @@ private class ComfortWalkTurn(
     val byRule: ByRule,
     val openAfter: Set<Long>,
     val savedSoFar: Set<ComfortEffect.Save>,
+    val shownSince: Long,
 ) {
     val counted: CountedVisit? get() = byRule.counted
     val landing: Boolean get() = byRule.landing
@@ -298,7 +327,8 @@ private class ComfortWalkSession(
 
 /**
  * Si [event] vuelve a aterrizar según las reglas de §3, calculado aquí y no desde la máquina: [ComfortEvent.Landed],
- * una paginación que no conserva la primera palabra de la página y atrás a otro trozo (G623).
+ * una paginación que no conserva la primera palabra de la página y atrás a otro trozo (G623), que sin run y desde una
+ * página de fin no lo es nunca.
  */
 private fun lands(
     bounds: ChunkBounds,
@@ -310,9 +340,30 @@ private fun lands(
         val first = before.page.first
         !(event.page.first == first || first in event.page.first until event.page.end)
     }
-    is ComfortEvent.TurnedBackward ->
-        bounds.chunkOf(event.to.first) < (before.run?.chunk ?: bounds.chunkOf(before.anchor - 1))
+    is ComfortEvent.TurnedBackward -> {
+        val fromEnd = before.run == null && before.page.kind != PageKind.TEXT
+        !fromEnd && bounds.chunkOf(event.to.first) < (before.run?.chunk ?: bounds.chunkOf(before.anchor - 1))
+    }
     else -> false
+}
+
+/**
+ * Si [event] cambia lo que se ve, y con ello empieza otra visita (G581): aterrizar, pasar página adelante o atrás,
+ * repaginar —con la misma página o con otra— y cerrar «Aa» con algo cambiado. Ir a segundo plano, perder el run,
+ * entrenar desde aquí y salir no lo cambian.
+ */
+private fun changesView(event: ComfortEvent): Boolean = when (event) {
+    is ComfortEvent.Landed,
+    is ComfortEvent.TurnedForward,
+    is ComfortEvent.TurnedBackward,
+    is ComfortEvent.Repaginated,
+    is ComfortEvent.PresentationChanged,
+    -> true
+    is ComfortEvent.Backgrounded,
+    is ComfortEvent.Lapsed,
+    is ComfortEvent.TrainFromHere,
+    is ComfortEvent.Exited,
+    -> false
 }
 
 /**
@@ -394,6 +445,9 @@ private class ComfortWalk(
     private var index = random.nextInt(layouts[0].size)
     private var at = 0L
     private val saved = mutableSetOf<ComfortEffect.Save>()
+
+    /** Desde cuándo se ve lo que se ve, según las reglas ([changesView]) y no según la máquina. */
+    private var shownSince = at
 
     init {
         val first = page()
@@ -496,17 +550,20 @@ private class ComfortWalk(
         if (event is ComfortEvent.Lapsed && before.run?.id == event.run) sessions[event.run]?.lapsed = true
         step.effects.filterIsInstance<ComfortEffect.Save>().forEach { saved += it }
         val open = sessions.values.filterNot { it.ended }.map { it.run }.toSet()
+        val byRule = ByRule(
+            counted = countedVisit(before, event, shownSince),
+            landing = lands(bounds, before, event),
+            seenWithTime = seenWithTime(before, event, shownSince),
+        )
+        if (changesView(event)) shownSince = event.at
         turns += ComfortWalkTurn(
             before = before,
             event = event,
             step = step,
-            byRule = ByRule(
-                counted = countedVisit(before, event),
-                landing = lands(bounds, before, event),
-                seenWithTime = seenWithTime(before, event),
-            ),
+            byRule = byRule,
             openAfter = open,
             savedSoFar = saved.toSet(),
+            shownSince = shownSince,
         )
     }
 
@@ -524,14 +581,18 @@ private class ComfortWalk(
         }
     }
 
-    /** Si el paso cuenta según G581, calculado desde la regla: las palabras de `R` y lo que acredita. */
+    /**
+     * Si el paso cuenta según G581, calculado desde la regla: las palabras de `R` y lo que acredita. La página se ve
+     * desde [since], el último cambio de lo que se ve.
+     */
     private fun countedVisit(
         before: ComfortState,
         event: ComfortEvent,
+        since: Long,
     ): CountedVisit? {
         if (event !is ComfortEvent.TurnedForward) return null
         val from = maxOf(before.anchor, before.page.first)
-        val shown = (event.at - before.shownAt).coerceAtLeast(0L)
+        val shown = (event.at - since).coerceAtLeast(0L)
         val counts = from < before.page.end && shown >= rules.dwellNanos(before.page.end - from)
         return if (counts) CountedVisit(from until before.page.end, minOf(shown, rules.visitCapNanos)) else null
     }
@@ -539,15 +600,17 @@ private class ComfortWalk(
     /**
      * Las palabras que pudo leer en el tiempo que estuvo a la vista la página que se deja al pasar adelante, contadas
      * desde su final —las `k` últimas, con `k` las que caben en ese tiempo a [ComfortRules.maxWpm]—, calculado aquí y
-     * no desde la máquina. Un paso que cuenta solo acredita palabras de ahí, porque `R` acaba siempre en `p.end`.
+     * no desde la máquina: el tiempo corre desde [since], el último cambio de lo que se ve. Un paso que cuenta solo
+     * acredita palabras de ahí, porque `R` acaba siempre en `p.end`.
      */
     private fun seenWithTime(
         before: ComfortState,
         event: ComfortEvent,
+        since: Long,
     ): IntRange? {
         if (event !is ComfortEvent.TurnedForward) return null
         val page = before.page
-        val shown = (event.at - before.shownAt).coerceAtLeast(0L)
+        val shown = (event.at - since).coerceAtLeast(0L)
         val readable = (0..page.end - page.first).last { rules.dwellNanos(it) <= shown }
         return page.end - readable until page.end
     }
