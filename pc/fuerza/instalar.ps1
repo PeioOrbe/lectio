@@ -7,9 +7,14 @@
 #
 # Uso, desde la carpeta del repositorio, en PowerShell:
 #     powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar.ps1
-# Para actualizar tras un cambio de codigo: parar el servicio y volver a ejecutarlo.
+# Para actualizar tras un cambio de codigo: parar el servicio y volver a ejecutarlo (instalar-acceso.ps1 lo hace todo:
+# para el servicio, lo pone al dia con esto y deja el acceso a demanda).
+#
+# -SinPistas: sin las indicaciones del final, que sobran cuando lo llama instalar-acceso.ps1.
 #
 # Solo ASCII a proposito: PowerShell 5.1 lee como cp1252 un .ps1 en UTF-8 sin BOM, y una tilde saldria rota.
+
+param([switch]$SinPistas)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -92,12 +97,15 @@ try {
     Pop-Location
 }
 
+if ($SinPistas) {
+    Write-Host "Servicio al dia en $Dest"
+    exit 0
+}
 Write-Host ''
 Write-Host 'Hecho. La primera vez, arrancalo a mano en una consola para ver el token:' -ForegroundColor Green
 Write-Host "    cd `"$Dest`""
 Write-Host '    .\.venv\Scripts\python.exe -m fuerza serve'
-Write-Host 'Despues, para arrancarlo solo cuando lo uses y con el puerto cerrado el resto del tiempo (recomendado),'
-Write-Host 'una vez y en una PowerShell como administrador:'
+Write-Host 'Despues, para arrancarlo solo cuando lo uses y con el puerto cerrado el resto del tiempo (recomendado):'
 Write-Host '    powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-acceso.ps1'
 Write-Host 'O, para que arranque siempre al entrar en Windows:'
 Write-Host '    powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-inicio.ps1'

@@ -149,16 +149,17 @@ es lo primero que hay que mirar.
 ### 6.1 A demanda (recomendado)
 
 El PC lo menos expuesto posible: **el puerto 11435 solo está abierto mientras el servicio escucha**, y solo para tu
-red local. Una sola vez, en una PowerShell **como administrador** (menú Inicio → PowerShell → botón derecho →
-«Ejecutar como administrador»), desde la carpeta del repositorio:
+red local. Una sola vez, desde cualquier PowerShell y en la carpeta del repositorio (pide él solo el permiso de
+administrador, y lo demás sale en una ventana que espera a que la leas):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-acceso.ps1
 ```
 
-Pone la regla del cortafuegos **apagada** (privada y solo desde la subred local), dos tareas programadas en
-`\Lectio\` que la encienden y la apagan sin pedir confirmación, y el acceso directo **«Lectio fuerza»** en el menú
-Inicio y en el escritorio. Y quita el de la carpeta Inicio (§6.2), si lo había.
+Para el servicio si está arrancado, lo pone al día (`instalar.ps1`), deja la regla del cortafuegos **apagada**
+(privada y solo desde la subred local), dos tareas programadas en `\Lectio\` que la encienden y la apagan sin pedir
+confirmación, y el acceso directo **«Lectio fuerza»** en el menú Inicio y en el escritorio. Y quita el de la carpeta
+Inicio (§6.2), si lo había. Para actualizar el servicio después de un cambio, basta con volver a ejecutarlo.
 
 Para usarlo: **abre «Lectio fuerza»**. Sale una ventana con el servicio y, mientras siga abierta, la tableta llega al
 PC. **Para pararlo todo, cierra la ventana** (o Ctrl+C): el puerto se cierra solo en unos segundos. Lo vigila la tarea

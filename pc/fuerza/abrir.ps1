@@ -44,8 +44,8 @@ if ($Listening.Count -gt 0) {
 try {
     Start-ScheduledTask -TaskPath $TaskPath -TaskName $OpenTask
 } catch {
-    Stop-WithMessage ("No se pudo abrir el puerto ($($_.Exception.Message)). La tarea se pone una vez, como " +
-                      "administrador:`n    powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-acceso.ps1")
+    Stop-WithMessage ("No se pudo abrir el puerto ($($_.Exception.Message)). La tarea se pone una vez (pide " +
+                      "administrador):`n    powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-acceso.ps1")
 }
 
 Write-Host 'Lectio fuerza: el puerto se abre para tu red local mientras esta ventana siga abierta.' -ForegroundColor Green
