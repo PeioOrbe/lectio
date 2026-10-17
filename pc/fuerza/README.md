@@ -5,9 +5,9 @@ Lectio: el vídeo en directo por la red de casa y, si el directo falló, la grab
 Lo guarda en el PC y le contesta a la tableta «recibido».
 
 **Lo que todavía no hace**: no detecta nada —ni el ejercicio, ni las repeticiones, ni las series, ni la carga—; eso
-llega con la capa C, escrita sobre tus primeras sesiones grabadas. Tampoco corta clips (capa E). **Lo que no hace
-nunca**: mandar nada fuera de tu red local, telemetría o tocar Ollama, que sigue en su puerto 11434 como lo dejó la
-fase 9. Escucha en el **11435**.
+llega con la capa C, escrita sobre tus primeras sesiones grabadas. Para probar la tableta sin él está el modo de
+prueba (§8), que no mide nada. Tampoco corta clips (capa E). **Lo que no hace nunca**: mandar nada fuera de tu red
+local, telemetría o tocar Ollama, que sigue en su puerto 11434 como lo dejó la fase 9. Escucha en el **11435**.
 
 El contrato con la tableta está en [`protocol.md`](protocol.md).
 
@@ -188,6 +188,62 @@ setx LECTIO_FUERZA_HOME "D:\LectioFuerza"
 
 (y reinicia el servicio; el token se crea de nuevo en la carpeta nueva si no lo copias).
 
+## 8. El modo de prueba: un PC de pega
+
+Para probar la tableta —o Lectio dev en el emulador— **sin el detector**, que llegará con la capa C: el servicio de
+siempre que, además, en cada sesión del directo le va mandando a la tableta las repeticiones y las lecturas de los
+discos de un **guion**, como si las detectara. Con él se ven el recuento en vivo, el cierre de cada serie y las dudas
+del descanso sin tener todavía detector.
+
+**No mide nada.** No mira el vídeo: de él solo toma el reloj, y cada línea del guion sale en cuanto llega el
+fotograma de su instante. La tableta contará lo que diga el guion, hagas lo que hagas delante de la cámara. Por eso
+su analizador se llama `replay/…` y **la tableta no da nunca por definitiva** una sesión grabada con él.
+
+Se arranca desde el repositorio, con el `.venv` de desarrollo (abajo):
+
+```powershell
+cd pc\fuerza
+.\.venv\Scripts\python.exe -m fuerza serve --replay protocol\examples\guion-dos-series.jsonl
+```
+
+La consola dice que es un modo de prueba. Está aislado del servicio de verdad, que puede seguir arrancado a la vez:
+
+- Escucha **solo en 127.0.0.1**, en el puerto **11436** (`--port` lo cambia; `--host` no se admite): una tableta de
+  verdad no llega, a propósito, y no hace falta tocar el cortafuegos.
+- Guarda en su propia carpeta, `%LOCALAPPDATA%\LectioFuerza\replay` (o la de `LECTIO_FUERZA_REPLAY_HOME`), y tiene
+  **su propio token**: la primera vez lo
+  enseña la consola, como en §2, y después:
+
+  ```powershell
+  .\.venv\Scripts\python.exe -m fuerza token --replay
+  ```
+
+- **El emulador sí llega**, porque su `10.0.2.2` es el propio PC: en Lectio dev, Fuerza → El PC,
+  `http://10.0.2.2:11436` y el token del modo de prueba.
+
+Los dos guiones de `protocol\examples` (`protocol.md` §5.4):
+
+| Guion | Qué manda |
+|---|---|
+| `guion-dos-series.jsonl` | dos series de cinco sentadillas, con la lectura de los discos antes de cada una: 80 y 90 kg con la barra de 20. En la segunda, la tercera rep es dudosa. La primera serie va de los 4 a los 17,6 s de grabación, y la segunda, de los 45 a los 58,6 |
+| `guion-dominadas.jsonl` | seis dominadas, de los 5 a los 22,6 s; la última no llega arriba. Sin lecturas: su carga es el peso corporal |
+
+Para que salga todo, graba un poco más de lo que dura el guion —con el de dos series, más de un minuto—: lo que el
+vídeo no llega a cubrir cuando paras no se manda nunca. Tampoco lo que cae en un corte del directo o entre dos
+conexiones, igual que no lo vería el detector.
+
+**Un guion propio**: un mensaje `rep` o `load` de `protocol.md` §3.4 por línea, en JSON; los instantes, en micros
+desde el primer fotograma de la grabación; las `rep`, en orden de fin y sin que ninguna empiece antes que la
+anterior. Se comprueba al arrancar: si una línea no vale, no arranca y dice cuál.
+
+**Su carpeta es solo suya**: el modo de prueba no mira nunca `LECTIO_FUERZA_HOME`, la variable de tus datos de verdad
+(§7), así que no puede guardar entre ellos ni usar su token aunque la hayas puesto con `setx`. Su carpeta se cambia
+con su propia variable:
+
+```powershell
+$env:LECTIO_FUERZA_REPLAY_HOME = "$env:TEMP\fuerza-replay"
+```
+
 ---
 
 ## Para desarrollar
@@ -205,13 +261,14 @@ pc/fuerza/.venv/Scripts/python -m pytest pc/fuerza -q
 - `protocol.md` es el contrato con la tableta. Los ejemplos de `protocol/examples/` los escribe
   `protocol/examples/generar.py`, y los leen los tests de los dos lados: no se editan a mano.
 - Para arrancarlo desde el repositorio sin mezclarlo con tus datos de verdad ni con el servicio instalado, otra
-  carpeta de datos y otro puerto (en PowerShell):
+  carpeta de datos y otro puerto, que no sea el 11436 del modo de prueba (en PowerShell):
 
   ```powershell
   cd pc\fuerza
   $env:LECTIO_FUERZA_HOME = "$env:TEMP\fuerza-pruebas"
-  .\.venv\Scripts\python.exe -m fuerza serve --port 11436
+  .\.venv\Scripts\python.exe -m fuerza serve --port 11437
   ```
 
 - El código: `fuerza/server.py` (las rutas y el directo), `records.py` (el formato), `storage.py` (dónde guarda),
-  `auth.py` (el token), `netcheck.py` (las redes admitidas), `config.py` (las cifras) y `__main__.py` (las órdenes).
+  `auth.py` (el token), `netcheck.py` (las redes admitidas), `config.py` (las cifras), `replay.py` (el modo de
+  prueba, §8) y `__main__.py` (las órdenes).

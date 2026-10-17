@@ -1,10 +1,13 @@
-"""Lo que comparten los tests: los ejemplos del protocolo, el token de prueba y cómo leer lo que deja el servicio."""
+"""Lo que comparten los tests: los ejemplos del protocolo, el token de prueba, cómo leer lo que deja el servicio y
+cómo hablarle cuando corre de verdad, en un puerto libre."""
 
 from __future__ import annotations
 
 import asyncio
 import itertools
 import json
+import socket
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +35,22 @@ CONTRACT_HEADER_JSON = (
 # Dónde empieza cada pieza de sample.lfz (protocol.md §5.1): la cabecera y los cuatro registros, y el final.
 SAMPLE_BOUNDS = (0, 215, 249, 304, 343, 382)
 
+# Los cuatro eventos del detector tal como los escribe el contrato de la capa D (§1), en compacto, copiados aquí y
+# no leídos de ningún otro sitio, como la cabecera: es contra lo que se comprueban el generador y los ejemplos.
+CONTRACT_EVENTS = {
+    "analyzer.json": '{"type":"analyzer","id":"fuerza-0.2+pose-x","thresholdsHash":"h-umbrales-1"}',
+    "rep.json": (
+        '{"type":"rep","startMicros":12000000,"turnMicros":13900000,"endMicros":15100000,"exercise":"SQUAT",'
+        '"exerciseConfidence":0.97,"confidence":0.95,"bottomReached":null,"topReached":true,'
+        '"meanConcentricVelocityCmPerS":41.5,"rangeOfMotionCm":null}'
+    ),
+    "load.json": (
+        '{"type":"load","atMicros":11000000,"leftKg":[20.0,10.0],"rightKg":[20.0,10.0],"confidence":0.93,'
+        '"referenceCardVisible":true}'
+    ),
+    "progress.json": '{"type":"progress","analyzedUpToMicros":16000000}',
+}
+
 
 def example_bytes(name: str) -> bytes:
     return (EXAMPLES / name).read_bytes()
@@ -39,6 +58,11 @@ def example_bytes(name: str) -> bytes:
 
 def example_json(name: str) -> Any:
     return json.loads((EXAMPLES / name).read_text(encoding="utf-8"))
+
+
+def compact(value: Any) -> str:
+    """Un JSON compacto, como lo manda el servicio y como van las líneas de un guion."""
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
 
 
 def sample_parts() -> list[bytes]:
@@ -104,3 +128,20 @@ async def expect_close(ws: ClientWebSocketResponse, code: int, reason: str | Non
     assert message.data == code, message
     if reason is not None:
         assert message.extra == reason, message
+
+
+# --------------------------------------------------------------------------------------------- el servicio, de verdad
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def get_json(url: str, token: str | None = None) -> object:
+    # Sin proxies: con un HTTP_PROXY en el entorno, urllib mandaría esto a otra máquina.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"} if token else {})
+    with opener.open(request, timeout=2) as response:
+        return json.load(response)

@@ -3,6 +3,10 @@
 `serve` arranca el servicio; la primera vez crea el token y lo enseña en la consola. Con el acceso directo de Inicio
 corre con `pythonw.exe`, que no tiene consola: entonces `print` no hace nada y lo que pasa queda en `servicio.log`
 de la carpeta de datos. El token **no** va a ese registro: está en `token.txt` y lo enseña `token`.
+
+`serve --replay guion.jsonl` es el modo de prueba (`replay.py`; contrato de la capa D, §2): solo en 127.0.0.1, en el
+11436 si no se dice otro puerto, con su carpeta de datos y su token, que enseña `token --replay`. El guion se
+comprueba antes de nada: si no vale, no arranca (código 2) y dice la línea.
 """
 
 from __future__ import annotations
@@ -18,12 +22,15 @@ from aiohttp import web
 
 from . import PROTOCOL, __version__
 from .auth import load_or_create_token, token_path
-from .config import DEFAULT_HOST, DEFAULT_PORT, load_config
+from .config import DEFAULT_HOST, DEFAULT_PORT, REPLAY_HOST, REPLAY_PORT, load_config
 from .netcheck import ENV_ALLOW
+from .replay import Script, ScriptError
 from .server import create_app
-from .storage import ENV_HOME, default_home
+from .storage import ENV_HOME, ENV_REPLAY_HOME, default_home
 
 SERVICE_LOG = "servicio.log"
+# Lo que ve el emulador en el propio PC: su 10.0.2.2 es el 127.0.0.1 de aquí.
+EMULATOR_HOST = "10.0.2.2"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -35,17 +42,29 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"lectio-fuerza {__version__}")
     commands = parser.add_subparsers(dest="command", required=True, metavar="{serve,token}")
     serve = commands.add_parser("serve", help="arranca el servicio")
-    serve.add_argument("--host", default=DEFAULT_HOST, help=f"dónde escucha (por defecto, {DEFAULT_HOST})")
-    serve.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"el puerto (por defecto, {DEFAULT_PORT})")
-    commands.add_parser("token", help="enseña el token que hay que escribir en la tableta")
+    serve.add_argument("--host", help=f"dónde escucha (por defecto, {DEFAULT_HOST}; con --replay, solo {REPLAY_HOST})")
+    serve.add_argument("--port", type=int, help=f"el puerto (por defecto, {DEFAULT_PORT}; con --replay, {REPLAY_PORT})")
+    serve.add_argument(
+        "--replay",
+        type=Path,
+        metavar="GUION",
+        help="modo de prueba: en cada sesión manda a la tableta los eventos de GUION, sin mirar el vídeo",
+    )
+    token = commands.add_parser("token", help="enseña el token que hay que escribir en la tableta")
+    token.add_argument("--replay", action="store_true", help="el del modo de prueba")
     args = parser.parse_args(argv)
     if args.command == "token":
-        return _token()
-    return _serve(args.host, args.port)
+        return _token(args.replay)
+    if args.replay is None:
+        host = DEFAULT_HOST if args.host is None else args.host
+        return _serve(host, DEFAULT_PORT if args.port is None else args.port)
+    if args.host is not None:
+        serve.error(f"con --replay escucha solo en {REPLAY_HOST}: sobra --host")
+    return _serve(REPLAY_HOST, REPLAY_PORT if args.port is None else args.port, args.replay)
 
 
-def _token() -> int:
-    home = default_home()
+def _token(replay: bool = False) -> int:
+    home = default_home(replay=replay)
     token, created = load_or_create_token(home)
     print(token)  # solo el token en la salida, para poder copiarlo o usarlo en un script
     if created:
@@ -53,36 +72,55 @@ def _token() -> int:
     return 0
 
 
-def _serve(host: str, port: int) -> int:
+def _serve(host: str, port: int, script_path: Path | None = None) -> int:
+    script: Script | None = None
+    if script_path is not None:
+        # Antes de crear nada: un guion que no vale no deja ni carpeta ni token.
+        try:
+            script = Script.load(script_path)
+        except ScriptError as exc:
+            print(f"No arranco: el guion no vale. {script_path}: {exc}", file=sys.stderr)
+            return 2
     try:
-        config, created = load_config(host, port)
+        config, created = load_config(host, port, replay=script is not None)
     except ValueError as exc:
         print(f"No arranco: {exc}", file=sys.stderr)
         return 2
     except OSError as exc:
-        print(f"No arranco: no puedo usar la carpeta de datos ({exc}). Cámbiala con {ENV_HOME}.", file=sys.stderr)
+        variable = ENV_HOME if script is None else ENV_REPLAY_HOME
+        print(f"No arranco: no puedo usar la carpeta de datos ({exc}). Cámbiala con {variable}.", file=sys.stderr)
         return 1
     _setup_logging(config.home)
     log = logging.getLogger("fuerza")
     networks = ", ".join(str(network) for network in config.networks)
     log.info("lectio-fuerza %s, protocolo %s, en %s:%s; datos en %s; redes: %s",
              __version__, PROTOCOL, config.host, config.port, config.home, networks)
+    token_command = "python -m fuerza token"
+    if script is not None:
+        token_command += " --replay"
+        log.warning("MODO DE PRUEBA: reproduce el guion %s (%s eventos, analizador %s); nada de lo que mande es "
+                    "una medida", script.name, len(script.events), script.analyzer_id)
 
     print(f"Lectio, servicio de la fuerza {__version__} (protocolo {PROTOCOL})")
+    if script is not None:
+        print(f"MODO DE PRUEBA: en cada sesión manda los {len(script.events)} eventos del guion {script.name}")
+        print("como si los detectara. No mira el vídeo, solo su reloj: nada de lo que mande es una medida.")
     print(f"Escucha en {config.host}:{config.port}. Para pararlo, Ctrl+C.")
+    if script is not None:
+        print(f"Desde el emulador: http://{EMULATOR_HOST}:{config.port}")
     print(f"Guarda en {config.home}")
     print(f"Redes admitidas: {networks} (más, con {ENV_ALLOW})")
     if created:
         print()
         print(f"TOKEN NUEVO: {config.token}")
-        print("Escríbelo en la tableta, en Fuerza > El PC. Para volver a verlo: python -m fuerza token")
+        print(f"Escríbelo en la tableta, en Fuerza > El PC. Para volver a verlo: {token_command}")
         print()
         log.info("token nuevo creado en %s", token_path(config.home))
     else:
-        print(f"Token: el de {token_path(config.home)} (python -m fuerza token lo enseña)")
+        print(f"Token: el de {token_path(config.home)} ({token_command} lo enseña)")
 
     try:
-        web.run_app(create_app(config), host=config.host, port=config.port, print=None)
+        web.run_app(create_app(config, script), host=config.host, port=config.port, print=None)
     except OSError as exc:
         log.error("no se pudo escuchar en %s:%s: %s", config.host, config.port, exc)
         print(f"No puedo escuchar en {config.host}:{config.port}: {exc}", file=sys.stderr)

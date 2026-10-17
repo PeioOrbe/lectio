@@ -12,6 +12,10 @@ que comprueba a la primera. Si las dos se separan, falla un test y no una sesió
 
 Nada de esto es vídeo: los payloads son bytes inventados con la forma de un H.264 en Annex B (el código de inicio y
 el tipo de NAL), lo justo para que se reconozcan al mirarlos. El vídeo del usuario no entra nunca en el repositorio.
+
+Desde la capa D, también los eventos del detector (`protocol.md` §3.4; contrato de la capa D, §1) y los dos guiones
+del modo de prueba (§2.1), un JSON compacto por línea. Tampoco importa `fuerza.replay`: es `test_examples.py` quien
+comprueba que los dos guiones pasan su validación.
 """
 
 from __future__ import annotations
@@ -68,6 +72,20 @@ SERVICE_VERSION = "0.1.0"
 # En upload-status.json el PC tiene los primeros 64 MiB: el tamaño de un trozo de la subida (contrato §4.4).
 UPLOAD_STATUS_RECEIVED = 64 * 1024 * 1024
 
+# Los cuatro eventos del detector copiados del contrato de la capa D (§1) tal cual: si `json.dumps` diera otra cosa
+# —otro orden de claves, un 20 en vez de un 20.0—, se para aquí y no en el otro lado.
+ANALYZER_JSON = '{"type":"analyzer","id":"fuerza-0.2+pose-x","thresholdsHash":"h-umbrales-1"}'
+REP_JSON = (
+    '{"type":"rep","startMicros":12000000,"turnMicros":13900000,"endMicros":15100000,"exercise":"SQUAT",'
+    '"exerciseConfidence":0.97,"confidence":0.95,"bottomReached":null,"topReached":true,'
+    '"meanConcentricVelocityCmPerS":41.5,"rangeOfMotionCm":null}'
+)
+LOAD_JSON = (
+    '{"type":"load","atMicros":11000000,"leftKg":[20.0,10.0],"rightKg":[20.0,10.0],"confidence":0.93,'
+    '"referenceCardVisible":true}'
+)
+PROGRESS_JSON = '{"type":"progress","analyzedUpToMicros":16000000}'
+
 
 def header_bytes() -> bytes:
     text = json.dumps(HEADER_FIELDS, separators=(",", ":"), ensure_ascii=False)
@@ -89,6 +107,97 @@ def sample_bytes() -> bytes:
 def json_file(value: object) -> bytes:
     """Un JSON legible, con salto de línea final y siempre LF: los ficheros se comparan byte a byte."""
     return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def compact(value: object) -> str:
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+
+
+def exactly(value: object, contract: str) -> object:
+    """El valor, tras comprobar que en compacto es el texto del contrato."""
+    if compact(value) != contract:
+        raise AssertionError(f"no es el del contrato: {compact(value)}")
+    return value
+
+
+def jsonl_file(values: list[dict[str, object]]) -> bytes:
+    """Un guion: un JSON compacto por línea, cada una con su LF, también la última."""
+    return "".join(compact(value) + "\n" for value in values).encode("utf-8")
+
+
+def rep(
+    start: int,
+    turn: int,
+    end: int,
+    exercise: str | None,
+    exercise_confidence: float,
+    confidence: float,
+    bottom: bool | None,
+    top: bool | None,
+    velocity: float | None,
+    range_of_motion: float | None = None,
+) -> dict[str, object]:
+    """Una `rep` con los campos de `RepObservation`, en su orden (`protocol.md` §3.4)."""
+    return {
+        "type": "rep",
+        "startMicros": start,
+        "turnMicros": turn,
+        "endMicros": end,
+        "exercise": exercise,
+        "exerciseConfidence": exercise_confidence,
+        "confidence": confidence,
+        "bottomReached": bottom,
+        "topReached": top,
+        "meanConcentricVelocityCmPerS": velocity,
+        "rangeOfMotionCm": range_of_motion,
+    }
+
+
+def load(
+    at: int,
+    left: list[float] | None,
+    right: list[float] | None,
+    confidence: float,
+    card: bool,
+) -> dict[str, object]:
+    """Una `load` con los campos de `LoadReading`, en su orden (`protocol.md` §3.4)."""
+    return {
+        "type": "load",
+        "atMicros": at,
+        "leftKg": left,
+        "rightKg": right,
+        "confidence": confidence,
+        "referenceCardVisible": card,
+    }
+
+
+def two_sets() -> list[dict[str, object]]:
+    """`guion-dos-series.jsonl` (contrato de la capa D, §2.1): dos series de cinco sentadillas, con su lectura delante.
+
+    La primera, con 80 kg (la barra de 20 y 20 + 10 por lado); la segunda, con 90 (20 + 15), y su tercera rep con
+    una confianza de 0,55, por debajo de cualquier umbral: el número de reps de esa serie es dudoso. De frente no se
+    mide la profundidad, así que `bottomReached` es null.
+    """
+    lines = [load(3_000_000, [20.0, 10.0], [20.0, 10.0], 0.93, True)]
+    for k in range(5):
+        start = 4_000_000 + 2_800_000 * k
+        lines.append(rep(start, start + 1_200_000, start + 2_400_000, "SQUAT", 0.97, 0.95, None, True, 41.5))
+    lines.append(load(40_000_000, [20.0, 15.0], [20.0, 15.0], 0.91, True))
+    for k in range(5):
+        start = 45_000_000 + 2_800_000 * k
+        confidence = 0.55 if k == 2 else 0.95
+        lines.append(rep(start, start + 1_200_000, start + 2_400_000, "SQUAT", 0.97, confidence, None, True, 38.0))
+    return lines
+
+
+def pull_ups() -> list[dict[str, object]]:
+    """`guion-dominadas.jsonl` (§2.1): seis dominadas, la sexta sin llegar arriba. Sin lecturas: la carga de las
+    dominadas es el peso corporal. Sin velocidad: no hay disco con el que poner la escala."""
+    lines = []
+    for k in range(6):
+        start = 5_000_000 + 3_000_000 * k
+        lines.append(rep(start, start + 1_500_000, start + 2_600_000, "PULL_UP", 0.96, 0.94, True, k < 5, None))
+    return lines
 
 
 def examples() -> dict[str, bytes]:
@@ -141,6 +250,18 @@ def examples() -> dict[str, bytes]:
         "complete-mismatch.json": json_file({"error": "mismatch", "received": 0}),
         "unauthorized.json": json_file({"error": "unauthorized"}),
         "forbidden.json": json_file({"error": "forbidden"}),
+        # Los eventos del detector (protocol.md §3.4): legibles como los demás, y en compacto, los del contrato.
+        "analyzer.json": json_file(
+            exactly({"type": "analyzer", "id": "fuerza-0.2+pose-x", "thresholdsHash": "h-umbrales-1"}, ANALYZER_JSON)
+        ),
+        "rep.json": json_file(
+            exactly(rep(12_000_000, 13_900_000, 15_100_000, "SQUAT", 0.97, 0.95, None, True, 41.5), REP_JSON)
+        ),
+        "load.json": json_file(exactly(load(11_000_000, [20.0, 10.0], [20.0, 10.0], 0.93, True), LOAD_JSON)),
+        "progress.json": json_file(exactly({"type": "progress", "analyzedUpToMicros": 16_000_000}, PROGRESS_JSON)),
+        # Los guiones del modo de prueba (contrato de la capa D, §2.1).
+        "guion-dos-series.jsonl": jsonl_file(two_sets()),
+        "guion-dominadas.jsonl": jsonl_file(pull_ups()),
     }
 
 

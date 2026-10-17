@@ -8,13 +8,27 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
-from support import CONTRACT_HEADER_JSON, EXAMPLES, SAMPLE_BOUNDS, example_bytes, example_json
+from support import (
+    CONTRACT_EVENTS,
+    CONTRACT_HEADER_JSON,
+    EXAMPLES,
+    ROOT,
+    SAMPLE_BOUNDS,
+    compact,
+    example_bytes,
+    example_json,
+)
 
 from fuerza import __version__
+from fuerza.replay import Script
+
+SCRIPTS = ("guion-dos-series.jsonl", "guion-dominadas.jsonl")
 
 
 def load_generator() -> ModuleType:
@@ -41,7 +55,7 @@ def test_committed_examples_are_what_the_generator_writes(tmp_path: Path) -> Non
 
 def test_there_are_no_examples_the_generator_does_not_write() -> None:
     generated = set(load_generator().examples())
-    present = {path.name for path in EXAMPLES.iterdir() if path.suffix in (".json", ".lfz")}
+    present = {path.name for path in EXAMPLES.iterdir() if path.suffix in (".json", ".jsonl", ".lfz")}
     assert present == generated
 
 
@@ -77,3 +91,113 @@ def test_hello_examples_carry_the_service_version() -> None:
     # Si sube la versión del servicio, hay que rehacer los ejemplos (SERVICE_VERSION en generar.py).
     assert example_json("hello.json")["version"] == __version__
     assert example_json("hello-unauthorized.json")["version"] == __version__
+
+
+# --------------------------------------------------------------------------------------------- los eventos del detector
+
+
+def test_the_detector_examples_are_the_ones_of_the_contract() -> None:
+    # En compacto, el texto exacto del contrato de la capa D (§1): las claves en su orden y un 20.0, no un 20.
+    for name, contract in CONTRACT_EVENTS.items():
+        assert compact(example_json(name)) == contract, name
+
+
+def test_the_rep_and_the_load_of_the_examples_are_valid_events() -> None:
+    # Lo que el modo de prueba acepta en un guion es lo que aceptaría el constructor del motor (contrato §1).
+    for name in ("rep.json", "load.json"):
+        script = Script.parse((compact(example_json(name)) + "\n").encode("utf-8"))
+        assert [event.message for event in script.events] == [example_json(name)]
+
+
+# --------------------------------------------------------------------------------------------- los guiones
+
+
+def script_lines(name: str) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in example_bytes(name).decode("utf-8").split("\n")[:-1]]
+
+
+def squat(start: int, confidence: float, velocity: float) -> dict[str, Any]:
+    """Una sentadilla de `guion-dos-series.jsonl`, escrita otra vez desde el contrato (§2.1) y no desde generar.py:
+    si el generador se equivoca, no se equivoca igual."""
+    return {
+        **example_json("rep.json"),
+        "startMicros": start,
+        "turnMicros": start + 1_200_000,
+        "endMicros": start + 2_400_000,
+        "exerciseConfidence": 0.97,
+        "confidence": confidence,
+        "bottomReached": None,
+        "topReached": True,
+        "meanConcentricVelocityCmPerS": velocity,
+        "rangeOfMotionCm": None,
+    }
+
+
+def test_the_two_sets_script_is_the_one_of_the_contract() -> None:
+    def discs(at: int, outer: float, confidence: float) -> dict[str, Any]:
+        side = [20.0, outer]
+        return {**example_json("load.json"), "atMicros": at, "leftKg": side, "rightKg": side,
+                "confidence": confidence, "referenceCardVisible": True}
+
+    expected = [
+        discs(3_000_000, 10.0, 0.93),  # 80 kg con la barra de 20
+        *(squat(4_000_000 + 2_800_000 * k, 0.95, 41.5) for k in range(5)),
+        discs(40_000_000, 15.0, 0.91),  # 90 kg
+        *(squat(45_000_000 + 2_800_000 * k, 0.55 if k == 2 else 0.95, 38.0) for k in range(5)),
+    ]
+    lines = script_lines("guion-dos-series.jsonl")
+    # El contrato dice «once líneas», pero lo que enumera son doce: una lectura y cinco reps, dos veces.
+    assert len(lines) == 12
+    assert lines == expected
+    # El mismo orden de claves que los ejemplos sueltos: el dict compara sin mirarlo.
+    for line in lines:
+        assert list(line) == list(example_json(f"{line['type']}.json"))
+
+
+def test_the_pull_ups_script_is_the_one_of_the_contract() -> None:
+    expected = [
+        {
+            **example_json("rep.json"),
+            "startMicros": 5_000_000 + 3_000_000 * k,
+            "turnMicros": 5_000_000 + 3_000_000 * k + 1_500_000,
+            "endMicros": 5_000_000 + 3_000_000 * k + 2_600_000,
+            "exercise": "PULL_UP",
+            "exerciseConfidence": 0.96,
+            "confidence": 0.94,
+            "bottomReached": True,
+            "topReached": k != 5,  # la sexta no llega arriba
+            "meanConcentricVelocityCmPerS": None,
+            "rangeOfMotionCm": None,
+        }
+        for k in range(6)
+    ]
+    lines = script_lines("guion-dominadas.jsonl")
+    assert lines == expected
+    assert all(list(line) == list(example_json("rep.json")) for line in lines)
+
+
+def test_the_scripts_are_one_compact_json_per_line() -> None:
+    for name in SCRIPTS:
+        data = example_bytes(name)
+        assert data.endswith(b"\n") and b"\r" not in data, name
+        for line in data.decode("utf-8").split("\n")[:-1]:
+            assert line == compact(json.loads(line)), name
+
+
+def test_the_scripts_pass_the_validation_of_the_replay() -> None:
+    two_sets = Script.load(EXAMPLES / "guion-dos-series.jsonl")
+    # En el orden en que salen: por instante, que en este guion es el de las líneas.
+    assert [event.line for event in two_sets.events] == list(range(1, 13))
+    assert [event.kind for event in two_sets.events] == ["load", *["rep"] * 5, "load", *["rep"] * 5]
+    pull_ups = Script.load(EXAMPLES / "guion-dominadas.jsonl")
+    assert [event.instant for event in pull_ups.events] == [7_600_000 + 3_000_000 * k for k in range(6)]
+    for script, name in ((two_sets, "guion-dos-series.jsonl"), (pull_ups, "guion-dominadas.jsonl")):
+        assert script.analyzer_id == "replay/" + hashlib.sha256(example_bytes(name)).hexdigest()[:12]
+
+
+def test_protocol_md_carries_the_sha256_of_each_script() -> None:
+    # protocol.md §5.4 los escribe, como §5.1 el de sample.lfz: si un guion cambia, el documento con él.
+    protocol = (ROOT / "protocol.md").read_text(encoding="utf-8")
+    for name in SCRIPTS:
+        digest = hashlib.sha256(example_bytes(name)).hexdigest()
+        assert f"| `{name}` | `{digest}` | `replay/{digest[:12]}` |" in protocol, name

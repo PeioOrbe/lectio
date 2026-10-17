@@ -9,7 +9,9 @@
 
 La carpeta de datos es `%LOCALAPPDATA%\\LectioFuerza\\datos` en Windows, `~/.local/share/lectio-fuerza` en Linux (el
 CI), o la de `LECTIO_FUERZA_HOME`. Nunca la del repositorio: el código se instala aparte (`instalar.ps1`) y los
-vídeos del usuario no entran en git.
+vídeos del usuario no entran en git. El modo de prueba (`replay.py`) tiene la suya, con su propio token:
+`%LOCALAPPDATA%\\LectioFuerza\\replay`, `~/.local/share/lectio-fuerza-replay` o la de `LECTIO_FUERZA_REPLAY_HOME`;
+**nunca** la de `LECTIO_FUERZA_HOME`, para que no pueda guardar entre los datos de verdad ni usar su token.
 
 En esta capa no se borra nada: las grabaciones las quitará la capa E cuando el registro sea definitivo.
 """
@@ -26,6 +28,9 @@ from pathlib import Path
 from typing import BinaryIO
 
 ENV_HOME = "LECTIO_FUERZA_HOME"
+# La del modo de prueba, aparte: con una sola variable, quien la pusiera para sus datos de verdad (README §7)
+# arrancaría el modo de prueba con su carpeta y su token.
+ENV_REPLAY_HOME = "LECTIO_FUERZA_REPLAY_HOME"
 SESSIONS_DIR = "sessions"
 UPLOAD_FILE = "upload.lfz"
 LOG_FILE = "log.jsonl"
@@ -39,18 +44,25 @@ def default_home(
     env: Mapping[str, str] | None = None,
     windows: bool | None = None,
     user_home: Path | None = None,
+    *,
+    replay: bool = False,
 ) -> Path:
-    """La carpeta de datos. Los parámetros solo existen para probar las dos ramas en cualquier sistema."""
+    """La carpeta de datos; con `replay`, la del modo de prueba, que no se mezcla con la de verdad: cada una con su
+    variable, y el modo de prueba no mira nunca la de los datos de verdad.
+
+    `env`, `windows` y `user_home` solo existen para probar las dos ramas en cualquier sistema.
+    """
     env = os.environ if env is None else env
     windows = (os.name == "nt") if windows is None else windows
     user_home = Path.home() if user_home is None else user_home
-    if env.get(ENV_HOME):
-        return Path(env[ENV_HOME]).expanduser()
+    variable = ENV_REPLAY_HOME if replay else ENV_HOME
+    if env.get(variable):
+        return Path(env[variable]).expanduser()
     if windows:
         local = env.get("LOCALAPPDATA")
         base = Path(local) if local else user_home / "AppData" / "Local"
-        return base / "LectioFuerza" / "datos"
-    return user_home / ".local" / "share" / "lectio-fuerza"
+        return base / "LectioFuerza" / ("replay" if replay else "datos")
+    return user_home / ".local" / "share" / ("lectio-fuerza-replay" if replay else "lectio-fuerza")
 
 
 def is_valid_session_id(value: str) -> bool:

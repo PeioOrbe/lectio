@@ -2,14 +2,17 @@
 
 El contrato entre la tableta (Lectio dev, `:domain` y `:data:strength-remote`) y el servicio del PC
 (`pc/fuerza/fuerza/`). Es la versión escrita de G741 (el formato `LFZ1`) y G742 (el protocolo), del contrato de la
-capa B de la fase 12, §2, §3 y §11. **Si este fichero y el código de un lado no dicen lo mismo, el defecto es del
-código**; y si este fichero está mal, se arregla aquí y en los dos lados a la vez.
+capa B de la fase 12, §2, §3 y §11, y de G756 (los eventos del detector) y G757 (el modo de prueba), del de la capa
+D, §1 y §2. **Si este fichero y el código de un lado no dicen lo mismo, el defecto es del código**; y si este fichero
+está mal, se arregla aquí y en los dos lados a la vez.
 
 Los ejemplos de `protocol/examples/` (§5) son la parte que se comprueba: los dos lados leen `sample.lfz` y
 `truncated.lfz` en sus tests, y el del PC compara sus respuestas con los JSON. Los genera
 `protocol/examples/generar.py` y **no se editan a mano**.
 
-En esta capa el PC **solo recibe, guarda y responde «recibido»**: no detecta nada (capa C) ni corta clips (capa E).
+El servicio **recibe, guarda y responde «recibido»**: no detecta nada (capa C) ni corta clips (capa E). Los eventos
+del detector ya están en el protocolo (§3.4), y hoy solo los manda el **modo de prueba** (`serve --replay`,
+`README.md` §8), que reproduce un guion y no mide nada.
 
 Convenciones: todos los enteros binarios van en **big-endian**; `u8`, `u32` sin signo, `i64` con signo en complemento a
 dos. 1 KiB = 1.024 bytes y 1 MiB = 1.048.576 bytes. «SHA-256» es siempre su forma en **64 dígitos hexadecimales en
@@ -161,7 +164,7 @@ válido. Lo que el vídeo diga de sí mismo es cosa del detector (capa C).
   admite (§2.1). Para quien lo enseña, se parece más a «esa dirección no es de tu red local» que a «no es el servicio
   de Lectio», y se arregla en el PC (`LECTIO_FUERZA_ALLOW`, `README.md` §5).
 - `protocol` cambia cuando un cambio rompe a uno de los dos lados. Añadir un campo o un `type` no lo cambia: lo que
-  no se conoce se ignora (§1.2, §3.2, §3.4).
+  no se conoce se ignora (§1.2, §3.2, §3.4). Así entraron los eventos del detector, con `protocol` en 1 (G756).
 
 ### 2.3 La subida de la grabación entera
 
@@ -217,7 +220,9 @@ el id fallan, el PC contesta con su error de §2.1 **y no abre**. **Sin compresi
      `P` es el `ptsMicros` del último registro que mandó antes del hueco; lo que falta va de después de `P` hasta el
      siguiente fotograma clave, que llega precedido de un registro de configuración.
    - `{"type": "stop", "recordedDurationMicros": N, "records": R, "bytes": B}` al parar: la duración grabada (`null` si
-     no se escribió ningún fotograma) y los recuentos del **fichero de la tableta** (`RecordingOutcome`).
+     no se escribió ningún fotograma) y los recuentos del **fichero de la tableta** (`RecordingOutcome`). Tras él, la
+     tableta lee hasta el ack final: con un PC que analiza, antes llegan los últimos eventos y el `progress` final
+     (§3.3, §3.4).
    - Cualquier otro `type` **se ignora**, y también un texto que no sea un objeto JSON con `type`.
 
 ### 3.3 Lo que hace el PC con cada mensaje
@@ -232,10 +237,13 @@ el id fallan, el PC contesta con su error de §2.1 **y no abre**. **Sin compresi
 - **El PC escribe exactamente los bytes que recibe**, sin añadir nada. Por eso, con **una sola conexión y ningún
   hueco**, `live-1.lfz` es el fichero de la tableta byte a byte y el `sha256` del ack final es el del fichero de la
   tableta: es lo que mira la tableta para decidir que no hace falta subir (G746).
-- `gap`: lo apunta en el registro de la sesión. No contesta.
-- `stop`: cierra el fichero, manda el **ack final** (§3.4) y cierra el WebSocket con **1000**. Lo que llegue después
-  no se lee. Si llega antes de la cabecera, el ack final dice 0 registros, 0 bytes y el SHA-256 de cero bytes, y no
-  hay fichero.
+- `gap`: lo apunta en el registro de la sesión. No contesta. Un PC que analiza no manda nunca nada de lo que caiga en
+  el hueco (§3.4).
+- `stop`: cierra el fichero; si la conexión analiza —mandó su `analyzer` (§3.4)—, manda lo que tenga a medio analizar
+  y el **`progress` final**, con el `ptsMicros` del último fotograma que recibió en la sesión, aunque no suba (sin
+  ningún fotograma en la sesión no hay instante que prometer ni `progress` final); después, el **ack final** (§3.4), y
+  cierra el WebSocket con **1000**. Lo que llegue después no se lee. Si `stop` llega antes de la cabecera, ni
+  `analyzer` ni `progress`: el ack final dice 0 registros, 0 bytes y el SHA-256 de cero bytes, y no hay fichero.
 
 ### 3.4 Del PC a la tableta
 
@@ -282,7 +290,81 @@ La razón del cierre (`reason`) es el mismo `code`. Lo que cuenta es el mensaje 
 informa. Tras `storage` la tableta **no reconecta** (contrato §3.1): sigue grabando sola y sube después. Tras los
 demás, una conexión que se cae es una conexión que se cae (§3.5); un `bad_header` o un `bad_record` que se repiten
 son un defecto de quien escribe, y el registro del PC dice cuál. **Un `type` desconocido se ignora** en la tableta
-igual que en el PC: la capa C añadirá los eventos del detector a este canal.
+igual que en el PC: así han entrado los eventos del detector, que vienen a continuación.
+
+**Los eventos del detector** (G756). Un PC que analiza el vídeo —el detector de la capa C, cuando exista, y hoy el
+modo de prueba (`README.md` §8)— manda además estos cuatro mensajes. Un PC que no analiza, como el servicio sin
+`--replay`, no manda ninguno, y la tableta se porta como sin ellos. Ninguno es una conclusión sobre la sesión: el PC
+dice lo que vio, y la serie, el ejercicio de cada serie y la carga los decide la tableta (G723).
+
+**`analyzer`**, **el primero** de cada conexión que analiza, en cuanto el PC acepta su cabecera: antes de cualquier
+`rep`, `load` o `progress`.
+
+```json
+{"type": "analyzer", "id": "fuerza-0.2+pose-x", "thresholdsHash": "h-umbrales-1"}
+```
+
+- `id`: qué detector y en qué versión; `thresholdsHash`: con qué umbrales. Los dos, texto no vacío.
+- Un `id` que empieza por **`replay/`** es el del modo de prueba: `replay/` y los 12 primeros dígitos del SHA-256 del
+  guion, con `thresholdsHash` `"replay"`. Lo que manda es un guion y no una medida, y **la tableta no hace definitiva
+  nunca** una sesión analizada por él.
+
+**`rep`**, una repetición, con los campos de `RepObservation` del motor (`:engine:strength`) y sus mismos nombres.
+**Se manda cuando el PC ha visto su `endMicros`**, y **las `rep` de una sesión salen en orden de `startMicros` no
+decreciente**, también de una conexión a la siguiente: una persona no hace dos reps a la vez.
+
+```json
+{"type": "rep", "startMicros": 12000000, "turnMicros": 13900000, "endMicros": 15100000, "exercise": "SQUAT",
+ "exerciseConfidence": 0.97, "confidence": 0.95, "bottomReached": null, "topReached": true,
+ "meanConcentricVelocityCmPerS": 41.5, "rangeOfMotionCm": null}
+```
+
+| Campo | Tipo | Qué es |
+|---|---|---|
+| `startMicros`, `turnMicros`, `endMicros` | entero | el inicio, el giro (abajo en banca y sentadilla, arriba en dominadas) y el fin, en micros del vídeo (los `ptsMicros` de §1.3); `start ≤ turn ≤ end` |
+| `exercise` | texto o `null` | `"BENCH_PRESS"`, `"SQUAT"` o `"PULL_UP"`; `null` si la postura no encaja en ninguno |
+| `exerciseConfidence` | número de 0 a 1 | la confianza en `exercise`; va también con `null`, aunque entonces no la lea nadie |
+| `confidence` | número de 0 a 1 | la confianza en que fue una rep |
+| `bottomReached` | booleano o `null` | llegó abajo: cadera bajo la rodilla, barra al pecho, brazos extendidos; `null`, sin medir |
+| `topReached` | booleano o `null` | llegó arriba: el bloqueo, o la barbilla sobre la barra; `null`, sin medir |
+| `meanConcentricVelocityCmPerS` | número o `null` | la velocidad media de la subida, en cm/s, con la escala del disco de 20 kg; `null`, sin medir |
+| `rangeOfMotionCm` | número o `null` | el recorrido, en cm; `null`, sin medir |
+
+**`load`**, una lectura de los discos (`LoadReading`), con la barra quieta en los soportes antes de una serie:
+
+```json
+{"type": "load", "atMicros": 11000000, "leftKg": [20.0, 10.0], "rightKg": [20.0, 10.0], "confidence": 0.93,
+ "referenceCardVisible": true}
+```
+
+| Campo | Tipo | Qué es |
+|---|---|---|
+| `atMicros` | entero | el fotograma leído, en micros del vídeo |
+| `leftKg`, `rightKg` | lista de números positivos, o `null` | los discos de cada lado, de dentro afuera, en kg; vacía, ese lado no lleva discos; `null`, no se pudo leer |
+| `confidence` | número de 0 a 1 | la confianza en la lectura entera |
+| `referenceCardVisible` | booleano | si la tarjeta de referencia estaba en el encuadre |
+
+**`progress`**, **una promesa**:
+
+```json
+{"type": "progress", "analyzedUpToMicros": 16000000}
+```
+
+- Después de él, el PC no manda **en esa sesión** —tampoco por una conexión posterior— ninguna `rep` con
+  `startMicros < X` ni ninguna `load` con `atMicros < X`. Con eso la tableta puede cerrar una serie sin esperar a la
+  rep siguiente.
+- No decreciente, y como mucho uno por segundo, salvo el final del `stop`.
+- Tras un hueco —un `gap` o una reconexión— el PC solo ve lo que viene después, así que cumplirla entre conexiones no
+  le cuesta nada.
+- **Al `stop`**, antes del ack final, el PC manda lo que tenga a medio analizar y un `progress` final con el
+  `ptsMicros` del último fotograma que recibió (§3.3): así la tableta sabe que no falta nada. Lo que el vídeo no llegó
+  a cubrir no se manda nunca.
+
+**Los tipos.** Los instantes —`startMicros`, `turnMicros`, `endMicros`, `atMicros` y `analyzedUpToMicros`— son
+enteros como los de §1.2, pero de 64 bits (un `Long`); un número es un número JSON finito; un booleano no es un
+número. **Un mensaje de un `type` conocido con un campo que falta, de otro tipo o fuera de rango** —lo que rechazaría
+el constructor del tipo del motor— es **malformado**: la tableta no lo usa, lo apunta en su registro local de fallos,
+y la sesión **no puede ser definitiva**. Los campos que no conoce, los ignora.
 
 ### 3.5 Cortes, reconexión y límites
 
@@ -301,9 +383,11 @@ igual que en el PC: la capa C añadirá los eventos del detector a este canal.
 
 ## 4. Lo que no está en la v1
 
-Los eventos del detector (capa C), pedir clips (capa E), borrar o listar sesiones, retomar una subida a medias de otra
+Los eventos del detector **ya están** (§3.4, G756), pero el detector de verdad no: es la capa C, que se escribirá
+sobre las primeras sesiones reales, y hasta entonces solo los manda el modo de prueba, que reproduce un guion
+(`README.md` §8). Siguen fuera: pedir clips (capa E), borrar o listar sesiones, retomar una subida a medias de otra
 forma que con `offset`, y cualquier cosa fuera de la red local. Ningún mensaje del PC lleva conclusiones sobre la
-sesión: en esta capa solo dice lo que recibió.
+sesión: dice lo que recibió y lo que detectó, y lo demás lo decide la tableta (G723).
 
 ---
 
@@ -362,3 +446,28 @@ Todos con los números de `sample.lfz`: es lo que se cruzarían la tableta y el 
 
 El campo `version` de `hello.json` es el del servicio cuando se generaron: los tests del PC lo comparan con
 `fuerza.__version__`, no con el fichero.
+
+### 5.4 Los eventos del detector y los guiones del modo de prueba (G756, G757)
+
+| Fichero | Qué es |
+|---|---|
+| `analyzer.json` | el `analyzer` de un detector |
+| `rep.json` | una sentadilla de 12 a 15,1 s, con el giro a 13,9; de frente no se mide la profundidad, y `bottomReached` es `null` |
+| `load.json` | una lectura a los 11 s: 20 + 10 kg por lado, 80 kg con la barra de 20 |
+| `progress.json` | la promesa de no mandar nada que empiece antes de los 16 s |
+
+En compacto, cada uno es **exactamente** el del contrato de la capa D (§1), y `rep.json` y `load.json` pasan la
+validación del modo de prueba, que es la del constructor del motor (`tests/test_examples.py`).
+
+Los guiones son la entrada del modo de prueba (`README.md` §8): **un JSON compacto por línea**, cada uno un `rep` o
+un `load` de §3.4, con las claves en el orden de los ejemplos y LF al final de cada línea, también de la última.
+
+| Fichero | Qué es |
+|---|---|
+| `guion-dos-series.jsonl` | doce líneas: una lectura a los 3 s (80 kg); cinco sentadillas que empiezan a los 4 s, cada 2,8 s, y duran 2,4 (la última acaba a los 17,6); otra lectura a los 40 s (90 kg); y otras cinco desde los 45 s, a 38 cm/s en vez de 41,5 y la tercera con una confianza de 0,55: el número de reps de esa serie es dudoso |
+| `guion-dominadas.jsonl` | seis dominadas que empiezan a los 5 s, cada 3 s, y duran 2,6; la sexta no llega arriba. Sin lecturas, porque su carga es el peso corporal, y sin velocidad |
+
+| Guion | SHA-256 | Su analizador |
+|---|---|---|
+| `guion-dos-series.jsonl` | `16592c4a17e2c0fc43689b1e3c5b41d9da55d210619e8f7f3a1121a92bc8823e` | `replay/16592c4a17e2` |
+| `guion-dominadas.jsonl` | `e35e700891f1dada73379350946ac226b09f17f37c28e1727050965723bcb57d` | `replay/e35e700891f1` |

@@ -16,7 +16,9 @@ Las escrituras al disco del directo y de la subida, en cambio, se hacen en el pr
 puede dejar una escritura a medias en otro hilo con el cerrojo de la sesión ya suelto.
 
 Lo que **no** hace: detectar (capa C), cortar clips (capa E), juntar los `live-<k>.lfz` de una sesión o borrar
-nada.
+nada. Con `serve --replay`, el modo de prueba (`replay.py`) se engancha al directo en cuatro sitios —la cabecera
+aceptada, cada registro escrito, el `gap` y el `stop`— y manda a la tableta los eventos de un guion; sin él, ninguno
+de esos enganches hace nada y el directo es el de siempre.
 """
 
 from __future__ import annotations
@@ -39,6 +41,7 @@ from .auth import check_bearer
 from .config import MAX_WS_MESSAGE, Config
 from .netcheck import is_allowed
 from .records import HeaderError, RecordError, decode_header_message, decode_record_message
+from .replay import Replay, ReplayConnection, Script
 from .storage import UPLOAD_FILE, Storage, is_valid_session_id
 
 logger = logging.getLogger("fuerza.server")
@@ -63,12 +66,14 @@ Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 class ServiceState:
     """Lo que vive mientras el servicio está arrancado: las conexiones del directo y los cerrojos de la subida."""
 
-    def __init__(self, config: Config) -> None:
+    def __init__(self, config: Config, script: Script | None = None) -> None:
         self.config = config
         self.storage = Storage(config.home)
         self.live: dict[str, LiveConnection] = {}
         self._upload_locks: dict[str, asyncio.Lock] = {}
         self._background: set[asyncio.Task[None]] = set()
+        # El modo de prueba, con su cursor por sesión; sin guion, nada.
+        self.replay = Replay(script, config.clock, config.progress_interval) if script is not None else None
 
     def upload_lock(self, session_id: str) -> asyncio.Lock:
         """Un cerrojo por sesión: una petición de subida a la vez (`protocol.md` §2.3)."""
@@ -93,9 +98,10 @@ class ServiceState:
 STATE = web.AppKey("state", ServiceState)
 
 
-def create_app(config: Config) -> web.Application:
+def create_app(config: Config, script: Script | None = None) -> web.Application:
+    """El servicio; con `script`, el modo de prueba que lo reproduce en cada sesión del directo (`replay.py`)."""
     app = web.Application(middlewares=[_network_middleware, _auth_middleware, _json_errors_middleware])
-    app[STATE] = ServiceState(config)
+    app[STATE] = ServiceState(config, script)
     app.router.add_get(HELLO_PATH, _hello)
     app.router.add_get("/v1/sessions/{id}/live", _live)
     app.router.add_get("/v1/sessions/{id}/upload", _upload_status)
@@ -425,6 +431,14 @@ class LiveConnection:
         # Por qué acabó: stop, disconnect, replaced, bad_header, bad_record, storage, error, shutdown, internal_error.
         self.end: str | None = None
         self._closer: asyncio.Task[None] | None = None
+        # El modo de prueba en esta conexión. Lo mueve solo la conexión vigente de la sesión: la que otra sustituyó
+        # puede seguir leyendo lo que venía en camino, y por ella ya no se manda nada.
+        self._replay: ReplayConnection | None = None
+        if state.replay is not None:
+            key = state.storage.key(session_id)
+            self._replay = state.replay.connection(
+                key, send=self._send, log=self._log, is_current=lambda: state.live.get(key) is self
+            )
 
     # ------------------------------------------------------------------------- el bucle
 
@@ -498,6 +512,8 @@ class LiveConnection:
         self.records += 1
         if info.is_frame:
             self.last_pts = info.pts_micros
+        if self._replay is not None:
+            await self._replay.on_record(info)
         now = self._config.clock()
         if now - self._last_ack_at >= self._config.ack_interval:
             self._last_ack_at = now
@@ -523,6 +539,8 @@ class LiveConnection:
             return False
         self._last_ack_at = self._config.clock()
         self._log("live_header", header=header.to_json(), headerBytes=len(data))
+        if self._replay is not None:
+            await self._replay.on_header()  # el analyzer, el primer mensaje de texto de la conexión
         return True
 
     async def _append(self, data: bytes) -> bool:
@@ -554,6 +572,8 @@ class LiveConnection:
         if kind == "gap":
             self.gaps += 1
             self._log("live_gap", afterPtsMicros=message.get("afterPtsMicros"))
+            if self._replay is not None:
+                self._replay.on_gap(message)
             return False
         if kind == "stop":
             await self._stop(message)
@@ -568,7 +588,10 @@ class LiveConnection:
             self._log("live_ignored", type=kind)
 
     async def _stop(self, message: dict[str, object]) -> None:
-        """Cierra el fichero, manda el ack final con su SHA-256 y cierra con 1000 (§3.3, §3.4)."""
+        """Cierra el fichero, manda el ack final con su SHA-256 y cierra con 1000 (§3.3, §3.4).
+
+        Con el modo de prueba, el progress final va delante del ack final: así la tableta sabe que no falta nada.
+        """
         tablet = {key: message.get(key) for key in ("recordedDurationMicros", "records", "bytes")}
         self._log("live_stop", tablet=tablet, records=self.records, bytes=self.bytes, lastPtsMicros=self.last_pts)
         try:
@@ -577,6 +600,8 @@ class LiveConnection:
             await self._fail("storage", f"no se pudo cerrar {self.file_name}: {exc.strerror or exc}", CLOSE_STORAGE)
             return
         self.end = "stop"
+        if self._replay is not None:
+            await self._replay.on_stop()
         final = {**self._ack(), "sha256": self._sha.hexdigest(), "final": True}
         if await self._send(final):
             self._log(

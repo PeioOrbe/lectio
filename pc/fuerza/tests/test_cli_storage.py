@@ -2,17 +2,14 @@
 
 from __future__ import annotations
 
-import json
 import os
-import socket
 import subprocess
 import sys
 import time
-import urllib.request
 from pathlib import Path
 
 import pytest
-from support import ROOT
+from support import ROOT, free_port, get_json
 
 from fuerza import PROTOCOL, SERVICE, __version__
 from fuerza.__main__ import main
@@ -83,20 +80,6 @@ def test_serve_refuses_to_start_with_a_network_it_cannot_read(
 
 
 # --------------------------------------------------------------------------------------------- serve, de verdad
-
-
-def free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
-def get_json(url: str, token: str | None = None) -> object:
-    # Sin proxies: con un HTTP_PROXY en el entorno, urllib mandaría esto a otra máquina.
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"} if token else {})
-    with opener.open(request, timeout=2) as response:
-        return json.load(response)
 
 
 def test_serve_answers_hello_and_shows_the_new_token(tmp_path: Path) -> None:
