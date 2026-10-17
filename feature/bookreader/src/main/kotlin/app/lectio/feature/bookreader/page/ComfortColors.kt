@@ -6,8 +6,12 @@ import app.lectio.core.model.ReaderTheme
 
 // Lo que la página rica pinta además del texto (capa C, §4 «Dibujo»): los subrayados (G594), la selección y
 // el adorno del cambio de escena. Todo va **debajo** del texto o aparte de él, y con transparencia: el texto
-// se sigue leyendo sobre cualquier subrayado con al menos el 4,5:1 de WCAG AA en los cuatro temas, que es lo
-// que vigila `ComfortColorsTest` (como `ReaderColorsTest` vigila el texto sobre el fondo).
+// se sigue leyendo sobre cualquier subrayado y sobre la selección con al menos el 4,5:1 de WCAG AA en los
+// cuatro temas, que es lo que vigila `ComfortColorsTest` (como `ReaderColorsTest` vigila el texto sobre el
+// fondo).
+//
+// Cada capa por separado, sobre el fondo: el lienzo ([drawComfortPage]) nunca pone dos bajo la misma letra.
+// Apiladas no llegarían: la selección sobre el amarillo del tema oscuro deja el texto en 3,4:1.
 //
 // Un subrayado se guarda por su nombre ([HighlightColor]): el color que se pinta lo decide aquí el tema, así
 // que el mismo amarillo sale más apagado en los temas oscuros, donde un amarillo vivo al 45 % dejaría el
@@ -57,8 +61,9 @@ fun highlightColor(
 
 /**
  * El color de la selección para un texto de color [text]: el mismo, al 25 %. Sale de él y no del tema para
- * que [drawComfortPage] no necesite más que el color del texto; en los cuatro temas deja el texto por encima
- * del 4,5:1 y no se confunde con ningún subrayado.
+ * que [drawComfortPage] no necesite más que el color del texto; sobre el fondo de cualquiera de los cuatro
+ * temas deja el texto por encima del 4,5:1 y no se confunde con ningún subrayado. Sobre un subrayado no se
+ * pinta nunca: dentro de la selección, el lienzo no pinta los subrayados.
  */
 fun selectionColor(text: Color): Color = text.copy(alpha = text.alpha * SELECTION_ALPHA)
 

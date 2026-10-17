@@ -3,17 +3,23 @@ package app.lectio.feature.bookreader.page
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.TextAlign
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.feature.bookreader.page.RichPageFixture.BODY
 import app.lectio.feature.bookreader.page.RichPageFixture.B_START
 import app.lectio.feature.bookreader.page.RichPageFixture.CANVAS_WIDTH
 import app.lectio.feature.bookreader.page.RichPageFixture.LEFT_PX
 import app.lectio.feature.bookreader.page.RichPageFixture.PARAGRAPH_A
+import app.lectio.feature.bookreader.page.RichPageFixture.STRETCHED
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.floats.shouldBeGreaterThanOrEqual
+import io.kotest.matchers.floats.shouldBeLessThan
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -24,8 +30,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Los caminos de los subrayados (§4 «Dibujo»): de tramos del cuerpo a formas en la página, cada una dentro de
- * los renglones que la página enseña. Con Robolectric y gráficos NATIVE, sobre [RichPageFixture]; lo que se
- * pinta se comprueba dibujando el camino y mirando los píxeles.
+ * los renglones que la página enseña y detrás de las letras **como se dibujan**, también en un renglón
+ * justificado (C3-1). Con Robolectric y gráficos NATIVE, sobre [RichPageFixture]; lo que se pinta se comprueba
+ * dibujando el camino y mirando los píxeles, y dónde caen las letras, mirando la tinta.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -40,12 +47,127 @@ class HighlightPathsTest {
         paint.color shouldBe Color.Yellow
         val bounds = paint.path.getBounds()
         val origin = f.a.originOf(f.layoutA)
-        val first = f.layoutA.getBoundingBox(start).translate(origin)
-        val last = f.layoutA.getBoundingBox(end - 1).translate(origin)
-        bounds.left shouldBe (first.left plusOrMinus 1f)
-        bounds.right shouldBe (last.right plusOrMinus 1f)
-        bounds.top shouldBe (first.top plusOrMinus 1f)
-        bounds.bottom shouldBe (first.bottom plusOrMinus 1f)
+        val line = f.layoutA.getLineForOffset(start)
+        val drawn = DrawnLine.of(f.layoutA, line)
+        bounds.left shouldBe (origin.x + drawn.x(start) plusOrMinus 1f)
+        bounds.right shouldBe (origin.x + drawn.x(end) plusOrMinus 1f)
+        bounds.top shouldBe (origin.y + f.layoutA.getLineTop(line) plusOrMinus 1f)
+        bounds.bottom shouldBe (origin.y + f.layoutA.getLineBottom(line) plusOrMinus 1f)
+    }
+
+    /**
+     * C3-1: en un renglón justificado Android estira los espacios al dibujar, pero sus posiciones las da sin
+     * estirar. El rectángulo de cada palabra tiene que caer sobre **su tinta**: el grupo de columnas con tinta
+     * de esa palabra, menos los márgenes laterales que tiene la misma palabra dibujada sola. Con guiones y sin
+     * ellos, y con la sangría del primer renglón: en el trozo de palabra que acaba un renglón con guion, el
+     * guion va detrás del rectángulo, y su tinta, en el borde de la columna.
+     */
+    @Test
+    fun enUnRenglonJustificadoCadaPalabraSePintaSobreSuTinta() {
+        listOf(Hyphens.None, Hyphens.Auto).forEach { hyphens ->
+            val f = RichPageFixture.stretched(hyphens)
+            val ink = f.ink()
+            f.justifiedLines.forEach { line ->
+                val runs = f.inkRuns(ink, line)
+                val tokens = f.tokensOf(line)
+                withClue(
+                    "$hyphens, renglón $line: una palabra por grupo de tinta y, con más de una, la columna llena",
+                ) {
+                    runs.size shouldBe tokens.size
+                    // un renglón de una sola palabra no tiene espacios que estirar: Android no lo justifica
+                    if (tokens.size > 1) {
+                        runs.last().last.toFloat() shouldBe
+                            (LEFT_PX + RichPageFixture.COLUMN_PX - 1 plusOrMinus EDGE_PX)
+                    }
+                }
+                tokens.zip(runs).forEach { (token, run) ->
+                    val word = STRETCHED.substring(token.first, token.last + 1)
+                    val split = f.isSplit(token)
+                    val solo = RichPageFixture.solo(if (split) "$word-" else word, word.length)
+                    val box = HighlightPaths.pathOf(f.page, token).shouldNotBeNull().getBounds()
+                    withClue(
+                        "$hyphens, «$word» en el renglón $line: tinta $run, rectángulo ${box.left}..${box.right}",
+                    ) {
+                        run.first.toFloat() shouldBe (box.left + solo.first plusOrMinus INK_PX)
+                        run.last.toFloat() shouldBe (box.right - solo.mark + solo.last plusOrMinus INK_PX)
+                        if (split) box.right shouldBeLessThan run.last.toFloat()
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * C3-1: el subrayado de una frase que va de un renglón justificado al siguiente cubre toda la tinta de sus
+     * palabras, y nada de la palabra de antes ni de la coma de después, que va pegada a la última.
+     */
+    @Test
+    fun elSubrayadoDeUnaFraseDeDosRenglonesCubreSuTintaYNoLaDeLaComa() {
+        val f = RichPageFixture.stretched()
+        val phrase = "su conversación con el administrador del ayuntamiento"
+        val start = STRETCHED.indexOf(phrase)
+        val end = start + phrase.length
+        STRETCHED[end] shouldBe ','
+        val first = f.layout.getLineForOffset(start)
+        val last = f.layout.getLineForOffset(end)
+        withClue("la frase va de un renglón justificado al siguiente") {
+            last shouldBe first + 1
+            (last in f.justifiedLines) shouldBe true
+        }
+        val ink = f.ink()
+        val paint = HighlightPaths.of(f.page, listOf((start until end) to Color.Red)).single()
+        val painted = RichPageFixture.render(CANVAS_WIDTH, f.height) { drawPath(paint.path, Color.Red) }
+        val firstRuns = f.inkRuns(ink, first)
+        val firstTokens = f.tokensOf(first)
+        val su = firstTokens.indexOfFirst { it.first == start }
+        val lastRuns = f.inkRuns(ink, last)
+        withClue("una palabra por grupo de tinta en los dos renglones") {
+            firstRuns.size shouldBe firstTokens.size
+            lastRuns.size shouldBe f.tokensOf(last).size
+        }
+        // la última palabra con su coma: la coma es su último borrón de tinta, separado de la «o»
+        val tail = lastRuns[f.tokensOf(last).indexOfFirst { STRETCHED[it.last] == ',' }]
+        val comma = RichPageFixture.inkRuns(ink, rowsOf(f, last), 0).last { it.first in tail }
+        withClue("la coma es un borrón pequeño al final de «ayuntamiento,»") {
+            comma.last shouldBe tail.last
+            (comma.last - comma.first) shouldBeLessThan COMMA_MAX_PX
+        }
+        val phraseInk = firstRuns.drop(su).map { first to it } +
+            lastRuns.take(lastRuns.indexOf(tail)).map { last to it } + (last to (tail.first until comma.first))
+        val phrasePixels = phraseInk.flatMap { (line, columns) -> inkPixels(ink, f, line, columns) }
+        withClue("toda la tinta de la frase está subrayada") {
+            phrasePixels.size shouldBeGreaterThan 0
+            phrasePixels.count { !painted.has(it) } shouldBe 0
+        }
+        withClue("ni la palabra de antes ni la coma") {
+            inkPixels(ink, f, first, firstRuns[su - 1]).count { painted.has(it) } shouldBe 0
+            inkPixels(ink, f, last, comma).count { painted.has(it) } shouldBe 0
+        }
+    }
+
+    /**
+     * C3-1, la otra mitad: en un renglón que Android no justifica —el último de un párrafo, o todos si el
+     * párrafo va sin justificar— lo dibujado es lo que da la maqueta, y el camino de cada palabra es el de
+     * `getPathForRange`, sin ningún reparto.
+     */
+    @Test
+    fun enUnRenglonSinJustificarNadaCambia() {
+        val justified = RichPageFixture.stretched()
+        val ragged = RichPageFixture.stretched(align = TextAlign.Start)
+        val lines = listOf(justified to justified.layout.lineCount - 1) +
+            (0 until ragged.layout.lineCount).map { ragged to it }
+        lines.forEach { (f, line) ->
+            val origin = f.slice.originOf(f.layout)
+            f.tokensOf(line).forEach { token ->
+                val word = STRETCHED.substring(token.first, token.last + 1)
+                val ours = HighlightPaths.pathOf(f.page, token).shouldNotBeNull().getBounds()
+                val android = f.layout.getPathForRange(token.first, token.last + 1).getBounds().translate(origin)
+                withClue("«$word» en el renglón $line") {
+                    ours.left shouldBe (android.left plusOrMinus SAME_PX)
+                    ours.right shouldBe (android.right plusOrMinus SAME_PX)
+                }
+            }
+        }
     }
 
     @Test
@@ -141,10 +263,9 @@ class HighlightPathsTest {
         text.substring(map.toLayout(start), map.toLayout(end)) shouldBe "canción"
         val bounds = HighlightPaths.of(f.page, listOf((start until end) to Color.Red)).single().path.getBounds()
         val origin = f.a.originOf(f.layoutA)
-        val first = f.layoutA.getBoundingBox(map.toLayout(start)).translate(origin)
-        val last = f.layoutA.getBoundingBox(map.toLayout(end) - 1).translate(origin)
-        bounds.left shouldBe (first.left plusOrMinus 1f)
-        bounds.right shouldBe (last.right plusOrMinus 1f)
+        val drawn = DrawnLine.of(f.layoutA, f.layoutA.getLineForOffset(map.toLayout(start)))
+        bounds.left shouldBe (origin.x + drawn.x(map.toLayout(start)) plusOrMinus 1f)
+        bounds.right shouldBe (origin.x + drawn.x(map.toLayout(end)) plusOrMinus 1f)
     }
 
     /**
@@ -163,12 +284,70 @@ class HighlightPathsTest {
         paint.path.getBounds().top shouldBeGreaterThanOrEqual f.b.top - 1f
     }
 
+    /**
+     * Un cambio de escena como lo deja el paginador —una maqueta en blanco con el offset fijado en el
+     * principio del párrafo que lo sigue— no se subraya aunque el tramo pase por ese offset: se pintan los
+     * renglones de los párrafos de los dos lados y nada en la franja del adorno.
+     */
     @Test
-    fun unAdornoSinMaquetaNoSeSubraya() {
-        val scene = LaidOutSlice(null, 0, 1, 40f, LEFT_PX, Decoration.SCENE_BREAK, OffsetMap.startingAt(0))
-        val page = LaidOutPage(SectionKey(0, 0), 0, 0, 10, listOf(scene))
-        HighlightPaths.of(page, listOf((0 until 10) to Color.Red)).shouldBeEmpty()
+    fun unAdornoDeEscenaNoSeSubraya() {
+        val f = RichPageFixture.twoSlices()
+        val blank = RichPageFixture.measureSceneBreak()
+        val sceneTop = f.a.bottomOf(f.layoutA)
+        val scene = LaidOutSlice(blank, 0, 0, sceneTop, LEFT_PX, Decoration.SCENE_BREAK, pinnedTo(B_START))
+        val b = LaidOutSlice(f.layoutB, 0, 1, scene.bottomOf(blank), LEFT_PX, null, OffsetMap.startingAt(B_START))
+        val page = LaidOutPage(SectionKey(0, 0), 0, f.page.startOffset, f.page.endOffset, listOf(f.a, scene, b))
+        val range = f.layoutA.getLineStart(f.a.lastLine) + 2 until B_START + 10
+        val bounds = HighlightPaths.of(page, listOf(range to Color.Red)).single().path.getBounds()
+        bounds.top shouldBe (f.a.originOf(f.layoutA).y + f.layoutA.getLineTop(f.a.lastLine) plusOrMinus 1f)
+        bounds.bottom shouldBe (b.top + f.layoutB.getLineBottom(0) plusOrMinus 1f)
+        val pixels = RichPageFixture.render(CANVAS_WIDTH, (b.bottomOf(f.layoutB) + 10f).toInt()) {
+            HighlightPaths.of(page, listOf(range to Color.Red)).forEach { drawPath(it.path, it.color) }
+        }
+        val band = (sceneTop + 1f).toInt() until (scene.bottomOf(blank) - 1f).toInt()
+        band.sumOf { y -> (0 until CANVAS_WIDTH).count { x -> pixels[x, y].alpha > 0f } } shouldBe 0
+        // y una página que solo tiene el adorno no da nada
+        val alone = LaidOutPage(SectionKey(0, 0), 0, B_START, B_START, listOf(scene))
+        HighlightPaths.of(alone, listOf((B_START - 5 until B_START + 5) to Color.Red)).shouldBeEmpty()
     }
 
     private fun PixelMap.paintedAt(point: Offset): Boolean = this[point.x.toInt(), point.y.toInt()].alpha > 0f
+
+    private fun PixelMap.has(point: Pair<Int, Int>): Boolean = this[point.first, point.second].alpha > 0f
+
+    /** Las filas del renglón [line] de [f] en la página. */
+    private fun rowsOf(
+        f: OneSlicePage,
+        line: Int,
+    ): IntRange {
+        val origin = f.slice.originOf(f.layout)
+        return (origin.y + f.layout.getLineTop(line)).toInt() until (origin.y + f.layout.getLineBottom(line)).toInt()
+    }
+
+    /** Los píxeles con tinta de las columnas [columns] del renglón [line] de [f]. */
+    private fun inkPixels(
+        ink: PixelMap,
+        f: OneSlicePage,
+        line: Int,
+        columns: IntRange,
+    ): List<Pair<Int, Int>> = rowsOf(f, line).flatMap { y ->
+        columns.filter { x -> ink[x, y].alpha > INK_ALPHA }.map { x -> x to y }
+    }
+
+    private companion object {
+        /** Lo que la tinta puede caer de lo calculado: el suavizado de un borde, no un espacio mal puesto. */
+        const val INK_PX = 2f
+
+        /** Lo que la tinta del final de un renglón justificado puede quedar del borde de la columna. */
+        const val EDGE_PX = 4f
+
+        /** Lo que se perdona entre dos cuentas en coma flotante de la misma posición. */
+        const val SAME_PX = 0.01f
+
+        /** Lo que cuenta como tinta al mirar qué se subraya: más que un borde suavizado. */
+        const val INK_ALPHA = 0.5f
+
+        /** Una coma es mucho más estrecha que esto, en píxeles. */
+        const val COMMA_MAX_PX = 20
+    }
 }

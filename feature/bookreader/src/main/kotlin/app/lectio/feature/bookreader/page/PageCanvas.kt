@@ -1,6 +1,7 @@
 package app.lectio.feature.bookreader.page
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -21,6 +22,13 @@ import androidx.compose.ui.text.drawText
  * encima el texto, de color [text]; los cambios de escena, con el color [decor] (lo normal es
  * [decorationColor] del texto). El fondo no: es de quien dibuja la página.
  *
+ * **Bajo cada letra hay una sola capa** (S5 de la revisión de la capa C): el fondo, un subrayado o la
+ * selección, y nunca dos apiladas, porque el texto sobre dos capas a la vez baja del 4,5:1 en los temas oscuros
+ * (la selección sobre el amarillo del oscuro lo deja en 3,4:1). Así que dentro de la selección no se pinta
+ * ningún subrayado —manda la selección: es lo que se está tocando— y dos subrayados que se solapan no se
+ * suman: cada uno se recorta con los anteriores de [paints], y en el solape se ve el primero. El contraste de
+ * cada capa sola con el texto es el que vigila `ComfortColorsTest`.
+ *
  * Cada trozo dibuja su maqueta entera, recortada a la franja de sus renglones, así que de un párrafo partido
  * entre dos páginas solo se ven los renglones de esta. El recorte es vertical: a lo ancho llega al borde del
  * lienzo, para no comerse lo que una cursiva asoma por la derecha del renglón.
@@ -38,7 +46,7 @@ fun DrawScope.drawComfortPage(
     // Los caminos ya están en coordenadas de la página y dentro de los renglones de su trozo
     // (HighlightPaths), y los trozos no se pisan: pintarlos todos antes que el texto es lo mismo que
     // pintarlos trozo a trozo. Bucles por índice, sin iteradores.
-    for (i in paints.indices) drawPath(paints[i].path, paints[i].color)
+    for (i in paints.indices) drawHighlight(paints, i, selection)
     if (selection != null) drawPath(selection, selectionColor(text))
     val lineHeight = referenceLineHeight(page)
     for (i in page.slices.indices) {
@@ -52,6 +60,23 @@ fun DrawScope.drawComfortPage(
             drawSliceText(slice, layout, text)
         }
     }
+}
+
+/**
+ * El subrayado [index] de [paints], sin lo que ya cubren la selección y los subrayados de antes: se recorta
+ * con cada uno de esos caminos, sin crear ninguno. Así ninguna letra queda sobre dos capas.
+ */
+private fun DrawScope.drawHighlight(
+    paints: List<PagePaint>,
+    index: Int,
+    selection: Path?,
+) {
+    val canvas = drawContext.canvas
+    canvas.save()
+    if (selection != null) canvas.clipPath(selection, ClipOp.Difference)
+    for (j in 0 until index) canvas.clipPath(paints[j].path, ClipOp.Difference)
+    drawPath(paints[index].path, paints[index].color)
+    canvas.restore()
 }
 
 /** Los renglones del trozo, recortados a su franja: lo de encima y lo de debajo es de otra página. */

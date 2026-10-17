@@ -1,6 +1,5 @@
 package app.lectio.feature.bookreader.page
 
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.TextLayoutResult
 
@@ -10,7 +9,9 @@ import androidx.compose.ui.text.TextLayoutResult
  * y los offsets que salen son siempre **del cuerpo**: cada trozo pasa los de su maqueta por su [OffsetMap].
  *
  * Solo cuenta lo que se ve en esta página: un párrafo partido entre dos páginas tiene aquí sus renglones y
- * ninguno más, aunque su maqueta los lleve todos (G626, la selección no sale de la página).
+ * ninguno más, aunque su maqueta los lleve todos (G626, la selección no sale de la página). Y cuenta donde
+ * se **dibuja**: en un renglón justificado cada letra está donde la pinta Android, no donde la sitúa su
+ * maqueta, que lo mide sin justificar ([DrawnLine]).
  */
 internal object PageHitTester {
     /**
@@ -59,9 +60,14 @@ internal object PageHitTester {
     ): Rect? = HighlightPaths.pathOf(page, start until end)?.getBounds()?.takeUnless { it.isEmpty }
 }
 
-/** Los trozos de la página que tienen maqueta, con ella: los de texto y los títulos; no los adornos. */
+/**
+ * Los trozos de la página que tienen texto, con su maqueta: los párrafos y los títulos. No los adornos, aunque
+ * el paginador les dé una maqueta en blanco para marcar su franja: esa franja es aire entre dos bloques, y un
+ * punto en ella va al texto más cercano y no al offset fijado del adorno, que es el principio del párrafo que
+ * lo sigue —quizá en la página siguiente, o el final del cuerpo—.
+ */
 private fun LaidOutPage.textSlices(): List<Pair<LaidOutSlice, TextLayoutResult>> =
-    slices.mapNotNull { slice -> slice.layout?.let { slice to it } }
+    slices.mapNotNull { slice -> slice.layout?.takeIf { slice.decoration == null }?.let { slice to it } }
 
 /** Cuánto le falta a [y] para entrar en la franja de este trozo: 0 si ya está dentro. */
 private fun LaidOutSlice.distanceTo(
@@ -81,10 +87,10 @@ private fun LaidOutSlice.covers(
 ): Boolean = y >= top && y < bottomOf(layout) && x >= left && x <= left + layout.size.width
 
 /**
- * El offset de la maqueta del carácter bajo ([x], [y]), con el renglón acotado a los de este trozo. Se busca
- * el borde de carácter más cercano (`getOffsetForPosition`, a media altura del renglón para no caer en el
- * de al lado) y se toma el carácter a su izquierda o a su derecha según el lado del borde en que caiga [x]:
- * así el centro de una letra da esa letra y no la siguiente.
+ * El offset de la maqueta del carácter bajo ([x], [y]), con el renglón acotado a los de este trozo: el
+ * carácter cuya caja **dibujada** contiene [x] ([DrawnLine.charAt]), así que el centro de una letra da esa
+ * letra. No se usa `getOffsetForPosition`, que busca en el renglón sin justificar: en uno justificado daba la
+ * letra de al lado, o la palabra de al lado.
  */
 private fun LaidOutSlice.charAt(
     layout: TextLayoutResult,
@@ -93,14 +99,7 @@ private fun LaidOutSlice.charAt(
 ): Int {
     val origin = originOf(layout)
     val line = layout.getLineForVerticalPosition(y - origin.y).coerceIn(firstLine, lastLine)
-    val lineStart = layout.getLineStart(line)
-    val lineEnd = layout.getLineEnd(line)
-    val localX = x - origin.x
-    val middle = (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f
-    val caret = layout.getOffsetForPosition(Offset(localX, middle)).coerceIn(lineStart, lineEnd)
-    val leftOfCaret = caret > lineStart &&
-        (caret == lineEnd || localX < layout.getHorizontalPosition(caret, usePrimaryDirection = true))
-    return if (leftOfCaret) caret - 1 else caret
+    return DrawnLine.of(layout, line).charAt(x - origin.x)
 }
 
 /**

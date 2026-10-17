@@ -1,5 +1,6 @@
 package app.lectio.feature.bookreader.page
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,9 +21,10 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * El dibujo de una página rica (§4 «Dibujo»), mirando los píxeles: cada trozo enseña sus renglones y ninguno
- * más, el texto va encima de la selección y la selección encima de los subrayados, y un cambio de escena son
- * tres puntos centrados. Con Robolectric y gráficos NATIVE, sobre [RichPageFixture], en un lienzo
- * transparente: todo lo que no es transparente lo ha pintado [drawComfortPage].
+ * más, el texto va encima de la selección y de los subrayados, bajo cada letra hay una sola capa (S5: dentro
+ * de la selección no se pinta ningún subrayado, y dos subrayados no se suman) y un cambio de escena son tres
+ * puntos centrados. Con Robolectric y gráficos NATIVE, sobre [RichPageFixture], en un lienzo transparente:
+ * todo lo que no es transparente lo ha pintado [drawComfortPage].
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -51,26 +53,69 @@ class PageCanvasTest {
         }
     }
 
+    /**
+     * S5: dentro de la selección no se pinta el subrayado —la selección manda—, así que bajo cada letra
+     * seleccionada solo está ella. Fuera de la selección el subrayado sigue, y el texto va encima de los dos.
+     */
     @Test
-    fun elTextoVaEncimaDeLaSeleccionYLaSeleccionEncimaDeLosSubrayados() {
+    fun dentroDeLaSeleccionNoSePintaElSubrayadoYElTextoVaEncima() {
         val f = RichPageFixture.twoSlices()
         val start = BODY.indexOf("cristales")
-        val range = start until start + "cristales".length
-        // un subrayado opaco: si la selección fuera debajo, quedaría rojo puro; si el texto, no habría azul puro
-        val highlights = HighlightPaths.of(f.page, listOf(range to Color.Red))
-        val selection = HighlightPaths.pathOf(f.page, range)
+        val selected = start until start + "cristales".length
+        val underlined = start until BODY.indexOf("vieja") + "vieja".length
         val pixels = RichPageFixture.render(CANVAS_WIDTH, f.height) {
-            drawComfortPage(f.page, Color.Blue, Color.Green, highlights, selection)
+            drawComfortPage(
+                f.page,
+                Color.Blue,
+                Color.Green,
+                HighlightPaths.of(f.page, listOf(underlined to Color.Red)),
+                HighlightPaths.pathOf(f.page, selected),
+            )
         }
-        val box = PageHitTester.boundsOf(f.page, range.first, range.last + 1).shouldNotBeNull().deflate(2f)
-        val inBox = (box.top.toInt()..box.bottom.toInt()).flatMap { y ->
-            (box.left.toInt()..box.right.toInt()).map { x -> pixels[x, y] }
+        val inSelection = pixels.within(boxOf(f, selected))
+        withClue("en la selección, nada del subrayado") { inSelection.count { it.red > 0f } shouldBe 0 }
+        withClue("las letras encima") { inSelection.count { it == Color.Blue } shouldBeGreaterThan 0 }
+        withClue("y entre letra y letra, solo la selección: el azul del texto al 25 %") {
+            inSelection.count { it.blue > 0f && it.alpha in SELECTION_ALPHA } shouldBeGreaterThan 0
         }
-        // la selección es el azul del texto al 25 % sobre el rojo opaco: unos (0,75; 0; 0,25)
-        val tinted = inBox.count { it.alpha > 0.99f && it.red in 0.6f..0.9f && it.blue in 0.15f..0.35f }
-        withClue("la selección cubre el subrayado") { inBox.count { it == Color.Red } shouldBe 0 }
-        withClue("las letras van encima de los dos") { inBox.count { it == Color.Blue } shouldBeGreaterThan 0 }
-        withClue("y entre letra y letra se ve la selección sobre el subrayado") { tinted shouldBeGreaterThan 0 }
+        val vieja = BODY.indexOf("vieja")
+        val outside = pixels.within(boxOf(f, vieja until vieja + "vieja".length))
+        withClue("fuera de la selección el subrayado sigue") { outside.count { it == Color.Red } shouldBeGreaterThan 0 }
+    }
+
+    /**
+     * S5: dos subrayados que se solapan no se suman. En el solape se ve uno solo —el primero de la lista, con
+     * su transparencia y nada del segundo—, y fuera de él cada uno el suyo.
+     */
+    @Test
+    fun dosSubrayadosQueSeSolapanNoSeSuman() {
+        val f = RichPageFixture.twoSlices()
+        val de = BODY.indexOf("de la vieja")
+        val first = BODY.indexOf("cristales") until de + "de la".length
+        val second = BODY.indexOf("la vieja") until BODY.indexOf("vieja") + "vieja".length
+        val red = Color.Red.copy(alpha = 0.5f)
+        val green = Color.Green.copy(alpha = 0.5f)
+        val pixels = RichPageFixture.render(CANVAS_WIDTH, f.height) {
+            drawComfortPage(
+                f.page,
+                Color.Blue,
+                Color.Green,
+                HighlightPaths.of(f.page, listOf(first to red, second to green)),
+                null,
+            )
+        }
+        val la = BODY.indexOf("la vieja")
+        val overlap = pixels.within(boxOf(f, la until la + "la".length))
+        withClue("en el solape, nada del segundo") { overlap.count { it.green > 0f } shouldBe 0 }
+        withClue("y entre letra y letra, el primero solo, al 50 %") {
+            overlap.count { it.red > 0.99f && it.alpha in HALF } shouldBeGreaterThan 0
+        }
+        val vieja = BODY.indexOf("vieja")
+        val onlySecond = pixels.within(boxOf(f, vieja until vieja + "vieja".length))
+        withClue("fuera del solape, el segundo") {
+            onlySecond.count { it.red > 0f } shouldBe 0
+            onlySecond.count { it.green > 0.99f && it.alpha in HALF } shouldBeGreaterThan 0
+        }
     }
 
     @Test
@@ -163,6 +208,17 @@ class PageCanvasTest {
         pixels.count(0 until pixels.height) { it.isGreen() } shouldBe 0
     }
 
+    /** El rectángulo del tramo del cuerpo [range] en la página de [f], sin los dos píxeles de su borde. */
+    private fun boxOf(
+        f: TwoSlicePage,
+        range: IntRange,
+    ): Rect = PageHitTester.boundsOf(f.page, range.first, range.last + 1).shouldNotBeNull().deflate(2f)
+
+    /** Los píxeles de [box]. */
+    private fun PixelMap.within(box: Rect): List<Color> = (box.top.toInt()..box.bottom.toInt()).flatMap { y ->
+        (box.left.toInt()..box.right.toInt()).map { x -> this[x, y] }
+    }
+
     /** Cuántas filas de [rows] tienen algún píxel pintado. */
     private fun PixelMap.paintedRows(rows: IntRange): Int =
         rows.count { y -> (0 until width).any { x -> this[x, y].alpha > 0f } }
@@ -194,4 +250,12 @@ class PageCanvasTest {
     private fun IntRange.center(): Float = (first + last) / 2f
 
     private fun Color.isGreen(): Boolean = alpha > 0f && green > 0.9f && red < 0.1f && blue < 0.1f
+
+    private companion object {
+        /** La transparencia de la selección, 25 %, con lo que se pierde al guardarla en 8 bits. */
+        val SELECTION_ALPHA = 0.24f..0.26f
+
+        /** La de un subrayado de prueba al 50 %, igual. */
+        val HALF = 0.49f..0.51f
+    }
 }

@@ -3,6 +3,7 @@ package app.lectio.feature.bookreader.page
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -12,12 +13,14 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -35,6 +38,11 @@ import org.robolectric.RuntimeEnvironment
  *
  * Sin guiones (`Hyphens.None`), para que ninguna palabra quede partida entre dos renglones y la palabra bajo
  * el dedo no dependa de los patrones de partición del sistema. Solo bajo Robolectric con gráficos NATIVE.
+ *
+ * Para los renglones justificados (C3-1) hay además un párrafo de palabras largas ([STRETCHED]) con sangría,
+ * en una página de un trozo ([stretched]), con guiones o sin ellos, y lo que hace falta para comparar lo que
+ * se calcula con la **tinta** que se dibuja: los grupos de tinta de cada renglón ([OneSlicePage.inkRuns]) y
+ * dónde queda la tinta de una palabra dibujada sola ([solo]), que da sus márgenes laterales.
  */
 internal object RichPageFixture {
     /** Las palabras de las pruebas van en medio, lejos del primer renglón y del último, que no se ven. */
@@ -54,6 +62,16 @@ internal object RichPageFixture {
 
     /** Dónde empieza el segundo párrafo en el cuerpo. */
     val B_START: Int = PARAGRAPH_A.length + 1
+
+    /**
+     * Un párrafo de palabras largas: sin guiones, sus renglones justificados llevan los espacios estirados
+     * decenas de píxeles —lo que en un móvil hacen las palabras largas y los renglones cortos—, así que una x
+     * calculada sin justificar se va a otra palabra. Es el cuerpo entero de las páginas de [stretched].
+     */
+    const val STRETCHED =
+        "Entonces el desconocimiento extraordinariamente comprensible de aquella circunstancia " +
+            "desesperadamente incomprensible hizo que el bibliotecario, perplejo, interrumpiera su " +
+            "conversación con el administrador del ayuntamiento, y saliera a la calle sin despedirse de nadie."
 
     /** El ancho del renglón, en píxeles: unos 37 caracteres de Literata a 19 sp en la pantalla de 420 dpi. */
     const val COLUMN_PX = 900
@@ -86,10 +104,74 @@ internal object RichPageFixture {
     )
 
     /** [text] medido en el renglón de la página. Un medidor por llamada: cada prueba tiene su aplicación. */
-    fun measure(text: String): TextLayoutResult {
+    fun measure(
+        text: String,
+        style: TextStyle = STYLE,
+    ): TextLayoutResult {
         val context = RuntimeEnvironment.getApplication()
         val measurer = TextMeasurer(createFontFamilyResolver(context), Density(context), LayoutDirection.Ltr, 0)
-        return measurer.measure(AnnotatedString(text), STYLE, constraints = Constraints(maxWidth = COLUMN_PX))
+        return measurer.measure(AnnotatedString(text), style, constraints = Constraints(maxWidth = COLUMN_PX))
+    }
+
+    /**
+     * La página de un solo trozo con [STRETCHED] entero, medido como un párrafo del lector cómodo —con la
+     * sangría de 1,5 em— y con [hyphens] y [align]: a partir de [TOP_PX], todos sus renglones.
+     */
+    fun stretched(
+        hyphens: Hyphens = Hyphens.None,
+        align: TextAlign = TextAlign.Justify,
+    ): OneSlicePage {
+        val style = STYLE.copy(textIndent = TextIndent(firstLine = INDENT_EM.em), hyphens = hyphens, textAlign = align)
+        val layout = measure(STRETCHED, style)
+        val slice = LaidOutSlice(layout, 0, layout.lineCount - 1, TOP_PX, LEFT_PX, null, OffsetMap.startingAt(0))
+        val page = LaidOutPage(SectionKey(0, 0), 0, 0, STRETCHED.length, listOf(slice))
+        return OneSlicePage(page, slice, layout)
+    }
+
+    /**
+     * Dónde queda la tinta de [text] dibujado solo, en un renglón, con el estilo de la página: la primera y la
+     * última columna con tinta, contadas desde el borde izquierdo de su primer carácter, y la x del borde
+     * izquierdo del carácter [mark] (o del final, si es su largo). Lo que separa la tinta de una palabra de
+     * su caja son sus márgenes laterales, que dependen de la letra y no de dónde se dibuje.
+     */
+    fun solo(
+        text: String,
+        mark: Int = text.length,
+    ): SoloInk {
+        val style = STYLE.copy(textAlign = TextAlign.Start)
+        val layout = measure(text, style)
+        val pixels = render(layout.size.width + 2 * SOLO_PAD, layout.size.height) {
+            drawText(layout, color = Color.Black, topLeft = Offset(SOLO_PAD.toFloat(), 0f))
+        }
+        val runs = inkRuns(pixels, 0 until pixels.height, Int.MAX_VALUE)
+        check(runs.size == 1) { "«$text» solo no da tinta" }
+        return SoloInk(runs[0].first - SOLO_PAD, runs[0].last - SOLO_PAD, layout.getHorizontalPosition(mark, true))
+    }
+
+    /**
+     * Las columnas con tinta de las filas [rows] de [pixels], agrupadas: dos columnas con tinta van al mismo
+     * grupo si entre ellas hay [gap] columnas sin tinta o menos. Con tinta, lo que pinta más que un borde
+     * suavizado.
+     */
+    fun inkRuns(
+        pixels: PixelMap,
+        rows: IntRange,
+        gap: Int,
+    ): List<IntRange> {
+        val runs = mutableListOf<IntRange>()
+        var first = -1
+        var last = -1
+        for (x in 0 until pixels.width) {
+            if (rows.none { y -> pixels[x, y].alpha > INK_ALPHA }) continue
+            if (first >= 0 && x - last - 1 > gap) {
+                runs += first..last
+                first = -1
+            }
+            if (first < 0) first = x
+            last = x
+        }
+        if (first >= 0) runs += first..last
+        return runs
     }
 
     /**
@@ -154,6 +236,22 @@ internal object RichPageFixture {
     /** La marca de [marked]: un punto medio, como el que separa sílabas. */
     const val MARK = '·'
 
+    /**
+     * Las columnas sin tinta que separan dos palabras de [STRETCHED] en un renglón justificado: más que las
+     * que hay entre dos letras de una palabra (hasta 8 px, entre la «e» y la «j» de «vieja»), menos que un
+     * espacio sin estirar con los márgenes de sus dos letras (unos 14 px).
+     */
+    const val WORD_GAP_PX = 10
+
+    /** La sangría del primer renglón de un párrafo del lector cómodo, en em. */
+    private const val INDENT_EM = 1.5f
+
+    /** Lo que pinta un borde suavizado y no cuenta como tinta. */
+    private const val INK_ALPHA = 0.3f
+
+    /** El margen del lienzo de [solo] a cada lado, para que la tinta que asome no se pierda. */
+    private const val SOLO_PAD = 30
+
     /** Dibuja [block] en un lienzo de [width] × [height] píxeles, transparente, y devuelve sus píxeles. */
     fun render(
         width: Int,
@@ -182,8 +280,9 @@ internal class TwoSlicePage(
     val height: Int get() = (b.bottomOf(layoutB) + layoutB.size.height).toInt()
 
     /**
-     * El centro, en la página, de la letra del cuerpo [bodyOffset], o un error si no se ve en ella: así una
-     * prueba no puede pasar porque su palabra se fue a un renglón de otra página.
+     * El centro, en la página, de la letra del cuerpo [bodyOffset] **donde se dibuja** ([drawnCenterOf]), o un
+     * error si no se ve en ella: así una prueba no puede pasar porque su palabra se fue a un renglón de otra
+     * página.
      */
     fun centerOf(bodyOffset: Int): Offset {
         val shown = listOf(a to layoutA, b to layoutB).firstOrNull { (slice, layout) ->
@@ -193,7 +292,7 @@ internal class TwoSlicePage(
                 slice.offsets.toBody(local) == bodyOffset
         } ?: error("el offset $bodyOffset del cuerpo no se ve en la página de prueba")
         val (slice, layout) = shown
-        return slice.originOf(layout) + layout.getBoundingBox(slice.offsets.toLayout(bodyOffset)).center
+        return slice.drawnCenterOf(layout, slice.offsets.toLayout(bodyOffset))
     }
 
     /** Los offsets de la maqueta de cada letra que se ve en [slice] (sin los blancos), renglón a renglón. */
@@ -205,4 +304,75 @@ internal class TwoSlicePage(
             layout.layoutInput.text[it].isWhitespace()
         }
     }
+}
+
+/**
+ * El centro, en la página, del carácter [char] de la maqueta de este trozo donde se dibuja: a media altura de
+ * su renglón y entre los bordes de su caja dibujada ([DrawnLine]), que en un renglón justificado no son los de
+ * `getBoundingBox`. Que [DrawnLine] sigue a la tinta lo prueban `HighlightPathsTest` y `PageHitTesterTest`.
+ */
+internal fun LaidOutSlice.drawnCenterOf(
+    layout: TextLayoutResult,
+    char: Int,
+): Offset {
+    val line = layout.getLineForOffset(char)
+    val drawn = DrawnLine.of(layout, line)
+    val x = (drawn.x(char) + drawn.x(char + 1)) / 2f
+    return originOf(layout) + Offset(x, (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f)
+}
+
+/**
+ * Dónde queda la tinta de un texto dibujado solo ([RichPageFixture.solo]): [first] y [last], sus columnas
+ * extremas, y [mark], la x del carácter que se pidió; todo desde el borde izquierdo de su primer carácter.
+ */
+internal class SoloInk(
+    val first: Int,
+    val last: Int,
+    val mark: Float,
+)
+
+/** Una página de [RichPageFixture.stretched]: un solo trozo con todos los renglones de su maqueta. */
+internal class OneSlicePage(
+    val page: LaidOutPage,
+    val slice: LaidOutSlice,
+    val layout: TextLayoutResult,
+) {
+    /** El alto del lienzo: el del trozo, con un renglón de margen debajo. */
+    val height: Int get() = (slice.bottomOf(layout) + layout.getLineBottom(0)).toInt()
+
+    /** Los renglones que Android justifica: todos menos el último del párrafo. */
+    val justifiedLines: IntRange get() = 0 until layout.lineCount - 1
+
+    /** Lo que [drawComfortPage] dibuja de la página, en negro sobre transparente: su tinta. */
+    fun ink(): PixelMap = RichPageFixture.render(RichPageFixture.CANVAS_WIDTH, height) {
+        drawComfortPage(page, Color.Black, Color.Black, emptyList(), null)
+    }
+
+    /** Los grupos de tinta del renglón [line] en [ink]: uno por palabra en un renglón estirado. */
+    fun inkRuns(
+        ink: PixelMap,
+        line: Int,
+    ): List<IntRange> {
+        val top = slice.originOf(layout).y + layout.getLineTop(line)
+        val bottom = slice.originOf(layout).y + layout.getLineBottom(line)
+        return RichPageFixture.inkRuns(ink, top.toInt() until bottom.toInt(), RichPageFixture.WORD_GAP_PX)
+    }
+
+    /** Las palabras del renglón [line] como se escriben —con sus signos—, en offsets del cuerpo: `[inicio, fin)`. */
+    fun tokensOf(line: Int): List<IntRange> {
+        val start = layout.getLineStart(line)
+        val text = layout.layoutInput.text.text
+        return Regex("[^ ]+").findAll(text.substring(start, layout.getLineEnd(line))).map {
+            slice.offsets.toBody(start + it.range.first) until slice.offsets.toBody(start + it.range.last + 1)
+        }.toList()
+    }
+
+    /** Si [token] es el trozo de una palabra que el renglón parte con guion (lo que sigue es una letra). */
+    fun isSplit(token: IntRange): Boolean = token.last + 1 < RichPageFixture.STRETCHED.length &&
+        RichPageFixture.STRETCHED[token.last].isLetter() &&
+        RichPageFixture.STRETCHED[token.last + 1].isLetter()
+
+    /** La altura, en la página, de la mitad del renglón [line]. */
+    fun middleOf(line: Int): Float =
+        slice.originOf(layout).y + (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f
 }

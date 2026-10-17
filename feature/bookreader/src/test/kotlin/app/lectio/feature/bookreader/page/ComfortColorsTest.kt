@@ -17,8 +17,9 @@ import kotlin.math.abs
 /**
  * Los colores que la página rica pinta junto al texto (§4 «Dibujo»), como números comprobables: el texto se
  * sigue leyendo sobre cualquier subrayado y sobre la selección con el 4,5:1 de WCAG AA, en los cuatro temas.
- * Cada subrayado se compone sobre el fondo del tema con su transparencia, que es lo que se ve de verdad.
- * Contraste según WCAG 2, como en `ReaderColorsTest`: (L1 + 0,05) / (L2 + 0,05).
+ * Cada capa se compone sobre el fondo del tema con su transparencia, que es lo que se ve de verdad, y **sola**:
+ * el lienzo nunca pone dos bajo la misma letra (S5, `PageCanvasTest`), así que no hace falta componerlas
+ * entre sí. Contraste según WCAG 2, como en `ReaderColorsTest`: (L1 + 0,05) / (L2 + 0,05).
  */
 class ComfortColorsTest : StringSpec({
 
@@ -49,7 +50,19 @@ class ComfortColorsTest : StringSpec({
         }
     }
 
-    "la selección deja el texto por encima del 4,5:1 en los cuatro temas" {
+    "con la capa que haya bajo una letra —fondo, subrayado o selección— el texto pasa del 4,5:1" {
+        ReaderTheme.entries.forEach { theme ->
+            val colors = theme.colors()
+            val layers = listOf("FONDO" to colors.background) +
+                HighlightColor.entries.map { it.name to highlightColor(it, theme).compositeOver(colors.background) } +
+                ("SELECCIÓN" to selectionColor(colors.onBackground).compositeOver(colors.background))
+            layers.forEach { (name, under) ->
+                withClue("$theme, $name") { contrast(colors.onBackground, under) shouldBeGreaterThanOrEqual 4.5 }
+            }
+        }
+    }
+
+    "la selección, sola sobre el fondo, deja el texto por encima del 4,5:1 en los cuatro temas" {
         ReaderTheme.entries.forEach { theme ->
             val colors = theme.colors()
             val under = selectionColor(colors.onBackground).compositeOver(colors.background)
