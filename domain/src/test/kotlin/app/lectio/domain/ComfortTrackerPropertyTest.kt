@@ -24,7 +24,8 @@ import kotlin.random.Random
  * de hasta ocho trozos —alguno vacío— repartidos en capítulos, dos paginaciones con páginas de una a doce palabras,
  * alguna sin palabras y con o sin «Fin del capítulo», y hasta 120 eventos de todas las clases, con tiempos que dan
  * saltos, pasos que cuentan y visitas por encima del tope. Algunas veces se pasa a una página que no es la contigua,
- * para que la máquina no dependa de que el lector lo haga bien.
+ * para que la máquina no dependa de que el lector lo haga bien. Con el suelo: nunca pasa al ancla, y entre dos
+ * aterrizajes ninguna palabra se acredita dos veces; y hojear deprisa y volver no deja hueco.
  */
 class ComfortTrackerPropertyTest : StringSpec({
     val config = PropTestConfig(seed = 20_261_017L, iterations = 400)
@@ -36,8 +37,12 @@ class ComfortTrackerPropertyTest : StringSpec({
                 withClue(walk.clue(i)) {
                     val s = turn.step.state
                     s.anchor shouldBeGreaterThanOrEqual s.page.first
+                    // el suelo nunca pasa al ancla, y el ancla es él o, si se llegó a la página saltando, su principio
+                    s.floor shouldBeLessThanOrEqual s.anchor
+                    s.anchor shouldBe maxOf(s.page.first, s.floor)
                     s.run?.let { run ->
                         run.frontier shouldBe s.anchor
+                        run.frontier shouldBe s.floor
                         walk.bounds.chunkOf(run.startWord) shouldBe run.chunk
                         run.startWord shouldBeLessThanOrEqual run.savedEnd
                         run.savedEnd shouldBeLessThanOrEqual run.frontier
@@ -146,6 +151,49 @@ class ComfortTrackerPropertyTest : StringSpec({
         }
     }
 
+    "entre dos aterrizajes ninguna palabra se acredita dos veces, ni se acreditan más que las vistas con tiempo" {
+        checkAll(config, Arb.long()) { seed ->
+            val walk = ComfortWalk(seed)
+            val credited = mutableSetOf<Int>()
+            val seen = mutableSetOf<Int>()
+            var creditedWords = 0
+            walk.turns.forEachIndexed { i, turn ->
+                turn.seenWithTime?.let { seen += it }
+                withClue(walk.clue(i)) {
+                    // los fragmentos de un aterrizaje son de lo leído antes de él: se cuentan antes de empezar de cero
+                    turn.step.effects.filterIsInstance<ComfortEffect.Save>().forEach { save ->
+                        val start = walk.bounds.startOf(save.chunk)
+                        (save.fromWord..save.toWord).forEach { local ->
+                            withClue("palabra ${start + local}") {
+                                (start + local in credited).shouldBeFalse()
+                                (start + local in seen).shouldBeTrue()
+                            }
+                            credited += start + local
+                        }
+                        creditedWords += save.toWord - save.fromWord + 1
+                    }
+                    creditedWords shouldBeLessThanOrEqual seen.size
+                }
+                if (turn.landing) {
+                    credited.clear()
+                    seen.clear()
+                    creditedWords = 0
+                }
+            }
+        }
+    }
+
+    "hojear deprisa y volver página a página no deja hueco: el ancla vuelve a donde estaba, o más atrás con G623" {
+        checkAll(config, Arb.long()) { seed ->
+            val trip = LeafThrough(seed)
+            withClue("semilla $seed: ${trip.before} → ${trip.after}") {
+                trip.after.page shouldBe trip.before.page
+                trip.after.anchor shouldBeLessThanOrEqual trip.before.anchor
+                if (!trip.relanded) trip.after.anchor shouldBe trip.before.anchor
+            }
+        }
+    }
+
     "tras un paso que guarda, el marcador es la primera palabra de la página que se ve (G581)" {
         checkAll(config, Arb.long()) { seed ->
             val walk = ComfortWalk(seed)
@@ -210,17 +258,31 @@ private class CountedVisit(
 )
 
 /**
- * Un paso del recorrido: el estado de antes, el evento, lo que devolvió la máquina, si contaba según G581 —calculado
- * aquí desde la regla, no desde la máquina—, los runs abiertos según los efectos y los fragmentos guardados hasta él.
+ * Lo que dicen las reglas de un paso, calculado aquí y no desde la máquina: si contaba según G581, si vuelve a
+ * aterrizar ([lands]) y, al pasar adelante, las palabras que la página dejaba leer en el tiempo que estuvo a la vista.
+ */
+private class ByRule(
+    val counted: CountedVisit?,
+    val landing: Boolean,
+    val seenWithTime: IntRange?,
+)
+
+/**
+ * Un paso del recorrido: el estado de antes, el evento, lo que devolvió la máquina, lo que dicen las reglas, los runs
+ * abiertos según los efectos y los fragmentos guardados hasta él.
  */
 private class ComfortWalkTurn(
     val before: ComfortState,
     val event: ComfortEvent,
     val step: ComfortStep,
-    val counted: CountedVisit?,
+    val byRule: ByRule,
     val openAfter: Set<Long>,
     val savedSoFar: Set<ComfortEffect.Save>,
-)
+) {
+    val counted: CountedVisit? get() = byRule.counted
+    val landing: Boolean get() = byRule.landing
+    val seenWithTime: IntRange? get() = byRule.seenWithTime
+}
 
 /** Una sesión tal como la dejan los efectos: su trozo, su primera palabra local, sus fragmentos y su cierre. */
 private class ComfortWalkSession(
@@ -234,49 +296,36 @@ private class ComfortWalkSession(
     val ended: Boolean get() = finish != null || lapsed
 }
 
-/** Un libro al azar, dos paginaciones suyas y un recorrido al azar por ellas, todo de la semilla [seed]. */
-private class ComfortWalk(
-    private val seed: Long,
+/**
+ * Si [event] vuelve a aterrizar según las reglas de §3, calculado aquí y no desde la máquina: [ComfortEvent.Landed],
+ * una paginación que no conserva la primera palabra de la página y atrás a otro trozo (G623).
+ */
+private fun lands(
+    bounds: ChunkBounds,
+    before: ComfortState,
+    event: ComfortEvent,
+): Boolean = when (event) {
+    is ComfortEvent.Landed -> true
+    is ComfortEvent.Repaginated -> {
+        val first = before.page.first
+        !(event.page.first == first || first in event.page.first until event.page.end)
+    }
+    is ComfortEvent.TurnedBackward ->
+        bounds.chunkOf(event.to.first) < (before.run?.chunk ?: bounds.chunkOf(before.anchor - 1))
+    else -> false
+}
+
+/**
+ * Un libro al azar de [random]: hasta ocho trozos —alguno vacío— repartidos en capítulos, y dos paginaciones suyas con
+ * páginas de una a doce palabras, alguna sin palabras y con o sin «Fin del capítulo».
+ */
+private class RandomBook(
+    private val random: Random,
 ) {
-    private val random = Random(seed)
-    private val rules = ComfortRules()
-    private val sizes: List<Int> = randomSizes()
+    val sizes: List<Int> = randomSizes()
     val bounds = ChunkBounds(sizes.runningFold(0) { at, n -> at + n }.dropLast(1).toIntArray(), sizes.sum())
     private val chapters: List<IntRange> = randomChapters()
-    private val layouts = listOf(layout(), layout())
-    val turns = mutableListOf<ComfortWalkTurn>()
-    val sessions = LinkedHashMap<Long, ComfortWalkSession>()
-
-    /** Efectos de un run que no se abrió o que ya se cerró: no tiene que haber ninguno. */
-    val orphans = mutableListOf<ComfortEffect>()
-
-    private var layout = 0
-    private var index = random.nextInt(layouts[0].size)
-    private var at = 0L
-    private val saved = mutableSetOf<ComfortEffect.Save>()
-
-    init {
-        val first = page()
-        var state = ComfortTracker.start(anchorIn(first), first, at)
-        repeat(random.nextInt(1, MAX_EVENTS + 1)) {
-            at += delta()
-            val event = nextEvent(state)
-            val step = ComfortTracker.step(state, event, bounds, rules)
-            record(state, event, step)
-            state = step.state
-        }
-        val exit = ComfortEvent.Exited(at)
-        record(state, exit, ComfortTracker.step(state, exit, bounds, rules))
-    }
-
-    fun sizeOf(chunk: Int): Int = sizes[chunk]
-
-    fun clue(turn: Int): String = "semilla $seed, paso $turn: ${turns[turn].event} desde ${turns[turn].before}"
-
-    private fun page(): PageSpan = layouts[layout][index]
-
-    private fun anchorIn(page: PageSpan): Int =
-        if (random.nextBoolean()) page.first else random.nextInt(page.first, page.end + 1)
+    val layouts = listOf(layout(), layout())
 
     /** Unos trozos de 1 a 30 palabras, alguno vacío; al menos una palabra en el libro. */
     private fun randomSizes(): List<Int> {
@@ -314,6 +363,59 @@ private class ComfortWalk(
         pages += PageSpan(bounds.totalWords, bounds.totalWords, PageKind.BOOK_END)
         return pages
     }
+
+    private companion object {
+        const val MAX_CHUNKS = 8
+        const val MAX_CHUNK_WORDS = 30
+        const val EMPTY_CHUNK_ODDS = 15
+        const val CHAPTER_ODDS = 3
+        const val MAX_PAGE_WORDS = 12
+        const val EMPTY_PAGE_ODDS = 25
+    }
+}
+
+/** Un libro al azar, dos paginaciones suyas y un recorrido al azar por ellas, todo de la semilla [seed]. */
+private class ComfortWalk(
+    private val seed: Long,
+) {
+    private val random = Random(seed)
+    private val rules = ComfortRules()
+    private val book = RandomBook(random)
+    private val sizes: List<Int> = book.sizes
+    val bounds = book.bounds
+    private val layouts = book.layouts
+    val turns = mutableListOf<ComfortWalkTurn>()
+    val sessions = LinkedHashMap<Long, ComfortWalkSession>()
+
+    /** Efectos de un run que no se abrió o que ya se cerró: no tiene que haber ninguno. */
+    val orphans = mutableListOf<ComfortEffect>()
+
+    private var layout = 0
+    private var index = random.nextInt(layouts[0].size)
+    private var at = 0L
+    private val saved = mutableSetOf<ComfortEffect.Save>()
+
+    init {
+        val first = page()
+        var state = ComfortTracker.start(anchorIn(first), first, at)
+        repeat(random.nextInt(1, MAX_EVENTS + 1)) {
+            at += delta()
+            val event = nextEvent(state)
+            val step = ComfortTracker.step(state, event, bounds, rules)
+            record(state, event, step)
+            state = step.state
+        }
+        val exit = ComfortEvent.Exited(at)
+        record(state, exit, ComfortTracker.step(state, exit, bounds, rules))
+    }
+
+    fun sizeOf(chunk: Int): Int = sizes[chunk]
+
+    fun clue(turn: Int): String = "semilla $seed, paso $turn: ${turns[turn].event} desde ${turns[turn].before}"
+
+    private fun page(): PageSpan = layouts[layout][index]
+
+    private fun anchorIn(page: PageSpan): Int = anchorIn(random, page)
 
     /** Casi siempre un salto, un paso normal, uno largo o uno por encima del tope de una visita. */
     private fun delta(): Long = when (random.nextInt(20)) {
@@ -394,7 +496,18 @@ private class ComfortWalk(
         if (event is ComfortEvent.Lapsed && before.run?.id == event.run) sessions[event.run]?.lapsed = true
         step.effects.filterIsInstance<ComfortEffect.Save>().forEach { saved += it }
         val open = sessions.values.filterNot { it.ended }.map { it.run }.toSet()
-        turns += ComfortWalkTurn(before, event, step, countedVisit(before, event), open, saved.toSet())
+        turns += ComfortWalkTurn(
+            before = before,
+            event = event,
+            step = step,
+            byRule = ByRule(
+                counted = countedVisit(before, event),
+                landing = lands(bounds, before, event),
+                seenWithTime = seenWithTime(before, event),
+            ),
+            openAfter = open,
+            savedSoFar = saved.toSet(),
+        )
     }
 
     private fun replay(effect: ComfortEffect) {
@@ -423,13 +536,79 @@ private class ComfortWalk(
         return if (counts) CountedVisit(from until before.page.end, minOf(shown, rules.visitCapNanos)) else null
     }
 
+    /**
+     * Las palabras que pudo leer en el tiempo que estuvo a la vista la página que se deja al pasar adelante, contadas
+     * desde su final —las `k` últimas, con `k` las que caben en ese tiempo a [ComfortRules.maxWpm]—, calculado aquí y
+     * no desde la máquina. Un paso que cuenta solo acredita palabras de ahí, porque `R` acaba siempre en `p.end`.
+     */
+    private fun seenWithTime(
+        before: ComfortState,
+        event: ComfortEvent,
+    ): IntRange? {
+        if (event !is ComfortEvent.TurnedForward) return null
+        val page = before.page
+        val shown = (event.at - before.shownAt).coerceAtLeast(0L)
+        val readable = (0..page.end - page.first).last { rules.dwellNanos(it) <= shown }
+        return page.end - readable until page.end
+    }
+
     private companion object {
-        const val MAX_CHUNKS = 8
-        const val MAX_CHUNK_WORDS = 30
-        const val EMPTY_CHUNK_ODDS = 15
-        const val CHAPTER_ODDS = 3
-        const val MAX_PAGE_WORDS = 12
-        const val EMPTY_PAGE_ODDS = 25
         const val MAX_EVENTS = 120
     }
 }
+
+/**
+ * Hojear y volver, de la semilla [seed]: aterrizar en una página al azar de un libro al azar, pasar hasta tres con
+ * tiempo, hojear hasta seis hacia delante a un milisegundo cada una y volver a la de partida página a página. [before]
+ * es la máquina antes de hojear; [after], al volver; [relanded], si algún paso de la vuelta volvió a aterrizar (G623).
+ */
+private class LeafThrough(
+    seed: Long,
+) {
+    val before: ComfortState
+    val after: ComfortState
+    var relanded = false
+        private set
+
+    init {
+        val random = Random(seed)
+        val book = RandomBook(random)
+        val pages = book.layouts[random.nextInt(book.layouts.size)]
+        var index = random.nextInt(pages.size)
+        var at = 0L
+        var state = ComfortTracker.start(anchorIn(random, pages[index]), pages[index], at)
+
+        fun turn(event: ComfortEvent) {
+            if (lands(book.bounds, state, event)) relanded = true
+            state = ComfortTracker.step(state, event, book.bounds).state
+        }
+        repeat(random.nextInt(0, MAX_READ + 1)) {
+            if (index < pages.lastIndex) {
+                at += 10 * WALK_SECOND
+                turn(ComfortEvent.TurnedForward(pages[++index], at))
+            }
+        }
+        before = state
+        val ahead = minOf(random.nextInt(1, MAX_AHEAD + 1), pages.lastIndex - index)
+        repeat(ahead) {
+            at += WALK_MS
+            turn(ComfortEvent.TurnedForward(pages[++index], at))
+        }
+        repeat(ahead) {
+            at += WALK_SECOND
+            turn(ComfortEvent.TurnedBackward(pages[--index], at))
+        }
+        after = state
+    }
+
+    private companion object {
+        const val MAX_READ = 3
+        const val MAX_AHEAD = 6
+    }
+}
+
+/** Un ancla para aterrizar en [page]: la mitad de las veces su primera palabra y si no, una cualquiera de ella. */
+private fun anchorIn(
+    random: Random,
+    page: PageSpan,
+): Int = if (random.nextBoolean()) page.first else random.nextInt(page.first, page.end + 1)

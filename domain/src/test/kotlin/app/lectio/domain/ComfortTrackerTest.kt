@@ -22,11 +22,17 @@ import io.kotest.matchers.shouldBe
  */
 class ComfortTrackerTest : StringSpec({
 
-    "start acota el ancla a la página y empieza sin run" {
-        ComfortTracker.start(anchor = 7, page = p(1), at = 3 * SECOND) shouldBe
-            ComfortState(anchor = 7, page = p(1), shownAt = 3 * SECOND, run = null, nextRun = ComfortTracker.FIRST_RUN)
-        ComfortTracker.start(anchor = 2, page = p(1), at = 0).anchor shouldBe 5
-        ComfortTracker.start(anchor = 80, page = p(1), at = 0).anchor shouldBe 10
+    "start acota el ancla a la página, pone el suelo en ella y empieza sin run" {
+        ComfortTracker.start(anchor = 7, page = p(1), at = 3 * SECOND) shouldBe ComfortState(
+            anchor = 7,
+            page = p(1),
+            shownAt = 3 * SECOND,
+            run = null,
+            nextRun = ComfortTracker.FIRST_RUN,
+            floor = 7,
+        )
+        ComfortTracker.start(anchor = 2, page = p(1), at = 0).let { it.anchor to it.floor } shouldBe (5 to 5)
+        ComfortTracker.start(anchor = 80, page = p(1), at = 0).let { it.anchor to it.floor } shouldBe (10 to 10)
     }
 
     // --- Landed ---
@@ -389,13 +395,126 @@ class ComfortTrackerTest : StringSpec({
     "pasar a una página que no sigue a la anterior es un salto para las palabras de en medio" {
         val reader = TrackerDriver(anchor = 0, page = p(0))
         reader.forward(p(1), at = SECOND)
-        // de [5, 10) a [15, 20): [5, 10) se pasó con tiempo, pero [10, 15) no se vio
+        // de [5, 10) a [15, 20): [5, 10) se pasó con tiempo, pero [10, 15) no se vio, y el suelo se queda en 10
         reader.forward(p(3), at = 2 * SECOND) shouldBe listOf(Save(1, 0, 5, 9, SECOND), closed(1))
-        reader.state shouldBe ComfortState(anchor = 15, page = p(3), shownAt = 2 * SECOND, run = null, nextRun = 2)
+        reader.state shouldBe
+            ComfortState(anchor = 15, page = p(3), shownAt = 2 * SECOND, run = null, nextRun = 2, floor = 10)
         // y atrás a una página por delante del ancla, lo mismo
         val back = TrackerDriver(anchor = 10, page = p(2))
         back.backward(p(5), at = SECOND).shouldBeEmpty()
         back.state.anchor shouldBe 25
+        back.state.floor shouldBe 10
+    }
+
+    // --- el suelo: volver atrás tras un salto ---
+
+    "tras un salto, volver a la página saltada deja contarla: al pasarla con tiempo se abre un run desde el suelo" {
+        val reader = TrackerDriver(anchor = 5, page = p(1))
+        // [5, 10) en 100 ms es un salto: el ancla pasa a la página siguiente y el suelo se queda en 5
+        reader.forward(p(2), at = 100 * MS).shouldBeEmpty()
+        reader.state shouldBe
+            ComfortState(anchor = 10, page = p(2), shownAt = 100 * MS, run = null, nextRun = 1, floor = 5)
+        reader.backward(p(1), at = 200 * MS).shouldBeEmpty()
+        reader.state shouldBe ComfortState(anchor = 5, page = p(1), shownAt = 200 * MS, run = null, nextRun = 1)
+        reader.forward(p(2), at = 1200 * MS) shouldBe listOf(Open(1, 0, 5), Save(1, 0, 5, 9, SECOND))
+        reader.forward(p(3), at = 2200 * MS).shouldBeEmpty()
+        reader.state.run shouldBe
+            ComfortRun(id = 1, chunk = 0, startWord = 5, savedEnd = 10, frontier = 15, pendingNanos = SECOND)
+    }
+
+    "hojear cinco páginas deprisa y volver a donde se estaba sigue contando desde allí, sin hueco en el trozo" {
+        val reader = TrackerDriver(anchor = 0, page = p(0))
+        reader.forward(p(1), at = SECOND) shouldBe listOf(Open(1, 0, 0), Save(1, 0, 0, 4, SECOND))
+        // cinco páginas en medio segundo, hasta [30, 35) del trozo 1: el primer salto cierra la sesión
+        reader.forward(p(2), at = 1100 * MS) shouldBe listOf(closed(1))
+        reader.forward(p(3), at = 1200 * MS).shouldBeEmpty()
+        reader.forward(p(4), at = 1300 * MS).shouldBeEmpty()
+        reader.forward(p(5), at = 1400 * MS).shouldBeEmpty()
+        reader.forward(p(6), at = 1500 * MS).shouldBeEmpty()
+        reader.state.anchor shouldBe 30
+        // y de vuelta, página a página, hasta [5, 10), la que se estaba leyendo
+        reader.backward(p(5), at = 2000 * MS).shouldBeEmpty()
+        reader.backward(p(4), at = 2100 * MS).shouldBeEmpty()
+        reader.backward(p(3), at = 2200 * MS).shouldBeEmpty()
+        reader.backward(p(2), at = 2300 * MS).shouldBeEmpty()
+        reader.backward(p(1), at = 2400 * MS).shouldBeEmpty()
+        reader.state shouldBe ComfortState(anchor = 5, page = p(1), shownAt = 2400 * MS, run = null, nextRun = 2)
+        reader.forward(p(2), at = 3400 * MS) shouldBe listOf(Open(2, 0, 5), Save(2, 0, 5, 9, SECOND))
+        reader.forward(p(3), at = 4400 * MS).shouldBeEmpty()
+        reader.forward(p(4), at = 5400 * MS) shouldBe listOf(Save(2, 0, 10, 19, 2 * SECOND), continued(2))
+        reader.forward(p(5), at = 6400 * MS) shouldBe listOf(Open(3, 1, 0), Save(3, 1, 0, 4, SECOND))
+        // el trozo 0 queda guardado de su palabra 0 a la 19, sin hueco: puede llegar a «leído entero»
+        reader.effects.filterIsInstance<Save>().filter { it.chunk == 0 }.flatMap { it.fromWord..it.toWord } shouldBe
+            (0..19).toList()
+    }
+
+    "hojear por encima de una página que cruza dos trozos y volver: su aterrizaje (G623) no sube el suelo" {
+        val reader = TrackerDriver(anchor = 5, page = PageSpan(5, 10))
+        reader.forward(PageSpan(10, 17), at = 50 * MS).shouldBeEmpty()
+        reader.forward(PageSpan(17, 23), at = 100 * MS).shouldBeEmpty()
+        reader.forward(PageSpan(23, 28), at = 150 * MS).shouldBeEmpty()
+        // [17, 23) empieza en el trozo 0 y ancla − 1 = 22 es del 1: vuelve a aterrizar en 17, y el suelo sigue en 5
+        reader.backward(PageSpan(17, 23), at = 200 * MS).shouldBeEmpty()
+        reader.state shouldBe
+            ComfortState(anchor = 17, page = PageSpan(17, 23), shownAt = 200 * MS, run = null, nextRun = 1, floor = 5)
+        reader.backward(PageSpan(10, 17), at = 250 * MS).shouldBeEmpty()
+        reader.backward(PageSpan(5, 10), at = 300 * MS).shouldBeEmpty()
+        reader.state.anchor shouldBe 5
+        // si el aterrizaje subiera el suelo a 17, [5, 17) quedaría por contada sin haberse leído
+        reader.forward(PageSpan(10, 17), at = 1300 * MS) shouldBe listOf(Open(1, 0, 5), Save(1, 0, 5, 9, SECOND))
+        reader.forward(PageSpan(17, 23), at = 2300 * MS).shouldBeEmpty()
+        reader.forward(PageSpan(23, 28), at = 3300 * MS) shouldBe listOf(
+            Save(1, 0, 10, 19, 1500 * MS),
+            continued(1),
+            Open(2, 1, 0),
+            Save(2, 1, 0, 2, 500 * MS),
+        )
+    }
+
+    "atrás sin un salto antes no cambia nada: el ancla ya estaba en el suelo" {
+        val reader = TrackerDriver(anchor = 0, page = p(0))
+        reader.forward(p(1), at = SECOND)
+        reader.forward(p(2), at = 2 * SECOND)
+        reader.forward(p(3), at = 3 * SECOND)
+        reader.forward(p(4), at = 4 * SECOND) shouldBe listOf(Save(1, 0, 5, 19, 3 * SECOND), completed(1))
+        val before = reader.state
+        before shouldBe ComfortState(anchor = 20, page = p(4), shownAt = 4 * SECOND, run = null, nextRun = 2)
+        reader.backward(p(3), at = 5 * SECOND).shouldBeEmpty()
+        reader.backward(p(2), at = 6 * SECOND).shouldBeEmpty()
+        reader.state shouldBe before.copy(page = p(2), shownAt = 6 * SECOND)
+        reader.forward(p(3), at = 7 * SECOND).shouldBeEmpty()
+        reader.forward(p(4), at = 8 * SECOND).shouldBeEmpty()
+        reader.forward(p(5), at = 9 * SECOND) shouldBe listOf(Open(2, 1, 0), Save(2, 1, 0, 4, SECOND))
+    }
+
+    "atrás más allá del suelo no vuelve a contar las páginas ya contadas, y la saltada cuenta una vez" {
+        val reader = TrackerDriver(anchor = 0, page = p(0))
+        reader.forward(p(1), at = SECOND)
+        reader.forward(p(2), at = 2 * SECOND)
+        // [10, 15) pasada deprisa: un salto que guarda [5, 10), cierra la sesión y deja el suelo en 10
+        reader.forward(p(3), at = 2100 * MS) shouldBe listOf(Save(1, 0, 5, 9, SECOND), closed(1))
+        reader.state.anchor shouldBe 15
+        reader.backward(p(2), at = 3 * SECOND).shouldBeEmpty()
+        reader.state.anchor shouldBe 10
+        reader.backward(p(1), at = 4 * SECOND).shouldBeEmpty()
+        reader.backward(p(0), at = 5 * SECOND).shouldBeEmpty()
+        reader.state shouldBe ComfortState(anchor = 10, page = p(0), shownAt = 5 * SECOND, run = null, nextRun = 2)
+        // [0, 10) se contó antes del salto: es relectura, por despacio que se pase
+        reader.forward(p(1), at = 6 * SECOND).shouldBeEmpty()
+        reader.forward(p(2), at = 7 * SECOND).shouldBeEmpty()
+        reader.forward(p(3), at = 8 * SECOND) shouldBe listOf(Open(2, 0, 10), Save(2, 0, 10, 14, SECOND))
+        reader.effects.filterIsInstance<Save>().flatMap { it.fromWord..it.toWord } shouldBe (0..14).toList()
+    }
+
+    "tras un salto, repaginar deja contar lo saltado que enseña la página nueva" {
+        val reader = TrackerDriver(anchor = 5, page = p(1))
+        reader.forward(p(2), at = 100 * MS).shouldBeEmpty()
+        // [8, 16) contiene la 10, la primera de la página de antes: la misma lectura, con el ancla en max(8, suelo)
+        reader.on(Repaginated(PageSpan(8, 16), at = 200 * MS)).shouldBeEmpty()
+        reader.state shouldBe
+            ComfortState(anchor = 8, page = PageSpan(8, 16), shownAt = 100 * MS, run = null, nextRun = 1, floor = 5)
+        // [8, 16) pide 480 ms y está a la vista desde los 100
+        reader.forward(PageSpan(16, 24), at = 1100 * MS) shouldBe listOf(Open(1, 0, 8), Save(1, 0, 8, 15, SECOND))
     }
 })
 

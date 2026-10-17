@@ -25,11 +25,22 @@ package app.lectio.domain
  * segundo plano, al entrenar desde aquí, al cerrar «Aa» y al salir, y nunca por fotograma. Al llegar al final del
  * trozo, la sesión se cierra `completed` si empezó en su palabra 0 y `continuedToEnd` si empezó más adelante.
  *
- * **Atrás.** Volver atrás no reduce lo visto: el ancla se queda donde estaba, y las páginas que se vuelven a pasar
- * por detrás de ella son relecturas. Atrás **a otro trozo** (G623) —una página cuya primera palabra cae en un trozo
- * anterior al del run abierto o, sin run, al de `ancla − 1`— cierra la sesión y vuelve a aterrizar en la primera
- * palabra de esa página: la siguiente pasada con tiempo abre otra. Por eso mirar atrás desde «Fin del capítulo» no
- * vuelve a contar nada: su ancla es la palabra que sigue al capítulo, y `ancla − 1` es del último trozo de este.
+ * **El suelo.** El ancla dice desde dónde cuenta la página a la vista; el suelo ([ComfortState.floor]), hasta dónde
+ * está ya contado lo de esta visita: lo de antes se contó o quedaba antes del aterrizaje. Aterrizar los pone en el
+ * mismo sitio, y cada paso que cuenta los lleva juntos a `p.end`. Un **salto** lleva el ancla a la página siguiente y
+ * deja el suelo donde estaba: lo saltado no está contado, y sigue pudiéndose contar. Así el ancla es siempre
+ * `max(página.first, suelo)`, el suelo nunca la pasa y, entre dos aterrizajes, ninguna palabra se acredita dos veces:
+ * lo acreditado queda siempre por debajo del suelo, que solo sube.
+ *
+ * **Atrás.** Volver atrás no reduce lo visto: el ancla vuelve al suelo, así que las páginas que se vuelven a pasar por
+ * detrás de él son relecturas, y una página que se saltó cuenta si ahora se pasa con tiempo. Sin un salto antes, el
+ * ancla ya estaba en el suelo y atrás no cambia nada; tras hojear hacia delante deprisa, volver a donde se estaba sigue
+ * contando desde allí, y lo hojeado no deja un hueco en el trozo. Atrás **a otro trozo** (G623) —una página cuya
+ * primera palabra cae en un trozo anterior al del run abierto o, sin run, al de `ancla − 1`— cierra la sesión y vuelve
+ * a aterrizar en la primera palabra de esa página: la siguiente pasada con tiempo abre otra. Por eso mirar atrás desde
+ * «Fin del capítulo» no vuelve a contar nada: su ancla es la palabra que sigue al capítulo, y `ancla − 1` es del
+ * último trozo de este. Ese aterrizaje solo baja el suelo: si quedaba más atrás, por un salto, se queda allí, porque
+ * subirlo daría por contado lo que se hojeó antes de la página que cruza los dos trozos.
  *
  * **Lo que se pierde, a propósito.** El tiempo de la página a la vista no se acredita hasta pasarla, así que se pierde
  * al cerrar; y el de las palabras sin guardar de un run que ya no está abierto ([ComfortEvent.Lapsed]), también. Lo
@@ -38,8 +49,8 @@ package app.lectio.domain
  *
  * **Una página que no sigue a la anterior.** El lector pasa siempre a la página contigua, pero la máquina no se fía:
  * si tras un cambio de página la página a la vista empieza después del ancla, las palabras de en medio no se vieron,
- * y es un salto —el run se cierra y el ancla pasa a la primera palabra de la página—. Así el ancla nunca queda antes
- * de la página a la vista.
+ * y es un salto —el run se cierra y el ancla pasa a la primera palabra de la página, sin mover el suelo—. Así el ancla
+ * nunca queda antes de la página a la vista.
  */
 object ComfortTracker {
     /** El id del primer run de una máquina recién empezada. Los siguientes solo crecen ([ComfortState.nextRun]). */
@@ -48,19 +59,16 @@ object ComfortTracker {
     /**
      * La máquina al aterrizar por primera vez en [page], en el instante activo [at], con el ancla [anchor]: exacta si
      * se abre en el marcador o al volver del RSVP, `page.first` si no. El ancla se acota a la página, que es donde
-     * puede estar la primera palabra que cuenta. Sin run: nada está abierto hasta el primer paso que cuente.
+     * puede estar la primera palabra que cuenta, y el suelo empieza en ella. Sin run: nada está abierto hasta el
+     * primer paso que cuente.
      */
     fun start(
         anchor: Int,
         page: PageSpan,
         at: Long,
-    ): ComfortState = ComfortState(
-        anchor = landingAnchor(anchor, page),
-        page = page,
-        shownAt = at,
-        run = null,
-        nextRun = FIRST_RUN,
-    )
+    ): ComfortState = landingAnchor(anchor, page).let { landing ->
+        ComfortState(anchor = landing, page = page, shownAt = at, run = null, nextRun = FIRST_RUN, floor = landing)
+    }
 
     /**
      * Un paso de la máquina: el estado [s] tras el evento [e], los efectos que hay que ejecutar en orden y, tras
@@ -88,17 +96,23 @@ object ComfortTracker {
         is ComfortEvent.Exited -> ComfortStep(s.copy(run = null), closing(s.run, bounds))
     }
 
-    /** Se aterriza en [page] con [anchor]: se guarda lo que faltaba de la sesión abierta y se cierra sin completar. */
+    /**
+     * Se aterriza en [page] con [anchor]: se guarda lo que faltaba de la sesión abierta y se cierra sin completar. El
+     * suelo pasa al ancla: lo de antes queda antes del aterrizaje.
+     */
     private fun landed(
         s: ComfortState,
         anchor: Int,
         page: PageSpan,
         at: Long,
         bounds: ChunkBounds,
-    ): ComfortStep = ComfortStep(
-        state = s.copy(anchor = landingAnchor(anchor, page), page = page, shownAt = at, run = null),
-        effects = closing(s.run, bounds),
-    )
+    ): ComfortStep {
+        val landing = landingAnchor(anchor, page)
+        return ComfortStep(
+            state = s.copy(anchor = landing, floor = landing, page = page, shownAt = at, run = null),
+            effects = closing(s.run, bounds),
+        )
+    }
 
     /** La regla de permanencia de G581 sobre la página que se deja, y luego [settled]. */
     private fun forward(
@@ -113,7 +127,7 @@ object ComfortTracker {
         val step = when {
             // relectura: todo lo de esta página está por detrás del ancla
             from >= to -> ComfortStep(s.copy(page = e.to, shownAt = e.at), emptyList())
-            // salto: se pasó antes de poder leerla
+            // salto: se pasó antes de poder leerla, así que el suelo se queda donde estaba
             shown < rules.dwellNanos(to - from) -> ComfortStep(
                 state = s.copy(anchor = e.to.first, page = e.to, shownAt = e.at, run = null),
                 effects = closing(s.run, bounds),
@@ -129,7 +143,7 @@ object ComfortTracker {
      * Las palabras `[from, to)` de una página pasada con tiempo, con [credited] nanosegundos repartidos entre ellas por
      * palabras (G622). Cada tramo dentro de un trozo continúa el run si es de ese trozo y su frontera es el principio
      * del tramo; si no, se cierra el que hubiera y se abre otro, con su primer fragmento guardado ya (G580). Un tramo
-     * que llega al final de su trozo lo cierra. El ancla pasa a [to].
+     * que llega al final de su trozo lo cierra. El ancla y el suelo pasan a [to].
      */
     private fun counted(
         s: ComfortState,
@@ -172,10 +186,15 @@ object ComfortTracker {
             }
             a = b
         }
-        return ComfortStep(s.copy(anchor = to, run = run, nextRun = nextRun), effects)
+        return ComfortStep(s.copy(anchor = to, floor = to, run = run, nextRun = nextRun), effects)
     }
 
-    /** Atrás: no reduce lo visto, salvo a una página que empieza en un trozo anterior al de referencia (G623). */
+    /**
+     * Atrás: el ancla vuelve al suelo —con un run abierto, su frontera—, y [settled] la sube a la primera palabra de
+     * la página si empieza más adelante. Sin un salto antes, el ancla ya estaba en el suelo y no cambia nada; tras un
+     * salto, la página saltada se puede contar. A una página que empieza en un trozo anterior al de referencia (G623)
+     * es un aterrizaje en su primera palabra, que solo baja el suelo: si quedaba más atrás, por un salto, se queda.
+     */
     private fun backward(
         s: ComfortState,
         e: ComfortEvent.TurnedBackward,
@@ -184,19 +203,27 @@ object ComfortTracker {
         val reference = s.run?.chunk ?: bounds.chunkOf(s.anchor - 1)
         val step = if (bounds.chunkOf(e.to.first) < reference) {
             ComfortStep(
-                state = s.copy(anchor = e.to.first, page = e.to, shownAt = e.at, run = null),
+                state = s.copy(
+                    anchor = e.to.first,
+                    floor = minOf(s.floor, e.to.first),
+                    page = e.to,
+                    shownAt = e.at,
+                    run = null,
+                ),
                 effects = closing(s.run, bounds),
             )
         } else {
-            ComfortStep(s.copy(page = e.to, shownAt = e.at), emptyList())
+            ComfortStep(s.copy(anchor = s.floor, page = e.to, shownAt = e.at), emptyList())
         }
         return settled(step, bounds)
     }
 
     /**
      * La misma lectura, paginada de nuevo. Si la página nueva contiene la primera palabra de la anterior, no mide nada
-     * y sigue contando el tiempo de la visita: es la misma página con otra letra. Si no, no es la misma lectura sino un
-     * sitio distinto, y se trata como un salto: igual que aterrizar en la primera palabra de la página nueva.
+     * y sigue contando el tiempo de la visita: es la misma página con otra letra, y el ancla es la de siempre,
+     * `max(página.first, suelo)`, que tras un salto deja contar lo saltado que la página nueva enseña. Si no, no es la
+     * misma lectura sino un sitio distinto, y se trata como un salto: igual que aterrizar en la primera palabra de la
+     * página nueva.
      */
     private fun repaginated(
         s: ComfortState,
@@ -206,7 +233,8 @@ object ComfortTracker {
         val first = s.page.first
         val holds = e.page.first == first || first in e.page.first until e.page.end
         return if (holds) {
-            ComfortStep(s.copy(page = e.page), emptyList())
+            // con un run abierto el suelo es su frontera, que no está antes de la página: el ancla no se mueve
+            ComfortStep(s.copy(anchor = maxOf(e.page.first, s.floor), page = e.page), emptyList())
         } else {
             landed(s, e.page.first, e.page, e.at, bounds)
         }
@@ -222,9 +250,10 @@ object ComfortTracker {
     }
 
     /**
-     * Si tras un cambio de página la página a la vista empieza después del ancla, las palabras de en medio no se
-     * vieron: es un salto, así que el run se cierra y el ancla pasa a la primera palabra de la página. Con el lector,
-     * que siempre pasa a la página contigua, no ocurre.
+     * Si tras un cambio de página la página a la vista empieza después del ancla, las palabras de en medio no están en
+     * ella: el ancla pasa a la primera palabra de la página y el run se cierra, porque ya no sigue de corrido. Es un
+     * salto, así que el suelo no se mueve y lo de en medio se puede contar volviendo a ello. Con el lector, que
+     * siempre pasa a la página contigua, solo ocurre al volver atrás tras un salto, y entonces no hay run.
      */
     private fun settled(
         step: ComfortStep,

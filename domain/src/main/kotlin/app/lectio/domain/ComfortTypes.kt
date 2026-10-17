@@ -138,8 +138,9 @@ sealed interface ComfortEvent {
     ) : ComfortEvent
 
     /**
-     * Se vuelve atrás, a [to]. Atrás no reduce lo visto; atrás a una página que empieza en un trozo anterior al de la
-     * sesión abierta la cierra (G623).
+     * Se vuelve atrás, a [to]. Atrás no reduce lo visto: el ancla vuelve al suelo ([ComfortState.floor]), así que lo
+     * ya contado es relectura y lo que se saltó se puede contar al pasarlo con tiempo. Atrás a una página que empieza
+     * en un trozo anterior al de la sesión abierta la cierra (G623).
      */
     data class TurnedBackward(
         val to: PageSpan,
@@ -263,12 +264,18 @@ data class ComfortRun(
  * El estado de la máquina entre dos eventos.
  *
  * - [anchor]: desde qué palabra global cuenta la página a la vista. Nunca está antes de `page.first`, y con un run
- *   abierto es su [ComfortRun.frontier].
+ *   abierto es su [ComfortRun.frontier]. Es siempre `max(page.first, floor)`: el suelo, o la primera palabra de la
+ *   página si se llegó a ella saltando.
  * - [page]: la página a la vista.
  * - [shownAt]: desde cuándo está a la vista, en tiempo activo, como [ComfortEvent.at].
  * - [run]: el run abierto, o null; nunca hay más de uno.
  * - [nextRun]: el id del siguiente run. Solo crece, así que un [ComfortEvent.Lapsed] de un run viejo no se confunde
  *   con el abierto.
+ * - [floor]: el **suelo**. Todo lo anterior a él ya se contó en esta visita o quedaba antes del aterrizaje, y nada de
+ *   lo que hay desde él se ha contado todavía. Nunca está después de [anchor]: los dos son el mismo salvo tras un
+ *   salto, que lleva el ancla a la página siguiente y deja el suelo donde estaba, para que volver atrás deje contar
+ *   la página saltada. Con un run abierto es también su frontera. Por defecto es [anchor], que es lo que vale al
+ *   aterrizar.
  */
 data class ComfortState(
     val anchor: Int,
@@ -276,6 +283,7 @@ data class ComfortState(
     val shownAt: Long,
     val run: ComfortRun?,
     val nextRun: Long,
+    val floor: Int = anchor,
 )
 
 /**
