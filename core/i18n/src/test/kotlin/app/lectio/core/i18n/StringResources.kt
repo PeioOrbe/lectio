@@ -4,10 +4,10 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * Lector de los ficheros de cadenas de **todos** los módulos, no solo de este: `values*/strings.xml` y
- * también `values*/strings_<algo>.xml` (G624), que es como un módulo reparte sus cadenas cuando son
- * muchas —el lector cómodo, `strings_tools.xml`; las marcas, `strings_marks.xml`—. Android los junta
- * todos al compilar, así que para la regla 5 cuentan igual: un fichero que este lector no viera dejaría
+ * Lector de los ficheros de cadenas de **todos** los módulos, no solo de este: `strings.xml` y también
+ * `strings_<algo>.xml` de cada carpeta `values` o `values-<cualificadores>` (G624), que es como un módulo reparte
+ * sus cadenas cuando son muchas —el lector cómodo, `strings_tools.xml`; las marcas, `strings_marks.xml`—. Android
+ * los junta todos al compilar, así que para la regla 5 cuentan igual: un fichero que este lector no viera dejaría
  * sus frases fuera de `ForbiddenClaimsTest` y sus claves fuera de `TranslationsTest`.
  *
  * Recorre el repositorio en lugar de pedirle los recursos a Android porque la regla 5 de

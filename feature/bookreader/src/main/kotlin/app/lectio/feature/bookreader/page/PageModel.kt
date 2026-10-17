@@ -309,9 +309,7 @@ sealed interface RichBlock {
     ) : RichBlock
 
     /** Un cambio de escena: un hueco de dos renglones con su adorno, sin texto, delante del párrafo de [bodyOffset]. */
-    data class SceneBreak(
-        override val bodyOffset: Int,
-    ) : RichBlock
+    data class SceneBreak(override val bodyOffset: Int) : RichBlock
 
     /**
      * Un párrafo: la subcadena **exacta** `body.substring(bodyStart, bodyEnd)`, sin saltos de línea y sin

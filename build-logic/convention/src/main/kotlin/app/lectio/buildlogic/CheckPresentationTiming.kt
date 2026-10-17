@@ -101,7 +101,8 @@ abstract class CheckPresentationTiming : DefaultTask() {
  * qué se vigila, para la descripción de la tarea.
  *
  * La registran los sitios que presentan o miden: cada `:engine:*` (`lectio.jvm.engine`), el lector, los
- * ejercicios y el cuestionario —que mide tiempos de respuesta— (`lectio.android.feature`) y `:core:ui`,
+ * ejercicios, el cuestionario —que mide tiempos de respuesta— y el lector cómodo —que mide el tiempo activo
+ * con `nanoTime`— (`lectio.android.feature`) y `:core:ui`,
  * donde vive el bucle de fotograma que comparten. **No** la registran `:feature:profile`, `:app` ni el
  * resto de pantallas: no presentan ni miden, y la guarda no dice nada de ellas.
  *

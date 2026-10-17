@@ -192,9 +192,7 @@ private class Portion(
  * página acaba donde empieza la siguiente, y eso se sabe cuando la siguiente coloca su primer renglón de
  * texto o se cierra; por eso [drain] puede quedarse con alguna.
  */
-private class PageStack(
-    private val pageHeight: Float,
-) {
+private class PageStack(private val pageHeight: Float) {
     private val closed = ArrayDeque<ClosedPage>()
     private val slices = ArrayList<PageSlice>()
     private var index = 0

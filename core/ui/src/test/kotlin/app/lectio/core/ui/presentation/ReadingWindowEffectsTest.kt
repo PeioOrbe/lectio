@@ -158,7 +158,8 @@ class ReadingWindowEffectsTest {
             gate.holders.value shouldBe 0
             preferredMode(activity) shouldBe MODE_BEFORE
             keepsScreenOn(activity) shouldBe true
-            recorder.barsHidden shouldBe true
+            // el registro se vació antes de salir el RSVP: que no haya un «enseñar» es que siguen ocultas
+            recorder.log shouldNotContain SHOW_BARS
             recorder.log shouldContainExactly listOf(PREFER_MODE)
             comfort = false
         }

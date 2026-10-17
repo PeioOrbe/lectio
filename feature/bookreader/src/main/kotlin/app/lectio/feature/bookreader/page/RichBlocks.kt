@@ -105,7 +105,8 @@ private class SectionWalk(
     private val opensChapter = range.bodyStart <= view.textStart
     private val runs = view.styles.spans.filter {
         (it.kind == StyleKind.ITALIC || it.kind == StyleKind.BOLD) &&
-            it.start < range.bodyEnd && it.end > range.bodyStart
+            it.start < range.bodyEnd &&
+            it.end > range.bodyStart
     }
 
     fun blocks(): List<RichBlock> {
@@ -171,15 +172,15 @@ private class SectionWalk(
         val previousEnd = lastNonBlankEnd(view.body, chapterStart, range.bodyStart)
         val previousStart = view.body.lastIndexOf('\n', previousEnd - 1).coerceAtLeast(chapterStart - 1) + 1
         val previous = firstNonBlank(view.body, previousStart, previousEnd) until previousEnd
-        return opensChapter || previous.isEmpty() || view.quotes.covers(previous) ||
+        return opensChapter ||
+            previous.isEmpty() ||
+            view.quotes.covers(previous) ||
             view.hasMarkIn(previous.first + 1, range.bodyStart)
     }
 }
 
 /** Las citas del texto, unidas y ordenadas, para preguntar si un párrafo es de alguna. */
-private class QuoteIndex(
-    spans: List<StyleSpan>,
-) {
+private class QuoteIndex(spans: List<StyleSpan>) {
     private val starts: IntArray
     private val ends: IntArray
 
