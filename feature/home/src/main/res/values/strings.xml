@@ -67,4 +67,11 @@
       Tampoco nombra un resultado ni una condición mejor que otra (docs/10 §132b).
     -->
     <string name="home_experiments_subtitle">Preregistro de una comparación entre dos condiciones de lectura, y su informe</string>
+
+    <!--
+      la fuerza (fase 12, docs/07 §11): la entrada a la sección. Describe qué hace, sin prometer ningún
+      resultado ni decir que mide la técnica (docs/00 §4).
+    -->
+    <string name="home_strength">Fuerza</string>
+    <string name="home_strength_subtitle">Banca, sentadilla y dominadas, grabadas con la cámara de la tableta y analizadas en tu PC</string>
 </resources>

@@ -135,6 +135,9 @@ internal fun NavGraphBuilder.lectioGraph(
             // documentan es exactamente este —el destino llevaba registrado desde la fase 0 sobre una
             // pantalla vacía—. Lo que vigila que siga estando aquí es `ReachableDestinationsTest`.
             onOpenExperiments = { navController.navigate(Experiments) },
+            // La entrada a la fuerza (fase 12, G764), la única en la de publicación; ReachableDestinationsTest la mira
+            // por su nombre. Un doble toque no apila dos secciones.
+            onOpenStrength = { navController.navigate(Strength) { launchSingleTop = true } },
         )
     }
     composable<Import> { entry ->

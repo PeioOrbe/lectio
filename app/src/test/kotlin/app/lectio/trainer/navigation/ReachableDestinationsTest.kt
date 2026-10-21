@@ -97,6 +97,17 @@ class ReachableDestinationsTest {
     }
 
     /**
+     * **Y la fuerza** (fase 12, G764): la entrada del inicio es la única que tiene la de publicación —el
+     * acceso directo de Lectio dev (G761) no cuenta—, así que se mira por su nombre, como la de Experimentos.
+     */
+    @Test
+    fun laFuerzaSeAbreDesdeElInicio() {
+        withClue("el inicio se quedó sin su entrada a la fuerza: en la de publicación no habría ninguna") {
+            HOME_TO_STRENGTH.containsMatchIn(navigationSource()) shouldBe true
+        }
+    }
+
+    /**
      * Y que la comprobación de arriba no pasa por casualidad: **sin ninguna llamada a `navigate(Experiments)`
      * el destino vuelve a salir huérfano.**
      *
@@ -429,6 +440,9 @@ class ReachableDestinationsTest {
          * vez de colgando de otra pantalla.
          */
         val HOME_TO_EXPERIMENTS = Regex("""onOpenExperiments\s*=\s*\{[^}]*navigate\s*\(\s*Experiments\s*\)""")
+
+        /** La entrada a la fuerza desde el inicio (G764): `onOpenStrength` lleva a `navigate(Strength)`. */
+        val HOME_TO_STRENGTH = Regex("""onOpenStrength\s*=\s*\{[^}]*navigate\s*\(\s*Strength\b""")
 
         /**
          * La entrada al cuestionario del libro **desde la ficha**: `onOpenBookQuiz` dentro del bloque

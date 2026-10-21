@@ -138,6 +138,13 @@ fun HomeScreen(
                         subtitle = stringResource(R.string.home_experiments_subtitle),
                         onClick = { onIntent(HomeIntent.OpenExperiments) },
                     )
+                    // La fuerza (fase 12): el otro instrumento de la app. El subtítulo describe la sección y no
+                    // promete nada de lo que mide (docs/00 §4, las frases de la fuerza).
+                    EntryCard(
+                        title = stringResource(R.string.home_strength),
+                        subtitle = stringResource(R.string.home_strength_subtitle),
+                        onClick = { onIntent(HomeIntent.OpenStrength) },
+                    )
                     EntryCard(
                         title = stringResource(R.string.home_import_file),
                         subtitle = stringResource(R.string.home_import_file_formats),

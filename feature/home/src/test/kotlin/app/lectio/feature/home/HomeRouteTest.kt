@@ -67,6 +67,7 @@ class HomeRouteTest {
                 onOpenDrills = { drills++ },
                 onOpenStats = { stats++ },
                 onOpenExperiments = { experiments++ },
+                onOpenStrength = {},
                 viewModel = viewModel,
             )
         }
@@ -158,6 +159,7 @@ class HomeRouteTest {
                 onOpenDrills = {},
                 onOpenStats = {},
                 onOpenExperiments = {},
+                onOpenStrength = {},
                 viewModel = viewModel,
             )
         }

@@ -1475,7 +1475,7 @@ Del criterio, la C2a hace **medible por dentro el 1** en su mitad de la carga: `
 - **Contestar** en el descanso cuando cambie los discos y el PC no esté seguro —normalmente una vez por cambio—, y **en las diez primeras sesiones, revisar siempre «Las cargas de hoy»**, o la misma tarjeta en el registro si la sesión recibe sus series después: con eso se comprueba el detector.
 - **Y saberlo**: sin calibrar, en las primeras sesiones casi toda carga nueva se preguntará, y con más de tres preguntas la sesión será «poco fiable»; las series que repiten carga, no. Lo arregla la C2, con lo que conteste.
 
-**En `main` el 21-10-2026, sin cerrar** (G887–G890): la capa G trajo `main` —con la 11 y los tres ejercicios de Campayo— y la fase entró en él, con sus decisiones renumeradas a G757–G886. Quedan de la G la entrada «Fuerza» del inicio y la de publicación en la tableta, que piden la tableta conectada; hasta entonces la fuerza se abre solo en Lectio dev. Y quedan la **C2** y la **F**, que piden sesiones reales: el criterio sigue como lo dejó la C2a.
+**En `main` el 21-10-2026, sin cerrar** (G887–G890): la capa G trajo `main` —con la 11 y los tres ejercicios de Campayo— y la fase entró en él, con sus decisiones renumeradas a G757–G886. La entrada «Fuerza» del inicio llegó después, el mismo día (G891); de la G queda instalar la de publicación en la tableta. Y quedan la **C2** y la **F**, que piden sesiones reales: el criterio sigue como lo dejó la C2a.
 
 ### 8.1 Camino corto
 

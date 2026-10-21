@@ -199,5 +199,12 @@ sealed interface HomeIntent {
      */
     data object OpenExperiments : HomeIntent
 
+    /**
+     * «Fuerza»: el registro de banca, sentadilla y dominadas con la cámara de la tableta y el PC (fase 12, docs/07
+     * §11). Es la entrada de la capa G (G764), y la única de la de publicación: hasta entonces solo se llegaba en
+     * Lectio dev, por su acceso directo (G761).
+     */
+    data object OpenStrength : HomeIntent
+
     data object OpenSettings : HomeIntent
 }

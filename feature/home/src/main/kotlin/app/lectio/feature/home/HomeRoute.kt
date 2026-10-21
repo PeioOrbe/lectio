@@ -51,6 +51,7 @@ fun HomeRoute(
     onOpenDrills: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenExperiments: () -> Unit,
+    onOpenStrength: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -75,6 +76,7 @@ fun HomeRoute(
             HomeIntent.OpenDrills -> onOpenDrills()
             HomeIntent.OpenStats -> onOpenStats()
             HomeIntent.OpenExperiments -> onOpenExperiments()
+            HomeIntent.OpenStrength -> onOpenStrength()
             HomeIntent.OpenSettings -> onOpenSettings()
         }
     }

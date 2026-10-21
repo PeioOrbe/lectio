@@ -40,4 +40,6 @@
     <string name="home_drills_subtitle">Visual field, processing speed and warm-up, on their own</string>
 
     <string name="home_experiments_subtitle">Preregistering a comparison between two reading conditions, and its report</string>
+    <string name="home_strength">Strength</string>
+    <string name="home_strength_subtitle">Bench press, squat and pull-ups, recorded with the tablet camera and analysed on your PC</string>
 </resources>

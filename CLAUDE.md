@@ -182,9 +182,8 @@ lo dudoso, que pregunta en el descanso. Su propia base, `strength.db` **v1**, y 
 fusionar: la fase empezó en G700 en su rama y chocaba con la 11, que llega a G756 (G760)—; la fase y su criterio, en
 `docs/08` §8. **Lo que falta, y por qué no está:** la **C2**, calibrar el detector y la carga, y la **F**, las diez
 sesiones del criterio, piden **sesiones reales tuyas** grabadas de frente con la tableta a la altura de la cadera; y
-de la **G**, la entrada «Fuerza» en el inicio y la de publicación en la tableta (`instalar.sh`, regla 9), que piden
-la tableta conectada. **Hasta entonces a la fuerza se llega solo en Lectio dev** (el acceso directo «Fuerza» de su
-icono, G761), y el detector se presenta como `uncalibrated/`: ninguna sesión que analice queda definitiva (G849).
+de la **G**, la de publicación en la tableta (`instalar.sh`, regla 9), que pide la contraseña de la clave. Desde el 21-10-2026 **la fuerza tiene su entrada en el inicio** (G891), también en la de publicación; el detector
+sigue presentándose como `uncalibrated/`: ninguna sesión que analice queda definitiva (G849).
 CI entero en local con `main` dentro: **619 suites y 6.187 tests**, 0 fallos, y los 615 de `pc/fuerza`. Antes de grabar: `pc/fuerza/instalar-acceso.ps1` otra vez en el PC (baja ~2 GB del detector), y el diámetro y el
 grosor de cada disco en «Discos y peso corporal».
 
