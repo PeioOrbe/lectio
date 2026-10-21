@@ -119,7 +119,7 @@ class DrillPass(
         val index = trialRecords.size
         val side = sideOf(index)
         val parameter = if (side == Side.LEFT) minOf(staircase.value, checkNotNull(leftCeiling)) else staircase.value
-        val generated = generator.generate(parameter, side, SeededDraws.forTrial(seed, index))
+        val generated = generator.generate(parameter, side, SeededDraws.forTrial(seed, index), agreesOf(index))
         val timeline = TrialTimeline.of(frameNanos, config.fixationMillis, generated.stimulusFrames, config.maskMillis)
         return DrillTrial(
             index = index,
@@ -220,7 +220,7 @@ class DrillPass(
             drillType = config.drillType,
             level = config.level,
             seed = seed,
-            wordPoolId = words.id,
+            wordPoolId = StimulusGenerator.poolIdOf(config.drillType, words),
             configJson = config.toJson(),
             frameNanos = frameNanos,
             fixationFrames = TrialTimeline.framesFor(config.fixationMillis.toDouble(), frameNanos),
@@ -270,9 +270,29 @@ class DrillPass(
         }
     }
 
+    /**
+     * En la concordancia, si el ensayo [index] concuerda: en cada tanda de [AGREEMENT_BATCH] ensayos,
+     * la mitad sí y la mitad no, en un orden sorteado con la semilla de la pasada y el número de la
+     * tanda (docs/04 §8.2). Así responder siempre lo mismo da el 50 % y no arrastra la escalera. Un
+     * ensayo marcado se repite con el índice siguiente, que puede ser de otro tipo: la tanda queda
+     * descompensada en uno, y la siguiente vuelve a estar equilibrada. Null fuera de la concordancia.
+     */
+    private fun agreesOf(index: Int): Boolean? {
+        if (config.drillType != DrillType.AGREEMENT) return null
+        val order = SeededDraws(SeededDraws.trialSeed(seed xor AGREEMENT_SALT, index / AGREEMENT_BATCH))
+            .shuffled(List(AGREEMENT_BATCH) { it < AGREEMENT_BATCH / 2 })
+        return order[index % AGREEMENT_BATCH]
+    }
+
     companion object {
         /** Separa el sorteo de los lados del de los estímulos, que usan la misma semilla. */
         private const val SIDE_SALT = 0x5D1E_5A17_0000_0001L
+
+        /** Separa el orden de cada tanda de la concordancia de los demás sorteos. */
+        private const val AGREEMENT_SALT = 0x0C0C_0D0A_0000_0002L
+
+        /** Los ensayos de una tanda de la concordancia: dos concuerdan y dos no. */
+        const val AGREEMENT_BATCH = 4
 
         /** Un periodo cualquiera: los grados no dependen del display. */
         private const val ANY_FRAME_NANOS = 16_666_666L

@@ -76,6 +76,7 @@ class ConvergenceTest : StringSpec({
     }
 
     val quarter: (Double) -> Double = { 0.25 }
+    val half: (Double) -> Double = { 0.5 }
     val typed: (Double) -> Double = { 0.0 }
     val exactSet: (Double) -> Double = { n ->
         val k = n.toInt().coerceAtLeast(1)
@@ -95,6 +96,9 @@ class ConvergenceTest : StringSpec({
             Case(DrillType.WORD_GROUP_FLASH, hz, exactSet, Observer.decreasing(4.0, 0.6)),
             Case(DrillType.VISUAL_FIELD, hz, quarter, Observer.decreasing(4.0, 0.8)),
             Case(DrillType.COLUMN_SWITCH, hz, quarter, Observer.weibullFrames(250.0, 2.5, frame)),
+            // dos respuestas: el azar es ½ y el 80 % queda al 60 % del tramo útil (docs/04 §8.2)
+            Case(DrillType.AGREEMENT, hz, half, Observer.weibullAtFrames(200e6 / frame, 3.0, frame, 0.5)),
+            Case(DrillType.SCATTERED_SERIES, hz, quarter, Observer.weibullAtFrames(300e6 / frame, 2.5, frame, 0.25)),
         )
     }
 
@@ -102,7 +106,13 @@ class ConvergenceTest : StringSpec({
         DrillPass(DrillConfig.defaultFor(case.type, 1, Fixtures.PHONE), 1L, Fixtures.POOL, case.frame).staircaseParams
 
     val allCases = cases(60) + cases(120).filter {
-        it.type in setOf(DrillType.ODD_ONE_OUT, DrillType.TARGET_DETECTION, DrillType.COLUMN_SWITCH)
+        it.type in setOf(
+            DrillType.ODD_ONE_OUT,
+            DrillType.TARGET_DETECTION,
+            DrillType.COLUMN_SWITCH,
+            DrillType.AGREEMENT,
+            DrillType.SCATTERED_SERIES,
+        )
     }
 
     /**

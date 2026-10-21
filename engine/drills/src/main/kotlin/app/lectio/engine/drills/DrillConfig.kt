@@ -136,8 +136,9 @@ data class DrillConfig(
          * mejorar sin pedir lo imposible. En las exposiciones y el ritmo, un cuarto más rápido (90 →
          * 70 ms, 136 → 100, 290 → 220); en las cantidades y el campo visual, un elemento o un grado
          * más, redondeado a la media unidad (5,6 → 6,5 cifras, 4,6 → 5,5 letras, 9,2 → 10,5
-         * palabras de la serie, 3,1 → 4 del grupo, 3,1° → 4°). Conjeturas todas, a revisar con los
-         * umbrales de verdad.
+         * palabras de la serie, 3,1 → 4 del grupo, 3,1° → 4°). La concordancia y la serie dispersa,
+         * con la misma regla sobre un adulto conjeturado de 200 ms la frase y 300 ms cada elemento:
+         * 150 y 225 ms (docs/04 §8.2–§8.3). Conjeturas todas, a revisar con los umbrales de verdad.
          */
         fun defaultAdvanceAt(type: DrillType): Double = DEFAULT_ADVANCE_AT.getValue(type)
 
@@ -150,6 +151,8 @@ data class DrillConfig(
             DrillType.WORD_GROUP_FLASH to 4.0, // palabras del grupo
             DrillType.VISUAL_FIELD to 4.0, // grados
             DrillType.COLUMN_SWITCH to 220.0, // ms por salto
+            DrillType.AGREEMENT to 150.0, // ms (docs/04 §8.2: el adulto conjeturado, 200)
+            DrillType.SCATTERED_SERIES to 225.0, // ms por elemento (docs/04 §8.3: el adulto conjeturado, 300)
         )
 
         /**
@@ -192,6 +195,11 @@ data class DrillConfig(
                 initialStep = 25.0,
                 maxTrials = 60,
             )
+            // la frase entera, de 300 ms hacia abajo (docs/04 §8.2)
+            DrillType.AGREEMENT -> exposure(start = 300.0, ceiling = 800.0)
+            // cada elemento de la serie, de 400 ms hacia abajo (docs/04 §8.3): de 600, las reversiones
+            // contadas caían aún en la bajada y un observador mejor que el corte no subía de nivel
+            DrillType.SCATTERED_SERIES -> exposure(start = 400.0, ceiling = 1_000.0)
         }
 
         private fun exposure(

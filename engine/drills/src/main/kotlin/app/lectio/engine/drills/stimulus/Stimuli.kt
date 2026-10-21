@@ -37,9 +37,58 @@ data class SymbolStimulus(val symbols: String) : DrillStimulus {
     override val description: String get() = "symbols=$symbols"
 }
 
-/** Una serie de palabras: el estímulo *i* de la línea temporal enseña `words[i]` (el recuento). */
-data class WordSeriesStimulus(val words: List<String>) : DrillStimulus {
-    override val description: String get() = "series=" + words.joinToString(" ")
+/**
+ * Una serie de palabras: el estímulo *i* de la línea temporal enseña `words[i]` (el recuento). Con
+ * [asksAbsent], la pregunta es «¿cuál no salió?» (docs/04 §8.3) y la descripción lo dice; sin él, la
+ * descripción es la de siempre.
+ */
+data class WordSeriesStimulus(
+    val words: List<String>,
+    val asksAbsent: Boolean = false,
+) : DrillStimulus {
+    override val description: String
+        get() = "series=" + words.joinToString(" ") + if (asksAbsent) ";asks=absent" else ""
+}
+
+/**
+ * La frase de la concordancia (un solo estímulo, docs/04 §8.2): [words] en un renglón. Si no
+ * concuerda, [changedIndex] es la palabra que se cambió y [changedFeature] el rasgo.
+ */
+data class AgreementStimulus(
+    val words: List<String>,
+    val agrees: Boolean,
+    val changedIndex: Int? = null,
+    val changedFeature: AgreementFeature? = null,
+) : DrillStimulus {
+    init {
+        require(agrees == (changedIndex == null && changedFeature == null)) {
+            "una frase que concuerda no tiene palabra cambiada, y una que no, sí"
+        }
+    }
+
+    override val description: String
+        get() = "phrase=" + words.joinToString(" ") + ";agrees=$agrees" +
+            (changedIndex?.let { ";changed=$it:$changedFeature" } ?: "")
+}
+
+/**
+ * La serie dispersa (una serie, docs/04 §8.3): el estímulo *i* enseña `items[i]` en la casilla
+ * `cells[i]` de una rejilla de [columns] × [rows], contadas por renglones desde arriba a la izquierda.
+ * La pantalla pone cada elemento en el centro de su casilla.
+ */
+data class ScatteredSeriesStimulus(
+    val items: List<String>,
+    val cells: List<Int>,
+    val columns: Int,
+    val rows: Int,
+) : DrillStimulus {
+    init {
+        require(items.size == cells.size) { "cada elemento tiene su casilla" }
+        require(cells.all { it in 0 until columns * rows }) { "casilla fuera de la rejilla" }
+    }
+
+    override val description: String
+        get() = "grid=${columns}x$rows;items=" + items.indices.joinToString(",") { "${items[it]}@${cells[it]}" }
 }
 
 /** Un grupo de palabras a la vez (un solo estímulo): el flash de grupo. */

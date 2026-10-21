@@ -26,6 +26,7 @@ import kotlin.random.Random
 class LevelProgressionTest : StringSpec({
     val frame = Fixtures.frameNanosOf(60)
     val quarter = 0.25
+    val half = 0.5
 
     fun result(
         type: DrillType,
@@ -51,6 +52,9 @@ class LevelProgressionTest : StringSpec({
         DrillType.WORD_GROUP_FLASH to Observer.decreasing(4.0, 0.6),
         DrillType.VISUAL_FIELD to Observer.decreasing(4.0, 0.8),
         DrillType.COLUMN_SWITCH to Observer.weibullFrames(250.0, 2.5, frame),
+        // docs/04 §8.2–§8.3: el 80 % en 200 ms la frase y en 300 ms cada elemento de la serie
+        DrillType.AGREEMENT to Observer.weibullAtFrames(200e6 / frame, 3.0, frame, half),
+        DrillType.SCATTERED_SERIES to Observer.weibullAtFrames(300e6 / frame, 2.5, frame, quarter),
     )
 
     /** Dos casillas mejor que el corte de su ejercicio. */
@@ -60,7 +64,9 @@ class LevelProgressionTest : StringSpec({
         return when (type) {
             DrillType.ODD_ONE_OUT, DrillType.TARGET_DETECTION ->
                 Observer.weibullAtFrames((cut - twoFrames) * 1e6 / frame, 3.0, frame, quarter)
-            DrillType.COLUMN_SWITCH -> Observer.weibullAtFrames((cut - twoFrames) * 1e6 / frame, 2.5, frame, quarter)
+            DrillType.COLUMN_SWITCH, DrillType.SCATTERED_SERIES ->
+                Observer.weibullAtFrames((cut - twoFrames) * 1e6 / frame, 2.5, frame, quarter)
+            DrillType.AGREEMENT -> Observer.weibullAtFrames((cut - twoFrames) * 1e6 / frame, 3.0, frame, half)
             DrillType.NUMBER_FLASH, DrillType.LETTER_FLASH, DrillType.WORD_GROUP_FLASH ->
                 Observer.decreasingAt(cut + 2, 0.6, 0.0)
             DrillType.COUNTING -> Observer.decreasingAt(cut + 2, 1.5, quarter)
