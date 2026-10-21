@@ -305,6 +305,8 @@ internal fun comprehensionPointSymbolOf(
     ReadingMode.COMPREHENSION_TEST,
     ReadingMode.ADAPTIVE,
     ReadingMode.SKIMMING,
+    // la lectura en páginas no tiene familia ni lecturas en el panel (G578): si apareciera, se vería rara
+    ReadingMode.COMFORT,
     -> ComprehensionPointSymbol.CROSS
 }
 

@@ -7,11 +7,14 @@ import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookQuizScope
+import app.lectio.core.model.BookmarkRecord
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillTrialRecord
 import app.lectio.core.model.ExperimentRunRecord
 import app.lectio.core.model.ExperimentSlotRecord
 import app.lectio.core.model.FatigueReportRecord
+import app.lectio.core.model.HighlightRecord
 import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.LevelProgressRecord
@@ -19,6 +22,7 @@ import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionSetRecord
 import app.lectio.core.model.RetentionProbeRecord
+import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextRecord
@@ -31,6 +35,8 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -41,7 +47,7 @@ data class ParsedBackup(
     val appVersionCode: Int,
     /**
      * La versión de `lectio.db` **que declara el fichero**, también cuando se ha subido: un volcado de la
-     * v10 dice 10 aquí aunque [data] ya venga en los registros de la v11. Es lo que el fichero es; lo que
+     * v10 dice 10 aquí aunque [data] ya venga en los registros de la v12. Es lo que el fichero es; lo que
      * se hizo con él lo dice [FullJsonReader].
      */
     val lectioSchemaVersion: Int,
@@ -67,10 +73,10 @@ sealed interface BackupRefusal {
      * medida—. Migrar un fichero de copia de seguridad es un trabajo aparte, y hasta que exista es
      * más honesto no restaurar que restaurar mal.
      *
-     * **Ese trabajo existe para una sola versión: la v10** (fase 9). Un volcado de la v10 se lee y se
-     * sube a la v11 con los mismos valores que escribe la migración de la base —ver
-     * [FullJsonReader]—, porque cada columna nueva de la v11 tiene un valor que **no se deduce** sino que
-     * es el hecho de la v10. Cualquier otra versión sigue saliendo por aquí.
+     * **Ese trabajo existe para dos versiones: la v10 (fase 9) y la v11 (fase 11).** Un volcado de una de
+     * ellas se lee y se sube, salto a salto, con los mismos valores que escribe la migración de la base
+     * —ver [FullJsonReader]—, porque cada columna nueva tiene un valor que **no se deduce** sino que es el
+     * hecho de la versión de antes, o su centinela. Cualquier otra versión sigue saliendo por aquí.
      */
     data class WrongSchema(
         val fileVersion: Int,
@@ -98,10 +104,13 @@ sealed interface BackupParse {
  * fichero sea un volcado de Lectio, que su esquema sea el que esta versión entiende, y que cada
  * tabla se pueda leer con los registros actuales.
  *
- * **Un volcado de la v10 se acepta y se sube** (fase 9, H14). Sin esto, cada `lectio-full.json` escrito
- * antes de actualizar —la copia diaria incluida— habría dejado de restaurarse el día de la
- * actualización, y la única salida habría sido pedir una exportación nueva nada más instalar. La subida
- * es **explícita y es la misma que la migración de la base** (`MIGRATION_10_11`), columna a columna:
+ * **Un volcado de la v10 o de la v11 se acepta y se sube** (fase 9, H14; fase 11). Sin esto, cada
+ * `lectio-full.json` escrito antes de actualizar —la copia diaria incluida— habría dejado de restaurarse
+ * el día de la actualización, y la única salida habría sido pedir una exportación nueva nada más instalar.
+ * Cada subida es **explícita y es la misma que la migración de la base**, columna a columna, y se
+ * encadenan: uno de la v10 pasa por las dos.
+ *
+ * La de la v10 a la v11 (`MIGRATION_10_11`):
  *
  *  - `text.pageMap` pasa a `"UNKNOWN"` en los PDF —tenían páginas y el mapa no se calculó, y ya no se
  *    puede, porque el original no se guarda (docs/10 §28a)— y a nulo en todo lo demás, que no tiene
@@ -112,10 +121,24 @@ sealed interface BackupParse {
  *  - las tres tablas nuevas (`summaries`, `bookQuizzes` y `bookQuizItems`) llegan vacías: no hubo
  *    resúmenes ni cuestionarios antes de la v11.
  *
- * Y se lee **con las reglas de la v10**, igual de estricto que las demás: un volcado que dice ser de la
- * v10 y trae una columna o una tabla que la v10 no tenía no es de la v10, y se rechaza por esa tabla
- * ([BackupRefusal.BrokenTable]) en vez de pisar lo que trae con los valores de la subida. Cualquier otra
- * versión anterior sigue saliendo por [BackupRefusal.WrongSchema].
+ * La de la v11 a la v12 (`MIGRATION_11_12`):
+ *
+ *  - `text.series` y `text.seriesIndex`, nulos: antes nadie leía series, así que nulo es el hecho
+ *    —«sin serie conocida»— y no un centinela (G592);
+ *  - `book_quiz.scope` es `BOOK` y `chapterSegmentId` nulo: no existía el cuestionario de un capítulo
+ *    (G595);
+ *  - en la configuración congelada de cada sesión **y de cada paso**, `lineHeightEm` es -1 y `justified`,
+ *    `hyphenated` y `pageTurnAnimated` son nulos: «no se registró», que es lo único que se sabe (G588).
+ *    Estas cuatro **se escriben en el JSON antes de leerlo**, y no después: `SessionConfigSnapshot` no
+ *    tiene valores por defecto —quien congela una sesión dice lo que se pintó—, así que sin la clave el
+ *    lector estricto no podría ni construir el registro;
+ *  - `bookmarks` y `highlights` llegan vacías: no se podía marcar ni subrayar antes de la v12.
+ *
+ * Y cada versión se lee **con sus reglas**, igual de estricto que las demás: un volcado que dice ser de la
+ * v11 y trae una columna o una tabla que la v11 no tenía —también una de las cuatro de dentro de la
+ * configuración congelada— no es de la v11, y se rechaza por esa tabla ([BackupRefusal.BrokenTable]) en
+ * vez de pisar lo que trae con los valores de la subida. Lo mismo uno de la v10 con algo de la v11 o de la
+ * v12. Cualquier otra versión sigue saliendo por [BackupRefusal.WrongSchema].
  */
 object FullJsonReader {
     /**
@@ -126,7 +149,22 @@ object FullJsonReader {
     private val FORMAT = Json
 
     /**
-     * Las subidas que hay escritas, una por salto de versión: la de la v10 a la v11 y ninguna más.
+     * Lo que `MIGRATION_11_12` escribe en los cuatro campos nuevos de la configuración congelada, columna a
+     * columna (`cfg_lineHeightEm REAL NOT NULL DEFAULT -1` y los tres booleanos sin valor): el centinela
+     * «no se registró», que no es el 1,3 ni el 1,55 que aquellas pantallas pintaron sin guardarlo (G588).
+     *
+     * Va **antes** de [UPGRADES], que la usa: las propiedades de un `object` se inicializan en el orden en
+     * que están escritas, y detrás valdría null al construir la subida.
+     */
+    private val CONFIG_V12: Map<String, JsonElement> = mapOf(
+        "lineHeightEm" to JsonPrimitive(SessionConfigSnapshot.LINE_HEIGHT_NOT_RECORDED),
+        "justified" to JsonNull,
+        "hyphenated" to JsonNull,
+        "pageTurnAnimated" to JsonNull,
+    )
+
+    /**
+     * Las subidas que hay escritas, una por salto de versión: la de la v10 a la v11 y la de la v11 a la v12.
      *
      * Son **las mismas que las migraciones de la base**, y no por casualidad: un volcado de la versión N
      * es la base de la versión N en otro formato, así que lo que la migración escribe en cada fila es lo
@@ -154,6 +192,29 @@ object FullJsonReader {
                 summaries = emptyList(),
                 bookQuizzes = emptyList(),
                 bookQuizItems = emptyList(),
+            )
+        },
+        SchemaUpgrade(
+            from = 11,
+            newColumns = mapOf(
+                "texts" to setOf("series", "seriesIndex"),
+                "bookQuizzes" to setOf("scope", "chapterSegmentId"),
+            ),
+            newTables = setOf("bookmarks", "highlights"),
+            // Los cuatro de la configuración congelada van dentro de cada sesión y de cada paso, y con el
+            // valor que escribe la migración: se inyectan antes de leer (ver el KDoc de la clase).
+            newNestedColumns = listOf(
+                NestedColumns(table = "sessions", field = "config", values = CONFIG_V12),
+                NestedColumns(table = "steps", field = "config", values = CONFIG_V12),
+            ),
+        ) { data ->
+            data.copy(
+                // Lo que hacen los `ADD COLUMN` sin valor: nulo. No es un centinela, es el hecho (G592).
+                texts = data.texts.map { it.copy(series = null, seriesIndex = null) },
+                // `DEFAULT 'BOOK'` y nulo: todos los cuestionarios de antes de la v12 eran del libro (G595).
+                bookQuizzes = data.bookQuizzes.map { it.copy(scope = BookQuizScope.BOOK, chapterSegmentId = null) },
+                bookmarks = emptyList(),
+                highlights = emptyList(),
             )
         },
     )
@@ -199,13 +260,16 @@ object FullJsonReader {
     ): BackupParse = runCatching {
         // Primero, que el fichero sea de verdad de su versión: lo que ella no tenía no puede venir dentro.
         upgrades.forEach { it.requireAbsentIn(tables) }
+        // Después, lo que hace falta escribir en el JSON para poder leerlo con los registros de hoy: las
+        // claves sin valor por defecto que una versión anterior no tenía. Y entonces se lee y se sube.
+        val prepared = upgrades.fold(tables) { json, upgrade -> upgrade.prepare(json) }
         BackupParse.Ok(
             ParsedBackup(
                 exportedAt = raiz.text("exportedAt").orEmpty(),
                 appVersionCode = raiz.int("appVersionCode") ?: 0,
                 lectioSchemaVersion = schema,
                 timingSchemaVersion = raiz.int("timingSchemaVersion") ?: 0,
-                data = upgrades.fold(tablesOf(tables)) { data, upgrade -> upgrade.transform(data) },
+                data = upgrades.fold(tablesOf(prepared)) { data, upgrade -> upgrade.transform(data) },
             ),
         ) as BackupParse
     }.getOrElse { BackupParse.Failed(BackupRefusal.BrokenTable(it.tableName(), it.message.orEmpty())) }
@@ -253,6 +317,10 @@ object FullJsonReader {
         bookQuizItems = tables.rows("bookQuizItems", BookQuizItemRecord.serializer()),
         texts = tables.rows("texts", TextRecord.serializer()),
         textSegments = tables.rows("textSegments", TextSegmentRecord.serializer()),
+        // Las marcas del lector cómodo (v12). Como las demás, aquí no se comprueba nada de lo que traen —ni
+        // que el tramo de un subrayado esté dentro del cuerpo—: lo que se escribe lo decide [RestorePlan].
+        bookmarks = tables.rows("bookmarks", BookmarkRecord.serializer()),
+        highlights = tables.rows("highlights", HighlightRecord.serializer()),
         adaptiveStates = tables.rows("adaptiveStates", AdaptiveStateRecord.serializer()),
         adaptiveUpdates = tables.rows("adaptiveUpdates", AdaptiveUpdateRecord.serializer()),
         levels = tables.rows("levels", LevelProgressRecord.serializer()),
@@ -292,37 +360,93 @@ object FullJsonReader {
     ) : Exception(cause.message, cause)
 
     /**
+     * Las columnas nuevas de un **objeto anidado** en cada fila de [table] —el `config` de `sessions` y de
+     * `steps`, que es la configuración congelada entera en un solo campo— con el valor que les da la
+     * migración. Van aparte de [SchemaUpgrade.newColumns] porque una clave de dentro de `config` no es una
+     * clave de la fila: mirando solo las de primer nivel, un volcado que miente sobre su versión pasaría.
+     */
+    private class NestedColumns(
+        val table: String,
+        val field: String,
+        val values: Map<String, JsonElement>,
+    ) {
+        /** La primera de [values] que trae ya alguna fila de [tables], o null si ninguna trae ninguna. */
+        fun presentIn(tables: JsonObject): String? {
+            val rows = tables[table] as? JsonArray ?: return null
+            return rows.firstNotNullOfOrNull { row ->
+                ((row as? JsonObject)?.get(field) as? JsonObject)?.keys?.firstOrNull { it in values }
+            }
+        }
+
+        /**
+         * [tables] con [values] escritos en el [field] de cada fila de [table]. Una fila que no es un objeto
+         * o no trae [field] se deja como está: la lectura estricta la rechazará después, por su tabla, que
+         * es lo que tiene que pasar con una fila rota.
+         */
+        fun injectInto(tables: JsonObject): JsonObject {
+            val rows = tables[table] as? JsonArray ?: return tables
+            val filled = rows.map { row ->
+                val fila = row as? JsonObject
+                val inner = fila?.get(field) as? JsonObject
+                if (fila == null || inner == null) row else JsonObject(fila + (field to JsonObject(inner + values)))
+            }
+            return JsonObject(tables + (table to JsonArray(filled)))
+        }
+    }
+
+    /**
      * La subida de un volcado de la versión [from] a la siguiente.
      *
      * @param newColumns tabla → las columnas que la versión [from] **no tenía**. Un fichero de esa versión
      *  no puede traerlas, y si las trae no es de esa versión.
      * @param newTables las tablas que la versión [from] no tenía, por la misma razón.
+     * @param newNestedColumns las claves que la versión [from] no tenía **dentro** de un campo de cada fila,
+     *  por la misma razón, y con el valor que la migración les da: se escriben en el JSON antes de leerlo
+     *  ([prepare]), porque son campos sin valor por defecto y sin ellos el registro no se puede construir.
      * @param transform lo que la migración de la base escribe en cada fila, escrito sobre los registros.
      */
     private class SchemaUpgrade(
         val from: Int,
         val newColumns: Map<String, Set<String>>,
         val newTables: Set<String>,
+        val newNestedColumns: List<NestedColumns> = emptyList(),
         val transform: (ExportData) -> ExportData,
     ) {
         /**
-         * Lanza, por la tabla culpable, si el fichero trae algo que su versión no tenía. Es lo que haría
-         * el lector estricto de aquella versión, que no conocía esas claves: leerlo aquí con los registros
-         * de la siguiente y **pisar** lo que trae con los valores de la subida sería adivinar.
+         * Lanza, por la tabla culpable, si el fichero trae algo que su versión no tenía: una tabla, una
+         * columna o una clave de dentro de un campo, en ese orden. Es lo que haría el lector estricto de
+         * aquella versión, que no conocía esas claves: leerlo aquí con los registros de la siguiente y
+         * **pisar** lo que trae con los valores de la subida sería adivinar.
          */
         fun requireAbsentIn(tables: JsonObject) {
-            newTables.firstOrNull { it in tables }?.let { table ->
-                throw TableException(table, IllegalArgumentException("la tabla $table no existía en la v$from"))
-            }
-            newColumns.forEach { (table, columns) ->
-                val rows = tables[table] as? JsonArray ?: return@forEach
-                val column = rows.firstNotNullOfOrNull { row ->
+            val (table, detail) = newTableIn(tables) ?: newColumnIn(tables) ?: newNestedColumnIn(tables) ?: return
+            throw TableException(table, IllegalArgumentException(detail))
+        }
+
+        /** La primera de [newTables] que trae el fichero, con su motivo; null si no trae ninguna. */
+        private fun newTableIn(tables: JsonObject): Pair<String, String>? =
+            newTables.firstOrNull { it in tables }?.let { table -> table to "la tabla $table no existía en la v$from" }
+
+        /** La tabla de la primera de [newColumns] que trae alguna fila, con su motivo; null si ninguna. */
+        private fun newColumnIn(tables: JsonObject): Pair<String, String>? =
+            newColumns.entries.firstNotNullOfOrNull { (table, columns) ->
+                val rows = tables[table] as? JsonArray
+                val column = rows?.firstNotNullOfOrNull { row ->
                     (row as? JsonObject)?.keys?.firstOrNull { it in columns }
                 }
-                if (column != null) {
-                    throw TableException(table, IllegalArgumentException("la columna $column no existía en la v$from"))
+                column?.let { table to "la columna $it no existía en la v$from" }
+            }
+
+        /** La tabla de la primera de [newNestedColumns] que trae alguna fila, con su motivo; null si ninguna. */
+        private fun newNestedColumnIn(tables: JsonObject): Pair<String, String>? =
+            newNestedColumns.firstNotNullOfOrNull { nested ->
+                nested.presentIn(tables)?.let { column ->
+                    nested.table to "la columna ${nested.field}.$column no existía en la v$from"
                 }
             }
-        }
+
+        /** [tables] con las claves anidadas de [newNestedColumns] ya escritas, para poder leerlo. */
+        fun prepare(tables: JsonObject): JsonObject =
+            newNestedColumns.fold(tables) { json, nested -> nested.injectInto(json) }
     }
 }

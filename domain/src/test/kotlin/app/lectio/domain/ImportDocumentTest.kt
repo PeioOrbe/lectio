@@ -40,13 +40,17 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Instant
 import kotlinx.coroutines.flow.first
 
-/** Un extractor en memoria: lee lo que [accepts] dice, con contraseña si [password] no es null. */
+/**
+ * Un extractor en memoria: lee lo que [accepts] dice, con contraseña si [password] no es null, y entrega
+ * [cover] con cada extracción, como un EPUB que trae su portada.
+ */
 class FakeExtractor(
     private val doc: DocumentModel,
     private val info: DocumentInfo = DocumentInfo(TextSource.PDF, doc.pages.size, "Manual", "Autora"),
     private val password: String? = null,
     private val accepts: (DocumentRef) -> Boolean = { it.mimeType == "application/pdf" },
     private val broken: String? = null,
+    private val cover: CoverImage? = null,
 ) : DocumentExtractor {
     /** Las páginas pedidas en cada extracción, en orden. */
     val extractions = mutableListOf<Set<Int>?>()
@@ -77,7 +81,7 @@ class FakeExtractor(
             else -> {
                 val selected = doc.pages.filter { pages == null || it.index in pages }
                 selected.indices.forEach { onProgress(it + 1, selected.size) }
-                ExtractResult.Extracted(doc.copy(pages = selected))
+                ExtractResult.Extracted(doc.copy(pages = selected), cover = cover)
             }
         }
     }
@@ -106,6 +110,7 @@ class ImportDocumentTest : StringSpec({
     ) = ImportDocument(
         extractors = extractors.toSet(),
         texts = texts,
+        assets = FakeTextAssets(rows = texts),
         settings = FakeSettingsRepository(prefs),
         profile = SpanishProfile(),
         clock = fixedClock(7_000),

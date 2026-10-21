@@ -2,10 +2,13 @@ package app.lectio.trainer.di
 
 import app.lectio.domain.ChangeGenre
 import app.lectio.domain.EnsureSegments
+import app.lectio.domain.FindFreshChunk
 import app.lectio.domain.IdSource
+import app.lectio.domain.ObserveCorpus
 import app.lectio.domain.ObserveLibrary
 import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.ObserveTextReadings
+import app.lectio.domain.ObserveTimeReadInPages
 import app.lectio.domain.PruneTimingSamples
 import app.lectio.domain.QuestionRepository
 import app.lectio.domain.RemoveText
@@ -45,6 +48,20 @@ object LibraryUseCasesModule {
         sessions: SessionRepository,
         questions: QuestionRepository,
     ): ObserveTextReadings = ObserveTextReadings(sessions, questions)
+
+    /**
+     * La pestaña «Corpus» de la biblioteca (G647): los curados con su estado y la comprensión de su primera lectura.
+     */
+    @Provides
+    fun observeCorpus(readings: ObserveTextReadings): ObserveCorpus = ObserveCorpus(readings)
+
+    /** El tiempo leído en páginas de un texto, para el pie de «Capítulos» de la ficha (G656): tiempo, nunca un WPM. */
+    @Provides
+    fun observeTimeReadInPages(sessions: SessionRepository): ObserveTimeReadInPages = ObserveTimeReadInPages(sessions)
+
+    /** El trozo que «Medir» propone en la ficha: el primero que nadie ha empezado (G669). */
+    @Provides
+    fun findFreshChunk(sessions: SessionRepository): FindFreshChunk = FindFreshChunk(sessions)
 
     @Provides
     fun removeText(

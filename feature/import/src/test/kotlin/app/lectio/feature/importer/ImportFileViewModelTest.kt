@@ -14,6 +14,7 @@ import app.lectio.domain.ImportOutcome
 import app.lectio.domain.OpenResult
 import app.lectio.domain.ReviewChoices
 import app.lectio.domain.ReviewSnapshot
+import app.lectio.domain.UnreadableReasons
 import app.lectio.engine.ingest.ChangedSpan
 import app.lectio.engine.ingest.CleanerIds
 import app.lectio.engine.ingest.ScanVerdict
@@ -52,6 +53,7 @@ import kotlinx.coroutines.withTimeout
  * pantalla con lo que el contrato dice que devuelven.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@Suppress("LargeClass") // un caso por cada paso de importar; partirlo separaría lo que se lee junto
 class ImportFileViewModelTest : StringSpec({
 
     "sin URI se abre el selector una sola vez y, al elegir, el fichero" {
@@ -107,6 +109,60 @@ class ImportFileViewModelTest : StringSpec({
         }
     }
 
+    // --- el EPUB (G601): sin páginas ---
+
+    "el selector del sistema ofrece el EPUB junto al PDF, el texto y el Markdown (G601)" {
+        ImportFileViewModel.MIME_TYPES.toList() shouldContainExactly listOf(
+            "application/pdf",
+            "application/epub+zip",
+            "text/plain",
+            "text/markdown",
+            "text/x-markdown",
+        )
+    }
+
+    "un EPUB se extrae entero, sin muestrear ni pasar por el selector, con el título del libro" {
+        importTest { importer, files ->
+            importer.opens += OpenResult.Opened(ImportSamples.info(TextSource.EPUB, pages = 1, title = "La noche"))
+            importer.scanVerdict = { error("no se pregunta") }
+            val vm = viewModel(importer, files = files)
+            vm.begin(ImportSamples.URI)
+            importer.extractions.single().pages shouldBe null
+            importer.scanChecks shouldBe 0
+            files.thumbnailOpens shouldBe 0
+            val review = vm.step.shouldBeInstanceOf<ImportStep.Review>().review
+            review.title shouldBe "La noche"
+            review.showPages shouldBe false
+        }
+    }
+
+    /** Las «páginas» de un EPUB no serían las de ningún lector: ni selector ni «p. N» en lo quitado. */
+    "aunque un EPUB dijera tener varias páginas, no se eligen ni se enseñan" {
+        importTest { importer, _ ->
+            importer.opens += OpenResult.Opened(ImportSamples.info(TextSource.EPUB, pages = 4))
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            importer.extractions.single().pages shouldBe null
+            vm.review.showPages shouldBe false
+            vm.onIntent(ImportFileIntent.ShowRemoved(CleanerIds.PAGE_NUMBERS))
+            val items = vm.review.sheet.shouldBeInstanceOf<ReviewSheet.Removed>().items
+            items.isNotEmpty() shouldBe true
+            items.map { it.page }.toSet() shouldBe setOf(null)
+        }
+    }
+
+    "solo un PDF de varias páginas tiene páginas que elegir y que enseñar" {
+        listOf(
+            ImportSamples.info(TextSource.PDF, pages = 3) to true,
+            ImportSamples.info(TextSource.PDF, pages = 1) to false,
+            ImportSamples.info(TextSource.EPUB, pages = 1) to false,
+            ImportSamples.info(TextSource.EPUB, pages = 12) to false,
+            ImportSamples.info(TextSource.TXT, pages = 1) to false,
+            ImportSamples.info(TextSource.MARKDOWN, pages = 2) to false,
+            null to false,
+        ).forEach { (info, expected) -> ImportFileViewModel.hasPages(info) shouldBe expected }
+    }
+
     "la contraseña se pide, se avisa si falla, se usa para extraer y no queda en el estado" {
         importTest { importer, _ ->
             importer.opens += listOf(
@@ -151,6 +207,7 @@ class ImportFileViewModelTest : StringSpec({
             ExtractOutcome.Unsupported to ImportStep.Failed(ImportProblem.UNSUPPORTED),
             ExtractOutcome.Empty to ImportStep.Failed(ImportProblem.EMPTY),
             ExtractOutcome.Unreadable("dañado") to ImportStep.Failed(ImportProblem.UNREADABLE, "dañado"),
+            ExtractOutcome.Unreadable(UnreadableReasons.DRM) to ImportStep.Failed(ImportProblem.DRM),
         ).forEach { (outcome, expected) ->
             importTest { importer, _ ->
                 importer.opens += OpenResult.Opened(ImportSamples.info(pages = 1))
@@ -166,6 +223,44 @@ class ImportFileViewModelTest : StringSpec({
             vm.begin(ImportSamples.URI)
             vm.step shouldBe ImportStep.Failed(ImportProblem.UNSUPPORTED)
             importer.openPasswords shouldBe emptyList()
+        }
+    }
+
+    /**
+     * B34 de la revisión de la capa B: el DRM de un EPUB de verdad se reconoce **al abrir** (`EpubBook.open`), no
+     * al extraer. Llega como `OpenResult.Unreadable` con su motivo y se dice con su frase, sin llegar a extraer.
+     */
+    "el DRM que se reconoce al abrir se dice con su frase, sin extraer nada" {
+        importTest { importer, _ ->
+            importer.opens += OpenResult.Unreadable(UnreadableReasons.DRM)
+            val vm = viewModel(importer)
+            vm.begin(ImportSamples.URI)
+            vm.step shouldBe ImportStep.Failed(ImportProblem.DRM)
+            importer.extractions shouldBe emptyList()
+            importer.scanChecks shouldBe 0
+        }
+    }
+
+    /**
+     * B25: un EPUB se extrae fichero a fichero por su spine, y esos ficheros no son las páginas de ningún lector;
+     * un texto es una sola parte. Solo un PDF cuenta páginas.
+     */
+    "la extracción cuenta páginas en un PDF y partes en lo demás" {
+        listOf(
+            ImportSamples.info(TextSource.EPUB, pages = 1) to ExtractionUnit.PARTS,
+            ImportSamples.info(TextSource.TXT, pages = 1) to ExtractionUnit.PARTS,
+            ImportSamples.info(TextSource.MARKDOWN, pages = 1) to ExtractionUnit.PARTS,
+            ImportSamples.info(TextSource.PDF, pages = 1) to ExtractionUnit.PAGES,
+        ).forEach { (info, unit) ->
+            importTest { importer, _ ->
+                importer.opens += OpenResult.Opened(info)
+                val vm = viewModel(importer)
+                var seen: ImportStep? = null
+                importer.duringExtract = { seen = vm.step }
+                vm.begin(ImportSamples.URI)
+                seen shouldBe ImportStep.Extracting(done = 1, total = 1, unit = unit)
+                vm.step.shouldBeInstanceOf<ImportStep.Review>()
+            }
         }
     }
 
@@ -371,6 +466,21 @@ class ImportFileViewModelTest : StringSpec({
         }
     }
 
+    "la revisión dice cuánto formato se llevó la edición, y deja de decirlo al volver al texto limpio (G599)" {
+        importTest { importer, _ ->
+            importer.lostOnEdit = 2
+            val vm = reviewing(importer)
+            vm.review.lostStyleSpans shouldBe 0
+            vm.onIntent(ImportFileIntent.OpenEditor)
+            vm.onIntent(ImportFileIntent.SaveEditor("# Uno\nTexto nuevo."))
+            vm.review.edited shouldBe true
+            vm.review.lostStyleSpans shouldBe 2
+            vm.onIntent(ImportFileIntent.RevertEdit)
+            vm.review.edited shouldBe false
+            vm.review.lostStyleSpans shouldBe 0
+        }
+    }
+
     "guardar el editor sin tocar nada no convierte el texto en editado" {
         importTest { importer, _ ->
             val vm = reviewing(importer)
@@ -498,6 +608,11 @@ class ImportFileViewModelTest : StringSpec({
             ImportOutcome(ImportSamples.textRecord(), alreadyExisted = true, firstChunk = ImportSamples.chunk()) to
                 ImportNotice.ALREADY_IN_LIBRARY,
             ImportOutcome(ImportSamples.textRecord(), alreadyExisted = true, restored = true) to ImportNotice.RESTORED,
+            // B26: guardado, pero sin su formato o su portada; el aviso va antes que «ya estaba» o «ha vuelto»
+            ImportOutcome(ImportSamples.textRecord(), alreadyExisted = false, assetsFailed = true) to
+                ImportNotice.ASSETS_NOT_SAVED,
+            ImportOutcome(ImportSamples.textRecord(), alreadyExisted = true, restored = true, assetsFailed = true) to
+                ImportNotice.ASSETS_NOT_SAVED,
         ).forEach { (outcome, notice) ->
             importTest { importer, _ ->
                 importer.saveOutcome = { outcome }
@@ -505,6 +620,8 @@ class ImportFileViewModelTest : StringSpec({
                 vm.onIntent(ImportFileIntent.Start)
                 vm.events.first() shouldBe ImportFileEvent.OpenReader("t1", outcome.firstChunk?.id, notice)
                 vm.review.saving shouldBe true // hasta que se abre el lector: un segundo toque no guarda dos veces
+                // el texto está guardado: no se dice «No se pudo guardar el texto» aunque falte su formato
+                vm.review.failure shouldBe null
             }
         }
     }
@@ -523,6 +640,50 @@ class ImportFileViewModelTest : StringSpec({
             vm.review.failure shouldBe ReviewFailure.SAVE
             vm.review.saving shouldBe false
             vm.review.canStart shouldBe true
+        }
+    }
+
+    // --- la carpeta vigilada (G649) ---
+
+    "guardar un documento de la carpeta lo da por visto una vez, aunque ya estuviera; si falla, se abre igual" {
+        importTest { importer, files ->
+            importer.saveOutcome = { ImportOutcome(ImportSamples.textRecord(), alreadyExisted = true) }
+            val marked = mutableListOf<String>()
+            val vm = fromWatchedFolder(importer, files, markSeen = { marked += it })
+            vm.begin(ImportSamples.URI)
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            marked shouldBe emptyList() // revisar no es importar: cancelar aquí lo deja como nuevo
+            vm.onIntent(ImportFileIntent.Start)
+            vm.events.first().shouldBeInstanceOf<ImportFileEvent.OpenReader>()
+            marked shouldContainExactly listOf(WATCHED_ID)
+        }
+        // que no se pueda anotar no deshace lo guardado ni impide abrirlo: se registra
+        importTest { importer, files ->
+            val warnings = mutableListOf<Throwable>()
+            val vm = fromWatchedFolder(importer, files, markSeen = { error("disco lleno") }, warnings = warnings)
+            vm.begin(ImportSamples.URI)
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            vm.onIntent(ImportFileIntent.Start)
+            vm.events.first() shouldBe ImportFileEvent.OpenReader("t1", null, null)
+            vm.review.failure shouldBe null
+            warnings.single().message shouldBe "disco lleno"
+        }
+    }
+
+    "un documento de la carpeta que falla, seguido de otro archivo que se guarda, sigue sin darse por visto" {
+        importTest { importer, files ->
+            importer.opens += OpenResult.Unreadable("escaneado")
+            val marked = mutableListOf<String>()
+            val vm = fromWatchedFolder(importer, files, markSeen = { marked += it })
+            vm.begin(ImportSamples.URI)
+            vm.step shouldBe ImportStep.Failed(ImportProblem.UNREADABLE, "escaneado")
+            vm.onIntent(ImportFileIntent.PickAnother)
+            vm.onIntent(ImportFileIntent.Picked(OTHER_URI))
+            vm.onIntent(ImportFileIntent.ExtractPages)
+            vm.onIntent(ImportFileIntent.Start)
+            vm.events.first().shouldBeInstanceOf<ImportFileEvent.OpenReader>()
+            importer.saved.size shouldBe 1
+            marked shouldBe emptyList()
         }
     }
 
@@ -664,6 +825,12 @@ class ImportFileViewModelTest : StringSpec({
 /** Un test con hilos de verdad no se queda colgado esperando: si algo no llega, falla. */
 private const val TIMEOUT_MS = 30_000L
 
+/** El `documentId` de un fichero de la carpeta vigilada, como lo da el proveedor del almacenamiento. */
+private const val WATCHED_ID = "primary:Libros/Libro.pdf"
+
+/** Otro fichero, elegido desde la pantalla de importar después del de la carpeta. */
+private const val OTHER_URI = "content://docs/otro.pdf"
+
 private val ImportFileViewModel.step: ImportStep get() = uiState.value.step
 
 private val ImportFileViewModel.review: ReviewUi get() = (uiState.value.step as ImportStep.Review).review
@@ -685,6 +852,25 @@ private fun TestScope.viewModel(
     evaluation: CoroutineDispatcher = UnconfinedTestDispatcher(testScheduler),
     files: FakeFiles = FakeFiles(),
 ) = ImportFileViewModel(importer, files, evaluation)
+
+/**
+ * Un ViewModel que importa el documento [WATCHED_ID] de la carpeta vigilada (G649), con [ImportSamples.URI]:
+ * lo que da por visto pasa por [markSeen], y lo que falla sin parar la importación va a [warnings].
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun TestScope.fromWatchedFolder(
+    importer: FakeImporter,
+    files: FakeFiles,
+    markSeen: suspend (String) -> Unit,
+    warnings: MutableList<Throwable> = mutableListOf(),
+) = ImportFileViewModel(
+    importer,
+    files,
+    UnconfinedTestDispatcher(testScheduler),
+    watchedDocumentId = WATCHED_ID,
+    markSeen = markSeen,
+    warn = { _, error -> warnings += error },
+)
 
 /** Un PDF de tres páginas, todas elegidas, ya en revisión. */
 private fun TestScope.reviewing(importer: FakeImporter): ImportFileViewModel {
@@ -716,12 +902,18 @@ private open class FakeImporter : DocumentImporter {
     val saved = mutableListOf<ImportDetails>()
     var saveOutcome: () -> ImportOutcome = { ImportOutcome(ImportSamples.textRecord(), alreadyExisted = false) }
 
+    /** Lo que pasa dentro de `extract`, después de dar el progreso: así se ve el paso mientras se extrae. */
+    var duringExtract: () -> Unit = {}
+
     /** Lo que contesta `looksScanned`: null por defecto, que no afirma nada. */
     var scanVerdict: () -> ScanVerdict? = { null }
     var scanChecks = 0
 
     /** Si está, el texto del editor de cada instantánea: así se prueba el tope sin fabricar un libro. */
     var editable: String? = null
+
+    /** Los tramos de estilo que pierde cada evaluación con texto editado (`ReviewSnapshot.lostSpans`). */
+    var lostOnEdit = 0
 
     override fun canRead(ref: DocumentRef): Boolean = readable
 
@@ -751,6 +943,7 @@ private open class FakeImporter : DocumentImporter {
     ): ExtractOutcome {
         extractions += Extraction(password, pages)
         onProgress(1, 1)
+        duringExtract()
         return extractOutcomes.removeFirstOrNull() ?: ExtractOutcome.Ready(ImportSamples.review(opened, ref, pages))
     }
 
@@ -761,6 +954,7 @@ private open class FakeImporter : DocumentImporter {
         evaluated += choices
         // las decididas ya no están pendientes
         val snapshot = ImportSamples.snapshot(choices, pendingJoins.filterNot { it.key in choices.hyphenDecisions })
+            .let { if (choices.editedText != null) it.copy(lostSpans = lostOnEdit) else it }
         return editable?.let { snapshot.copy(editable = it) } ?: snapshot
     }
 
@@ -790,10 +984,11 @@ private class FakeFiles : ImportFiles {
     var describes = 0
     var thumbnailOpens = 0
 
+    /** El URI se conserva tal cual, como en `AndroidImportFiles`: G649 compara el guardado con el de la carpeta. */
     override suspend fun describe(uri: String): DocumentRef {
         describes++
         describeFailure?.let { throw it }
-        return ImportSamples.ref()
+        return ImportSamples.ref().copy(uri = uri)
     }
 
     override suspend fun openThumbnails(uri: String): PageThumbnails? {

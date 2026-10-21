@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.lectio.domain.FatiguePoint
 import app.lectio.domain.FatigueVsSpeedCard
@@ -43,7 +44,13 @@ fun CardFatigueVsSpeed(
             SharedReportNote(card.points)
         }
         if (card.withoutReport > 0) {
-            CardNote(stringResource(R.string.stats_card_fatigue_without_report, card.withoutReport))
+            CardNote(
+                pluralStringResource(
+                    R.plurals.stats_card_fatigue_without_report,
+                    card.withoutReport,
+                    card.withoutReport,
+                ),
+            )
         }
         LeftOutNote(card.leftOut)
     }
@@ -75,8 +82,9 @@ private fun FatiguePlot(
         xAxis = { top -> stringResource(R.string.stats_card_fatigue_axis_wpm, top.roundToInt()) },
         // el tope del eje es un WPM de resultado y TalkBack lo lee; la comprensión vive en el sector del
         // punto, que no lee, así que el tramo va aquí o el gráfico se oye como un WPM suelto (docs/00 P1)
-        description = stringResource(
-            R.string.stats_card_fatigue_description,
+        description = pluralStringResource(
+            R.plurals.stats_card_fatigue_description,
+            dots.size,
             dots.size,
             dots.count { it.marked },
             comprehensionRangeText(dots),
@@ -94,7 +102,7 @@ private fun SharedReportNote(points: List<FatiguePoint>) {
     val shared = points.count { it.sharedWith > 1 }
     if (shared > 0) CardNote(stringResource(R.string.stats_card_fatigue_shared, shared))
     val probes = points.count { it.reading.context.isProbe }
-    if (probes > 0) CardNote(stringResource(R.string.stats_card_probes_drawn, probes))
+    if (probes > 0) CardNote(pluralStringResource(R.plurals.stats_card_probes_drawn, probes, probes))
 }
 
 /** La escala de los dos deslizadores de fatiga (docs/03 §2.6): 0 a 10, aunque nadie haya declarado un 10. */

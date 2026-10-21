@@ -20,6 +20,11 @@ import app.lectio.engine.ingest.TextLine
  * que lo rodean (quitar el guion de «concen-» y dejar «tración» al otro lado de un título
  * rompería la palabra en dos).
  *
+ * Desde la fase 11 también cortan el flujo un **cambio de escena** —en la línea siguiente de cuerpo o en
+ * una apartada entre las dos— y un **cambio de bloque**, de prosa a cita o al revés: un tramo SCENE_BREAK
+ * va al principio de un párrafo y un QUOTE cubre párrafos enteros, así que ni se juntan esos párrafos ni
+ * se une una palabra a través de ellos. [boundaryAfter] lo dice todo junto.
+ *
  * Las líneas de cuerpo en blanco están en el flujo: la composición las lee como fin de párrafo, y
  * cada limpiador decide qué hacer con ellas.
  *
@@ -33,6 +38,7 @@ internal class BodyFlow private constructor(
     private val pageAt: IntArray,
     private val lineAt: IntArray,
     private val headingAfter: BooleanArray,
+    private val styleBreakAfter: BooleanArray,
 ) {
     /** Cuántas líneas de cuerpo hay. */
     val size: Int get() = pageAt.size
@@ -48,6 +54,14 @@ internal class BodyFlow private constructor(
 
     /** Si entre la línea [i] y la siguiente de cuerpo hay un título, o si detrás de [i] solo quedan títulos. */
     fun headingAfter(i: Int): Boolean = headingAfter[i]
+
+    /**
+     * Si la composición no puede unir la línea [i] con la siguiente de cuerpo: hay un título entre las dos
+     * ([headingAfter]), un cambio de escena en la siguiente o en una línea apartada en medio, o la siguiente
+     * es de otro bloque ([app.lectio.engine.ingest.LineBlock]). Es lo que miran la unión de palabras
+     * cortadas (§3.4) y la reconstrucción de párrafos (§3.5).
+     */
+    fun boundaryAfter(i: Int): Boolean = headingAfter[i] || styleBreakAfter[i]
 
     /**
      * Si entre la línea [i] y la siguiente de cuerpo hay un **hueco de páginas**: no son la misma
@@ -95,21 +109,60 @@ internal class BodyFlow private constructor(
             role: LineRole = LineRole.BODY,
         ): BodyFlow {
             require(role != LineRole.HEADING) { "los títulos no forman un flujo" }
-            val pages = ArrayList<Int>()
-            val lines = ArrayList<Int>()
-            val headings = ArrayList<Boolean>()
+            val builder = Builder(doc, role)
             doc.pages.forEachIndexed { p, page ->
-                page.lines.forEachIndexed { l, line ->
-                    if (line.role == role) {
-                        pages += p
-                        lines += l
-                        headings += false
-                    } else if (line.role == LineRole.HEADING && role == LineRole.BODY && headings.isNotEmpty()) {
-                        headings[headings.lastIndex] = true
-                    }
-                }
+                page.lines.forEachIndexed { l, line -> builder.add(p, l, line) }
             }
-            return BodyFlow(doc, pages.toIntArray(), lines.toIntArray(), headings.toBooleanArray())
+            return builder.build()
         }
+    }
+
+    /** Recorre las líneas en orden y apunta las del flujo y lo que corta el paso a la siguiente. */
+    private class Builder(
+        private val doc: DocumentModel,
+        private val role: LineRole,
+    ) {
+        private val pages = ArrayList<Int>()
+        private val lines = ArrayList<Int>()
+        private val headings = ArrayList<Boolean>()
+        private val styleBreaks = ArrayList<Boolean>()
+
+        /** Un cambio de escena en una línea apartada desde la última del flujo. */
+        private var sceneBetween = false
+
+        fun add(
+            p: Int,
+            l: Int,
+            line: TextLine,
+        ) {
+            if (line.role == role) {
+                // los títulos y los estilos solo cortan el cuerpo: las notas y la bibliografía se componen seguidas
+                if (role == LineRole.BODY && pages.isNotEmpty()) {
+                    val previous = doc.pages[pages.last()].lines[lines.last()]
+                    styleBreaks[styleBreaks.lastIndex] =
+                        sceneBetween ||
+                        line.sceneBreakBefore ||
+                        line.block != previous.block
+                }
+                pages += p
+                lines += l
+                headings += false
+                styleBreaks += false
+                sceneBetween = false
+            } else {
+                if (line.role == LineRole.HEADING && role == LineRole.BODY && headings.isNotEmpty()) {
+                    headings[headings.lastIndex] = true
+                }
+                if (line.sceneBreakBefore) sceneBetween = true
+            }
+        }
+
+        fun build(): BodyFlow = BodyFlow(
+            doc,
+            pages.toIntArray(),
+            lines.toIntArray(),
+            headings.toBooleanArray(),
+            styleBreaks.toBooleanArray(),
+        )
     }
 }

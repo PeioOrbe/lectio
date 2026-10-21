@@ -17,9 +17,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Capturas de la biblioteca (docs/10 §156b): con varios textos —géneros, progreso, terminado y una
- * fecha antigua—, buscando, con los filtros abiertos, vacía y con filtros que no dejan pasar nada.
- * Los estados salen de [LibrarySamples], los mismos que las previsualizaciones.
+ * Capturas de la biblioteca (docs/10 §156b, §5 del diseño de la capa E). En el móvil: «Libros» como la maqueta
+ * «Biblioteca en lista», con el aviso de la carpeta; la misma con la letra al 200 % (G672); «Corpus» con dos
+ * reservados; y el vacío dentro de «Libros», con las pestañas a la vista (G674). En la tableta, la rejilla con la ficha
+ * al lado (G659). Los estados salen de [LibrarySamples] y `DetailSamples`, los mismos que las previsualizaciones, y
+ * solo con portadas generadas: la real se descodifica en otro hilo y la captura podría salir antes o después de que
+ * llegue.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -29,39 +32,43 @@ class LibraryScreenshotTest {
     val compose = createComposeRule()
 
     @Test
-    fun bibliotecaConVariosTextos() {
-        capture("library_texts") { LibraryScreen(LibrarySamples.withTexts(), onIntent = {}) }
+    fun bibliotecaEnLista() {
+        capture("library_books") { LibraryScreen(LibrarySamples.books(), wide = false, onIntent = {}) }
+    }
+
+    /**
+     * Con la letra grande del sistema, que hay que respetar fuera del lector (docs/07 §10): los chips ruedan de lado,
+     * la línea del formato, el lugar y la fecha baja de renglón y las pestañas ruedan (G672).
+     */
+    @Test
+    fun bibliotecaEnListaConLetraGrande() {
+        capture("library_books_large_font", fontScale = LARGE_FONT_SCALE) {
+            LibraryScreen(LibrarySamples.books(), wide = false, onIntent = {})
+        }
     }
 
     @Test
-    fun bibliotecaBuscando() {
-        capture("library_searching") { LibraryScreen(LibrarySamples.searching(), onIntent = {}) }
-    }
-
-    @Test
-    fun bibliotecaConFiltros() {
-        capture("library_filters") { LibraryScreen(LibrarySamples.withFilters(), onIntent = {}) }
+    fun elCorpusAparte() {
+        capture("library_corpus") { LibraryScreen(LibrarySamples.corpus(), wide = false, onIntent = {}) }
     }
 
     @Test
     fun bibliotecaVacia() {
-        capture("library_empty") { LibraryScreen(LibrarySamples.empty(), onIntent = {}) }
-    }
-
-    @Test
-    fun bibliotecaSinCoincidencias() {
-        capture("library_no_matches") { LibraryScreen(LibrarySamples.noMatches(), onIntent = {}) }
+        capture("library_empty") { LibraryScreen(LibrarySamples.empty(), wide = false, onIntent = {}) }
     }
 
     /**
-     * Con el tamaño de letra grande del sistema, que hay que respetar fuera del lector (docs/07 §10):
-     * los filtros ocupan varias filas más y, si el panel y la lista no rodaran juntos, «Quitar los
-     * filtros» —la única salida de «Ningún texto coincide»— se quedaría fuera de la pantalla.
+     * La maqueta «Tableta biblioteca y ficha» (G659): la barra con el campo de búsqueda, «Todos» elegido con los
+     * chips sin cuenta (G642), la rejilla con el libro elegido marcado, «Añadir» abajo a la derecha y la ficha al lado,
+     * con los enlaces de autor y serie. La tableta es la de las capturas del lector cómodo.
      */
     @Test
-    fun bibliotecaSinCoincidenciasConLetraGrande() {
-        capture("library_no_matches_large_font", fontScale = LARGE_FONT_SCALE) {
-            LibraryScreen(LibrarySamples.noMatches(), onIntent = {})
+    @Config(qualifiers = TABLET)
+    fun tabletaConLaFichaAlLado() {
+        capture("library_tablet") {
+            LibraryScreen(LibrarySamples.tablet(), wide = true, onIntent = {}) { modifier ->
+                TextDetailScreen(DetailSamples.chapters(), onIntent = {}, modifier = modifier, embedded = true)
+            }
         }
     }
 
@@ -90,3 +97,6 @@ class LibraryScreenshotTest {
 
 /** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
 private const val LARGE_FONT_SCALE = 2f
+
+/** La tableta en vertical, la de `RichPageScreenshotTest` de `:feature:bookreader` (§5 del diseño de la capa E). */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

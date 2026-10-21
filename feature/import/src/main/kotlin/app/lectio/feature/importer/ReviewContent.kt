@@ -488,6 +488,11 @@ private const val HEADING_INDENT_DP = 12
  * «Editar texto», y «Volver al texto limpio» si se editó. Con un texto por encima del tope del editor
  * ([ReviewUi.editorTooLong]) el botón se queda desactivado y debajo se dice por qué, con los
  * caracteres en el formato del idioma: no se esconde, porque un botón que desaparece no explica nada.
+ *
+ * Si la edición se llevó formato por delante ([ReviewUi.lostStyleSpans], G599), se dice cuánto debajo de
+ * «Editado a mano»: la revisión no pinta las cursivas, y sin esto se perderían sin que nadie lo viera. Lo que
+ * se perdió porque la edición era demasiado grande para emparejar los párrafos ([ReviewUi.lostStyleSpansByCap])
+ * va en otra frase, que no lo achaca a los párrafos editados.
  */
 @Composable
 private fun EditRow(
@@ -498,6 +503,29 @@ private fun EditRow(
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (edited) {
             Text(stringResource(R.string.import_review_edited), style = MaterialTheme.typography.bodySmall)
+        }
+        if (review.lostStyleSpans > 0) {
+            Text(
+                pluralStringResource(
+                    R.plurals.import_review_styles_lost,
+                    review.lostStyleSpans,
+                    formatCount(review.lostStyleSpans, uiLocale()),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        // los que el emparejamiento no pudo mirar: no se achacan a lo editado (B21, B27)
+        if (review.lostStyleSpansByCap > 0) {
+            Text(
+                pluralStringResource(
+                    R.plurals.import_review_styles_unplaced,
+                    review.lostStyleSpansByCap,
+                    formatCount(review.lostStyleSpansByCap, uiLocale()),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(

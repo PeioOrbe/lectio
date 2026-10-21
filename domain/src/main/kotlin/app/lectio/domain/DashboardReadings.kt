@@ -42,8 +42,8 @@ enum class ReadingOmission {
 
     /**
      * La lectura está fuera del análisis (`session_step.excludedFromAnalysis`): no se completó, su
-     * timing no vale, su texto se extrajo mal o la sesión corría con ahorro de batería. Se mide igual y
-     * **no entra en ninguna media** (G57).
+     * timing no vale, su texto se extrajo mal, la sesión corría con ahorro de batería o su trozo ya tenía
+     * palabras leídas en páginas antes de empezarla (G676). Se mide igual y **no entra en ninguna media** (G57).
      */
     EXCLUDED_FROM_ANALYSIS,
 
@@ -333,6 +333,8 @@ val ReadingMode.measuresBacktracks: Boolean
         ReadingMode.PERIPHERAL_DRILL,
         ReadingMode.COMPREHENSION_TEST,
         ReadingMode.ADAPTIVE,
+        // en páginas no hay retroceso que contar: se pasa la página atrás, y eso no es una medida (G576)
+        ReadingMode.COMFORT,
         -> false
     }
 
@@ -358,6 +360,12 @@ val ReadingMode.measuresBacktracks: Boolean
  * también un paso que nombra un texto y **no lleva su género**, que no debería existir —lo copian el
  * plan y la migración 6 → 7— y que sin género no tiene bucket ni fila en «Por género»: el panel entero no
  * se cae por una fila así, y lo que no puede clasificar no lo enseña de ninguna manera.
+ *
+ * **Las lecturas en páginas no son lecturas del panel** ([ReadingMode.COMFORT], G578). No es que se
+ * omitan: es que no son una medida que se haya dejado de hacer, así que contarlas entre las omitidas
+ * —«fuera del análisis», «sin medir»— engordaría esos recuentos con un libro leído a gusto y diría que
+ * faltó algo que nadie intentó medir. Se mira el modo del **paso**, que en una de un texto es el de la
+ * sesión (su espejo): así sigue valiendo el día que un plan llevara un paso en páginas.
  */
 fun dashboardReadingsOf(
     sessions: List<SessionRecord>,
@@ -368,7 +376,7 @@ fun dashboardReadingsOf(
         .filter { !it.isOpen }
         .flatMap { session ->
             val own = withMirror(session, bySession[session.id].orEmpty())
-            own.filter { it.textId != null && it.startedAt != null && it.textGenre != null }
+            own.filter { it.isPanelReading }
                 .sortedBy { it.stepIndex }
                 .map { readingOf(session, it, own) }
         }
@@ -376,6 +384,13 @@ fun dashboardReadingsOf(
             compareBy<DashboardReading>({ it.context.at }, { it.context.sessionId }, { it.context.stepIndex }),
         )
 }
+
+/**
+ * Si el paso es una lectura del panel ([dashboardReadingsOf]): nombra un texto, empezó, lleva su género y
+ * **no es una lectura en páginas** ([ReadingMode.COMFORT], G578).
+ */
+private val SessionStepRecord.isPanelReading: Boolean
+    get() = textId != null && startedAt != null && textGenre != null && mode != ReadingMode.COMFORT
 
 /**
  * Los pasos guardados de [session] con su espejo si le falta: el paso 0 de una sesión de un texto, que el

@@ -28,6 +28,15 @@ data class ImportOutcome(
     val contentRestored: Boolean = false,
     /** El primer trozo, por donde se empieza a leer; null en un texto sin trozos (los de la fase 1). */
     val firstChunk: TextSegmentRecord? = null,
+    /**
+     * El texto quedó guardado —o ya estaba—, pero no todo lo que lo acompaña fuera de la base (fase 11): sus
+     * estilos o su portada fallaron al escribirse, casi siempre por el disco. No es un fallo del guardado, y
+     * decir «no se pudo guardar el texto» con el texto ya en la biblioteca sería falso (revisión de la capa B,
+     * B26). Volver a importar el mismo fichero lo intenta otra vez: [TextImports.reimported] repone lo que
+     * falta. Una portada que no se deja leer no cuenta aquí: el libro se queda sin ella, como uno que no la
+     * traía.
+     */
+    val assetsFailed: Boolean = false,
 )
 
 /**

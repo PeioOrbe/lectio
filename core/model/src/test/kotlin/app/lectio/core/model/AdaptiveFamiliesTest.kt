@@ -25,6 +25,8 @@ class AdaptiveFamiliesTest : StringSpec({
         ReadingMode.COMPREHENSION_TEST to null,
         ReadingMode.ADAPTIVE to null,
         ReadingMode.SKIMMING to null,
+        // lee un texto, pero a gusto y fuera de la medida (fase 11, G576): no es una observación
+        ReadingMode.COMFORT to null,
     )
 
     val genreFamilies = mapOf(
@@ -45,6 +47,14 @@ class AdaptiveFamiliesTest : StringSpec({
         ReadingMode.entries.forEach { mode ->
             withClue(mode) { ModeFamily.of(mode) shouldBe modeFamilies.getValue(mode) }
         }
+    }
+
+    // La primera puerta de G578: sin familia no hay bucket, así que una lectura cómoda no puede mover la
+    // curva aunque alguien la pasara por el adaptativo. Y va la última del enum: los nombres se guardan.
+    "la lectura en páginas del lector cómodo no tiene familia y va al final del enum" {
+        ModeFamily.of(ReadingMode.COMFORT).shouldBeNull()
+        ReadingMode.entries.last() shouldBe ReadingMode.COMFORT
+        ReadingMode.valueOf("COMFORT") shouldBe ReadingMode.COMFORT
     }
 
     "cada género está en la tabla y cae en su familia" {

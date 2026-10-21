@@ -68,6 +68,8 @@ class RoomDataExporter(
     private val transferTests get() = lectio.transferDao()
     private val bookQuizzes get() = lectio.bookQuizDao()
     private val summaries get() = lectio.summaryDao()
+    private val bookmarks get() = lectio.bookmarkDao()
+    private val highlights get() = lectio.highlightDao()
 
     override suspend fun writeTo(
         out: OutputStream,
@@ -76,8 +78,15 @@ class RoomDataExporter(
         val context = context()
         when (format) {
             // Solo las sesiones: es el fichero de «ábrelo en una hoja de cálculo», y leer el resto
-            // de las tablas para tirarlas sería trabajo y batería por nada.
-            ExportFormat.SESSIONS_CSV -> out.write(SessionCsv.file(sessions.allForExport().map { it.toRecord() }))
+            // de las tablas para tirarlas sería trabajo y batería por nada. Menos los pasos y los
+            // fragmentos, de los que sale su última columna, `read_in_pages_before` (G676), que no se guarda.
+            ExportFormat.SESSIONS_CSV -> out.write(
+                SessionCsv.file(
+                    sessions = sessions.allForExport().map { it.toRecord() },
+                    steps = sessions.allStepsForExport().map { it.toRecord() },
+                    blocks = blocks.allForExport().map { it.toRecord() },
+                ),
+            )
             ExportFormat.FULL_JSON -> out.write(FullJson.dump(readAll(), context))
             ExportFormat.RESEARCH_BUNDLE ->
                 ResearchBundle.write(out, ResearchBundleWriter.entries(readAll(), context), context.exportedAtMillis)
@@ -133,6 +142,11 @@ class RoomDataExporter(
             // son la única copia.
             bookQuizzes = bookQuizzes.allQuizzesForExport().map { it.toRecord() },
             bookQuizItems = bookQuizzes.allItemsForExport().map { it.toRecord() },
+            // Las dos de la v12 (fase 11), con el mismo aviso: sin estas líneas el paquete saldría con dos
+            // cabeceras y cero filas, que se lee como «no se marcó nada», y el volcado perdería las marcas y
+            // las notas del lector. Los traductores son los de `RoomAnnotationRepository`, la única copia.
+            bookmarks = bookmarks.allForExport().map { it.toRecord() },
+            highlights = highlights.allForExport().map { it.toRecord() },
             // Las seis que solo van al volcado. Se leen siempre, también para el paquete, y ahí las
             // ignora `ResearchBundleWriter`: son unos cientos de filas contra las decenas de miles
             // de `presentation_sample`, y partir la lectura en dos caminos es una forma de que uno

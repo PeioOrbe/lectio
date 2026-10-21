@@ -7,11 +7,13 @@ import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookmarkRecord
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillTrialRecord
 import app.lectio.core.model.ExperimentRunRecord
 import app.lectio.core.model.ExperimentSlotRecord
 import app.lectio.core.model.FatigueReportRecord
+import app.lectio.core.model.HighlightRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.LevelProgressRecord
 import app.lectio.core.model.PresentationSampleRecord
@@ -100,6 +102,19 @@ data class ExportData(
      */
     val bookQuizzes: List<BookQuizRecord> = emptyList(),
     val bookQuizItems: List<BookQuizItemRecord> = emptyList(),
+    /**
+     * Los marcadores y los subrayados del lector cómodo (`bookmark` y `highlight`, la v12; fase 11, G594).
+     * Van a los **dos** ficheros, y el motivo es el de siempre: **el hecho no está en ningún otro sitio**.
+     * No son una medida —son lo que el lector escribe sobre su libro—, pero son suyos y no se pueden
+     * rehacer, así que sin ellos restaurar los perdería, y el paquete existe para que todo lo que la app
+     * guarda se pueda mirar fuera de ella (P4).
+     *
+     * Cuelgan del texto —`textId` es clave ajena con CASCADE—, así que en el volcado van **detrás de los
+     * textos**, que es el orden en que hay que escribirlos. Sus offsets son del cuerpo entero del texto, y
+     * el cuerpo no viaja en ninguno de los dos ficheros: por eso cada uno lleva su cita al lado.
+     */
+    val bookmarks: List<BookmarkRecord> = emptyList(),
+    val highlights: List<HighlightRecord> = emptyList(),
     // --- Solo para `lectio-full.json`: el paquete de investigación NO las lleva ---
     //
     // La lista de ficheros del paquete la fija docs/03 §5 y estas no están en ella. Pero el volcado
@@ -151,6 +166,10 @@ data class ExportContext(
  * no está en ningún otro fichero; `text_summary` no viaja, porque no es una medida sino la salida de un
  * modelo y el estado de su cola, y sus preguntas ya están en `questions.csv`. El motivo de cada una, en
  * los campos `bookQuizzes` y `summaries` de [ExportData].
+ *
+ * **La v12 añade dos más** (fase 11): `bookmarks.csv` y `highlights.csv`, las marcas del lector cómodo.
+ * Tampoco son una medida, y viajan igual: son del lector, no se pueden rehacer y no están en ningún otro
+ * fichero. El motivo, en el campo `bookmarks` de [ExportData].
  */
 object ResearchBundleWriter {
     /** Fichero → cabecera, en el orden en que se escriben. Es de donde sale el `schema.json`. */
@@ -173,6 +192,8 @@ object ResearchBundleWriter {
         "transfers.csv" to TransferCsv.HEADER,
         "book_quizzes.csv" to BookQuizCsv.HEADER,
         "book_quiz_items.csv" to BookQuizItemCsv.HEADER,
+        "bookmarks.csv" to BookmarkCsv.HEADER,
+        "highlights.csv" to HighlightCsv.HEADER,
     )
 
     fun entries(
@@ -192,8 +213,9 @@ object ResearchBundleWriter {
             ResearchBundle.SCHEMA,
             BundleSchema.json(TABLES, context.lectioSchemaVersion, context.timingSchemaVersion),
         ),
-        BundleEntry("sessions.csv", SessionCsv.file(data.sessions)),
-        BundleEntry("steps.csv", StepCsv.file(data.steps)),
+        // Las dos con los pasos y los fragmentos: `read_in_pages_before` se deduce de ellos y no se guarda (G676).
+        BundleEntry("sessions.csv", SessionCsv.file(data.sessions, data.steps, data.blocks)),
+        BundleEntry("steps.csv", StepCsv.file(data.steps, data.blocks)),
         BundleEntry("blocks.csv", BlockCsv.file(data.blocks)),
         BundleEntry("segments.csv", SegmentCsv.file(data.segments)),
         BundleEntry("events.csv", EventCsv.file(data.events)),
@@ -203,7 +225,8 @@ object ResearchBundleWriter {
         BundleEntry("drills.csv", DrillCsv.file(data.drills)),
         BundleEntry("drill_trials.csv", DrillTrialCsv.file(data.drillTrials)),
         BundleEntry("fatigue.csv", FatigueCsv.file(data.fatigue)),
-        BundleEntry("probes.csv", ProbeCsv.file(data.probes)),
+        // Con los pasos y los fragmentos: `reread_in_pages` se deduce de ellos y no se guarda (G596).
+        BundleEntry("probes.csv", ProbeCsv.file(data.probes, data.steps, data.blocks)),
         // Va al paquete y no solo al volcado. El motivo, en el campo `discontinuities` de
         // [ExportData]: sin ella una serie temporal analizada fuera de la app no sabe dónde cambió el
         // hardware, y ese hecho no está en ninguna otra tabla.
@@ -221,5 +244,9 @@ object ResearchBundleWriter {
         // campo `summaries` de [ExportData].
         BundleEntry("book_quizzes.csv", BookQuizCsv.file(data.bookQuizzes)),
         BundleEntry("book_quiz_items.csv", BookQuizItemCsv.file(data.bookQuizItems)),
+        // Las dos de la v12 (fase 11), por el mismo argumento: lo que el lector marcó y anotó en sus libros
+        // no está en ninguna otra tabla. No son una medida, y el diccionario lo dice.
+        BundleEntry("bookmarks.csv", BookmarkCsv.file(data.bookmarks)),
+        BundleEntry("highlights.csv", HighlightCsv.file(data.highlights)),
     )
 }

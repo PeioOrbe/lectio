@@ -207,7 +207,7 @@ class SessionNavigationTest {
 
     @Test
     fun dosAtrásSeguidosDesdeUnaPantallaHondaSoloDesapilanEsaPantalla() {
-        nav.navigate(Library)
+        nav.navigate(Library())
         nav.navigate(TextDetail(TEXT))
         stack() shouldBe listOf("Home", "Library", "TextDetail")
 

@@ -112,6 +112,26 @@ class StatsViewModelTest {
         }
     }
 
+    /**
+     * Una lectura en páginas (G578) no es una sesión de las estadísticas: ni fila en la lista ni sesión en el
+     * recuento, ni lectura «sin medir» en el resumen. Sin la puerta, cada trozo leído a gusto sería una fila
+     * más y una lectura sin comprensión más, como si se hubiera dejado de medir algo que nadie intentó medir.
+     */
+    @Test
+    fun lasLecturasEnPaginasNoSonSesionesDeLasEstadisticas() = runTest(dispatcher) {
+        val reading = StatsFixtures.session("a", wpm = 420.0, comprehension = 0.9)
+        val pages = StatsFixtures.session("pag", mode = ReadingMode.COMFORT, comprehension = null, excluded = true)
+        val sessions = Sessions(MutableStateFlow(listOf(reading, pages)), emptyMap())
+        val viewModel = viewModel(sessions)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        state.sessions.map { it.id } shouldContainExactly listOf("a")
+        state.summary.sessions shouldBe 1
+        withClue("tampoco es una lectura sin medir del resumen") { state.summary.total shouldBe 1 }
+    }
+
     @Test
     fun losPasosDeUnaSesionCerradaSeLeenUnaVez() = runTest(dispatcher) {
         val plan = StatsFixtures.session("p", kind = SessionPlanKind.SHORT)

@@ -16,6 +16,7 @@ import app.lectio.core.database.entity.TextSegmentEntity
 import app.lectio.core.database.entity.UserProfileEntity
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.BlockKind
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
@@ -648,7 +649,79 @@ class MigrationTest {
             db.sessionDao().completedSegmentIds("tp") shouldContainExactly listOf("tp-chunk-0")
             db.blockDao().lastEndWordOfSegment("tp-chunk-0") shouldBe 399
             db.summaryDao().withStatus().shouldBeEmpty()
-            db.bookQuizDao().openOf("tp").shouldBeNull()
+            db.bookQuizDao().openOf("tp", BookQuizScope.BOOK, chapterSegmentId = null).shouldBeNull()
+            db.close()
+        }
+    }
+
+    /**
+     * v11 → v12 (fase 11): **una sola migración para toda la fase**, como la v11, y un solo caso. La base de
+     * la v11 lleva el pegado y el PDF —este con su mapa de páginas—, una sesión de un texto de una tanda con
+     * su paso 0, la sesión con plan de la v10 con su fragmento, y un cuestionario del libro con una pregunta.
+     * Lo que tiene que pasar:
+     *
+     * - la serie, nula en todos los textos: hasta la v12 nadie la leía, y nulo es el hecho;
+     * - el alcance de cada cuestionario, `BOOK` y sin capítulo: el hecho de la v11, que no tenía otro;
+     * - los cuatro campos nuevos de la configuración congelada, **con centinela** en cada sesión y en cada
+     *   paso —-1 el interlineado y nulos los tres booleanos—, porque aquellas sesiones pintaron con algo que
+     *   no se guardó;
+     * - ninguna otra columna de ninguna de esas tablas cambia;
+     * - `bookmark` y `highlight` nacen vacías, con su índice de `textId` y su clave ajena al texto en CASCADE.
+     */
+    @Test
+    fun laVersion11MigraALa12ConLaSerieYElAlcanceComoHechosYLaConfiguracionNuevaConCentinela() = runTest {
+        val before = helper.createDatabase(11).use { v11 ->
+            listOf(V11_TEXT, V11_PDF_TEXT).forEach { v11.insert("text", it) }
+            v11.insert("session", V11_SESSION)
+            v11.insertStepZeroOf(V11_SESSION)
+            v11.insert("session", V11_PLAN_SESSION)
+            V10_PLAN_STEPS.forEach { v11.insertStepZeroOf(V11_PLAN_SESSION, it) }
+            v11.insert("session_block", V11_PLAN_BLOCK)
+            v11.insert("book_quiz", V11_BOOK_QUIZ)
+            v11.insert("book_quiz_item", V11_BOOK_QUIZ_ITEM)
+            withClue("en la v11 las dos tablas de la fase 11 todavía no existen") {
+                v11.count(TABLAS_DE_LA_FASE_11) shouldBe 0L
+            }
+            V11_HISTORY_TABLES.associateWith { v11.rowsOf(it) }
+        }
+
+        helper.runMigrationsAndValidate(12, listOf(LectioDatabase.MIGRATION_11_12)).use { v12 ->
+            // `runMigrationsAndValidate` ya compara el esquema resultante con el `12.json` que exporta
+            // Room: lo de aquí es lo que ese fichero no dice.
+            v12.assertNewColumnsOfV12(before)
+            v12.assertAnnotationTablesOfV12()
+        }
+
+        withClue("y Room abre la base migrada y la lee con las entidades de hoy") {
+            val db = openLectio()
+            db.textDao().get("tp")!!.let { pdf ->
+                pdf.series.shouldBeNull()
+                pdf.seriesIndex.shouldBeNull()
+                pdf.pageMap shouldBe V11_PAGE_MAP
+            }
+            db.textDao().get("t1")!!.series.shouldBeNull()
+            val notRecorded = listOf<Any?>(-1f, null, null, null)
+            db.sessionDao().get("s11")!!.config.newInV12() shouldBe notRecorded
+            db.sessionDao().get("p11")!!.config.newInV12() shouldBe notRecorded
+            db.sessionDao().stepsOf("s11").map { it.config.newInV12() } shouldBe listOf(notRecorded)
+            db.sessionDao().stepsOf("p11").map { it.config.newInV12() } shouldBe listOf(notRecorded, notRecorded)
+            withClue("lo de la v11 sigue: la tanda y la continuación terminada") {
+                db.sessionDao().get("s11")!!.let {
+                    it.sittingId shouldBe "tanda-1"
+                    it.continuedToEnd.shouldBeTrue()
+                }
+            }
+            db.bookQuizDao().quiz("q11")!!.let { quiz ->
+                quiz.scope shouldBe BookQuizScope.BOOK
+                quiz.chapterSegmentId.shouldBeNull()
+            }
+            withClue("el cuestionario abierto de la v11 es el del libro, y no sale al pedir el de un capítulo") {
+                db.bookQuizDao().openOf("tp", BookQuizScope.BOOK, chapterSegmentId = null)?.id shouldBe "q11"
+                db.bookQuizDao().openOf("tp", BookQuizScope.CHAPTER, chapterSegmentId = "tp-chapter-0").shouldBeNull()
+            }
+            db.bookQuizDao().itemsOf("q11").map { it.questionId } shouldContainExactly listOf("qs-tp-0#0")
+            db.bookmarkDao().observeOf("tp").first().shouldBeEmpty()
+            db.highlightDao().observeOf("tp").first().shouldBeEmpty()
             db.close()
         }
     }
@@ -837,6 +910,81 @@ class MigrationTest {
             "index_book_quiz_item_quizId_questionId" to true,
         )
     }
+
+    /**
+     * Lo de la v12 en tablas que ya había (el porqué de cada valor, en el KDoc de
+     * [LectioDatabase.MIGRATION_11_12]): la serie y el alcance con el hecho de la v11, los cuatro campos de
+     * la configuración con su centinela en cada sesión y en cada paso, y [before] —las filas de la v11—
+     * intacto en cada columna que ya tenía.
+     */
+    private fun SQLiteConnection.assertNewColumnsOfV12(before: Map<String, List<Map<String, String?>>>) {
+        withClue("la serie, nula en todos los textos: hasta la v12 nadie la leía, y nulo es el hecho") {
+            count("SELECT COUNT(*) FROM text WHERE series IS NULL AND seriesIndex IS NULL") shouldBe
+                before.getValue("text").size.toLong()
+            columns("text") shouldContainAll listOf("series" to false, "seriesIndex" to false)
+        }
+        withClue("el alcance, del libro y sin capítulo: en la v11 no había otro, así que es el hecho") {
+            count("SELECT COUNT(*) FROM book_quiz WHERE scope = 'BOOK' AND chapterSegmentId IS NULL") shouldBe
+                before.getValue("book_quiz").size.toLong()
+            columns("book_quiz") shouldContainAll listOf("scope" to true, "chapterSegmentId" to false)
+        }
+        listOf("session", "session_step").forEach { table ->
+            withClue("$table: el interlineado en -1 y los tres booleanos nulos, «no se registró», en todas") {
+                count(
+                    "SELECT COUNT(*) FROM `$table` WHERE cfg_lineHeightEm = -1 AND cfg_justified IS NULL " +
+                        "AND cfg_hyphenated IS NULL AND cfg_pageTurnAnimated IS NULL",
+                ) shouldBe before.getValue(table).size.toLong()
+            }
+            withClue("$table: el interlineado no admite nulo y los tres booleanos sí, como en la configuración") {
+                columns(table) shouldContainAll listOf(
+                    "cfg_lineHeightEm" to true,
+                    "cfg_justified" to false,
+                    "cfg_hyphenated" to false,
+                    "cfg_pageTurnAnimated" to false,
+                )
+            }
+        }
+        before.forEach { (table, rows) ->
+            withClue("ninguna otra columna de $table cambia") {
+                val v11Columns = rows.first().keys
+                rowsOf(table).map { row -> row.filterKeys { it in v11Columns } } shouldBe rows
+            }
+        }
+    }
+
+    /**
+     * Las marcas del lector cómodo: las dos tablas nacen vacías —antes de la v12 no se podía marcar—, cada
+     * una cuelga del texto en CASCADE y lleva el índice de `textId` y ninguno más, y solo la nota admite nulo.
+     */
+    private fun SQLiteConnection.assertAnnotationTablesOfV12() {
+        withClue("las dos tablas nacen: la v12 es lo único que las crea") {
+            count(TABLAS_DE_LA_FASE_11) shouldBe 2L
+        }
+        listOf("bookmark", "highlight").forEach { table ->
+            withClue("$table: vacía, del texto en CASCADE y con el índice de textId") {
+                count("SELECT COUNT(*) FROM `$table`") shouldBe 0L
+                foreignKeysOf(table) shouldContainExactly listOf(
+                    ForeignKeyRow(table = "text", from = "textId", to = "id", onDelete = "CASCADE"),
+                )
+                indicesOf(table) shouldContainExactly listOf("index_${table}_textId" to false)
+            }
+        }
+        columns("bookmark").toMap() shouldBe mapOf(
+            "id" to true,
+            "textId" to true,
+            "bodyOffset" to true,
+            "quote" to true,
+            "createdAt" to true,
+        )
+        columns("highlight").toMap() shouldBe mapOf(
+            "id" to true, "textId" to true, "startOffset" to true, "endOffset" to true, "quote" to true,
+            "color" to true, "note" to false, "createdAt" to true, "updatedAt" to true,
+        )
+    }
+
+    /** Los cuatro campos de la configuración congelada que estrena la v12, en su orden. */
+    private fun SessionConfigSnapshot.newInV12(): List<Any?> =
+        listOf(lineHeightEm, justified, hyphenated, pageTurnAnimated)
 
     /** La fila `local` que deja la v5 → v6 sobre [V5_MEASURED_SESSION], [V5_EXCLUDED_SESSION] y [V5_OPEN_SESSION]. */
     private fun SQLiteConnection.assertLocalProfileSummedFromSessions() = prepare(
@@ -1366,6 +1514,61 @@ class MigrationTest {
         /** Las tablas del histórico cuyas filas no puede cambiar la v10 → v11, salvo en sus columnas nuevas. */
         val HISTORY_TABLES = listOf("text", "session", "session_step", "session_block")
 
+        /** Las de la v11 → v12: las mismas, y el cuestionario del libro, que gana su alcance. */
+        val V11_HISTORY_TABLES = HISTORY_TABLES + listOf("book_quiz", "book_quiz_item")
+
+        /** El mapa de páginas del PDF en la v11, que ya lo calculaba al importar. */
+        const val V11_PAGE_MAP = "pm1:3,0;4,412"
+
+        /** [V10_TEXT] en la v11, que le añadió el mapa de páginas: el pegado no tiene páginas. */
+        val V11_TEXT: Map<String, Any?> = V10_TEXT + ("pageMap" to null)
+
+        /** [V10_PDF_TEXT] en la v11, ya con su mapa. */
+        val V11_PDF_TEXT: Map<String, Any?> = V10_PDF_TEXT + ("pageMap" to V11_PAGE_MAP)
+
+        /**
+         * Una sesión de un texto de la v11, leída de corrido: la continuación que terminó el segundo trozo del
+         * PDF, dentro de una tanda. Las dos columnas de la v11 llevan valores que no son los de la v10, para
+         * ver que la v12 no las toca. Van escritas porque la tabla de la v11 se crea desde el `11.json`, sin
+         * los `DEFAULT` de la migración.
+         */
+        val V11_SESSION: Map<String, Any?> = V10_SESSION + mapOf(
+            "id" to "s11",
+            "textId" to "tp",
+            "segmentId" to "tp-chunk-1",
+            "completed" to false,
+            "continuedToEnd" to true,
+            "sittingId" to "tanda-1",
+        )
+
+        /** [V10_PLAN_SESSION] en la v11, sin tanda: con otro id, y con las dos columnas que añadió la v11. */
+        val V11_PLAN_SESSION: Map<String, Any?> = V10_PLAN_SESSION + mapOf(
+            "id" to "p11",
+            "continuedToEnd" to false,
+            "sittingId" to null,
+        )
+
+        /** [V10_PLAN_BLOCK], de [V11_PLAN_SESSION]. */
+        val V11_PLAN_BLOCK: Map<String, Any?> = V10_PLAN_BLOCK + mapOf("id" to "b11", "sessionId" to "p11")
+
+        /** Un cuestionario del libro de la v11, sin entregar, sobre el PDF: uno de dos trozos leído. */
+        val V11_BOOK_QUIZ: Map<String, Any?> = mapOf(
+            "id" to "q11", "textId" to "tp", "seed" to 7L, "selectionId" to "book_quiz_v1",
+            "createdAt" to 1_758_600_000_000L, "completedAt" to null, "bookFinished" to false, "chunksRead" to 1,
+            "chunkCount" to 2, "chunksPending" to 0,
+        )
+
+        /** Su única pregunta, de un trozo, sin corregir: los cuatro de la respuesta, nulos. */
+        val V11_BOOK_QUIZ_ITEM: Map<String, Any?> = mapOf(
+            "quizId" to "q11", "orderIndex" to 0, "questionId" to "qs-tp-0#0", "questionSetId" to "qs-tp-0",
+            "level" to "CHUNK", "chapterSegmentId" to null, "chapterOrder" to null, "chapterLabel" to "",
+            "evidenceSegmentId" to "tp-chunk-0", "type" to "INFERENCE",
+            "stem" to "¿Por qué el puerto se vacía dos veces al día?",
+            "options" to """["Por la marea","Por el viento","Por la pesca","Por las lluvias"]""",
+            "optionOrder" to "2,0,3,1", "correctIndex" to 1, "sourceCharStart" to 120, "sourceCharEnd" to 184,
+            "selectedIndex" to null, "isCorrect" to null, "responseMillis" to null, "answeredAt" to null,
+        )
+
         /** [V1_SESSION] leída por Room en la v2: igual, campo a campo. */
         val expectedSession = SessionEntity(
             id = "s1", profileId = "local", startedAt = Instant.ofEpochMilli(1_758_100_000_000),
@@ -1412,6 +1615,9 @@ class MigrationTest {
                 // preguntas ni cuatro opciones. Poner un 4 afirmaría la *k* de una corrección que
                 // nadie hizo.
                 questionsPerBlock = -1, optionCount = -1,
+                // centinelas de la v12: la página se pintó con algún interlineado, justificado o no, con o
+                // sin guiones, y no se guardó. Un 1,3 afirmaría lo que pintó una pantalla que nadie registró.
+                lineHeightEm = -1f, justified = null, hyphenated = null, pageTurnAnimated = null,
             ),
         )
 
@@ -1471,6 +1677,10 @@ private const val TABLAS_DE_LA_FASE_8 =
 private const val TABLAS_DE_LA_FASE_9 =
     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' " +
         "AND name IN ('text_summary', 'book_quiz', 'book_quiz_item')"
+
+/** Las dos tablas nuevas de la v12, las marcas del lector cómodo, que se cuentan juntas por lo mismo. */
+private const val TABLAS_DE_LA_FASE_11 =
+    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('bookmark', 'highlight')"
 
 /**
  * Los índices declarados de la tabla que se le ate al parámetro, con su SQL —que es donde pone si son

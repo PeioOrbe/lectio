@@ -28,8 +28,8 @@ import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.ui.presentation.PresentationWindowEffects
 import app.lectio.core.ui.presentation.deviceContext
+import app.lectio.core.ui.reading.ReaderDensity
 import app.lectio.domain.ReadingMaterial
-import app.lectio.feature.reader.ReaderDensity
 import app.lectio.feature.reader.block.PagedBlock
 import app.lectio.feature.reader.paged.PageCompiler
 import app.lectio.feature.reader.paged.pageGeometry

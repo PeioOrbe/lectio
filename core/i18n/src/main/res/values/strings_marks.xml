@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  La lista de las marcas de un libro (fase 11, G612): sus marcadores y sus subrayados, en el lector cómodo
+  («Marcadores y subrayados») y en la pestaña «Marcas» de la ficha. Viven aquí y no en un módulo de pantalla
+  porque la lista es de :core:ui y la usan los dos. Sus pares en inglés, en values-en/strings_marks.xml (G624).
+
+  El porcentaje de una marca es un sitio del libro y no lo leído, como el de book_place_*: ninguna dice
+  «leído». Ninguna hace las afirmaciones de docs/00 §4.
+-->
+<resources>
+    <string name="marks_title">Marcadores y subrayados</string>
+
+    <!-- los tres filtros de la maqueta, con cuántas marcas deja ver cada uno -->
+    <string name="marks_filter_all">Todo · %1$d</string>
+    <string name="marks_filter_bookmarks">Marcadores · %1$d</string>
+    <string name="marks_filter_noted">Con nota · %1$d</string>
+
+    <!-- dónde está una marca: el tipo, el capítulo (si tiene título) y su sitio en el libro -->
+    <string name="marks_where_bookmark">Marcador · %1$s · %2$d&#160;%%</string>
+    <string name="marks_where_bookmark_no_chapter">Marcador · %1$d&#160;%%</string>
+    <string name="marks_where_highlight">Subrayado · %1$s · %2$d&#160;%%</string>
+    <string name="marks_where_highlight_no_chapter">Subrayado · %1$d&#160;%%</string>
+
+    <!-- el color de un subrayado, para TalkBack -->
+    <string name="marks_color_yellow">Amarillo</string>
+    <string name="marks_color_green">Verde</string>
+    <string name="marks_color_blue">Azul</string>
+    <string name="marks_color_pink">Rosa</string>
+
+    <string name="marks_open">Ir a la página</string>
+    <string name="marks_note_add">Añadir una nota</string>
+    <string name="marks_note_edit">Editar la nota</string>
+    <string name="marks_remove">Quitar</string>
+
+    <string name="marks_empty">Este libro no tiene marcadores ni subrayados.</string>
+    <string name="marks_empty_hint">Los marcadores y los subrayados se ponen leyendo en páginas.</string>
+    <string name="marks_empty_bookmarks">Ningún marcador.</string>
+    <string name="marks_empty_noted">Ningún subrayado con nota.</string>
+
+    <!-- quitar un subrayado con nota pregunta antes: la nota se va con él -->
+    <string name="marks_remove_noted_title">¿Quitar el subrayado?</string>
+    <string name="marks_remove_noted_text">Su nota se pierde con él.</string>
+    <string name="marks_remove_confirm">Quitar</string>
+    <string name="marks_remove_cancel">Cancelar</string>
+</resources>

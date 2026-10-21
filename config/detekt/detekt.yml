@@ -38,7 +38,7 @@ style:
         reason: 'Un Timer tiene su propio hilo y su propia deriva: se presenta con withFrameNanos (docs/02 §2.3).'
       - value: 'java.time.Instant.now'
         reason: 'El reloj de pared no mide la presentación; el que hace falta se inyecta (Clock).'
-    includes: ['**/engine/**', '**/feature/reader/**', '**/feature/drills/**', '**/feature/comprehension/**', '**/core/ui/**']
+    includes: ['**/engine/**', '**/feature/reader/**', '**/feature/drills/**', '**/feature/comprehension/**', '**/feature/bookreader/**', '**/core/ui/**']
   ForbiddenMethodCall:
     # Necesita resolución de tipos: se aplica al ejecutar detektMain. La verificación que no
     # depende de ella es la tarea checkPresentationTiming, en esas mismas rutas.
@@ -50,7 +50,7 @@ style:
         reason: 'delay() produce «al menos N ms» con deriva acumulada (docs/02 §2.3).'
       - value: 'java.lang.System.currentTimeMillis'
         reason: 'Se mide con System.nanoTime o con el frameTimeNanos del fotograma (CLAUDE.md, regla 4).'
-    includes: ['**/engine/**', '**/feature/reader/**', '**/feature/drills/**', '**/feature/comprehension/**', '**/core/ui/**']
+    includes: ['**/engine/**', '**/feature/reader/**', '**/feature/drills/**', '**/feature/comprehension/**', '**/feature/bookreader/**', '**/core/ui/**']
 
 # Compose: un composable recibe tantos parámetros como datos pinta y un fichero de pantalla tiene
 # tantos composables como partes tiene la pantalla. Estas reglas siguen valiendo para el resto.

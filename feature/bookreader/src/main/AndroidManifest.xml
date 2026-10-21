@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  El diccionario del lector cómodo (fase 11, G610): una palabra seleccionada se manda con
+  ACTION_PROCESS_TEXT a las apps instaladas que la aceptan, sin red. Desde la API 30 Android solo deja ver
+  a otra app si el manifiesto dice qué se busca: sin este `<queries>`, la lista vendría vacía y el panel
+  diría que no hay ningún diccionario aunque lo hubiera.
+
+  Solo se declara la intención, y nada más: ni QUERY_ALL_PACKAGES ni ningún paquete por nombre. Las dos
+  Lectio (`app.lectio.trainer` y `app.lectio.trainer.debug`) se quitan de la lista en el código, no aquí.
+  Ningún permiso: INTERNET vive solo en :qgen:remote (CLAUDE.md, regla 7).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
+        </intent>
+    </queries>
+
+</manifest>

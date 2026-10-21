@@ -9,9 +9,11 @@ import app.lectio.core.model.ExperimentMetric
 import app.lectio.core.model.ExperimentRunRecord
 import app.lectio.core.model.ExperimentSlotRecord
 import app.lectio.core.model.FixationLimits
+import app.lectio.core.model.PagedText
 import app.lectio.core.model.PredictedOutcome
 import app.lectio.core.model.PredictionDirection
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRole
@@ -530,6 +532,52 @@ class ExperimentSessionTest : StringSpec({
             withClue("es un aviso y no un bloqueo: la plaza que toca sigue teniendo plan") {
                 h.ready().slot.sessionIndex shouldBe 1
             }
+        }
+    }
+
+    // G588: la lectura anterior se guardó en la v11 —sin interlineado, justificado, guiones ni animación— y
+    // los ajustes de hoy sí los congelan. Actualizar la app no es mover un ajuste.
+    "una lectura anterior a la v12 no avisa por lo que no registró, y un ajuste movido después sí" {
+        runTest {
+            val h = Harness()
+            h.corpus()
+            h.preregister()
+            val first = h.read(h.ready())
+            val step = h.training.sessions.stepsOf(first).first { it.textId != null }
+            h.training.sessions.updateStep(step.copy(config = TestRecords.recordedBeforeV12(step.config)))
+
+            withClue("la fila de la v11 frente a los ajustes de hoy, sin tocar nada") {
+                h.ready().drift.shouldBeNull()
+            }
+            h.training.settings.update { it.copy(fontSizeSp = it.fontSizeSp + 6f) }
+            withClue("lo que las dos registraron se sigue comparando") {
+                h.ready().drift.shouldNotBeNull().previousSessionId shouldBe first
+            }
+        }
+    }
+
+    "la misma condición: lo que un lado no registró no se compara, y lo que los dos registraron sí" {
+        val today = SessionConfigSnapshot.of(UserPreferences(), "NONE", orpAbSeed = null)
+        val beforeV12 = TestRecords.recordedBeforeV12(today)
+        withClue("una fila de la v11 contra una de hoy, en los dos sentidos") {
+            beforeV12.sameConditionAs(today).shouldBeTrue()
+            today.sameConditionAs(beforeV12).shouldBeTrue()
+        }
+        val paged = PagedText.LINE_HEIGHT_EM.toFloat()
+        withClue("contra la página de los modos 1 y 5, que pinta con otro interlineado, tampoco se sabe distinta") {
+            beforeV12.sameConditionAs(today.copy(lineHeightEm = paged)).shouldBeTrue()
+        }
+        withClue("con los dos registrados, cada uno de los cuatro campos cuenta") {
+            today.sameConditionAs(today.copy(lineHeightEm = paged)).shouldBeFalse()
+            today.sameConditionAs(today.copy(justified = true)).shouldBeFalse()
+            today.sameConditionAs(today.copy(hyphenated = true)).shouldBeFalse()
+            today.sameConditionAs(today.copy(pageTurnAnimated = true)).shouldBeFalse()
+        }
+        withClue("y un campo de antes de la v12 sigue contando contra una fila de la v11") {
+            beforeV12.sameConditionAs(today.copy(fontSizeSp = today.fontSizeSp + 6f)).shouldBeFalse()
+        }
+        withClue("la semilla de la alternancia del ORP se sortea por sesión: no es la condición") {
+            today.copy(orpAbSeed = 1L).sameConditionAs(today.copy(orpAbSeed = 2L)).shouldBeTrue()
         }
     }
 

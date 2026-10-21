@@ -4,8 +4,10 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.model.TextRecord
 import app.lectio.domain.ApplyPendingOutcomes
 import app.lectio.domain.BookProgress
+import app.lectio.domain.CoverLookup
 import app.lectio.domain.LibraryEntry
 import app.lectio.domain.NextStep
 import app.lectio.domain.NextStepResult
@@ -33,8 +35,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -84,6 +88,12 @@ import kotlinx.coroutines.withContext
  * «todavía no hay textos» cuando sí los hay—, y la ficha del texto con el que se sigue y el perfil emiten
  * null —sin «Seguir leyendo» y «Entrenar» sin subtítulo—. Solo se registran: el inicio no tiene frase
  * para un fallo de la base, igual que no la tiene para el barrido.
+ *
+ * **Las portadas reales** (G666) se piden a [CoverLookup] para el texto de «Seguir leyendo» y los recientes
+ * ([HomeMapping.coverTexts]) al emitir la biblioteca, **una vez por `contentHash` en la vida del ViewModel**, la
+ * haya o no: la biblioteca emite con cada sesión guardada, y preguntar en cada emisión sería mirar el disco por
+ * cada bloque leído. La búsqueda va fuera del hilo principal (la hace `AssetCoverLookup` en `Dispatchers.IO`),
+ * y una que falla se registra y deja la generada, como una que no hay.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -96,6 +106,8 @@ class HomeViewModel internal constructor(
     private val lifecycle: SessionLifecycle,
     private val nextStep: NextStep,
     private val applyPending: ApplyPendingOutcomes,
+    /** Dónde está la portada real de cada texto (G666). */
+    private val covers: CoverLookup,
     /** Donde corre el barrido: [Dispatchers.Default] en la app; el del test en las pruebas. */
     private val sweepDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
@@ -107,6 +119,7 @@ class HomeViewModel internal constructor(
         lifecycle: SessionLifecycle,
         nextStep: NextStep,
         applyPending: ApplyPendingOutcomes,
+        covers: CoverLookup,
     ) : this(
         observeLibrary = observeLibrary,
         observeBookProgress = observeBookProgress,
@@ -115,10 +128,20 @@ class HomeViewModel internal constructor(
         lifecycle = lifecycle,
         nextStep = nextStep,
         applyPending = applyPending,
+        covers = covers,
         sweepDispatcher = Dispatchers.Default,
     )
 
     private val resumable = MutableStateFlow<OpenSession?>(null)
+
+    /** Las portadas reales encontradas, por `contentHash`: las que el inicio pinta en lugar de la generada. */
+    private val coverPaths = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /**
+     * Los `contentHash` por los que ya se ha preguntado, con portada o sin ella (G666). Solo lo toca
+     * [lookUpCovers], que corre en el colector de [uiState], uno solo y en el hilo principal.
+     */
+    private val askedCovers = mutableSetOf<String>()
 
     /**
      * La biblioteca se colecta una sola vez y se reparte: es un flujo frío sobre tres consultas de
@@ -151,10 +174,15 @@ class HomeViewModel internal constructor(
         .map { profile -> profile?.let { p -> levelTable.levels.firstOrNull { it.id == p.currentLevel } } }
         .distinctUntilChanged()
 
-    val uiState: StateFlow<HomeUiState> =
-        combine(library, continueProgress, resumable, currentLevel) { entries, progress, session, level ->
-            HomeMapping.state(entries, progress, session, level)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeUiState())
+    val uiState: StateFlow<HomeUiState> = combine(
+        library.onEach { lookUpCovers(it) },
+        continueProgress,
+        resumable,
+        currentLevel,
+        coverPaths,
+    ) { entries, progress, session, level, paths ->
+        HomeMapping.state(entries, progress, session, level, covers = paths)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeUiState())
 
     /**
      * El inicio ha pasado a primer plano: vuelve a mirar si hay sesión que retomar —al volver del
@@ -167,6 +195,32 @@ class HomeViewModel internal constructor(
             applyPendingOutcomes()
         }
     }
+
+    /**
+     * Pide la portada de los textos que el inicio pinta y por los que todavía no se ha preguntado (G666). Cada
+     * una se busca en su corrutina, sin esperar a las demás ni frenar la emisión de la biblioteca; la que se
+     * encuentra entra en [coverPaths] y el inicio vuelve a pintarse con ella.
+     */
+    private fun lookUpCovers(entries: List<LibraryEntry>) {
+        HomeMapping.coverTexts(entries)
+            .filter { askedCovers.add(it.contentHash) }
+            .forEach { text ->
+                viewModelScope.launch {
+                    coverPathOrNull(text)?.let { path -> coverPaths.update { it + (text.contentHash to path) } }
+                }
+            }
+    }
+
+    /**
+     * La ruta de la portada real de [text], o null si no tiene o no se pudo mirar: un fallo se registra, se pinta
+     * la generada y no sube a `viewModelScope`. La cancelación sí se relanza.
+     */
+    private suspend fun coverPathOrNull(text: TextRecord): String? = runCatching { covers.pathOf(text) }
+        .onFailure { failure ->
+            if (failure is CancellationException) throw failure
+            Log.w(TAG, "no se pudo mirar la portada de un texto; se pinta la generada", failure)
+        }
+        .getOrNull()
 
     /**
      * La ficha del texto con el que se sigue, o null si no se puede leer: sin «Seguir leyendo», y el

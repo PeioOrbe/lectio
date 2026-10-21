@@ -106,17 +106,27 @@ class BookQuizCsvTest : StringSpec({
 
         BookQuizCsv.row(entregado) shouldBe listOf(
             "bq1", "t1", "1234567890123", "book_quiz_v1", "2026-09-28T11:23:20Z", "2026-09-28T11:28:20Z",
-            "0", "1", "2", "0",
+            "0", "1", "2", "0", "BOOK", "",
         )
         BookQuizCsv.row(sinEntregar)[BookQuizCsv.HEADER.indexOf("completed_at")] shouldBe ""
     }
 
+    "el alcance de la v12 va en dos columnas AL FINAL: uno del libro sin capítulo, uno de capítulo con el suyo" {
+        // Al final para no mover ninguna de las que ya leen los scripts por posición (G595). Y el capítulo
+        // vacío en uno del libro es «no pregunta por ningún capítulo», no un dato que falte.
+        BookQuizCsv.HEADER.takeLast(2) shouldBe listOf("scope", "chapter_segment_id")
+        BookQuizCsv.HEADER.indexOf("chunks_pending") shouldBe 9
+
+        BookQuizCsv.row(FullExport.bookQuiz()).takeLast(2) shouldBe listOf("BOOK", "")
+        BookQuizCsv.row(FullExport.chapterQuiz()).takeLast(2) shouldBe listOf("CHAPTER", "t1-c0")
+    }
+
     "los dos ficheros caben en su cabecera, con una fila por cuestionario y por pregunta" {
-        val cuestionarios = BookQuizCsv.file(listOf(FullExport.bookQuiz()))
+        val cuestionarios = BookQuizCsv.file(listOf(FullExport.bookQuiz(), FullExport.chapterQuiz()))
         val preguntas = BookQuizItemCsv.file(listOf(FullExport.answeredItem(), FullExport.blankItem()))
 
         cuestionarios.lines().first() shouldBe BookQuizCsv.HEADER.joinToString(",")
-        cuestionarios.trimEnd('\n').lines().size shouldBe 2
+        cuestionarios.trimEnd('\n').lines().size shouldBe 3
         preguntas.lines().first() shouldBe BookQuizItemCsv.HEADER.joinToString(",")
         preguntas.trimEnd('\n').lines().size shouldBe 3
     }

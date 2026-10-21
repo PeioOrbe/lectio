@@ -4,9 +4,11 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -60,6 +62,23 @@ class ImportFileScreenshotTest {
     fun extrayendoUnaPaginaVaEnSingular() {
         show(ImportStep.Extracting(done = 0, total = 1))
         compose.onNodeWithText("0 de 1 página").assertIsDisplayed()
+    }
+
+    /**
+     * B25 de la revisión de la capa B: un EPUB se extrae fichero a fichero, y esos ficheros no son las páginas
+     * de ningún lector. El progreso dice partes, con su plural, y la palabra «página» no sale.
+     */
+    @Test
+    fun unEpubCuentaPartesYNoPaginas() {
+        show(ImportStep.Extracting(done = 12, total = 27, unit = ExtractionUnit.PARTS))
+        compose.onNodeWithText("12 de 27 partes").assertIsDisplayed()
+        compose.onAllNodesWithText("página", substring = true, ignoreCase = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun lasPartesTambienVanEnSingular() {
+        show(ImportStep.Extracting(done = 0, total = 1, unit = ExtractionUnit.PARTS))
+        compose.onNodeWithText("0 de 1 parte").assertIsDisplayed()
     }
 
     @Test

@@ -48,7 +48,7 @@ data class UserProfileEntity(
     val maxWpmEverRecorded: Int,
     /** La mejor comprensión bruta de esas mismas sesiones; null si no hay ninguna. */
     val bestComprehension: Double?,
-    /** Sesiones cerradas, completas o no. */
+    /** Sesiones cerradas, completas o no, salvo las de lectura en páginas, que no son entrenamiento (G578). */
     val totalSessions: Int,
     val totalActiveMillis: Long,
     val totalWordsProcessed: Long,

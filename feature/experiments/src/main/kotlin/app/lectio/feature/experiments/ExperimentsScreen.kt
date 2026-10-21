@@ -386,6 +386,9 @@ internal fun armText(name: String): String {
  * un texto para leerlo entero —son ejercicios y pruebas—, así que ninguno puede ser un brazo: no tienen
  * nombre aquí, y si apareciera uno se diría que esta versión no lo conoce en vez de inventarle uno.
  *
+ * La lectura en páginas (fase 11) es la excepción: presenta un texto entero y tampoco puede ser un brazo,
+ * porque no se mide; lleva nombre, con el «no se mide» dentro, porque esta versión sí la conoce.
+ *
  * Sin `@StringRes`: el nulo **es** parte de la respuesta, y una anotación de recurso sobre un nulo
  * diría que siempre hay uno.
  */
@@ -396,6 +399,9 @@ private fun armLabel(mode: ReadingMode): Int? = when (mode) {
     ReadingMode.RSVP_ORP -> R.string.experiments_mode_rsvp_orp
     ReadingMode.CHUNKED -> R.string.experiments_mode_chunked
     ReadingMode.GUIDED_FIXATIONS -> R.string.experiments_mode_guided
+    // No puede ser una condición (`armConditionOf` la deja fuera: no se mide, G576), pero esta versión sí
+    // la conoce: si una fila la trajera, decir que no la conoce sería falso, así que se dice qué es.
+    ReadingMode.COMFORT -> R.string.experiments_mode_comfort
     ReadingMode.PERIPHERAL_DRILL,
     ReadingMode.SPEED_TEST,
     ReadingMode.COMPREHENSION_TEST,

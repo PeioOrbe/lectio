@@ -16,13 +16,27 @@
     <string name="home_more_actions">Más opciones</string>
     <string name="home_library">Biblioteca</string>
     <string name="home_import_file">Importar un archivo</string>
-    <string name="home_import_file_formats">PDF, TXT o Markdown</string>
+    <string name="home_import_file_formats">EPUB, PDF, TXT o Markdown</string>
 
-    <!-- seguir leyendo (docs/10 §70d) -->
+    <!--
+      seguir leyendo (docs/10 §70d, G658): solo un libro propio, con los dos botones de la ficha. «Seguir leyendo»
+      abre las páginas y «Entrenar», el RSVP de corrido, los dos en el marcador. El trozo, solo si no hay lugar.
+    -->
     <string name="home_continue_title">Seguir leyendo</string>
-    <string name="home_continue_action">Seguir</string>
+    <string name="home_continue_pages">Seguir leyendo</string>
+    <string name="home_continue_train">Entrenar</string>
     <string name="home_continue_chunk">Trozo %1$d de %2$d</string>
     <string name="home_continue_chunk_chapter">%1$s · trozo %2$d de %3$d</string>
+    <!--
+      cuando el lugar del marcador no es lo leído, lo que dicen la ficha y la lista (G643): con trozos leídos detrás
+      del marcador, cuántos, y no el porcentaje, que sería una posición (P1); y un texto de la fase 1 leído entero antes
+      de trocearse. Concuerda con el total, que es el que manda.
+    -->
+    <plurals name="home_continue_chunks_read">
+        <item quantity="one">%1$d de %2$d trozo leído</item>
+        <item quantity="other">%1$d de %2$d trozos leídos</item>
+    </plurals>
+    <string name="home_continue_read_before_chunks">Leído entero antes de que existieran los trozos</string>
 
     <!-- textos recientes -->
     <string name="home_recent_title">Textos recientes</string>

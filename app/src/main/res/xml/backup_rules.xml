@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Auto Backup hasta Android 11 (docs/10 §23b). Se respaldan lectio.db —meses de sesiones— y los
-  ajustes; quedan fuera la caché, que se rehace sola, timing.db y los textos importados, por lo que
-  se explica abajo. La otra mitad de la decisión, la exportación diaria (§23d), llega con
-  :data:export.
+  Auto Backup hasta Android 11 (docs/10 §23b). Se respaldan lectio.db —meses de sesiones—, los
+  ajustes y, desde la fase 11, las portadas de los libros (files/covers/, G593); quedan fuera la
+  caché, que se rehace sola, timing.db y los textos importados con sus estilos, por lo que se
+  explica abajo. La otra mitad de la decisión, la exportación diaria (§23d), llega con :data:export.
 
   timing.db guarda las muestras de timing (docs/03 §2.4): son el grueso del volumen y no son
   irreemplazables, porque los agregados de timing de cada bloque están en lectio.db. Auto Backup
@@ -18,6 +18,20 @@
   `TextRepository.restoreContent` escribe el cuerpo, las notas y la bibliografía que falten, sin
   tocar la fila ni los trozos, que siguen valiendo porque el contenido es el mismo. Lo que el
   respaldo salva y no se puede rehacer de ninguna otra manera es el histórico de sesiones.
+
+  Los estilos de un texto (texts/{id}.styles, G591: cursivas, títulos, citas) viven en ese mismo
+  directorio y se quedan fuera con el cuerpo, a propósito: sus offsets son del cuerpo entero y sin
+  él no apuntan a nada. Reimportar el mismo documento los repone también, si la importación los
+  trae, aunque el cuerpo ya estuviera; y rehace unos que estén pero no se entiendan.
+
+  files/covers/ (G593) sí viaja, y en todos los destinos: una portada por contentHash, fuera de
+  texts/ justo para eso, para que la biblioteca restaurada las enseñe aunque los cuerpos falten.
+  **Cuenta en el tope de 25 MB** junto a lectio.db: cada una pesa como mucho 40 KB
+  (CoverThumbnails.MAX_BYTES, que FileTextAssetRepository.saveCover no deja pasar), así que hacen
+  falta cientos de libros para notarlo, pero quien vigile ese tope tiene que sumarlas. Reimportar
+  repone la portada que falte o esté rota, si la importación la trae. Las escrituras de estilos y
+  portadas pasan por un temporal en no_backup/, que Android no respalda nunca: el de una escritura
+  cortada no viaja.
 
   La base de WorkManager (`androidx.work.workdb`) queda fuera de todo, y **no por tamaño** como
   timing.db: es que la cola de trabajos de otro móvil no significa nada en este. Sus filas guardan

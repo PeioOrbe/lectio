@@ -45,11 +45,11 @@ forbidProjectDependencies(
     reason = "ningún :feature:* depende de otro :feature:*; lo común sube a :core:ui o baja a :domain (docs/02 §6)",
 )
 
-// Donde se presenta y donde se mide: el lector, los ejercicios (fase 6) y el cuestionario, que
-// cronometra cada respuesta con `System.nanoTime`. La misma verificación que en los motores
-// (CLAUDE.md, regla 4). El bucle de fotograma que comparten vive en :core:ui, que la lleva en su
-// build.gradle.kts. El resto de pantallas no presenta ni mide: no la registran, y la guarda no
-// afirma nada de ellas.
-if (path in setOf(":feature:reader", ":feature:drills", ":feature:comprehension")) {
+// Donde se presenta y donde se mide: el lector, los ejercicios (fase 6), el cuestionario, que
+// cronometra cada respuesta con `System.nanoTime`, y el lector cómodo (fase 11, G613), que cronometra el
+// tiempo activo de cada página. La misma verificación que en los motores (CLAUDE.md, regla 4). El bucle
+// de fotograma que comparten vive en :core:ui, que la lleva en su build.gradle.kts. El resto de
+// pantallas no presenta ni mide: no la registran, y la guarda no afirma nada de ellas.
+if (path in setOf(":feature:reader", ":feature:drills", ":feature:comprehension", ":feature:bookreader")) {
     registerPresentationTimingCheck("el código de $path")
 }

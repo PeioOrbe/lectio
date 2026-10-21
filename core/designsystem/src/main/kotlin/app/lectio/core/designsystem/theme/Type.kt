@@ -5,6 +5,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -16,11 +17,20 @@ import app.lectio.core.designsystem.R
 private fun variableFamily(
     resId: Int,
     vararg weights: FontWeight,
-): FontFamily = FontFamily(
-    weights.map { w ->
-        Font(resId, weight = w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
-    },
-)
+): FontFamily = FontFamily(variableFonts(resId, FontStyle.Normal, weights.asList()))
+
+/**
+ * Las entradas de una fuente variable en un estilo: el mismo fichero en cada peso, con el eje `wght` a
+ * ese peso. Una familia con redonda y cursiva junta las de sus dos ficheros, cada una con su estilo:
+ * Compose elige por peso y estilo, y sin la entrada en cursiva la sintetizaría inclinando la redonda.
+ */
+private fun variableFonts(
+    resId: Int,
+    style: FontStyle,
+    weights: List<FontWeight>,
+): List<Font> = weights.map { w ->
+    Font(resId, weight = w, style = style, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
+}
 
 /**
  * Familia por defecto de toda la app: Atkinson Hyperlegible Next (docs/10 §109a), diseñada para
@@ -43,6 +53,29 @@ val LectioMonospaceFamily: FontFamily = variableFamily(
     R.font.atkinson_hyperlegible_mono,
     FontWeight.Normal,
     FontWeight.Medium,
+)
+
+/**
+ * Los pesos de Literata, dentro de los 400–700 de sus ficheros: los mismos que los de [LectioFontFamily].
+ * Va antes que [LiterataFontFamily] porque las propiedades de un fichero se inicializan en el orden en que
+ * están escritas: después, la familia se construiría con esta lista aún a null.
+ */
+private val LITERATA_WEIGHTS = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
+
+/**
+ * Literata (OFL 1.1, ver `THIRD_PARTY.md`), la letra de fábrica del **lector cómodo** (fase 11, G590): una
+ * serifa de libro, con cursiva de verdad, para leer páginas a gusto. Son dos ficheros variables, redonda y
+ * cursiva, con el tamaño óptico fijado en 12 y el peso entre 400 y 700, recortados al latín
+ * (`scripts/fuentes/literata.py` los rehace), en los mismos cuatro pesos que [LectioFontFamily].
+ *
+ * **Solo la ofrece el lector cómodo** (`FontFamilyId.LITERATA`, `ComfortLimits.FONTS`): en el RSVP sería
+ * otra condición de presentación que comparar. En el lector cómodo se puede elegir también Atkinson
+ * Hyperlegible Next, que **no tiene cursiva**: con ella, la cursiva de un libro sale sintética —la redonda
+ * inclinada por el sistema— y no una dibujada para serlo, como la de aquí.
+ */
+val LiterataFontFamily: FontFamily = FontFamily(
+    variableFonts(R.font.literata, FontStyle.Normal, LITERATA_WEIGHTS) +
+        variableFonts(R.font.literata_italic, FontStyle.Italic, LITERATA_WEIGHTS),
 )
 
 // Sin relleno de fuente: con él, la línea base salta entre «casa» y «ñandú» según los

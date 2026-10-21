@@ -2,6 +2,7 @@ package app.lectio.domain
 
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SummaryLevel
@@ -39,7 +40,9 @@ interface BookQuizRepository {
 
     /**
      * Cuántas veces salió cada pregunta, por su id, en los cuestionarios **de este texto**, entregados o
-     * no. Las que no salieron nunca no están.
+     * no y **de los dos alcances** (G595): una pregunta vista en el del capítulo ya está vista cuando llega
+     * el del libro, y al revés, así que preferir las no vistas vale para los dos. Las que no salieron nunca
+     * no están.
      */
     suspend fun timesAskedIn(textId: String): Map<String, Int>
 
@@ -57,10 +60,23 @@ interface BookQuizRepository {
     /** Sus preguntas en el orden en que se enseñaron. */
     suspend fun itemsOf(quizId: String): List<BookQuizItemRecord>
 
-    /** El más reciente **sin entregar** de un texto, o null. */
-    suspend fun openOf(textId: String): BookQuizRecord?
+    /**
+     * El más reciente **sin entregar** de un texto **con ese alcance** (v12, G595), o null: el del libro con
+     * [BookQuizScope.BOOK] y [chapterSegmentId] nulo, el de un capítulo con [BookQuizScope.CHAPTER] y su
+     * capítulo. Sin el alcance, el abierto de un capítulo saldría al pedir el del libro, y se retomarían
+     * preguntas que no son de lo que se pide.
+     */
+    suspend fun openOf(
+        textId: String,
+        scope: BookQuizScope,
+        chapterSegmentId: String?,
+    ): BookQuizRecord?
 
-    /** Los cuestionarios de un texto con su recuento, el más reciente primero, al día. */
+    /**
+     * Los cuestionarios de un texto con su recuento, el más reciente primero, al día: **de los dos
+     * alcances**, el del libro y los de capítulo (G595). Quien los enseña elige los suyos por
+     * [BookQuizRecord.scope].
+     */
     fun observeSummariesOf(textId: String): Flow<List<BookQuizSummary>>
 
     /**

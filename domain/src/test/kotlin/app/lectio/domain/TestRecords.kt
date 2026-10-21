@@ -73,4 +73,15 @@ object TestRecords {
         timingJitterP95Nanos = 0, displayRefreshHz = 60f, deviceModel = "test", appVersionCode = 1,
         config = SessionConfigSnapshot.of(UserPreferences(), "NONE", orpAbSeed = null),
     )
+
+    /**
+     * [config] como lo deja la subida a la v12 (G588) en una fila anterior, migrada o de un volcado de la
+     * v11: el interlineado con su centinela y el justificado, los guiones y la animación en null.
+     */
+    fun recordedBeforeV12(config: SessionConfigSnapshot): SessionConfigSnapshot = config.copy(
+        lineHeightEm = SessionConfigSnapshot.LINE_HEIGHT_NOT_RECORDED,
+        justified = null,
+        hyphenated = null,
+        pageTurnAnimated = null,
+    )
 }

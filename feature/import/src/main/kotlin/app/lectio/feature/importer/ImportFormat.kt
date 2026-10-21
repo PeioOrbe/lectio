@@ -85,9 +85,13 @@ internal fun infleszLabel(band: InfleszBand): Int = when (band) {
     InfleszBand.VERY_EASY -> R.string.import_inflesz_very_easy
 }
 
-/** El aviso breve al abrir el lector con un texto que ya estaba (docs/05 §6). */
+/**
+ * El aviso breve al abrir el lector con un texto que ya estaba (docs/05 §6), o con uno guardado sin su formato
+ * o su portada (B26).
+ */
 @StringRes
 internal fun noticeText(notice: ImportNotice): Int = when (notice) {
     ImportNotice.ALREADY_IN_LIBRARY -> R.string.import_notice_already
     ImportNotice.RESTORED -> R.string.import_notice_restored
+    ImportNotice.ASSETS_NOT_SAVED -> R.string.import_notice_assets_not_saved
 }

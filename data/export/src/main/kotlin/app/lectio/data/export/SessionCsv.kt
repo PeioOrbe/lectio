@@ -1,6 +1,9 @@
 package app.lectio.data.export
 
+import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.model.SessionStepRecord
+import app.lectio.domain.readInPagesBeforeAmong
 
 /**
  * `sessions.csv`: una fila por sesión, columnas planas (docs/03 §5).
@@ -41,6 +44,14 @@ import app.lectio.core.model.SessionRecord
  *    las filas anteriores a la v11 también es el hecho: la v10 no leía de corrido. Contar filas de este
  *    fichero no cuenta sesiones de entrenamiento: una tanda de cuarenta trozos son cuarenta filas y **una**
  *    sesión (docs/08 §4.1).
+ *
+ * `read_in_pages_before` (v12, fase 11, G676) va detrás de `sitting_id` y **delante del bloque `cfg_*`**, que
+ * sigue al final como en la v11: `1` si alguna lectura medida de la sesión —su paso 0
+ * en una de un texto, cualquiera de sus pasos en una con plan— era de un trozo del que ya se habían leído
+ * palabras en páginas antes de empezarla. Es la sexta causa de `excluded_from_analysis`, que la app aplica al
+ * cerrar la lectura. **No se guarda en ninguna tabla**: se deduce de los pasos y los fragmentos con
+ * `readInPagesBeforeAmong`, de `:domain`, la misma regla que usa la app, y por eso [file] los pide. Dice el
+ * hecho y no la causa que pesó: una fila puede llevar `1` y estar fuera además por otra.
  */
 object SessionCsv {
     val HEADER = listOf(
@@ -86,9 +97,14 @@ object SessionCsv {
         "experiment_arm",
         "continued_to_end",
         "sitting_id",
+        "read_in_pages_before",
     ) + ConfigCsv.HEADER
 
-    fun row(session: SessionRecord): List<String> = CsvRow()
+    /** [readInPagesBefore] es `read_in_pages_before`, y lo calcula quien tiene los pasos delante: ver [file]. */
+    fun row(
+        session: SessionRecord,
+        readInPagesBefore: Boolean,
+    ): List<String> = CsvRow()
         .text(session.id)
         .text(session.profileId)
         .text(session.startedAt.toString())
@@ -133,7 +149,19 @@ object SessionCsv {
         // Las dos de la v11, al final para no mover ninguna de las que ya leen los scripts. Ver el KDoc.
         .flag(session.continuedToEnd)
         .text(session.sittingId)
+        .flag(readInPagesBefore)
         .build() + ConfigCsv.cells(session.config)
 
-    fun file(sessions: List<SessionRecord>): String = Csv.file(HEADER, sessions.map { row(it) })
+    /**
+     * El fichero entero. Pide los pasos y los fragmentos de todas las sesiones porque `read_in_pages_before` sale
+     * de ellos: qué trozo leyó cada lectura medida, cuándo empezó y qué fragmentos en páginas hubo antes.
+     */
+    fun file(
+        sessions: List<SessionRecord>,
+        steps: List<SessionStepRecord>,
+        blocks: List<BlockRecord>,
+    ): String {
+        val read = readInPagesBeforeAmong(steps, blocks).mapTo(mutableSetOf()) { (sessionId, _) -> sessionId }
+        return Csv.file(HEADER, sessions.map { row(it, readInPagesBefore = it.id in read) })
+    }
 }

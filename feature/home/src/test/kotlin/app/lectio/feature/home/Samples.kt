@@ -97,16 +97,17 @@ internal object Samples {
     /**
      * La ficha de un texto con [chunkCount] trozos (`k0`, `k1`…), donde [next] es el índice del que
      * se propone seguir y los anteriores están leídos; con [chapter], todos están en un capítulo con ese
-     * título (docs/10 §65b).
+     * título (docs/10 §65b). [readPast] son índices de trozos leídos **detrás** de [next]: se leyó saltando.
      */
     fun overview(
         text: TextRecord = text(),
         chunkCount: Int = 5,
         next: Int? = null,
         chapter: String = "",
+        readPast: Set<Int> = emptySet(),
     ): TextOverview {
         val chunks = chunkSegments(text.id, chunkCount, chapter).mapIndexed { position, segment ->
-            ChunkEntry(segment, position, read = position < (next ?: 0))
+            ChunkEntry(segment, position, read = position < (next ?: 0) || position in readPast)
         }
         val titled = chapter.takeIf { it.isNotBlank() }?.let { chapterSegment(text.id, it, chunkCount) }
         return TextOverview(

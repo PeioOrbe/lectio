@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.lectio.domain.BacktrackCard
 import kotlin.math.roundToInt
@@ -50,8 +51,9 @@ fun CardBacktracks(
                 xAxis = { top -> stringResource(R.string.stats_card_backtracks_axis_x, top.roundToInt()) },
                 // el tope del eje es un control y se lee en voz alta; la comprensión está en el sector del
                 // punto, que TalkBack no lee, así que el tramo va en la descripción (docs/00 P1)
-                description = stringResource(
-                    R.string.stats_card_backtracks_description,
+                description = pluralStringResource(
+                    R.plurals.stats_card_backtracks_description,
+                    dots.size,
                     dots.size,
                     dots.count { it.marked },
                     comprehensionRangeText(dots),
@@ -59,7 +61,7 @@ fun CardBacktracks(
             )
             ComprehensionDotKey()
             val probes = card.points.count { it.reading.context.isProbe }
-            if (probes > 0) CardNote(stringResource(R.string.stats_card_probes_drawn, probes))
+            if (probes > 0) CardNote(pluralStringResource(R.plurals.stats_card_probes_drawn, probes, probes))
         }
         CardNote(
             stringResource(

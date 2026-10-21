@@ -5,6 +5,7 @@ import app.lectio.core.database.entity.BookQuizEntity
 import app.lectio.core.database.entity.BookQuizItemEntity
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookQuizScope
 import app.lectio.domain.BookQuizRepository
 import app.lectio.domain.BookQuizSummary
 import app.lectio.domain.StoredBookQuestion
@@ -77,7 +78,15 @@ class RoomBookQuizRepository(private val quizzes: BookQuizDao) : BookQuizReposit
     override suspend fun itemsOf(quizId: String): List<BookQuizItemRecord> =
         quizzes.itemsOf(quizId).map { it.toRecord() }
 
-    override suspend fun openOf(textId: String): BookQuizRecord? = quizzes.openOf(textId)?.toRecord()
+    /**
+     * Por alcance (v12, G595), tal cual al DAO: compara el capítulo con `IS`, así que el del libro, con el
+     * suyo nulo, se encuentra igual.
+     */
+    override suspend fun openOf(
+        textId: String,
+        scope: BookQuizScope,
+        chapterSegmentId: String?,
+    ): BookQuizRecord? = quizzes.openOf(textId, scope, chapterSegmentId)?.toRecord()
 
     override fun observeSummariesOf(textId: String): Flow<List<BookQuizSummary>> =
         quizzes.observeSummariesOf(textId).map { rows ->
@@ -109,6 +118,11 @@ class RoomBookQuizRepository(private val quizzes: BookQuizDao) : BookQuizReposit
  *
  * `optionOrder` es el único campo que cambia de forma: una lista en el registro y `"2,0,3,1"` en la
  * entidad, que es texto para no añadir un convertidor de `List<Int>` a `Converters`.
+ *
+ * El alcance de la v12 (`scope` y `chapterSegmentId`, G595) va **en los dos sentidos**. A la entidad no
+ * compila sin él, porque allí no tiene valor por defecto; al registro sí compilaría, porque allí lo tiene
+ * —`BOOK` y null, lo de las filas anteriores—, y olvidarlo devolvería como del libro un cuestionario de
+ * capítulo: el volcado lo exportaría así y la oferta lo retomaría donde no es.
  */
 
 internal fun BookQuizRecord.toEntity() = BookQuizEntity(
@@ -122,6 +136,8 @@ internal fun BookQuizRecord.toEntity() = BookQuizEntity(
     chunksRead = chunksRead,
     chunkCount = chunkCount,
     chunksPending = chunksPending,
+    scope = scope,
+    chapterSegmentId = chapterSegmentId,
 )
 
 internal fun BookQuizEntity.toRecord() = BookQuizRecord(
@@ -135,6 +151,8 @@ internal fun BookQuizEntity.toRecord() = BookQuizRecord(
     chunksRead = chunksRead,
     chunkCount = chunkCount,
     chunksPending = chunksPending,
+    scope = scope,
+    chapterSegmentId = chapterSegmentId,
 )
 
 internal fun BookQuizItemRecord.toEntity() = BookQuizItemEntity(

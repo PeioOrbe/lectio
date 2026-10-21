@@ -284,7 +284,9 @@ private fun ChartCurve(
         }
 
         is BucketCurve.NotEnoughObservations ->
-            ChartNote(stringResource(R.string.stats_chart_few, curve.observations, curve.needed))
+            ChartNote(
+                pluralStringResource(R.plurals.stats_chart_few, curve.observations, curve.observations, curve.needed),
+            )
     }
 }
 

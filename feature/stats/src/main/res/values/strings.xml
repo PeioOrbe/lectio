@@ -18,7 +18,7 @@
     <string name="stats_unmeasured_note">Las medias van solo sobre las lecturas medidas que entran en el análisis. Quedan fuera %1$d sin medir y %2$d excluidas.</string>
     <string name="stats_effective">Velocidad efectiva</string>
     <string name="stats_percent">%1$d %%</string>
-    <string name="stats_excluded">Fuera del análisis: quedó a medias, el timing no fue válido, el texto se extrajo mal o el ahorro de batería estaba puesto.</string>
+    <string name="stats_excluded">Fuera del análisis: quedó a medias, el timing no fue válido, el texto se extrajo mal, el ahorro de batería estaba puesto o ya habías leído en páginas parte de un trozo, o todo, antes de leerlo aquí.</string>
     <string name="stats_empty">Aún no hay sesiones terminadas.</string>
     <string name="stats_caveat">Un solo lector y sin grupo de control. Un cambio en estos números puede deberse al entrenamiento, a la práctica de hacer estas pruebas, o a las dos cosas. La comparación más informativa es con tu propia línea base, y aun así es una observación, no una demostración.</string>
     <string name="stats_effective_note">Combinar velocidad y comprensión en un solo número es una idea de esta aplicación, no una medida reconocida: sirve para comparar tus sesiones entre sí.</string>
@@ -38,6 +38,7 @@
     <string name="stats_mode_comprehension_test">Test de comprensión</string>
     <string name="stats_mode_adaptive">Entrenamiento adaptativo</string>
     <string name="stats_mode_skimming">Exploración</string>
+    <string name="stats_mode_comfort">Lectura en páginas</string>
     <string name="stats_by_mode_note">Una media por modo: leer palabra a palabra, en grupos o sobre una página son condiciones distintas, y una media de todas juntas no describiría ninguna. El texto en dos columnas va aparte de la lectura convencional: con renglones de unos 18 caracteres no es la misma condición.</string>
 
     <!--
@@ -141,7 +142,10 @@
         <item quantity="one">Sobre %1$d lectura</item>
         <item quantity="other">Sobre %1$d lecturas</item>
     </plurals>
-    <string name="stats_card_probes_drawn">%1$d puntos son sondeos, marcados con un cuadro: leen por encima del techo a propósito, y se dibujan porque esta tarjeta no promedia nada.</string>
+    <plurals name="stats_card_probes_drawn">
+        <item quantity="one">%1$d punto es un sondeo, marcado con un cuadro: lee por encima del techo a propósito, y se dibuja porque esta tarjeta no promedia nada.</item>
+        <item quantity="other">%1$d puntos son sondeos, marcados con un cuadro: leen por encima del techo a propósito, y se dibujan porque esta tarjeta no promedia nada.</item>
+    </plurals>
 
     <!-- Velocidad sostenible: un WPM que lleva su comprensión en la definición (docs/04 §6.2). -->
     <string name="stats_card_sustainable_title">Velocidad sostenible</string>
@@ -150,11 +154,17 @@
     <string name="stats_card_sustainable_definition">La velocidad sostenible no es una velocidad de resultado: es la velocidad a la que la curva de este grupo cruza tu objetivo de comprensión, así que lleva la comprensión dentro de su definición. La curva y ese corte son un modelo de esta aplicación.</string>
     <string name="stats_card_sustainable_axis_y">Velocidad sostenible en WPM, de 0 a %1$d</string>
     <string name="stats_card_sustainable_axis_x">Un punto por cierre que dejó velocidad sostenible, del más antiguo al más reciente (%1$d), repartidos por orden y no por fecha</string>
-    <string name="stats_card_sustainable_description">Serie de %1$d puntos de velocidad sostenible, del primero, %2$d WPM, al último, %3$d WPM</string>
+    <plurals name="stats_card_sustainable_description">
+        <item quantity="one">Serie de %1$d punto de velocidad sostenible, de %2$d WPM</item>
+        <item quantity="other">Serie de %1$d puntos de velocidad sostenible, del primero, %2$d WPM, al último, %3$d WPM</item>
+    </plurals>
     <string name="stats_card_sustainable_last">Último punto</string>
     <string name="stats_card_band">± %1$d WPM</string>
     <string name="stats_card_band_none">sin ±</string>
-    <string name="stats_card_band_unknown">%1$d puntos no traen ±: su ajuste no dejó con qué calcularlo, y sin él no se dibuja ninguna banda. No es un ± 0.</string>
+    <plurals name="stats_card_band_unknown">
+        <item quantity="one">%1$d punto no trae ±: su ajuste no dejó con qué calcularlo, y sin él no se dibuja ninguna banda. No es un ± 0.</item>
+        <item quantity="other">%1$d puntos no traen ±: su ajuste no dejó con qué calcularlo, y sin él no se dibuja ninguna banda. No es un ± 0.</item>
+    </plurals>
     <string name="stats_card_target">Objetivo de comprensión</string>
     <string name="stats_card_target_value">%1$s bruta · %2$s corregida por azar, con %3$d opciones por pregunta</string>
     <string name="stats_card_target_today">El objetivo que sale es el de hoy: no se guarda el que había en cada ajuste, así que si lo cambiaste en Ajustes, la serie tiene un escalón que no es progreso.</string>
@@ -188,8 +198,14 @@
     <string name="stats_card_fatigue_axis_visual">Fatiga visual declarada, de 0 a %1$d</string>
     <string name="stats_card_fatigue_axis_mental">Fatiga mental declarada, de 0 a %1$d</string>
     <string name="stats_card_fatigue_axis_wpm">WPM real de la lectura, de 0 a %1$d</string>
-    <string name="stats_card_fatigue_description">Dispersión de %1$d lecturas medidas, %2$d de ellas sondeos. %3$s</string>
-    <string name="stats_card_fatigue_without_report">%1$d lecturas medidas no se dibujan: su sesión no declaró fatiga, y sin fatiga el punto no tiene altura. No van al 0, que diría «sin fatiga».</string>
+    <plurals name="stats_card_fatigue_description">
+        <item quantity="one">Dispersión de %1$d lectura medida (sondeos: %2$d). %3$s</item>
+        <item quantity="other">Dispersión de %1$d lecturas medidas (sondeos: %2$d). %3$s</item>
+    </plurals>
+    <plurals name="stats_card_fatigue_without_report">
+        <item quantity="one">%1$d lectura medida no se dibuja: su sesión no declaró fatiga, y sin fatiga el punto no tiene altura. No va al 0, que diría «sin fatiga».</item>
+        <item quantity="other">%1$d lecturas medidas no se dibujan: su sesión no declaró fatiga, y sin fatiga el punto no tiene altura. No van al 0, que diría «sin fatiga».</item>
+    </plurals>
     <string name="stats_card_fatigue_shared">%1$d puntos comparten la fatiga de su sesión: se declara una vez por sesión, y una sesión completa tiene varias lecturas.</string>
 
     <!-- Retrocesos: el eje es el WPM pedido, que es un control (docs/10 §179a). -->
@@ -197,7 +213,10 @@
     <string name="stats_card_backtracks_no_points">Todavía no hay ninguna lectura con retrocesos y velocidad pedida que dibujar.</string>
     <string name="stats_card_backtracks_axis_y">Retrocesos por cada 100 palabras, de 0 a %1$.1f</string>
     <string name="stats_card_backtracks_axis_x">WPM pedido, que es un control y no un resultado, de 0 a %1$d</string>
-    <string name="stats_card_backtracks_description">Dispersión de %1$d lecturas medidas, %2$d de ellas sondeos. %3$s</string>
+    <plurals name="stats_card_backtracks_description">
+        <item quantity="one">Dispersión de %1$d lectura medida (sondeos: %2$d). %3$s</item>
+        <item quantity="other">Dispersión de %1$d lecturas medidas (sondeos: %2$d). %3$s</item>
+    </plurals>
     <string name="stats_card_backtracks_left_out">Fuera del dibujo: %1$d lecturas de modos que no miden retrocesos —la página al ritmo del lector y su marcapasos, cuyas marcas de relectura no son retrocesos— y %2$d sin velocidad pedida, que no tienen dónde caer en el eje.</string>
 
     <!-- Transferencia: velocidad efectiva en texto no entrenado, en serie y con la línea base marcada. -->
@@ -205,8 +224,14 @@
     <string name="stats_card_transfer_no_points">Esta versión todavía no ofrece ninguna prueba de transferencia; llega en una fase posterior. Los puntos que pueda haber aquí son los de tu línea base, que es su referencia.</string>
     <string name="stats_card_transfer_axis_y">Velocidad efectiva, de 0 a %1$d</string>
     <string name="stats_card_transfer_axis_x">Sesiones de entrenamiento cerradas antes de cada prueba, de 0 a %1$d</string>
-    <string name="stats_card_transfer_description">Serie de %1$d pruebas de transferencia, %2$d de ellas de la línea base. %3$s</string>
-    <string name="stats_card_transfer_baseline">%1$d puntos son de la línea base, marcados con un cuadro: son la referencia con la que se compara lo demás.</string>
+    <plurals name="stats_card_transfer_description">
+        <item quantity="one">Serie de %1$d prueba de transferencia (de la línea base: %2$d). %3$s</item>
+        <item quantity="other">Serie de %1$d pruebas de transferencia (de la línea base: %2$d). %3$s</item>
+    </plurals>
+    <plurals name="stats_card_transfer_baseline">
+        <item quantity="one">%1$d punto es de la línea base, marcado con un cuadro: es la referencia con la que se compara lo demás.</item>
+        <item quantity="other">%1$d puntos son de la línea base, marcados con un cuadro: son la referencia con la que se compara lo demás.</item>
+    </plurals>
     <string name="stats_card_transfer_single_user">Un solo lector y sin grupo de control: esto es una observación y no una demostración. Un cambio puede venir del entrenamiento, de la práctica de hacer estas pruebas, o de las dos cosas.</string>
 
     <!-- Volumen: recuentos, ningún WPM y ninguna racha (docs/10 §127d). -->
@@ -226,7 +251,15 @@
     <string name="stats_card_drills_no_coefficient">Dos series sobre el mismo eje de tiempo y ningún coeficiente: con menos de cinco puntos un coeficiente sería ruido con tres decimales, y con un solo lector un valor p no diría nada. La tarjeta no afirma que una serie explique la otra.</string>
     <string name="stats_card_drills_evidence">La mejora en estos ejercicios puede ser específica de la tarea: lo habitual es mejorar en lo que se entrena y no en tareas distintas (Simons et al., 2016).</string>
     <string name="stats_card_drill_no_thresholds">Ninguna pasada dejó un umbral comparable, así que no hay serie que dibujar. Los motivos van debajo.</string>
-    <string name="stats_card_drill_description">Dos series sobre el mismo eje de tiempo: %1$d umbrales del ejercicio y %2$d lecturas medidas del mismo periodo</string>
+    <string name="stats_card_drill_description">Dos series sobre el mismo eje de tiempo: %1$s y %2$s</string>
+    <plurals name="stats_card_drill_description_thresholds">
+        <item quantity="one">%1$d umbral del ejercicio</item>
+        <item quantity="other">%1$d umbrales del ejercicio</item>
+    </plurals>
+    <plurals name="stats_card_drill_description_readings">
+        <item quantity="one">%1$d lectura medida del mismo periodo</item>
+        <item quantity="other">%1$d lecturas medidas del mismo periodo</item>
+    </plurals>
     <string name="stats_card_drill_axis_threshold">Trazo continuo: el umbral de cada pasada, de 0 a %1$s. Un umbral contra un extremo de la rejilla se dibuja hueco, porque es un límite y no una medida.</string>
     <string name="stats_card_drill_axis_unreadable">Trazo continuo: el umbral de cada pasada, dibujado por su forma. Su valor no se puede escribir aquí, porque este resumen guarda el umbral en fotogramas y una exposición se enseña en milisegundos, que es lo único comparable entre pantallas distintas. El número exacto está en «Ejercicios».</string>
     <string name="stats_card_drill_axis_reading">Trazo discontinuo: velocidad efectiva de las lecturas del mismo periodo, de 0 a %1$d, sobre %2$d lecturas. Las dos series tienen escalas distintas: se puede comparar la forma, no los valores.</string>
@@ -235,15 +268,24 @@
     <string name="stats_card_drill_inverted">El eje del umbral va del revés: una exposición se resuelve con menos tiempo cuando el umbral baja, así que la línea sube cuando el umbral baja.</string>
     <string name="stats_card_drill_trend_unreadable">Hay una recta ajustada a %1$d umbrales, y no se escribe aquí porque su unidad tampoco se puede escribir aquí.</string>
     <string name="stats_card_drill_left_out">%1$d de %2$d pasadas no están en la serie: %3$d con el periodo de fotograma medido distinto del declarado, %4$d paradas por ensayos marcados, %5$d de otro nivel, %6$d medidas con otro método de distancia, %7$d sin umbral y %8$d con una unidad de otra versión.</string>
-    <string name="stats_card_drill_power_save">%1$d pasadas se midieron con el ahorro de batería puesto. Siguen dibujadas, porque su fila no las saca de la serie; el paso de una sesión que las contenga sí queda fuera del análisis.</string>
+    <plurals name="stats_card_drill_power_save">
+        <item quantity="one">%1$d pasada se midió con el ahorro de batería puesto. Sigue dibujada, porque su fila no la saca de la serie; el paso de una sesión que la contenga sí queda fuera del análisis.</item>
+        <item quantity="other">%1$d pasadas se midieron con el ahorro de batería puesto. Siguen dibujadas, porque su fila no las saca de la serie; el paso de una sesión que las contenga sí queda fuera del análisis.</item>
+    </plurals>
 
     <!-- Retención: el eje es el retraso efectivo, y las tres maneras de estar vacía se dicen distinto. -->
     <string name="stats_card_retention_title">Retención</string>
     <string name="stats_card_retention_no_points">Todavía no hay ninguna prueba de retención que puntúe, así que no hay curva. Lo que hay de cada ventana, y por qué, va debajo.</string>
     <string name="stats_card_retention_axis_y">Comprensión bruta, del 0 al 100 por ciento</string>
     <string name="stats_card_retention_axis_x">Retraso efectivo desde el fin de la lectura, en horas, de 0 a %1$.1f. Nunca la etiqueta de la ventana.</string>
-    <string name="stats_card_retention_description">Curva de olvido con %1$d pruebas medidas, %2$d de ellas respondidas fuera de plazo. %3$s</string>
-    <string name="stats_card_retention_late">%1$d puntos llegaron fuera de plazo, marcados con un cuadro: van aparte con su retraso real y no se descartan.</string>
+    <plurals name="stats_card_retention_description">
+        <item quantity="one">Curva de olvido con %1$d prueba medida (respondidas fuera de plazo: %2$d). %3$s</item>
+        <item quantity="other">Curva de olvido con %1$d pruebas medidas (respondidas fuera de plazo: %2$d). %3$s</item>
+    </plurals>
+    <plurals name="stats_card_retention_late">
+        <item quantity="one">%1$d punto llegó fuera de plazo, marcado con un cuadro: va aparte con su retraso real y no se descarta.</item>
+        <item quantity="other">%1$d puntos llegaron fuera de plazo, marcados con un cuadro: van aparte con su retraso real y no se descartan.</item>
+    </plurals>
     <string name="stats_card_retention_immediate">Inmediata</string>
     <string name="stats_card_retention_min_10">10 minutos</string>
     <string name="stats_card_retention_hours_24">24 horas</string>
@@ -257,8 +299,15 @@
     <string name="stats_card_retention_below_floor">Con el reparto que tiene, esta ventana no va a dar ningún punto: recibe como mucho %1$d preguntas que puntúen y hacen falta %2$d. No es que aún no haya datos; es que no puede haberlos mientras el reparto sea este.</string>
     <string name="stats_card_retention_census">Pedidas %1$d · respondidas %2$d · sin puntuación %3$d · en recuento %4$d · fuera de plazo %5$d · sin plazo conocido %6$d · fuera del análisis %7$d</string>
     <string name="stats_card_retention_notified">Avisadas %1$d de %2$d.</string>
-    <string name="stats_card_retention_without_notice">%1$d citas vencieron sin que la aplicación avisara: no se le pidieron a nadie, así que no cuentan como omitidas. Eso dice algo de la aplicación, no de ti.</string>
+    <plurals name="stats_card_retention_without_notice">
+        <item quantity="one">%1$d cita venció sin que la aplicación avisara: no se le pidió a nadie, así que no cuenta como omitida. Eso dice algo de la aplicación, no de ti.</item>
+        <item quantity="other">%1$d citas vencieron sin que la aplicación avisara: no se le pidieron a nadie, así que no cuentan como omitidas. Eso dice algo de la aplicación, no de ti.</item>
+    </plurals>
     <string name="stats_card_retention_capped">Los recuentos son un mínimo: la consulta se llenó en %1$d citas, y esta fila cuenta desde el %2$s.</string>
+    <plurals name="stats_card_retention_reread_in_pages">
+        <item quantity="one">%1$d se respondió después de releer su trozo en páginas: no entra en la curva, porque la respuesta mediría también la relectura. Sigue contada entre las pedidas.</item>
+        <item quantity="other">%1$d se respondieron después de releer su trozo en páginas: no entran en la curva, porque la respuesta mediría también la relectura. Siguen contadas entre las pedidas.</item>
+    </plurals>
     <string name="stats_card_retention_own_texts">Las dos ventanas diferidas solo se miden en tus propios textos: a un texto curado le tocaría una tercera variante de preguntas, y esa variante no está escrita.</string>
     <!--
       El grafico principal del panel (docs/07 §8.1): WPM × comprensión. Las cadenas del selector, de
@@ -291,7 +340,10 @@
     <string name="stats_chart_curve_range">La curva se dibuja solo entre %1$d y %2$d WPM, que es el tramo en el que hay lecturas de este grupo: más allá, su forma la impone el modelo y no tus lecturas.</string>
     <string name="stats_chart_curve_refit">Esta curva se vuelve a ajustar ahora, con las observaciones que estás viendo, así que puede no dar el mismo número que la velocidad sostenible del perfil, que la calculó el ajuste de cada cierre.</string>
     <string name="stats_chart_curve_single_speed">Tus lecturas dibujadas de este grupo son todas a %1$d WPM, así que no se dibuja ninguna curva ni ninguna banda: con una sola velocidad no hay forma que dibujar. El ajuste de las %2$d observaciones sigue existiendo, y de él sale la velocidad sostenible.</string>
-    <string name="stats_chart_few">%1$d observaciones de las %2$d que la curva necesita: se dibujan los puntos y no se ajusta ninguna curva, ninguna banda y ninguna velocidad sostenible.</string>
+    <plurals name="stats_chart_few">
+        <item quantity="one">%1$d observación de las %2$d que la curva necesita: se dibujan los puntos y no se ajusta ninguna curva, ninguna banda y ninguna velocidad sostenible.</item>
+        <item quantity="other">%1$d observaciones de las %2$d que la curva necesita: se dibujan los puntos y no se ajusta ninguna curva, ninguna banda y ninguna velocidad sostenible.</item>
+    </plurals>
     <string name="stats_chart_previous_hide">Quitar la curva de hace %1$d observaciones</string>
     <string name="stats_chart_previous_legend">Línea de trazos: la curva de hace %1$d observaciones, del mismo grupo. Sin banda: dos bandas superpuestas no se leen.</string>
     <string name="stats_chart_previous_flat">La curva de hace %1$d observaciones tampoco se dibuja, por lo mismo: a una sola velocidad no hay forma que dibujar.</string>

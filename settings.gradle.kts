@@ -71,6 +71,8 @@ include(":data:library")
 include(":data:sessions")
 include(":data:ingest-pdf")
 include(":data:ingest-text")
+// Fase 11: el EPUB (docs/05 §2.2, G598), el módulo 44 de docs/02 §3; el único con Jsoup.
+include(":data:ingest-epub")
 // Fase 3: el corpus curado empaquetado en assets (docs/02 §3, docs/06 §2).
 include(":data:corpus")
 include(":data:export")
@@ -91,6 +93,8 @@ include(":feature:settings")
 include(":feature:drills")
 // Fase 8: el preregistro, el informe de un experimento y las pruebas de transferencia (docs/08 §2–§4).
 include(":feature:experiments")
+// Fase 11: el lector cómodo, un libro propio leído en páginas fuera de la medida (G602–G613), el módulo 45.
+include(":feature:bookreader")
 
 // Fase 3: el validador del JSON del corpus curado (docs/02 §3, docs/06 §2.3). Aplicación de
 // consola en JVM puro: no entra en el APK, y `lectio.quality` impide que nadie la enlace.

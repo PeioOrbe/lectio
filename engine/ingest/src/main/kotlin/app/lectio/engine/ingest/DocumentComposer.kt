@@ -1,5 +1,6 @@
 package app.lectio.engine.ingest
 
+import app.lectio.core.model.TextStyles
 import app.lectio.engine.ingest.cleaners.CharacterNormalizer
 
 /**
@@ -15,6 +16,14 @@ data class ComposedText(
     val footnotes: List<String> = emptyList(),
     /** Las entradas de la bibliografía apartada (docs/10 §64b), una por elemento. */
     val bibliography: List<String> = emptyList(),
+    /**
+     * La cursiva, la negrita, las citas, los cambios de escena y los títulos de todos los niveles, con
+     * offsets exactos sobre [body] (fase 11, G599): lo que se guarda en `texts/{id}.styles` y pinta el lector
+     * cómodo. No entran en el cuerpo ni en su huella. [TextStyles.EMPTY] en lo que no sale de componer un
+     * documento —el texto pegado, el editado en la revisión—: quien edita los recoloca con [StyleRemap]. En
+     * un documento con geometría (el PDF) son solo sus títulos: ni cursiva ni negrita ([StyleCollector]).
+     */
+    val styles: TextStyles = TextStyles.EMPTY,
 )
 
 /**
@@ -46,18 +55,25 @@ data class Heading(
  * - aparta las notas y la bibliografía, cada una con sus propias uniones;
  * - quita los espacios de los extremos de cada línea y deja uno solo donde había varios, y descarta
  *   las líneas vacías, que cuentan como fin de párrafo;
- * - escribe como «-» el guion blando que acaba una línea y quita los demás ([tidy]).
+ * - escribe como «-» el guion blando que acaba una línea y quita los demás ([tidy]);
+ * - y, sin cambiar nada de lo anterior, calcula los estilos del cuerpo ([ComposedText.styles], fase 11):
+ *   la cursiva y la negrita de los trozos de cuerpo —solo sin geometría, donde el extractor las declara; la
+ *   negrita que un PDF deduce de su fuente no se pinta—, las citas en bloque por párrafos, los cambios de
+ *   escena —también el de una línea que no es de cuerpo, que pasa a la siguiente que sí lo es— y los
+ *   títulos. El detalle, en [StyleCollector].
  *
  * Las líneas que no son de cuerpo no cortan el flujo: una nota al pie entre el final de una página
  * y el principio de la siguiente no impide unir las dos líneas de cuerpo que la rodean.
  */
 object DocumentComposer {
     fun compose(doc: DocumentModel): ComposedText {
-        val composition = Composition(mergeHeadings = doc.meta.hasGeometry)
+        val composition = Composition(mergeHeadings = doc.meta.hasGeometry, runStyles = !doc.meta.hasGeometry)
         for (line in doc.allLines()) {
+            // la marca va con la línea que sea; la recoge la primera de cuerpo con texto
+            if (line.sceneBreakBefore) composition.sceneBreak()
             val text = tidy(line.text)
             when (line.role) {
-                LineRole.BODY -> composition.body(text, line.breakAfter)
+                LineRole.BODY -> composition.body(line, text)
                 LineRole.HEADING -> if (text.isNotEmpty()) composition.heading(text, line.headingLevel)
                 LineRole.FOOTNOTE -> if (text.isNotEmpty()) composition.footnotes.append(text, line.breakAfter)
                 LineRole.BIBLIOGRAPHY -> if (text.isNotEmpty()) composition.bibliography.append(text, line.breakAfter)
@@ -92,25 +108,34 @@ object DocumentComposer {
 
     /**
      * El estado de una composición: los tres flujos y los títulos que esperan su primer párrafo. Con
-     * [mergeHeadings], un título seguido de otro del mismo nivel sin cuerpo en medio se une a él.
+     * [mergeHeadings], un título seguido de otro del mismo nivel sin cuerpo en medio se une a él. Con
+     * [runStyles], la cursiva y la negrita de los trozos dan tramos ([StyleCollector]).
      */
-    private class Composition(private val mergeHeadings: Boolean) {
+    private class Composition(
+        private val mergeHeadings: Boolean,
+        runStyles: Boolean,
+    ) {
         val bodyFlow = FlowBuilder()
         val footnotes = FlowBuilder()
         val bibliography = FlowBuilder()
         private val headings = ArrayList<Heading>()
         private val pending = ArrayList<PendingHeading>()
+        private val styles = StyleCollector(runStyles)
         private var lastWasHeading = false
 
+        fun sceneBreak() = styles.sceneBreak()
+
+        /** La línea de cuerpo [line], ya arreglada como [text]. */
         fun body(
+            line: TextLine,
             text: String,
-            breakAfter: LineBreak,
         ) {
             if (text.isEmpty()) {
                 bodyFlow.breakParagraph()
             } else {
-                val start = bodyFlow.append(text, breakAfter)
+                val start = bodyFlow.append(text, line.breakAfter)
                 flushHeadings(start)
+                styles.bodyLine(line, text, start)
             }
             lastWasHeading = false
         }
@@ -132,7 +157,14 @@ object DocumentComposer {
         fun build(): ComposedText {
             val body = bodyFlow.build()
             flushHeadings(body.length)
-            return ComposedText(body, headings.toList(), footnotes.paragraphs(), bibliography.paragraphs())
+            val all = headings.toList()
+            return ComposedText(
+                body = body,
+                headings = all,
+                footnotes = footnotes.paragraphs(),
+                bibliography = bibliography.paragraphs(),
+                styles = styles.build(body, all),
+            )
         }
 
         private fun flushHeadings(at: Int) {

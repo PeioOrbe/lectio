@@ -205,7 +205,10 @@ class FakeSessions(
     override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> =
         steps.values.filter { it.sessionId == sessionId }.sortedBy { it.stepIndex }
 
-    override suspend fun close(closed: SessionRecord): Boolean {
+    override suspend fun close(
+        closed: SessionRecord,
+        addToTotals: Boolean,
+    ): Boolean {
         val wasOpen = sessions[closed.id]?.isOpen == true
         sessions[closed.id] = closed
         if (wasOpen) closes++

@@ -31,7 +31,8 @@ enum class ModeFamily {
          * La familia de un modo, o null si el modo no lee un texto con un ritmo propio y por tanto no
          * tiene bucket: el ejercicio de campo visual, la prueba de comprensión sobre un texto ya leído,
          * la exploración declarada y [ReadingMode.ADAPTIVE], que es la sesión compuesta y cuyos bloques
-         * llevan cada uno su modo.
+         * llevan cada uno su modo. Y [ReadingMode.COMFORT] (fase 11, G576): lee un texto, pero a gusto y
+         * fuera de la medida, así que no es una observación del adaptativo y no tiene bucket que mover.
          *
          * El `when` es exhaustivo a propósito: un modo nuevo no compila hasta que diga su familia, y
          * `AdaptiveFamiliesTest` comprueba además que la tabla cubre todos los valores.
@@ -45,6 +46,7 @@ enum class ModeFamily {
             ReadingMode.COMPREHENSION_TEST,
             ReadingMode.ADAPTIVE,
             ReadingMode.SKIMMING,
+            ReadingMode.COMFORT,
             -> null
         }
     }

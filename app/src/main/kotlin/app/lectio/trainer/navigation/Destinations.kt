@@ -18,10 +18,18 @@ data class Import(val shared: Boolean = false)
 
 /**
  * Importar un fichero (docs/05, fase 2): PDF, TXT o Markdown, con su revisión. Sin [uri] se abre el
- * selector del sistema; con ella, el fichero que otra app compartió.
+ * selector del sistema; con ella, el fichero que otra app compartió o uno nuevo de la carpeta vigilada.
+ *
+ * Con [watchedDocumentId] (fase 11, G649), [uri] es ese documento de la carpeta vigilada, y la importación lo da por
+ * visto al guardarlo —solo si lo que se guarda es ese fichero—. `ImportFileViewModel` lo lee del `SavedStateHandle`
+ * **con esta misma clave** (`WATCHED_DOCUMENT_ID`): renombrarla compila y deja el documento como nuevo para siempre, y
+ * lo que lo nota es `LectioNavGraphTest`. Se llega con `importWatched`.
  */
 @Serializable
-data class ImportFile(val uri: String? = null)
+data class ImportFile(
+    val uri: String? = null,
+    val watchedDocumentId: String? = null,
+)
 
 /** La ficha de un texto: capítulos, trozos, seguir o repetir (docs/10 §70d). */
 @Serializable
@@ -65,6 +73,14 @@ data class Reader(
      * marcador del libro y no mira [segmentId], así que quien la pide no tiene que saber por dónde va.
      */
     val continuous: Boolean = false,
+    /**
+     * **Entrenar desde una palabra** (fase 11): «Entrenar desde aquí» en el lector en páginas pide leer de
+     * corrido el trozo [segmentId] desde esta palabra, contada desde 0 dentro del trozo —la primera de la
+     * página a la vista (G627)—, en vez de desde el marcador. Solo vale con [continuous] y sin [sessionId], y
+     * una entrada restaurada tras matar el proceso no la vuelve a usar: retoma la sesión que abrió. No va al
+     * snapshot: dice dónde empezar, no cómo se presenta.
+     */
+    val startWord: Int? = null,
 )
 
 /**
@@ -150,13 +166,41 @@ data class RetentionProbe(val probeId: String)
  * serie, racha ni adaptativo puede contarlas aunque alguien se olvide de filtrarlas. Tampoco abre ni cierra
  * nada: salir sin entregar deja el cuestionario empezado, y volver con el mismo alcance lo retoma.
  *
- * Se llega desde la ficha del texto, **cuando quieras** —es la entrada que `ReachableDestinationsTest` ata por
- * su nombre—, y desde el resumen de la tanda al terminar el libro, que lo pone en lugar del lector.
+ * Se llega por tres caminos. Desde la ficha del texto, **cuando quieras**: es la entrada que
+ * `ReachableDestinationsTest` ata por su nombre. Desde el resumen de una tanda de corrido, que lo pone en lugar
+ * del lector: el del libro al terminarlo, o el del último capítulo que la tanda dejó leído entero al pararla
+ * (fase 11, G609). Y desde el lector en páginas (fase 11), que lo abre **encima**, con atrás de vuelta a la
+ * misma página: el de un capítulo desde su página «Fin del capítulo» o desde el índice, y el del libro desde
+ * «Fin».
  * `BookQuizViewModel` lee [textId] del `SavedStateHandle` **con esta misma clave**: renombrarla compila y deja
  * la pantalla sin saber de qué libro preguntar, y lo que lo nota es `LectioNavGraphTest`.
+ *
+ * Con [chapterSegmentId] (fase 11, G595 y G631), el cuestionario **del capítulo** de ese segmento CHAPTER, con
+ * las preguntas de lo leído de él: otro alcance del mismo cuestionario, que tampoco es una medida. Sin él, el
+ * del libro. `BookQuizViewModel` lo lee con esta misma clave, `savedState["chapterSegmentId"]`.
  */
 @Serializable
-data class BookQuiz(val textId: String)
+data class BookQuiz(
+    val textId: String,
+    val chapterSegmentId: String? = null,
+)
+
+/**
+ * **El lector en páginas** (fase 11, el lector cómodo): el texto propio [textId] leído página a página, a gusto y
+ * **fuera de la medida** (`ReadingMode.COMFORT`, G577): no es una condición de lectura, no pasa por el adaptativo
+ * y al salir no deja resumen ni preguntas. Aterriza en el marcador del libro, el mismo que «Seguir leyendo»; con
+ * [bodyOffset], en la página de ese offset del cuerpo, solo la primera vez que esta entrada aterriza.
+ *
+ * Se llega desde la ficha («Leer en páginas»). Desde aquí, «Entrenar desde aquí» abre el RSVP de corrido encima,
+ * y al pararlo el RSVP apunta en **esta entrada** dónde se quedó (G628), para que al volver se aterrice ahí; y los
+ * cuestionarios del capítulo y del libro se abren encima, con atrás de vuelta a la misma página. Un texto curado o
+ * quitado no se abre aunque se llegue aquí por una ruta restaurada: el lector dice por qué y vuelve (G579).
+ */
+@Serializable
+data class BookReader(
+    val textId: String,
+    val bodyOffset: Int? = null,
+)
 
 /** El bloque de calibración de docs/08 §7; también por el deep link `lectio://calibration`, que usa `/timing`. */
 @Serializable
@@ -165,8 +209,16 @@ data object Calibration
 @Serializable
 data object Settings
 
+/**
+ * La biblioteca (docs/05 §6, fase 11 capa E). Con [author] o [series], abre en esa pestaña con el grupo de ese autor o
+ * esa serie (G661): son los enlaces de la ficha, por `showInLibrary`. `LibraryViewModel` los lee del
+ * `SavedStateHandle` **con estas mismas claves** (`AUTHOR`, `SERIES`), una vez al crearse.
+ */
 @Serializable
-data object Library
+data class Library(
+    val author: String? = null,
+    val series: String? = null,
+)
 
 @Serializable
 data object Train

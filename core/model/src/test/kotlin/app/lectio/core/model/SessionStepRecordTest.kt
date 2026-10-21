@@ -38,6 +38,8 @@ class SessionStepRecordTest : StringSpec({
             ReadingMode.ADAPTIVE to BlockKind.REAL_TEXT,
             ReadingMode.SKIMMING to BlockKind.REAL_TEXT,
             ReadingMode.CONVENTIONAL_PACED to BlockKind.REAL_TEXT,
+            // fase 11: las páginas del lector cómodo, como el `ELSE` de la tabla de la migración 6 → 7
+            ReadingMode.COMFORT to BlockKind.REAL_TEXT,
         ).also { it.keys shouldBe ReadingMode.entries.toSet() }
             .forEach { (mode, kind) -> withClue(mode) { SessionStepRecord.kindFor(mode) shouldBe kind } }
     }

@@ -13,7 +13,9 @@ import app.lectio.domain.QueueProblem
 
 /**
  * El cuestionario del libro (fase 9): unas quince preguntas que el modelo del PC escribió sobre lo ya leído
- * de un texto propio, por trozos, por capítulos y del libro entero.
+ * de un texto propio, por trozos, por capítulos y del libro entero. Desde la fase 11 (G595), también el de **un
+ * capítulo** —unas ocho, de sus trozos leídos y del capítulo entero, nunca del libro—, con la misma pantalla y
+ * su título ([BookQuizSubject]).
  *
  * **No es una medida, y la pantalla lo dice en todos sus estados**: sus respuestas no van a `answer` ni a
  * ninguna sesión, así que no cuentan en ninguna media ni mueven el adaptativo. Por lo mismo no enseña nunca
@@ -151,8 +153,29 @@ sealed interface BookQuizUiState {
 }
 
 /**
+ * De qué es el cuestionario que se pidió: del libro, como en la fase 9, o de un capítulo (fase 11, G595), que
+ * es lo que dice el título de la pantalla en todos sus estados. Lo decide la ruta (`BookQuiz.chapterSegmentId`)
+ * y no lo que se lee después: «Preguntas del capítulo «X»» sale ya mientras se carga.
+ */
+sealed interface BookQuizSubject {
+    /** El libro leído hasta ahí. */
+    data object Book : BookQuizSubject
+
+    /**
+     * Un capítulo, por su título tal como vino ([BookQuizGroupLabel.Chapter]) o, si no lo tiene, lo de antes del
+     * primer título ([BookQuizGroupLabel.UntitledStart]) (D12). [label] es null mientras no se ha leído el
+     * capítulo, o si no se pudo leer o ya no es un capítulo de este texto: el título dice entonces «del
+     * capítulo» sin nombrarlo, que es lo único que se sabe.
+     */
+    data class Chapter(val label: BookQuizGroupLabel?) : BookQuizSubject
+}
+
+/**
  * Sobre qué se hizo el cuestionario: el alcance congelado al crearlo, o el de hoy mientras se espera. Con el
  * libro sin terminar se dice cuánto se había leído, porque las preguntas son solo de eso (docs/07 §5).
+ *
+ * En uno de capítulo ([BookQuizSubject.Chapter]), [chunksRead] y [chunkCount] son los **del capítulo** y
+ * [bookFinished] el del libro (G631): lo que se dice es lo leído del capítulo, y [bookFinished] no se enseña.
  */
 data class BookQuizScope(
     val bookFinished: Boolean,
@@ -300,7 +323,7 @@ internal fun scopeNoteOf(level: SummaryLevel): Int? = when (level) {
  * Un capítulo por su título tal como vino; sin capítulo, el texto no los tiene; con el título vacío, es lo de
  * antes del primer título (D12).
  */
-private fun chapterLabelOf(
+internal fun chapterLabelOf(
     chapterSegmentId: String?,
     chapterLabel: String,
 ): BookQuizGroupLabel = when {

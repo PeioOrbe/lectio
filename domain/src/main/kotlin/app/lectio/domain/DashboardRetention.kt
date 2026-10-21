@@ -44,6 +44,10 @@ import kotlinx.coroutines.flow.first
  *   propósito** (docs/06 §7), y leer esos tres como el techo de la ventana inmediata la declaraba incapaz
  *   de medir cuando una lectura normal le da seis. Los recuentos de una respuesta ya no están en el tipo
  *   con el que se decide ([Answered]), para que la inferencia no se pueda volver a escribir.
+ * - **Una sonda respondida tras releer su trozo en páginas no es un punto** (fase 11, G596): la respuesta
+ *   mediría también la relectura. Sale de la curva y se queda contada en el censo, que lo dice
+ *   ([RetentionCensus.rereadInPages], [rereadInPages]). **Solo las sondas**, las dos ventanas con cita: la
+ *   inmediata y los diez minutos no miran relecturas, y por qué está en `LoadRetentionCard.unscheduledWindow`.
  *
  * Lo que **no** hace: corregir por azar. Las comprensiones de aquí son **brutas** (docs/04 §7.1), la misma
  * escala que `session.comprehension` y que `retention_probe.score`.
@@ -124,6 +128,13 @@ data class RetentionPoint(
  *   límite y el corte dentro** y cada recuento es un mínimo. Quien lo enseñe tiene que decirlo, y por eso
  *   no es un `Boolean`: un denominador acotado presentado como el denominador infla la tasa de respuesta, y
  *   «acotado» sin decir desde cuándo no se puede escribir en la pantalla.
+ * @property rereadInPages pedidas y respondidas **después de releer su trozo en páginas** ([rereadInPages],
+ *   G596): no entran en la curva, porque la respuesta mediría también la relectura, y la tarjeta lo dice.
+ *   Como [excludedFromAnalysis], es de la **ventana** y no de la fila —una sonda que no está en la curva no
+ *   tiene fila— y se cuenta solo entre las que no están ya fuera del análisis, para que una sonda no salga
+ *   dos veces. Siguen en [requested]: se pidieron y se respondieron, y sacarlas del denominador las haría
+ *   pasar por no pedidas. 0 en las dos ventanas sin cita, que no son sondas y no miran relecturas: el
+ *   porqué, en `LoadRetentionCard.unscheduledWindow`.
  */
 @Suppress("LongParameterList") // un recuento por casilla: juntarlos en un tipo escondería cuál falta
 data class RetentionCensus(
@@ -137,6 +148,7 @@ data class RetentionCensus(
     val withoutKnownDelay: Int = 0,
     val excludedFromAnalysis: Int = 0,
     val reach: CensusReach = CensusReach.Complete,
+    val rereadInPages: Int = 0,
 ) {
     init {
         require(requested > 0) {
@@ -156,6 +168,7 @@ data class RetentionCensus(
         require(late in 0..answered && withoutKnownDelay in 0..answered) {
             "de $answered respondidas, $late fuera de plazo y $withoutKnownDelay sin plazo conocido"
         }
+        require(rereadInPages in 0..requested) { "$rereadInPages releídas en páginas de $requested pedidas" }
     }
 }
 
@@ -366,14 +379,17 @@ class LoadRetentionCard(
     ): RetentionCard {
         require(censusLimit > 0) { "el censo se pide acotado y con un límite positivo: $censusLimit" }
         val rows = sessions.observeAll().first().filter { !it.isOpen }.associateBy { it.id }
-        val steps = dashboard.observeSteps().first().filter { it.sessionId in rows }
+        val allSteps = dashboard.observeSteps().first()
+        val steps = allSteps.filter { it.sessionId in rows }
         val answers = dashboard.observeUnscheduledRetentionAnswers().first()
         val curve = retention.observeCurvePoints().first()
         val elapsed = retention.elapsedProbes(asOf = asOf, since = null, limit = censusLimit)
         val unscheduled = UNSCHEDULED.map { bucket -> unscheduledWindow(bucket, rows, steps, answers) }
         // El corte: la cita más antigua que entró, y solo si la consulta llenó su límite (CensusReach).
         val cut = elapsed.takeIf { it.size >= censusLimit }?.minOfOrNull { it.probe.scheduledFor }
-        val deferred = deferredWindows(curve, elapsed, rows, reachOf(censusLimit, cut))
+        // Las releídas en páginas, con **todos** los pasos: la relectura puede seguir abierta (G596).
+        val reread = rereadInPagesAmong(elapsed.map { it.probe }, allSteps, sessions)
+        val deferred = deferredWindows(curve, elapsed, rows, reachOf(censusLimit, cut), reread)
         return RetentionCard(windows = unscheduled + deferred)
     }
 
@@ -400,6 +416,20 @@ class LoadRetentionCard(
      *   [RetentionWindowSeries.BelowFloor]: es lo que le pasa a la de diez minutos con el reparto 3 + 3, y
      *   **nunca** a la inmediata, que no tiene tope;
      * - lo demás es [RetentionWindowSeries.Measurable].
+     *
+     * **Aquí no se miran las relecturas en páginas** (G596), y no porque no puedan pasar. La de diez minutos
+     * es un paso de la completa, que se puede dejar y retomar durante 30 minutos, y el par prefiere textos
+     * propios, que el lector cómodo deja abrir (`ComfortReading.applies`): el trozo se puede releer en
+     * páginas entre su lectura, el paso 3, y sus preguntas a diez minutos, el 10.
+     * Pero con el único plan que crea ese paso (`PlanSteps.full`, tres ítems) la ventana no llega al suelo
+     * de G51 y **no da ningún punto**: sus respuestas se cuentan como recuento, y la relectura no mueve nada
+     * de la curva. Y G596 es una decisión sobre las **sondas**, que el paquete marca en `probes.csv`; estas
+     * respuestas viven en `answer`, sin esa marca, y apartarlas solo aquí haría que la tarjeta y el paquete
+     * dijeran cosas distintas (P4). El día que un plan le dé a los diez minutos el suelo, sus puntos
+     * existirán y G596 tendrá que llegar aquí y a `answers.csv`: lo vigila un test (`RetentionRereadsTest`),
+     * que se pone en rojo en cuanto el plan llegue al suelo. La inmediata tampoco las mira: su comprensión
+     * es la de la propia lectura, la que usan también el panel y el adaptativo, y si una relectura entre leer
+     * y responder debe apartarla no es algo que decida esta tarjeta.
      */
     private fun unscheduledWindow(
         bucket: DelayBucket,
@@ -590,16 +620,21 @@ class LoadRetentionCard(
      * **Una ventana sin ninguna cita pedida sale como [RetentionWindowSeries.NeverAsked]** —con las que
      * vencieron sin aviso dentro— y no como dos series vacías: hoy `retention_probe` está vacía y cuatro
      * series vacías en la pantalla se leerían como cuatro medidas que salieron sin datos.
+     *
+     * **Las releídas en páginas** ([reread], G596) salen de la curva y de las filas, como las de sesiones
+     * excluidas, y se quedan en el censo de la ventana con su propio recuento
+     * ([RetentionCensus.rereadInPages]): se pidieron y se respondieron, y lo que no vale es su respuesta.
      */
     private fun deferredWindows(
         curve: List<RetentionCurvePoint>,
         elapsed: List<ElapsedProbe>,
         sessions: Map<String, SessionRecord>,
         reach: CensusReach,
+        reread: Set<String>,
     ): List<RetentionWindowSeries> {
         val counted = elapsed.mapTo(mutableSetOf()) { it.probe.id }
         val timed = curve
-            .filter { it.probe.id in counted }
+            .filter { it.probe.id in counted && it.probe.id !in reread }
             .mapNotNull { point -> RetentionWindows.classify(point.probe)?.let { timing -> point to timing } }
         return RetentionWindows.nominals.keys.flatMap { bucket ->
             val own = elapsed.filter { it.probe.delayBucket == bucket }
@@ -615,7 +650,7 @@ class LoadRetentionCard(
                 if (requested.isEmpty()) {
                     RetentionWindowSeries.NeverAsked(group, elapsedWithoutNotice = own.size)
                 } else {
-                    seriesOf(group, row, censusOf(requested, own.size, row, sessions, reach))
+                    seriesOf(group, row, censusOf(requested, own.size, row, sessions, reach, reread))
                 }
             }
         }
@@ -632,28 +667,37 @@ class LoadRetentionCard(
      * conjunto que la media. Lo que sigue siendo de la ventana —[requested] y las citas— es lo que no tiene
      * fila: una cita no llega tarde (ver [RetentionCensus]).
      *
-     * [reach] viaja dentro porque las citas salen de una consulta acotada: ver [RetentionCensus.reach].
+     * [reach] viaja dentro porque las citas salen de una consulta acotada: ver [RetentionCensus.reach]. Las
+     * de [reread] se cuentan aparte solo si no están ya fuera del análisis: una sonda no sale dos veces.
      */
+    @Suppress("LongParameterList") // lo que describe la fila y lo que es de la ventana, cada cosa con su nombre
     private fun censusOf(
         requested: List<ElapsedProbe>,
         elapsed: Int,
         row: List<Pair<RetentionCurvePoint, RetentionTiming>>,
         sessions: Map<String, SessionRecord>,
         reach: CensusReach,
-    ): RetentionCensus = RetentionCensus(
-        requested = requested.size,
-        notified = requested.count { it.probe.notifiedAt != null },
-        elapsedWithoutNotice = elapsed - requested.size,
-        answered = row.size,
-        // `retention_probe` no dice cuántos ítems tenía la sonda: ver RetentionCensus.inCount
-        inCount = 0,
-        unscored = row.count { (point, _) -> point is RetentionCurvePoint.Unscored },
-        late = row.count { (_, timing) -> timing.group.late },
-        // el retraso efectivo de una sonda respondida sale siempre de su cita (RetentionWindows)
-        withoutKnownDelay = 0,
-        excludedFromAnalysis = requested.count { sessions[it.probe.originSessionId]?.excludedFromAnalysis == true },
-        reach = reach,
-    )
+        reread: Set<String>,
+    ): RetentionCensus {
+        val (excluded, inAnalysis) = requested.partition {
+            sessions[it.probe.originSessionId]?.excludedFromAnalysis == true
+        }
+        return RetentionCensus(
+            requested = requested.size,
+            notified = requested.count { it.probe.notifiedAt != null },
+            elapsedWithoutNotice = elapsed - requested.size,
+            answered = row.size,
+            // `retention_probe` no dice cuántos ítems tenía la sonda: ver RetentionCensus.inCount
+            inCount = 0,
+            unscored = row.count { (point, _) -> point is RetentionCurvePoint.Unscored },
+            late = row.count { (_, timing) -> timing.group.late },
+            // el retraso efectivo de una sonda respondida sale siempre de su cita (RetentionWindows)
+            withoutKnownDelay = 0,
+            excludedFromAnalysis = excluded.size,
+            reach = reach,
+            rereadInPages = inAnalysis.count { it.probe.id in reread },
+        )
+    }
 
     private fun seriesOf(
         group: RetentionGroup,

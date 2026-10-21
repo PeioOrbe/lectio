@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="BookId">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
+    <dc:identifier id="BookId" opf:scheme="UUID">urn:uuid:0b6f2d64-7c1e-4f8a-b3d2-9e5a4c3b2a10</dc:identifier>
+    <dc:title>Dos tratados</dc:title>
+    <dc:creator opf:role="aut" opf:file-as="Anónimo">Anónimo</dc:creator>
+    <dc:creator opf:role="aut" opf:file-as="Cervantes, Miguel de">Miguel de Cervantes</dc:creator>
+    <dc:creator opf:role="edt">Equipo de pruebas</dc:creator>
+    <dc:language>es-ES</dc:language>
+    <meta name="cover" content="img-portada"/>
+  </metadata>
+  <manifest>
+    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+    <item id="tratado1" href="Text/Tratado%20primero.xhtml" media-type="application/xhtml+xml"/>
+    <item id="molinos" href="Text/molinos.xhtml" media-type="application/xhtml+xml"/>
+    <item id="vineta" href="Images/vineta.png" media-type="image/png"/>
+    <item id="img-portada" href="Images/cubierta.png" media-type="image/png"/>
+  </manifest>
+  <spine toc="ncx">
+    <itemref idref="tratado1"/>
+    <itemref idref="molinos"/>
+  </spine>
+</package>

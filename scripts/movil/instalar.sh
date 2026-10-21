@@ -125,7 +125,7 @@ adb_shell() { adb_ shell "$@" | tr -d '\r'; }
 # un `| grep -q` o un `| head -1` que deja de leer antes de tiempo mata de SIGPIPE a quien escribe y la tubería
 # «falla» aunque haya encontrado lo que buscaba: con la salida larga de dumpsys, una comprobación se daría por
 # superada sin mirar, o el script moriría sin decir nada.
-package_dump() { adb_shell dumpsys package "$APP_ID" || die "No consigo leer el estado de Lectio en el móvil."; }
+package_dump() { adb_shell dumpsys package "$APP_ID" || die "No consigo leer el estado de Lectio en $EL_D."; }
 version_in() { sed -n '/^ *versionCode=[0-9]/{s/^ *versionCode=\([0-9][0-9]*\).*/\1/p;q;}' <<< "$1"; }
 
 # Instalar encima mata el proceso: con una lectura en marcha, el bloque se cortaría a medias.
@@ -169,7 +169,7 @@ EXPECTED="$(grep -m1 -E '^[0-9a-f]{64}$' "$HUELLA_FILE" || true)"
 
 git diff --quiet && git diff --cached --quiet \
   || die "Hay cambios sin commitear en ficheros versionados." \
-    "Lo que va al móvil es un commit, para que su número diga después con qué código se abrió cada sesión."
+    "Lo que se instala es un commit, para que su número diga después con qué código se abrió cada sesión."
 # Lo que no está en git también se compila: un .kt, un esquema de Room, un JSON del corpus o un módulo de Hilt
 # nuevos sin `git add` entrarían en el APK, y la etiqueta nombraría un commit que no los tiene.
 UNTRACKED="$(git ls-files --others --exclude-standard \
@@ -191,7 +191,7 @@ tag_commit() { git rev-list -n 1 "$PREFIX$1" 2> /dev/null || true; }
 # hacia abajo).
 if [[ "$LATEST_TAG" -gt 0 ]] && ! git merge-base --is-ancestor "$(tag_commit "$LATEST_TAG")" HEAD; then
   die "Este commit no contiene lo último que se instaló ($PREFIX$LATEST_TAG)." \
-    "Su código puede ser más viejo que el del móvil, y su base no se abriría. Compila desde una rama que lo contenga" \
+    "Su código puede ser más viejo que el instalado, y su base no se abriría. Compila desde una rama que lo contenga" \
     "(git merge $PREFIX$LATEST_TAG), o desde la propia etiqueta si quieres reinstalar esa."
 fi
 
@@ -204,16 +204,17 @@ if [[ -z "$SERIAL" ]]; then
   for d in "${DEVICES[@]}"; do
     if [[ "${d#* }" == device ]]; then READY+=("${d%% *}"); else NOT_READY+=("$d"); fi
   done
-  [[ ${#DEVICES[@]} -gt 0 ]] || die "No hay ningún móvil conectado." \
-    "En el móvil: Ajustes → Información del teléfono → toca 7 veces «Número de compilación»;" \
-    "después, Opciones de desarrollador → Depuración USB. Conéctalo y vuelve a ejecutar esto."
+  [[ ${#DEVICES[@]} -gt 0 ]] || die "No hay ningún móvil ni tableta conectados." \
+    "En el móvil: Ajustes → Información del teléfono; en una tableta Samsung: Ajustes → Información de la tableta" \
+    "→ Información de software. Toca 7 veces «Número de compilación» y después, en Opciones de desarrollador," \
+    "activa Depuración USB. Conéctalo y vuelve a ejecutar esto."
   # Con uno sin autorizar y otro listo, elegir solo podría ser elegir el que no era.
   [[ ${#NOT_READY[@]} -eq 0 ]] || die "Hay un dispositivo que no está listo: ${NOT_READY[*]}." \
-    "Si es tu móvil, desbloquéalo y acepta el aviso «¿Permitir depuración USB?». Para elegir otro: -s SERIE."
+    "Si es tu móvil o tu tableta, desbloquéalo y acepta el aviso «¿Permitir depuración USB?». Para elegir otro: -s SERIE."
   [[ ${#READY[@]} -eq 1 ]] || die "Hay más de un dispositivo: ${READY[*]}." "Elige uno con -s SERIE."
   SERIAL="${READY[0]}"
   if [[ "$SERIAL" == emulator-* || "$(adb_shell getprop ro.kernel.qemu)" == 1 ]]; then
-    die "El único dispositivo conectado es un emulador ($SERIAL), no un móvil." \
+    die "El único dispositivo conectado es un emulador ($SERIAL), no un móvil ni una tableta." \
       "Si de verdad quieres instalar ahí, dilo con -s $SERIAL."
   fi
 fi
@@ -222,11 +223,17 @@ STATE="$(MSYS_NO_PATHCONV=1 "$ADB" -s "$SERIAL" get-state 2> /dev/null | tr -d '
 MODEL="$(adb_shell getprop ro.product.manufacturer) $(adb_shell getprop ro.product.model)"
 SDK_INT="$(adb_shell getprop ro.build.version.sdk)"
 echo "$SERIAL: $MODEL, Android API $SDK_INT"
+# Los mensajes de aquí en adelante nombran lo que hay conectado: «el móvil» o «la tableta».
+if [[ "$(adb_shell getprop ro.build.characteristics)" == *tablet* ]]; then
+  EL_D="la tableta" DEL_D="de la tableta"
+else
+  EL_D="el móvil" DEL_D="del móvil"
+fi
 [[ "$SDK_INT" -ge 26 ]] || die "Lectio pide Android 8.0 (API 26) o superior."
 
 INSTALLED_CODE=0
 PKG_DUMP=""
-PACKAGES="$(adb_shell pm list packages "$APP_ID")" || die "No consigo leer qué apps hay en el móvil."
+PACKAGES="$(adb_shell pm list packages "$APP_ID")" || die "No consigo leer qué apps hay en $EL_D."
 if grep -qx "package:$APP_ID" <<< "$PACKAGES"; then
   PKG_DUMP="$(package_dump)"
   INSTALLED_CODE="$(version_in "$PKG_DUMP")"
@@ -243,13 +250,13 @@ max() { local m=$1 v; for v in "$@"; do ((v > m)) && m=$v; done; echo "$m"; }
 TARGET="$CURRENT"
 if [[ "$NEW_VERSION" == yes ]]; then
   if [[ -z "$(tag_commit "$CURRENT")" && "$CURRENT" -gt "$LATEST_TAG" && "$CURRENT" -gt "$INSTALLED_CODE" ]]; then
-    echo "La versión $CURRENT no tiene etiqueta ni está en el móvil: se instala esa, sin subir el número."
+    echo "La versión $CURRENT no tiene etiqueta ni está en $EL_D: se instala esa, sin subir el número."
   else
     TARGET=$(($(max "$CURRENT" "$LATEST_TAG" "$INSTALLED_CODE") + 1))
   fi
 fi
 
-[[ "$TARGET" -ge 2 ]] || die "La versión 1 es la de las compilaciones de desarrollo y no va al móvil." \
+[[ "$TARGET" -ge 2 ]] || die "La versión 1 es la de las compilaciones de desarrollo y no se instala." \
   "Usa --nueva-version."
 if [[ "$TARGET" -lt "$LATEST_TAG" ]]; then
   die "Ya se instaló la versión $LATEST_TAG ($PREFIX$LATEST_TAG) y este commit dice $TARGET." \
@@ -261,18 +268,18 @@ if [[ -n "$TAGGED" && "$TAGGED" != "$HEAD_SHA" ]]; then
     "Con código nuevo, sube la versión: bash scripts/movil/instalar.sh --nueva-version"
 fi
 if [[ "$INSTALLED_CODE" -gt "$TARGET" ]]; then
-  die "En el móvil está la versión $INSTALLED_CODE, más nueva que la $TARGET que se compilaría." \
+  die "En $EL_D está la versión $INSTALLED_CODE, más nueva que la $TARGET que se compilaría." \
     "Android no deja bajar de versión sin desinstalar, y desinstalar borra los datos." \
     "Con código nuevo: bash scripts/movil/instalar.sh --nueva-version"
 fi
 # Android sí deja instalar el mismo número encima, y ahí está el hueco: un código distinto con el mismo número
 # podría traer otro esquema de Room, que no abriría la base. El mismo número solo vale para el mismo commit.
 if [[ "$INSTALLED_CODE" -eq "$TARGET" && "$TAGGED" != "$HEAD_SHA" ]]; then
-  die "En el móvil ya está la versión $TARGET y este commit no tiene la etiqueta $PREFIX$TARGET." \
+  die "En $EL_D ya está la versión $TARGET y este commit no tiene la etiqueta $PREFIX$TARGET." \
     "Puede ser una instalación que no llegó a etiquetarse. Con código nuevo: --nueva-version, que subirá a la $((TARGET + 1))." \
-    "Si sabes de qué commit salió la del móvil, etiquétalo: git tag -a $PREFIX$TARGET <commit> -m \"Lectio 0.$TARGET\""
+    "Si sabes de qué commit salió la $DEL_D, etiquétalo: git tag -a $PREFIX$TARGET <commit> -m \"Lectio 0.$TARGET\""
 fi
-[[ "$INSTALLED_CODE" -eq 0 ]] || ! in_foreground || die "Lectio está abierta en primer plano en el móvil." \
+[[ "$INSTALLED_CODE" -eq 0 ]] || ! in_foreground || die "Lectio está abierta en primer plano en $EL_D." \
   "Instalar encima la cierra de golpe, y una lectura en marcha se cortaría. Sal de la app y vuelve a ejecutar esto."
 
 WORK="$(mktemp -d)"
@@ -281,9 +288,9 @@ trap 'rm -rf "$WORK"' EXIT
 # --- La firma de la instalada, antes de compilar nada -------------------------------------------------------
 # Si no es la de Lectio, ninguna versión entrará encima y no tiene sentido seguir.
 if [[ "$INSTALLED_CODE" -gt 0 ]]; then
-  APK_PATHS="$(adb_shell pm path "$APP_ID")" || die "No encuentro el APK instalado de Lectio en el móvil."
+  APK_PATHS="$(adb_shell pm path "$APP_ID")" || die "No encuentro el APK instalado de Lectio en $EL_D."
   INSTALLED_PATH="$(sed -n '/base\.apk$/{s/^package://p;q;}' <<< "$APK_PATHS")"
-  [[ -n "$INSTALLED_PATH" ]] || die "No encuentro el APK instalado de Lectio en el móvil."
+  [[ -n "$INSTALLED_PATH" ]] || die "No encuentro el APK instalado de Lectio en $EL_D."
   adb_ pull "$INSTALLED_PATH" "$(winpath "$WORK/instalada.apk")" > /dev/null \
     || die "No he podido copiar el APK instalado para comprobar su firma."
   INSTALLED_DIGEST="$(cert_digest "$WORK/instalada.apk")"
@@ -299,17 +306,17 @@ if [[ "$INSTALLED_CODE" -gt 0 ]]; then
         rm -f "$RAW"
         SAVED="No he podido copiar sus datos al PC (run-as no respondió)."
       fi
-      die "La Lectio del móvil es una compilación de depuración, firmada con la clave de un PC y no con la de Lectio." \
+      die "La Lectio $DEL_D es una compilación de depuración, firmada con la clave de un PC y no con la de Lectio." \
         "Ninguna versión firmada con la de Lectio puede entrar encima: Android exige la misma clave." \
         "$SAVED" \
         "Si es la de la fase 1, no tiene Ajustes → Datos y su base no se restaura en esta: no hay camino escrito" \
         "para pasar sus sesiones a la de publicación (docs/02 §7.6). Decide tú: si no tiene nada que conservar," \
-        "desinstálala desde los ajustes del móvil y vuelve a ejecutar esto. Este script no desinstala nunca."
+        "desinstálala desde los ajustes $DEL_D y vuelve a ejecutar esto. Este script no desinstala nunca."
     fi
-    die "La Lectio del móvil está firmada con otra clave (${INSTALLED_DIGEST:-sin firma legible})." \
+    die "La Lectio $DEL_D está firmada con otra clave (${INSTALLED_DIGEST:-sin firma legible})." \
       "Ninguna versión firmada con la de Lectio puede entrar encima: Android exige la misma clave." \
       "NO la desinstales para «arreglarlo»: desinstalar borra sus datos. Antes, lee docs/02 §7.6: si tiene" \
-      "Ajustes → Datos, «Exportar el volcado (.json)» guarda lo que esta versión puede restaurar (volcados v10 y v11)."
+      "Ajustes → Datos, «Exportar el volcado (.json)» guarda lo que esta versión puede restaurar (volcados v10, v11 y v12)."
   fi
   echo "Firma de la instalada: la de Lectio."
 fi
@@ -321,7 +328,7 @@ KEY_ALIAS="${KEY_ALIAS:-lectio}"
   "Recupera lectio-release.jks de tu copia y añade a $PROPS, con barras normales:" \
   "lectio.signing.storeFile=C:/ruta/a/lectio-release.jks" "lectio.signing.keyAlias=lectio"
 [[ -f "$STORE_FILE" ]] || die "No está la clave en $STORE_FILE (lo dice lectio.signing.storeFile en $PROPS)." \
-  "Recupérala de tu copia y ponla ahí: sin ella no se puede actualizar la app del móvil."
+  "Recupérala de tu copia y ponla ahí: sin ella no se puede actualizar la app $DEL_D."
 if [[ -z "${LECTIO_SIGNING_PASSWORD:-}" ]]; then
   LECTIO_SIGNING_PASSWORD="$(prop 'lectio\.signing\.storePassword' || true)"
 fi
@@ -360,7 +367,7 @@ if [[ "$INSTALLED_CODE" -gt 0 && "$BACKUP" == yes ]]; then
       echo "y vuelve a ejecutar esto, que copia esa carpeta entera."
     fi
   else
-    echo "AVISO: el móvil no tiene nada en $DEVICE_EXPORT_DIR, así que no hay nada que copiar."
+    echo "AVISO: $EL_D no tiene nada en $DEVICE_EXPORT_DIR, así que no hay nada que copiar."
     echo "       La copia diaria va ahí desde Android 10 y solo los días con actividad; antes, exporta a mano"
     echo "       desde Ajustes → Datos y guárdalo en Documents/Lectio."
   fi
@@ -373,9 +380,9 @@ if [[ "$TARGET" != "$CURRENT" ]]; then
   grep -qx "val releaseNumber = $TARGET" "$WORK/build.gradle.kts" || die "No he podido cambiar la versión en $GRADLE_FILE."
   cp "$WORK/build.gradle.kts" "$GRADLE_FILE"
   git add "$GRADLE_FILE"
-  git commit -q -m "chore(app): versión $TARGET para el móvil" -- "$GRADLE_FILE"
+  git commit -q -m "chore(app): versión $TARGET para instalar" -- "$GRADLE_FILE"
   HEAD_SHA="$(git rev-parse HEAD)"
-  echo "Commit ${HEAD_SHA:0:9}: chore(app): versión $TARGET para el móvil"
+  echo "Commit ${HEAD_SHA:0:9}: chore(app): versión $TARGET para instalar"
 fi
 
 # --- Compilar --------------------------------------------------------------------------------------------
@@ -416,21 +423,21 @@ echo "APK firmado con la clave de Lectio, versión $BUILT_CODE."
 # --- Instalar --------------------------------------------------------------------------------------------
 step "Instalar en $SERIAL"
 # Otra vez, justo antes: compilar tarda minutos, y en ese rato se puede haber abierto una lectura.
-[[ "$INSTALLED_CODE" -eq 0 ]] || ! in_foreground || die "Lectio se ha abierto en el móvil mientras se compilaba." \
+[[ "$INSTALLED_CODE" -eq 0 ]] || ! in_foreground || die "Lectio se ha abierto en $EL_D mientras se compilaba." \
   "Instalar encima la cerraría de golpe. Sal de la app y vuelve a ejecutar esto: el APK ya está compilado."
-echo "(Si el móvil pregunta —Play Protect, «instalar por USB»—, acepta en la pantalla.)"
+echo "(Si $EL_D pregunta —Play Protect, «instalar por USB»—, acepta en la pantalla.)"
 # -r reemplaza conservando los datos. Ni -d (bajar de versión) ni -t: lo que no entre así no entra.
 if ! OUT="$(adb_ install -r "$(winpath "$APK")" 2>&1 | tr -d '\r')"; then :; fi
 echo "$OUT" | tail -3
 if ! grep -q '^Success' <<< "$OUT"; then
   case "$OUT" in
-    *INSTALL_FAILED_UPDATE_INCOMPATIBLE*) hint="La app del móvil está firmada con otra clave." ;;
-    *INSTALL_FAILED_VERSION_DOWNGRADE*) hint="La app del móvil es una versión más nueva." ;;
-    *INSTALL_FAILED_USER_RESTRICTED* | *INSTALL_FAILED_ABORTED*) hint="Se ha rechazado en el móvil: acepta el aviso de la pantalla." ;;
-    *INSTALL_FAILED_INSUFFICIENT_STORAGE*) hint="No queda espacio en el móvil." ;;
+    *INSTALL_FAILED_UPDATE_INCOMPATIBLE*) hint="La app $DEL_D está firmada con otra clave." ;;
+    *INSTALL_FAILED_VERSION_DOWNGRADE*) hint="La app $DEL_D es una versión más nueva." ;;
+    *INSTALL_FAILED_USER_RESTRICTED* | *INSTALL_FAILED_ABORTED*) hint="Se ha rechazado en $EL_D: acepta el aviso de la pantalla." ;;
+    *INSTALL_FAILED_INSUFFICIENT_STORAGE*) hint="No queda espacio en $EL_D." ;;
     *) hint="Arriba está lo que dice Android." ;;
   esac
-  die "No se ha instalado. $hint" "Lo que había en el móvil sigue igual. NO lo desinstales para arreglarlo."
+  die "No se ha instalado. $hint" "Lo que había en $EL_D sigue igual. NO lo desinstales para arreglarlo."
 fi
 
 # La etiqueta, en cuanto Android dice que está: si algo falla después, el número ya consta como usado.
@@ -459,7 +466,9 @@ EOF
 else
   cat << EOF
 
-Primera vez en este móvil:
+Primera vez en $EL_D:
+  - Lectio sin restricciones de batería (en una Samsung, también fuera de «Apps en suspensión»): si no, el
+    sistema se lleva los avisos de retención y la copia diaria.
   - Antes de medir nada, Ajustes → Diagnóstico → Verificación de timing (docs/08 §7, en cada dispositivo
     nuevo), con el ahorro de batería apagado. Haz antes un bloque de prueba y pulsa «Entendido» en el aviso
     de pantalla completa, que sale la primera vez.

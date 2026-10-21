@@ -3,7 +3,7 @@
 <resources>
     <!-- the file -->
     <string name="import_file_title">Import a file</string>
-    <string name="import_picking">Choose a PDF, a text file (.txt) or a Markdown file (.md).</string>
+    <string name="import_picking">Choose an EPUB, a PDF, a text file (.txt) or a Markdown file (.md).</string>
     <string name="import_pick_file">Choose a file</string>
     <string name="import_opening">Opening “%1$s”…</string>
     <string name="import_opening_unnamed">Opening the file…</string>
@@ -43,16 +43,21 @@
         <item quantity="one">%1$d of %2$d page</item>
         <item quantity="other">%1$d of %2$d pages</item>
     </plurals>
+    <plurals name="import_extracting_progress_parts">
+        <item quantity="one">%1$d of %2$d part</item>
+        <item quantity="other">%1$d of %2$d parts</item>
+    </plurals>
     <string name="import_cleaning">Cleaning and measuring the text…</string>
 
     <!-- what prevents a review -->
-    <string name="import_problem_scanned">This PDF looks scanned: it has no text to read. Lectio does not do OCR yet; if you have the book as text (.txt or Markdown), import it that way.</string>
-    <string name="import_problem_unsupported">Lectio cannot read this type of file. For now it reads PDF, text (.txt) and Markdown (.md).</string>
+    <string name="import_problem_scanned">This PDF looks scanned: it has no text to read. Lectio does not do OCR yet; if you have the book as an EPUB without DRM or as text (.txt or Markdown), import it that way.</string>
+    <string name="import_problem_unsupported">Lectio cannot read this type of file. For now it reads EPUB, PDF, text (.txt) and Markdown (.md).</string>
     <string name="import_problem_empty">The document has no text to read.</string>
     <string name="import_problem_empty_pages">The pages you chose have no text to read.</string>
     <string name="import_problem_scanned_pages">This PDF looks scanned: the pages that were checked have no text to read, and Lectio does not do OCR yet. If part of it does have text, like a book with a scanned appendix, choose those pages.</string>
     <string name="import_problem_unreadable">The file could not be read: %1$s</string>
     <string name="import_problem_unreadable_unknown">The file could not be read.</string>
+    <string name="import_problem_drm">This EPUB is protected with DRM, and Lectio does not open it. If you have a DRM-free copy, import that one.</string>
     <string name="import_problem_pick_another">Choose another file</string>
     <string name="import_problem_choose_pages">Choose other pages</string>
     <string name="import_problem_choose_text_pages">Choose pages with text</string>
@@ -117,6 +122,14 @@
     <string name="import_review_preview_empty">The text has no words left.</string>
     <string name="import_review_edit">Edit text</string>
     <string name="import_review_edited">Edited by hand.</string>
+    <plurals name="import_review_styles_lost">
+        <item quantity="one">%1$s formatting mark (italics, bold, quotation or scene break) was lost from the paragraphs you edited.</item>
+        <item quantity="other">%1$s formatting marks (italics, bold, quotations or scene breaks) were lost from the paragraphs you edited.</item>
+    </plurals>
+    <plurals name="import_review_styles_unplaced">
+        <item quantity="one">%1$s formatting mark (italics, bold, quotation or scene break) was lost because it could not be put back: there are too many paragraphs between the first change and the last to match them.</item>
+        <item quantity="other">%1$s formatting marks (italics, bold, quotations or scene breaks) were lost because they could not be put back: there are too many paragraphs between the first change and the last to match them.</item>
+    </plurals>
     <string name="import_review_revert_edit">Back to the cleaned text</string>
     <string name="import_review_edit_too_long">The text is too long to edit here (%1$s characters). Edit it before importing it or, if it is a PDF, choose fewer pages.</string>
     <string name="import_review_save_failed">The text could not be saved.</string>
@@ -199,6 +212,7 @@
     <!-- when the reader opens -->
     <string name="import_notice_already">It was already in your library</string>
     <string name="import_notice_restored">It is back in your library</string>
+    <string name="import_notice_assets_not_saved">The text is in your library, but not everything that goes with it (the formatting or the cover) could be saved. Importing the same file again tries once more.</string>
 
     <!-- pasting text shared from another app (docs/05 §2.4, docs/10 §67b) -->
     <string name="import_paste_shared">Text received from another app: check it and give it a title before saving.</string>
