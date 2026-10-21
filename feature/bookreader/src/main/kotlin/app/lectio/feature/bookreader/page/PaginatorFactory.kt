@@ -45,6 +45,8 @@ private fun LayoutSpec.withoutLooks(): LayoutSpec = copy(
         theme = NEUTRAL.theme,
         pageAnimation = NEUTRAL.pageAnimation,
         volumeKeys = NEUTRAL.volumeKeys,
+        // desplazar o pasar página enseña las mismas páginas: solo cambia cómo se llega de una a otra
+        pageTurn = NEUTRAL.pageTurn,
     ),
 )
 

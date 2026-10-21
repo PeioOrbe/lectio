@@ -33,6 +33,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.LocalReaderColors
 import app.lectio.core.model.HighlightRecord
+import app.lectio.core.model.PageTurnMode
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.ui.reading.ReaderDensity
 import app.lectio.domain.PageSpan
@@ -76,7 +78,9 @@ import app.lectio.feature.bookreader.tools.WebMeaning
  *   barras. Con las barras a la vista cualquier toque las esconde, y con una selección la quita: un toque lateral no
  *   pasa página entonces (§4 «Selección y toque»). Un toque **en el centro** sobre un subrayado lo selecciona, con su
  *   id; en las franjas laterales manda pasar página, para que una página llena de subrayados se siga pasando.
- * - **Deslizar** más de 48 dp pasa página; con una selección, no.
+ * - **Deslizar** más de 48 dp pasa página; con una selección, no. Con el desplazamiento continuo («Aa»), deslizar
+ *   en vertical mueve la página con el dedo, con la de antes encima y la de después debajo ([PageScroll]); los
+ *   toques y la selección leen la página donde está, desplazada.
  * - **Pulsación larga** sobre una palabra la selecciona y, sin levantar el dedo, arrastrar la amplía; las dos asas
  *   en gota mueven cada extremo. Nada sale de la página a la vista (G626).
  * - **El paso de página** dura 180 ms, la página que llega empujando a la que se va, o de golpe sin la animación
@@ -113,8 +117,14 @@ internal fun PageSurface(
     )
     // las tres de TalkBack: leen el estado al usarlas, así que valen mientras no cambie el idioma
     val actions = remember(labels) { labels.actions({ send(it) }) { latest.value.state.bars } }
-    val slide = rememberPageSlide(state.page, state.comfort.pageAnimation, turns)
+    val scrolling = state.comfort.pageTurn == PageTurnMode.SCROLL
+    val scroll = if (scrolling) rememberPageScroll(state.page, turns) else null
+    val slide = if (scrolling) null else rememberPageSlide(state.page, state.comfort.pageAnimation, turns)
     val swipes = selection == null
+    // cuánto ha subido la página a la vista: lo que hay que sumar a un toque para tenerlo en sus coordenadas. Los
+    // gestos lo leen al tocar, del último desplazamiento: escuchan desde antes de que se eligiera desplazar
+    val scrolled by rememberUpdatedState(scroll)
+    val shift = { Offset(0f, scrolled?.offset ?: 0f) }
     // los gestos, de fuera adentro: deslizar, tocar y seleccionar. La selección ve cada gesto la primera (y antes que
     // ella, los controles de dentro: la barra de la selección, los botones de las páginas de fin); si lo hace suyo, lo
     // consume y los otros dos lo sueltan
@@ -130,35 +140,113 @@ internal fun PageSurface(
                     liveRegion = LiveRegionMode.Polite
                 }
             }
-            .pointerInput(swipes) { if (swipes) pageSwipes { send(it) } }
+            .pointerInput(swipes, scrolling) { if (swipes && !scrolling) pageSwipes { send(it) } }
+            .then(if (scroll != null) Modifier.pageScrolling(scroll, state, swipes) { send(it) } else Modifier)
             .pointerInput(Unit) {
-                detectTapGestures { send(PageTouch.tapIntent(latest.value.state, it, size.width.toFloat())) }
+                detectTapGestures {
+                    send(PageTouch.tapIntent(latest.value.state, it + shift(), size.width.toFloat()))
+                }
             }
-            .pointerInput(Unit) { selectionGestures({ latest.value }) { send(it) } },
+            .pointerInput(Unit) { selectionGestures({ latest.value }, shift) { send(it) } },
     ) {
-        val leaving = slide.leaving
-        if (leaving != null && !slide.done) {
-            PageLayer(
-                page = leaving,
-                state = state,
-                act = { send(it) },
-                modifier = Modifier
-                    .graphicsLayer { translationX = slide.direction * (slide.offset.value - 1f) * size.width }
-                    .clearAndSetSemantics {},
-            )
+        if (scroll != null) {
+            ScrolledPages(state, scroll, act = { send(it) }, endActions = actions)
+        } else if (slide != null) {
+            SlidingPages(state, slide, act = { send(it) }, endActions = actions)
         }
-        PageLayer(
-            page = state.page,
-            state = state,
-            act = { send(it) },
-            modifier = Modifier.graphicsLayer { translationX = slide.direction * slide.offset.value * size.width },
-            selection = selection,
-            endActions = actions,
-        )
+        SelectionOverlay(state, handles, { shift().y }, { send(it) }, onCopy, onSearch)
+    }
+}
+
+/** Las asas y la barra de la selección, que van con la página, desplazada o no ([offset], lo que ha subido). */
+@Composable
+private fun SelectionOverlay(
+    state: BookReaderUiState.Reading,
+    handles: SelectionHandles?,
+    offset: () -> Float,
+    act: (BookReaderIntent) -> Unit,
+    onCopy: (String) -> Unit,
+    onSearch: (String) -> Unit,
+) {
+    val laidOut = (state.page as? ShownPage.Text)?.page
+    val selection = state.selection
+    Box(Modifier.fillMaxSize().graphicsLayer { translationY = -offset() }) {
         if (handles != null) HandlesLayer(handles)
         if (laidOut != null && selection != null && state.sheet == null) {
-            SelectionLayer(laidOut, selection, state, { send(it) }, onCopy, onSearch)
+            SelectionLayer(laidOut, selection, state, act, onCopy, onSearch)
         }
+    }
+}
+
+/** Pasando página: la que se ve y, durante el paso animado, la que se va ([rememberPageSlide]). */
+@Composable
+private fun SlidingPages(
+    state: BookReaderUiState.Reading,
+    slide: PageSlide,
+    act: (BookReaderIntent) -> Unit,
+    endActions: List<CustomAccessibilityAction>,
+) {
+    val leaving = slide.leaving
+    if (leaving != null && !slide.done) {
+        PageLayer(
+            page = leaving,
+            state = state,
+            act = act,
+            modifier = Modifier
+                .graphicsLayer { translationX = slide.direction * (slide.offset.value - 1f) * size.width }
+                .clearAndSetSemantics {},
+        )
+    }
+    PageLayer(
+        page = state.page,
+        state = state,
+        act = act,
+        modifier = Modifier.graphicsLayer { translationX = slide.direction * slide.offset.value * size.width },
+        selection = state.selection,
+        endActions = endActions,
+    )
+}
+
+/**
+ * Con el desplazamiento continuo: la página a la vista, subida [PageScroll.offset] píxeles, con la de antes justo
+ * encima y la de después justo debajo. Las de al lado solo se ven: TalkBack lee la de la vista.
+ */
+@Composable
+private fun ScrolledPages(
+    state: BookReaderUiState.Reading,
+    scroll: PageScroll,
+    act: (BookReaderIntent) -> Unit,
+    endActions: List<CustomAccessibilityAction>,
+) {
+    state.before?.let { before ->
+        PageLayer(
+            page = before,
+            state = state,
+            act = act,
+            modifier = Modifier
+                .graphicsLayer { translationY = -size.height - scroll.offset }
+                .clearAndSetSemantics {},
+        )
+    }
+    PageLayer(
+        page = state.page,
+        state = state,
+        act = act,
+        modifier = Modifier
+            .onSizeChanged { scroll.height = it.height.toFloat() }
+            .graphicsLayer { translationY = -scroll.offset },
+        selection = state.selection,
+        endActions = endActions,
+    )
+    state.after?.let { after ->
+        PageLayer(
+            page = after,
+            state = state,
+            act = act,
+            modifier = Modifier
+                .graphicsLayer { translationY = size.height - scroll.offset }
+                .clearAndSetSemantics {},
+        )
     }
 }
 
@@ -402,7 +490,7 @@ private class PageSlide(
 }
 
 /** La última página que se enseñó: con la que se compara la que llega. */
-private class LastShown {
+internal class LastShown {
     var page: ShownPage? = null
 }
 
@@ -457,6 +545,7 @@ private suspend fun PointerInputScope.pageSwipes(act: (BookReaderIntent) -> Unit
  */
 private suspend fun PointerInputScope.selectionGestures(
     input: () -> SurfaceInput,
+    shift: () -> Offset,
     act: (BookReaderIntent) -> Unit,
 ) {
     val radius = HANDLE_RADIUS.toPx()
@@ -466,15 +555,15 @@ private suspend fun PointerInputScope.selectionGestures(
         val now = input()
         val page = (now.state.page as? ShownPage.Text)?.page ?: return@awaitEachGesture
         val origin = now.state.selection
-        val grab = now.handles?.grab(down.position, radius, reach)
+        val grab = now.handles?.grab(down.position + shift(), radius, reach)
         if (grab != null && origin != null) {
             down.consume()
             follow(down.id, first = null, act = act) { at ->
-                val target = at + grab.offset
+                val target = at + shift() + grab.offset
                 PageHitTester.offsetAt(page, target.x, target.y)?.let { grab.moved(origin, it) }
             }
         } else {
-            awaitLongPressOrCancellation(down.id)?.let { press -> selectWordAt(press, page, act) }
+            awaitLongPressOrCancellation(down.id)?.let { press -> selectWordAt(press, page, shift, act) }
         }
     }
 }
@@ -487,12 +576,15 @@ private suspend fun PointerInputScope.selectionGestures(
 private suspend fun AwaitPointerEventScope.selectWordAt(
     press: PointerInputChange,
     page: LaidOutPage,
+    shift: () -> Offset,
     act: (BookReaderIntent) -> Unit,
 ) {
-    val word = PageHitTester.wordAt(page, press.position.x, press.position.y)
+    val at = press.position + shift()
+    val word = PageHitTester.wordAt(page, at.x, at.y)
     val first = word?.let { BookReaderIntent.Select(it.first, it.last + 1) }
     follow(press.id, first, act) { at ->
-        word?.let { w -> PageHitTester.offsetAt(page, at.x, at.y)?.let { PageTouch.extended(w, it) } }
+        val on = at + shift()
+        word?.let { w -> PageHitTester.offsetAt(page, on.x, on.y)?.let { PageTouch.extended(w, it) } }
     }
 }
 

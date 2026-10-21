@@ -146,6 +146,8 @@ sealed interface BookReaderUiState {
      * - [author] y [cover]: la cabecera del índice (G671), con [title]. [cover] es la portada que se buscó una vez
      *   al abrir el libro —la real de un EPUB que la trae o la generada, con el autor corto en el pie—; null, sin
      *   cabecera. [author] es el autor entero, como lo guardó la importación; null si no lo tiene.
+     * - [before] y [after]: con el desplazamiento continuo, la página de antes y la de después de [page], para
+     *   pintarlas encima y debajo mientras se desliza; null si no hay o todavía no se sabe. Pasando página, null.
      */
     data class Reading(
         val title: String,
@@ -179,6 +181,8 @@ sealed interface BookReaderUiState {
         val percentAt: (bodyOffset: Int) -> Int,
         val author: String? = null,
         val cover: CoverUi? = null,
+        val before: ShownPage? = null,
+        val after: ShownPage? = null,
     ) : BookReaderUiState {
         /** «Quedan N páginas del capítulo»: solo con X e Y conocidos; 0 es «Última página del capítulo». */
         val pagesLeftInChapter: Int?
@@ -345,4 +349,23 @@ internal fun ShownPage?.selectionOf(hit: BookReaderIntent.JumpToHit): TextSelect
     val page = (this as? ShownPage.Text)?.page ?: return null
     val inside = hit.start < hit.end && hit.start >= page.startOffset && hit.end <= page.endOffset
     return if (inside) TextSelection(hit.start, hit.end, null) else null
+}
+
+/**
+ * Las páginas de al lado de la que se ve, para el desplazamiento continuo: [before] la de antes y [after] la de
+ * después; null si no hay o no se ha buscado todavía.
+ */
+internal data class PageNeighbours(
+    val before: ShownPage?,
+    val after: ShownPage?,
+) {
+    companion object {
+        val NONE = PageNeighbours(null, null)
+
+        /** Al pasar página desde [from], esa es ya una de las de al lado: la de antes si se avanzó ([forward]). */
+        fun cameFrom(
+            from: ShownPage?,
+            forward: Boolean,
+        ): PageNeighbours = if (forward) PageNeighbours(from, null) else PageNeighbours(null, from)
+    }
 }

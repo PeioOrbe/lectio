@@ -73,6 +73,10 @@
     <string name="bookreader_aa_margins_narrow">Estrechos</string>
     <string name="bookreader_aa_margins_medium">Medios</string>
     <string name="bookreader_aa_margins_wide">Anchos</string>
+    <!-- El desplazamiento continuo (petición del usuario, 21-10-2026): deslizar la página en vertical. -->
+    <string name="bookreader_aa_page_turn">Pasar página</string>
+    <string name="bookreader_aa_page_turn_pages">Por páginas</string>
+    <string name="bookreader_aa_page_turn_scroll">Continuo</string>
     <string name="bookreader_aa_justified">Justificado, con guiones</string>
     <string name="bookreader_aa_no_animation">Pasar página sin animación</string>
     <string name="bookreader_aa_volume_keys">Pasar página con el volumen</string>
