@@ -260,6 +260,8 @@ class DiscReaderSettings:
     fallback_diameter_mm: float = 450.0  # sin diámetro: el de un disco olímpico, para buscar y comparar
     arc_alignment_q: float = 0.15  # el arco lejano, en la misma q en las dos mitades de la banda
     run_width_tolerance: tuple[float, float] = (15.0, 0.3)  # el pliegue, a esto del ancho de la racha (mm, fracción)
+    # Las que puso la revisión del lector:
+    outer_sigma_short_px: float = 0.15  # measure: el σ del extremo exterior con menos de tres segundos, sin navaja
 
 
 DISC_READER = DiscReaderSettings()

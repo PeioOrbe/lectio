@@ -7,8 +7,21 @@ Junta lo demás y decide cuándo sale un `load`:
 - **E2**: mientras siga, como mucho cada `reemit_seconds`, si cambian las listas, la confianza en
   `reemit_confidence_delta` o el orden de las alternativas; con la ventana de los últimos `window_max_seconds`.
 - **E3**: la barra se va de una zona confirmada, o una candidata se confirma al sacarla hacia arriba, y desde el último
-  `load` de la zona hubo un toque sin un E1 después, o el estado quieto que acaba no dio ningún `load`; con `atMicros`
-  en el último fotograma con la barra en su sitio.
+  `load` de la zona hubo un toque sin un E1 después, o el estado quieto que acaba no dio ningún `load`, o la última
+  lectura de la tubería es de otra zona; con `atMicros` en el último fotograma con la barra en su sitio (o, si la zona
+  estuvo tapada sin retener la promesa, en el fotograma en que se ve que se fue).
+- **La del toque**: un toque nuevo de la zona de la barra en uso; enseguida, en ese fotograma, sin lados (`null`,
+  confianza 0) y con su `previous` (0,40). Lo que venga después ya no son los discos de antes, y así `LoadForSet` no
+  elige la lectura de antes del cambio aunque la barra se saque sin otro estado quieto, sin que la zona tenga que
+  retener la promesa mientras alguien cambia los discos tapándola: la tableta cierra una serie con un `progress`, y
+  retenerlo medio minuto retrasaba el descanso, el pitido y las preguntas.
+
+**Solo emite E1 y E2 la zona de la barra en uso**: la última que se confirmó, que se agarró (las dos muñecas en su
+tramo, y en el de ninguna otra) o cuya barra se fue. Un `load` no dice de qué barra es, y la tableta toma la última
+lectura antes de una serie (`LoadForSet`): con dos barras a la vista, la que está quieta sin usar seguiría sacando E2
+(la ventana se desliza y la confianza baila) y un E1 nuevo cada vez que alguien le pasa por delante, y la serie de la
+otra se quedaría con su lectura. Lo que esa zona no emitió no se pierde: lo lleva su estado quieto, y sale en cuanto
+pasa a ser la barra en uso (al agarrarla) o con su E3 al sacarla.
 
 Y su `previous` (§4.7): la confianza en que los dos lados llevan los mismos discos que la **última lectura que salió de
 esta tubería**, nunca de otra. Nada de esto se guarda ni dura más que la tubería, y nada depende del reloj de pared ni
@@ -115,6 +128,13 @@ class _Zone:
     geometries: list[SideGeometry | None] = field(default_factory=lambda: [None, None])
     blocked: bool = False  # tras un toque, hasta que nada toque la zona
     dirty: bool = False  # un toque desde su último `load`, sin un E1 después
+    # Un toque desde que se buscaron sus lados: los discos pueden ser otros (cargados o cambiados en los ganchos, sin
+    # que la barra se vaya), así que lo que cada lado era —manga o pila, y hasta dónde llega— no vale hasta buscarlo de
+    # nuevo, al empezar el siguiente estado quieto. Mientras, ningún lado se lee.
+    stale: bool = False
+    # Tapada sin nada pendiente que pida su último fotograma en su sitio: no retiene la promesa, y su E3, si llega, va
+    # en el fotograma en que se ve que se fue. Hasta que su barra vuelva a estar en su sitio.
+    unheld: bool = False
     last_reading: _Reading | None = None
     ever_emitted: bool = False
     # Desde su última lectura (§4.7).
@@ -159,6 +179,7 @@ class DiscReader:
         self._unknown_ended = False
         self._last: _Reading | None = None
         self._last_at: int | None = None
+        self._current: int | None = None  # el número de la zona de la barra en uso (el docstring del módulo)
         self._frame = 0
         self._width = 0
         self._height = 0
@@ -179,6 +200,9 @@ class DiscReader:
         self._width, self._height = image.shape[1], image.shape[0]
         self._image, self._seen = image, seen
         offset, camera_known = self._camera_step(image, seen, pts)
+        gripped = [zone for zone in self._zones if self._gripping(zone, seen, offset)]
+        if len(gripped) == 1:
+            self._current = gripped[0].number
         requests: list[tuple[int, int, Callable[[], _Reading | None]]] = []
         for zone in list(self._zones):
             self._update(zone, image, seen, pts, offset, camera_known, requests)
@@ -208,6 +232,7 @@ class DiscReader:
             zone.lost = 0
             zone.blocked = False
             zone.dirty = False
+            zone.unheld = False
             self._reset_since(zone)
         self._candidates = []
         self._grip.reset()
@@ -220,11 +245,12 @@ class DiscReader:
 
     def bound(self) -> int | None:
         """Con algo pendiente —una zona o una candidata con su barra en su sitio, tapada o a punto de irse—, el `pts`
-        del último fotograma con su barra en su sitio, que es lo que llevaría su E3; sin nada pendiente, None."""
+        del último fotograma con su barra en su sitio, que es lo que llevaría su E3; sin nada pendiente, None. Una zona
+        tapada (`unheld`) solo lo retiene mientras un toque suyo, de la barra en uso, no tenga su lectura."""
         values = [
             zone.last_in_place
             for zone in (*self._zones, *self._candidates)
-            if zone.status != AWAY and zone.last_in_place is not None
+            if zone.status != AWAY and zone.last_in_place is not None and not zone.unheld
         ]
         return min(values) if values else None
 
@@ -281,6 +307,7 @@ class DiscReader:
         boxes = boxes_of(seen)
         if all(obs.in_place for obs in observed):
             zone.status, zone.lost, zone.last_in_place = IN_PLACE, 0, pts
+            zone.unheld = False
         else:
             covered = any(
                 not obs.in_place and any(overlaps(side_box(zone.line, sign, side, zone.height, offset), box)
@@ -294,12 +321,16 @@ class DiscReader:
                 zone.status = AWAY if zone.lost >= settings.lost_frames else DECIDING
         touching = self._touching(zone, seen, offset) if zone.confirmed else False
         if zone.confirmed and zone.status != AWAY:
-            self._watch_touches(zone, seen, pts, touching, offset)
+            self._watch_touches(zone, seen, pts, touching, offset, requests)
+            if zone.status == COVERED and not (zone.dirty and self._in_use(zone)):
+                zone.unheld = True
             if camera_known:
                 zone.in_zone += 1
                 if zone.status == IN_PLACE:
                     zone.seen_frames += 1
         if zone.status == AWAY:
+            if zone.confirmed:
+                self._current = zone.number  # la barra que se va es la que se usa
             self._gone(zone, pts, requests)
             return
         if not zone.confirmed and zone.lift is not None:
@@ -319,6 +350,8 @@ class DiscReader:
             if zone.blocked and touching:
                 return
             zone.blocked = False
+            if zone.stale and self._look_again(zone, image, offset):
+                return  # el seguimiento, con los lados de ahora desde el fotograma siguiente
             zone.states += 1
             state = StillState(zone.states, pts, pts)
             zone.state = state
@@ -387,6 +420,10 @@ class DiscReader:
             return side.outer_s
         return side.anchor_s + 2.0 * side.half_px * self._settings.sleeve_len_mm / self._settings.sleeve_mm
 
+    def _in_use(self, zone: _Zone) -> bool:
+        """Si es la zona de la barra en uso (o todavía no hay ninguna)."""
+        return self._current is None or self._current == zone.number
+
     def _gripping(self, zone: _Zone, seen: Seen, offset: tuple[float, float]) -> bool:
         points = wrists(seen, self._settings.keypoint_min_score)
         return len(points) == 2 and all(self._segment(zone, point, offset) for point in points)
@@ -408,7 +445,8 @@ class DiscReader:
             return True
         return any(overlaps(other, box) for other in boxes_of(seen) for box in boxes)
 
-    def _watch_touches(self, zone: _Zone, seen: Seen, pts: int, touching: bool, offset: tuple[float, float]) -> None:
+    def _watch_touches(self, zone: _Zone, seen: Seen, pts: int, touching: bool, offset: tuple[float, float],
+                       requests: list) -> None:
         settings = self._settings
         if not touching:
             return
@@ -427,7 +465,13 @@ class DiscReader:
                 touched = True
         if touched:
             zone.touched = True
-            zone.dirty = True
+            zone.stale = True
+            if not zone.blocked:
+                # Un toque nuevo (no el mismo cambio de discos, que sigue): la lectura del toque, si es la barra en uso
+                # (el docstring del módulo). Los toques que siguen no piden otra: su `previous` ya lo dicen.
+                zone.dirty = True
+                if self._in_use(zone):
+                    requests.append((pts, zone.number, lambda: self._reading(zone, pts, None, "touch")))
             zone.blocked = True
             if zone.state is not None:
                 self._state_ended(zone, pts)
@@ -464,10 +508,12 @@ class DiscReader:
         zone.release_since = None
 
     def _maybe_emit(self, zone: _Zone, pts: int, requests: list) -> None:
-        """E1 y E2 de una zona confirmada en un estado quieto."""
+        """E1 y E2 de una zona confirmada en un estado quieto, si es la de la barra en uso."""
         settings = self._settings
         state = zone.state
         assert state is not None
+        if not self._in_use(zone):
+            return
         if not state.emitted:
             if state.seconds >= settings.min_still_seconds:
                 requests.append((pts, zone.number, lambda: self._reading(zone, pts, state, "E1")))
@@ -495,14 +541,16 @@ class DiscReader:
             if zone in self._candidates:
                 self._candidates.remove(zone)
             return
-        at = zone.last_in_place
+        at = pts if zone.unheld else zone.last_in_place
         if at is None:
             return
         settings = self._settings
         pending = state is not None and not state.emitted and (
             zone.last_reading is None or state.seconds >= settings.final_min_still_seconds
         )
-        if zone.dirty or pending:
+        # Si lo último que salió es de otra zona, sin este E3 la tableta mediría esta serie con la de otra barra.
+        other = self._last is not None and self._last.zone != zone.number
+        if zone.dirty or pending or other:
             usable = state if state is not None and state.seconds >= settings.final_min_still_seconds else None
             requests.append((at, zone.number, lambda: self._reading(zone, at, usable, "E3", ending=state)))
 
@@ -569,6 +617,7 @@ class DiscReader:
         zone.confirmed = True
         zone.release_since = None
         self._zones.append(zone)
+        self._current = zone.number
         if len(self._zones) > self._settings.max_zones:
             others = [z for z in self._zones if z is not zone]
             victim = min(others, key=lambda z: (z.last_in_place if z.last_in_place is not None else -1,
@@ -619,11 +668,26 @@ class DiscReader:
         if zone.away_since is not None:
             zone.max_away = max(zone.max_away, (pts - zone.away_since) / MICROS)
         zone.found = found
+        zone.stale = False
+        zone.unheld = False
         zone.status = IN_PLACE
         zone.lost = 0
         zone.obs = [None, None]
         zone.last_in_place = pts
         zone.away_since = None
+
+    def _look_again(self, zone: _Zone, image: np.ndarray, offset: tuple[float, float]) -> bool:
+        """Tras un toque, al empezar el siguiente estado quieto, los lados de la zona con la misma búsqueda que al
+        volver a encontrarla (§4.3, paso 7): una pila que aparece en un lado que era manga, o una pila que cambió de
+        ancho. True si se encontraron (y la zona los toma); si no, siguen sin valer y ningún lado se lee."""
+        found = refind(image, zone.line, zone.height, zone.found.tolerance, zone.found.sleeve_scale, zone.sides,
+                       self._diameter, self._settings, offset)
+        if found is None:
+            return False
+        zone.found = found
+        zone.stale = False
+        zone.obs = [None, None]
+        return True
 
     # ------------------------------------------------------------------------- las lecturas
 
@@ -639,7 +703,7 @@ class DiscReader:
         """La lectura de una zona con lo acumulado en `state` (None: los dos lados a null), con su `previous`."""
         results: list[SideResult] = []
         for index, side in enumerate(zone.sides):
-            if state is None:
+            if state is None or zone.stale:
                 results.append(unknown_side())
             elif side.kind != STACK:
                 results.append(empty_side())
@@ -815,25 +879,36 @@ def _changed(now: Event, before: Event, settings: DiscReaderSettings) -> bool:
 
 
 def _profiles_agree(last: _Reading, now: _Reading, settings: DiscReaderSettings) -> bool:
-    """Si los perfiles de cada lado que los tiene en las dos lecturas se parecen (correlación en `[0, máx W]`)."""
+    """Si los perfiles de cada lado que los tiene en las dos lecturas se parecen (correlación en `[0, máx W]`).
+
+    Los dos perfiles de un lado empiezan en el mismo `m` y con el mismo paso; dónde acaban depende de la H de cada
+    lectura (`measure.profile_grid`), y unas décimas de milímetro de H los separan una muestra. Así que se comparan en
+    lo que comparten, que está alineado. Y dos perfiles que no se pudieron comparar no se dan por iguales: si algún
+    lado tiene perfil en las dos lecturas y ninguno se comparó (sin el ancho de ninguna, o sin muestras en `[0, W]`),
+    no son los mismos discos (§4.7: «si los dos tienen perfil, correlación ≥ 0,9»)."""
+    both = compared = 0
     for index in range(2):
         a, b = last.profiles[index], now.profiles[index]
-        if a is None or b is None or a.shape != b.shape:
+        if a is None or b is None:
             continue
+        both += 1
+        size = min(a.size, b.size)
+        a, b = a[:size], b[:size]
         widths = [w for w in (last.widths[index], now.widths[index]) if w is not None]
         if not widths:
             continue
         reach = max(widths)
-        m = -20.0 + settings.profile_step_mm * np.arange(a.size)
+        m = -settings.profile_margin_mm + settings.profile_step_mm * np.arange(size)
         inside = (m >= 0.0) & (m <= reach) & np.isfinite(a) & np.isfinite(b)
         if inside.sum() < 4:
             continue
+        compared += 1
         x, y = a[inside], b[inside]
         x, y = x - x.mean(), y - y.mean()
         denominator = math.sqrt(float((x * x).sum()) * float((y * y).sum()))
         if denominator == 0.0 or float((x * y).sum()) / denominator < settings.profile_correlation_min:
             return False
-    return True
+    return compared > 0 or both == 0
 
 
 def _same_place(a: Found, b: Found) -> bool:

@@ -295,8 +295,10 @@ def test_the_events_of_the_done_example_keep_the_promise_and_are_valid() -> None
 # --------------------------------------------------------------------------------------------- la lectura por el grosor
 
 # Copiados del contrato de la capa C2a (§3.4) tal cual, y no de generar.py: es contra lo que se comprueba el generador.
+# Con una diferencia: la tercera lectura va a los 55 s y no a los 40, porque con las series a 7,4 y 6,4 s unas de otras
+# la pausa de cierre de fábrica las juntaba en una (abajo, `test_the_thickness_script_gives_three_sets_...`).
 LOAD_THICKNESS = (
-    '{"type":"load","atMicros":40000000,"leftKg":[20.0],"rightKg":[20.0],"confidence":0.55,'
+    '{"type":"load","atMicros":55000000,"leftKg":[20.0],"rightKg":[20.0],"confidence":0.55,'
     '"referenceCardVisible":false,"method":"thickness_v1","alternatives":[{"leftKg":[10.0,5.0],"rightKg":[10.0,5.0],'
     '"probability":0.41},{"leftKg":[20.0,5.0],"rightKg":[20.0,5.0],"probability":0.02}],'
     '"previous":{"atMicros":22000000,"sameConfidence":0.4}}'
@@ -327,17 +329,40 @@ def test_the_thickness_script_is_the_one_of_the_contract() -> None:
     assert raw[1:6] == two_sets[1:6]  # las cinco sentadillas de la primera serie, iguales byte a byte
     assert raw[6] == GROSOR_SECOND
     assert raw[12] == LOAD_THICKNESS
-    for first, lines in ((25_000_000, raw[7:12]), (45_000_000, raw[13:18])):
+    for first, lines in ((35_000_000, raw[7:12]), (66_000_000, raw[13:18])):
         expected = [squat(first + 2_800_000 * k, 0.95, 41.5) for k in range(5)]
         assert [json.loads(line) for line in lines] == expected
         assert all(list(json.loads(line)) == list(example_json("rep.json")) for line in lines)
-    assert json.loads(raw[11])["endMicros"] == 38_600_000
+    assert json.loads(raw[11])["endMicros"] == 48_600_000
 
 
 def test_the_thickness_script_plays_in_order() -> None:
     script = Script.load(EXAMPLES / "guion-grosor.jsonl")
     assert [event.kind for event in script.events] == ["load", *["rep"] * 5] * 3
-    assert [event.instant for event in script.events if event.kind == "load"] == [3_000_000, 22_000_000, 40_000_000]
+    assert [event.instant for event in script.events if event.kind == "load"] == [3_000_000, 22_000_000, 55_000_000]
+
+
+# La pausa de cierre de fábrica de la tableta (`StrengthPreferences.setClosingPauseMillis`, 15 s): una rep que empieza
+# al menos esto después del fin de la anterior abre otra serie (`LiveSegmenter.onRep`).
+FACTORY_CLOSING_PAUSE_MICROS = 15_000_000
+
+
+def test_the_thickness_script_gives_three_sets_with_the_factory_pause() -> None:
+    # Lo que prometen §5.4 y el README §8 —leída, arrastrada y preguntada— son tres series, y con los ajustes de
+    # fábrica: el recorrido en el emulador no cambia la pausa de cierre. Cada lectura, antes de la serie que mide y
+    # después del fin de la anterior, que es la ventana de `LoadForSet`.
+    events = Script.load(EXAMPLES / "guion-grosor.jsonl").events
+    sets: list[list[Any]] = []
+    for event in (event for event in events if event.kind == "rep"):
+        message = event.message
+        if not sets or message["startMicros"] - sets[-1][-1]["endMicros"] >= FACTORY_CLOSING_PAUSE_MICROS:
+            sets.append([])
+        sets[-1].append(message)
+    assert [len(reps) for reps in sets] == [5, 5, 5]
+    loads = [event.instant for event in events if event.kind == "load"]
+    ends = [None, *(reps[-1]["endMicros"] for reps in sets[:-1])]
+    for at, end, reps in zip(loads, ends, sets, strict=True):
+        assert (end is None or end < at) and at < reps[0]["startMicros"], (at, end, reps[0]["startMicros"])
 
 
 def test_every_figure_of_the_disc_reader_changes_the_thresholds_hash() -> None:

@@ -234,13 +234,19 @@ def posterior(
                 joints[name] = [round(float(value), 3) for value in evidence]
     loglik += _width_loglik(left, right, widths, sizes, counts, settings)
 
-    symmetric = grams[:, np.newaxis] == grams[np.newaxis, :]
-    n_symmetric = int(symmetric.sum())
-    n_asymmetric = count * count - n_symmetric
+    # El prior: `1 − asymmetric_prior` repartido por igual entre las cargas **cargadas igual a los dos lados** (la misma
+    # composición; cada configuración es una composición distinta), y `asymmetric_prior` entre todo lo demás: las
+    # asimétricas y las simétricas con dos composiciones distintas de la misma suma (10 + 5 | 15). Con el inventario por
+    # pares, cualquier carga simétrica se puede cargar igual a los dos lados, así que cargarla distinta es tan raro como
+    # cargarla asimétrica. Y es lo que hace falta para que una asimetría real salga y no infle la confianza (§4.6): el
+    # modelo conjunto sabe la diferencia entre lados a ±3 mm pero no su nivel (el sesgo común, ~6 mm sin calibrar), así
+    # que 15 | 10 (49 y 37 mm) y 10 + 5 | 15 (62,5 y 49) se separan por unos 2 nats; con la composición mezclada dentro
+    # de la masa simétrica (433 veces más prior por par), 15 | 10 salía 15 | 15 con 0,93, y con ruido, ≥ 0,95.
+    same = np.eye(count, dtype=bool)
     prior = np.where(
-        symmetric,
-        (1.0 - settings.asymmetric_prior) / n_symmetric,
-        settings.asymmetric_prior / max(1, n_asymmetric),
+        same,
+        (1.0 - settings.asymmetric_prior) / count,
+        settings.asymmetric_prior / max(1, count * count - count),
     )
     logpost = np.log(prior) + loglik
     logpost -= logpost.max()

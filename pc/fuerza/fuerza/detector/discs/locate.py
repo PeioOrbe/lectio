@@ -548,37 +548,59 @@ def find_candidate(
     s_left = -line.coords(*grip.left)[0]  # hacia fuera, positiva
     s_right = line.coords(*grip.right)[0]
     out = settings.search_out_shoulders * a
-    hits: list[StackHit | SleeveHit | None] = []
-    for sign, wrist in ((-1, s_left), (1, s_right)):
+    sides = ((-1, s_left), (1, s_right))
+    stacks: list[StackHit | None] = []
+    for sign, wrist in sides:
         hit = find_stack(image, line, sign, (wrist, wrist + out), half_range, axis_range, settings)
-        # Una «pila» con el eje lejos de la recta de las muñecas no es la de esta barra (el paso 5 la rechazaría):
-        # ese lado se mira como si no tuviera pila, por si lo que tiene es la manga.
-        if hit is not None and abs(hit.axis_t) > settings.pair_center_tolerance_h * 2.0 * hit.half_px:
+        # Una «pila» con el eje fuera del tramo de las muñecas no es la de esta barra (el paso 5 la rechazaría): ese
+        # lado se mira como si no tuviera pila, por si lo que tiene es la manga.
+        if hit is not None and abs(hit.axis_t) > settings.touch_vertical_h * 2.0 * hit.half_px:
             hit = None
-        hits.append(hit)
-    if hits[0] is None or hits[1] is None:
-        # Un lado sin pila: la manga, con la escala del eje entre las manos.
-        hand = settings.shaft_hand_shoulders * a
-        shaft_found = shaft(
-            image, line, (-s_left + hand, s_right - hand),
-            (max(0.75, settings.shaft_search_h[0] * expected), max(2.0, settings.shaft_search_h[1] * expected)),
-            axis_range, settings,
-        )
-        if shaft_found is not None:
-            h_b, shaft_axis = shaft_found
-            low_r, high_r = settings.sleeve_shaft_ratio
-            sleeve_half = (h_b * low_r * 0.9, h_b * high_r * 1.1)
-            sleeve_axis = (shaft_axis - max(3.0, 0.1 * expected), shaft_axis + max(3.0, 0.1 * expected))
-            ratio = settings.sleeve_len_mm / settings.sleeve_mm
-            for index, (sign, wrist) in enumerate(((-1, s_left), (1, s_right))):
-                if hits[index] is None:
-                    other = hits[1 - index]
-                    hint = other.half_px if isinstance(other, StackHit) else None
-                    hits[index] = find_sleeve(
-                        image, line, sign, (wrist, wrist + out), sleeve_half, sleeve_axis, h_b, ratio, settings,
-                        disc_half_hint=hint, diameter=diameter,
-                    )
-    return _accept(line, hits, diameter, settings)
+        stacks.append(hit)
+    shaft_found: list[tuple[float, float] | None] = []  # el eje entre las manos, si hace falta: se busca una vez
+
+    def sleeves(hits: list[StackHit | SleeveHit | None]) -> list[StackHit | SleeveHit | None]:
+        """Un lado sin pila: la manga, con la escala del eje entre las manos."""
+        if all(hit is not None for hit in hits):
+            return hits
+        if not shaft_found:
+            hand = settings.shaft_hand_shoulders * a
+            shaft_found.append(shaft(
+                image, line, (-s_left + hand, s_right - hand),
+                (max(0.75, settings.shaft_search_h[0] * expected), max(2.0, settings.shaft_search_h[1] * expected)),
+                axis_range, settings,
+            ))
+        if shaft_found[0] is None:
+            return hits
+        h_b, shaft_axis = shaft_found[0]
+        low_r, high_r = settings.sleeve_shaft_ratio
+        sleeve_half = (h_b * low_r * 0.9, h_b * high_r * 1.1)
+        sleeve_axis = (shaft_axis - max(3.0, 0.1 * expected), shaft_axis + max(3.0, 0.1 * expected))
+        ratio = settings.sleeve_len_mm / settings.sleeve_mm
+        filled = list(hits)
+        for index, (sign, wrist) in enumerate(sides):
+            if filled[index] is None:
+                other = filled[1 - index]
+                hint = other.half_px if isinstance(other, StackHit) else None
+                filled[index] = find_sleeve(
+                    image, line, sign, (wrist, wrist + out), sleeve_half, sleeve_axis, h_b, ratio, settings,
+                    disc_half_hint=hint, diameter=diameter,
+                )
+        return filled
+
+    found = _accept(line, sleeves(list(stacks)), diameter, settings)
+    if found is not None:
+        return found
+    # Con el tramo de las muñecas (±0,4·H) caben más cosas que la pila: el gancho del rack bajo el collarín, una banda
+    # oscura del alto de un disco pequeño. Si con ella no hay barra, ese lado se mira como si no tuviera pila.
+    for dropped in ((0,), (1,), (0, 1)):
+        if any(stacks[index] is None for index in dropped):
+            continue
+        found = _accept(line, sleeves([None if index in dropped else stacks[index] for index in range(2)]), diameter,
+                        settings)
+        if found is not None:
+            return found
+    return None
 
 
 def _accept(
@@ -606,8 +628,13 @@ def _accept(
         height = sum(2.0 * hit.half_px for hit in sleeves) / len(sleeves) * diameter / settings.sleeve_mm
         tolerance = settings.sleeve_height_tolerance
         sleeve_scale = True
+    # Los ejes de los dos lados, a ±0,15·H entre sí (la misma barra) y en el tramo de las muñecas (±0,4·H de su
+    # recta, el de `reader._segment`), no a ±0,15·H de ella: el punto «muñeca» de COCO es la articulación, y con la
+    # barra en la palma queda unos 5–9 cm por debajo de su eje (unas 0,1–0,2·H con D = 450). Los discos guardados más
+    # abajo en el rack siguen fuera.
     limit = settings.pair_center_tolerance_h * height
-    if abs(left.axis_t) > limit or abs(right.axis_t) > limit:
+    reach = settings.touch_vertical_h * height
+    if abs(left.axis_t) > reach or abs(right.axis_t) > reach or abs(left.axis_t - right.axis_t) > limit:
         return None
     if abs(right.anchor_s - left.anchor_s) / 2.0 > limit:
         return None
@@ -650,7 +677,8 @@ def refind(
 ) -> Found | None:
     """Una zona confirmada cuya barra se fue (§4.3, paso 7): la búsqueda del paso 3 —o la del 4 en un lado sin pila— a
     ±0,5·H de su sitio, con su H y su tolerancia, y los dos lados simétricos respecto a su centro (±0,15·H). Una pila que
-    aparece en un lado que era manga se toma si su H está dentro de la tolerancia."""
+    aparece en un lado que era manga se toma si su H está dentro de la tolerancia, y una manga en un lado que era pila
+    (se descargó), si es de la escala de la zona. También tras un toque con la barra en los ganchos (`reader.py`)."""
     shifted = line.moved(*offset)
     half = (height / 2.0 * (1.0 - tolerance), height / 2.0 * (1.0 + tolerance))
     margin = 0.5 * height
@@ -660,12 +688,14 @@ def refind(
         axis = (side.axis_t - margin, side.axis_t + margin)
         hit: StackHit | SleeveHit | None = find_stack(image, shifted, sign, reach, half, axis, settings,
                                                       coarse_step=1.0)
-        if hit is None and side.kind == "sleeve":
-            sleeve_half = (side.half_px * (1.0 - settings.sleeve_run_height),
-                           side.half_px * (1.0 + settings.sleeve_run_height))
+        if hit is None:
+            # Sin pila, la manga: la de antes, o la de un lado que se descargó en los ganchos, con la escala de la zona
+            # (`2·h_s = H · sleeve_mm / D`).
+            sleeve = side.half_px if side.kind == "sleeve" else height * settings.sleeve_mm / diameter / 2.0
+            sleeve_half = (sleeve * (1.0 - settings.sleeve_run_height), sleeve * (1.0 + settings.sleeve_run_height))
             ratio = settings.sleeve_len_mm / settings.sleeve_mm
             hit = find_sleeve(image, shifted, sign, (side.anchor_s - margin, side.anchor_s + margin + 2.0 * ratio *
-                                                     side.half_px), sleeve_half, axis, None, ratio, settings,
+                                                     sleeve), sleeve_half, axis, None, ratio, settings,
                               offset, height / 2.0, diameter)
             if hit is not None and abs(hit.anchor_s - side.anchor_s) > margin:
                 hit = None

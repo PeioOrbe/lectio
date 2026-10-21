@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 
 import discscene
+import pytest
 from discscene import Bench, Moment, Rack, Script, run
 
 from fuerza.config import DISC_READER
@@ -53,6 +54,21 @@ def test_the_bench_seen_from_the_feet_gives_a_candidate_with_both_stacks() -> No
     assert found is not None
     assert [side.kind for side in found.sides] == ["stack", "stack"]
     assert abs(found.height / true_height - 1.0) < DISC_READER.pair_height_match
+
+
+@pytest.mark.parametrize("discs", [(20.0, 10.0), ()], ids=["con pilas", "vacía"])
+@pytest.mark.parametrize("drop", [80.0, -80.0], ids=["por debajo", "por encima"])
+def test_wrists_off_the_bar_axis_still_give_a_candidate(discs: tuple[float, ...], drop: float) -> None:
+    # El punto «muñeca» de COCO es la articulación, no la barra: con la barra en la palma (antebrazos verticales en el
+    # rack y en la banca) queda unos 5–9 cm por debajo de su eje. La barra está igual en el tramo de las muñecas
+    # (±0,4·H, `_segment`): sus dos lados tienen que casar entre sí, no con la recta de las muñecas a ±0,15·H.
+    rig = discscene.Rig()
+    bar = rig.rack_bar(discs, discs)
+    found = find_candidate(rig.image(Moment(bar), 0), discscene.grip_of(rig, bar, drop=drop), 450.0, DISC_READER)
+    assert found is not None
+    assert [side.kind for side in found.sides] == (["stack", "stack"] if discs else ["sleeve", "sleeve"])
+    # La recta de la zona, la de la barra y no la de las muñecas.
+    assert abs(found.line.y - rig.cam.project(bar.center)[1]) < 3.0
 
 
 def test_a_candidate_does_not_emit_anything() -> None:

@@ -573,11 +573,23 @@ Y lo que significan:
 
 **Cuándo manda un `load` el PC** (capa C2a): solo en una posición de la barra en los soportes que ha visto **sostenida
 sin manos** o **sacada hacia arriba**, (E1) al completar un periodo quieto de la pila; (E2) como mucho cada 2 s 🟦
-mientras siga quieta, si cambian las listas, la confianza o el orden de las alternativas; y (E3) **uno final al levantar
-la barra** si desde el último hubo un toque, o si ese periodo quieto todavía no dio ninguno, con `atMicros` en el último
-fotograma con la barra en su sitio. Ninguno con `atMicros` por debajo del último `progress`: la promesa de la tubería es
-el mínimo de la de las reps y la del lector, y la del lector, con algo pendiente, es ese último fotograma con la barra
-en su sitio, no el último recibido.
+mientras siga quieta, si cambian las listas, la confianza o el orden de las alternativas; (E3) **uno final al levantar
+la barra** si desde el último hubo un toque sin su lectura, si ese periodo quieto todavía no dio ninguno o si el último
+`load` es de otra barra, con `atMicros` en el último fotograma con la barra en su sitio (o en el de ahora, si la pila
+estuvo tapada sin retener la promesa); y **uno al tocarla**: en cuanto ve que alguien toca la pila (las muñecas en
+ella, o una caja encima más de un segundo), en ese fotograma, sin lados (`null` y `null`, confianza 0) y con su
+`previous` (0,40), que dice que lo que venga después ya no son los discos de antes.
+
+Con dos barras a la vista (la de la banca y la del rack), **E1 y E2 solo de la que está en uso**: la última que se
+confirmó, que se agarró o cuya barra se fue; y la lectura del toque, tampoco de otra. Un `load` no dice de qué barra es,
+y la tableta mide una serie con la última lectura de antes (`LoadForSet`): la barra quieta sin usar no puede seguir
+mandando las suyas. Lo que no mandó lo manda al agarrarla, o al levantarla con su E3.
+
+Ninguno con `atMicros` por debajo del último `progress`: la promesa de la tubería es el mínimo de la de las reps y la
+del lector, y la del lector, con algo pendiente, es el último fotograma con la barra en su sitio, no el último recibido.
+Una pila **tapada** (alguien delante, o cambiando sus discos) no la retiene salvo con un toque suyo todavía sin su
+lectura: la tableta cierra una serie con un `progress`, y retenerlo lo que dura un cambio de discos retrasaría el
+descanso y las preguntas.
 
 **`progress`**, **una promesa**:
 
@@ -698,10 +710,11 @@ El campo `version` de los tres `hello` es el del servicio cuando se generaron: l
 | `analyzer.json` | el `analyzer` de un detector |
 | `rep.json` | una sentadilla de 12 a 15,1 s, con el giro a 13,9; de frente no se mide la profundidad, y `bottomReached` es `null` |
 | `load.json` | una lectura a los 11 s: 20 + 10 kg por lado, 80 kg con la barra de 20 |
-| `load-grosor.json` | una lectura por el grosor (capa C2a) a los 40 s: 60 kg leídos con poca confianza (0,55), con 50 kg (20 frente a 10 + 5: el mismo ancho) como alternativa (0,41) y 70 (0,02), y un toque desde la lectura anterior, la de los 22 s (`sameConfidence` 0,40) |
+| `load-grosor.json` | una lectura por el grosor (capa C2a) a los 55 s: 60 kg leídos con poca confianza (0,55), con 50 kg (20 frente a 10 + 5: el mismo ancho) como alternativa (0,41) y 70 (0,02), y un toque desde la lectura anterior, la de los 22 s (`sameConfidence` 0,40) |
 | `progress.json` | la promesa de no mandar nada que empiece antes de los 16 s |
 
-En compacto, cada uno es **exactamente** el del contrato de la capa D (§1) —`load-grosor.json`, el de la C2a (§3.4)—, y
+En compacto, cada uno es **exactamente** el del contrato de la capa D (§1) —`load-grosor.json`, el de la C2a (§3.4),
+salvo su instante, que pasó de los 40 a los 55 s con las series de `guion-grosor.jsonl` (abajo)—, y
 `rep.json`, `load.json` y `load-grosor.json` pasan la validación del modo de prueba, que es la del constructor del motor
 (`tests/test_examples.py`).
 
@@ -712,13 +725,13 @@ un `load` de §3.4, con las claves en el orden de los ejemplos y LF al final de 
 |---|---|
 | `guion-dos-series.jsonl` | doce líneas: una lectura a los 3 s (80 kg); cinco sentadillas que empiezan a los 4 s, cada 2,8 s, y duran 2,4 (la última acaba a los 17,6); otra lectura a los 40 s (90 kg); y otras cinco desde los 45 s, a 38 cm/s en vez de 41,5 y la tercera con una confianza de 0,55: el número de reps de esa serie es dudoso |
 | `guion-dominadas.jsonl` | seis dominadas que empiezan a los 5 s, cada 3 s, y duran 2,6; la sexta no llega arriba. Sin lecturas, porque su carga es el peso corporal, y sin velocidad |
-| `guion-grosor.jsonl` | dieciocho líneas (capa C2a): tres series de cinco sentadillas, cada una con su lectura por el grosor delante. A los 3 s, 80 kg con 0,97; las cinco de `guion-dos-series.jsonl` (de 4 a 17,6 s), iguales byte a byte; a los 22 s, 80 kg con 0,70 y los mismos discos que a los 3 s con 0,99; cinco desde los 25 s, cada 2,8 s; a los 40 s, la de `load-grosor.json`; y cinco desde los 45 s. La tableta lee la primera serie (`DETECTED` 80 kg), arrastra la segunda sin preguntar (`CARRIED` 80 kg) y pregunta la tercera, con 60, 50 y «como en la serie 2» entre los botones |
+| `guion-grosor.jsonl` | dieciocho líneas (capa C2a): tres series de cinco sentadillas, cada una con su lectura por el grosor delante. A los 3 s, 80 kg con 0,97; las cinco de `guion-dos-series.jsonl` (de 4 a 17,6 s), iguales byte a byte; a los 22 s, 80 kg con 0,70 y los mismos discos que a los 3 s con 0,99; cinco desde los 35 s, cada 2,8 s (la última acaba a los 48,6); a los 55 s, la de `load-grosor.json`; y cinco desde los 66 s (hasta los 79,6). Con la pausa de cierre de fábrica (15 s; las series quedan a 17,4 s unas de otras, así que vale cualquiera hasta 17 s), la tableta lee la primera serie (`DETECTED` 80 kg), arrastra la segunda sin preguntar (`CARRIED` 80 kg) y pregunta la tercera, con 60, 50 y «como en la serie 2» entre los botones. Con una pausa más larga las junta en menos series, y no se ve nada de eso |
 
 | Guion | SHA-256 | Su analizador |
 |---|---|---|
 | `guion-dos-series.jsonl` | `16592c4a17e2c0fc43689b1e3c5b41d9da55d210619e8f7f3a1121a92bc8823e` | `replay/16592c4a17e2` |
 | `guion-dominadas.jsonl` | `e35e700891f1dada73379350946ac226b09f17f37c28e1727050965723bcb57d` | `replay/e35e700891f1` |
-| `guion-grosor.jsonl` | `61398539881270ee1177833604538cbfd8fa33beb0af7786e1311600b187ea25` | `replay/613985398812` |
+| `guion-grosor.jsonl` | `88c73ce77edb517748a2291554c05162d576a0856be1e8a06bdd5be6038b7be5` | `replay/88c73ce77edb` |
 
 ### 5.5 Los clips (G765)
 

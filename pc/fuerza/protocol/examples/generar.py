@@ -102,9 +102,10 @@ LOAD_JSON = (
 )
 PROGRESS_JSON = '{"type":"progress","analyzedUpToMicros":16000000}'
 # La lectura por el grosor copiada del contrato de la C2a (§3.4) tal cual: 60 kg con poca confianza, 50 (20 frente a
-# 10 + 5: el mismo ancho) como alternativa, y un toque desde la lectura anterior.
+# 10 + 5: el mismo ancho) como alternativa, y un toque desde la lectura anterior. Salvo su instante: a los 55 s y no a
+# los 40, para que entre las series de `guion-grosor.jsonl` quepa la pausa de cierre de fábrica (abajo).
 LOAD_THICKNESS_JSON = (
-    '{"type":"load","atMicros":40000000,"leftKg":[20.0],"rightKg":[20.0],"confidence":0.55,'
+    '{"type":"load","atMicros":55000000,"leftKg":[20.0],"rightKg":[20.0],"confidence":0.55,'
     '"referenceCardVisible":false,"method":"thickness_v1","alternatives":[{"leftKg":[10.0,5.0],"rightKg":[10.0,5.0],'
     '"probability":0.41},{"leftKg":[20.0,5.0],"rightKg":[20.0,5.0],"probability":0.02}],'
     '"previous":{"atMicros":22000000,"sameConfidence":0.4}}'
@@ -237,11 +238,21 @@ def thickness_load(
     }
 
 
+# La pausa de cierre de fábrica de la tableta (`StrengthPreferences.setClosingPauseMillis`): una rep que empieza al
+# menos esto después del fin de la anterior abre otra serie. Las series de `guion-grosor.jsonl` quedan a 17,4 s unas de
+# otras: con las del contrato (a 7,4 y 6,4 s), el recorrido en el emulador con los ajustes de fábrica daba una sola.
+FACTORY_CLOSING_PAUSE_MICROS = 15_000_000
+GROSOR_SETS = (4_000_000, 35_000_000, 66_000_000)
+
+
 def thickness_three_sets() -> list[dict[str, object]]:
     """`guion-grosor.jsonl` (contrato de la C2a, §3.4): dieciocho líneas, tres series de cinco sentadillas con su
-    lectura delante. Lo que hace la tableta con ellas: la primera, `DETECTED` 80 kg; la segunda, `CARRIED` 80 kg sin
-    preguntar (0,70 es dudosa, pero los mismos discos con 0,99 desde antes de la primera serie); la tercera, la pregunta
-    con 60, 50 y 80 kg entre los botones."""
+    lectura delante. Lo que hace la tableta con ellas, con la pausa de cierre de fábrica: la primera, `DETECTED` 80 kg;
+    la segunda, `CARRIED` 80 kg sin preguntar (0,70 es dudosa, pero los mismos discos con 0,99 desde antes de la primera
+    serie); la tercera, la pregunta con 60, 50 y 80 kg entre los botones.
+
+    De la del contrato cambian los instantes de la segunda y la tercera serie (a los 35 y a los 66 s, no a los 25 y 45)
+    y el de la tercera lectura (55 s, no 40): las series quedan más separadas que la pausa de fábrica."""
     lines = [
         exactly(
             thickness_load(3_000_000, [20.0, 10.0], [20.0, 10.0], 0.97, [([20.0, 5.0], [20.0, 5.0], 0.02)], None),
@@ -257,16 +268,20 @@ def thickness_three_sets() -> list[dict[str, object]]:
             GROSOR_SECOND_JSON,
         )
     )
-    lines += squats_from(25_000_000)
+    lines += squats_from(GROSOR_SETS[1])
     lines.append(thickness_example())
-    lines += squats_from(45_000_000)
+    lines += squats_from(GROSOR_SETS[2])
+    first_reps = [line for line in lines if line["type"] == "rep"]
+    for before, after in zip(first_reps[4::5], first_reps[5::5]):
+        if after["startMicros"] - before["endMicros"] < FACTORY_CLOSING_PAUSE_MICROS:  # type: ignore[operator]
+            raise AssertionError("dos series de guion-grosor.jsonl, más cerca que la pausa de cierre de fábrica")
     return lines
 
 
 def thickness_example() -> dict[str, object]:
-    """`load-grosor.json`: la del contrato de la C2a (§3.4), comprobada contra su texto."""
+    """`load-grosor.json`: la del contrato de la C2a (§3.4), comprobada contra su texto (salvo su instante, arriba)."""
     value = thickness_load(
-        40_000_000, [20.0], [20.0], 0.55, [([10.0, 5.0], [10.0, 5.0], 0.41), ([20.0, 5.0], [20.0, 5.0], 0.02)],
+        55_000_000, [20.0], [20.0], 0.55, [([10.0, 5.0], [10.0, 5.0], 0.41), ([20.0, 5.0], [20.0, 5.0], 0.02)],
         (22_000_000, 0.4),
     )
     return exactly(value, LOAD_THICKNESS_JSON)  # type: ignore[return-value]

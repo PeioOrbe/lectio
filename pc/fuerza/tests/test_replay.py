@@ -532,6 +532,43 @@ async def test_a_gap_skips_what_falls_before_the_next_key_frame(
     assert skipped == [(3, 7_000_000, 13_000_000), (4, 7_000_000, 13_000_000)]
 
 
+@pytest.mark.parametrize("hole", ["connection", "gap"], ids=["conexión nueva", "gap"])
+async def test_after_a_hole_the_first_load_compares_with_nothing(hole: str) -> None:
+    # El detector de verdad, tras un hueco o en una conexión nueva, no compara su primera lectura con nada
+    # (`previous: null`, protocol.md §3.4): el modo de prueba tampoco. Si no, la tableta arrastraría donde el PC de
+    # verdad haría preguntar. Las siguientes, sin hueco por medio, salen como las trae el guion.
+    replay = Replay(Script.load(EXAMPLES / "guion-grosor.jsonl"), clock=Clock(), interval=0.0)
+    sent: list[Message] = []
+
+    async def send(message: Message) -> bool:
+        sent.append(message)
+        return True
+
+    def at(pts: int, key: bool = False) -> RecordInfo:
+        return RecordInfo(kind=2, flags=1 if key else 0, pts_micros=pts, length=0, crc32=0)
+
+    def connection() -> ReplayConnection:
+        return replay.connection(SAMPLE_ID, send=send, log=lambda *_, **__: None, is_current=lambda: True)
+
+    first = connection()
+    await first.on_header()
+    for pts, key in ((0, True), (3_000_000, False), (18_000_000, False)):
+        await first.on_record(at(pts, key))
+    if hole == "gap":
+        first.on_gap({"type": "gap", "afterPtsMicros": 18_000_000})
+        after = first
+    else:
+        after = connection()
+        await after.on_header()
+    for pts, key in ((19_000_000, True), (22_000_000, False), (55_000_000, False)):
+        await after.on_record(at(pts, key))
+    loads = [message for message in sent if message["type"] == "load"]
+    assert [load["atMicros"] for load in loads] == [3_000_000, 22_000_000, 55_000_000]
+    assert loads[1] == {**json.loads((EXAMPLES / "guion-grosor.jsonl").read_text("utf-8").split("\n")[6]),
+                        "previous": None}
+    assert loads[2]["previous"] == {"atMicros": 22_000_000, "sameConfidence": 0.4}
+
+
 async def test_what_comes_before_the_first_frame_of_the_session_is_never_sent(replay_client: MakeReplay) -> None:
     # Una tableta que grabó sin PC y conecta a los 10 s: el detector no vio los primeros 10 s.
     client = await replay_client()
@@ -730,8 +767,8 @@ MALFORMED_LOADS: list[tuple[str, Message, str]] = [
     ("10 una alternativa con la carga leída", with_alternatives(([15.0, 5.0], [15.0, 5.0], 0.41)),
      "la suma por lado de la propia lectura"),
     ("11 más probabilidad que 1", {**THICKNESS, "confidence": 0.6}, "suman más de 1"),
-    ("12 previous no es de antes", {**THICKNESS, "previous": {"atMicros": 40_000_000, "sameConfidence": 0.4}},
-     "no es de antes"),
+    ("12 previous no es de antes",
+     {**THICKNESS, "previous": {"atMicros": THICKNESS["atMicros"], "sameConfidence": 0.4}}, "no es de antes"),
 ]
 
 

@@ -17,9 +17,10 @@ from __future__ import annotations
 import random
 
 import discscene
+import numpy as np
 
 from fuerza.config import DISC_READER
-from fuerza.detector.discs.configs import Inventory, posterior
+from fuerza.detector.discs.configs import STACK, Inventory, SideMeasure, posterior
 from fuerza.records import Lfz1Disc
 
 SCENES = 300
@@ -85,3 +86,25 @@ def test_no_reading_is_safe_and_wrong() -> None:
     for cube, (count, right) in bins.items():
         if count >= MIN_PER_BIN:
             assert right / count >= cube / 10 - RELIABILITY_SLACK, (cube, count, right)
+
+
+def test_an_asymmetric_load_is_never_a_safe_symmetric_one() -> None:
+    # Alguien cambió un lado y olvidó el otro: 15 | 10, o 20 | 15, con los anchos bien medidos (el σ_W de la navaja,
+    # 0,3 mm) y el error común y el de cada lado del modelo (σ_δ, σ_τ). Una carga simétrica con dos composiciones
+    # distintas de la misma suma —10 + 5 | 15— explica la diferencia entre lados casi igual de bien que la verdad: si
+    # el prior la hace segura, la tableta da por buenos 50 kg donde hay 45, y la duda de la asimetría no sale (§4.6:
+    # «así una asimetría real sale, y no infla la confianza»).
+    rng = np.random.default_rng(11)
+    inventory = Inventory.from_discs(discscene.inventory(), DISC_READER)
+    wrong_and_sure = []
+    for left, right in (((15.0,), (10.0,)), ((20.0,), (15.0,))):
+        truth = [round(sum(side) * 1000) for side in (left, right)]
+        for _ in range(400):
+            common = rng.normal(0.0, DISC_READER.sigma_delta_mm)
+            widths = [discscene.stack_width(side) + common + rng.normal(0.0, DISC_READER.sigma_tau_mm)
+                      for side in (left, right)]
+            reading = posterior(inventory, *(SideMeasure(STACK, width, 0.3) for width in widths), DISC_READER)
+            sums = [round(sum(side) * 1000) for side in (reading.left, reading.right) if side is not None]
+            if reading.confidence >= 0.95 and sums != truth:
+                wrong_and_sure.append((left, right, reading.left, reading.right, reading.confidence))
+    assert not wrong_and_sure, (len(wrong_and_sure), wrong_and_sure[:3])

@@ -10,6 +10,7 @@ import math
 from pathlib import Path
 
 import discscene
+import numpy as np
 import pytest
 import synthetic
 from discscene import Bench, Moment, Rack, Script, run
@@ -17,6 +18,7 @@ from discscene import Bench, Moment, Rack, Script, run
 from fuerza import __main__ as cli
 from fuerza.config import DETECTOR, DISC_READER
 from fuerza.detector.discs import DiscReader
+from fuerza.detector.discs.reader import _profiles_agree, _Reading
 from fuerza.detector.pipeline import Pipeline, Promise
 from fuerza.detector.pose import FakePoseBackend
 from fuerza.records import KIND_CONFIG, KIND_FRAME
@@ -80,17 +82,16 @@ def test_e2_comes_at_most_every_two_seconds_and_says_the_same_state() -> None:
     assert all(same(event) == DISC_READER.same_state for event in events[1:])
 
 
-def test_e3_after_a_touch_when_the_bar_is_lifted_right_away() -> None:
-    # Se toca la pila (las muñecas en ella) y se saca la barra enseguida: un E3 en el último fotograma con la barra en
-    # su sitio, con el toque (0,40) y sin medir (el estado quieto desde el toque no llega a medio segundo).
+def test_a_touch_gives_its_reading_right_away_and_the_bar_lifted_after_it_needs_no_e3() -> None:
+    # Se toca la pila (las muñecas en ella) y se saca la barra enseguida: la lectura del toque sale en cuanto se ve
+    # (tres fotogramas), sin medir y con el toque (0,40), y es la última antes de sacarla. El estado quieto desde el
+    # toque no llega a medio segundo, así que al levantarla no hay nada más que decir: `LoadForSet` toma la del toque.
     rig, rack = rack_of()
     script = (discscene.rack_session(rack, rest=1.0).hold(1.0, rack.changing(1)).hold(0.2, rack.gripped())
               .then(1.5, rack.unrack).hold(2.0, rack.back()))
     events = checked(run(rig, script, reader()), [rack.bar])
     last = events[-1]
-    # Tras el toque (de 4 a 5 s) y antes de acabar de sacarla (6,7 s): el último fotograma en que el seguimiento la ve
-    # en su sitio, que con la subida de 6 cm dentro de su tolerancia (0,2·H) puede ser de cuando ya empezó a subirla.
-    assert 5_000_000 <= last["atMicros"] <= 6_700_000  # type: ignore[operator]
+    assert 4_000_000 <= last["atMicros"] <= 4_500_000  # type: ignore[operator] — el toque empieza a los 4 s
     assert (last["leftKg"], last["rightKg"], last["confidence"]) == (None, None, 0.0)
     assert same(last) == DISC_READER.same_unsure
 
@@ -148,6 +149,77 @@ def test_a_disc_added_without_a_touch_is_a_change() -> None:
     assert same(after) == DISC_READER.same_changed
 
 
+def profiled(profiles: tuple[np.ndarray | None, np.ndarray | None],
+             widths: tuple[float | None, float | None]) -> _Reading:
+    """Una lectura con solo lo que mira `_profiles_agree`: el perfil y el ancho de cada lado."""
+    return _Reading(at=0, zone=1, state=None, kinds=("stack", "stack"), refs=(None, None), sigmas=(0.0, 0.0),
+                    height=90.0, profiles=profiles, widths=widths, event={})
+
+
+def test_profiles_one_sample_apart_are_compared_on_what_they_share() -> None:
+    # Los dos perfiles de un lado empiezan en el mismo `m` y con el mismo paso, pero acaban donde dice la H de cada
+    # lectura: una muestra de más no puede saltarse la comparación, que es lo único que separa un 20 de un 10 + 5 (el
+    # mismo ancho) cuando no se vio el toque.
+    rng = np.random.default_rng(5)
+    before = rng.normal(60.0, 8.0, 634)
+    other = rng.normal(60.0, 8.0, 633)
+    again = before[:633] + rng.normal(0.0, 0.2, 633)
+    widths = (61.0, 61.0)
+    assert not _profiles_agree(profiled((before, before), widths), profiled((other, other), widths), DISC_READER)
+    assert _profiles_agree(profiled((before, before), widths), profiled((again, again), widths), DISC_READER)
+    # Y dos perfiles que no se pudieron comparar (sin el ancho de ninguna de las dos) no se dan por los mismos discos.
+    unread = (None, None)
+    assert not _profiles_agree(profiled((before, None), unread), profiled((again, None), unread), DISC_READER)
+    # Sin perfiles que comparar (dos mangas), lo dice el resto de §4.7.
+    assert _profiles_agree(profiled((None, None), unread), profiled((None, None), unread), DISC_READER)
+
+
+def test_a_change_of_a_few_millimetres_without_a_touch_is_not_the_same_discs() -> None:
+    # Un 20 (61 mm) por un 25 (68 mm) en un lado, sin ver el toque: el tramo entre extremos se mueve unos 7 mm, más
+    # que el ruido de dos lecturas de un segundo y menos que «cambió» (10 mm): ni los mismos discos (0,99) ni otros
+    # seguro (0,02), sino «no se sabe» (0,40). Con una ventana corta, el σ de los extremos no puede salir de la curva
+    # del arco, que es la misma en las dos lecturas y no es ruido.
+    thickness = {25.0: 68.0, **discscene.THICKNESS}
+    rig = discscene.Rig(thickness=thickness)
+    rack = Rack(rig, rig.rack_bar((20.0, 10.0), (20.0, 10.0)))
+    changed = rig.rack_bar((20.0, 10.0), (25.0, 10.0))
+    script = discscene.rack_session(rack, rest=1.0).hold(0.6, rack.changing(1, wrists=0.1)).hold(3.0, Moment(changed))
+    disc_reader = DiscReader(discscene.header(discs=discscene.inventory(thickness)), DISC_READER)
+    events = checked(run(rig, script, disc_reader), [rack.bar, changed])
+    after = next(event for event in events if event["atMicros"] > 4_600_000)  # type: ignore[operator]
+    assert same(after) == DISC_READER.same_unsure
+
+
+@pytest.mark.parametrize("before, after", [(((), ()), ((20.0,), (20.0,))),
+                                           (((20.0, 10.0), (20.0, 10.0)), ((20.0, 10.0, 5.0), (20.0, 10.0, 5.0))),
+                                           (((20.0,), (20.0,)), ((), ()))],
+                         ids=["vacía → 20 | 20", "20 + 10 → 20 + 10 + 5", "20 | 20 → vacía"])
+def test_discs_changed_on_the_hooks_are_looked_for_again(before: tuple[tuple[float, ...], tuple[float, ...]],
+                                                        after: tuple[tuple[float, ...], tuple[float, ...]]) -> None:
+    # Cargar la barra vacía en los ganchos (el calentamiento de casi siempre), añadirle un disco o descargarla: la barra
+    # no se va, así que la zona no se vuelve a encontrar. Con los lados de antes, un lado que era manga sería «vacío
+    # afirmado» con discos encima (60 kg dichos 20), el pliegue de una pila se buscaría alrededor del ancho de antes, y
+    # una pila descargada no se encontraría nunca más (sin lectura).
+    rig = discscene.Rig()
+    rack = Rack(rig, rig.rack_bar(*before))
+    changed = rig.rack_bar(*after)
+    script = (discscene.rack_session(rack, rest=2.0).hold(2.5, rack.changing(1)).hold(2.5, rack.changing(-1))
+              .hold(5.0, Moment(changed, None)))
+    disc_reader = reader()
+    events = checked(run(rig, script, disc_reader), [rack.bar, changed])
+    kinds = ["stack", "stack"] if after[0] else ["sleeve", "sleeve"]
+    assert [side.kind for side in disc_reader._zones[0].sides] == kinds  # noqa: SLF001
+    later = [event for event in events if event["atMicros"] > 10_000_000]  # type: ignore[operator]
+    assert later and (not after[0] or all([] not in (event["leftKg"], event["rightKg"]) for event in later))
+    truth = round(sum(after[0]) * 1000)
+
+    def sums(event: dict[str, object]) -> set[int] | None:
+        sides = (event["leftKg"], event["rightKg"])
+        return None if None in sides else {round(sum(side) * 1000) for side in sides}  # type: ignore[arg-type]
+
+    assert any(sums(event) == {truth} for event in later)
+
+
 def test_passing_in_front_for_less_than_a_second_is_not_a_touch() -> None:
     rig, rack = rack_of()
     script = discscene.rack_session(rack, rest=1.0).hold(0.6, rack.changing(1, wrists=0.1)).hold(3.0, rack.empty())
@@ -165,6 +237,46 @@ def test_a_wide_bench_grip_is_not_a_touch() -> None:
     events = checked(run(rig, script, reader()), [bench.bar])
     assert len(events) >= 2
     assert all(same(event) == DISC_READER.same_state for event in events[1:])
+
+
+def test_with_two_bars_in_view_the_reading_before_a_set_is_of_its_own_bar() -> None:
+    # La de sentadilla en su rack (80 kg) y la de banca (60 kg), las dos confirmadas; las series, en la banca. El `load`
+    # no dice de qué barra es y la tableta toma la última lectura antes de la serie (`LoadForSet`): mientras la barra
+    # en uso es la de la banca, la otra no puede emitir (sus E1 y E2 de quieta, con la ventana que se desliza o tras
+    # pasarle alguien por delante), o la serie de banca se quedaría con su lectura. Y al sacar la de la banca, la
+    # última lectura de la tubería tiene que ser suya.
+    rig = discscene.Rig(rack=(-1300.0, 1400.0, 3500.0))
+    squat = Rack(rig, rig.rack_bar((20.0, 10.0), (20.0, 10.0)))
+    bench = Rack(rig, discscene.Bar(rig.world(1300.0, 1050.0, 3300.0), (20.0,), (20.0,)))
+
+    def beside(moment: Moment, other: Rack) -> Moment:
+        return dataclasses.replace(moment, props=(other.bar,))
+
+    def shape(rack: Rack, move: object) -> object:
+        return lambda fraction: beside(move(fraction), squat if rack is bench else bench)  # type: ignore[operator]
+
+    script = Script().hold(1.0, beside(squat.empty(), bench))
+    script.hold(1.0, beside(squat.gripped(), bench)).hold(1.0, beside(squat.released(), bench))
+    script.hold(3.0, beside(squat.empty(), bench))
+    confirming = script.duration
+    script.hold(1.0, beside(bench.gripped(), squat)).hold(1.0, beside(bench.released(), squat))
+    script.hold(3.0, beside(bench.empty(), squat))
+    script.hold(1.0, beside(bench.gripped(), squat)).then(1.5, shape(bench, bench.unrack))  # type: ignore[arg-type]
+    script.hold(8.0, beside(bench.back(), squat)).then(1.5, shape(bench, bench.rerack))  # type: ignore[arg-type]
+    script.hold(1.0, beside(bench.released(), squat)).hold(10.0, beside(bench.empty(), squat))
+    script.hold(2.0, beside(bench.gripped(), squat)).then(1.5, shape(bench, bench.unrack))  # type: ignore[arg-type]
+    unracked = script.duration
+    script.hold(2.0, beside(bench.back(), squat))
+    lines: list[dict[str, object]] = []
+    disc_reader = DiscReader(discscene.header(), DISC_READER, lines.append)
+    run(rig, script, disc_reader)
+    zones = {zone.number: zone for zone in disc_reader._zones}  # noqa: SLF001
+    assert len(zones) == 2
+    bench_zone = max(zones)  # la segunda que se confirma
+    after = [line for line in lines if line["load"]["atMicros"] > (confirming + 1.0) * MICROS]  # type: ignore[index]
+    assert after and all(line["zone"] == bench_zone for line in after), [(line["zone"], line["kind"]) for line in after]
+    before_set = [line for line in lines if line["load"]["atMicros"] < unracked * MICROS]  # type: ignore[index]
+    assert before_set[-1]["zone"] == bench_zone
 
 
 # --------------------------------------------------------------------------------------------- huecos y conexiones
@@ -216,6 +328,36 @@ def test_the_bound_never_passes_the_last_frame_with_the_bar_in_place() -> None:
             assert bound <= pts
             promised = bound if promised is None else max(promised, bound)
     assert loads >= 2
+
+
+def test_a_long_disc_change_does_not_hold_the_promise() -> None:
+    # Tras la lectura, 20 s agachado junto a la pila derecha, quitándole los discos: el lado queda tapado por su caja
+    # todo ese rato. La tableta solo cierra la serie de antes con un `progress` que deje atrás su fin más la pausa, así
+    # que retener la promesa en el último fotograma con la pila a la vista retrasaría el descanso, el pitido y las
+    # preguntas lo que dure el cambio. Lo que esa promesa guardaba —que `LoadForSet` no elija la lectura de antes del
+    # cambio— lo da una lectura en el fotograma del toque, sin lados y con el toque (0,40).
+    rig, rack = rack_of()
+    bare = rig.rack_bar((20.0, 10.0), ())
+    script = discscene.rack_session(rack, rest=3.0).hold(20.0, rack.changing(1, bare)).hold(4.0, rack.empty(bare))
+    disc_reader = reader()
+    promised = None
+    lags = []
+    events = []
+    for pts in script.times():
+        moment = script.at(pts / MICROS)
+        for event in disc_reader.feed(rig.frame(moment, pts), rig.seen(moment)):
+            assert promised is None or event["atMicros"] >= promised  # type: ignore[operator]
+            events.append(event)
+        bound = disc_reader.bound()
+        if bound is not None:
+            promised = bound if promised is None else max(promised, bound)
+        if 7_500_000 <= pts <= 25_000_000:
+            lags.append(pts - (pts if bound is None else bound))
+    checked(events, [rack.bar, bare])
+    touch = next(event for event in events if event["atMicros"] > 5_000_000)  # type: ignore[operator]
+    assert touch["atMicros"] <= 6_500_000  # type: ignore[operator] — en cuanto se ve el toque (un segundo de caja)
+    assert (touch["leftKg"], touch["rightKg"], same(touch)) == (None, None, DISC_READER.same_unsure)
+    assert max(lags) <= MICROS, max(lags)
 
 
 class FrameFeed:

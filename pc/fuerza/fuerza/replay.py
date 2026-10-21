@@ -19,6 +19,10 @@ Las reglas son las de un detector de verdad que cumple el protocolo:
   `gap` y el siguiente fotograma clave; entre el último fotograma de una conexión y el primero de la siguiente; y,
   por lo mismo, antes del primero de la sesión (una tableta que graba sin PC y conecta después). «Dentro» es
   estrictamente entre los dos extremos.
+- **Tras un hueco, la primera `load` no compara con nada**: sale con `previous` a `null`, como la del detector, que
+  tras un `gap` vacía su lectura anterior y en cada conexión empieza una tubería nueva (`protocol.md` §3.4). Una que no
+  trae `previous`, tal cual. La tableta guarda las lecturas de todas las conexiones de la sesión: con el `previous` del
+  guion, arrastraría una carga por encima de un corte donde el PC de verdad haría preguntar.
 - **El `progress` es una promesa** (`protocol.md` §3.4): tras él no sale ninguna `rep` que empiece antes ni ninguna
   `load` anterior. Su valor es lo menor entre el último fotograma recibido en la sesión y el menor inicio de **todo**
   lo que queda por mandar: no basta el del primero, porque una `load` que cae dentro de una `rep` sale antes que ella y
@@ -432,6 +436,8 @@ class _Cursor:
         self.seen_up_to: int | None = None  # el mayor ptsMicros de fotograma recibido en la sesión
         # Un hueco abierto: desde aquí, excluido, hasta el fotograma que lo cierre; -inf si empieza antes de todo.
         self.hole_from: float | None = None
+        # Desde el último hueco no ha salido ninguna `load`: la primera que salga no compara con nada.
+        self.fresh = False
         self.progress: int | None = None  # el último progress de la sesión
         self.progress_at: float | None = None  # cuándo salió, con Config.clock
         self.sent = 0  # los dos, para el registro del stop
@@ -546,6 +552,7 @@ class ReplayConnection:
     def _open_hole(self, start: float) -> None:
         cursor = self._cursor
         cursor.hole_from = start if cursor.hole_from is None else min(cursor.hole_from, start)
+        cursor.fresh = True
 
     async def _release(self, pts: int, hole: tuple[float, int] | None) -> bool:
         """Saca, en orden, lo que el vídeo ya cubre; lo que cae dentro del hueco no sale nunca.
@@ -572,7 +579,12 @@ class ReplayConnection:
                     holeToMicros=hole[1],
                 )
                 continue
-            if not await self._send(event.message):
+            message = event.message
+            if event.kind == "load" and cursor.fresh:
+                cursor.fresh = False
+                if message.get("previous") is not None:
+                    message = {**message, "previous": None}
+            if not await self._send(message):
                 self._log("replay_lost", line=event.line, type=event.kind, instantMicros=event.instant)
                 return False
             cursor.sent += 1

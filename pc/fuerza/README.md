@@ -314,11 +314,13 @@ Los tres guiones de `protocol\examples` (`protocol.md` §5.4):
 |---|---|
 | `guion-dos-series.jsonl` | dos series de cinco sentadillas, con la lectura de los discos antes de cada una: 80 y 90 kg con la barra de 20. En la segunda, la tercera rep es dudosa. La primera serie va de los 4 a los 17,6 s de grabación, y la segunda, de los 45 a los 58,6 |
 | `guion-dominadas.jsonl` | seis dominadas, de los 5 a los 22,6 s; la última no llega arriba. Sin lecturas: su carga es el peso corporal |
-| `guion-grosor.jsonl` | tres series de cinco sentadillas con la lectura **por el grosor** delante de cada una (capa C2a): la primera, 80 kg seguros; la segunda, una lectura dudosa pero con los mismos discos que la primera, que la tableta arrastra sin preguntar; la tercera, tras cambiar los discos, dudosa entre 60 y 50 kg, que la tableta pregunta. Las series empiezan a los 4, 25 y 45 s |
+| `guion-grosor.jsonl` | tres series de cinco sentadillas con la lectura **por el grosor** delante de cada una (capa C2a): la primera, 80 kg seguros; la segunda, una lectura dudosa pero con los mismos discos que la primera, que la tableta arrastra sin preguntar; la tercera, tras cambiar los discos, dudosa entre 60 y 50 kg, que la tableta pregunta. Las series empiezan a los 4, 35 y 66 s, a 17,4 s unas de otras: con la pausa de cierre de fábrica (15 s) son tres series; con una de más de 17 s, la tableta las junta y no se ve el arrastre ni la pregunta |
 
-Para que salga todo, graba un poco más de lo que dura el guion —con el de dos series, más de un minuto—: lo que el
+Para que salga todo, graba un poco más de lo que dura el guion —con el de dos series, más de un minuto; con el de la
+carga por el grosor, más de minuto y medio, para que la tercera serie se cierre y salga su pregunta—: lo que el
 vídeo no llega a cubrir cuando paras no se manda nunca. Tampoco lo que cae en un corte del directo o entre dos
-conexiones, igual que no lo vería el detector.
+conexiones, igual que no lo vería el detector; y, como él, la primera lectura de los discos después de un corte no
+compara con ninguna de antes (`previous` a `null`): la carga no se arrastra por encima del corte.
 
 **Un guion propio**: un mensaje `rep` o `load` de `protocol.md` §3.4 por línea, en JSON; los instantes, en micros
 desde el primer fotograma de la grabación; las `rep`, en orden de fin y sin que ninguna empiece antes que la

@@ -433,8 +433,14 @@ def _row_residuals(resampled: np.ndarray) -> np.ndarray:
 
 def _outer_sigma(outer_rows: np.ndarray, per_second: list[tuple[np.ndarray, np.ndarray, int]],
                  settings: DiscReaderSettings) -> float:
-    """El σ del extremo exterior (la mediana de las filas): la navaja sobre los segundos, o la dispersión de las filas
-    contadas de cuatro en cuatro."""
+    """El σ del extremo exterior (la mediana de las filas): la navaja sobre los segundos o, con menos de tres,
+    `outer_sigma_short_px` 🟦.
+
+    No la dispersión de las filas: cada fila está por construcción en otro sitio del arco (unos 5 px entre |u| = 0,4 y
+    0,9), y lo que el arco previsto no explica —el fondo, el canto redondeado— es el mismo en dos lecturas de la misma
+    zona. Ni lo uno ni lo otro es ruido de la mediana de un momento a otro, que es lo que compara §4.7: tomarlo por
+    ruido daba unos 0,44 px por lado, diez veces la navaja, y con ellos 3σ_Δ ≈ 13 mm, más que `change_big_mm`, así que
+    cualquier cambio de hasta 10 mm salía «los mismos discos». Hasta que haya tres segundos, una cifra fija."""
     if len(per_second) >= 3:
         medians = np.array([_finite_median(outer) for _, outer, _ in per_second])
         medians = medians[np.isfinite(medians)]
@@ -443,8 +449,7 @@ def _outer_sigma(outer_rows: np.ndarray, per_second: list[tuple[np.ndarray, np.n
         n = medians.size
         jack = np.array([np.mean(np.delete(medians, i)) for i in range(n)])
         return float(math.sqrt((n - 1) / n * float(np.sum((jack - jack.mean()) ** 2))))
-    blocks = max(1.0, outer_rows.size / settings.rows_per_block)
-    return float(np.std(outer_rows, ddof=1)) / math.sqrt(blocks) if outer_rows.size > 1 else 1.0
+    return settings.outer_sigma_short_px if outer_rows.size > 1 else 1.0
 
 
 def _steps(profile: np.ndarray, window_samples: int) -> np.ndarray:

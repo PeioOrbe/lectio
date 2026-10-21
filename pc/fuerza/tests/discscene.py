@@ -687,9 +687,11 @@ def _body(points: dict[str, tuple[float, float, float]], scores: dict[int, float
     return Body(tuple(points[name] for name in KEYPOINTS), tuple(values), in_front, accepted)
 
 
-def hands_on(bar: Bar, grip: float = 480.0) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
-    """Las muñecas en la barra, a `grip` mm del centro a cada lado."""
-    return _on_bar(bar, grip), _on_bar(bar, -grip)
+def hands_on(bar: Bar, grip: float = 480.0, drop: float = 0.0) -> tuple[tuple[float, float, float],
+                                                                      tuple[float, float, float]]:
+    """Las muñecas en la barra, a `grip` mm del centro a cada lado, y `drop` mm por debajo de su eje: el punto «muñeca»
+    de COCO es la articulación, y con la barra en la palma queda unos 5–9 cm por debajo de ella."""
+    return _on_bar(bar, grip, (drop, 0.0)), _on_bar(bar, -grip, (drop, 0.0))
 
 
 # --------------------------------------------------------------------------------------------- guiones
@@ -941,12 +943,12 @@ class Bench:
 # --------------------------------------------------------------------------------------------- medir sin el lector entero
 
 
-def grip_of(rig: Rig, bar: Bar, grip: float = 480.0, pts: int = 0) -> object:
-    """El agarre de alguien con las manos en la barra a `grip` mm del centro, sin pintarlo: las muñecas y los hombros
-    de la escena (360 mm entre hombros, a la profundidad de la barra)."""
+def grip_of(rig: Rig, bar: Bar, grip: float = 480.0, pts: int = 0, drop: float = 0.0) -> object:
+    """El agarre de alguien con las manos en la barra a `grip` mm del centro (y las muñecas `drop` mm por debajo de su
+    eje), sin pintarlo: las muñecas y los hombros de la escena (360 mm entre hombros, a la profundidad de la barra)."""
     from fuerza.detector.discs.locate import Grip
 
-    a, b = (rig.cam.project(p) for p in hands_on(bar, grip))
+    a, b = (rig.cam.project(p) for p in hands_on(bar, grip, drop))
     left, right = sorted((a, b))
     shoulders = rig.cam.f * 360.0 / bar.center[2]
     return Grip(pts, left, right, shoulders)
