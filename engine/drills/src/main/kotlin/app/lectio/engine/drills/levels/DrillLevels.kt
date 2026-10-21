@@ -40,6 +40,11 @@ data class SymbolFlashLevel(val exposureMillis: Int) : LevelParams
 /**
  * Recuento: una serie de palabras de [itemMillis] cada una, en la que una sale [targetRepeats]
  * veces y ninguna otra más de [otherMaxRepeats].
+ *
+ * Con [asksAbsent] la pregunta es otra (docs/04 §8.3): cada palabra de la serie sale una vez, y se
+ * pregunta «¿cuál no salió?» entre tres que salieron y una que no; [targetRepeats] y
+ * [otherMaxRepeats] no se usan. Va al final y con su valor por defecto: los `configJson` guardados
+ * antes de que existiera se leen como lo que eran, la pregunta de las tres veces.
  */
 @Serializable
 @SerialName("counting")
@@ -49,6 +54,7 @@ data class CountingLevel(
     val otherMaxRepeats: Int,
     val minWordLength: Int,
     val maxWordLength: Int,
+    val asksAbsent: Boolean = false,
 ) : LevelParams
 
 /** Flash de grupo: todas las palabras a la vez durante [exposureMillis]; la escalera mueve cuántas. */
@@ -106,6 +112,61 @@ data class ColumnLevel(
     val maxWordLength: Int,
 ) : LevelParams
 
+/** Qué palabras lleva la frase de la concordancia (docs/04 §8.2). */
+@Serializable
+enum class AgreementStructure(val words: Int) {
+    /** `los gatos` */
+    ARTICLE_NOUN(2),
+
+    /** `gatos negros` */
+    NOUN_ADJECTIVE(2),
+
+    /** `los gatos negros` */
+    @Suppress("MagicNumber") // las tres palabras de la frase
+    ARTICLE_NOUN_ADJECTIVE(3),
+}
+
+/**
+ * Concordancia (docs/04 §8.2): una frase con la [structure] del nivel, con el sustantivo y el
+ * adjetivo de [minWordLength]–[maxWordLength] letras; la escalera mueve la exposición.
+ */
+@Serializable
+@SerialName("agreement")
+data class AgreementLevel(
+    val structure: AgreementStructure,
+    val minWordLength: Int,
+    val maxWordLength: Int,
+) : LevelParams
+
+/** Qué sale en cada casilla de la serie dispersa (docs/04 §8.3). */
+@Serializable
+enum class ScatteredItem {
+    /** Una cifra. */
+    DIGIT,
+
+    /** Una palabra. */
+    WORD,
+
+    /** Dos palabras a la vez; la que se repite sale en dos pares distintos. */
+    WORD_PAIR,
+}
+
+/**
+ * Serie dispersa (docs/04 §8.3): [items] elementos, uno tras otro, cada uno en una casilla al azar de
+ * una rejilla de [columns] × [rows] y nunca en la del anterior; uno de los valores sale dos veces. La
+ * escalera mueve la exposición de cada elemento.
+ */
+@Serializable
+@SerialName("scattered")
+data class ScatteredSeriesLevel(
+    val item: ScatteredItem,
+    val items: Int,
+    val columns: Int,
+    val rows: Int,
+    val minWordLength: Int,
+    val maxWordLength: Int,
+) : LevelParams
+
 /** Los niveles de cada ejercicio, como datos. El nivel 1 es el primero. */
 object DrillLevels {
     private val ODD_ONE_OUT = listOf(
@@ -135,6 +196,53 @@ object DrillLevels {
         CountingLevel(itemMillis = 300, targetRepeats = 3, otherMaxRepeats = 2, minWordLength = 3, maxWordLength = 6),
         CountingLevel(itemMillis = 250, targetRepeats = 3, otherMaxRepeats = 2, minWordLength = 3, maxWordLength = 7),
         CountingLevel(itemMillis = 200, targetRepeats = 3, otherMaxRepeats = 2, minWordLength = 3, maxWordLength = 7),
+        // «¿cuál no salió?» (docs/04 §8.3): detrás de los cuatro de siempre, para que sus umbrales no cambien
+        absent(itemMillis = 300),
+        absent(itemMillis = 200),
+    )
+
+    /** docs/04 §8.2: los tres de EPM y uno más con palabras largas 🟦. */
+    private val AGREEMENT = listOf(
+        AgreementLevel(AgreementStructure.ARTICLE_NOUN, minWordLength = 3, maxWordLength = 10),
+        AgreementLevel(AgreementStructure.NOUN_ADJECTIVE, minWordLength = 3, maxWordLength = 10),
+        AgreementLevel(AgreementStructure.ARTICLE_NOUN_ADJECTIVE, minWordLength = 3, maxWordLength = 10),
+        AgreementLevel(AgreementStructure.ARTICLE_NOUN_ADJECTIVE, minWordLength = 7, maxWordLength = 10),
+    )
+
+    /** docs/04 §8.3: cifras, palabras, más palabras y pares, como EO2, EO3 y EO4 🟦. */
+    private val SCATTERED = listOf(
+        ScatteredSeriesLevel(
+            ScatteredItem.DIGIT,
+            items = 8,
+            columns = 3,
+            rows = 4,
+            minWordLength = 1,
+            maxWordLength = 1,
+        ),
+        ScatteredSeriesLevel(
+            ScatteredItem.WORD,
+            items = 8,
+            columns = 3,
+            rows = 4,
+            minWordLength = 3,
+            maxWordLength = 6,
+        ),
+        ScatteredSeriesLevel(
+            ScatteredItem.WORD,
+            items = 10,
+            columns = 3,
+            rows = 4,
+            minWordLength = 3,
+            maxWordLength = 6,
+        ),
+        ScatteredSeriesLevel(
+            ScatteredItem.WORD_PAIR,
+            items = 6,
+            columns = 2,
+            rows = 5,
+            minWordLength = 3,
+            maxWordLength = 5,
+        ),
     )
 
     private val WORD_GROUP = listOf(
@@ -170,6 +278,8 @@ object DrillLevels {
         DrillType.WORD_GROUP_FLASH -> WORD_GROUP
         DrillType.VISUAL_FIELD -> VISUAL_FIELD
         DrillType.COLUMN_SWITCH -> COLUMNS
+        DrillType.AGREEMENT -> AGREEMENT
+        DrillType.SCATTERED_SERIES -> SCATTERED
     }
 
     /** Cuántos niveles tiene [type]. */
@@ -190,6 +300,15 @@ object DrillLevels {
         type: DrillType,
         level: Int,
     ): String = (params(type, level) as? VisualFieldLevel)?.name ?: level.toString()
+
+    private fun absent(itemMillis: Int) = CountingLevel(
+        itemMillis = itemMillis,
+        targetRepeats = 3,
+        otherMaxRepeats = 2,
+        minWordLength = 3,
+        maxWordLength = 7,
+        asksAbsent = true,
+    )
 
     @Suppress("LongParameterList") // una fila de la tabla de docs/07 §4
     private fun field(

@@ -57,8 +57,9 @@ enum class StepStatus {
 }
 
 /**
- * Los ocho ejercicios independientes del texto. Los seis primeros son los de procesamiento de docs/07
- * §5; los dos últimos, el campo visual (§4) y las columnas de palabras sueltas (§4.1). docs/03 §2.8
+ * Los diez ejercicios independientes del texto. Los seis primeros son los de procesamiento de docs/07
+ * §5; los dos siguientes, el campo visual (§4) y las columnas de palabras sueltas (§4.1); los dos
+ * últimos, la concordancia y la serie dispersa, de procesamiento también (docs/04 §8.2–§8.3). docs/03 §2.8
  * decía `FLASH_RECALL`, que no correspondía a ningún ejercicio, y le faltaba el «Recuento»: nace
  * [COUNTING] en su lugar (decidido al abrir la fase 6, sin datos guardados todavía).
  */
@@ -86,6 +87,20 @@ enum class DrillType {
 
     /** Columnas de palabras sueltas con guía de ritmo (docs/07 §4.1). Escalera sobre el ritmo. */
     COLUMN_SWITCH,
+
+    /**
+     * Concordancia: `los gatos negro` → «¿concuerdan?» (docs/04 §8.2, de los EPM de Turbo-Speed
+     * Reader). Escalera sobre la exposición. Va detrás de los ocho de la fase 6: se guarda por su
+     * nombre, y lo que lo leyera por su `ordinal` se movería (docs/09 G433).
+     */
+    AGREEMENT,
+
+    /**
+     * Serie dispersa: una serie que sale en casillas al azar de la pantalla y «¿cuál salió dos
+     * veces?» (docs/04 §8.3, de los EO2–EO4 de Turbo-Speed Reader). Escalera sobre la exposición de
+     * cada elemento.
+     */
+    SCATTERED_SERIES,
 }
 
 /**
