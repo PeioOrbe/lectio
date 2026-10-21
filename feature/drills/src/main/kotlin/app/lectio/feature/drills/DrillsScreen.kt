@@ -214,6 +214,8 @@ internal fun description(type: DrillType): Int = when (type) {
     DrillType.WORD_GROUP_FLASH -> R.string.drills_desc_word_group_flash
     DrillType.VISUAL_FIELD -> R.string.drills_desc_visual_field
     DrillType.COLUMN_SWITCH -> R.string.drills_desc_column_switch
+    DrillType.AGREEMENT -> R.string.drills_desc_agreement
+    DrillType.SCATTERED_SERIES -> R.string.drills_desc_scattered_series
 }
 
 internal const val TOUCH_TARGET_DP = 48

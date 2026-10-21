@@ -11,8 +11,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import app.lectio.core.designsystem.theme.RsvpTextStyle
 import app.lectio.engine.drills.DrillTrial
+import app.lectio.engine.drills.stimulus.AgreementStimulus
 import app.lectio.engine.drills.stimulus.ColumnStimulus
 import app.lectio.engine.drills.stimulus.FieldStimulus
+import app.lectio.engine.drills.stimulus.ScatteredSeriesStimulus
 import app.lectio.engine.drills.stimulus.SymbolStimulus
 import app.lectio.engine.drills.stimulus.WordGroupStimulus
 import app.lectio.engine.drills.stimulus.WordRowStimulus
@@ -86,8 +88,9 @@ class CompiledTrial(
  * provocaría un fotograma perdido, y el ensayo saldría marcado. Por lo mismo deja hechas las áreas de la
  * máscara y la guía: crear objetos al dibujar un estímulo es basura en el fotograma que se mide.
  *
- * Todo va centrado en la vertical de la superficie. En el campo visual, cada palabra se coloca por su
- * centro a los píxeles que dio el motor desde el punto de fijación ([FieldStimulus.fixationXPx]); en los
+ * Todo va centrado en la vertical de la superficie, salvo la serie dispersa, que la ocupa entera. En el
+ * campo visual, cada palabra se coloca por su centro a los píxeles que dio el motor desde el punto de
+ * fijación ([FieldStimulus.fixationXPx]); en los
  * demás, el punto de fijación está en el centro y las filas se parten en renglones si no caben.
  */
 class TrialCompiler(
@@ -102,6 +105,7 @@ class TrialCompiler(
     private val maskPaddingPx = layout.maskPaddingPx
     private val guideSizePx = layout.guideSizePx
     private val guideGapPx = layout.guideGapPx
+    private val heightPx = layout.heightPx
     private val centerY = layout.heightPx / 2
 
     fun compile(trial: DrillTrial): CompiledTrial = when (val stimulus = trial.stimulus) {
@@ -111,6 +115,9 @@ class TrialCompiler(
         is WordSeriesStimulus -> single(trial, stimulus.words)
         is FieldStimulus -> field(trial, stimulus)
         is ColumnStimulus -> columns(trial, stimulus)
+        // la frase de la concordancia, como una fila: en un renglón, o en dos si no cabe (docs/04 §8.2)
+        is AgreementStimulus -> rows(trial, stimulus.words)
+        is ScatteredSeriesStimulus -> scattered(trial, stimulus)
     }
 
     private fun measure(text: String): TextLayoutResult =
@@ -237,4 +244,35 @@ class TrialCompiler(
         }
         return CompiledTrial(trial, Offset(widthPx / 2, centerY), frames, areas, emptyList())
     }
+
+    /**
+     * La serie dispersa (docs/04 §8.3): la superficie entre los márgenes partida en la rejilla del estímulo,
+     * y cada elemento en el centro de su casilla. Se mira el punto del centro antes de que empiece la serie;
+     * la máscara tapa todas las casillas con el tamaño del elemento más ancho, para que ninguno asome.
+     */
+    private fun scattered(
+        trial: DrillTrial,
+        stimulus: ScatteredSeriesStimulus,
+    ): CompiledTrial {
+        val layouts = stimulus.items.map(::measure)
+        val cellWidth = (widthPx - 2 * marginPx) / stimulus.columns
+        val cellHeight = (heightPx - 2 * marginPx) / stimulus.rows
+        fun center(cell: Int) = Offset(
+            marginPx + (cell % stimulus.columns + HALF) * cellWidth,
+            marginPx + (cell / stimulus.columns + HALF) * cellHeight,
+        )
+        val frames = stimulus.items.indices.map { i ->
+            val at = center(stimulus.cells[i])
+            StimulusFrame(listOf(centered(layouts[i], at.x, at.y)))
+        }
+        val widest = Size(layouts.maxOf { it.size.width }.toFloat(), layouts.maxOf { it.size.height }.toFloat())
+        val mask = (0 until stimulus.columns * stimulus.rows).map { cell ->
+            val at = center(cell)
+            maskOver(Rect(Offset(at.x - widest.width / 2, at.y - widest.height / 2), widest))
+        }
+        return CompiledTrial(trial, Offset(widthPx / 2, centerY), frames, mask, emptyList())
+    }
 }
+
+/** El centro de una casilla, a media casilla de su borde. */
+private const val HALF = 0.5f

@@ -267,6 +267,8 @@
     <string name="drill_type_word_group_flash">Flash de grupo</string>
     <string name="drill_type_visual_field">Campo visual</string>
     <string name="drill_type_column_switch">Columnas</string>
+    <string name="drill_type_agreement">Concordancia</string>
+    <string name="drill_type_scattered_series">Serie dispersa</string>
 
     <!-- El umbral de un ejercicio en su unidad (docs/04 §8.1), como lo escriben el resumen de una sesión
          con plan y las estadísticas (drillThresholdText, en :core:ui). El de las columnas es un ritmo, y

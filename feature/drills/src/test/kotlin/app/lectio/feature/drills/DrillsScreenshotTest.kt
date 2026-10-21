@@ -52,8 +52,8 @@ class DrillsScreenshotTest {
     }
 
     private companion object {
-        /** La nota, el calentamiento, los dos títulos, los ocho ejercicios y las columnas con texto continuo. */
-        const val LAST_INDEX = 12
+        /** La nota, el calentamiento, los dos títulos, los diez ejercicios y las columnas con texto continuo. */
+        const val LAST_INDEX = 14
 
         fun item(
             type: DrillType,
@@ -97,6 +97,8 @@ class DrillsScreenshotTest {
                 ),
                 // sus pasadas no midieron lo pedido: no hay umbral que enseñar, y no es «sin pasadas»
                 item(DrillType.WORD_GROUP_FLASH, "1", 4).copy(hasPasses = true),
+                item(DrillType.AGREEMENT, "1", 4),
+                item(DrillType.SCATTERED_SERIES, "1", 4),
             ),
             columnsText = ColumnsText("t1", "t1-k2", "Sobre la memoria", chunkNumber = 3, chunkCount = 12),
         )

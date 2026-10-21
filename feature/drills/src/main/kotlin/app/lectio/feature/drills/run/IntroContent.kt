@@ -52,6 +52,7 @@ internal fun IntroContent(
         Text(stringResource(R.string.drills_how_target), style = MaterialTheme.typography.bodyLarge)
     }
     FamilyNotes(state.family)
+    TypeNotes(state.type)
     when (state.family) {
         DrillFamily.VISUAL_FIELD -> FieldDistance(state, onIntent)
         DrillFamily.COLUMNS -> state.columnsDeg?.let { degrees ->
@@ -113,6 +114,23 @@ internal fun FamilyNotes(family: DrillFamily) {
             ClaimNote(ClaimKind.EVIDENCE, stringResource(R.string.drills_processing_evidence))
             ClaimNote(ClaimKind.APP_HYPOTHESIS, stringResource(R.string.drills_processing_hypothesis))
         }
+    }
+}
+
+/**
+ * Lo que un ejercicio dice además de lo de su familia: de dónde viene (🟨) y, en la concordancia, la
+ * sospecha propia de su transferencia (🟦, docs/04 §8.2).
+ */
+@Composable
+internal fun TypeNotes(type: DrillType) {
+    when (type) {
+        DrillType.AGREEMENT -> {
+            ClaimNote(ClaimKind.CAMPAYO_PROPOSAL, stringResource(R.string.drills_agreement_proposal))
+            ClaimNote(ClaimKind.APP_HYPOTHESIS, stringResource(R.string.drills_agreement_caveat))
+        }
+        DrillType.SCATTERED_SERIES ->
+            ClaimNote(ClaimKind.CAMPAYO_PROPOSAL, stringResource(R.string.drills_scattered_proposal))
+        else -> Unit
     }
 }
 

@@ -254,6 +254,8 @@
     <string name="drill_type_word_group_flash">Word group flash</string>
     <string name="drill_type_visual_field">Visual field</string>
     <string name="drill_type_column_switch">Columns</string>
+    <string name="drill_type_agreement">Agreement</string>
+    <string name="drill_type_scattered_series">Scattered series</string>
 
     <!-- A drill threshold in its unit (docs/04 §8.1). The columns one is a pace, in ms per jump, never WPM. -->
     <string name="drill_threshold_ms">%1$d ms</string>

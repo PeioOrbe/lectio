@@ -26,7 +26,9 @@
     <string name="drills_desc_target_detection">Una palabra que buscar entre otras: ¿dónde estaba?</string>
     <string name="drills_desc_number_flash">Cifras durante un instante: se teclean en orden.</string>
     <string name="drills_desc_letter_flash">Letras durante un instante: se teclean en orden.</string>
-    <string name="drills_desc_counting">Una serie de palabras: ¿cuál salió tres veces?</string>
+    <string name="drills_desc_counting">Una serie de palabras: ¿cuál salió tres veces? En los dos últimos niveles, ¿cuál no salió?</string>
+    <string name="drills_desc_agreement">Dos o tres palabras durante un instante: ¿concuerdan en género y número?</string>
+    <string name="drills_desc_scattered_series">Una serie que salta de un sitio a otro de la pantalla: ¿cuál salió dos veces?</string>
     <string name="drills_desc_word_group_flash">Varias palabras a la vez: ¿cuáles viste?</string>
     <string name="drills_desc_visual_field">Una palabra lejos del punto que miras: ¿cuál era?</string>
     <string name="drills_desc_column_switch">Dos columnas y una guía que salta entre ellas: ¿qué palabra apareció?</string>
@@ -43,6 +45,9 @@
     <string name="drills_field_hypothesis">Estos ejercicios entrenan tu capacidad de aprovechar información fuera del centro de la mirada.</string>
     <string name="drills_field_evidence">No amplían tu campo visual: el campo visual no cambia con la práctica. Lo que varía entre lectores es cuánta información útil extrae cada uno de lo que ve (Rayner, Slattery y Bélanger, 2010).</string>
     <string name="drills_processing_evidence">La mejora en estos ejercicios puede ser específica de la tarea: lo habitual es mejorar en lo que se entrena y no en tareas distintas (Simons et al., 2016).</string>
+    <string name="drills_agreement_proposal">Decidir si unas palabras concuerdan viene de los ejercicios de procesamiento del método de Campayo. Allí se medía cuánto tardabas en responder; aquí, con qué exposición aciertas el 80 %, como en los demás ejercicios.</string>
+    <string name="drills_agreement_caveat">Decidir si una frase concuerda no es leer: al leer, la concordancia se procesa sin decidir nada sobre ella. Este umbral puede bajar porque aprendes a mirar las terminaciones y no porque entiendas más deprisa.</string>
+    <string name="drills_scattered_proposal">Seguir una serie que aparece en sitios distintos de la pantalla viene de los ejercicios de agilidad del ojo del método de Campayo. Aquí la escalera ajusta cuánto se ve cada elemento.</string>
     <string name="drills_processing_hypothesis">Que tus umbrales aquí y tu lectura mejoren juntos es lo que esta app supone y lo que tus datos tienen que comprobar. Si mejoras en los ejercicios y tu velocidad sostenible en lectura no, el ejercicio se está entrenando a sí mismo.</string>
     <string name="drills_columns_proposal">Fijar la mirada en posiciones predeterminadas y entrenar el salto entre ellas es una propuesta del método de Campayo. Al final se pregunta por lo que apareció: mirar sin leer no vale.</string>
     <string name="drills_columns_narrow">En vertical el ancho limita la separación: son dos columnas estrechas, y el salto abarca los grados que caben, no más.</string>
@@ -77,6 +82,10 @@
     <string name="drills_question_field_right">¿Qué palabra apareció a la derecha?</string>
     <string name="drills_question_field_left">¿Qué palabra apareció a la izquierda?</string>
     <string name="drills_question_columns">¿Cuál de estas palabras apareció?</string>
+    <string name="drills_question_absent">¿Cuál de estas palabras no salió?</string>
+    <string name="drills_question_agreement">¿Concuerdan en género y número?</string>
+    <string name="drills_answer_yes">Sí</string>
+    <string name="drills_answer_no">No</string>
     <string name="drills_answer">Responder</string>
     <string name="drills_delete">Borrar</string>
     <string name="drills_typed_empty">—</string>
@@ -115,6 +124,7 @@
     <string name="drills_accuracy">Aciertos: %1$d de %2$d (%3$d&#160;%%)</string>
     <string name="drills_accuracy_staircase">De ellos, los que mueven la escalera: %1$d de %2$d (%3$d&#160;%%). Es la cifra que decide si la progresión se detiene.</string>
     <string name="drills_accuracy_left">A la izquierda, que no mueve ni la escalera ni el nivel: %1$d de %2$d.</string>
+    <string name="drills_accuracy_agreement">En las frases que concuerdan: %1$d de %2$d. En las que no: %3$d de %4$d. Si una cifra queda muy por debajo de la otra, cuando dudas respondes casi siempre lo mismo.</string>
     <plurals name="drills_flagged">
         <item quantity="one">%1$d ensayo se repitió porque su exposición no duró exactamente lo pedido: un fotograma de más o de menos.</item>
         <item quantity="other">%1$d ensayos se repitieron porque su exposición no duró exactamente lo pedido: un fotograma de más o de menos.</item>

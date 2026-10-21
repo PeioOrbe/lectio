@@ -55,7 +55,7 @@ data class ThresholdTrend(
 /** Menos puntos no hacen una tendencia (docs/07 §8.3: «No muestra tendencias con menos de 5 puntos»). */
 const val MIN_TREND_POINTS = 5
 
-/** El orden de la lista: el campo visual y las columnas, y los seis de docs/07 §5 en su orden. */
+/** El orden de la lista: el campo visual y las columnas, y los de docs/07 §5 en su orden. */
 val DRILL_ORDER: List<DrillType> = listOf(
     DrillType.VISUAL_FIELD,
     DrillType.COLUMN_SWITCH,
@@ -65,6 +65,8 @@ val DRILL_ORDER: List<DrillType> = listOf(
     DrillType.LETTER_FLASH,
     DrillType.COUNTING,
     DrillType.WORD_GROUP_FLASH,
+    DrillType.AGREEMENT,
+    DrillType.SCATTERED_SERIES,
 )
 
 /** Los ejercicios con alguna pasada, en [DRILL_ORDER], de sus historiales en orden cronológico. */

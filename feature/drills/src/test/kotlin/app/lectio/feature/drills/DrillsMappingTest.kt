@@ -21,7 +21,7 @@ import io.kotest.matchers.shouldNotBe
  * en ms, nunca en WPM— y los límites censurados.
  */
 class DrillsMappingTest : StringSpec({
-    "la lista pone el campo visual y las columnas primero, y los seis de procesamiento en el orden de docs/07 §5" {
+    "la lista pone el campo visual y las columnas primero, y los de procesamiento en el orden de docs/07 §5" {
         val state = DrillsMapping.state(emptyMap())
         state.field.map { it.type } shouldBe listOf(DrillType.VISUAL_FIELD, DrillType.COLUMN_SWITCH)
         state.processing.map { it.type } shouldBe listOf(
@@ -31,6 +31,8 @@ class DrillsMappingTest : StringSpec({
             DrillType.LETTER_FLASH,
             DrillType.COUNTING,
             DrillType.WORD_GROUP_FLASH,
+            DrillType.AGREEMENT,
+            DrillType.SCATTERED_SERIES,
         )
         (state.field + state.processing).forAll {
             it.last.shouldBeNull()

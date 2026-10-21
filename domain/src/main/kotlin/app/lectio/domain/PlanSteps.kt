@@ -293,7 +293,11 @@ internal sealed interface ShortRotation {
     data object Fixation : ShortRotation
 
     companion object {
-        /** Los seis ejercicios de procesamiento, en el orden de docs/07 §5. */
+        /**
+         * Los ejercicios de procesamiento, en el orden de docs/07 §5: los seis de la fase 6 y, detrás, la
+         * concordancia y la serie dispersa (docs/04 §8.2–§8.3). Al pasar de seis a ocho cambia qué ejercicio
+         * toca en las cortas siguientes, y no importa: la rotación reparte la práctica, no mide nada.
+         */
         val PROCESSING: List<DrillType> = listOf(
             DrillType.ODD_ONE_OUT,
             DrillType.TARGET_DETECTION,
@@ -301,6 +305,8 @@ internal sealed interface ShortRotation {
             DrillType.LETTER_FLASH,
             DrillType.COUNTING,
             DrillType.WORD_GROUP_FLASH,
+            DrillType.AGREEMENT,
+            DrillType.SCATTERED_SERIES,
         )
 
         private const val TURNS = 3

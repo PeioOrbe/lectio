@@ -131,6 +131,38 @@ class DrillRunScreenshotTest {
     }
 
     @Test
+    fun introduccionDeLaConcordancia() {
+        compose.capture("drills_intro_agreement") {
+            DrillRunScreen(PROCESSING_INTRO.copy(type = DrillType.AGREEMENT, levelName = "3"), null, onIntent = {})
+        }
+    }
+
+    @Test
+    fun estimuloDeLaConcordancia() {
+        compose.capture("drills_stimulus_agreement") { Presenting(DrillType.AGREEMENT, level = 3, item = 1) }
+    }
+
+    @Test
+    fun estimuloDeLaSerieDispersa() {
+        compose.capture("drills_stimulus_scattered") { Presenting(DrillType.SCATTERED_SERIES, level = 2, item = 3) }
+    }
+
+    @Test
+    fun respuestaDeLaConcordancia() {
+        compose.capture("drills_response_agreement") { Responding(DrillType.AGREEMENT, level = 3) }
+    }
+
+    @Test
+    fun respuestaDeCualNoSalio() {
+        compose.capture("drills_response_absent") { Responding(DrillType.COUNTING, level = 5) }
+    }
+
+    @Test
+    fun resumenDeLaConcordancia() {
+        compose.capture("drills_summary_agreement") { DrillRunScreen(AGREEMENT_SUMMARY, null, onIntent = {}) }
+    }
+
+    @Test
     fun resumen() {
         compose.capture("drills_summary") { DrillRunScreen(SUMMARY, null, onIntent = {}) }
     }
@@ -271,6 +303,21 @@ class DrillRunScreenshotTest {
                 ThresholdView(ThresholdKind.DEGREES, 3.5, Bound.AT_MOST),
             level = LevelNews.Stalled,
             inSession = true,
+        )
+
+        /** Quien responde «sí» cuando duda: las que concuerdan, casi todas; las que no, menos. */
+        val AGREEMENT_SUMMARY = SUMMARY.copy(
+            type = DrillType.AGREEMENT,
+            levelName = "3",
+            threshold = ThresholdView(ThresholdKind.EXPOSURE_MS, 216.7, countedReversals = 14),
+            series = listOf(266.7, 233.3, 216.7).map { ThresholdView(ThresholdKind.EXPOSURE_MS, it) },
+            level = LevelNews.Stay("3", ThresholdView(ThresholdKind.EXPOSURE_MS, 150.0, Bound.AT_MOST)),
+            agreement = AgreementSplit(
+                agreeingCorrect = 25,
+                agreeingCounted = 26,
+                disagreeingCorrect = 16,
+                disagreeingCounted = 26,
+            ),
         )
 
         /** Pocas reversiones para un umbral: el bloque de una sesión se acabó antes. */
