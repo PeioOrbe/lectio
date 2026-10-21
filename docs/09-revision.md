@@ -1191,3 +1191,281 @@ Escrito todo lo de arriba, una revisión adversarial —cinco lentes y tres refu
 **Y el primer mensaje que vería el usuario lo mandaba a un menú que su compilación no tiene** (G564). En su móvil podía seguir la Lectio de depuración de la fase 1, y lo primero que le habría dicho `instalar.sh` es que la instalada lleva otra firma. (El 09-10-2026 **no estaba**: no había ninguna Lectio, así que ese mensaje no salió y la instalación fue limpia; el arreglo sigue probado solo en el AVD `Pixel_7`.) El mensaje le aconsejaba entonces exportar sus datos desde Ajustes → Datos, que llegó en la fase 7, y G555 y CLAUDE.md daban ese camino por posible: una instrucción que no se puede seguir, justo delante de la única salida que borra datos. Ahora el script copia esos datos tal cual con `run-as` antes de pararse y dice lo que hay: que no existe un camino escrito para pasar sus sesiones a la de publicación, y que qué hacer con ella lo decide el usuario.
 
 Los scripts no tienen tests, y lo que se probó en el emulador es lo que se pudo probar, dos veces: antes de la revisión y con el código del 07-10-2026 (`467107ed` y `2a638539`). Lo que la segunda pasada no ejercitó —un checkout que cambia mientras compila, la segunda comprobación de primer plano, un dispositivo sin autorizar junto a otro, `keytool` que falta, los mensajes nuevos de `crear-clave.sh` y la verificación de timing con el APK del 07-10-2026— sigue sin probar. Las preguntas de `crear-clave.sh` en una terminal, la lectura con `IFS= read` (G566) y la **primera instalación en el móvil real** se hicieron el 09-10-2026; siguen sin probar una copia diaria escrita por la app y **cualquier actualización en el móvil**, y es lo que importa: con la 2 ya instalada, la próxima vez que `instalar.sh` se ejecute en ese móvil será la primera que este camino pase por encima de datos que no se pueden rehacer.
+
+---
+
+## 19. Huecos resueltos en la fase 11
+
+> Escrito el 21-10-2026, al cerrar la fase, con el código integrado en `fase-11-lector-comodo` (`c3580da5`), el CI entero pasado en local una vez (514 suites y 5.223 tests, con un fallo —el orden de una columna del paquete— y un aviso de estilo, arreglados en `c93b486f`) y el recorrido hecho en dos emuladores, el `Pixel_7` y una tableta de 900 × 1.440 dp. Sigue la numeración de §18, que llegó hasta G575: de **G576 a G756**. G576–G618 son el contrato de la fase (16-10-2026, tras la crítica del diseño); G619–G637, el diseño de las capas C y D, sobre el que mandan los catorce ajustes de su crítica —el 13 sustituye a G625, y los que deciden algo van en G720–G724 o en la fila que precisan—; G638–G675, el diseño de la capa E; G676, la sexta causa de exclusión, que pidió el usuario; y desde **G677**, lo que decidió el código en cada oleada y en los arreglos de las revisiones. Donde un diseño y el código no coinciden, lo escrito aquí es el código. Una fila por decisión: lo que es la misma idea va junto.
+
+**Qué fue la fase.** Un **lector cómodo**: páginas con aspecto de libro para leer **los libros propios que entrenas**, alternando con el RSVP de corrido en la misma palabra, con un solo marcador. Con él vuelven el **EPUB** sin DRM y el formato rico (cursiva, negrita, citas, epígrafes, separadores de escena y portada), que solo se ven en ese lector; la **biblioteca** al estilo ReadEra, con estantes, autores, series, el corpus aparte y una carpeta vigilada; la **ficha** y la tarjeta del inicio rehechas; y la **tableta**, con la ficha junto a la lista. Leer en páginas **no mide nada**: su sesión queda fuera de todo lo medido y solo mueve el marcador del libro. Dos módulos nuevos, `:data:ingest-epub` (el 44) y `:feature:bookreader` (el 45), y `lectio.db` v12.
+
+**Lo que decidió el usuario** (no se vuelve a preguntar; sus líneas ✅, en doc. 10):
+
+- **Al encargar la fase** (16-10-2026, el encargo §2): el lector cómodo es solo para los libros que entrenas y no sustituye a ReadEra; una lectura cómoda es **una sesión propia, fuera de la medida** (doc. 10 §172 → c); **EPUB sin DRM y PDF** (§66 vuelve a la d); el formato rico, solo en el lector cómodo; el rediseño alcanza la biblioteca y el lector cómodo, y el inicio, el panel y Ajustes toman su lenguaje sin rehacerse; «Entrenar desde aquí» con **un solo marcador**; la carpeta vigilada, «~N min de capítulo» y el cuestionario del capítulo, y fuera el gesto de brillo; **todo en la tableta**, con el Pixel 7 sin abrir desde el 09-10; solo vertical, también en la tableta; interfaz adaptada solo en la biblioteca y el lector cómodo (§10 → c ahí); y **sepia** por defecto en el lector cómodo (`#EDE4D3` / `#3A3226`).
+- **Sobre las maquetas** (16-10-2026): todas las del lienzo «Lectio · lector cómodo» aprobadas, también las cuatro nuevas —fin de capítulo, fin del libro, marcadores y subrayados, y la pestaña «Medir»—; la biblioteca **en lista** en el móvil; **Literata** empaquetada para el lector cómodo; una página cuenta como leída **solo con un tiempo mínimo**, a 1.000 palabras por minuto como mucho (G581); las sondas de retención con una relectura en páginas de su trozo **fuera de la tarjeta** y marcadas en la exportación (G596); la tarjeta del inicio **hace lo mismo que la ficha** (G617); y las herramientas del corpus, en la rama `corpus-herramientas`.
+- **Antes de la capa E** (17-10-2026): la **paleta de las maquetas** fuera de los lectores, **sin Material You** (G638; §113 → c); **«Medir» propone un trozo sin empezar** (G669); y la **sexta causa de exclusión** (G676).
+- **Sobre el trabajo** (17-10-2026): dejar el CI de GitHub y probar solo lo que cambia, y más tarde «deja de verificar tanto» (G756).
+
+**La sesión cómoda** (`:core:model`, `:domain`, `:feature:bookreader`)
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G576 | **`ReadingMode.COMFORT`, al final del enum**, porque los nombres se guardan (G433). Sin familia del adaptativo, `REAL_TEXT` y sin retomar; rótulo «Lectura en páginas» en cada `when`, y «(no se mide)» en los experimentos | doc. 03 §2.2; `ReadingMode` |
+| G577 | **Quinta causa de exclusión del análisis: el modo COMFORT** | doc. 03 §2.3; doc. 04 §6.6; `isExcludedFromAnalysis` |
+| G578 | **Una sesión cómoda no pasa por ninguna puerta de la medida**, cada una con su test: ni el adaptativo (`closedWithoutOutcome` sin COMFORT), ni la transferencia ni la línea base (`isTraining`), ni las estadísticas, ni los totales del perfil (`addsToTotals`). **Sí cuenta** para el marcador, los trozos leídos, la biblioteca y la cola del PC, y va entera a la exportación (P4) | doc. 03 §2.3; doc. 08 §4.1; `ComfortSessionGatesTest` |
+| G579 | **Un curado o un texto quitado no se abre en páginas por ningún camino**: lo decide el lector con el texto delante, y dice por qué | doc. 07 §2.9; `ComfortReading.applies`, `refusalOf` |
+| G580 | **Una sesión por trozo, abierta al primer paso de página que cuenta**, con su primer fragmento: un vistazo o un salto seguido de salir no abren nada ni mueven el marcador | doc. 07 §2.9; `ComfortTracker`, `ComfortSessions` |
+| G581 | **Una página cuenta si estuvo a la vista `palabras × 60 / 1.000` s** (decisión del usuario); pasarla antes es un salto y no cuenta. Un trozo queda `completed` si se empezó en la palabra 0 y `continuedToEnd` si más adelante; índice, deslizador, búsqueda o una marca son saltos | doc. 07 §2.9; doc. 01 §2.18; `ComfortRules` |
+| G582 | **Reabrir el libro vuelve al marcador del libro**, no a la última página releída: releer no lo mueve (G451). Es un límite del criterio 2 | doc. 07 §2.9; doc. 08 §8; `ObserveBookProgress` |
+| G583 | **Una página «Fin», siempre**: pasar a ella cierra el último trozo, y dice si el libro está entero o cuántos trozos faltan, con «Ir al primero sin leer» | doc. 07 §2.9; `EndPages.kt` |
+| G584 | **El fragmento cómodo tiene su caso de uso**: modo COMFORT, rango real, `nominalWpm = 0`, sin muestras de timing; se guarda al cambiar de trozo, saltar, ir a segundo plano, entrenar, cerrar «Aa» y salir, nunca por fotograma | doc. 03 §2.3; `RecordComfortFragment` |
+| G585 | **Tiempo activo con `nanoTime`**, sin segundo plano, diálogos ni ventana sin foco, como el modo 1; `ReadingStopwatch` sube a `:core:ui` sin cambiar | doc. 07 §2.9; `ReadingStopwatch` |
+| G586 | **Regla 6 sin aviso**: la sesión congela tema, letra, tamaño, interlineado, márgenes, justificado, guiones y animación; cerrar «Aa» con cambios cierra la sesión y la siguiente pasada abre otra en la misma palabra. Las teclas de volumen no van al snapshot | doc. 03 §2.3; `ComfortPresentation` |
+| G587 | **La ventana del lector cómodo** mantiene la pantalla encendida y oculta las barras, **sin** la puerta de la presentación; una guarda prohíbe en `:feature:bookreader` los nombres de la medida, `PresentationWindowEffects` incluido | doc. 02 §2.3; `ReadingWindowEffects`, `BookReaderIsolationTest` |
+
+**Snapshot, ajustes y letra** (`:core:model`, `:core:datastore`, `:core:designsystem`)
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G588 | **Cuatro campos al final de `SessionConfigSnapshot`**, sin valor por defecto: `lineHeightEm` (centinela `-1f` en filas anteriores a la v12), `justified`, `hyphenated` y `pageTurnAnimated` (nulos = «no se registró»); la cómoda los escribe con `asComfort` | doc. 03 §2.3 y §4; `SessionConfigSnapshot.asComfort` |
+| G589 | **Los ajustes del cómodo en el Proto** (bloque 120): sepia, Literata, 19 sp, interlineado 1,6, márgenes medios, justificado, guiones y animación encendidos, volumen apagado, y la carpeta vigilada; sin sección en Ajustes: el panel «Aa» y la biblioteca | doc. 03 §3; `ComfortPreferences` |
+| G590 | **Literata** (OFL 1.1) redonda y cursiva, tamaño óptico 12 y peso 400–700, recortada al latín, **solo en el lector cómodo**; con Atkinson la cursiva sale sintética, y se dice | doc. 07 §1.2; `THIRD_PARTY.md`; `LiterataFontFamily`, `scripts/fuentes/literata.py` |
+
+**Datos, v12** (`:core:database`, `:data:library`, `:data:export`, `:data:sessions`)
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G591 | **Los estilos viven con el cuerpo, en `texts/{id}.styles`, y no en la base**, con offsets del cuerpo entero: el cuerpo no viaja en la nube, y unos estilos sin cuerpo no sirven | doc. 03 §2.1 y §5.1; `TextStyles`, `TextAssetRepository` |
+| G592 | **`text.series` y `text.seriesIndex`**, nulos en las filas anteriores: nulo es «sin serie conocida», un hecho | doc. 03 §2.1; `TextRecord` |
+| G593 | **La portada, en `files/covers/{contentHash}.jpg`, dentro de Auto Backup**, por contenido y no por identificador; reimportar la repone y borrar el texto la borra. Sus medidas, en G679 | doc. 03 §2.1 y §5.1; `BackupRulesTest` |
+| G594 | **`bookmark` y `highlight`, anclados al texto** (CASCADE, offsets del cuerpo, la cita) y con sus cuatro caminos: volcado, restauración, paquete y respaldo; un día con solo marcas también hace copia diaria | doc. 03 §1 y §5; `BookmarkEntity`, `HighlightEntity`, `RoomLastActivity` |
+| G595 | **El cuestionario del capítulo es un alcance de `book_quiz`** (`scope`, `chapterSegmentId`; `BOOK` en las filas anteriores), con su selección `book_quiz_chapter_v1`: hasta 8 preguntas, 3 de nivel de capítulo | doc. 03 §2.11; doc. 07 §2.9; `ChapterQuizSelection` |
+| G596 | **Una sonda releída en páginas no cuenta en la tarjeta de retención**, que lo dice, y en `probes.csv` lleva `reread_in_pages`; nada nuevo se guarda. Al cerrar se precisó: la relectura tiene que haber dejado palabras leídas antes de la respuesta, como la sexta causa | doc. 06 §7; doc. 03 §5; `rereadInPages` |
+| G597 | **La v12 en una sola `MIGRATION_11_12`**, con su test y el `12.json` en git al cerrar la capa A | doc. 03 §4 |
+
+**EPUB** (`:data:ingest-epub`, `:engine:ingest`, `:feature:import`)
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G598 | **`:data:ingest-epub`, el módulo 44**: ZIP, `XmlPullParser` y `Jsoup.parse` de una cadena; spine, índice, metadatos con serie y portada; un `TextRun` por estilo; `pageCount = 1` | doc. 05 §2.2; doc. 02 §3 |
+| G599 | **Los estilos se calculan al componer**, y si la revisión edita el cuerpo se recolocan por párrafos; lo que se pierde, la revisión lo dice | doc. 05 §1.4; `StyleRemap` |
+| G600 | **Jsoup 1.21.1** (MIT), con la guarda de la regla 7 ampliada a sus conexiones, también por referencia o alias | doc. 02 §1.3; `THIRD_PARTY.md`; `NetworkPermissionOriginTest` |
+| G601 | **`application/epub+zip` en el selector y en «compartir con Lectio»**; los mensajes que listan formatos nombran el EPUB, y uno con DRM tiene su frase | doc. 05 §2.4; `ImportFileViewModel.MIME_TYPES` |
+
+**La página rica y el lector** (`:domain`, `:feature:bookreader`, `:feature:reader`)
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G602 | **Un paginador aparte, por párrafos**, con el núcleo que corta en Kotlin puro: el modo 1 no cambia | doc. 07 §2.9; `PageBreaker`, `BookPaginator` |
+| G603 | **`BodyWordMap`**: de offset del cuerpo a trozo y palabra y al revés, con el recorte de `PrepareReading`; el destino es `BookReader(textId, bodyOffset?)` | `BodyWordMap` |
+| G604 | **Guiones con `Hyphens.Auto` y el idioma del texto.** Se quedan: el recorrido no vio ningún corte mal en unas 15 páginas, sin hiatos de por medio (G637) | doc. 07 §2.9; `ComfortTypography` |
+| G605 | **El puente con el RSVP**: «Entrenar desde aquí» guarda el fragmento, cierra la sesión y abre el RSVP de corrido en una palabra; el regreso va por un resultado de navegación, no por `ON_RESUME` | doc. 07 §2.8 y §2.9; `trainFromHere`, `FreeSession` |
+| G606 | **El lector cómodo encola lo leído en la cola del PC** al cerrar un trozo leído, sin tomar la puerta | doc. 06 §4; `ComfortSessions`, `SummaryQueueGate` |
+| G607 | **«Página X de Y» es del capítulo**, con el porcentaje del libro: la página del PDF es otra cosa | doc. 07 §2.9; `BottomBar.kt` |
+| G608 | **«aprox. N min de capítulo», del ritmo de este libro en páginas**, con al menos 600 palabras y solo fragmentos de 50 a 1.000 palabras por minuto; sin datos no sale, y nunca un WPM | doc. 07 §2.9; doc. 01 §2.18; `ComfortPace` |
+| G609 | **Fin de capítulo**: con preguntas del capítulo listas, una página con «Responder» y «Seguir leyendo»; de corrido, el resumen ofrece las del último capítulo terminado | doc. 07 §2.9; `EndPages.kt` |
+| G610 | **Diccionario por `ACTION_PROCESS_TEXT`**, sin las dos Lectio, con `<queries>` y sin red; sin apps, lo dice | doc. 07 §2.9; `ProcessTextApps` |
+| G611 | **Búsqueda en el libro sin mayúsculas ni tildes**, con capítulo y recorte; tocar un resultado es un salto | doc. 07 §2.9; `BookSearch` |
+| G612 | **«Marcadores y subrayados» dentro del lector**, y la misma lista en la pestaña «Marcas» de la ficha | doc. 07 §2.9; `MarksList` |
+| G613 | **`:feature:bookreader`, el módulo 45**, con `checkPresentationTiming` y sin `delay()`; la regla «sin animaciones» de `.claude/rules/compose.md` es del lector de entrenamiento | doc. 02 §3; `.claude/rules/compose.md` |
+
+**Biblioteca, ficha, inicio y tableta** (`:feature:library`, `:feature:home`, `:core:ui`)
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G614 | **La biblioteca**: Libros · Autores · Series · Corpus; Leyendo · Por leer · Leídos; el corpus en su pestaña | doc. 05 §6 |
+| G615 | **La carpeta vigilada con `ACTION_OPEN_DOCUMENT_TREE`** y permiso persistente, sin permiso de almacenamiento; se revisa al abrir la biblioteca, y si el permiso falta lo dice | doc. 07 §2.9; doc. 03 §5.1; `WatchedFolder` |
+| G616 | **La ficha**: «Seguir leyendo» abre las páginas y «Entrenar» el RSVP de corrido, en el mismo marcador; pestañas Capítulos · Marcas · Preguntas · Medir | doc. 05 §6; `TextDetailScreen` |
+| G617 | **La tarjeta de seguir del inicio hace lo mismo que la ficha**, con la portada; el resto toma la paleta sin rehacerse | doc. 07 §8; `ContinueCard` |
+| G618 | **Tableta desde 700 dp de ancho**, sin dependencia nueva; el renglón del lector, unos 65 caracteres; solo vertical. Medida después: la tableta da 900 dp, y el umbral se queda | doc. 07 §2.9; doc. 01 §2.18; `isWideWindow` |
+
+**Las capas C y D: el diseño** (`:core:ui`, `:domain`, `:feature:bookreader`, `:app`)
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G619 | **Tres cuentas por ventana** —barras, pantalla encendida y refresco alto—, en dos efectos con su propia clave; la puerta de la presentación solo la toma `PresentationWindowEffects` | doc. 02 §2.3; `PresentingWindows` |
+| G620 | **La pantalla se suelta a los 10 min sin tocar nada**, con `debounce` de Flow | doc. 07 §2.9; doc. 01 §2.18; `BookReaderViewModel` |
+| G621 | **Una visita a una página acredita 10 min como mucho** | doc. 01 §2.18; `ComfortRules` |
+| G622 | **Una página que toca dos trozos reparte su tiempo por palabras** | `ComfortTracker` |
+| G623 | **«Atrás a otro trozo»** es una página que empieza en un trozo anterior al del run, o sin run al del ancla menos uno; cierra la sesión. El suelo de G714 la precisa | `ComfortTracker` |
+| G624 | **Las guardas de cadenas leen `values*/strings*.xml`** y emparejan por fichero | `ForbiddenClaimsTest`, `TranslationsTest` |
+| G625 | **Sustituida** por el ajuste 13 de la crítica: sin saltos de página forzados; las secciones (12.000 y 6.000 palabras) son unidad de cálculo, y lejos de lo calculado se enseña una página provisional que se cambia una vez por la de verdad | doc. 01 §2.18; `Sections`, `PageWalk` |
+| G626 | **La selección no sale de la página a la vista**; un subrayado que cruza de página se pinta en las dos | doc. 07 §2.9 |
+| G627 | **«Entrenar desde aquí» empieza siempre en la primera palabra de la página** (lo pidió el usuario) | doc. 07 §2.9 |
+| G628 | **El regreso del RSVP se escribe al parar**, en la entrada de debajo y solo si es `BookReader` | `PagesNavigation.kt`, `PagesReturn.kt` |
+| G629 | **Sin latido**: se guarda solo en los momentos de G584 | `BookReaderViewModel` |
+| G630 | **Un libro terminado se abre en «Fin»** | doc. 07 §2.9 |
+| G631 | **Alcance de capítulo**: los recuentos son del capítulo y `bookFinished` del libro; leer otro capítulo no rehace este | doc. 03 §2.11; `ChapterQuiz.kt` |
+| G632 | **«Fin del capítulo» y el resumen solo ofrecen preguntas ya listas** (`unavailable == null`); casi nunca saldrá en el momento, y el índice las ofrece | doc. 07 §2.9 |
+| G633 | **«El último capítulo terminado»** se busca del último trozo leído de la tanda hacia atrás | `lastChapterFinishedAmong` |
+| G634 | **Si el proceso muere, la sesión cómoda abierta se cierra sin completar**; se pierde lo no guardado desde el último `ON_PAUSE` | doc. 07 §2.9 |
+| G635 | **El snapshot cómodo no sortea semilla del ORP** | `ComfortSessions` |
+| G636 | **Las teclas de volumen pasan página solo con la opción** y sin panel ni selección; bajar el volumen es la siguiente | doc. 07 §2.9 |
+| G637 | **Los guiones se comprobaron con el lector de verdad** y `docs/fixtures/guiones-es.txt`; no hizo falta pasar a guiones blandos | `docs/fixtures/guiones-es.txt` |
+
+**La capa E: el diseño** (`:feature:library`, `:feature:home`, `:core:ui`, `:core:designsystem`, `:domain`, `:data:library`)
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G638 | **La paleta de las maquetas fuera de los lectores** (papel `#F4F2ED`, tinta `#1A1A1E`, teja `#C0432A`), con variante oscura y un esquema propio para alto contraste; **sin color dinámico** (decisión del usuario). Los lectores conservan sus temas | doc. 07 §1.1; doc. 10 §113; `AppColorsTest` |
+| G639 | **Suben a `:core:ui`** la portada, los iconos de línea, el umbral de ancho y los tonos de las marcas; el puerto de portadas va a `:domain` | doc. 02 §3; `BookCover`, `LineIcons`, `CoverLookup` |
+| G640 | **La portada generada de las maquetas**: ocho colores, el título en Literata y un pie con el autor; la real, recortada a 2:3; caché de 16 MB | doc. 05 §6; doc. 01 §2.18; `CoverArt`, `CoverBitmaps` |
+| G641 | **Los estantes salen de lo que ya hay**: Leídos = todos sus trozos; Leyendo = alguna lectura, también en páginas; Por leer = el resto | doc. 05 §6; `Shelves` |
+| G642 | **Los chips**: en el móvil tres con su cuenta y «Leyendo» por defecto; en la tableta cuatro sin cuenta y «Todos»; mientras se busca, todos | doc. 05 §6 |
+| G643 | **Lo que dice cada fila**: con trozos leídos detrás del marcador, «N de M trozos»; si no, el capítulo o el porcentaje; nunca un porcentaje que pase por lo leído | doc. 05 §6; `readPastSuggestion` |
+| G644 | **El lugar de cada libro sale de `ObserveBookProgress`**, el mismo número que la ficha y el inicio | doc. 05 §6 |
+| G645 | **La lista enseña el porcentaje y deja la dificultad**; «Sin serie» solo en un EPUB | doc. 05 §6 |
+| G646 | **Autores y series**: la cadena entera normalizada, sin partir nombres; se abren dentro de su pestaña | doc. 05 §6; `Shelves` |
+| G647 | **El corpus** con el estado de su primera lectura; un reservado dice para qué y no ofrece medir. Al cerrar, «Medir» solo en un curado sin empezar, y «Ver» en los demás | doc. 05 §6; `CorpusList.kt` |
+| G648 | **La carpeta, hasta 3 niveles y 2.000 entradas**; qué es importable lo decide `ImportDocument.canRead`; si se corta, el aviso lo dice | doc. 05 §6; doc. 01 §2.18; `FolderWalk` |
+| G649 | **Un documento de la carpeta se da por visto solo si se guarda el de la carpeta**, o al descartarlo | doc. 05 §6; `ImportFileViewModel` |
+| G650 | **Otra carpeta vacía lo visto y suelta el permiso de la anterior**; permiso perdido o carpeta borrada son una sola señal | doc. 05 §6; `WatchedFolder` |
+| G651 | **«Descartar todos»**, en una sola escritura | doc. 05 §6 |
+| G652 | **La ficha nueva**: portada, progreso y los dos botones; género, notas, bibliografía y «Quitar», al menú; **desaparece la lista de trozos** | doc. 05 §6 |
+| G653 | **Las cuatro pestañas en un texto propio troceado**; un curado, un reservado o un texto sin trozos no tienen pestañas | doc. 05 §6 |
+| G654 | **Capítulos** con su estado; tocar uno es un salto que no mueve el marcador. Al cerrar, «Por aquí» pasó a «Estás aquí» | doc. 05 §6 |
+| G655 | **Marcas en la ficha**: abrir y quitar; la nota se edita en el lector | doc. 05 §6 |
+| G656 | **«Leído en páginas: N»** al pie de Capítulos, con cero no sale, y nunca palabras ni WPM | doc. 05 §6; `ObserveTimeReadInPages` |
+| G657 | **Al rodar la ficha, la barra enseña miniatura, título y lugar** (solo móvil) | doc. 05 §6 |
+| G658 | **La tarjeta del inicio es solo de textos propios**: un curado empezado ya no sale ahí | doc. 07 §8 |
+| G659 | **La tableta en dos paneles**: la ficha al 42 % y nunca menos de 360 dp; tocar un libro lo elige y no navega; la ficha a pantalla completa, hasta 720 dp | doc. 05 §6; doc. 01 §2.18; `BookGrid.kt` |
+| G660 | **`openBookQuiz(textId, chapterSegmentId?)` es una función de entrada** con `launchSingleTop` | `ReachableDestinationsTest` |
+| G661 | **Los enlaces de autor y serie** abren la biblioteca en ese grupo; en la tableta, sin navegar | doc. 05 §6 |
+| G662 | **La búsqueda de la biblioteca**: bajo la barra en el móvil y en ella en la tableta; filtros en una hoja, sin orden | doc. 05 §6 |
+| G663 | **Un texto sin trozos sigue con «Leer»**; un libro terminado ofrece leer en páginas, que abre en «Fin», y no «Entrenar» | doc. 05 §6 |
+| G664 | **Se van** el filtro «sin terminar», la lista de trozos de la ficha y sus capturas | doc. 05 §6 |
+| G665 | **La nota de los dos botones, la de la maqueta**; la de «Medir», matizada: medir es leer un trozo sin empezar y responder | doc. 05 §6 |
+| G666 | **Las portadas reales, solo de un EPUB propio**, fuera del hilo principal y una vez por ViewModel | `CoverLookup` |
+| G667 | **Las cadenas nuevas, en ES y EN**, las de la portada en `:core:i18n` | `strings_cover.xml` |
+| G668 | **Un reservado no ofrece ninguna lectura** desde su ficha, y dice para qué medida es; un texto propio nunca es reservado | doc. 05 §6; `TextRecord.readingReservation` |
+| G669 | **«Medir» propone el primer trozo sin ninguna palabra leída** (decisión del usuario) y avisa si el del marcador ya está empezado. Al cerrar, los tres modos solo salen sobre un trozo sin empezar | doc. 05 §6; `FindFreshChunk`, `DetailMeasure.kt` |
+| G670 | **«Preguntas» enseña la tarjeta del libro**; al cerrar, distingue la función apagada de un texto que no va al modelo | doc. 05 §6 |
+| G671 | **La portada en el lector cómodo, en la cabecera del índice**, no como página | doc. 07 §2.9; `TocSheet` |
+| G672 | **Letra grande y panel estrecho**: botones en `FlowRow`, pestañas y chips desplazables | doc. 05 §6 |
+| G673 | **La carpeta se revisa al entrar** y al volver a primer plano solo si pasaron 5 min | doc. 05 §6; doc. 01 §2.18; `LibraryViewModel` |
+| G674 | **Vacíos por pestaña**: sin libros, el mensaje va dentro de «Libros» y el corpus sigue a la vista | doc. 05 §6 |
+| G675 | **La dificultad conserva su etiqueta 🟦** en la cabecera, con su nota | doc. 05 §6; `DetailHeader.kt` |
+| G676 | **Sexta causa de exclusión** (decisión del usuario): una lectura medida de un trozo que ya tenía palabras leídas en páginas antes de empezarla queda fuera del análisis y del adaptativo; se decide al cerrar, sin migración, y `sessions.csv` y `steps.csv` ganan `read_in_pages_before` | doc. 03 §2.3 y §5; doc. 04 §6.6; `readInPagesBefore` |
+
+**Lo que decidió el código: los datos** (capa A y sus arreglos)
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G677 | **No hay fichero sin fila**: guardar estilos o portada de un texto que no existe se niega; unos estilos vacíos se escriben igual, porque «buscado y sin nada» no es «sin fichero» | `TextAssetRepository` |
+| G678 | **Estilos y portadas se escriben para quedarse**: un temporal único en `no_backup`, volcado al disco antes de cambiar de nombre; uno ilegible o cortado cuenta como que falta y reimportar lo repone; un temporal de más de 1 h se borra | doc. 03 §5.1; `FileTextAssetRepository` |
+| G679 | **La miniatura de la portada cabe en 240 × 360 px y pesa 40 KB como mucho**, bajando la calidad de 80 a 40; nunca se agranda, lo transparente sale blanco, y lo que no cabe en memoria se niega sin descodificar | doc. 01 §2.18; `CoverThumbnails` |
+| G680 | **Un número de serie no finito es nulo**, en la base, en el volcado y en el puerto; un número sin serie se descarta | `FileTextRepository`, `DocumentInfo` |
+| G681 | **Lo que la v12 no registró no se compara**: el centinela no cambia la condición de un experimento, y la divergencia del informe deja de mirar la semilla del ORP | `sameConditionAs`, `divergenceOf` |
+| G682 | **Una sola regla de exclusión para la sesión y sus pasos** | `isExcludedFromAnalysis` |
+| G683 | **Las marcas de un texto que no se puede enlazar pasan al de aquí con el mismo contenido**, con sus offsets; lo demás de ese texto cae en cascada | doc. 03 §5; `RestorePlan` |
+| G684 | **Una restauración no es una fusión**: una marca borrada después de la copia vuelve al restaurar; y borrar una marca no dispara la copia diaria | doc. 03 §5; `RestorePlan` |
+| G685 | **La cita de una marca se guarda tal cual la da quien la crea**; el marcador cita los primeros 80 caracteres de su página | doc. 03 §1; `TextMarks` |
+| G686 | **Una sonda releída sigue en el censo de su ventana**: sale de la curva sin volverse «sin responder»; una lectura sin trozo cuenta con cualquier relectura del texto; si no se encuentra su lectura, no es releída | `RetentionCensus`, `rereadInPages` |
+| G687 | **La ventana de 10 minutos no entra en G596**: con los planes de hoy nunca llega al suelo de 4 ítems, y marcarla solo en la tarjeta separaría tarjeta y paquete; un test avisa si llega | `LoadRetentionCard`, `RetentionRereadsTest` |
+
+**Lo que decidió el código: el EPUB** (capa B y sus arreglos)
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G688 | **Un documento con estructura propia (`DocMeta.structured`) saca sus títulos solo de su fuente**: ni el patrón de §3.7 ni el nombre de la bibliografía promueven un párrafo | doc. 05 §1.1 y §3.7; `HeadingCleaner` |
+| G689 | **El título de un capítulo es el bloque de título de lo que apunta el índice**: hasta 3 de los 6 primeros bloques; un párrafo parece título con 12 palabras o menos y sin puntuación final; los de delante del reclamado también lo son | doc. 05 §2.2; doc. 01 §2.18; `TocLayout`, `TitleText` |
+| G690 | **Subtítulos y niveles**: un `hgroup` o un `header` de hasta 4 bloques da subtítulos; el índice decide niveles solo si no baja más títulos que sitios alcanza; una portadilla sin cuerpo baja de nivel | doc. 05 §2.2; `TocLayout`, `XhtmlReader` |
+| G691 | **Las llamadas de nota se quitan, y el cuerpo de la nota también** (10 párrafos como mucho, sin llamadas dentro); un fichero de notas se salta entero; un exponente de unidad se queda | doc. 05 §2.2; `NoteCalls`, `NoteBodies` |
+| G692 | **Cada `<br>` dentro de un bloque parte párrafo**, para que los versos no se unan; dentro de un título es un espacio | doc. 05 §2.2; `XhtmlReader` |
+| G693 | **Los cambios de escena**: sin texto; uno sin cuerpo detrás se tira; una línea quitada pasa el suyo a la siguiente; solo marcan tras cuerpo; y escena y bloque cortan uniones y párrafos | doc. 05 §1.1 y §3.4–3.5; `BodyFlow` |
+| G694 | **Las rutas del libro**, exactas y después en NFC y minúsculas; sin ningún documento del spine en el ZIP, ilegible; el NCX si ningún `nav` alcanza el spine; un documento repetido se lee una vez | doc. 05 §2.2; `SpinePaths`, `EpubBook` |
+| G695 | **Los topes del ZIP miran lo que de verdad se descomprime de lo que se lee**, entrada a entrada; una portada que pasa del tope deja el libro sin portada | doc. 05 §2.2; doc. 01 §2.18; `EpubLimits`, `EpubArchive` |
+| G696 | **DRM o «no son texto»**: ofuscar las fuentes no es DRM, pero cifrar —con lo que sea— algo que se lee como texto sí; y si la mayoría de los tres primeros documentos no parecen texto, es DRM con un fichero de derechos y, sin él, «no son texto», que no culpa al DRM | doc. 05 §2.2; `EpubDrm`, `TextSniffer` |
+| G697 | **Un metadato que pasa su tope se tira, no se recorta**; con más de 20 autores, ninguno; un editor no es autor | doc. 05 §2.2; `OpfPackage` |
+| G698 | **El subconjunto interno del DTD se cambia por `<!DOCTYPE html>`** en los primeros 64 KiB; las entidades no se expanden nunca | doc. 05 §2.2; `HtmlText` |
+| G699 | **Un PDF no guarda cursivas ni negritas**, solo sus títulos: los estilos de texto salen de documentos sin geometría | doc. 05 §1.4; `StyleCollector` |
+| G700 | **Recolocar los estilos**: una cita por párrafo; los párrafos se emparejan por la subsecuencia común más larga, con un tope de un millón de celdas; lo que el tope no empareja se cuenta aparte, con su frase | doc. 05 §1.4; `StyleRemap` |
+| G701 | **Guardar va entero**: la fila, los estilos y la portada se escriben sin cancelar; estilos y portada son lo mejor posible, y si fallan se avisa sin tumbar el guardado | doc. 05 §4; `ImportDocument`, `TextImports` |
+| G702 | **Un EPUB se extrae en «partes» y no en páginas**; el selector de páginas, solo en un PDF de varias | doc. 05 §5.1; `ImportFileViewModel` |
+| G703 | **Los fixtures EPUB son byte a byte los del generador**, y cada `.expected.txt` se comprueba contra el texto visible de su fuente | doc. 05 §7; `FixturesMatchSourceTest`, `FixturesMatchExpectedTest` |
+
+**Lo que decidió el código: la página rica** (capa C y sus arreglos)
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G704 | **`BodyWordMap` no tokeniza el libro**: caché de 8 trozos con cerrojo; un offset sobre un blanco o un signo da la palabra siguiente; los recuentos reusan `TextMetrics` | doc. 01 §2.18; `BodyWordMap` |
+| G705 | **La página de una palabra se busca por el último carácter de su núcleo** (`landingOffsetOf`), nunca por su principio: una palabra partida entre dos páginas es de la segunda | `BodyWordMap`, `PageSource` |
+| G706 | **Lo que se toca y se subraya es lo dibujado**: en un renglón justificado se reparte el ensanche por espacio, y se apaga solo si Android ya da las posiciones justificadas | `DrawnLine` |
+| G707 | **Bajo cada letra, una sola capa**: manda la selección; en el solape de dos subrayados, el más nuevo | `HighlightPaths`, `PageSurface` |
+| G708 | **Un adorno de escena nunca es texto**, ni para el toque ni para el subrayado; los blancos del final de un renglón miden 0 | `PageHitTester` |
+| G709 | **El corte en páginas**: viudas, huérfanas y título con lo que sigue, a 2 renglones; una página donde nada cabe lleva lo que quepa; un renglón más alto que la página va solo | doc. 01 §2.18; `PageBreaker` |
+| G710 | **El arranque de un capítulo va en orden de lectura**: sus títulos lo abren, aunque haya antes algo sin palabras; el título sale de la etiqueta si no lo trae el texto; las escenas al principio o repetidas se tiran | `RichBlocks`, `BlockPlacement` |
+| G711 | **El interlineado por debajo del alto natural de la letra se recorta** (Literata 1,485 em, Atkinson 1,30 em), para que 1,4 no abra huecos entre párrafos | `ComfortTypography` |
+| G712 | **Lo de fondo**: primero las vecinas, después la siguiente de la provisional y después lo demás del capítulo, el siguiente y el anterior; nunca el libro entero; cerrar lo para | `BookPaginator` |
+| G713 | **El toque da un carácter y la palabra se recorta de signos**; la selección es el texto al 25 %, no el color del ORP; la cursiva dentro de un epígrafe va en redonda; tema, animación y volumen no repaginan | `PageHitTester`, `ComfortColors.kt`, `ComfortTypography` |
+
+**Lo que decidió el código: el lector cómodo** (capa D y sus arreglos)
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G714 | **Tras un salto, volver atrás en el mismo trozo baja el ancla hasta lo ya contado** (`floor`), para que la página saltada se pueda leer y contar | `ComfortTracker` |
+| G715 | **La visita empieza en el último cambio de lo que se ve**: repaginar conservando la página y cerrar «Aa» con cambios reinician su tiempo | `ComfortTracker` |
+| G716 | **Sin sesión abierta, atrás desde una página de fin es relectura**: mirar atrás desde «Fin» no vuelve a contar | `ComfortTracker` |
+| G717 | **Un `require` o un `check` que falle en la sesión cómoda pierde el run y no lanza** | `ComfortSessions` |
+| G718 | **El primer run es el 1**, y la máquina ignora los avisos de runs viejos | `ComfortTracker`, `ComfortRunner` |
+| G719 | **«Entrenar desde aquí» y «Atrás» esperan a que el ejecutor se vacíe** | `ComfortRunner` |
+| G720 | **La regla 6 también con la geometría**: un cambio de la ventana que cambie lo que la sesión congeló —el margen resuelto— la cierra, y la siguiente pasada abre otra en la misma palabra (ajuste 1) | `BookReaderViewModel` |
+| G721 | **Volver del RSVP sin resultado aterriza en el marcador** si hay una sesión RSVP más nueva (ajuste 2) | `BookReaderViewModel` |
+| G722 | **Al final del libro, el regreso del RSVP aterriza en «Fin»** (ajuste 14) | `FreeSession` |
+| G723 | **La costura de offsets va en los dos sentidos** (`OffsetMap`), hoy la identidad: pasar a guiones blandos solo cambiaría quién la construye (ajuste 5) | `PageModel.kt` |
+| G724 | **El índice da la entrada estable al cuestionario del capítulo**: «Preguntas (N)» en cada capítulo con preguntas listas (ajuste 8) | doc. 07 §2.9; `TocSheet` |
+| G725 | **Entrenar desde una palabra**: un curado o una lectura con nivel la ignora y empieza en la 0; la parada se devuelve siempre, también en la cuenta atrás, y antes de salir; con ella no se retoma otra sesión abierta del trozo | doc. 07 §2.8; `FreeSession`, `ReaderViewModel` |
+| G726 | **Una oferta de preguntas se ofrece solo si existe y no tiene motivo para faltar**: «nada leído» es un motivo, no una oferta nula | `BookQuizUiState` |
+| G727 | **Lo pendiente del cuestionario del capítulo es lo del libro**: su espera puede contar trozos de otros capítulos (límite) | doc. 07 §2.9 |
+| G728 | **Un solo cerrojo para los dos cuestionarios** al acabar una tanda | `ReaderViewModel` |
+| G729 | **Las marcas en el orden del libro**, sin cabeceras de capítulo; sus colores salen del texto del tema; la barra de la selección no sale de la página | `MarksList`, `ToolbarPlacement` |
+| G730 | **El atrás de la barra sale a la primera**; el del sistema cierra antes la selección, el panel y las barras | `BookReaderViewModel` |
+| G731 | **Los toques**: zonas 30 / 40 / 30; un subrayado solo se toca en la franja central; con una selección no se desliza | doc. 07 §2.9; `PageSurface` |
+| G732 | **Si el libro no se abre, el lector lo dice y ofrece volver**, en vez de quedarse en blanco | `BookReaderViewModel` |
+| G733 | **«Seguir leyendo» en el RSVP empieza otra tanda y retira el regreso a las páginas** apuntado antes | `ReaderViewModel`, `PagesNavigation.kt` |
+| G734 | **Tras morir el proceso sin ningún fragmento, el RSVP empieza en la palabra con que se abrió**, no en la de la ruta ni en el marcador | `FreeSession` |
+| G735 | **En las páginas de fin no sale el marcador**, y TalkBack llega a sus acciones | `EndPages.kt`, `TopBar.kt` |
+| G736 | **Al seleccionar se esconden las barras**, y el fondo de la barra de la selección retiene los toques | `BookReaderViewModel`, `SelectionToolbar` |
+| G737 | **La búsqueda dice «Buscando»** hasta tener el resultado de lo escrito | `SearchSheet` |
+| G738 | **«Aa» arma cada cambio sobre lo último pedido**, no sobre lo pintado | `AaSheet` |
+| G739 | **La nota de una selección nueva guarda su tramo** aunque la página cambie; el borrador de la nota no sobrevive a la muerte del proceso, y su KDoc lo dice | `BookReaderViewModel`, `NoteEditorSheet` |
+| G740 | **El porcentaje de cada marca se calcula aparte de la caché del lector** y fuera del hilo principal | `MarkPercents` |
+| G741 | **«Fin» dice que leer en páginas «no cuenta como entrenamiento ni mueve tu nivel»**: «no sale en tus estadísticas» era falso con G596 | `strings.xml` de `:feature:bookreader` |
+| G742 | **La navegación del lector en páginas**: sus cuatro funciones en `PagesNavigation.kt`; un regreso a medias no se completa; solo se apunta en la entrada de debajo (límite); la guarda de alcance mira que la ficha la llame | `PagesNavigation.kt`, `PagesReturn.kt`, `ReachableDestinationsTest` |
+
+**Lo que decidió el código: la biblioteca, el inicio y la tableta** (capa E, el cierre y el recorrido)
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G743 | **La portada generada**: el pie en papel opaco, porque al 85 % tres colores bajaban de 4,5:1, y por encima de la banda «Leído»; por debajo de 56 dp, solo la inicial; sus medidas crecen con el ancho | doc. 01 §2.18; `BookCover`, `CoverArt` |
+| G744 | **El autor corto** lee «X y Y», con una sola palabra detrás de la «y», como dos apellidos, y una sola coma como «Apellidos, Nombre»; la caché de portadas va por ruta, así que una portada cambiada en vivo no se ve hasta reiniciar (límite) | `CoverArt`, `CoverBitmaps` |
+| G745 | **Autores y series**: a igual número de libros con cada grafía, manda la del más reciente; los nombres se recortan de espacios y uno vacío no cuenta; los libros de un autor van en el orden de la biblioteca | `Shelves` |
+| G746 | **El corpus**: ordenado sin tildes; un `reservedFor` desconocido cuenta como reservado; dos lecturas del mismo instante se ordenan por paso | `ObserveCorpus` |
+| G747 | **El recorrido de la carpeta**: el corte es exacto; los ocultos no cuentan; una subcarpeta que falla se da por vacía y solo la raíz da «ya no puede leer»; se cancela entre carpetas; el permiso viejo se suelta después de guardar | `FolderWalk`, `SafWatchedFolderSource` |
+| G748 | **Importar desde la carpeta** marca lo visto antes de abrir el lector; el mismo documento elegido con el selector del sistema es otro URI y no se marca | `ImportFileViewModel` |
+| G749 | **La tarjeta del inicio aplica la regla de la ficha**: con trozos leídos detrás del marcador dice «N de M trozos leídos»; no lleva barra ni la nota de los botones, y un fallo de portada no se reintenta mientras viva la pantalla | doc. 07 §8; `HomeMapping.kt` |
+| G750 | **El índice del lector abre con su cabecera**, salvo que el capítulo actual no quepa; la portada se busca al abrir el libro, y su fallo pinta la generada | `TocSheet` |
+| G751 | **En la tableta, los enlaces de autor y serie conservan el libro elegido**, y «Quitar» fija la elección antes de quitar | `LibraryViewModel`, `TextDetailHost` |
+| G752 | **La ficha de al lado solo pinta y manda lo de su libro**: su estado lleva su `textId`, y hasta que llega el del libro elegido, está cargando | `TextDetailHost`, `TextDetailViewModelTest` |
+| G753 | **El barrido de honestidad del cierre**: plurales en las tarjetas del panel, la nota de la línea base sin un 0, y las frases de G647, G654, G669 y G670 | `strings.xml` de `:feature:library` y `:feature:stats` |
+| G754 | **Lo que corrigió el recorrido**: la nota dice «Empezar a leer» cuando ese es el botón; un resumen sin palabras no habla de velocidad; la biblioteca vacía habla de «una carpeta de este dispositivo» | `strings.xml` de `:feature:library` y `:feature:reader` |
+| G755 | **La sexta causa, en detalle**: «antes» se mide contra el inicio del paso medido; una sola lectura fuera deja fuera la fila de su sesión con plan; solo se deduce si ninguna otra causa la excluye; la columna va delante del bloque `cfg_*`, que se lee por posición | doc. 03 §5; `PagesReadBeforeTest`, `SessionCsv` |
+
+**Del reparto de la fase**
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G756 | **Desde el 17-10-2026, por petición del usuario, nada se sube a ramas que disparen el CI de GitHub, y se verifica menos**: los agentes escriben sin compilar, quien integra compila una vez por oleada lo tocado, sin mutaciones ni revisiones adversariales por capa; al cerrar, una revisión ligera, el barrido de honestidad, el auditor de datos y el CI entero en local, una vez | aquí, y en la memoria del proyecto, fuera del repositorio |
+
+**Lo que de verdad importa de la fase, en cuatro cosas.**
+
+**Lo dibujado no es lo que Android dice que dibuja.** En un renglón justificado, las posiciones que da Android para la selección, el subrayado y el toque son las del renglón **sin** justificar: el subrayado acababa antes de la palabra o cogía la coma de después, y el toque podía caer en otra letra. Ningún test lo veía, porque tocaban en las mismas coordenadas que luego resolvían; lo vio quien miró las capturas (C3). El arreglo mide lo dibujado (G706). En el recorrido del emulador se vio bien; en un Android 37 de verdad no se ha mirado.
+
+**Hojear deprisa y volver dejaba páginas sin contar.** La máquina seguía la tabla del diseño al pie de la letra, y con ella una página pasada demasiado deprisa —un salto— y leída después con tiempo al volver atrás contaba como relectura: no se acreditaba nunca, y su trozo ya no podía quedar completo. Iba del lado seguro, porque nunca acreditaba lo no visto, pero un toque sin querer dejaba un hueco en el registro. Lo encontró quien verificaba la oleada leyendo el diseño, no un test (G714); y la revisión de la capa D encontró dos más de la misma familia: repaginar o cerrar «Aa» no reiniciaban la visita, así que se acreditaban palabras sin su tiempo mínimo (G715), y mirar atrás desde «Fin» volvía a contar (G716). La regla de G581 es del usuario, y tiene que valer en todos los caminos que cambian lo que se ve, no solo al pasar página.
+
+**La ficha de al lado podía gastar un texto reservado.** En la tableta, al elegir otro libro el ViewModel de la ficha seguía un momento con el estado del anterior, y sus botones salían con el id del nuevo. Con un libro propio elegido, pasar a «Corpus» elige solo un curado reservado, y el «Entrenar» que seguía pintado habría abierto de corrido el reservado y lo habría gastado para la línea base (regla 8). Es una carrera que solo existe con dos pantallas en una, y ningún test cambiaba de libro con un toque a medias; la encontró la revisión ligera del cierre (G752).
+
+**Verificar menos tiene su precio, y el cierre lo pagó.** Las capas A–D tuvieron revisión adversarial con refutadores —28, 38, 8 y 19 hallazgos en pie—; desde el 17-10-2026 el usuario pidió verificar menos (G756), y la capa E se escribió sin compilar por agente y sin revisión adversarial propia, con la crítica de su diseño delante. Lo que dejó lo cazaron las cuatro pasadas del cierre: el CI entero, con una columna del paquete fuera de su sitio; el barrido de honestidad, con doce cadenas y una docena de plurales; el auditor de datos, con el diccionario del paquete; y la revisión ligera, con la carrera de la ficha. Ninguna de las cuatro cubre a las otras (G319).
+
+Sin probar: el cuestionario del capítulo con preguntas de verdad —en el recorrido Ollama no corría y la pestaña lo dijo bien—, TalkBack en las páginas de fin, los toques reales sobre la barra de la selección y todo lo que es del usuario en la tableta: instalar con `instalar.sh`, la verificación de timing y un capítulo de una novela suya en páginas y en RSVP (doc. 08 §8, criterio 8).
