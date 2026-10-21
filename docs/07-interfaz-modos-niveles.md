@@ -946,3 +946,10 @@ Con lo que queda de una sesión (doc. 02 §8.10, doc. 04 §9.8, G768), según la
 - **El permiso de la cámara**: cerrar el diálogo sin elegir deja «Permitir la cámara», no «Android ya no vuelve a preguntar».
 - **El peso corporal** dice los dos instantes entre los que vale («entre el 5 oct a las 8:00 y el 19 oct a las 8:00»).
 - **Una sesión sin ningún fotograma** dice «No se grabó nada», en la lista y en «Sesión terminada»; una definitiva sin series, que su grabación se queda porque no hay clips que guardar.
+
+### 11.9 Lo que cambió con el detector sin calibrar (capa C1, 21-10-2026)
+
+- **«Sin analizar» ya no dice que esta versión no analiza la grabación después**: dice que el PC la analiza entera cuando la recibe, y que mientras tanto el registro es provisional.
+- **El motivo de un registro provisional por un detector sin calibrar**, en «Sesión terminada» y en el registro: «Lo analizó un detector todavía sin calibrar: el registro se queda provisional y la grabación no se borra» (G792).
+- **El registro deja contestar las preguntas pendientes** («N preguntas por contestar · Contestarlas ahora»), con el mismo panel que «Sesión terminada» (G795).
+- **La tarjeta de referencia sigue diciendo que el PC no lee los discos**: con la C1 sigue siendo verdad.

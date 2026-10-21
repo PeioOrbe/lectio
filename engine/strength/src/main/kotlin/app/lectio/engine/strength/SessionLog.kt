@@ -79,9 +79,9 @@ data class SessionLog(
          * una velocidad «en cm/s» sería un número sin unidad (docs/00 P1): el inventario de fábrica no tiene ningún
          * diámetro, porque un diámetro inventado daría una escala inventada.
          *
-         * **Es condición necesaria, no suficiente.** La cifra la calcula el PC con ese diámetro, y hoy nada se lo
-         * manda —ni la cabecera `LFZ1` ni ningún mensaje del protocolo—: la capa C del detector tiene que recibirlo.
-         * Lo que esto garantiza es que la tableta, que es la que decide qué se enseña, no enseñe una velocidad de una
+         * **Es condición necesaria, no suficiente.** La cifra la calcula el PC con ese diámetro, que le llega en la
+         * cabecera `LFZ1` desde la capa C1; el detector de la C1 todavía no mide velocidades (las manda a null), y
+         * escalar con él es de la C2. Lo que esto garantiza es que la tableta, que es la que decide qué se enseña, no enseñe una velocidad de una
          * sesión que no tenía escala con la que medirla, como la del PC de pega con el inventario de fábrica.
          */
         private fun hasVelocityScale(config: StrengthConfigSnapshot): Boolean =

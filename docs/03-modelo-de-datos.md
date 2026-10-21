@@ -1774,3 +1774,7 @@ La capa D **tampoco cambia el esquema**: `strength.db` sigue en la v1. Lo que a�
 - **Los discos**: su nombre, su color (`colorArgb`, de una foto), su diámetro y su grosor, en `StrengthPreferences.discs`, que la próxima sesión congela; las anteriores conservan el suyo.
 
 Lo que se lee para el registro y el panel sale en **una sola consulta por emisión**, con `@Relation` anidadas —la sesión, sus series, sus reps y, en el registro, sus dudas— dentro de una transacción (`StrengthRelations`), para que una sustitución de las series no junte series nuevas con reps viejas.
+
+### 7.11 La pasada del fichero (capa C1, 21-10-2026)
+
+**Sin cambio de esquema.** `StrengthDao.applyFilePass` escribe en una transacción lo que da una pasada del fichero (G793): borra las series de la sesión y sus reps y escribe las nuevas (`replaceSets`), y una serie nueva que casa con una vieja **hereda su id**, así que sus dudas siguen enlazadas sin reescribirlas; las dudas que seguían pendientes de series que ya no están pasan a `MOOT` (solo las que siguen pendientes, para no pisar una respuesta que llegue a la vez); las que no casan se vuelven a preguntar con `reaskOf`; y apunta el analizador y, si toca, el registro definitivo. `CloseInterruptedStrengthSessions` ya no cierra las dudas pendientes de una sesión con la subida `DONE`: son las de su pasada, que se contestan en el registro.

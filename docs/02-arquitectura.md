@@ -746,7 +746,7 @@ Tras una primera instalación, el script recuerda dos cosas que no puede hacer �
 
 ## 8. La fuerza: el servicio del PC y el enlace (fase 12)
 
-Escrito con la capa B de la fase 12 (16 y 17-10-2026), después de compilarla, ampliado con la D (17-10-2026): la sesión en vivo (§8.8) y el cable USB como camino del usuario (§8.9), y con la E: los clips y el borrado (§8.10). El contrato de los dos lados, byte a byte y mensaje a mensaje, es **`pc/fuerza/protocol.md`**, con sus ejemplos sintéticos en `pc/fuerza/protocol/examples/`: aquí va el porqué y el reparto. Las decisiones, G741–G754, G755–G764, G765–G775 y, de la revisión, G776–G788 en doc. 09 §20.
+Escrito con la capa B de la fase 12 (16 y 17-10-2026), después de compilarla, ampliado con la D (17-10-2026): la sesión en vivo (§8.8) y el cable USB como camino del usuario (§8.9), y con la E: los clips y el borrado (§8.10). El contrato de los dos lados, byte a byte y mensaje a mensaje, es **`pc/fuerza/protocol.md`**, con sus ejemplos sintéticos en `pc/fuerza/protocol/examples/`: aquí va el porqué y el reparto. Las decisiones, G741–G754, G755–G764, G765–G775, de la revisión G776–G788 y de la C1 G789–G795, en doc. 09 §20.
 
 ### 8.1 El reparto
 
@@ -811,3 +811,7 @@ El PC del usuario **no deja entrar nada de su red de casa**, y es a propósito: 
 ### 8.10 Los clips y el borrado (capa E)
 
 **El PC corta un clip por serie** (G765), en MP4 con el H.264 copiado y la rotación en la matriz del `tkhd`, de su mejor copia de la grabación, y lo guarda en su carpeta de datos (`clips/<sesión>/`), donde se queda para siempre; la tableta guarda el nombre y el SHA-256 en la serie y lo **descarga para verlo**, entero y comprobado, a un fichero de su caché que borra al cerrarlo —y el primero que se guarda en cada proceso borra los que dejara uno que murió con un clip abierto (G774)—: los clips no viven en la tableta. **La grabación entera se borra solo de una sesión definitiva y solo en este orden** (G767): los clips de todas sus series, la grabación del PC (`DELETE …/recording`) y, al final, la de la tableta, si su subida ya no hace falta. Si el PC no tiene de dónde cortar un clip, no se borra nada y la grabación se vuelve a subir. Lo hace `TidyDefinitiveSessions` al abrir Fuerza y al parar una sesión que queda definitiva, nunca mientras se graba. Hoy no hay sesiones reales definitivas —no hay detector—, así que nada de esto ha borrado todavía un fichero de verdad.
+
+### 8.11 El detector (capa C1)
+
+El servicio del PC lleva el detector en `pc/fuerza/fuerza/detector/`: los fotogramas de los registros `LFZ1` (PyAV), la postura (RTMPose en la gráfica, G789), el ejercicio por la postura, las reps y los eventos de `protocol.md` §3.4. **Es el mismo código para el directo y para la grabación subida** (G790): en el directo corre en otro hilo sin frenar la escritura; tras una subida que cuadra, el PC analiza el fichero entero en segundo plano y la tableta recoge el resultado (`GET …/analysis`, G793) y lo aplica con las mismas reglas que el directo. Sus dependencias van aparte del servicio (`requirements-detector.txt`), y el CI no las instala: sus tests usan un modelo de pega. Hasta la C2, el analizador es `uncalibrated/…` y ninguna sesión que analice queda definitiva (G792), y no lee la carga (G791).
