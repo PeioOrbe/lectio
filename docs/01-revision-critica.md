@@ -237,7 +237,7 @@ Ninguna de las tres se enseña: la del editor se ve solo como «no se puede edit
 
 ### 2.18 Lo que el lector cómodo, el EPUB y la biblioteca suponen (fase 11)
 
-La fase 11 **no mide nada**: leer en páginas queda fuera de toda medida (doc. 09 G577, G578), y casi todas sus cifras deciden cómo se pagina, cuánto pesa una portada o hasta dónde se mira un EPUB. **Una sí toca la medida, de lado**: la de la primera fila decide qué páginas quedan leídas, y con eso qué lectura medida cae en la sexta causa de exclusión (G676) y qué sonda cuenta como releída (G596). Lo que **no** es conjetura es la tableta del usuario, medida el 17-10-2026: Samsung Galaxy Tab S10 FE (SM-X620), Android 16 (API 36), 1.800 × 2.880 px a 320 dpi, que son **900 × 1.440 dp**; las capturas de tableta usan ese tamaño. Lo demás son **🟦 hipótesis de esta app**, y ninguna está medida en ese dispositivo.
+La fase 11 **no es una medida**: leer en páginas queda fuera de toda medida (doc. 09 G577, G578), y casi todas sus cifras deciden cómo se pagina, cuánto pesa una portada o hasta dónde se mira un EPUB. **Una sí toca la medida, de lado**: la de la primera fila decide qué páginas quedan leídas, y con eso qué lectura medida cae en la sexta causa de exclusión (G676) y qué sonda cuenta como releída (G596). Lo que **no** es conjetura es la tableta del usuario, medida el 17-10-2026: Samsung Galaxy Tab S10 FE (SM-X620), Android 16 (API 36), 1.800 × 2.880 px a 320 dpi, que son **900 × 1.440 dp**; las capturas de tableta usan ese tamaño. Lo demás son **🟦 hipótesis de esta app**, y ninguna está medida en ese dispositivo.
 
 | Cifra | Etiqueta | Qué es y qué la sostiene |
 |---|---|---|
