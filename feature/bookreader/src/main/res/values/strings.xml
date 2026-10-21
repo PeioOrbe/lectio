@@ -38,7 +38,7 @@
         <item quantity="other">Quedan %1$d páginas del capítulo</item>
     </plurals>
     <string name="bookreader_bar_last_page">Última página del capítulo</string>
-    <string name="bookreader_bar_minutes_left">aprox. %1$d min de capítulo</string>
+    <string name="bookreader_bar_minutes_left">quedan aprox. %1$d min del capítulo</string>
     <string name="bookreader_bar_page_of">Página %1$d de %2$d</string>
     <string name="bookreader_bar_page">Página %1$d</string>
     <string name="bookreader_bar_percent">%1$d %%</string>
@@ -120,7 +120,7 @@
          nada. Un motivo por cada `ComfortUnavailable`, porque cada uno se arregla en un sitio distinto (P1). -->
     <string name="bookreader_unavailable_title">No se puede leer en páginas</string>
     <string name="bookreader_unavailable_not_found">Este texto ya no existe.</string>
-    <string name="bookreader_unavailable_curated">Es un texto del corpus: se lee trozo a trozo con sus preguntas, porque es una medida, y en páginas no se abre.</string>
+    <string name="bookreader_unavailable_curated">Es un texto del corpus: se lee trozo a trozo con sus preguntas, porque leerlo así es una medida, y no se abre en páginas.</string>
     <string name="bookreader_unavailable_removed">Este texto se quitó de la biblioteca, y lo quitado no se abre en páginas.</string>
     <string name="bookreader_unavailable_body_missing">Falta el texto de este libro en el móvil (una restauración no lo trae): vuelve a importar el original.</string>
     <string name="bookreader_unavailable_no_chunks">Este texto no tiene ninguna palabra que leer.</string>

@@ -30,8 +30,8 @@ import org.robolectric.annotation.Config
 /**
  * Las dos barras del lector cómodo (§5), por lo que dicen y lo que hacen, en el móvil y en español:
  *
- * - la de abajo dice «Quedan N páginas del capítulo» y «aprox. N min de capítulo» **solo con su dato** (G607, G608),
- *   «Última página del capítulo» en la última, y **nunca un WPM** (CLAUDE.md, regla 2);
+ * - la de abajo dice «Quedan N páginas del capítulo» y «quedan aprox. N min del capítulo» **solo con su dato**
+ *   (G607, G608), «Última página del capítulo» en la última, y **nunca un WPM** (CLAUDE.md, regla 2);
  * - su deslizador dice a TalkBack «Página X de Y del capítulo, N %» y, al soltarlo, salta a la palabra;
  * - la de arriba lleva la píldora «Entrenar desde aquí» solo cuando se puede entrenar, y cada botón llama a lo suyo,
  *   en dos filas en el móvil y en una en la tableta.
@@ -46,7 +46,7 @@ class BarsTest {
     fun conSusDatosDiceLasPaginasYLosMinutosQueQuedanDelCapitulo() {
         bottom(pagesLeft = 6, minutesLeft = 9, page = 3, pages = 9)
         compose.onNodeWithText("Quedan 6 páginas del capítulo").assertExists()
-        compose.onNodeWithText("aprox. 9 min de capítulo").assertExists()
+        compose.onNodeWithText("quedan aprox. 9 min del capítulo").assertExists()
         compose.onNodeWithText("Página 3 de 9").assertExists()
         compose.onNodeWithText("${BarsSamples.PERCENT} %").assertExists()
     }
@@ -79,7 +79,7 @@ class BarsTest {
     fun sinElTotalDePaginasDiceSoloLaPagina() {
         bottom(pagesLeft = null, minutesLeft = 4, page = 3, pages = null)
         compose.onNodeWithText("Página 3").assertExists()
-        compose.onNodeWithText("aprox. 4 min de capítulo").assertExists()
+        compose.onNodeWithText("quedan aprox. 4 min del capítulo").assertExists()
     }
 
     /** CLAUDE.md, regla 2: con todos sus datos, ninguna de las dos barras enseña una velocidad. */

@@ -41,7 +41,7 @@ import kotlinx.coroutines.flow.map
  * - [offers]: la oferta del cuestionario del libro y la de cada capítulo (G609, G632).
  * - [marks] y [markActions]: los marcadores y subrayados (G594, G612).
  * - [firstUnread]: «Ir al primero sin leer» (G583).
- * - [history]: lo leído en páginas, para «aprox. N min de capítulo» (G608).
+ * - [history]: lo leído en páginas, para «quedan aprox. N min del capítulo» (G608).
  * - [profile]: el idioma con que se cuentan las palabras, el mismo que el del libro abierto: con él se hace el mapa
  *   de palabras propio del porcentaje de las marcas ([MarkPercents]), para no tocar el de la página.
  * - [covers]: dónde está la portada real del libro, para la cabecera del índice (G671, [coverOf]).

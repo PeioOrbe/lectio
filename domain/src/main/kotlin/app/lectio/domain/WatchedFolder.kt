@@ -14,13 +14,22 @@ import kotlinx.coroutines.flow.map
  */
 
 /** Un fichero del árbol vigilado, tal como lo da el proveedor. [uri] es el del documento dentro del árbol. */
-data class FolderFile(val documentId: String, val uri: String, val name: String, val mimeType: String?)
+data class FolderFile(
+    val documentId: String,
+    val uri: String,
+    val name: String,
+    val mimeType: String?,
+)
 
 /**
  * Lo que dio un recorrido del árbol. [folderName] es el nombre de la carpeta elegida, como lo da el proveedor.
  * [truncated]: el recorrido paró en el tope de entradas (G648) y quedó algo sin mirar.
  */
-data class FolderListing(val folderName: String, val files: List<FolderFile>, val truncated: Boolean)
+data class FolderListing(
+    val folderName: String,
+    val files: List<FolderFile>,
+    val truncated: Boolean,
+)
 
 /** Lo implementa `:data:library` con el Storage Access Framework. */
 interface WatchedFolderSource {
@@ -35,7 +44,11 @@ interface WatchedFolderSource {
 }
 
 /** Un documento de la carpeta que la importación sabe leer (G648). */
-data class WatchedDocument(val documentId: String, val uri: String, val name: String)
+data class WatchedDocument(
+    val documentId: String,
+    val uri: String,
+    val name: String,
+)
 
 /** Lo que dice una revisión de la carpeta vigilada. */
 sealed interface WatchedScan {

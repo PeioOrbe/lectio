@@ -20,7 +20,7 @@ import java.time.Instant
  * que es del fichero: que la columna esté **al final** —el orden es contrato y se lee por posición—, que
  * salga de los pasos y los fragmentos que el paquete ya trae, y que diga `1` en el caso que la decisión del
  * usuario nombra y `0` en los que no: una relectura que no es en páginas, una en páginas de **otro** trozo,
- * una **después** de responder y una sonda **sin responder**.
+ * una **después** de responder, una en páginas **sin ninguna palabra guardada** y una sonda **sin responder**.
  */
 class ProbeCsvTest : StringSpec({
 
@@ -59,6 +59,15 @@ class ProbeCsvTest : StringSpec({
         withClue("sin ninguna lectura más") {
             releida(SONDA, emptyList()) shouldBe "0"
         }
+    }
+
+    "una lectura en páginas que no guardó ninguna palabra da 0: no leyó nada, como en read_in_pages_before" {
+        // la app se cerró antes del primer guardado: el paso en páginas está, abierto, y no tiene ningún fragmento
+        val (abierta, _) = relectura(trozo = TROZO, at = UNA_HORA_DESPUES)
+        val pasos = listOf(LECTURA_MEDIDA.first, abierta)
+        val filas = ProbeCsv.file(listOf(SONDA), pasos, listOf(LECTURA_MEDIDA.second)).trimEnd('\n').lines()
+
+        filas[1].split(",").last() shouldBe "0"
     }
 
     "una sonda sin responder da 0 aunque se releyera en páginas: no hay respuesta que la relectura tocara" {

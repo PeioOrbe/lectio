@@ -87,7 +87,11 @@ private fun DrillPlot(
         first = thresholds,
         second = reading,
         invertFirst = unit == ParameterUnit.FRAMES,
-        description = stringResource(R.string.stats_card_drill_description, thresholds.size, reading.size),
+        description = stringResource(
+            R.string.stats_card_drill_description,
+            pluralStringResource(R.plurals.stats_card_drill_description_thresholds, thresholds.size, thresholds.size),
+            pluralStringResource(R.plurals.stats_card_drill_description_readings, reading.size, reading.size),
+        ),
     )
     if (reading.isEmpty()) {
         // Ni «de 0 a 0 sobre 0 lecturas»: no hay ninguna lectura medida en el periodo, y eso es lo que se
@@ -193,7 +197,13 @@ private fun LeftOutPassesNote(card: DrillCard) {
         )
     }
     if (card.passesWithPowerSave > 0) {
-        CardNote(stringResource(R.string.stats_card_drill_power_save, card.passesWithPowerSave))
+        CardNote(
+            pluralStringResource(
+                R.plurals.stats_card_drill_power_save,
+                card.passesWithPowerSave,
+                card.passesWithPowerSave,
+            ),
+        )
     }
 }
 

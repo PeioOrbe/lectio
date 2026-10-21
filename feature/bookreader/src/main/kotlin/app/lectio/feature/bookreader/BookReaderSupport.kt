@@ -12,8 +12,8 @@ import kotlin.coroutines.cancellation.CancellationException
 // pase del tope de detekt (600 líneas), y suelto para que se lea sin el ViewModel.
 
 /**
- * «aprox. N min de capítulo» (G608): las palabras del capítulo desde [word] —el ancla si cae en la página, si no su
- * primera palabra— al ritmo [pace] de este libro en páginas. Solo en una página del cuerpo, y nunca un WPM.
+ * «quedan aprox. N min del capítulo» (G608): las palabras del capítulo desde [word] —el ancla si cae en la página, si
+ * no su primera palabra— al ritmo [pace] de este libro en páginas. Solo en una página del cuerpo, y nunca un WPM.
  */
 internal fun minutesLeftOf(
     pace: List<ComfortPaceSample>,

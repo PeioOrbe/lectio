@@ -94,8 +94,9 @@ private fun ForgettingCurve(points: List<RetentionPoint>) {
         // puntos y el retraso máximo son minutos, así que el eje se dibuja con el mínimo de una hora y
         // rotularlo con el dato declararía un eje que no es el del dibujo (ver `ComprehensionScatter`).
         xAxis = { top -> stringResource(R.string.stats_card_retention_axis_x, top) },
-        description = stringResource(
-            R.string.stats_card_retention_description,
+        description = pluralStringResource(
+            R.plurals.stats_card_retention_description,
+            dots.size,
             dots.size,
             dots.count { it.marked },
             comprehensionRangeText(dots),
@@ -104,7 +105,7 @@ private fun ForgettingCurve(points: List<RetentionPoint>) {
     )
     ComprehensionDotKey()
     val late = dots.count { it.marked }
-    if (late > 0) CardNote(stringResource(R.string.stats_card_retention_late, late))
+    if (late > 0) CardNote(pluralStringResource(R.plurals.stats_card_retention_late, late, late))
 }
 
 /** Una ventana: su nombre, lo que es de ella —de las tres maneras— y su censo. */
@@ -138,7 +139,11 @@ private fun RetentionWindowRow(window: RetentionWindowSeries) {
                 CardNote(stringResource(R.string.stats_card_retention_never_asked))
                 if (series.elapsedWithoutNotice > 0) {
                     CardNote(
-                        stringResource(R.string.stats_card_retention_without_notice, series.elapsedWithoutNotice),
+                        pluralStringResource(
+                            R.plurals.stats_card_retention_without_notice,
+                            series.elapsedWithoutNotice,
+                            series.elapsedWithoutNotice,
+                        ),
                     )
                 }
             }
@@ -183,7 +188,13 @@ private fun CensusNote(census: RetentionCensus) {
         CardNote(stringResource(R.string.stats_card_retention_notified, notified, census.requested))
     }
     if (census.elapsedWithoutNotice > 0) {
-        CardNote(stringResource(R.string.stats_card_retention_without_notice, census.elapsedWithoutNotice))
+        CardNote(
+            pluralStringResource(
+                R.plurals.stats_card_retention_without_notice,
+                census.elapsedWithoutNotice,
+                census.elapsedWithoutNotice,
+            ),
+        )
     }
     // Solo si las hay (G596): una sonda respondida tras releer su trozo en páginas no está en la curva, y sin
     // esto la diferencia entre pedidas y respondidas se leería como sondas que nadie contestó.

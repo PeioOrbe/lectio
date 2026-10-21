@@ -73,17 +73,20 @@
     <!--
       "Corpus" (G647): the comprehension is that of the first reading, and only if that reading finished the text;
       otherwise "not measured". A reserved one (G668) says which measurement it is for and is not measured from here.
+      "Measure" only on an unstarted one: on a started or read one the detail page no longer offers a first reading,
+      and the button says "View".
     -->
-    <string name="library_corpus_intro">The texts used for measuring. They are read chunk by chunk, with their questions, and never opened as pages: their first reading is the one that counts.</string>
+    <string name="library_corpus_intro">The texts used for measuring. They are read chunk by chunk, with their questions, and are not opened in pages. The figure on each one is the comprehension of its first reading.</string>
     <string name="library_corpus_meta">%1$s · %2$s</string>
     <string name="library_corpus_unread">not read</string>
     <string name="library_corpus_started">started</string>
-    <string name="library_corpus_read">read · %1$s</string>
+    <string name="library_corpus_read">read · comprehension %1$s</string>
     <string name="library_corpus_reserved">reserved</string>
     <string name="library_corpus_for_baseline">For the baseline</string>
     <string name="library_corpus_for_transfer">For the transfer test</string>
     <string name="library_corpus_for_unknown">Reserved</string>
     <string name="library_corpus_measure">Measure</string>
+    <string name="library_corpus_open">View</string>
 
     <!-- Empty states stay inside their tab (G674): the tabs remain and the corpus can be opened. -->
     <string name="library_empty">You have no books of your own yet. Import a file, paste a text or watch a folder on your phone.</string>
@@ -216,16 +219,17 @@
     <string name="library_detail_tab_measure">Measure</string>
 
     <!--
-      "Chapters" (G654): opening one is a jump in the pages, which counts nothing and does not move the bookmark.
+      "Chapters" (G654): opening one is a jump in the pages, which does not change where you continue; reading
+      something there you had not read does.
       Time read in pages (G656) is time, never words nor a speed (rule 2), rounded down, and zero is not shown.
     -->
     <string name="library_chapter_read">Read</string>
     <string name="library_chapter_here">You are here</string>
     <string name="library_chapter_open">Open in pages</string>
-    <string name="library_chapters_note">Opening a chapter does not move your bookmark: “Continue reading” goes back to the first unread chunk.</string>
+    <string name="library_chapters_note">Opening a chapter does not change where you continue; reading something there you had not read does. “Continue reading” goes back to where you left off.</string>
     <string name="library_chapters_none">This text has no titled chapters.</string>
     <string name="library_pages_time">Read in pages: %1$s</string>
-    <string name="library_pages_time_note">Reading in pages measures nothing: it does not show up in your statistics or move your level.</string>
+    <string name="library_pages_time_note">Reading in pages is not a measurement: it doesn’t count as training or change your level.</string>
     <string name="library_duration_under_minute">under 1 min</string>
     <string name="library_duration_minutes">%1$d min</string>
     <string name="library_duration_hours">%1$d h</string>
@@ -235,19 +239,25 @@
     <string name="library_marks_body_missing">The book’s text is missing from this phone: import it again to see where each mark is.</string>
     <string name="library_marks_unreadable">The marks of this book could not be read.</string>
 
-    <!-- "Questions" (G670): the first sentence only with the offer read and no card to show. -->
-    <string name="library_questions_off">No questions about the book. The model on your PC writes them if you turn it on in Settings → Advanced / experimental.</string>
+    <!--
+      "Questions" (G670): with the offer read and no card to show, the first if the feature is off and the second if
+      the text is not sent to the model (a removed one), which does not say "off" because turning it on would change
+      nothing; if the offer could not be read, the third, which does not say there are none.
+    -->
+    <string name="library_questions_off">No questions about the book. A model on your PC writes them, and the feature is off: turn it on in Settings → Advanced / experimental.</string>
+    <string name="library_questions_not_eligible">No questions about the book: this text is not sent to the model on your PC.</string>
     <string name="library_questions_unreadable">Whether there are questions about the book could not be read.</string>
 
     <!--
       "Measure" (G665, G669): what is measured is a chunk nobody has started; the bookmark's one, if it already has
-      words read, would count with a head start, and that is said. "Can move", not "moves".
+      words read, would not give a first reading, and that is said; if it was started in pages, it would also be
+      left out of the analysis (G676). "Can move", not "moves".
     -->
     <string name="library_measure_intro">Measuring is reading a chunk you have not started yet and answering its questions: that reading does show up in your statistics and can move your training.</string>
     <string name="library_measure_target">Chunk %1$d of %2$d</string>
     <string name="library_measure_target_in_chapter">%1$s · chunk %2$d of %3$d</string>
     <string name="library_measure_read">Read the chunk with questions</string>
-    <string name="library_measure_started">You already started chunk %1$d: measuring it now would count with a head start.</string>
+    <string name="library_measure_started">You already started chunk %1$d: read now it would not be a first reading, and if you started it in pages it would be left out of the analysis.</string>
     <string name="library_measure_none">There is no chunk left that you have not started.</string>
     <string name="library_measure_unknown">Which chunks are still unstarted could not be checked.</string>
 

@@ -170,9 +170,25 @@ object VariableDictionary {
         |relectura más reciente, así que la tarjeta de retención de la app deja fuera esas sondas y lo dice
         |(decisión del 16-10-2026). Para replicarla, quédate con `reread_in_pages = 0`.
         |
-        |No es un dato que se guarde: se deduce al exportar de los pasos y los fragmentos (`steps.csv` y
-        |`blocks.csv`), que están en este paquete, así que se puede comprobar. Una sonda sin responder da
-        |`0`: no hay respuesta que una relectura pudiera tocar.
+        |La regla exacta, para comprobarla con `steps.csv` y `blocks.csv`:
+        |
+        |- **La lectura medida** es el paso del fragmento `origin_block_id` (su `step_index` en `blocks.csv`,
+        |  dentro de `origin_session_id`) o, si la sonda no nombra fragmento, el paso 0 de `origin_session_id`.
+        |  Si ese fragmento o ese paso no están, da `0`: no se sabe qué se leyó.
+        |- **Su final** es `scheduled_for` menos el plazo de su ventana —24 horas en `HOURS_24`, 7 días en
+        |  `DAYS_7`—, que es el instante desde el que se puso la cita.
+        |- **La relectura** es un paso de `steps.csv` con `mode = COMFORT`, abierto o cerrado, del mismo trozo
+        |  (`segment_id`) —o del mismo texto (`text_id`), si la lectura medida no tenía trozo— cuyo
+        |  `started_at` es **posterior** a ese final y **anterior** al `completed_at` de la sonda.
+        |- **Y tiene que haber dejado palabras leídas antes de la respuesta**: algún fragmento suyo en
+        |  `blocks.csv` (su `session_id` y su `step_index`, `mode = COMFORT`) con `words_presented > 0` y un
+        |  `ended_at` que no pase del `completed_at` de la sonda. Es lo mismo que cuenta como leído en páginas
+        |  en `read_in_pages_before`: un paso en páginas que quedó abierto sin ningún fragmento —la app se
+        |  cerró antes de guardar nada— no leyó ninguna palabra, y no la marca.
+        |
+        |No es un dato que se guarde: se deduce al exportar de esos pasos y fragmentos, que están en este
+        |paquete, así que se puede comprobar. Una sonda sin responder da `0`: no hay respuesta que una
+        |relectura pudiera tocar.
     """.trimMargin()
 
     private val FROZEN_CONFIG = """
@@ -250,12 +266,21 @@ object VariableDictionary {
         |  dentro de los 30 minutos— conserva el que tenía, vacío o el de otra tanda, aunque se lea
         |  encadenada con las siguientes. Así que vacío es «no la abrió una tanda», no «no se leyó
         |  encadenada». En las filas anteriores a la versión 11 también es un hecho y no un dato que
-        |  falte: entonces no se podía leer de corrido.
+        |  falte: entonces no se podía leer de corrido. Las filas `COMFORT` también lo llevan, y allí es
+        |  la tanda del lector cómodo: ver «La lectura en páginas».
         |
         |**Contar filas de `sessions.csv` no cuenta sesiones de entrenamiento.** Una tanda de cuarenta
         |trozos son cuarenta filas y una sola sesión, que es como la cuenta la app para el calendario de
-        |las pruebas de transferencia. Para contar como ella, cuenta los `sitting_id` distintos y, en
-        |las filas sin tanda, cada `session_id`.
+        |las pruebas de transferencia. Para contar como ella:
+        |
+        |1. Quédate con las filas de entrenamiento: cerradas (`ended_at` no vacío), con `planned_by`
+        |   `FREE` o `LEVEL_PROGRAM` —ni la línea base, ni los experimentos, ni las pruebas de
+        |   transferencia— y con `mode` distinto de `COMFORT`. Leer en páginas no es entrenar, aunque esas
+        |   filas sean `FREE`.
+        |2. Entre ellas, cuenta los `sitting_id` distintos y, en las filas sin tanda, cada `session_id`.
+        |
+        |Sin el filtro del modo, cada tanda del lector cómodo —que también lleva `sitting_id`— contaría
+        |como una sesión de entrenamiento más.
         |
         |Las sesiones de una tanda **no miden comprensión** (`comprehension_measured = 0`): de corrido
         |no hay preguntas por trozo. Su `achieved_wpm` es una velocidad sin comprensión, con lo que dice
@@ -282,6 +307,32 @@ object VariableDictionary {
         |  en los ajustes del entrenamiento, que la página no usa. La apariencia que congeló cada fila
         |  —letra, tamaño, interlineado, márgenes, justificado, guiones y animación del paso de página— está
         |  en `lectio-full.json`.
+        |
+        |### Qué es cada fila y qué cuenta en ella
+        |
+        |- **Una fila es un tramo seguido de un solo trozo.** La sesión se abre al pasar la primera página
+        |  que cuenta, no al abrir el libro, así que su `started_at` es el instante en que se pasó esa
+        |  página. Se cierra al llegar al final del trozo —con `completed = 1` si empezó en su primera
+        |  palabra, con `continued_to_end = 1` si empezó más adelante— o, sin completar, cuando la lectura
+        |  deja de ir seguida: al saltar una página, al ir a otro sitio del libro o volver atrás a un trozo
+        |  anterior, al cambiar la presentación, al entrenar desde ahí o al salir. Un trozo leído en páginas
+        |  puede dejar varias filas, y una fila que pasa más de 30 minutos abierta sin guardar nada se cierra
+        |  sin completar, como cualquier sesión.
+        |- **`sitting_id` es la tanda del lector cómodo**: el mismo valor en todas las filas que abrió una misma
+        |  apertura del libro en páginas, que es el id de la primera de ellas. Estas tandas no son
+        |  entrenamiento: ver el recuento de «La lectura de corrido».
+        |- **Qué palabras cuentan.** Una página cuenta como leída si estuvo a la vista al menos lo que se tarda
+        |  en leer sus palabras —al abrir el libro a mitad de página, las que quedan desde ahí— a 1.000 palabras
+        |  por minuto. Pasarla antes es un salto: sus palabras no cuentan
+        |  y la fila abierta se cierra sin completar. Las páginas que se vuelven a pasar después de volver
+        |  atrás no cuentan otra vez. `words_presented` son las palabras de las páginas que contaron.
+        |- **Qué tiempo cuenta.** `active_millis` es tiempo activo: sin el segundo plano, sin los paneles del
+        |  propio lector y sin la ventana sin foco. Cada visita a una página aporta como mucho 10 minutos, y
+        |  el tiempo de la página que está a la vista al cerrar no se aporta. Por eso el `achieved_wpm` de
+        |  estas filas —sus palabras entre ese tiempo— no es una velocidad de lectura medida.
+        |- **Cada fragmento** de `blocks.csv` con `mode = COMFORT` es un guardado de su fila: palabras
+        |  (`words_presented`, siempre al menos una) y tiempo activo. Su `started_at` es su `ended_at` menos
+        |  ese tiempo, sin pasar del comienzo de la sesión.
         |
         |### `read_in_pages_before`: la medida de un trozo que ya habías empezado en páginas
         |

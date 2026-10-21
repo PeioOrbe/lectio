@@ -17,7 +17,7 @@
     <string name="stats_unmeasured_note">Averages cover measured readings that count towards the analysis. Left out: %1$d without a measurement and %2$d excluded.</string>
     <string name="stats_effective">Effective speed</string>
     <string name="stats_percent">%1$d %%</string>
-    <string name="stats_excluded">Excluded from analysis: it was left unfinished, the timing was not valid, the text extracted badly, battery saver was on, or you had read part of the chunk in pages before measuring it.</string>
+    <string name="stats_excluded">Excluded from analysis: it was left unfinished, the timing was not valid, the text extracted badly, battery saver was on, or you had already read some or all of a chunk in pages before reading it here.</string>
     <string name="stats_empty">No finished sessions yet.</string>
     <string name="stats_caveat">A single reader, with no control group. A change in these numbers may come from the training, from the practice of taking these tests, or from both. The most informative comparison is with your own baseline, and even that is an observation, not a demonstration.</string>
     <string name="stats_effective_note">Combining speed and comprehension into a single number is this app’s own idea, not an established measure: it compares your own sessions with each other.</string>
@@ -121,7 +121,10 @@
         <item quantity="one">Over %1$d reading</item>
         <item quantity="other">Over %1$d readings</item>
     </plurals>
-    <string name="stats_card_probes_drawn">%1$d dots are probes, marked with a square: they read above the ceiling on purpose, and they are plotted because this card averages nothing.</string>
+    <plurals name="stats_card_probes_drawn">
+        <item quantity="one">%1$d dot is a probe, marked with a square: it reads above the ceiling on purpose, and it is plotted because this card averages nothing.</item>
+        <item quantity="other">%1$d dots are probes, marked with a square: they read above the ceiling on purpose, and they are plotted because this card averages nothing.</item>
+    </plurals>
 
     <!-- Sustainable speed: a WPM figure that carries its comprehension in its definition (docs/04 §6.2). -->
     <string name="stats_card_sustainable_title">Sustainable speed</string>
@@ -130,11 +133,17 @@
     <string name="stats_card_sustainable_definition">Sustainable speed is not a result speed: it is the speed at which this group’s curve crosses your comprehension target, so comprehension is inside its definition. That curve and that crossing are a model of this app.</string>
     <string name="stats_card_sustainable_axis_y">Sustainable speed in WPM, from 0 to %1$d</string>
     <string name="stats_card_sustainable_axis_x">One dot per close that left a sustainable speed, oldest to newest (%1$d), spaced by order and not by date</string>
-    <string name="stats_card_sustainable_description">Series of %1$d sustainable speed points, from %2$d WPM to %3$d WPM</string>
+    <plurals name="stats_card_sustainable_description">
+        <item quantity="one">Series of %1$d sustainable speed point, at %2$d WPM</item>
+        <item quantity="other">Series of %1$d sustainable speed points, from %2$d WPM to %3$d WPM</item>
+    </plurals>
     <string name="stats_card_sustainable_last">Last point</string>
     <string name="stats_card_band">± %1$d WPM</string>
     <string name="stats_card_band_none">no ±</string>
-    <string name="stats_card_band_unknown">%1$d points carry no ±: their fit left nothing to compute it with, and without it no band is drawn. That is not a ± 0.</string>
+    <plurals name="stats_card_band_unknown">
+        <item quantity="one">%1$d point carries no ±: its fit left nothing to compute it with, and without it no band is drawn. That is not a ± 0.</item>
+        <item quantity="other">%1$d points carry no ±: their fit left nothing to compute it with, and without it no band is drawn. That is not a ± 0.</item>
+    </plurals>
     <string name="stats_card_target">Comprehension target</string>
     <string name="stats_card_target_value">%1$s raw · %2$s chance-corrected, with %3$d options per question</string>
     <string name="stats_card_target_today">The target shown is today’s: the one in force at each fit is not stored, so if you changed it in Settings the series has a step that is not progress.</string>
@@ -168,8 +177,14 @@
     <string name="stats_card_fatigue_axis_visual">Declared visual fatigue, from 0 to %1$d</string>
     <string name="stats_card_fatigue_axis_mental">Declared mental fatigue, from 0 to %1$d</string>
     <string name="stats_card_fatigue_axis_wpm">Actual WPM of the reading, from 0 to %1$d</string>
-    <string name="stats_card_fatigue_description">Scatter of %1$d measured readings, %2$d of them probes. %3$s</string>
-    <string name="stats_card_fatigue_without_report">%1$d measured readings are not plotted: their session declared no fatigue, and without fatigue the dot has no height. They are not sent to 0, which would say “no fatigue”.</string>
+    <plurals name="stats_card_fatigue_description">
+        <item quantity="one">Scatter of %1$d measured reading (probes: %2$d). %3$s</item>
+        <item quantity="other">Scatter of %1$d measured readings (probes: %2$d). %3$s</item>
+    </plurals>
+    <plurals name="stats_card_fatigue_without_report">
+        <item quantity="one">%1$d measured reading is not plotted: its session declared no fatigue, and without fatigue the dot has no height. It is not sent to 0, which would say “no fatigue”.</item>
+        <item quantity="other">%1$d measured readings are not plotted: their session declared no fatigue, and without fatigue the dot has no height. They are not sent to 0, which would say “no fatigue”.</item>
+    </plurals>
     <string name="stats_card_fatigue_shared">%1$d dots share their session’s fatigue: it is declared once per session, and a full session has several readings.</string>
 
     <!-- Backtracks: the axis is the requested WPM, which is a control (docs/10 §179a). -->
@@ -177,7 +192,10 @@
     <string name="stats_card_backtracks_no_points">There is no reading with backtracks and a requested speed to plot yet.</string>
     <string name="stats_card_backtracks_axis_y">Backtracks per 100 words, from 0 to %1$.1f</string>
     <string name="stats_card_backtracks_axis_x">Requested WPM, which is a control and not a result, from 0 to %1$d</string>
-    <string name="stats_card_backtracks_description">Scatter of %1$d measured readings, %2$d of them probes. %3$s</string>
+    <plurals name="stats_card_backtracks_description">
+        <item quantity="one">Scatter of %1$d measured reading (probes: %2$d). %3$s</item>
+        <item quantity="other">Scatter of %1$d measured readings (probes: %2$d). %3$s</item>
+    </plurals>
     <string name="stats_card_backtracks_left_out">Left out of the plot: %1$d readings in modes that do not measure backtracks —the page at the reader’s pace and its pacer, whose reread marks are not backtracks— and %2$d without a requested speed, which have nowhere to sit on the axis.</string>
 
     <!-- Transfer: effective speed on untrained text, as a series, with the baseline marked. -->
@@ -185,8 +203,14 @@
     <string name="stats_card_transfer_no_points">This version does not offer any transfer test yet; it arrives in a later phase. Any points here are from your baseline, which is its reference.</string>
     <string name="stats_card_transfer_axis_y">Effective speed, from 0 to %1$d</string>
     <string name="stats_card_transfer_axis_x">Training sessions closed before each test, from 0 to %1$d</string>
-    <string name="stats_card_transfer_description">Series of %1$d transfer tests, %2$d of them from the baseline. %3$s</string>
-    <string name="stats_card_transfer_baseline">%1$d dots are from the baseline, marked with a square: they are the reference everything else is compared with.</string>
+    <plurals name="stats_card_transfer_description">
+        <item quantity="one">Series of %1$d transfer test (from the baseline: %2$d). %3$s</item>
+        <item quantity="other">Series of %1$d transfer tests (from the baseline: %2$d). %3$s</item>
+    </plurals>
+    <plurals name="stats_card_transfer_baseline">
+        <item quantity="one">%1$d dot is from the baseline, marked with a square: it is the reference everything else is compared with.</item>
+        <item quantity="other">%1$d dots are from the baseline, marked with a square: they are the reference everything else is compared with.</item>
+    </plurals>
     <string name="stats_card_transfer_single_user">A single reader, with no control group: this is an observation, not a demonstration. A change may come from the training, from the practice of taking these tests, or from both.</string>
 
     <!-- Volume: counts, no WPM and no streak (docs/10 §127d). -->
@@ -206,7 +230,15 @@
     <string name="stats_card_drills_no_coefficient">Two series over the same time axis and no coefficient: with fewer than five points a coefficient would be noise with three decimals, and with a single reader a p value would say nothing. The card does not claim that one series explains the other.</string>
     <string name="stats_card_drills_evidence">Improvement in these drills may be specific to the task: people usually get better at what they practise and not at different tasks (Simons et al., 2016).</string>
     <string name="stats_card_drill_no_thresholds">No pass left a comparable threshold, so there is no series to plot. The reasons are below.</string>
-    <string name="stats_card_drill_description">Two series over the same time axis: %1$d drill thresholds and %2$d measured readings from the same period</string>
+    <string name="stats_card_drill_description">Two series over the same time axis: %1$s and %2$s</string>
+    <plurals name="stats_card_drill_description_thresholds">
+        <item quantity="one">%1$d drill threshold</item>
+        <item quantity="other">%1$d drill thresholds</item>
+    </plurals>
+    <plurals name="stats_card_drill_description_readings">
+        <item quantity="one">%1$d measured reading from the same period</item>
+        <item quantity="other">%1$d measured readings from the same period</item>
+    </plurals>
     <string name="stats_card_drill_axis_threshold">Solid line: the threshold of each pass, from 0 to %1$s. A threshold against an end of the grid is drawn hollow, because it is a bound and not a measurement.</string>
     <string name="stats_card_drill_axis_unreadable">Solid line: the threshold of each pass, plotted by its shape. Its value cannot be written here, because this summary keeps the threshold in frames and an exposure is shown in milliseconds, which is the only thing comparable across different screens. The exact figure is under “Drills”.</string>
     <string name="stats_card_drill_axis_reading">Dashed line: effective speed of the readings from the same period, from 0 to %1$d, over %2$d readings. The two series have different scales: you can compare the shape, not the values.</string>
@@ -215,15 +247,24 @@
     <string name="stats_card_drill_inverted">The threshold axis runs the other way: an exposure is resolved in less time when the threshold falls, so the line goes up as the threshold goes down.</string>
     <string name="stats_card_drill_trend_unreadable">There is a line fitted to %1$d thresholds, and it is not written here because its unit cannot be written here either.</string>
     <string name="stats_card_drill_left_out">%1$d of %2$d passes are not in the series: %3$d whose measured frame period differed from the declared one, %4$d stopped by flagged trials, %5$d from another level, %6$d measured with another distance method, %7$d without a threshold and %8$d with a unit from another version.</string>
-    <string name="stats_card_drill_power_save">%1$d passes were measured with battery saver on. They are still plotted, because their row does not take them out of the series; a session step containing them is excluded from the analysis.</string>
+    <plurals name="stats_card_drill_power_save">
+        <item quantity="one">%1$d pass was measured with battery saver on. It is still plotted, because its row does not take it out of the series; a session step containing it is excluded from the analysis.</item>
+        <item quantity="other">%1$d passes were measured with battery saver on. They are still plotted, because their row does not take them out of the series; a session step containing them is excluded from the analysis.</item>
+    </plurals>
 
     <!-- Retention: the axis is the effective delay, and the three ways of being empty read differently. -->
     <string name="stats_card_retention_title">Retention</string>
     <string name="stats_card_retention_no_points">There is no scoring retention test yet, so there is no curve. What each window has, and why, is below.</string>
     <string name="stats_card_retention_axis_y">Raw comprehension, from 0 to 100 per cent</string>
     <string name="stats_card_retention_axis_x">Effective delay from the end of the reading, in hours, from 0 to %1$.1f. Never the label of the window.</string>
-    <string name="stats_card_retention_description">Forgetting curve with %1$d measured tests, %2$d of them answered out of time. %3$s</string>
-    <string name="stats_card_retention_late">%1$d dots arrived out of time, marked with a square: they are grouped apart with their real delay and never discarded.</string>
+    <plurals name="stats_card_retention_description">
+        <item quantity="one">Forgetting curve with %1$d measured test (answered out of time: %2$d). %3$s</item>
+        <item quantity="other">Forgetting curve with %1$d measured tests (answered out of time: %2$d). %3$s</item>
+    </plurals>
+    <plurals name="stats_card_retention_late">
+        <item quantity="one">%1$d dot arrived out of time, marked with a square: it is grouped apart with its real delay and never discarded.</item>
+        <item quantity="other">%1$d dots arrived out of time, marked with a square: they are grouped apart with their real delay and never discarded.</item>
+    </plurals>
     <string name="stats_card_retention_immediate">Immediate</string>
     <string name="stats_card_retention_min_10">10 minutes</string>
     <string name="stats_card_retention_hours_24">24 hours</string>
@@ -237,7 +278,10 @@
     <string name="stats_card_retention_below_floor">With the share it gets, this window will not give any point: it receives at most %1$d scoring questions and %2$d are needed. It is not that there is no data yet; it is that there cannot be any while the share stays this way.</string>
     <string name="stats_card_retention_census">Asked %1$d · answered %2$d · without a score %3$d · as counts %4$d · out of time %5$d · without a known delay %6$d · excluded from the analysis %7$d</string>
     <string name="stats_card_retention_notified">Notified %1$d of %2$d.</string>
-    <string name="stats_card_retention_without_notice">%1$d appointments came due without the app notifying: they were asked of nobody, so they do not count as skipped. That says something about the app, not about you.</string>
+    <plurals name="stats_card_retention_without_notice">
+        <item quantity="one">%1$d appointment came due without the app notifying: it was asked of nobody, so it does not count as skipped. That says something about the app, not about you.</item>
+        <item quantity="other">%1$d appointments came due without the app notifying: they were asked of nobody, so they do not count as skipped. That says something about the app, not about you.</item>
+    </plurals>
     <string name="stats_card_retention_capped">The counts are a minimum: the query filled up at %1$d appointments, and this row counts from %2$s.</string>
     <plurals name="stats_card_retention_reread_in_pages">
         <item quantity="one">%1$d was answered after rereading its chunk in pages: it is left out of the curve, because the answer would also measure the rereading. It is still counted among the asked.</item>
@@ -269,7 +313,10 @@
     <string name="stats_chart_curve_range">The curve is drawn only between %1$d and %2$d WPM, the range this group has readings in: beyond it the shape comes from the model and not from your readings.</string>
     <string name="stats_chart_curve_refit">This curve is refitted now, on the observations you are looking at, so it may not give the same number as the sustainable speed on your profile, which each session’s own fit computed.</string>
     <string name="stats_chart_curve_single_speed">The readings plotted for this group are all at %1$d WPM, so no curve and no band are drawn: at a single speed there is no shape to draw. The fit on those %2$d observations still exists, and the sustainable speed comes from it.</string>
-    <string name="stats_chart_few">%1$d observations of the %2$d a curve needs: the points are drawn, and no curve, no band and no sustainable speed are fitted.</string>
+    <plurals name="stats_chart_few">
+        <item quantity="one">%1$d observation of the %2$d a curve needs: the points are drawn, and no curve, no band and no sustainable speed are fitted.</item>
+        <item quantity="other">%1$d observations of the %2$d a curve needs: the points are drawn, and no curve, no band and no sustainable speed are fitted.</item>
+    </plurals>
     <string name="stats_chart_previous_hide">Remove the curve from %1$d observations ago</string>
     <string name="stats_chart_previous_legend">Dashed line: the curve from %1$d observations ago, same group. No band: two overlapping bands cannot be read.</string>
     <string name="stats_chart_previous_flat">The curve from %1$d observations ago is not drawn either, for the same reason: at a single speed there is no shape to draw.</string>

@@ -2,15 +2,17 @@ package app.lectio.domain
 
 /*
  * Qué trozo se puede medir (fase 11, capa E, G669): una lectura medida de un trozo cuyo principio ya se
- * leyó —en páginas, de corrido o a medias en otra sesión— empezaría desde la palabra 0 con ventaja, quedaría
- * completa al verlo entero y alimentaría la curva del adaptativo. «Medir» propone uno que nadie ha empezado.
+ * leyó —en páginas, de corrido o a medias en otra sesión— empezaría desde la palabra 0 con parte del trozo ya
+ * leída, y no sería una primera lectura. Si lo leído antes fue en páginas, además queda fuera del análisis y del
+ * adaptativo (la sexta causa, G676, `readInPagesBefore`); si fue en otro modo, entra con eso dentro. «Medir»
+ * propone uno que nadie ha empezado.
  */
 
 /**
  * Lo que la pestaña «Medir» propone (G669). [fresh]: el trozo que «Medir» abre, sin leer y sin ninguna
  * palabra leída; null si no queda ninguno así o si el texto está terminado. [startedMarker]: el trozo de
- * «Seguir leyendo» cuando ya tiene palabras leídas y por eso no es [fresh] («El trozo 3 ya lo empezaste:
- * medirlo ahora contaría con ventaja»); null si es [fresh] o no hay marcador.
+ * «Seguir leyendo» cuando ya tiene palabras leídas y por eso no es [fresh] («El trozo 3 ya lo empezaste: leído
+ * ahora no sería una primera lectura…»); null si es [fresh] o no hay marcador.
  */
 data class MeasureChoice(
     val fresh: ChunkEntry?,

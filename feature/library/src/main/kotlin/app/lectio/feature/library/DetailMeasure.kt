@@ -38,16 +38,19 @@ import java.time.format.FormatStyle
 
 /**
  * «Medir»: qué es medir; el trozo que se propone —uno que nadie ha empezado (G669)— con «Leer el trozo con
- * preguntas»; si el del marcador ya está empezado, que medirlo contaría con ventaja; si no queda ninguno sin
- * empezar, que no queda; los tres modos sobre el mismo trozo, o sobre el que se repite si no hay; «Repetir»; y
- * debajo, las lecturas. Es la pestaña de un texto propio y lo que enseña un curado entero.
+ * preguntas»; si el del marcador ya está empezado, que leerlo ahora no sería una primera lectura; si no queda ninguno
+ * sin empezar, que no queda; los tres modos sobre el trozo que se propone; «Repetir»; y debajo, las lecturas. Es la
+ * pestaña de un texto propio y lo que enseña un curado entero.
+ *
+ * **Los tres modos, solo sobre un trozo sin empezar.** Sin ninguno, no salen: sobre el trozo que se repite serían una
+ * relectura, y nada lo diría. Releer queda en «Repetir», que dice lo que es.
  */
 internal fun LazyListScope.measureItems(
     content: TextDetailContent,
     onIntent: (TextDetailIntent) -> Unit,
 ) {
     item(key = "measure") { MeasureProposal(content, onIntent) }
-    (content.measure ?: content.repeat)?.let { target ->
+    content.measure?.let { target ->
         item(key = "measure-modes") { ModeButtons(target, onIntent) }
     }
     content.repeat?.let { target ->

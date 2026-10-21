@@ -44,8 +44,8 @@ import org.robolectric.annotation.GraphicsMode
  *
  * - `page`: la página sola, sin barras, como se lee.
  * - `bars`: la misma con las dos barras a la vista y todos sus datos: el marcador puesto, «Quedan N páginas del
- *   capítulo», «aprox. 9 min de capítulo», «Página X de Y» y el deslizador con sus marcas de capítulo. En la tableta,
- *   la barra de arriba va en una fila.
+ *   capítulo», «quedan aprox. 9 min del capítulo», «Página X de Y» y el deslizador con sus marcas de capítulo. En la
+ *   tableta, la barra de arriba va en una fila.
  *
  * Solo en el móvil:
  *
@@ -191,7 +191,7 @@ abstract class BookReaderScreenshotTest {
         /** Lo que se selecciona en `selection`: dentro del subrayado. */
         const val SELECTED = "jamás dio loco"
 
-        /** «aprox. 9 min de capítulo». */
+        /** «quedan aprox. 9 min del capítulo». */
         const val MINUTES_LEFT = 9
 
         private val WORD = Regex("""[\p{L}\p{N}]+""")

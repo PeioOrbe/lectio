@@ -207,7 +207,7 @@ sealed interface CorpusRowState {
 
     /**
      * Leído, con la comprensión de su primera lectura si fue ella la que lo terminó; si no se midió o no fue ella,
-     * [ReadingScore.NotMeasured]: «leído · sin medir» (G647).
+     * [ReadingScore.NotMeasured]: «leído · comprensión sin medir» (G647).
      */
     data class Read(val score: ReadingScore) : CorpusRowState
 

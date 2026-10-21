@@ -306,7 +306,7 @@ data class ComfortStep(
 
 /**
  * Un fragmento leído en páginas, para el ritmo del libro (G608): cuántas palabras se pasaron con tiempo y en cuánto
- * tiempo activo. Es un hecho para estimar «aprox. N min de capítulo»; nunca se enseña como un WPM (regla 2).
+ * tiempo activo. Es un hecho para estimar «quedan aprox. N min del capítulo»; nunca se enseña como un WPM (regla 2).
  */
 data class ComfortPaceSample(
     val words: Int,

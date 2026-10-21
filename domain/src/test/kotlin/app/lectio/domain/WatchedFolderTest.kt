@@ -97,7 +97,10 @@ private const val OTHER = "content://com.android.externalstorage.documents/tree/
 
 private fun uriOf(id: String) = "$FOLDER/document/$id"
 
-private fun file(id: String, name: String) = FolderFile(
+private fun file(
+    id: String,
+    name: String,
+) = FolderFile(
     documentId = id,
     uri = uriOf(id),
     name = name,

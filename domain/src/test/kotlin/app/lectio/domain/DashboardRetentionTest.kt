@@ -551,6 +551,10 @@ class DashboardRetentionTest : StringSpec({
             withClue("control: sin relecturas, la tarjeta no dice ninguna") {
                 world.card(asOfMillis = asOf).window(DelayBucket.HOURS_24).census.rereadInPages shouldBe 0
             }
+            withClue("ni con una lectura en páginas de su trozo abierta sin ninguna palabra guardada") {
+                world.comfortRead("pag-vacia", segmentId = "s-b", atMillis = READ_END + HOUR_MILLIS, savedWords = false)
+                world.card(asOfMillis = asOf).window(DelayBucket.HOURS_24).census.rereadInPages shouldBe 0
+            }
             // los trozos de a y de c se releen en páginas entre la lectura y la respuesta; el de b, no
             world.comfortRead("pag-a", segmentId = "s-a", atMillis = READ_END + HOUR_MILLIS)
             world.comfortRead("pag-c", segmentId = "s-c", atMillis = READ_END + HOUR_MILLIS)
@@ -765,17 +769,28 @@ private class RetentionWorld {
 
     /**
      * Una lectura en páginas de [segmentId] que empezó en [atMillis] (G596): su paso 0 —el espejo de una
-     * sesión del lector cómodo— y nada más, que es todo lo que la tarjeta mira de ella. Abierta, porque una
-     * relectura que se quedó a medias también se leyó.
+     * sesión del lector cómodo— y, si [savedWords], un fragmento con palabras guardado en ese instante, que es
+     * todo lo que la tarjeta mira de ella. Abierta, porque una relectura que se quedó a medias también se leyó;
+     * sin fragmento es la que dejó un proceso que murió antes del primer guardado, que no leyó nada.
      */
     fun comfortRead(
         id: String,
         segmentId: String,
         atMillis: Long,
+        savedWords: Boolean = true,
     ) {
         val session = DashboardFixtures.freeSession(id, atMillis = atMillis, mode = ReadingMode.COMFORT)
             .copy(segmentId = segmentId, endedAt = null, completed = false)
         steps += SessionStepRecord.mirrorOf(session)
+        if (savedWords) {
+            sessions.blocks += fragmentOf("b-$id", sessionId = id, stepIndex = SessionStepRecord.MIRROR_STEP).copy(
+                kind = BlockKind.REAL_TEXT,
+                mode = ReadingMode.COMFORT,
+                startedAt = Instant.ofEpochMilli(atMillis),
+                endedAt = Instant.ofEpochMilli(atMillis),
+                nominalWpm = 0,
+            )
+        }
     }
 
     /**

@@ -2,10 +2,10 @@ package app.lectio.domain
 
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSource
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Dónde está la portada real de un texto (G639, G666): la miniatura que guardó la importación en

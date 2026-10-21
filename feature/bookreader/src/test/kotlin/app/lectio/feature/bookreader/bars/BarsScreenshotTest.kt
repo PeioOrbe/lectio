@@ -57,7 +57,7 @@ import org.robolectric.annotation.GraphicsMode
  * En el móvil ([BarsPhoneScreenshotTest]):
  *
  * - `two_rows`: las barras en dos filas, con todos sus datos: el marcador puesto, «Quedan 6 páginas del capítulo»,
- *   «aprox. 9 min de capítulo», «Página 3 de 9» y las marcas de capítulo del deslizador.
+ *   «quedan aprox. 9 min del capítulo», «Página 3 de 9» y las marcas de capítulo del deslizador.
  * - `without_data`: las mismas sin el capítulo cortado entero ni ritmo de este libro: ni páginas ni minutos (G607 y
  *   G608), solo el porcentaje; sin marcador.
  * - `dark`: `two_rows` en el tema oscuro, para el cromo sacado de otro tema.

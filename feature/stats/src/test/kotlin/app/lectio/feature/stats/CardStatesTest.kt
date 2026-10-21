@@ -1,6 +1,7 @@
 package app.lectio.feature.stats
 
 import android.content.Context
+import androidx.annotation.PluralsRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -27,12 +28,16 @@ import app.lectio.domain.RetentionCard
 import app.lectio.domain.RetentionWindowSeries
 import app.lectio.domain.SustainableBand
 import app.lectio.domain.SustainableSeriesCard
+import app.lectio.domain.TransferCard
+import app.lectio.domain.TransferPoint
 import app.lectio.domain.VolumeCard
 import app.lectio.engine.drills.staircase.ParameterUnit
 import app.lectio.engine.metrics.RetentionGroup
 import app.lectio.engine.metrics.ScoreFormula
+import io.kotest.assertions.withClue
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldStartWith
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,6 +67,12 @@ class CardStatesTest {
 
     /** Cuántos nodos dicen exactamente esto: 0 es «no aparece». */
     private fun nodes(text: String): Int = compose.onAllNodesWithText(text).fetchSemanticsNodes().size
+
+    /** La frase [id] con [count] dentro, en la forma que toca a [count]. */
+    private fun plural(
+        @PluralsRes id: Int,
+        count: Int,
+    ): String = context.resources.getQuantityString(id, count, count)
 
     /**
      * Cuántas celdas del mapa lo llevan en su descripción. Va por la descripción y no por el texto porque
@@ -190,7 +201,7 @@ class CardStatesTest {
         )
         show { CardSustainableSeries(card = card) }
 
-        compose.onNodeWithText(context.getString(R.string.stats_card_band_unknown, 2)).assertExists()
+        compose.onNodeWithText(plural(R.plurals.stats_card_band_unknown, 2)).assertExists()
         compose.onNodeWithText(
             context.getString(
                 R.string.stats_card_target_value,
@@ -201,6 +212,46 @@ class CardStatesTest {
         ).assertExists()
         // Tres puntos no hacen una tendencia (docs/07 §8.3), y se dice cuántos hay.
         compose.onNodeWithText(context.getString(R.string.stats_card_no_trend, 5, 3)).assertExists()
+    }
+
+    /** Un solo punto sin ± se dice en singular: «1 puntos no traen ±» no es una frase. */
+    @Test
+    fun unSoloPuntoSinBandaSeDiceEnSingular() {
+        val card = SustainableSeriesCard.Series(
+            bucket = CardFixtures.bucket(),
+            points = listOf(
+                CardFixtures.sustainablePoint(wpm = 380, minutes = 0, band = SustainableBand.Unknown),
+                CardFixtures.sustainablePoint(wpm = 410, minutes = 60),
+            ),
+            target = CardFixtures.target(),
+            trend = DashboardTrend.of(listOf(380.0, 410.0)),
+        )
+        show { CardSustainableSeries(card = card) }
+
+        val singular = plural(R.plurals.stats_card_band_unknown, 1)
+        singular shouldStartWith "1 punto no trae ±"
+        nodes(singular) shouldBe 1
+    }
+
+    /**
+     * Sin ningún punto de la línea base, la tarjeta no explica un cuadro que no dibuja: «0 puntos son de la línea
+     * base» diría que hay una referencia con la que comparar, y no la hay.
+     */
+    @Test
+    fun laTransferenciaSinLineaBaseNoExplicaSuCuadro() {
+        val card = TransferCard(
+            points = listOf(
+                TransferPoint(CardFixtures.measured(effective = 236.0, minutes = 600), 8, isBaseline = false),
+                TransferPoint(CardFixtures.measured(effective = 244.0, minutes = 1200), 17, isBaseline = false),
+            ),
+            scoreFormulaId = ScoreFormula.CHANCE_CORRECTED,
+        )
+        show { CardTransfer(card = card) }
+
+        nodes(plural(R.plurals.stats_card_transfer_baseline, 0)) shouldBe 0
+        withClue("y con uno solo, la frase va en singular") {
+            plural(R.plurals.stats_card_transfer_baseline, 1) shouldStartWith "1 punto es de la línea base"
+        }
     }
 
     /**
@@ -238,7 +289,7 @@ class CardStatesTest {
         compose.onNodeWithText(
             context.getString(R.string.stats_card_retention_census, 4, 2, 1, 0, 0, 0, 1),
         ).assertExists()
-        compose.onNodeWithText(context.getString(R.string.stats_card_retention_without_notice, 2)).assertExists()
+        compose.onNodeWithText(plural(R.plurals.stats_card_retention_without_notice, 2)).assertExists()
     }
 
     /**
@@ -325,7 +376,7 @@ class CardStatesTest {
                 context.getString(R.string.stats_card_retention_hours_24),
             ),
         ).assertExists()
-        compose.onNodeWithText(context.getString(R.string.stats_card_retention_late, 1)).assertExists()
+        compose.onNodeWithText(plural(R.plurals.stats_card_retention_late, 1)).assertExists()
     }
 
     /** Sin fila de perfil no hay tres ceros: la tarjeta dice que no se han podido leer. */
@@ -432,7 +483,7 @@ class CardStatesTest {
         show { CardFatigueVsSpeed(card = FatigueVsSpeedCard(points = emptyList(), withoutReport = 3)) }
 
         compose.onNodeWithText(context.getString(R.string.stats_card_fatigue_no_points)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.stats_card_fatigue_without_report, 3)).assertExists()
+        compose.onNodeWithText(plural(R.plurals.stats_card_fatigue_without_report, 3)).assertExists()
     }
 
     /**
@@ -458,7 +509,8 @@ class CardStatesTest {
             context.getString(R.string.stats_card_percent, 55),
             context.getString(R.string.stats_card_percent, 90),
         )
-        val description = context.getString(R.string.stats_card_fatigue_description, 2, 0, range)
+        val description =
+            context.resources.getQuantityString(R.plurals.stats_card_fatigue_description, 2, 2, 0, range)
         // las dos dispersiones de la tarjeta —fatiga visual y mental— llevan la misma descripción
         compose.onAllNodesWithContentDescription(description).fetchSemanticsNodes().size shouldBe 2
     }
@@ -516,7 +568,7 @@ class CardStatesTest {
         compose.onNodeWithText(
             context.getString(R.string.stats_card_drill_left_out, 1, 4, 1, 0, 0, 0, 0, 0),
         ).assertExists()
-        compose.onNodeWithText(context.getString(R.string.stats_card_drill_power_save, 2)).assertExists()
+        compose.onNodeWithText(plural(R.plurals.stats_card_drill_power_save, 2)).assertExists()
     }
 
     /** Un umbral en una unidad que sí se escribe —cifras— sale con su unidad y su tope. */

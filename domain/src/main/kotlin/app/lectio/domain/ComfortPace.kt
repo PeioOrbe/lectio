@@ -1,9 +1,9 @@
 package app.lectio.domain
 
 /**
- * «aprox. N min de capítulo» (fase 11, G608): cuánto falta, en minutos, al ritmo con que **este libro** se ha leído en
- * páginas. Sale de las palabras y el tiempo activo de sus fragmentos cómodos más recientes ([ComfortHistory], también
- * los de la sesión abierta) y de las palabras que quedan.
+ * «quedan aprox. N min del capítulo» (fase 11, G608): cuánto falta, en minutos, al ritmo con que **este libro** se ha
+ * leído en páginas. Sale de las palabras y el tiempo activo de sus fragmentos cómodos más recientes ([ComfortHistory],
+ * también los de la sesión abierta) y de las palabras que quedan.
  *
  * **Nunca devuelve un WPM** (regla 2, `docs/00` P1): el ritmo es un paso intermedio que no sale de aquí. Lo que se
  * enseña es un tiempo de lectura por delante, y no una velocidad de resultado sin su comprensión.

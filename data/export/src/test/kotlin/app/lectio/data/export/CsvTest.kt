@@ -8,6 +8,8 @@ import app.lectio.core.model.SessionRole
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
+import app.lectio.domain.ComfortRules
+import app.lectio.domain.TRAINING_SESSION_ORIGINS
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -15,6 +17,7 @@ import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import java.time.Duration
 import java.time.Instant
 import java.util.Locale
 
@@ -242,6 +245,12 @@ class CsvTest : StringSpec({
         withClue("y que una tanda cuenta como una sola sesión de entrenamiento") {
             readme shouldContain "no cuenta sesiones de entrenamiento"
         }
+        withClue("con la regla de la app (`isTraining`): sus orígenes, y sin las lecturas en páginas") {
+            val prosa = readme.replace(Regex("\\s+"), " ")
+            TRAINING_SESSION_ORIGINS.forEach { origin -> prosa shouldContain "`${origin.name}`" }
+            prosa shouldContain "con `mode` distinto de `COMFORT`"
+            prosa shouldContain "cerradas (`ended_at` no vacío)"
+        }
     }
 
     "el diccionario dice que sitting_id vacío es «no la abrió una tanda», y no «no se leyó encadenada»" {
@@ -290,16 +299,30 @@ class CsvTest : StringSpec({
         }
     }
 
-    "la sección de la lectura en páginas dice qué significan las columnas, no cómo se comporta el lector" {
-        // Hallazgo A23 de la revisión de la capa A. El README viaja en cada paquete, y afirmaba como hechos
-        // el tiempo mínimo por página (G581), el cronómetro sin segundo plano (G585) y una sesión por trozo
-        // con su tanda (G580), que esta compilación no hace: los trae la capa D. Cuando estén y tengan sus
-        // tests, este caso se reescribe con ellos; hasta entonces la sección solo describe datos.
+    "la sección de la lectura en páginas dice lo que hace el lector cómodo, con sus cifras de verdad" {
+        // Hallazgo A23 de la revisión de la capa A: la sección no podía afirmar lo que el lector todavía no hacía.
+        // La capa D lo hace, con sus tests en :domain (ComfortTrackerTest, ComfortSessionsTest): una sesión por tramo
+        // de un trozo con su tanda (G580), el tiempo mínimo por página (G581), el tope de una visita (G621) y el
+        // cronómetro sin segundo plano (G585). Aquí se vigila que el README diga esos hechos con las cifras de
+        // `ComfortRules`, para que cambiar una no deje el paquete diciendo otra.
         val readme = VariableDictionary.readme("2026-10-16T18:00:00Z", 12, 1, 42)
         val seccion = readme.substringAfter("## La lectura en páginas").substringBefore("\n## ")
+        val prosa = seccion.replace(Regex("\\s+"), " ")
 
-        listOf("1.000 palabras", "segundo plano", "sitting_id", "a la vista", "que elijas").forEach {
-            withClue(it) { seccion shouldNotContain it }
+        withClue("las cifras son las de ComfortRules: si cambia una, este texto tiene que cambiar con ella") {
+            ComfortRules().maxWpm shouldBe 1_000
+            ComfortRules().visitCapNanos shouldBe Duration.ofMinutes(10).toNanos()
+        }
+        prosa shouldContain "a 1.000 palabras por minuto"
+        prosa shouldContain "como mucho 10 minutos"
+        prosa shouldContain "sin el segundo plano"
+        withClue("una fila por tramo de un trozo, completa o continuada, y su tanda") {
+            prosa shouldContain "Una fila es un tramo seguido de un solo trozo."
+            prosa shouldContain "`continued_to_end = 1` si empezó más adelante"
+            prosa shouldContain "`sitting_id` es la tanda del lector cómodo"
+        }
+        withClue("y nada de lo que el lector no hace: no hay ninguna lectura «que elijas»") {
+            seccion shouldNotContain "que elijas"
         }
     }
 
@@ -311,6 +334,12 @@ class CsvTest : StringSpec({
         readme shouldContain "### `reread_in_pages`"
         readme shouldContain "quédate con `reread_in_pages = 0`"
         readme shouldContain "Una sonda sin responder da"
+        withClue("con la regla de `rereadInPages`: sus plazos, y que sin palabras guardadas no hay relectura") {
+            val prosa = readme.replace(Regex("\\s+"), " ")
+            prosa shouldContain "`scheduled_for` menos el plazo de su ventana"
+            prosa shouldContain "con `words_presented > 0`"
+            prosa shouldContain "no leyó ninguna palabra, y no la marca"
+        }
     }
 
     "el diccionario explica el alcance del cuestionario y las marcas, que no son una medida" {

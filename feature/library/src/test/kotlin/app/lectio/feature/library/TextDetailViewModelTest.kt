@@ -1,5 +1,6 @@
 package app.lectio.feature.library
 
+import app.cash.turbine.Event
 import app.cash.turbine.test
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReadingMode
@@ -475,12 +476,115 @@ class TextDetailViewModelTest : StringSpec({
             }
         }
     }
+
+    // A, de la revisión de cierre de la fase 11: con un libro propio elegido en la tableta, pasar a «Corpus» elige
+    // solo un curado reservado, y el «Entrenar» que seguía pintado —el del libro propio— salía con el id del reservado.
+    "al cambiar de libro, ningún estado del nuevo lleva lo del anterior, y lo del anterior no se pinta en el nuevo" {
+        runTest {
+            val viewModel = viewModel(texts = readableText(), sessions = FakeSessionRepository(emptyList()))
+
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.open(TEXT_ID)
+                val propio = awaitUntil { it.content != null }
+                propio.textId shouldBe TEXT_ID
+
+                viewModel.open(OTHER_ID)
+
+                // los de paso, hasta que el nuevo dice qué es: del anterior, o ya del nuevo y sin su contenido
+                var state = awaitItem()
+                while (state.textId != OTHER_ID || state.loading) {
+                    withClue("un estado del libro anterior, pintado en la ficha del nuevo, es «cargando»") {
+                        state.shownFor(OTHER_ID).content.shouldBeNull()
+                    }
+                    withClue("un estado que dice ser del nuevo no trae la ficha del anterior") {
+                        if (state.textId == OTHER_ID) state.content.shouldBeNull()
+                    }
+                    state = awaitItem()
+                }
+                withClue("el nuevo no está: su ficha lo dice, sin nada del anterior") {
+                    state.missing shouldBe true
+                    state.content.shouldBeNull()
+                }
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    "un botón de la ficha de otro libro no sale con el id del elegido, y el de la suya sí" {
+        val sent = mutableListOf<String>()
+        val toViewModel = mutableListOf<TextDetailIntent>()
+        val actions = recordingActions(sent)
+        val propio = TextDetailUiState(textId = TEXT_ID, loading = false)
+
+        actions.dispatchShown(propio.shownFor(OTHER_ID), OTHER_ID, TextDetailIntent.ReadContinuously, toViewModel::add)
+        actions.dispatchShown(propio, OTHER_ID, TextDetailIntent.OpenChunk("k1"), toViewModel::add)
+        withClue("ni a la navegación ni al ViewModel") {
+            sent.shouldBeEmpty()
+            toViewModel.shouldBeEmpty()
+        }
+
+        actions.dispatchShown(propio, TEXT_ID, TextDetailIntent.ReadContinuously, toViewModel::add)
+        withClue("control: la ficha del libro elegido reparte con su id") {
+            sent shouldBe listOf("continuously:$TEXT_ID")
+            toViewModel shouldBe listOf(TextDetailIntent.ReadContinuously)
+        }
+        withClue("«Atrás» no lleva id y sale también mientras la ficha carga") {
+            actions.dispatchShown(TextDetailUiState(), OTHER_ID, TextDetailIntent.Back, toViewModel::add)
+            sent.last() shouldBe "back"
+        }
+    }
+
+    "lo que termina después de cambiar de libro no escribe en la ficha del nuevo" {
+        runTest {
+            // trocear falla con estos puertos; el aviso del fallo es del libro anterior y no puede salir en el nuevo
+            val viewModel = viewModel()
+
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.open(TEXT_ID)
+                awaitUntil { it.textId == TEXT_ID && !it.loading }
+
+                viewModel.onIntent(TextDetailIntent.ReadWholeText)
+                viewModel.open(OTHER_ID)
+
+                val other = awaitUntil { it.textId == OTHER_ID && !it.loading }
+                testScheduler.advanceUntilIdle()
+                val later = cancelAndConsumeRemainingEvents()
+                    .mapNotNull { (it as? Event.Item<*>)?.value as? TextDetailUiState }
+                (listOf(other) + later).filter { it.textId == OTHER_ID }.forEach { state ->
+                    state.error.shouldBeNull()
+                    state.preparing shouldBe false
+                    state.openSegmentId.shouldBeNull()
+                }
+            }
+        }
+    }
 })
 
 /** La tarjeta de la pestaña «Preguntas», o null si no la enseña. */
 private fun QuizTab.cardOrNull(): BookQuizCardUi? = (this as? QuizTab.Card)?.card
 
 private const val TEXT_ID = "t1"
+
+/** Otro texto, que estos puertos no tienen: su ficha dice que falta. */
+private const val OTHER_ID = "t2"
+
+/** Una ficha cuyos botones apuntan en [sent] a dónde llevarían y con qué id, en lugar de navegar. */
+private fun recordingActions(sent: MutableList<String>) = TextDetailActions(
+    onRead = { textId, segmentId -> sent += "read:$textId:$segmentId" },
+    onReadConventional = { textId, segmentId -> sent += "conventional:$textId:$segmentId" },
+    onReadGuided = { textId, segmentId -> sent += "guided:$textId:$segmentId" },
+    onReadPaced = { textId, segmentId -> sent += "paced:$textId:$segmentId" },
+    onReadContinuously = { textId -> sent += "continuously:$textId" },
+    onReadInPages = { textId, offset -> sent += "pages:$textId:$offset" },
+    onOpenBookQuiz = { textId -> sent += "quiz:$textId" },
+    onShowAuthor = { author -> sent += "author:$author" },
+    onShowSeries = { series -> sent += "series:$series" },
+    onRemoving = { textId -> sent += "removing:$textId" },
+    onBack = { sent += "back" },
+)
 
 /** Un texto que se puede leer, de un trozo. */
 private fun readableText() = FakeTextRepository(record = Fixtures.text(), segments = listOf(Fixtures.segment("k1")))

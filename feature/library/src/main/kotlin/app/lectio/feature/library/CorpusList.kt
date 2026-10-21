@@ -42,7 +42,8 @@ import app.lectio.domain.ReadingReservation
  * primera lectura, o «sin medir»—, y un reservado dice para qué medida y no ofrece «Medir» (regla 8, G668).
  *
  * «Medir» y la fila abren la ficha, que es la que decide qué se puede leer (G647, G669): son dos toques a propósito.
- * Ningún curado se abre en páginas ni se lee de corrido desde aquí.
+ * «Medir» sale solo en un texto sin empezar; en uno empezado o leído ya no queda ninguna primera lectura que medir, y
+ * el mismo botón dice «Ver». Ningún curado se abre en páginas ni se lee de corrido desde aquí.
  */
 internal fun LazyListScope.corpusTab(
     state: LibraryUiState,
@@ -104,27 +105,32 @@ private fun CorpusRowItem(
                     textAlign = TextAlign.End,
                     modifier = Modifier.widthIn(max = RESERVED_WIDTH),
                 )
-                else -> MeasureButton(onOpen)
+                CorpusRowState.Unread -> CorpusButton(R.string.library_corpus_measure, onOpen)
+                // empezado o leído: su primera lectura ya no está por hacer, y el botón no dice «Medir»
+                CorpusRowState.Started, is CorpusRowState.Read -> CorpusButton(R.string.library_corpus_open, onOpen)
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
-/** «Medir», en teja con borde: abre la ficha del texto, que propone qué medir. */
+/** «Medir» o «Ver» ([label]), en teja con borde: abre la ficha del texto, que propone qué medir si queda algo. */
 @Composable
-private fun MeasureButton(onClick: () -> Unit) {
+private fun CorpusButton(
+    @StringRes label: Int,
+    onClick: () -> Unit,
+) {
     OutlinedButton(
         onClick = onClick,
         border = BorderStroke(MEASURE_BORDER, MaterialTheme.colorScheme.primary),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
         contentPadding = ButtonDefaults.TextButtonContentPadding,
     ) {
-        Text(stringResource(R.string.library_corpus_measure), fontWeight = FontWeight.Bold)
+        Text(stringResource(label), fontWeight = FontWeight.Bold)
     }
 }
 
-/** «Divulgación · sin leer», «… · leído · 83 %», «… · leído · sin medir», «… · reservado». */
+/** «Divulgación · sin leer», «… · leído · comprensión 83 %», «… · leído · comprensión sin medir», «… · reservado». */
 @Composable
 private fun metaText(row: CorpusRow): String {
     val genre = stringResource(genreLabel(row.genre))

@@ -53,9 +53,9 @@ import kotlin.math.roundToInt
  * posición del dedo mientras se arrastra el deslizador.
  *
  * - Arriba, «Quedan N páginas del capítulo» —o «Última página del capítulo» si [pagesLeft] es 0— y, a la derecha,
- *   «aprox. N min de capítulo». Cada uno sale **solo con su dato**: [pagesLeft] es null hasta que el capítulo está
- *   cortado entero, y [minutesLeft] hasta que el ritmo de este libro en páginas tiene datos (G608). **Nunca un WPM**
- *   (CLAUDE.md, regla 2): el ritmo solo se dice como lo que queda.
+ *   «quedan aprox. N min del capítulo». Cada uno sale **solo con su dato**: [pagesLeft] es null hasta que el capítulo
+ *   está cortado entero, y [minutesLeft] hasta que el ritmo de este libro en páginas tiene datos (G608). **Nunca un
+ *   WPM** (CLAUDE.md, regla 2): el ritmo solo se dice como lo que queda.
  * - En medio, un deslizador por las palabras del libro, de 0 a [total], en la palabra [word], con una marca por
  *   capítulo en cada fracción de [ticks] (de 0 a 1). Mientras se arrastra, debajo dice el capítulo y el porcentaje
  *   de donde va el dedo (con un solo capítulo, solo el porcentaje); al soltarlo, [onSeek] con la palabra. Es un

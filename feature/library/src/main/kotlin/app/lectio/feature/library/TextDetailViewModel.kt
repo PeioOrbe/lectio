@@ -64,7 +64,11 @@ import kotlinx.coroutines.launch
  * dice que no se pudo leer. Un fallo de una acción se cuenta en el estado ([TextDetailUiState.error]).
  *
  * En la tableta, la ficha al lado de la biblioteca es este mismo ViewModel con otro libro cada vez: [open] con otro id
- * vuelve a empezar todo lo que la pantalla tenía abierto, la pestaña incluida (G653).
+ * vuelve a empezar todo lo que la pantalla tenía abierto, la pestaña incluida (G653). Todo lo que enseña un estado sale
+ * de una misma suscripción por id, y el estado dice de qué libro es ([TextDetailUiState.textId]): así ninguna parte del
+ * libro anterior se mezcla con las del nuevo, y la pantalla puede no pintar ni mandar lo que no es del libro que se
+ * eligió (`TextDetailHost`). Lo que una acción deja al terminar se escribe solo si la ficha sigue en el libro con el
+ * que empezó ([updatePanelOf]).
  */
 // una función por acción de la ficha, y un caso de uso por cosa que enseña: juntarlos no los haría más claros
 @Suppress("TooManyFunctions", "LongParameterList")
@@ -101,16 +105,27 @@ class TextDetailViewModel @Inject constructor(
     /** `contentHash` → ruta de su portada, o null sin ella: cada uno se pide una sola vez en la vida (G666). */
     private val coverPaths = HashMap<String, String?>()
 
-    val uiState: StateFlow<TextDetailUiState> = combine(
-        loads(),
-        readings(),
-        quiz(),
-        extras(),
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val uiState: StateFlow<TextDetailUiState> = textId
+        .flatMapLatest { id -> if (id == null) flowOf(TextDetailUiState()) else stateOf(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), TextDetailUiState())
+
+    /**
+     * La ficha de [id], con todo lo suyo de una misma suscripción: lo cargado, las lecturas, las preguntas, las marcas
+     * y el tiempo en páginas. Al cambiar de libro se cancela entera, así que ningún estado mezcla dos libros.
+     */
+    private fun stateOf(id: String): Flow<TextDetailUiState> = combine(
+        loads(id),
+        readings(id),
+        quiz(id),
+        extras(id),
         panel,
     ) { load, readings, quiz, extras, open ->
         val loaded = load as? Load.Loaded
         TextDetailUiState(
-            loading = load is Load.Loading,
+            textId = id,
+            // con algo sabido de [id] ya no se carga: está, falta o no se pudo leer
+            loading = false,
             missing = load is Load.Missing,
             failed = load is Load.Failed,
             content = loaded?.let {
@@ -131,7 +146,7 @@ class TextDetailViewModel @Inject constructor(
             marks = extras.marks,
             timeInPages = extras.timeInPages,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), TextDetailUiState())
+    }
 
     /**
      * Qué texto se mira. La navegación lo dice al entrar, como en el lector; en la tableta, cada vez que se elige
@@ -205,16 +220,13 @@ class TextDetailViewModel @Inject constructor(
      *
      * Sale de [ObserveBookProgress], que vuelve a emitir con cada fragmento guardado, así que el lugar no se queda
      * atrás. Con cada emisión se vuelve a mirar qué trozo se puede medir (`mapLatest`): lo leído en páginas mientras
-     * tanto puede haber empezado el que se proponía.
+     * tanto puede haber empezado el que se proponía. La consulta se pide al recoger el flujo (`flow`), para que un
+     * fallo al pedirla también lo coja el `catch`.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun loads(): Flow<Load> = textId.flatMapLatest { id ->
-        if (id == null) {
-            flowOf(Load.Loading)
-        } else {
-            observeProgress(id).mapLatest { progress -> progress?.let { loaded(it) } ?: Load.Missing }
-        }
-    }.catch { emit(Load.Failed) }
+    private fun loads(id: String): Flow<Load> = flow { emitAll(observeProgress(id)) }
+        .mapLatest { progress -> progress?.let { loaded(it) } ?: Load.Missing }
+        .catch { emit(Load.Failed) }
 
     private suspend fun loaded(progress: BookProgress): Load.Loaded = Load.Loaded(
         progress = progress,
@@ -252,15 +264,9 @@ class TextDetailViewModel @Inject constructor(
      * los ajustes no se puedan leer no tumba la ficha: la pestaña dice que no se pudo leer si hay preguntas, que no es
      * lo mismo que no haberlas.
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun quiz(): Flow<QuizTab> = textId.flatMapLatest { id ->
-        if (id == null) {
-            flowOf(QuizTab.Loading)
-        } else {
-            combine(observeBookQuizOffer(id), models()) { offer, model -> quizTabOf(offer, model) }
-                .catch { emit(QuizTab.Unreadable) }
-        }
-    }
+    private fun quiz(id: String): Flow<QuizTab> =
+        combine(flow { emitAll(observeBookQuizOffer(id)) }, models()) { offer, model -> quizTabOf(offer, model) }
+            .catch { emit(QuizTab.Unreadable) }
 
     /** El modelo de Ajustes tal como lo usa la cola: uno en blanco es el de fábrica (`coherent`). */
     private fun models(): Flow<String> =
@@ -270,28 +276,23 @@ class TextDetailViewModel @Inject constructor(
      * Las lecturas del texto. Que no se puedan leer no tumba la ficha —lo demás sigue sirviendo—: la
      * sección no sale, como la de un texto que nadie ha leído.
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun readings(): Flow<List<TextReading>> = textId.flatMapLatest { id ->
-        if (id == null) flowOf(emptyList()) else observeReadings(id).catch { emit(emptyList()) }
-    }
+    private fun readings(id: String): Flow<List<TextReading>> =
+        flow { emitAll(observeReadings(id)) }.catch { emit(emptyList()) }
 
     /** Lo que la ficha enseña aparte y no la detiene: las marcas y el tiempo en páginas, con su valor de partida. */
-    private fun extras(): Flow<Extras> = combine(marks(), timeInPages()) { marks, time -> Extras(marks, time) }
+    private fun extras(id: String): Flow<Extras> =
+        combine(marks(id), timeInPages(id)) { marks, time -> Extras(marks, time) }
 
     /**
      * La pestaña «Marcas» (G655): la cuenta siempre, y las filas solo con la pestaña abierta, con el libro abierto una
      * vez ([MarkRowsSource]). Vuelve a emitir al poner o quitar una marca, también desde el lector.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun marks(): Flow<DetailMarks> = textId.flatMapLatest { id ->
-        if (id == null) {
-            flowOf(DetailMarks())
-        } else {
-            val shown = panel.map { it.tab == DetailTab.MARKS }.distinctUntilChanged()
-            combine(marksOf(id), shown) { marks, open -> marks to open }
-                .mapLatest { (marks, open) -> markRows.of(id, marks, open) }
-                .onStart { emit(DetailMarks()) }
-        }
+    private fun marks(id: String): Flow<DetailMarks> {
+        val shown = panel.map { it.tab == DetailTab.MARKS }.distinctUntilChanged()
+        return combine(marksOf(id), shown) { marks, open -> marks to open }
+            .mapLatest { (marks, open) -> markRows.of(id, marks, open) }
+            .onStart { emit(DetailMarks()) }
     }
 
     /** Las marcas de [id], o null si no se pudieron leer: la pestaña lo dice y la ficha sigue. */
@@ -302,27 +303,21 @@ class TextDetailViewModel @Inject constructor(
      * El tiempo leído en páginas (G656). Un fallo lo deja en cero, que no se enseña: la tarjeta no sale, y no dice
      * nada falso.
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun timeInPages(): Flow<Duration> = textId.flatMapLatest { id ->
-        if (id == null) {
-            flowOf(Duration.ZERO)
-        } else {
-            flow { emitAll(observeTimeReadInPages(id)) }
-                .catch { emit(Duration.ZERO) }
-                .onStart { emit(Duration.ZERO) }
-        }
-    }
+    private fun timeInPages(id: String): Flow<Duration> = flow { emitAll(observeTimeReadInPages(id)) }
+        .catch { emit(Duration.ZERO) }
+        .onStart { emit(Duration.ZERO) }
 
     /** Un género elegido a mano se guarda como del usuario, aunque sea el que ya había (docs/10 §71b). */
     private fun setGenre(intent: TextDetailIntent.ChangeGenre) {
         val id = textId.value ?: return
         panel.update { it.copy(genrePickerOpen = false, error = null) }
-        launchCatching(TextDetailError.GENRE) { changeGenre(id, intent.genre) }
+        launchCatching(id, TextDetailError.GENRE) { changeGenre(id, intent.genre) }
     }
 
     /** Quitar una marca (G655): la lista se pone al día sola, porque las marcas se observan. */
     private fun deleteMark(key: MarkKey) {
-        launchCatching(TextDetailError.MARK) {
+        val id = textId.value ?: return
+        launchCatching(id, TextDetailError.MARK) {
             when (key) {
                 is MarkKey.Bookmark -> markActions.removeBookmark(key.id)
                 is MarkKey.Highlight -> markActions.removeHighlight(key.id)
@@ -332,26 +327,26 @@ class TextDetailViewModel @Inject constructor(
 
     private fun loadNotes() {
         val id = textId.value ?: return
-        launchCatching(TextDetailError.NOTES) {
+        launchCatching(id, TextDetailError.NOTES) {
             val notes = texts.notes(id)
-            panel.update { it.copy(notes = notes) }
+            updatePanelOf(id) { it.copy(notes = notes) }
         }
     }
 
     /** Como las notas: se lee del fichero al abrir la hoja, no con cada cambio de la ficha. */
     private fun loadBibliography() {
         val id = textId.value ?: return
-        launchCatching(TextDetailError.BIBLIOGRAPHY) {
+        launchCatching(id, TextDetailError.BIBLIOGRAPHY) {
             val entries = texts.bibliography(id)
-            panel.update { it.copy(bibliography = entries) }
+            updatePanelOf(id) { it.copy(bibliography = entries) }
         }
     }
 
     private fun remove() {
         val id = textId.value ?: return
-        launchCatching(TextDetailError.REMOVE, onFailure = { it.copy(removeAsked = false) }) {
+        launchCatching(id, TextDetailError.REMOVE, onFailure = { it.copy(removeAsked = false) }) {
             val removal = removeText(id)
-            panel.update { it.copy(removeAsked = false, removedMessage = removalMessage(removal)) }
+            updatePanelOf(id) { it.copy(removeAsked = false, removedMessage = removalMessage(removal)) }
         }
     }
 
@@ -363,17 +358,19 @@ class TextDetailViewModel @Inject constructor(
     private fun prepareSegments() {
         val id = textId.value ?: return
         panel.update { it.copy(preparing = true, error = null) }
-        launchCatching(TextDetailError.PREPARE, onFailure = { it.copy(preparing = false) }) {
+        launchCatching(id, TextDetailError.PREPARE, onFailure = { it.copy(preparing = false) }) {
             val segments = ensureSegments(id)
-            panel.update { it.copy(preparing = false, openSegmentId = segments.firstOrNull()?.id) }
+            updatePanelOf(id) { it.copy(preparing = false, openSegmentId = segments.firstOrNull()?.id) }
         }
     }
 
     /**
-     * Una acción de la ficha, con su fallo contado en el estado. [onFailure] deshace además lo que
-     * la acción había dejado a medias.
+     * Una acción de la ficha de [id], con su fallo contado en el estado. [onFailure] deshace además lo que
+     * la acción había dejado a medias. Lo que deja al terminar, bien o mal, solo se escribe si la ficha sigue en [id]
+     * ([updatePanelOf]): en la tableta se puede elegir otro libro mientras tanto.
      */
     private fun launchCatching(
+        id: String,
         error: TextDetailError,
         onFailure: (Panel) -> Panel = { it },
         block: suspend () -> Unit,
@@ -382,9 +379,21 @@ class TextDetailViewModel @Inject constructor(
             runCatching { block() }.onFailure { failure ->
                 // Cancelar no es fallar: si se cancela el ámbito, la pantalla ya no está.
                 if (failure is CancellationException) throw failure
-                panel.update { open -> onFailure(open).copy(error = error) }
+                updatePanelOf(id) { open -> onFailure(open).copy(error = error) }
             }
         }
+    }
+
+    /**
+     * Cambia lo abierto en la pantalla solo si la ficha sigue mirando [id]. Lo que termina tarde —el troceo, quitar el
+     * texto, las notas— no escribe en la ficha de otro libro: con otro elegido, el panel ya es suyo ([open]), y un
+     * trozo que abrir o un aviso del libro anterior saldrían en él con el id del nuevo.
+     */
+    private fun updatePanelOf(
+        id: String,
+        change: (Panel) -> Panel,
+    ) {
+        panel.update { open -> if (textId.value == id) change(open) else open }
     }
 
     /** Lo que está abierto o en marcha en la pantalla, y que no sale de la base de datos. */
@@ -406,10 +415,11 @@ class TextDetailViewModel @Inject constructor(
         val timeInPages: Duration,
     )
 
-    /** Mientras no hay texto que mirar no se sabe si falta: son cuatro cosas distintas. */
+    /**
+     * Lo que se sabe del texto mirado: son tres cosas distintas. Mientras no se sabe nada, el estado es el de partida,
+     * «cargando».
+     */
     private sealed interface Load {
-        data object Loading : Load
-
         data object Missing : Load
 
         /** La consulta falló: ni está ni deja de estar, no se pudo mirar. */
@@ -428,8 +438,15 @@ class TextDetailViewModel @Inject constructor(
     }
 }
 
-/** La pestaña «Preguntas» de una oferta leída: la tarjeta, o que no hay nada que enseñar (G670). */
+/**
+ * La pestaña «Preguntas» de una oferta leída: la tarjeta, o por qué no hay nada que enseñar (G670). Sin tarjeta, un
+ * texto que puede ir al modelo la tiene apagada —encendida la enseñaría siempre (`BookQuizOffer.visible`)—; uno que
+ * no puede ir, o que ya no está, no la tiene por la función, y no se dice que esté apagada.
+ */
 private fun quizTabOf(
     offer: BookQuizOffer?,
     model: String,
-): QuizTab = offer?.toCard(model)?.let { QuizTab.Card(it) } ?: QuizTab.Off
+): QuizTab {
+    offer?.toCard(model)?.let { return QuizTab.Card(it) }
+    return if (offer?.textEligible == true) QuizTab.Off else QuizTab.NotEligible
+}

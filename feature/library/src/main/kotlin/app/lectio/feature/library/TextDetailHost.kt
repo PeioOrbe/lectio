@@ -92,6 +92,11 @@ internal class TextDetailActions(
  * El destino de un texto troceado viene en el estado y no por un flujo de eventos: la biblioteca no bloquea la
  * orientación —solo el lector durante el bloque—, y girar el móvil mientras se trocea recrea la actividad. Un evento
  * emitido en esa ventana no lo recogería nadie; el estado sigue ahí cuando la pantalla vuelve.
+ *
+ * **Solo se pinta, y solo manda, la ficha de [textId]** ([shownFor], [dispatchShown]). En la tableta, al elegir otro
+ * libro el ViewModel sigue teniendo un momento el estado del anterior, y sus botones saldrían con el id del nuevo: con
+ * un libro propio elegido, pasar a «Corpus» elige solo un curado reservado, y su «Entrenar» —el del libro propio—
+ * abriría de corrido el reservado y lo gastaría para la línea base. Hasta que llega el suyo, la ficha está cargando.
  */
 @Composable
 internal fun TextDetailHost(
@@ -103,20 +108,41 @@ internal fun TextDetailHost(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val current by rememberUpdatedState(actions)
+    val shown = state.shownFor(textId)
     LaunchedEffect(viewModel, textId) { viewModel.open(textId) }
-    LaunchedEffect(state.openSegmentId) {
-        state.openSegmentId?.let { segmentId ->
+    LaunchedEffect(textId, shown.openSegmentId) {
+        shown.openSegmentId?.let { segmentId ->
             current.onRead(textId, segmentId)
             viewModel.onIntent(TextDetailIntent.ChunkOpened)
         }
     }
     TextDetailScreen(
-        state = state,
-        onIntent = { intent ->
-            viewModel.onIntent(intent)
-            current.dispatch(textId, intent)
-        },
+        state = shown,
+        onIntent = { intent -> current.dispatchShown(shown, textId, intent, viewModel::onIntent) },
         modifier = modifier,
         embedded = embedded,
     )
+}
+
+/**
+ * Lo que pinta la ficha de [textId]: este estado si es de ese texto; si no —el del libro anterior, o el de partida—,
+ * «cargando», que no tiene ningún botón del otro libro.
+ */
+internal fun TextDetailUiState.shownFor(textId: String): TextDetailUiState =
+    if (this.textId == textId) this else TextDetailUiState()
+
+/**
+ * Reparte [intent], que sale de la ficha pintada [shown], entre el ViewModel ([toViewModel]) y la navegación, con
+ * [textId]. Si [shown] no es la ficha de [textId], no reparte nada: lo que se toca tiene que ser del libro cuyo id
+ * lleva. «Atrás» no lleva id y sale siempre, también mientras la ficha carga.
+ */
+internal fun TextDetailActions.dispatchShown(
+    shown: TextDetailUiState,
+    textId: String,
+    intent: TextDetailIntent,
+    toViewModel: (TextDetailIntent) -> Unit,
+) {
+    if (shown.textId != textId && intent != TextDetailIntent.Back) return
+    toViewModel(intent)
+    dispatch(textId, intent)
 }

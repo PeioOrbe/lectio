@@ -89,9 +89,9 @@ private fun tabLabel(
 }
 
 /**
- * «Capítulos» (G654): una fila por capítulo, con «Leído» o «Por aquí»; tocarla abre las páginas en su comienzo, que
- * es un salto y no mueve el marcador, y la nota de debajo lo dice. Sin capítulos con título, lo dice. Al pie, el
- * tiempo leído en páginas (G656), que con cero no sale.
+ * «Capítulos» (G654): una fila por capítulo, con «Leído» o «Estás aquí»; tocarla abre las páginas en su comienzo,
+ * que es un salto y no cambia dónde sigues —leer allí lo que no se había leído, sí—, y la nota de debajo lo dice.
+ * Sin capítulos con título, lo dice. Al pie, el tiempo leído en páginas (G656), que con cero no sale.
  */
 internal fun LazyListScope.chaptersTab(
     chapters: List<ChapterRow>,
@@ -272,7 +272,8 @@ private fun emptyTextOf(filter: MarkFilter): Int = when (filter) {
 
 /**
  * «Preguntas» (G670): la tarjeta del cuestionario del libro, como antes; sin tarjeta, por qué —la función apagada
- * sin nada que enseñar, o que la oferta no se pudo leer, que no es lo mismo que no haber preguntas—.
+ * sin nada que enseñar, un texto que no va al modelo, o que la oferta no se pudo leer, que no es lo mismo que no
+ * haber preguntas—.
  */
 internal fun LazyListScope.questionsTab(
     quiz: QuizTab,
@@ -284,6 +285,7 @@ internal fun LazyListScope.questionsTab(
             BookQuizCard(quiz.card, onIntent, Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
         }
         QuizTab.Off -> item(key = "questions-off") { TabNote(R.string.library_questions_off) }
+        QuizTab.NotEligible -> item(key = "questions-not-eligible") { TabNote(R.string.library_questions_not_eligible) }
         QuizTab.Unreadable -> item(key = "questions-unreadable") { TabNote(R.string.library_questions_unreadable) }
     }
 }

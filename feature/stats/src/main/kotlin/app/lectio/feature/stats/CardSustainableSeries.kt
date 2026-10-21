@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.lectio.core.designsystem.theme.ClaimKind
 import app.lectio.core.ui.claim.ClaimNote
@@ -77,8 +78,9 @@ private fun SustainableSeries(series: SustainableSeriesCard.Series) {
         // el extremo lo pone el dibujo y no una segunda cuenta aquí: ver `BandedSeriesPlot`
         yAxis = { top -> stringResource(R.string.stats_card_sustainable_axis_y, top.roundToInt()) },
         xAxis = stringResource(R.string.stats_card_sustainable_axis_x, dots.size),
-        description = stringResource(
-            R.string.stats_card_sustainable_description,
+        description = pluralStringResource(
+            R.plurals.stats_card_sustainable_description,
+            dots.size,
             dots.size,
             series.points.first().wpm,
             series.points.last().wpm,
@@ -91,7 +93,9 @@ private fun SustainableSeries(series: SustainableSeriesCard.Series) {
     TargetFigure(series.target)
     TrendNote(series.trend) { stringResource(R.string.stats_card_wpm, it.roundToInt()) }
     val withoutBand = series.points.count { it.band == SustainableBand.Unknown }
-    if (withoutBand > 0) CardNote(stringResource(R.string.stats_card_band_unknown, withoutBand))
+    if (withoutBand > 0) {
+        CardNote(pluralStringResource(R.plurals.stats_card_band_unknown, withoutBand, withoutBand))
+    }
 }
 
 /**

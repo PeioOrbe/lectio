@@ -15,7 +15,7 @@ import io.kotest.property.checkAll
 import kotlin.random.Random
 
 /**
- * «aprox. N min de capítulo» (fase 11, G608): al ritmo de lo leído en páginas de este libro, con al menos 600
+ * «quedan aprox. N min del capítulo» (fase 11, G608): al ritmo de lo leído en páginas de este libro, con al menos 600
  * palabras, sin los fragmentos fuera de 50–1.000 palabras por minuto, redondeado hacia arriba y nunca como un WPM.
  */
 class ComfortPaceTest : StringSpec({

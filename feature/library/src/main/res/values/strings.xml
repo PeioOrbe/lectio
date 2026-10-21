@@ -82,18 +82,20 @@
 
     <!--
       «Corpus» (G647): la comprensión es la de la primera lectura, y solo si fue ella la que terminó el texto; si no,
-      «sin medir». Un reservado (G668) dice para qué medida y no se mide desde aquí (regla 8).
+      «sin medir». Un reservado (G668) dice para qué medida y no se mide desde aquí (regla 8). «Medir» solo en uno sin
+      empezar: en uno empezado o leído, la ficha ya no propone ninguna primera lectura, y el botón dice «Ver».
     -->
-    <string name="library_corpus_intro">Los textos con los que se mide. Se leen trozo a trozo, con sus preguntas, y no se abren en páginas: su primera lectura es la que cuenta.</string>
+    <string name="library_corpus_intro">Los textos con los que se mide. Se leen trozo a trozo, con sus preguntas, y no se abren en páginas. La cifra de cada uno es la comprensión de su primera lectura.</string>
     <string name="library_corpus_meta">%1$s · %2$s</string>
     <string name="library_corpus_unread">sin leer</string>
     <string name="library_corpus_started">empezado</string>
-    <string name="library_corpus_read">leído · %1$s</string>
+    <string name="library_corpus_read">leído · comprensión %1$s</string>
     <string name="library_corpus_reserved">reservado</string>
     <string name="library_corpus_for_baseline">Para la línea base</string>
     <string name="library_corpus_for_transfer">Para la transferencia</string>
     <string name="library_corpus_for_unknown">Reservado</string>
     <string name="library_corpus_measure">Medir</string>
+    <string name="library_corpus_open">Ver</string>
 
     <!-- Los vacíos van dentro de su pestaña (G674): las pestañas siguen y el corpus se puede abrir. -->
     <string name="library_empty">Todavía no hay ningún libro tuyo. Importa un archivo, pega un texto o vigila una carpeta del móvil.</string>
@@ -230,17 +232,18 @@
     <string name="library_detail_tab_measure">Medir</string>
 
     <!--
-      «Capítulos» (G654): abrir uno es un salto en las páginas, que no cuenta nada y no mueve el marcador. El tramo
+      «Capítulos» (G654): abrir uno es un salto en las páginas, que no cambia dónde sigues; leer allí algo que no se
+      había leído, sí. El tramo
       sin título se llama como en el índice del lector (book_untitled_start, en :core:i18n). El tiempo leído en
       páginas (G656) es tiempo y nunca palabras ni una velocidad (regla 2), hacia abajo, y con cero no sale.
     -->
     <string name="library_chapter_read">Leído</string>
-    <string name="library_chapter_here">Por aquí</string>
+    <string name="library_chapter_here">Estás aquí</string>
     <string name="library_chapter_open">Abrir en páginas</string>
-    <string name="library_chapters_note">Abrir un capítulo no mueve tu marcador: «Seguir leyendo» vuelve al primer trozo sin leer.</string>
+    <string name="library_chapters_note">Abrir un capítulo no cambia dónde sigues; leer allí algo que no habías leído, sí. «Seguir leyendo» vuelve adonde lo dejaste.</string>
     <string name="library_chapters_none">Este texto no tiene capítulos con título.</string>
     <string name="library_pages_time">Leído en páginas: %1$s</string>
-    <string name="library_pages_time_note">Leer en páginas no mide nada: no sale en tus estadísticas ni mueve tu nivel.</string>
+    <string name="library_pages_time_note">Leer en páginas no es una medida: no cuenta como entrenamiento ni mueve tu nivel.</string>
     <string name="library_duration_under_minute">menos de 1 min</string>
     <string name="library_duration_minutes">%1$d min</string>
     <string name="library_duration_hours">%1$d h</string>
@@ -251,22 +254,25 @@
     <string name="library_marks_unreadable">No se pudieron leer las marcas de este libro.</string>
 
     <!--
-      «Preguntas» (G670): la primera frase solo con la oferta leída y sin tarjeta que enseñar; si la oferta no se
-      pudo leer, la segunda, que no dice que no haya.
+      «Preguntas» (G670): con la oferta leída y sin tarjeta que enseñar, la primera si la función está apagada y la
+      segunda si el texto no se envía al modelo (uno quitado), que no dice «apagada» porque encenderla no cambiaría
+      nada; si la oferta no se pudo leer, la tercera, que no dice que no haya.
     -->
-    <string name="library_questions_off">Sin preguntas del libro. Las escribe el modelo de tu PC si lo activas en Ajustes → Avanzado / experimental.</string>
+    <string name="library_questions_off">Sin preguntas del libro. Las escribe un modelo en tu PC, y la función está apagada: se enciende en Ajustes → Avanzado / experimental.</string>
+    <string name="library_questions_not_eligible">Sin preguntas del libro: este texto no se envía al modelo de tu PC.</string>
     <string name="library_questions_unreadable">No se pudo leer si hay preguntas del libro.</string>
 
     <!--
       «Medir» (G665, G669): lo que se mide es un trozo que nadie ha empezado; el del marcador, si ya tiene palabras
-      leídas, contaría con ventaja y se dice. «Puede mover» y no «mueve»: una lectura incompleta, con el timing
+      leídas, no daría una primera lectura, y se dice; si lo empezado fue en páginas, además quedaría fuera del
+      análisis (G676). «Puede mover» y no «mueve»: una lectura incompleta, con el timing
       inválido, con la extracción baja o con el ahorro de batería no mueve nada.
     -->
     <string name="library_measure_intro">Medir es leer un trozo que aún no has empezado y responder sus preguntas: esa lectura sí sale en tus estadísticas y puede mover tu entrenamiento.</string>
     <string name="library_measure_target">Trozo %1$d de %2$d</string>
     <string name="library_measure_target_in_chapter">%1$s · trozo %2$d de %3$d</string>
     <string name="library_measure_read">Leer el trozo con preguntas</string>
-    <string name="library_measure_started">El trozo %1$d ya lo empezaste: medirlo ahora contaría con ventaja.</string>
+    <string name="library_measure_started">El trozo %1$d ya lo empezaste: leído ahora no sería una primera lectura, y si lo empezaste en páginas quedaría fuera del análisis.</string>
     <string name="library_measure_none">No queda ningún trozo sin empezar.</string>
     <string name="library_measure_unknown">No se pudo mirar qué trozos están sin empezar.</string>
 

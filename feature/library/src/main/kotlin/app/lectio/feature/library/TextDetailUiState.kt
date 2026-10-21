@@ -21,6 +21,12 @@ import java.time.Duration
  * tiempo, nunca palabras ni una velocidad (G656).
  */
 data class TextDetailUiState(
+    /**
+     * El texto del que es todo este estado; null en el de partida, que no es de ninguno. En la tableta, la ficha de al
+     * lado cambia de libro y el estado del anterior sigue ahí hasta que llega el del nuevo: `TextDetailHost` no pinta
+     * ni manda nada de un estado que no es del libro elegido.
+     */
+    val textId: String? = null,
     val loading: Boolean = true,
     /** El texto no existe, o se quitó de la biblioteca mientras la ficha estaba abierta. */
     val missing: Boolean = false,
@@ -86,6 +92,12 @@ sealed interface QuizTab {
 
     /** La oferta se leyó y la tarjeta no sale: la función está apagada y no hay nada que enseñar. */
     data object Off : QuizTab
+
+    /**
+     * La oferta se leyó y el texto no va al modelo del PC (`SummaryPlanner.isEligible`): uno quitado, del corpus o
+     * reservado. No es «apagada»: encender la función no cambiaría nada.
+     */
+    data object NotEligible : QuizTab
 
     /** La oferta o los ajustes no se pudieron leer: no se sabe si hay preguntas, y se dice así. */
     data object Unreadable : QuizTab
@@ -231,7 +243,7 @@ data class ChapterRow(
     val state: ChapterState,
 )
 
-/** «Leído» (todos sus trozos), «Por aquí» (el del marcador) o nada. */
+/** «Leído» (todos sus trozos), «Estás aquí» (el del marcador) o nada. */
 enum class ChapterState { READ, HERE, NONE }
 
 /** La línea con barra bajo la cabecera. Sin ninguna lectura no sale. */

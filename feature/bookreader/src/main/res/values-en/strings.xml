@@ -100,7 +100,7 @@
     <!-- Not available -->
     <string name="bookreader_unavailable_title">This cannot be read in pages</string>
     <string name="bookreader_unavailable_not_found">This text no longer exists.</string>
-    <string name="bookreader_unavailable_curated">It is a corpus text: it is read chunk by chunk with its questions, because it is a measurement, so it does not open in pages.</string>
+    <string name="bookreader_unavailable_curated">It is a corpus text: it is read chunk by chunk with its questions, because reading it that way is a measurement, and it does not open in pages.</string>
     <string name="bookreader_unavailable_removed">This text was removed from the library, and removed texts do not open in pages.</string>
     <string name="bookreader_unavailable_body_missing">The text of this book is missing from the phone (a restore does not bring it back): import the original again.</string>
     <string name="bookreader_unavailable_no_chunks">This text has no words to read.</string>

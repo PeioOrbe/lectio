@@ -124,7 +124,7 @@ sealed interface BookReaderUiState {
      *
      * - [pageInChapter] y [pagesInChapter]: «Página X de Y» **del capítulo** (G607), desde 1. X es null en una
      *   página provisional y en las de fin; Y, hasta que el capítulo está cortado entero.
-     * - [minutesLeft]: «aprox. N min de capítulo» (G608), del ritmo de este libro en páginas; null sin datos.
+     * - [minutesLeft]: «quedan aprox. N min del capítulo» (G608), del ritmo de este libro en páginas; null sin datos.
      *   **Nunca** un WPM.
      * - [bookPercent] y [sliderWord]: el porcentaje del libro y la palabra del deslizador, en el ancla si cae en
      *   la página (dice lo mismo que la ficha) y si no en su primera palabra. [chapterTicks], dónde empieza cada

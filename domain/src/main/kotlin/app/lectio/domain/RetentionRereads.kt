@@ -18,14 +18,21 @@ import java.time.Instant
  * (`probes.csv`, `reread_in_pages`), donde siguen enteras (P4).
  *
  * **No se guarda nada nuevo**: es un hecho de las sesiones —sus pasos `COMFORT` con su `startedAt` y su
- * trozo—, así que se deduce cada vez, como la contaminación de la línea base, y no puede contradecirlas.
+ * trozo, y sus fragmentos con palabras—, así que se deduce cada vez, como la contaminación de la línea base, y no
+ * puede contradecirlas. Lo que cuenta como «leído en páginas» es lo mismo que en la sexta causa de exclusión
+ * (`readInPagesBefore`, G676): un fragmento del lector cómodo con al menos una palabra.
  */
 
 /**
  * Si la sonda [probe] se respondió **después de releer en páginas su trozo**: algún paso del lector cómodo
  * ([ReadingMode.COMFORT]) de [steps] empezó sobre el mismo trozo **después** del fin de la lectura medida por
- * la que pregunta y **antes** de la respuesta (`completedAt`). Una sonda sin responder da false: no hay
- * respuesta que la relectura pudiera ensuciar, y en el censo es una omisión como cualquier otra.
+ * la que pregunta y **antes** de la respuesta (`completedAt`), y **dejó palabras leídas antes de ella**: algún
+ * fragmento suyo de [blocks] —del lector cómodo, de su sesión y su paso— con al menos una palabra
+ * (`wordsPresented > 0`) terminó (`endedAt`) no más tarde de la respuesta. Una sonda sin responder da false: no
+ * hay respuesta que la relectura pudiera ensuciar, y en el censo es una omisión como cualquier otra.
+ *
+ * - **Lo leído** es lo mismo que en la sexta causa (`readInPagesBefore`): un paso en páginas abierto sin ningún
+ *   fragmento guardado —el proceso murió antes del primer guardado— no leyó ninguna palabra, y no la marca.
  *
  * - **La lectura medida** es la que encuentra `OpenRetentionProbe`: el paso del fragmento `originBlockId`,
  *   buscado en [blocks], o el paso 0 —el espejo— si la sonda no nombra fragmento, que es el caso de una
@@ -40,7 +47,7 @@ import java.time.Instant
  *
  * [steps] tienen que traer los pasos de la sesión de la sonda y los del lector cómodo, **abiertos o
  * cerrados**: una relectura que se quedó a medias también se leyó. [blocks], los fragmentos de la sesión de
- * la sonda; vacío vale si la sonda no nombra ninguno.
+ * la sonda —de esos, vacío vale si la sonda no nombra ninguno— y los de las sesiones en páginas.
  */
 fun rereadInPages(
     probe: RetentionProbeRecord,
@@ -52,7 +59,24 @@ fun rereadInPages(
     val readEnd = reading?.let { readEndOf(probe, it) }
     return reading != null &&
         readEnd != null &&
-        steps.any { it.rereadsInPages(reading, after = readEnd, before = answeredAt) }
+        steps.any {
+            it.rereadsInPages(reading, after = readEnd, before = answeredAt) && it.leftWordsIn(blocks, by = answeredAt)
+        }
+}
+
+/**
+ * Si este paso dejó alguna palabra leída en páginas no más tarde de [by]: un fragmento suyo de [blocks], del lector
+ * cómodo y con al menos una palabra, que terminó entonces o antes. Es la condición de la sexta causa (G676).
+ */
+private fun SessionStepRecord.leftWordsIn(
+    blocks: List<BlockRecord>,
+    by: Instant,
+): Boolean = blocks.any {
+    it.sessionId == sessionId &&
+        it.stepIndex == stepIndex &&
+        it.mode == ReadingMode.COMFORT &&
+        it.wordsPresented > 0 &&
+        !it.endedAt.isAfter(by)
 }
 
 /** Si este paso es una lectura en páginas de lo que leyó [reading] que empezó entre [after] y [before]. */
@@ -75,8 +99,9 @@ private fun SessionStepRecord.rereadsInPages(
  * pedir a [sessions]. Es lo que usa la tarjeta de retención (`LoadRetentionCard`).
  *
  * Los fragmentos de una sesión solo se piden cuando hacen falta, y una vez por sesión: si ningún paso del
- * lector cómodo empezó entre el fin de la lectura de una sonda y su respuesta ([mayBeRereadInPages]), esa
- * sonda no se releyó, sea del trozo que sea; y una sonda que no nombra fragmento no los necesita. Sin
+ * lector cómodo empezó entre el fin de la lectura de una sonda y su respuesta ([inPagesWithin]), esa
+ * sonda no se releyó, sea del trozo que sea, y no se pide nada; si alguno empezó, se piden los de esos pasos en
+ * páginas —sin una palabra guardada no cuentan— y, si la sonda nombra fragmento, los de su sesión. Sin
  * lecturas en páginas no se pide nada, que es el caso de todo el historial anterior a la fase 11.
  */
 internal suspend fun rereadInPagesAmong(
@@ -84,37 +109,38 @@ internal suspend fun rereadInPagesAmong(
     steps: List<SessionStepRecord>,
     sessions: SessionRepository,
 ): Set<String> {
-    val comfortStarts = steps.filter { it.mode == ReadingMode.COMFORT }.mapNotNull { it.startedAt }
-    if (comfortStarts.isEmpty()) return emptySet()
+    val inPages = steps.filter { it.mode == ReadingMode.COMFORT && it.startedAt != null }
+    if (inPages.isEmpty()) return emptySet()
     val blocksBySession = mutableMapOf<String, List<BlockRecord>>()
+    suspend fun blocksOf(sessionId: String): List<BlockRecord> =
+        blocksBySession.getOrPut(sessionId) { sessions.blocksOf(sessionId) }
     return probes
-        .filter { probe -> mayBeRereadInPages(probe, comfortStarts) }
         .filter { probe ->
-            val blocks = if (probe.originBlockId == null) {
-                emptyList()
-            } else {
-                blocksBySession.getOrPut(probe.originSessionId) { sessions.blocksOf(probe.originSessionId) }
-            }
-            rereadInPages(probe, steps, blocks)
+            val candidates = inPagesWithin(probe, inPages)
+            if (candidates.isEmpty()) return@filter false
+            val own = if (probe.originBlockId == null) emptyList() else blocksOf(probe.originSessionId)
+            val read = candidates.map { it.sessionId }.distinct().flatMap { blocksOf(it) }
+            rereadInPages(probe, steps, own + read)
         }
         .mapTo(mutableSetOf()) { it.id }
 }
 
 /**
- * Si **puede** que [probe] se releyera en páginas, mirando solo los instantes de [comfortStarts]: algún
- * paso del lector cómodo empezó entre el fin de su lectura y su respuesta, sea del trozo que sea. Es el
- * filtro barato con el que [rereadInPagesAmong] decide a qué sondas les pide sus fragmentos; no decide
- * nada por sí solo.
+ * Los pasos de [inPages] que **pueden** ser una relectura de [probe], mirando solo cuándo empezaron: entre el fin
+ * de su lectura y su respuesta, sean del trozo que sean. Es el filtro barato con el que [rereadInPagesAmong] decide
+ * qué fragmentos pide; no decide nada por sí solo.
  */
-private fun mayBeRereadInPages(
+private fun inPagesWithin(
     probe: RetentionProbeRecord,
-    comfortStarts: List<Instant>,
-): Boolean {
-    val answeredAt = probe.completedAt ?: return false
+    inPages: List<SessionStepRecord>,
+): List<SessionStepRecord> {
+    val answeredAt = probe.completedAt ?: return emptyList()
     val readEnd = scheduledReadEndOf(probe)
-    // sin nominal no se sabe dónde acaba la lectura sin mirar su paso: puede, y lo decide rereadInPages
-    return readEnd == null ||
-        comfortStarts.any { it.isAfter(readEnd) && it.isBefore(answeredAt) }
+    return inPages.filter { step ->
+        val started = step.startedAt
+        // sin nominal no se sabe dónde acaba la lectura sin mirar su paso: puede, y lo decide rereadInPages
+        started != null && started.isBefore(answeredAt) && (readEnd == null || started.isAfter(readEnd))
+    }
 }
 
 /**
