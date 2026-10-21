@@ -1,3 +1,6 @@
+// El fichero se llama como el composable que lo justifica, TextDetailHost, y no como su único tipo.
+@file:Suppress("MatchingDeclarationName")
+
 package app.lectio.feature.library
 
 import androidx.compose.runtime.Composable

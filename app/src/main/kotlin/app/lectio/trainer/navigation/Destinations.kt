@@ -18,10 +18,18 @@ data class Import(val shared: Boolean = false)
 
 /**
  * Importar un fichero (docs/05, fase 2): PDF, TXT o Markdown, con su revisión. Sin [uri] se abre el
- * selector del sistema; con ella, el fichero que otra app compartió.
+ * selector del sistema; con ella, el fichero que otra app compartió o uno nuevo de la carpeta vigilada.
+ *
+ * Con [watchedDocumentId] (fase 11, G649), [uri] es ese documento de la carpeta vigilada, y la importación lo da por
+ * visto al guardarlo —solo si lo que se guarda es ese fichero—. `ImportFileViewModel` lo lee del `SavedStateHandle`
+ * **con esta misma clave** (`WATCHED_DOCUMENT_ID`): renombrarla compila y deja el documento como nuevo para siempre, y
+ * lo que lo nota es `LectioNavGraphTest`. Se llega con `importWatched`.
  */
 @Serializable
-data class ImportFile(val uri: String? = null)
+data class ImportFile(
+    val uri: String? = null,
+    val watchedDocumentId: String? = null,
+)
 
 /** La ficha de un texto: capítulos, trozos, seguir o repetir (docs/10 §70d). */
 @Serializable
@@ -201,8 +209,16 @@ data object Calibration
 @Serializable
 data object Settings
 
+/**
+ * La biblioteca (docs/05 §6, fase 11 capa E). Con [author] o [series], abre en esa pestaña con el grupo de ese autor o
+ * esa serie (G661): son los enlaces de la ficha, por `showInLibrary`. `LibraryViewModel` los lee del
+ * `SavedStateHandle` **con estas mismas claves** (`AUTHOR`, `SERIES`), una vez al crearse.
+ */
 @Serializable
-data object Library
+data class Library(
+    val author: String? = null,
+    val series: String? = null,
+)
 
 @Serializable
 data object Train

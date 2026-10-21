@@ -6,44 +6,130 @@
 -->
 <resources>
 
-    <!-- Control glyphs are resources too, like the settings chevrons; their spoken label is separate. -->
-    <string name="library_glyph_clear">×</string>
-
-    <!-- list (docs/05 §6) -->
+    <!--
+      The list (docs/05 §6, phase 11 layer E, the "Library as a list" and "The corpus apart" mock-ups). It says where
+      each book is, which is a place and not a result: no WPM (CLAUDE.md, rule 2).
+    -->
+    <string name="library_tab_books">Books</string>
+    <string name="library_tab_authors">Authors</string>
+    <string name="library_tab_series">Series</string>
+    <string name="library_tab_corpus">Corpus</string>
     <string name="library_search">Search by title or author</string>
+    <string name="library_search_open">Search</string>
+    <string name="library_search_close">Close the search</string>
     <string name="library_search_clear">Clear the search</string>
-    <string name="library_filters_show">Filters</string>
-    <string name="library_filters_hide">Hide the filters</string>
-    <string name="library_filter_unfinished">Unfinished</string>
+    <!-- "Filter" (G662): genres and difficulty, no sorting; the shelves are the chips. -->
+    <string name="library_filter">Filter</string>
+    <string name="library_filter_active">Filter (filters are on)</string>
     <string name="library_filters_clear">Clear the filters</string>
     <string name="library_filters_genres">Genres</string>
     <string name="library_filters_difficulty">Difficulty</string>
-    <string name="library_empty">The library is empty. Import a file or paste a text to start reading.</string>
-    <string name="library_no_matches">No text matches.</string>
-    <string name="library_add">Add a text</string>
-    <string name="library_import_file">Import a file</string>
-    <string name="library_paste_text">Paste a text</string>
+
+    <!-- The shelves (G641, G642): with their count on a phone, without it and with "All" on a tablet. -->
+    <string name="library_shelf_reading">Reading</string>
+    <string name="library_shelf_to_read">To read</string>
+    <string name="library_shelf_read">Read</string>
+    <string name="library_shelf_all">All</string>
+    <string name="library_shelf_count">%1$s · %2$d</string>
+
+    <!--
+      Where each book is (G643), by the same rule as the detail screen: the chapter as an ordinal among the titled
+      ones, or the bookmark's percentage; with chunks read past the bookmark, how many chunks (library_progress) and
+      not a place. For a finished book, the month of its last reading, which is not the day it was finished.
+    -->
+    <string name="library_where_chapter">Ch. %1$d of %2$d</string>
+    <string name="library_where_chapter_spoken">Chapter %1$d of %2$d</string>
+    <string name="library_where_finished">Last read in %1$s</string>
+    <string name="library_where_read">Read</string>
+    <string name="library_when_today">Today</string>
+    <string name="library_when_yesterday">Yesterday</string>
+    <plurals name="library_when_days">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <!-- "No series" only for an EPUB (G645): a PDF or a pasted text has nowhere to state one (G592). -->
+    <string name="library_no_series">No series</string>
     <string name="library_finished">Finished</string>
-    <string name="library_no_chunks">Not split into chunks yet</string>
     <!--
       A phase 1 text read in one go: it has a completed session with no chunk. Saying it this way,
-      and not "0 of N chunks" or "Unfinished", is what the domain asks for (`readWholeBeforeChunks`).
+      and not "0 of N chunks", is what the domain asks for (`readWholeBeforeChunks`).
     -->
     <string name="library_read_before_chunks">Read in full before chunks existed</string>
-    <string name="library_last_read_today">Read today</string>
-    <string name="library_last_read_date">Read on %1$s</string>
-    <string name="library_never_read">Not read yet</string>
-    <string name="library_cover">Cover of “%1$s”</string>
-    <string name="library_difficulty">Difficulty: %1$s</string>
-    <plurals name="library_last_read_days">
-        <item quantity="one">Read %d day ago</item>
-        <item quantity="other">Read %d days ago</item>
-    </plurals>
     <!-- Agrees with the total, which is the one that governs: "0 of 1 chunk", "4 of 12 chunks". -->
     <plurals name="library_progress">
         <item quantity="one">%1$d of %2$d chunk</item>
         <item quantity="other">%1$d of %2$d chunks</item>
     </plurals>
+
+    <!-- "Authors" and "Series" (G646): a group opens inside its tab. -->
+    <plurals name="library_book_count">
+        <item quantity="one">%d book</item>
+        <item quantity="other">%d books</item>
+    </plurals>
+    <string name="library_group_back">Back to %1$s</string>
+
+    <!--
+      "Corpus" (G647): the comprehension is that of the first reading, and only if that reading finished the text;
+      otherwise "not measured". A reserved one (G668) says which measurement it is for and is not measured from here.
+    -->
+    <string name="library_corpus_intro">The texts used for measuring. They are read chunk by chunk, with their questions, and never opened as pages: their first reading is the one that counts.</string>
+    <string name="library_corpus_meta">%1$s · %2$s</string>
+    <string name="library_corpus_unread">not read</string>
+    <string name="library_corpus_started">started</string>
+    <string name="library_corpus_read">read · %1$s</string>
+    <string name="library_corpus_reserved">reserved</string>
+    <string name="library_corpus_for_baseline">For the baseline</string>
+    <string name="library_corpus_for_transfer">For the transfer test</string>
+    <string name="library_corpus_for_unknown">Reserved</string>
+    <string name="library_corpus_measure">Measure</string>
+
+    <!-- Empty states stay inside their tab (G674): the tabs remain and the corpus can be opened. -->
+    <string name="library_empty">You have no books of your own yet. Import a file, paste a text or watch a folder on your phone.</string>
+    <string name="library_empty_shelf">No books in “%1$s”.</string>
+    <string name="library_no_matches_books">No book matches.</string>
+    <string name="library_no_matches_authors">No author matches.</string>
+    <string name="library_no_matches_series">No series matches.</string>
+    <string name="library_no_matches_corpus">No corpus text matches.</string>
+    <string name="library_no_authors">No book has an author.</string>
+    <string name="library_no_series_any">No book belongs to a series.</string>
+
+    <!-- "Add" -->
+    <string name="library_add">Add</string>
+    <string name="library_add_title">Add to the library</string>
+    <string name="library_import_file">Import a file</string>
+    <string name="library_paste_text">Paste a text</string>
+
+    <!--
+      The watched folder (G615, G648–G651): picked with the system picker and only read, with no network and no
+      storage permission (rule 7). It is checked when the library opens and, on coming back to it, if a while has
+      passed (G673). Nothing is imported without asking, and everything goes through the review. The limit in
+      library_watched_truncated is FolderWalk.MAX_ENTRIES in :data:library: if it changes there, it changes here.
+    -->
+    <string name="library_watch_folder">Watch a folder…</string>
+    <string name="library_watch_change">Change the watched folder (“%1$s”)</string>
+    <string name="library_watch_change_unnamed">Change the watched folder</string>
+    <string name="library_watch_forget">Stop watching</string>
+    <string name="library_watch_hint">Lectio looks at the folder when you open the library and tells you about new books. It imports none until you ask.</string>
+    <plurals name="library_watched_fresh">
+        <item quantity="one">%1$d new book in “%2$s”</item>
+        <item quantity="other">%1$d new books in “%2$s”</item>
+    </plurals>
+    <string name="library_watched_fresh_note">Your watched folder. They are imported through the review.</string>
+    <string name="library_watched_truncated">Only the first 2,000 entries of your folder were looked at.</string>
+    <string name="library_watched_view">View</string>
+    <string name="library_watched_lost">Lectio can no longer read your watched folder</string>
+    <string name="library_watched_lost_note">Pick it again to keep watching it.</string>
+    <string name="library_watched_choose_again">Pick</string>
+    <string name="library_watched_sheet_title">New books in your folder</string>
+    <string name="library_watched_sheet_note">Dismissing one removes it from this notice; the file stays in your folder.</string>
+    <string name="library_watched_none">No new books left.</string>
+    <string name="library_watched_import">Import</string>
+    <string name="library_watched_dismiss">Dismiss</string>
+    <string name="library_watched_dismiss_all">Dismiss all</string>
+    <string name="library_folder_refused">The system did not grant permission to read that folder, so it is not watched.</string>
+    <string name="library_folder_failed">The change to the watched folder could not be saved.</string>
+    <string name="library_folder_no_picker">This phone has no folder picker to choose one with.</string>
+    <string name="library_watched_not_saved">Could not save that you dismissed it: it stays in the notice.</string>
 
     <!-- text detail (docs/05 §6, docs/10 §70d) -->
     <string name="library_detail_missing">That text is no longer in the library.</string>

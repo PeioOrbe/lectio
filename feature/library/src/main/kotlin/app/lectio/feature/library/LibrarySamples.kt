@@ -1,139 +1,133 @@
 package app.lectio.feature.library
 
+import androidx.annotation.StringRes
 import app.lectio.core.model.TextGenre
-import app.lectio.core.ui.text.difficultyLabel
-import app.lectio.core.ui.text.genreLabel
+import app.lectio.core.ui.cover.CoverArt
+import app.lectio.core.ui.cover.CoverUi
+import app.lectio.domain.ReadingReservation
+import app.lectio.domain.Shelf
 
 /**
- * Los estados de ejemplo de la biblioteca, en un sitio: los usan las previsualizaciones y las
- * capturas de Roborazzi (docs/10 §156b), así que lo que se revisa en el IDE es exactamente lo que
- * compara el CI.
+ * Los estados de ejemplo de la lista de la biblioteca, en un sitio: los usan las previsualizaciones y las capturas de
+ * Roborazzi (docs/10 §156b), así que lo que se revisa en el IDE es exactamente lo que compara el CI. Los de la ficha
+ * están en `DetailSamples`.
  *
- * Todo es fijo —ninguna fecha «ahora», ningún sorteo— porque una captura que cambia sola no vale
- * para comparar (CLAUDE.md: nada de aleatoriedad sin semilla).
+ * Son los de las maquetas aprobadas («Biblioteca en lista» y «El corpus aparte»), con lo que la capa E cambió de ellas:
+ * «Sin serie» solo en un EPUB (G645) y la comprensión del corpus en porcentaje con seis ítems (G647). Todo es fijo
+ * —ninguna fecha «ahora», ningún sorteo—: una captura que cambia sola no vale para comparar.
  */
-// Datos de ejemplo: los números son el ejemplo mismo —4.820 palabras, el trozo 3 de 5— y ponerles
-// nombre no diría nada que no diga el sitio donde están; los constructores llevan un parámetro por
-// campo que la captura enseña.
-@Suppress("TooManyFunctions", "MagicNumber", "LongParameterList")
+// Datos de ejemplo: los números son el ejemplo mismo —el capítulo 7 de 18, el 38 %— y ponerles nombre no diría nada
+// que no diga el sitio donde están.
+@Suppress("MagicNumber")
 internal object LibrarySamples {
 
-    fun empty() = LibraryUiState(loading = false)
-
-    fun withTexts() = LibraryUiState(
+    /** «Libros» con tres que se están leyendo, «Leyendo» por defecto y dos nuevos en la carpeta vigilada. */
+    fun books() = LibraryUiState(
         loading = false,
-        items = listOf(
-            item(
-                id = "1",
-                title = "El aprendizaje rápido",
-                author = "Ana Beltrán",
-                genre = TextGenre.DIVULGACION,
-                difficulty = 0.28,
-                chunksRead = 4,
-                chunkCount = 12,
-                lastRead = LastRead.DaysAgo(3),
-            ),
-            item(
-                id = "2",
-                title = "Sobre la memoria",
-                author = "Carlos Ruiz",
-                genre = TextGenre.ENSAYO,
-                difficulty = 0.66,
-                chunksRead = 7,
-                chunkCount = 7,
+        chips = listOf(
+            ShelfChip(Shelf.READING, count = 3, selected = true),
+            ShelfChip(Shelf.TO_READ, count = 4, selected = false),
+            ShelfChip(Shelf.READ, count = 2, selected = false),
+        ),
+        shelf = Shelf.READING,
+        books = listOf(
+            reading(
+                id = "trafalgar",
+                title = "Trafalgar",
+                author = "Benito Pérez Galdós",
+                series = SeriesLabel("Episodios nacionales", 1.0),
+                format = R.string.library_source_epub,
+                where = BookWhere.Chapter(7, 18),
+                percent = 38,
                 lastRead = LastRead.Today,
             ),
-            item(
-                id = "3",
-                title = "Sentencia 214/2019",
-                author = null,
-                genre = TextGenre.JURIDICO,
-                difficulty = 0.81,
-                chunksRead = 0,
-                chunkCount = 5,
-                lastRead = null,
+            reading(
+                id = "regenta",
+                title = "La Regenta",
+                author = "Leopoldo Alas «Clarín»",
+                series = null,
+                format = R.string.library_source_epub,
+                where = BookWhere.Chapter(12, 30),
+                percent = 41,
+                lastRead = LastRead.DaysAgo(1),
             ),
-            item(
-                id = "4",
-                title = "Cuentos de la meseta",
-                author = "Lucía Ortega",
-                genre = TextGenre.NARRATIVA_SENCILLA,
-                difficulty = 0.19,
-                chunksRead = 2,
-                chunkCount = 9,
-                // 1-06-2024, para que la fecha de la captura no dependa del día en que se grabó.
-                lastRead = LastRead.OnDate(19_875),
+            reading(
+                id = "pazos",
+                title = "Los pazos de Ulloa",
+                author = "Emilia Pardo Bazán",
+                series = null,
+                format = R.string.library_source_pdf,
+                where = BookWhere.Chapter(3, 30),
+                percent = 9,
+                lastRead = LastRead.DaysAgo(4),
             ),
-            // Un texto de la fase 1, leído de una vez antes de que existieran los trozos: la lista
-            // lo dice con esas palabras y no «0 de 6 trozos» (`LibraryEntry.readWholeBeforeChunks`).
-            item(
-                id = "5",
-                title = "La atención sostenida",
-                author = "Marta Sanz",
-                genre = TextGenre.DIVULGACION,
-                difficulty = 0.47,
-                chunksRead = 0,
-                chunkCount = 6,
-                lastRead = LastRead.DaysAgo(12),
-                readWholeBeforeChunks = true,
+        ),
+        watched = WatchedBanner.Fresh(folder = "Libros", count = 2, truncated = false),
+        folder = FolderChoice.Watching("Libros"),
+    )
+
+    /**
+     * «Corpus»: los textos por género —en el orden del enum— y título, con dos reservados para la línea base, uno
+     * empezado y uno leído con la comprensión de su primera lectura.
+     */
+    fun corpus() = LibraryUiState(
+        loading = false,
+        tab = LibraryTab.CORPUS,
+        corpus = listOf(
+            corpusRow("nar-001", "El pan de la calle del Pozo", TextGenre.NARRATIVA_SENCILLA, CorpusRowState.Unread),
+            corpusRow("nar-004", "La silla de la cocina", TextGenre.NARRATIVA_SENCILLA, BASELINE),
+            corpusRow("div-002", "Afinar una campana", TextGenre.DIVULGACION, BASELINE),
+            corpusRow("div-001", "El terreno que baja", TextGenre.DIVULGACION, CorpusRowState.Unread),
+            corpusRow("div-003", "La junta que ya no está", TextGenre.DIVULGACION, CorpusRowState.Started),
+            corpusRow(
+                "div-005",
+                "Por qué el puente se hiela primero",
+                TextGenre.DIVULGACION,
+                CorpusRowState.Read(ReadingScore.Percent(83)),
             ),
+            corpusRow(
+                "ens-001",
+                "Lo que un muro roto todavía no ha contestado",
+                TextGenre.ENSAYO,
+                CorpusRowState.Unread,
+            ),
+            corpusRow("not-001", "El puente de la Barca vuelve a abrirse", TextGenre.NOTICIAS, CorpusRowState.Unread),
         ),
     )
 
-    /** Buscando «mem»: la lista ya filtrada por el dominio (docs/10 §72a). */
-    fun searching() = withTexts().let { state ->
-        val filters = state.filters.copy(query = "mem")
-        state.copy(
-            // Lo elegido y lo consultado, ya al día: la lista corresponde a esta búsqueda.
-            filters = filters,
-            appliedFilters = filters,
-            items = state.items.filter { it.id == "2" },
-        )
-    }
+    /** Recién instalada: ningún libro propio, el vacío dentro de «Libros» y las pestañas a la vista (G674). */
+    fun empty() = LibraryUiState(loading = false, empty = LibraryEmpty.NO_BOOKS)
 
-    /**
-     * Con el panel de filtros abierto: dos géneros, un tramo de dificultad y «sin terminar». Lo que
-     * queda en la lista es lo que esos filtros dejarían pasar de verdad, para que la captura no
-     * enseñe un estado que el dominio nunca produciría.
-     */
-    fun withFilters() = withTexts().let { state ->
-        val filters = state.filters.copy(
-            genres = setOf(TextGenre.DIVULGACION, TextGenre.ENSAYO),
-            difficulty = DifficultyBand.EASY,
-            unfinishedOnly = true,
-        )
-        state.copy(
-            filtersExpanded = true,
-            filters = filters,
-            appliedFilters = filters,
-            items = state.items.filter { it.id == "1" },
-        )
-    }
-
-    /** Filtros que no dejan pasar nada: el mensaje y quitar filtros, no importar. */
-    fun noMatches() = withFilters().copy(items = emptyList())
-
-    private fun item(
+    @Suppress("LongParameterList") // un parámetro por cosa que la fila enseña
+    private fun reading(
         id: String,
         title: String,
-        author: String?,
-        genre: TextGenre,
-        difficulty: Double,
-        chunksRead: Int,
-        chunkCount: Int,
-        lastRead: LastRead?,
-        readWholeBeforeChunks: Boolean = false,
-    ) = LibraryItem(
+        author: String,
+        series: SeriesLabel?,
+        @StringRes format: Int,
+        where: BookWhere,
+        percent: Int,
+        lastRead: LastRead,
+    ) = BookRow(
         id = id,
+        cover = CoverUi(title = title, caption = CoverArt.shortAuthor(author), imagePath = null),
         title = title,
         author = author,
-        genre = genreLabel(genre),
-        difficulty = difficulty.toFloat(),
-        difficultyLabel = difficultyLabel(difficulty),
-        chunksRead = chunksRead,
-        chunkCount = chunkCount,
-        finished = chunkCount > 0 && chunksRead >= chunkCount,
-        readWholeBeforeChunks = readWholeBeforeChunks,
+        series = series,
+        noSeries = series == null && format == R.string.library_source_epub,
+        format = format,
+        shelf = Shelf.READING,
+        where = where,
+        percent = percent,
         lastRead = lastRead,
     )
+
+    private fun corpusRow(
+        id: String,
+        title: String,
+        genre: TextGenre,
+        state: CorpusRowState,
+    ) = CorpusRow(id = id, title = title, genre = genre, state = state)
+
+    private val BASELINE = CorpusRowState.Reserved(ReadingReservation.BASELINE)
 }

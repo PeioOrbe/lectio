@@ -15,47 +15,129 @@
 <resources>
 
     <!--
-      Los glifos de los controles son recursos, como los de los ajustes (`settings_chevron_open`):
-      no hay biblioteca de iconos en el proyecto y una cadena literal en la interfaz no pasa la
-      revisión. Su descripción para TalkBack va aparte (docs/07 §10).
+      La lista (docs/05 §6, capa E de la fase 11, las maquetas «Biblioteca en lista» y «El corpus aparte»). Dice
+      dónde va cada libro, que es un sitio y no un resultado: ningún WPM (CLAUDE.md, regla 2).
     -->
-    <string name="library_glyph_clear">×</string>
-
-    <!-- lista (docs/05 §6) -->
+    <string name="library_tab_books">Libros</string>
+    <string name="library_tab_authors">Autores</string>
+    <string name="library_tab_series">Series</string>
+    <string name="library_tab_corpus">Corpus</string>
     <string name="library_search">Buscar por título o autor</string>
+    <string name="library_search_open">Buscar</string>
+    <string name="library_search_close">Cerrar la búsqueda</string>
     <string name="library_search_clear">Borrar la búsqueda</string>
-    <string name="library_filters_show">Filtros</string>
-    <string name="library_filters_hide">Ocultar los filtros</string>
-    <string name="library_filter_unfinished">Sin terminar</string>
+    <!-- «Filtrar» (G662): géneros y dificultad, sin orden; los estantes son los chips. -->
+    <string name="library_filter">Filtrar</string>
+    <string name="library_filter_active">Filtrar (hay filtros puestos)</string>
     <string name="library_filters_clear">Quitar los filtros</string>
     <string name="library_filters_genres">Géneros</string>
     <string name="library_filters_difficulty">Dificultad</string>
-    <string name="library_empty">La biblioteca está vacía. Importa un archivo o pega un texto para empezar a leer.</string>
-    <string name="library_no_matches">Ningún texto coincide.</string>
-    <string name="library_add">Añadir un texto</string>
-    <string name="library_import_file">Importar un archivo</string>
-    <string name="library_paste_text">Pegar un texto</string>
+
+    <!-- Los estantes (G641, G642): en el móvil con su cuenta, en la tableta sin ella y con «Todos». -->
+    <string name="library_shelf_reading">Leyendo</string>
+    <string name="library_shelf_to_read">Por leer</string>
+    <string name="library_shelf_read">Leídos</string>
+    <string name="library_shelf_all">Todos</string>
+    <string name="library_shelf_count">%1$s · %2$d</string>
+
+    <!--
+      Dónde va cada libro (G643), con la misma regla que la ficha: el capítulo como ordinal entre los que tienen
+      título, o el porcentaje del marcador; con trozos leídos detrás del marcador, cuántos trozos (library_progress) y
+      no un sitio. De un libro leído, el mes de su última lectura, que no es el día en que se terminó.
+    -->
+    <string name="library_where_chapter">Cap. %1$d de %2$d</string>
+    <string name="library_where_chapter_spoken">Capítulo %1$d de %2$d</string>
+    <string name="library_where_finished">Última lectura en %1$s</string>
+    <string name="library_where_read">Leído</string>
+    <string name="library_when_today">Hoy</string>
+    <string name="library_when_yesterday">Ayer</string>
+    <plurals name="library_when_days">
+        <item quantity="one">Hace %d día</item>
+        <item quantity="other">Hace %d días</item>
+    </plurals>
+    <!-- «Sin serie» solo en un EPUB (G645): un PDF o un texto pegado no tienen dónde decirla (G592). -->
+    <string name="library_no_series">Sin serie</string>
     <string name="library_finished">Terminado</string>
-    <string name="library_no_chunks">Sin trocear todavía</string>
     <!--
       Un texto de la fase 1 leído de una vez: tiene una sesión completada sin trozo. Decirlo así, y
-      no «0 de N trozos» ni «Sin terminar», es lo que pide el dominio (`readWholeBeforeChunks`).
+      no «0 de N trozos», es lo que pide el dominio (`readWholeBeforeChunks`).
     -->
     <string name="library_read_before_chunks">Leído entero antes de que existieran los trozos</string>
-    <string name="library_last_read_today">Leído hoy</string>
-    <string name="library_last_read_date">Leído el %1$s</string>
-    <string name="library_never_read">Sin leer</string>
-    <string name="library_cover">Portada de «%1$s»</string>
-    <string name="library_difficulty">Dificultad: %1$s</string>
-    <plurals name="library_last_read_days">
-        <item quantity="one">Leído hace %d día</item>
-        <item quantity="other">Leído hace %d días</item>
-    </plurals>
     <!-- Concuerda con el total, que es el que manda: «0 de 1 trozo», «4 de 12 trozos». -->
     <plurals name="library_progress">
         <item quantity="one">%1$d de %2$d trozo</item>
         <item quantity="other">%1$d de %2$d trozos</item>
     </plurals>
+
+    <!-- «Autores» y «Series» (G646): un grupo se abre dentro de su pestaña. -->
+    <plurals name="library_book_count">
+        <item quantity="one">%d libro</item>
+        <item quantity="other">%d libros</item>
+    </plurals>
+    <string name="library_group_back">Volver a %1$s</string>
+
+    <!--
+      «Corpus» (G647): la comprensión es la de la primera lectura, y solo si fue ella la que terminó el texto; si no,
+      «sin medir». Un reservado (G668) dice para qué medida y no se mide desde aquí (regla 8).
+    -->
+    <string name="library_corpus_intro">Los textos con los que se mide. Se leen trozo a trozo, con sus preguntas, y no se abren en páginas: su primera lectura es la que cuenta.</string>
+    <string name="library_corpus_meta">%1$s · %2$s</string>
+    <string name="library_corpus_unread">sin leer</string>
+    <string name="library_corpus_started">empezado</string>
+    <string name="library_corpus_read">leído · %1$s</string>
+    <string name="library_corpus_reserved">reservado</string>
+    <string name="library_corpus_for_baseline">Para la línea base</string>
+    <string name="library_corpus_for_transfer">Para la transferencia</string>
+    <string name="library_corpus_for_unknown">Reservado</string>
+    <string name="library_corpus_measure">Medir</string>
+
+    <!-- Los vacíos van dentro de su pestaña (G674): las pestañas siguen y el corpus se puede abrir. -->
+    <string name="library_empty">Todavía no hay ningún libro tuyo. Importa un archivo, pega un texto o vigila una carpeta del móvil.</string>
+    <string name="library_empty_shelf">Ningún libro en «%1$s».</string>
+    <string name="library_no_matches_books">Ningún libro coincide.</string>
+    <string name="library_no_matches_authors">Ningún autor coincide.</string>
+    <string name="library_no_matches_series">Ninguna serie coincide.</string>
+    <string name="library_no_matches_corpus">Ningún texto del corpus coincide.</string>
+    <string name="library_no_authors">Ningún libro tiene autor.</string>
+    <string name="library_no_series_any">Ningún libro tiene serie.</string>
+
+    <!-- «Añadir» -->
+    <string name="library_add">Añadir</string>
+    <string name="library_add_title">Añadir a la biblioteca</string>
+    <string name="library_import_file">Importar un archivo</string>
+    <string name="library_paste_text">Pegar un texto</string>
+
+    <!--
+      La carpeta vigilada (G615, G648–G651): se elige con el selector del sistema y solo se lee, sin red ni permiso de
+      almacenamiento (regla 7). Se mira al abrir la biblioteca y, al volver a ella, si hace un rato de la última vez
+      (G673). Nada se importa sin pedirlo, y todo pasa por la revisión. El tope de library_watched_truncated es el de
+      FolderWalk.MAX_ENTRIES en :data:library: si cambia allí, cambia aquí.
+    -->
+    <string name="library_watch_folder">Vigilar una carpeta…</string>
+    <string name="library_watch_change">Cambiar la carpeta vigilada («%1$s»)</string>
+    <string name="library_watch_change_unnamed">Cambiar la carpeta vigilada</string>
+    <string name="library_watch_forget">Dejar de vigilar</string>
+    <string name="library_watch_hint">Lectio mira la carpeta al abrir la biblioteca y avisa de los libros nuevos. No importa ninguno hasta que se lo pidas.</string>
+    <plurals name="library_watched_fresh">
+        <item quantity="one">%1$d libro nuevo en «%2$s»</item>
+        <item quantity="other">%1$d libros nuevos en «%2$s»</item>
+    </plurals>
+    <string name="library_watched_fresh_note">Tu carpeta vigilada. Se importan pasando por la revisión.</string>
+    <string name="library_watched_truncated">Se miraron las primeras 2.000 entradas de tu carpeta.</string>
+    <string name="library_watched_view">Ver</string>
+    <string name="library_watched_lost">Lectio ya no puede leer tu carpeta vigilada</string>
+    <string name="library_watched_lost_note">Elígela otra vez para seguir vigilándola.</string>
+    <string name="library_watched_choose_again">Elegir</string>
+    <string name="library_watched_sheet_title">Libros nuevos en tu carpeta</string>
+    <string name="library_watched_sheet_note">Descartar uno lo quita de este aviso; el archivo sigue en tu carpeta.</string>
+    <string name="library_watched_none">No queda ningún libro nuevo.</string>
+    <string name="library_watched_import">Importar</string>
+    <string name="library_watched_dismiss">Descartar</string>
+    <string name="library_watched_dismiss_all">Descartar todos</string>
+    <string name="library_folder_refused">El sistema no dio permiso para leer esa carpeta, así que no se vigila.</string>
+    <string name="library_folder_failed">No se pudo guardar el cambio de la carpeta vigilada.</string>
+    <string name="library_folder_no_picker">Este móvil no tiene un selector de carpetas con el que elegirla.</string>
+    <string name="library_watched_not_saved">No se pudo guardar que lo descartaste: sigue en el aviso.</string>
 
     <!-- ficha del texto (docs/05 §6, docs/10 §70d) -->
     <string name="library_detail_missing">Ese texto ya no está en la biblioteca.</string>

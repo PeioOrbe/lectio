@@ -170,9 +170,9 @@ private fun factsText(header: TextHeader): String {
     return stringResource(R.string.library_detail_facts_chapters, source, words, chapters)
 }
 
-/** «Episodios nacionales · 1», «· 2,5» con la coma del idioma; sin número, el nombre solo. */
+/** «Episodios nacionales · 1», «· 2,5» con la coma del idioma; sin número, el nombre solo. También en la lista. */
 @Composable
-private fun seriesText(series: SeriesLabel): String {
+internal fun seriesText(series: SeriesLabel): String {
     val index = series.index ?: return series.name
     val number = NumberFormat.getNumberInstance(LocalConfiguration.current.locales[0]).format(index)
     return stringResource(R.string.library_detail_series_index, series.name, number)

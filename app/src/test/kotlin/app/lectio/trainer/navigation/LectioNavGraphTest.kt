@@ -158,6 +158,52 @@ class LectioNavGraphTest {
     }
 
     /**
+     * **Un nuevo de la carpeta vigilada se importa una sola vez y lleva su documento con la clave que lee su modelo**
+     * (G649). `ImportFileViewModel` pide `savedState["watchedDocumentId"]`: renombrar el campo de la ruta compila y la
+     * importación leería null, así que el documento importado seguiría saliendo como nuevo para siempre sin que nada
+     * fallara. Y dos toques en «Importar» no dejan dos importaciones: el segundo reutiliza la entrada.
+     */
+    @Test
+    fun unNuevoDeLaCarpetaSeImportaUnaVezConSuDocumentoConLaClaveQueLeeSuModelo() {
+        nav.navigate(Library())
+        nav.importWatched(WATCHED_URI, WATCHED_DOCUMENT)
+        val first = topId()
+        nav.importWatched(WATCHED_URI, WATCHED_DOCUMENT)
+
+        stack() shouldBe listOf("Home", "Library", "ImportFile")
+        topId() shouldBe first
+        val arguments = checkNotNull(nav.currentBackStackEntry).arguments
+        withClue("ImportFileViewModel lee savedState[\"watchedDocumentId\"]") {
+            arguments?.getString("watchedDocumentId") shouldBe WATCHED_DOCUMENT
+        }
+        arguments?.getString("uri") shouldBe WATCHED_URI
+    }
+
+    /**
+     * **Los enlaces de autor y serie** (G661): la biblioteca abierta en un autor **sustituye** a la de debajo y lleva
+     * el autor con la clave que lee `LibraryViewModel` (`savedState["author"]`); sin biblioteca debajo, se apila.
+     */
+    @Test
+    fun laBibliotecaEnUnAutorSustituyeALaDeDebajoYLlevaSuAutor() {
+        nav.navigate(Library())
+        nav.navigate(TextDetail(TEXT))
+        nav.showInLibrary(author = AUTHOR)
+
+        stack() shouldBe listOf("Home", "Library")
+        withClue("LibraryViewModel lee savedState[\"author\"]") {
+            checkNotNull(nav.currentBackStackEntry).arguments?.getString("author") shouldBe AUTHOR
+        }
+
+        nav.popBackStack<Library>(inclusive = true)
+        nav.navigate(TextDetail(TEXT))
+        nav.showInLibrary(series = SERIES)
+        withClue("sin biblioteca debajo, la del enlace se apila encima de la ficha") {
+            stack() shouldBe listOf("Home", "TextDetail", "Library")
+        }
+        checkNotNull(nav.currentBackStackEntry).arguments?.getString("series") shouldBe SERIES
+    }
+
+    /**
      * **Un fichero importado se lee de corrido** (fase 9): es el recorrido del criterio 6 de docs/08 §8,
      * importar un PDF y leerlo sin decidir a mano cuánto. Antes el lector abría el primer trozo suelto, con su
      * resumen y sus preguntas, y nada fallaba: el lector de corrido existía y la llamada de importar no lo pedía.
@@ -704,6 +750,10 @@ class LectioNavGraphTest {
         const val CHUNK = "k2"
         const val SESSION = "s1"
         const val CHAPTER = "ch3"
+        const val WATCHED_URI = "content://tree/Libros/document/Libros%2Ftrafalgar.epub"
+        const val WATCHED_DOCUMENT = "Libros/trafalgar.epub"
+        const val AUTHOR = "Benito Pérez Galdós"
+        const val SERIES = "Episodios nacionales"
 
         /** La primera palabra de la página desde la que se entrena, y la siguiente a la última que vio el RSVP. */
         const val START_WORD = 37
@@ -732,6 +782,8 @@ class LectioNavGraphTest {
             Wire("BookReader", "onOpenQuiz", "openQuizOverPages"),
             Wire("Reader", "onStoppedAt", "handBackToPages"),
             Wire("Reader", "onNewSitting", "withdrawPagesReturn"),
+            // la biblioteca (capa E): un nuevo de la carpeta vigilada, una sola importación
+            Wire("Library", "onImportWatched", "importWatched"),
         )
 
         /** Las únicas funciones que pueden navegar a esos cuatro destinos; `readPastedText` sustituye a pegar. */

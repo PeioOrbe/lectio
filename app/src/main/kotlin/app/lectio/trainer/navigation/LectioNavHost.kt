@@ -106,7 +106,7 @@ internal fun NavGraphBuilder.lectioGraph(
         HomeRoute(
             onTrain = { navController.navigate(Train) },
             onOpenProfile = { navController.navigate(Profile) },
-            onOpenLibrary = { navController.navigate(Library) },
+            onOpenLibrary = { navController.navigate(Library()) },
             onImportFile = { navController.navigate(ImportFile()) },
             onPasteText = { navController.navigate(Import()) },
             onOpenText = { textId -> navController.navigate(TextDetail(textId)) },
@@ -155,6 +155,9 @@ internal fun NavGraphBuilder.lectioGraph(
         LibraryRoute(
             onOpenText = { textId -> navController.navigate(TextDetail(textId)) },
             onImportFile = { navController.navigate(ImportFile()) },
+            // un nuevo de la carpeta vigilada (G649): la importación de siempre, que lo da por visto al guardarlo; un
+            // doble toque en «Importar» no deja dos importaciones
+            onImportWatched = navController::importWatched,
             onPasteText = { navController.navigate(Import()) },
             onBack = { navController.goBackFrom<Library>() },
         )
@@ -332,7 +335,7 @@ internal fun NavGraphBuilder.lectioGraph(
         // debajo: el resumen, al terminar, vuelve aquí, donde el plan ya es el de la próxima.
         TrainRoute(
             onStartSession = navController::showSessionHost,
-            onOpenLibrary = { navController.navigate(Library) },
+            onOpenLibrary = { navController.navigate(Library()) },
             onImportFile = { navController.navigate(ImportFile()) },
             onBack = { navController.goBackFrom<Train>() },
         )

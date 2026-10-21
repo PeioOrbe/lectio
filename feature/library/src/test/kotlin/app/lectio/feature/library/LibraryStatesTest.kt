@@ -10,6 +10,8 @@ import io.kotest.matchers.shouldBe
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,12 +19,12 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 
 /**
- * Lo elegido y lo consultado (docs/05 §6): el campo de búsqueda y los chips se pintan con lo que el
- * usuario acaba de hacer; la lista llega cuando el dominio contesta.
+ * Lo elegido y lo consultado (docs/05 §6): el campo de búsqueda y los filtros se pintan con lo que el usuario acaba de
+ * hacer; la lista llega cuando el dominio contesta.
  *
- * El invariante que se prueba es el que costaba letras al escribir: **el `filters` del estado es
- * siempre el último elegido**, sin esperar a ninguna consulta. Cuando el texto del campo salía de
- * la respuesta del dominio, cada tecla lo repintaba con el valor anterior.
+ * El invariante que se prueba es el que costaba letras al escribir: **el `filters` del estado es siempre el último
+ * elegido**, sin esperar a ninguna consulta. Cuando el texto del campo salía de la respuesta del dominio, cada tecla lo
+ * repintaba con el valor anterior.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryStatesTest : StringSpec({
@@ -31,7 +33,7 @@ class LibraryStatesTest : StringSpec({
         runTest {
             val world = World()
 
-            world.states().test {
+            world.states(backgroundScope).test {
                 awaitItem().filters.query shouldBe ""
 
                 world.chosen.value = LibraryFilters(query = "m")
@@ -57,7 +59,7 @@ class LibraryStatesTest : StringSpec({
             val world = World()
             val word = "memoria"
 
-            world.states().test {
+            world.states(backgroundScope).test {
                 awaitItem()
 
                 word.indices.forEach { index ->
@@ -80,15 +82,15 @@ class LibraryStatesTest : StringSpec({
         runTest {
             val world = World()
 
-            world.states().test {
+            world.states(backgroundScope).test {
                 awaitItem()
 
                 world.chosen.value = LibraryFilters(genres = setOf(TextGenre.ENSAYO))
                 val chosen = awaitItem()
                 chosen.filters.genres shouldBe setOf(TextGenre.ENSAYO)
 
-                // Sin búsqueda escrita la consulta sale sin espera, así que el género elegido llega
-                // a `appliedFilters` en este mismo estado o en el siguiente, sin mover el reloj.
+                // Sin búsqueda escrita la consulta sale sin espera, así que el género elegido llega a
+                // `appliedFilters` en este mismo estado o en el siguiente, sin mover el reloj.
                 val applied = if (chosen.appliedFilters.genres.isEmpty()) awaitItem() else chosen
                 applied.appliedFilters.genres shouldBe setOf(TextGenre.ENSAYO)
                 world.asked.last() shouldBe ""
@@ -98,7 +100,7 @@ class LibraryStatesTest : StringSpec({
         }
     }
 
-    "la lista del dominio se traduce a lo que pinta la pantalla" {
+    "la lista del dominio se traduce a filas, y un libro sin su lugar todavía no inventa número" {
         runTest {
             val world = World()
             world.entries.value = listOf(
@@ -110,27 +112,28 @@ class LibraryStatesTest : StringSpec({
                 ),
             )
 
-            world.states().test {
+            world.states(backgroundScope).test {
                 val state = awaitItem()
 
                 state.loading shouldBe false
-                state.items.map { it.title } shouldContainExactly listOf("Sobre la memoria")
-                state.items.single().lastRead shouldBe LastRead.DaysAgo(1)
+                state.books.map { it.title } shouldContainExactly listOf("Sobre la memoria")
+                state.books.single().lastRead shouldBe LastRead.DaysAgo(1)
+                state.books.single().where shouldBe BookWhere.Reading
 
                 cancelAndIgnoreRemainingEvents()
             }
         }
     }
 
-    "abrir el panel de filtros no vuelve a consultar nada" {
+    "abrir la hoja de filtros no vuelve a consultar nada" {
         runTest {
             val world = World()
 
-            world.states().test {
-                awaitItem().filtersExpanded shouldBe false
+            world.states(backgroundScope).test {
+                awaitItem().filtersOpen shouldBe false
 
-                world.panels.value = LibraryPanels(filtersExpanded = true)
-                awaitItem().filtersExpanded shouldBe true
+                world.view.value = LibraryView(filtersOpen = true)
+                awaitItem().filtersOpen shouldBe true
                 world.asked shouldContainExactly listOf("")
 
                 cancelAndIgnoreRemainingEvents()
@@ -142,19 +145,26 @@ class LibraryStatesTest : StringSpec({
 /** El dominio de mentira: una lista que se puede cambiar y el registro de lo que se le preguntó. */
 private class World {
     val chosen = MutableStateFlow(LibraryFilters())
-    val panels = MutableStateFlow(LibraryPanels())
+    val view = MutableStateFlow(LibraryView())
     val entries = MutableStateFlow(emptyList<LibraryEntry>())
     val asked = mutableListOf<String>()
 
-    fun states(): Flow<LibraryUiState> = libraryStates(
+    fun states(scope: CoroutineScope): Flow<LibraryUiState> = libraryStates(
         chosen = chosen,
-        panels = panels,
-        clock = Clock.fixed(NOW, ZoneId.of("Europe/Madrid")),
-        presentation = LibraryPresentation(searchDebounceMillis = DEBOUNCE),
-    ) { filter: LibraryFilter ->
-        asked += filter.query
-        entries
-    }
+        view = view,
+        sources = LibrarySources(
+            library = { filter: LibraryFilter ->
+                asked += filter.query
+                entries
+            },
+        ),
+        env = LibraryEnv(
+            clock = Clock.fixed(NOW, ZoneId.of("Europe/Madrid")),
+            locale = Locale.forLanguageTag("es-ES"),
+            presentation = LibraryPresentation(searchDebounceMillis = DEBOUNCE),
+        ),
+        scope = scope,
+    )
 }
 
 private const val DEBOUNCE = 150L
