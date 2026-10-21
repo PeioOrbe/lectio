@@ -195,7 +195,7 @@ private fun HeaderNotes(
     header: TextHeader,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.fillMaxWidth().padding(bottom = NOTES_GAP), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!header.genreByUser) {
             // El género lo propuso la heurística; hasta que el usuario elija, sigue siendo una
             // propuesta (§71b) y, como tal, una afirmación de la app con su etiqueta (P2, docs/00 §3).
@@ -419,7 +419,9 @@ private fun ContinueButtons(
             }
         }
         Text(
-            stringResource(R.string.library_detail_buttons_note),
+            stringResource(
+                if (anyReading) R.string.library_detail_buttons_note else R.string.library_detail_buttons_note_start,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -477,3 +479,6 @@ private val ICON_SIZE = 20.dp
 
 /** El 100 % de la barra. */
 private const val FULL = 100f
+
+/** El aire entre las etiquetas de la cabecera y la línea de progreso, que si no quedaban pegadas. */
+private val NOTES_GAP = 12.dp

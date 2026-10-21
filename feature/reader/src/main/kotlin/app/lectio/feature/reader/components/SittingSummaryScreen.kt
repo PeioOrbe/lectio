@@ -107,7 +107,13 @@ fun SittingSummaryScreen(
                 pluralStringResource(R.plurals.reader_sitting_chunks, summary.chunksFinished, summary.chunksFinished),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Text(stringResource(R.string.reader_sitting_unmeasured_note), style = MaterialTheme.typography.bodySmall)
+            // sin ninguna palabra no hay velocidad, y decir que «esta velocidad» va sin comprensión la contradiría
+            if (wpm != null) {
+                Text(
+                    stringResource(R.string.reader_sitting_unmeasured_note),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             if (summary.bookFinished) BookEndActions(summary, onIntent) else StoppedActions(onIntent)
             // llega tarde, como la oferta del libro: debajo de los botones, para no moverlos (ChapterQuizOffer)
             summary.chapterQuiz?.let { ChapterQuizOffer(it, withNote = !summary.offerBookQuiz, onIntent) }

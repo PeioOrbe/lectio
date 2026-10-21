@@ -98,7 +98,7 @@
     <string name="library_corpus_open">Ver</string>
 
     <!-- Los vacíos van dentro de su pestaña (G674): las pestañas siguen y el corpus se puede abrir. -->
-    <string name="library_empty">Todavía no hay ningún libro tuyo. Importa un archivo, pega un texto o vigila una carpeta del móvil.</string>
+    <string name="library_empty">Todavía no hay ningún libro tuyo. Importa un archivo, pega un texto o vigila una carpeta de este dispositivo.</string>
     <string name="library_empty_shelf">Ningún libro en «%1$s».</string>
     <string name="library_no_matches_books">Ningún libro coincide.</string>
     <string name="library_no_matches_authors">Ningún autor coincide.</string>
@@ -178,6 +178,7 @@
     <string name="library_start_reading">Empezar a leer</string>
     <string name="library_detail_train">Entrenar</string>
     <string name="library_detail_buttons_note">«Seguir leyendo» abre las páginas del libro; «Entrenar», el RSVP de corrido. Los dos siguen en la misma palabra.</string>
+    <string name="library_detail_buttons_note_start">«Empezar a leer» abre las páginas del libro; «Entrenar», el RSVP de corrido. Los dos empiezan en la misma palabra.</string>
     <string name="library_read_in_pages">Leer en páginas</string>
     <string name="library_read">Leer</string>
     <string name="library_chapters">Capítulos</string>
