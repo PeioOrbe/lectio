@@ -936,3 +936,13 @@ Con lo que queda de una sesión (doc. 02 §8.10, doc. 04 §9.8, G768), según la
 - **Lo que no se guardó no se inventa**: de una carga sin medir, solo lo que dicen los discos leídos; de una duda, qué se contestó y cuándo, no por qué se preguntó; y una sesión cerrada al descubrir que el proceso murió no tiene hora de fin.
 - **Los clips no se prometen**: sin clips, el registro dice cuándo se pedirán, o que no se pedirán nunca —el modo de prueba, y una definitiva cuya grabación ya no está en ningún sitio (G775)—.
 - `ForbiddenClaimsTest` y `TranslationsTest` pasan sobre las cadenas nuevas.
+
+### 11.8 Lo que cambió con la revisión de la fase 12 (21-10-2026)
+
+- **«Mantén pulsado para parar» va siempre en la mitad derecha** de la barra de abajo, en serie y en el descanso, con «Corregir esta serie» a su izquierda cuando toca (G787): un cambio de panel mientras se mantiene ya no lo quita de debajo del dedo.
+- **Las preguntas no aceptan toques hasta 400 ms 🟦 después de aparecer**, sin atenuarse para no parpadear, y se desactivan mientras se guarda (G785). «Contestarlas ahora» también.
+- **La tarjeta del PC tiene dos estados más**: «El PC responde en modo de prueba» —cuenta lo que dice un guion, no mide nada, y con él no se sube ni se ordena ninguna sesión—, destacada como aviso; y «El PC no admite la red de la tableta», que se arregla en el PC con `LECTIO_FUERZA_ALLOW` (G778, G779). «Probar conexión» los dice igual.
+- **El acceso «Fuerza» abre Fuerza** aunque Lectio dev siga viva, y el icono de la app no tapa una grabación en marcha (G786).
+- **El permiso de la cámara**: cerrar el diálogo sin elegir deja «Permitir la cámara», no «Android ya no vuelve a preguntar».
+- **El peso corporal** dice los dos instantes entre los que vale («entre el 5 oct a las 8:00 y el 19 oct a las 8:00»).
+- **Una sesión sin ningún fotograma** dice «No se grabó nada», en la lista y en «Sesión terminada»; una definitiva sin series, que su grabación se queda porque no hay clips que guardar.

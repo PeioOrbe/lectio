@@ -1717,7 +1717,7 @@ Los dos umbrales que faltaban se añadieron al final (13 y 14) y no junto al pri
 
 **La restauración** (`StrengthRestorePlan`; G711, G724, G737):
 
-- **Todo lo de una sesión entra con ella, y solo con ella.** Una sesión que ya está aquí conserva su pasada: sus series, sus reps y sus dudas; las de la copia para esa sesión no se escriben y se cuentan como **ya presentes**. Las que cuelgan de una sesión que no está ni en la copia ni aquí son **huérfanas**. Los pesos corporales entran enteros.
+- **Todo lo de una sesión entra con ella, y solo con ella.** Una sesión que ya está aquí conserva su pasada: sus series, sus reps y sus dudas; las de la copia para esa sesión no se escriben: las que también están aquí se cuentan como **ya presentes**, y las que aquí no están —respuestas, correcciones u otra pasada— tienen su propio aviso, `StrengthRowsNotApplied` (G782). Las que cuelgan de una sesión que no está ni en la copia ni aquí son **huérfanas**. Los pesos corporales entran enteros.
 - **Con `IGNORE`, como todo**: una sesión que ya está no se pone al día con la copia aunque la copia sea más nueva —definitiva allí y provisional aquí—, y el informe lo dice.
 - **La fuerza se escribe en su transacción, y la de la lectura va dentro**, la última: si una lanza, la otra no queda escrita. Queda la ventana entre los dos `commit`.
 - **Las sesiones de fuerza no cuentan para el cambio de dispositivo**: ese aviso marca una discontinuidad de la lectura.
@@ -1768,7 +1768,7 @@ La capa D **tampoco cambia el esquema**: `strength.db` sigue en la v1. Lo que a�
 
 **Tampoco cambia el esquema**: todo lo que necesita la E ya estaba en la v1.
 
-- **Los clips**: `strength_set.clipName` y `clipSha256`, los que dio el corte del PC (`setClip`, una actualización por id que no hace nada si la serie ya no está).
+- **Los clips**: `strength_set.clipName` y `clipSha256`, los que dio el corte del PC (`setClip`, una actualización por id que no hace nada si la serie ya no está). Una respuesta no los toca nunca: escribe solo sus nueve columnas (`answerSet`, G776).
 - **El borrado de la grabación de la tableta**: `strength_session.videoDeletedAt`, solo la primera vez. `videoFileName` **se queda**, como el nombre de lo que hubo: lo que dice si la grabación sigue en la tableta es `videoDeletedAt`.
 - **El peso corporal**: una fila nueva de `body_weight` por cada uno que se apunta, nunca una reescrita, y solo entre 30 y 250 kg 🟦: fuera de ahí no se apunta nada.
 - **Los discos**: su nombre, su color (`colorArgb`, de una foto), su diámetro y su grosor, en `StrengthPreferences.discs`, que la próxima sesión congela; las anteriores conservan el suyo.

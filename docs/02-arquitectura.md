@@ -746,7 +746,7 @@ Tras una primera instalación, el script recuerda dos cosas que no puede hacer �
 
 ## 8. La fuerza: el servicio del PC y el enlace (fase 12)
 
-Escrito con la capa B de la fase 12 (16 y 17-10-2026), después de compilarla, ampliado con la D (17-10-2026): la sesión en vivo (§8.8) y el cable USB como camino del usuario (§8.9), y con la E: los clips y el borrado (§8.10). El contrato de los dos lados, byte a byte y mensaje a mensaje, es **`pc/fuerza/protocol.md`**, con sus ejemplos sintéticos en `pc/fuerza/protocol/examples/`: aquí va el porqué y el reparto. Las decisiones, G741–G754, G755–G764 y G765–G775 en doc. 09 §20.
+Escrito con la capa B de la fase 12 (16 y 17-10-2026), después de compilarla, ampliado con la D (17-10-2026): la sesión en vivo (§8.8) y el cable USB como camino del usuario (§8.9), y con la E: los clips y el borrado (§8.10). El contrato de los dos lados, byte a byte y mensaje a mensaje, es **`pc/fuerza/protocol.md`**, con sus ejemplos sintéticos en `pc/fuerza/protocol/examples/`: aquí va el porqué y el reparto. Las decisiones, G741–G754, G755–G764, G765–G775 y, de la revisión, G776–G788 en doc. 09 §20.
 
 ### 8.1 El reparto
 

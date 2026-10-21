@@ -290,6 +290,7 @@ Ninguna de estas cifras se enseña como medida: deciden **qué se pregunta, cuá
 | **La lectura de un color: 400 ms para que la cámara se asiente, 5 fotogramas de media, 3 s como mucho, y un recuadro de 0,15 del lado corto** | 🟦 **HIPÓTESIS DE ESTA APP** | Para que la exposición automática se asiente antes de medir y una sola imagen no decida; el recuadro, lo bastante pequeño para caber en el papel del canto sostenido delante de la cámara |
 | **El corte de los clips, 300 s; la descarga, 1 GiB como mucho** | 🟦 **HIPÓTESIS DE ESTA APP** | Cortar es leer gigas y escribir MP4: como comprobar una subida (§2.20, capa B). El tope de la descarga es una defensa contra un servidor que no acaba, no una medida: a la tasa de fábrica son casi 18 minutos de clip |
 | **El eje de la mejor serie del panel abarca 10 kg como poco** | 🟦 **HIPÓTESIS DE ESTA APP** | Lo que va de una carga a la siguiente con los discos del usuario, dos de 5 kg. Con menos, medio kilo de peso corporal en las dominadas llenaría el gráfico entero y parecería un salto |
+| **Los botones de una pregunta no aceptan toques hasta 400 ms después de aparecer** (revisión de la fase 12, G785) | 🟦 **HIPÓTESIS DE ESTA APP** | Más que lo que separa los dos toques de un doble toque o el rebote de un dedo sudado (unos 100–300 ms), y menos de lo que tarda en leerse una pregunta nueva: nadie la contesta antes de verla |
 
 ---
 
