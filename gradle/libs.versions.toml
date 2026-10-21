@@ -22,7 +22,7 @@ kotlin = "2.4.21"
 ksp = "2.3.12"
 hilt = "2.60.1"
 protobufPlugin = "0.10.0"
-androidJunit5 = "2.0.1"
+androidJunit5 = "2.0.2"
 detekt = "1.23.8"
 ktlint = "14.2.0"
 kover = "0.9.11"
@@ -73,7 +73,7 @@ protobuf = "4.36.2"
 # PdfBox-Android: la última es de enero de 2023, sobre PDFBox 2.0.27 (docs/10 §59d). Apache-2.0.
 pdfboxAndroid = "2.0.27.0"
 # commonmark-java, para el Markdown (docs/05 §2.3). BSD-2-Clause.
-commonmark = "0.30.0"
+commonmark = "0.30.1"
 # Jsoup (fase 11, comprobada en Maven Central el 16-10-2026), para el XHTML de los EPUB: lo que se lee de
 # un capítulo, sus cursivas y sus citas (docs/05 §2.2, G598, G600). MIT. La 1.21.1 y no la última (1.23.2)
 # porque es la que fija G600. Solo la usa :data:ingest-epub, y solo para analizar bytes del ZIP: sabe abrir
