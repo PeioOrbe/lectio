@@ -131,6 +131,140 @@ class DetectorSettings:
 DETECTOR = DetectorSettings()
 
 
+# --------------------------------------------------------------------------------- el lector de los discos (capa C2a)
+#
+# La carga por el grosor de los discos (contrato de la C2a, §4): con la barra quieta en los soportes, el ancho del canto
+# de cada pila, con el diámetro común de los discos como regla. Todas las cifras son 🟦 —ningún vídeo real las ha
+# medido— y van en el `thresholdsHash` (`thresholds_hash`), como las del detector. Su porqué, en el contrato (§10.2).
+
+# El nombre corto del lector en el id del analizador: `…+rtmpose-<modelo>+discos-grosor1`.
+DISC_READER_TAG = "discos-grosor1"
+# El `method` de los `load` que salen de él (protocol.md §3.4): la tableta lo distingue de la lectura por color.
+THICKNESS_METHOD = "thickness_v1"
+
+
+@dataclass(frozen=True)
+class DiscReaderSettings:
+    """Las cifras del lector de los discos (`fuerza/detector/discs/`), todas 🟦. Las distancias en `_h` van en alturas
+    de disco (H, el diámetro en píxeles); las de `_shoulders`, en anchos de hombros (A); las de `_mm`, en milímetros."""
+
+    enabled: bool = True
+    focal_px: float = 690.0  # ~76° en horizontal de pie; el comentario de min_torso_px implica ~1.750: lo decide el primer vídeo
+    collar_gap_mm: float = 1310.0  # L: entre las caras interiores de los collarines de una barra olímpica de 20 kg
+    shoulder_mm: float = 360.0  # entre los dos puntos de hombro de COCO: la escala antes de medir ninguna pila
+    height_search: tuple[float, float] = (0.5, 2.0)  # H buscada, en veces H_esp (la escala del cuerpo es mala)
+    grip_wrist_span_shoulders: tuple[float, float] = (0.8, 4.0)
+    grip_still_seconds: float = 0.5
+    grip_still_shoulders: float = 0.05
+    line_max_tilt_deg: float = 15.0
+    search_out_shoulders: float = 2.5
+    stack_score_ratio: float = 4.0
+    stack_min_px: float = 4.0
+    pair_height_match: float = 0.06
+    pair_center_tolerance_h: float = 0.15
+    sleeve_mm: float = 50.0
+    sleeve_len_mm: float = 400.0
+    sleeve_coverage: float = 0.6
+    sleeve_shaft_ratio: tuple[float, float] = (1.4, 2.2)
+    sleeve_stack_match: tuple[float, float] = (0.75, 1.25)
+    sleeve_height_tolerance: float = 0.15
+    max_zones: int = 3
+    max_candidates: int = 2
+    candidate_max_seconds: float = 120.0
+    confirm_release_seconds: float = 0.5
+    lift_min_h: float = 0.04
+    lift_max_drop_h: float = 0.02
+    lift_height_change: float = 0.02
+    lift_window_seconds: float = 0.6
+    camera_patch_px: int = 128
+    camera_patches: int = 2
+    camera_peak_min: float = 0.3
+    camera_agree_px: float = 1.0
+    camera_unknown_max_seconds: float = 1.0
+    camera_shift_max_px: float = 2.0
+    still_step_px: float = 1.0
+    still_max_px: float = 0.5
+    lost_frames: int = 2
+    touch_inner_h: float = 0.15
+    touch_outer_h: float = 0.6
+    touch_vertical_h: float = 0.4
+    touch_min_frames: int = 3
+    box_touch_seconds: float = 1.0
+    box_touch_gap_frames: int = 2
+    coverage_min: float = 0.8
+    away_max_seconds: float = 90.0
+    min_still_seconds: float = 1.0
+    reemit_seconds: float = 2.0
+    reemit_confidence_delta: float = 0.02
+    window_max_seconds: float = 20.0
+    final_min_still_seconds: float = 0.5
+    band_u: tuple[float, float] = (0.40, 0.90)
+    row_trim: float = 0.20
+    rows_per_block: int = 4
+    profile_step_mm: float = 0.5
+    step_window_px: float = 2.0
+    fold_snr_min: float = 5.0
+    rim_ratio: tuple[float, float] = (0.6, 1.4)
+    profile_noise_floor_gray: float = 0.8
+    sigma_short_mm: float = 3.0
+    mean_gap_mm: float = 0.5
+    sigma_delta_mm: float = 3.0
+    sigma_tau_mm: float = 1.5
+    sigma_gap_mm: float = 1.0
+    sigma_scale: float = 0.015
+    uncalibrated_sigma_factor: float = 2.0
+    joints_visible_prior: float = 0.3
+    groove_sigma_mm: float = 2.0
+    groove_amp_gray: float = 10.0
+    asymmetric_prior: float = 0.02
+    empty_other_likelihood: float = 1e-3
+    stack_empty_likelihood: float = 1e-6
+    empty_confidence_cap: float = 0.80  # los dos lados vacío afirmado, con la escala de la manga (§4.6)
+    alternative_min_probability: float = 0.01
+    max_configs_per_side: int = 1000
+    diameter_spread_mm: float = 5.0
+    same_state: float = 0.9999
+    same_across: float = 0.99
+    same_unsure: float = 0.40
+    same_changed: float = 0.02
+    change_tolerance_mm: float = 4.0
+    change_sigmas: float = 3.0
+    change_big_mm: float = 10.0
+    profile_correlation_min: float = 0.9
+    # --- Añadidas al escribir el lector (no estaban en el contrato de la C2a, §4.9): cifras que el código necesita y
+    # que, como las demás, van en el `thresholdsHash`. Su porqué, junto a donde se usan.
+    gross_error_probability: float = 0.05  # configs: un ancho medido que es basura (el arco o un poste por pliegue)
+    # Las del texto del contrato (§4.3–§4.5) que su §4.9 no recogía:
+    keypoint_min_score: float = 0.3  # las muñecas y los hombros cuentan con esta confianza
+    stack_run_height: float = 0.03  # una pila: columnas con h coherente a ±3 %…
+    stack_run_center_px: float = 2.0  # …y el eje a ±2 px
+    sleeve_run_height: float = 0.10  # una manga: ±10 %…
+    sleeve_run_center_px: float = 2.0  # …y ±2 px
+    shaft_hand_shoulders: float = 0.3  # el eje entre las manos, fuera de ±0,3·A de cada muñeca
+    edge_noise_ratio: float = 4.0  # un borde aparece si su pico pasa de esto por el ruido
+    edge_track_px: float = 3.0  # el seguimiento de los bordes de arriba y abajo, a ±3 px del anterior
+    outer_track_px: float = 4.0  # el del extremo exterior, a ±4 px
+    place_tolerance_h: float = 0.2  # un lado está en su sitio si sus bordes no saltan más de 0,2·H
+    outer_window_px: float = 3.0  # la medida del extremo exterior por fila, a ±3 px del seguimiento
+    profile_margin_mm: float = 20.0  # el perfil, de −20 mm a W_max + E_max + 20 mm
+    # Las que puso el código del lector, con su porqué donde se usan:
+    search_coarse_px: float = 2.0  # locate: la rejilla gruesa de (h, t0)
+    search_fine_height_px: tuple[float, float] = (4.0, 0.5)  # la fina de h: ±4 px en pasos de 0,5
+    search_fine_center_px: tuple[float, float] = (4.0, 1.0)  # la de t0: ±4 px en pasos de 1
+    shaft_search_h: tuple[float, float] = (0.01, 0.06)  # la semialtura del eje que se busca, en H_esp
+    run_height_floor_px: float = 0.75  # una racha no pide menos que esto de coherencia en h (mangas de 5 px)
+    sleeve_step_columns: int = 6  # el escalón del collarín: alguna de estas columnas de dentro no es la manga
+    sleeve_gap_columns: int = 3  # columnas seguidas que no casan y no cortan una manga
+    outer_reach_h: float = 0.35  # el extremo exterior de las bandas, hasta esto fuera del final de la racha
+    edge_window_h: float = 0.08  # measure: los bordes de arriba y abajo por columna, a esto de lo seguido
+    fallback_diameter_mm: float = 450.0  # sin diámetro: el de un disco olímpico, para buscar y comparar
+    arc_alignment_q: float = 0.15  # el arco lejano, en la misma q en las dos mitades de la banda
+    run_width_tolerance: tuple[float, float] = (15.0, 0.3)  # el pliegue, a esto del ancho de la racha (mm, fracción)
+
+
+DISC_READER = DiscReaderSettings()
+
+
 @dataclass(frozen=True)
 class ModelSpec:
     """Un modelo del detector, fijado: de dónde se baja, el SHA-256 del zip y el del ONNX que se lee (`models.py`).
@@ -206,11 +340,17 @@ LIVE_QUEUE_MAX_BYTES = 256 * 1024 * 1024
 STOP_DRAIN_SECONDS = 5.0
 
 
-def thresholds_hash(settings: DetectorSettings = DETECTOR, models: tuple[ModelSpec, ...] = MODELS) -> str:
-    """El `thresholdsHash` del analizador: el SHA-256 de las cifras del detector y de los SHA-256 de los modelos, en un
-    JSON canónico (claves ordenadas, compacto). Cambiar una cifra o un modelo lo cambia."""
+def thresholds_hash(
+    settings: DetectorSettings = DETECTOR,
+    models: tuple[ModelSpec, ...] = MODELS,
+    discs: DiscReaderSettings = DISC_READER,
+) -> str:
+    """El `thresholdsHash` del analizador: el SHA-256 de las cifras del detector, las del lector de los discos (capa
+    C2a) y los SHA-256 de los modelos, en un JSON canónico (claves ordenadas, compacto). Cambiar una cifra o un modelo
+    lo cambia."""
     canonical = {
         "detector": asdict(settings),
+        "discs": asdict(discs),
         "models": {model.name: model.sha256 for model in models},
     }
     text = json.dumps(canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=True)

@@ -75,9 +75,18 @@ def test_installer_installs_pyav_and_checks_that_it_imports() -> None:
     assert folders == ["detector"]
     for folder in folders:
         assert f"'fuerza\\{folder}\\*.py'" in installer, folder
-        inner = [path for path in (ROOT / "fuerza" / folder).iterdir() if path.is_dir() and path.name != "__pycache__"]
-        assert not inner
     assert (ROOT / "fuerza" / "clips.py").is_file()
+
+
+def test_installer_copies_every_subfolder_of_the_detector() -> None:
+    # Las subcarpetas de una subcarpeta, también (capa C2a: el lector de los discos): sin ella, Pipeline no puede crear
+    # el lector y el servicio instalado no analiza nada con discos.
+    installer = (ROOT / "instalar.ps1").read_text(encoding="ascii")
+    inner = [path.name for path in (ROOT / "fuerza" / "detector").iterdir()
+             if path.is_dir() and path.name != "__pycache__"]
+    assert inner == ["discs"]
+    for folder in inner:
+        assert f"'fuerza\\detector\\{folder}\\*.py'" in installer, folder
 
 
 def test_installer_installs_the_detector_without_deps_and_its_models() -> None:

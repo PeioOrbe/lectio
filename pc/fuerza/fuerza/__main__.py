@@ -12,12 +12,18 @@ comprueba antes de nada: si no vale, no arranca (código 2) y dice la línea.
 la gráfica. Si no puede —faltan los modelos o las dependencias, o no hay gráfica—, arranca igual, **no analiza** y lo
 dice en la consola y en `servicio.log`; el `hello` es el mismo. `models` baja esos modelos una vez (lo llama
 `instalar.ps1`), y `models --check` dice, como `serve` al arrancar, si este PC analizará y si no, por qué.
+
+`discs fichero.lfz` (capa C2a, contrato §4.10) es una herramienta para calibrar en la C2: pasa la grabación por la
+tubería de siempre, con RTMPose (en la CPU si no hay gráfica), y escribe **por la salida estándar** una línea JSON por
+cada lectura de los discos, con lo de dentro —la altura y el ancho de cada pila, su σ, la SNR del pliegue y del arco,
+la evidencia de las juntas, las cinco configuraciones más probables— y el `load` que salió. **No guarda nada.**
 """
 
 from __future__ import annotations
 
 import argparse
 import contextlib
+import json
 import logging
 import logging.handlers
 import sys
@@ -29,7 +35,7 @@ from . import PROTOCOL, __version__
 from .auth import load_or_create_token, token_path
 from .config import DEFAULT_HOST, DEFAULT_PORT, ENV_MODELS, REPLAY_HOST, REPLAY_PORT, load_config, models_dir
 from .detector import Detector, DetectorUnavailable, load_detector
-from .detector.models import ModelsError, ensure_models
+from .detector.models import ModelsError, check_models, ensure_models
 from .netcheck import ENV_ALLOW
 from .replay import Script, ScriptError
 from .server import create_app
@@ -47,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
         description="El servicio de la fuerza de Lectio: recibe y guarda lo que manda la tableta.",
     )
     parser.add_argument("--version", action="version", version=f"lectio-fuerza {__version__}")
-    commands = parser.add_subparsers(dest="command", required=True, metavar="{serve,token,models}")
+    commands = parser.add_subparsers(dest="command", required=True, metavar="{serve,token,models,discs}")
     serve = commands.add_parser("serve", help="arranca el servicio")
     serve.add_argument("--host", help=f"dónde escucha (por defecto, {DEFAULT_HOST}; con --replay, solo {REPLAY_HOST})")
     serve.add_argument("--port", type=int, help=f"el puerto (por defecto, {DEFAULT_PORT}; con --replay, {REPLAY_PORT})")
@@ -66,11 +72,17 @@ def main(argv: list[str] | None = None) -> int:
     models.add_argument(
         "--check", action="store_true", help="no baja nada: dice si este PC analizará, y si no, por qué"
     )
+    discs = commands.add_parser(
+        "discs", help="pasa una grabación por la tubería y escribe lo que leyó de los discos (para calibrar)"
+    )
+    discs.add_argument("file", type=Path, metavar="FICHERO.lfz", help="una grabación LFZ1 (upload.lfz o live-1.lfz)")
     args = parser.parse_args(argv)
     if args.command == "token":
         return _token(args.replay)
     if args.command == "models":
         return _models(args.dir or models_dir(), args.check)
+    if args.command == "discs":
+        return _discs(args.file)
     if args.replay is None:
         host = DEFAULT_HOST if args.host is None else args.host
         return _serve(host, DEFAULT_PORT if args.port is None else args.port)
@@ -104,6 +116,47 @@ def _models(directory: Path, check: bool) -> int:
         print(f"Este PC NO ANALIZARÁ: {exc}")
         return 1
     print(f"Este PC analizará con la gráfica: {detector.id} (umbrales {detector.thresholds_hash[:12]}…)")
+    return 0
+
+
+def _discs(path: Path) -> int:
+    """La herramienta de la C2 (contrato de la C2a, §4.10): una línea JSON por lectura de los discos, por la salida
+    estándar, y nada en disco. 0 si recorrió la grabación entera."""
+    from .config import DETECTOR, DISC_READER
+    from .detector.pipeline import Pipeline
+    from .detector.pose import RtmPoseBackend
+    from .records import HeaderError, Lfz1Reader
+
+    directory = models_dir()
+    try:
+        check_models(directory)
+        backend = RtmPoseBackend(directory, allow_cpu=True)
+    except (ModelsError, DetectorUnavailable) as exc:
+        print(f"No puedo analizar: {exc}", file=sys.stderr)
+        return 1
+
+    def print_line(item: dict[str, object]) -> None:
+        print(json.dumps(item, ensure_ascii=False, default=float), flush=True)
+
+    try:
+        with open(path, "rb") as stream:
+            try:
+                reader = Lfz1Reader(stream)
+            except HeaderError as exc:
+                print(f"{path}: la cabecera no vale: {exc}", file=sys.stderr)
+                return 2
+            header = reader.header
+            if header.discs is None or header.bar_weight_kg is None:
+                print(f"{path}: la cabecera no trae la barra y los discos de la sesión: no hay qué leer",
+                      file=sys.stderr)
+                return 2
+            pipeline = Pipeline(header, backend, DETECTOR, DISC_READER, debug=print_line)
+            for record in reader:
+                pipeline.feed(record.kind, record.pts_micros, record.payload)
+            pipeline.finish()
+    except OSError as exc:
+        print(f"{path}: no se puede leer: {exc.strerror or exc}", file=sys.stderr)
+        return 1
     return 0
 
 

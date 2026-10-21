@@ -696,6 +696,90 @@ def test_what_a_script_accepts() -> None:
     assert Script.parse(b"").events == ()  # un guion vacío vale: el PC analiza y no ve nada
 
 
+# --------------------------------------------------------------------------------------------- la lectura por el grosor
+
+# La lectura de load-grosor.json (capa C2a): 60 kg leídos (20 por lado) con 50 y 70 como alternativas.
+THICKNESS = example_json("load-grosor.json")
+
+
+def with_alternatives(*alternatives: tuple[list[float], list[float], float], **fields: Any) -> Message:
+    return {
+        **THICKNESS,
+        "alternatives": [{"leftKg": left, "rightKg": right, "probability": p} for left, right, p in alternatives],
+        **fields,
+    }
+
+
+# Las doce malformaciones de protocol.md §3.4, una por caso y en su orden: los mismos casos que `PcEventsTest` de la
+# tableta. Las tres primeras son de tipo; las demás, de valor.
+MALFORMED_LOADS: list[tuple[str, Message, str]] = [
+    ("1 method no es texto", {**THICKNESS, "method": 1}, "method = 1 no es un texto ni null"),
+    ("2 una alternativa sin probability",
+     {**THICKNESS, "alternatives": [{"leftKg": [10.0, 5.0], "rightKg": [10.0, 5.0]}]}, "falta probability"),
+    ("3 previous sin sameConfidence", {**THICKNESS, "previous": {"atMicros": 22_000_000}}, "falta sameConfidence"),
+    ("4 method vacío", {**THICKNESS, "method": ""}, "method está vacío"),
+    ("5 cuatro alternativas",
+     with_alternatives(([10.0, 5.0], [10.0, 5.0], 0.1), ([20.0, 5.0], [20.0, 5.0], 0.1), ([10.0], [10.0], 0.1),
+                       ([20.0, 10.0], [20.0, 10.0], 0.1)), "tres como mucho"),
+    ("6 un disco de 0 kg en una alternativa", with_alternatives(([15.0, 0.0], [15.0, 0.0], 0.41)), "un disco pesa"),
+    ("7 de menos a más probable",
+     with_alternatives(([20.0, 5.0], [20.0, 5.0], 0.02), ([10.0, 5.0], [10.0, 5.0], 0.41)), "de más a menos"),
+    ("8 una alternativa asimétrica", with_alternatives(([10.0, 5.0], [10.0], 0.41)), "no suman lo mismo"),
+    ("9 dos alternativas de la misma carga",
+     with_alternatives(([10.0, 5.0], [10.0, 5.0], 0.2), ([15.0], [15.0], 0.1)), "suman lo mismo por lado"),
+    ("10 una alternativa con la carga leída", with_alternatives(([15.0, 5.0], [15.0, 5.0], 0.41)),
+     "la suma por lado de la propia lectura"),
+    ("11 más probabilidad que 1", {**THICKNESS, "confidence": 0.6}, "suman más de 1"),
+    ("12 previous no es de antes", {**THICKNESS, "previous": {"atMicros": 40_000_000, "sameConfidence": 0.4}},
+     "no es de antes"),
+]
+
+
+@pytest.mark.parametrize("load, says", [case[1:] for case in MALFORMED_LOADS], ids=[case[0] for case in MALFORMED_LOADS])
+def test_each_malformation_of_a_thickness_load_is_rejected(load: Message, says: str) -> None:
+    with pytest.raises(ScriptError) as error:
+        Script.parse(data_of([load]))
+    assert error.value.line == 1
+    assert says in str(error.value)
+
+
+def test_the_malformations_are_twelve_and_the_example_is_not_one() -> None:
+    assert [int(case[0].split()[0]) for case in MALFORMED_LOADS] == list(range(1, 13))
+    assert [event.message for event in Script.parse(data_of([THICKNESS])).events] == [THICKNESS]
+
+
+def test_what_a_thickness_load_accepts() -> None:
+    lines: list[Message] = [
+        # Los tres campos ausentes valen null o la lista vacía: la lectura por color de antes.
+        LOAD,
+        # Y presentes a null.
+        {**LOAD, "method": None, "alternatives": None, "previous": None},
+        # Una asimetría leída, con sus dos sumas como alternativas simétricas: es lo que el PC tiene que poder decir.
+        {**with_alternatives(([10.0, 5.0], [10.0, 5.0], 0.2), ([15.0, 10.0], [15.0, 10.0], 0.1)),
+         "leftKg": [15.0], "rightKg": [15.0, 10.0], "confidence": 0.5},
+        # Un solo lado leído, sin ninguna alternativa de su suma.
+        {**THICKNESS, "rightKg": None},
+        # La barra vacía, sin alternativas y con el toque.
+        {**THICKNESS, "leftKg": [], "rightKg": [], "confidence": 0.8, "alternatives": []},
+        # Lo justo: confianza y probabilidades que suman 1 con lo que se deja por truncar.
+        {**with_alternatives(([10.0, 5.0], [10.0, 5.0], 0.4)), "confidence": 0.6005},
+    ]
+    script = Script.parse(data_of(lines))
+    assert len(script.events) == len(lines)
+    for line in Script.load(EXAMPLES / "guion-grosor.jsonl").events:
+        assert line.kind in ("rep", "load")
+
+
+def test_the_pc_truncates_probabilities_down_to_four_decimals() -> None:
+    # Redondear podría subir un 0,94996 a 0,95 y hacer «segura» una lectura que el PC no dio por tal (protocol.md §3.4).
+    from fuerza.detector.discs.geometry import floor4
+
+    assert floor4(0.94996) == 0.9499
+    assert floor4(0.95) == 0.95
+    assert floor4(0.99999) == 0.9999
+    assert floor4(0.0) == 0.0
+
+
 # --------------------------------------------------------------------------------------------- la línea de órdenes
 
 

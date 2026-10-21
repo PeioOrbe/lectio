@@ -313,8 +313,10 @@ def test_a_model_that_is_not_the_pinned_one_is_refused(tmp_path: Path) -> None:
 
 def test_the_uncalibrated_detector_says_so_in_its_analyzer() -> None:
     # Sin calibrar, la tableta no hace definitiva ninguna sesión que analice (protocol.md §3.4): ni en el directo ni en
-    # la pasada del fichero, que usan los dos este id.
-    assert analyzer_id() == "uncalibrated/fuerza-" + __version__ + "+rtmpose-m-body7-256x192-e48f03d0"
+    # la pasada del fichero, que usan los dos este id. Desde la C2a, con el lector de los discos al final.
+    assert analyzer_id() == (
+        "uncalibrated/fuerza-" + __version__ + "+rtmpose-m-body7-256x192-e48f03d0+discos-grosor1"
+    )
 
 
 def test_without_models_the_service_does_not_analyze_and_says_why(tmp_path: Path) -> None:
@@ -325,3 +327,110 @@ def test_without_models_the_service_does_not_analyze_and_says_why(tmp_path: Path
 def test_a_pose_has_its_seventeen_points() -> None:
     with pytest.raises(ValueError):
         Pose(((0.0, 0.0, 1.0),) * 16)
+
+
+# --------------------------------------------------------------------------------------------- la carga (capa C2a)
+
+
+def disc_scene() -> tuple[object, object, bytes]:
+    """Dos series de dos sentadillas en el rack, con los discos de 20 + 10 por lado, grabadas en H.264 (`libx264`) con la
+    barra y los discos en la cabecera: la escena sintética de `discscene.py`, no vídeo de nadie. A media resolución
+    (540 × 640, con su f) y a 15 fps, que es lo que se analiza: aquí se compara el directo con el fichero, no se mide."""
+    import discscene
+
+    scene = discscene.Rig(cam=discscene.Cam(width=540, height=640, f=345.0, cy=480.0))
+    rack = discscene.Rack(scene, scene.rack_bar((20.0, 10.0), (20.0, 10.0)))
+    script = discscene.rack_session(rack, rest=2.0)
+    for _ in range(2):
+        (script.hold(1.0, rack.gripped()).then(1.5, rack.unrack).hold(1.5, rack.back())
+         .then(2.0, rack.squat).hold(0.6, rack.back()).then(2.0, rack.squat).hold(0.6, rack.back())
+         .then(1.2, rack.rerack).hold(0.4, rack.gripped()).hold(0.6, rack.released()).hold(2.5, rack.empty()))
+    return scene, script, discscene.encode_lfz(scene, script, session=SESSION, fps=15)
+
+
+def disc_detector(scene: object, script: object) -> Detector:
+    import dataclasses
+
+    from fuerza.config import DISC_READER
+
+    backend = FakePoseBackend(lambda pts: scene.seen(script.at(pts / 1_000_000)))  # type: ignore[attr-defined]
+    return Detector(backend=backend, id="fuerza-prueba+pega+discos", thresholds_hash="h-prueba",
+                    disc_settings=dataclasses.replace(DISC_READER, focal_px=345.0))
+
+
+async def live_lfz(client: TestClient, data: bytes) -> list[dict[str, Any]]:
+    """Una sesión por el directo con una grabación `LFZ1` entera: su cabecera, sus registros y el stop."""
+    from fuerza.records import Lfz1Reader
+
+    reader = Lfz1Reader(io.BytesIO(data))
+    received = []
+    async with client.ws_connect(f"{BASE}/live", headers=AUTH) as ws:
+        await ws.send_bytes(reader.header_bytes)
+        for record in reader:
+            await ws.send_bytes(encode_record(record.kind, record.flags, record.pts_micros, record.payload))
+        await ws.send_str(json.dumps({"type": "stop", "recordedDurationMicros": None, "records": 0, "bytes": 0}))
+        while True:
+            message = await receive_json(ws)
+            received.append(message)
+            if message.get("final"):
+                break
+    return [message for message in received if message["type"] != "ack"]
+
+
+async def test_the_live_and_the_file_give_the_same_loads(aiohttp_client: Any, tmp_path: Path) -> None:
+    # Criterio 2 de la fase, con el lector de los discos: los mismos `load` por el directo de una conexión sin huecos y
+    # por la pasada del fichero; ninguno rompe la promesa; y el de cada serie, antes de su primera rep.
+    scene, script, data = disc_scene()
+    live = await make(aiohttp_client, tmp_path / "directo", disc_detector(scene, script))
+    in_live = await live_lfz(live, data)
+    upload_client = await make(aiohttp_client, tmp_path / "fichero", disc_detector(scene, script))
+    await upload(upload_client, data)
+    done = await finished(upload_client)
+    assert done["state"] == "done"
+    in_file = done["events"]
+
+    def of(events: list[dict[str, Any]], kind: str) -> list[dict[str, Any]]:
+        return [event for event in events if event["type"] == kind]
+
+    loads = of(in_file, "load")
+    assert loads and of(in_live, "load") == loads
+    assert of(in_live, "rep") == of(in_file, "rep")
+    for events in (in_live, in_file):
+        promised = 0
+        for event in events:
+            if event["type"] == "progress":
+                assert event["analyzedUpToMicros"] >= promised
+                promised = event["analyzedUpToMicros"]
+            elif event["type"] == "load":
+                assert event["atMicros"] >= promised
+            elif event["type"] == "rep":
+                assert event["startMicros"] >= promised
+    # Cada serie, en su tramo del guion: 5 s de sesión en el rack y 13,9 por serie.
+    reps = of(in_file, "rep")
+    for start, end in ((5_000_000, 18_900_000), (18_900_000, 32_800_000)):
+        inside = [rep for rep in reps if start <= rep["startMicros"] < end]
+        assert inside, (start, [rep["startMicros"] for rep in reps])
+        before = [load for load in loads if load["atMicros"] < inside[0]["startMicros"]]
+        assert before and before[-1]["leftKg"] == [20.0, 10.0] and before[-1]["atMicros"] >= start - 3_000_000
+    ok = json.loads((tmp_path / "fichero" / "sessions" / SESSION / "analysis.ok").read_bytes())
+    assert ok["state"] == "done"
+
+
+async def test_an_analysis_by_another_analyzer_is_served_as_it_is(aiohttp_client: Any, tmp_path: Path) -> None:
+    # En la C2a no se vuelve a analizar (contrato de la C2a, §7): un `analysis.ok` de otro analizador para el mismo
+    # SHA-256 —el de la C1, sin `load`— se sirve tal cual y no se encola otra vez al arrancar.
+    data = recording(2.0)
+    folder = tmp_path / "sessions" / SESSION
+    folder.mkdir(parents=True)
+    (folder / "upload.lfz").write_bytes(data)
+    digest = hashlib.sha256(data).hexdigest()
+    (folder / "upload.ok").write_text(json.dumps({"bytes": len(data), "sha256": digest}))
+    old = {"id": "uncalibrated/fuerza-0.1.0+rtmpose-m-body7-256x192-e48f03d0", "thresholdsHash": "h-c1"}
+    lines = [{"type": "analyzer", **old}, {"type": "progress", "analyzedUpToMicros": 1_000_000}]
+    (folder / "analysis.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    (folder / "analysis.ok").write_text(json.dumps({"state": "done", "analyzer": old, "sha256": digest}))
+    client = await make(aiohttp_client, tmp_path, detector())
+    await asyncio.sleep(0.2)  # lo que tarda el hilo de las pasadas en mirar qué hay sin analizar al arrancar
+    status, body = await analysis(client)
+    assert (status, body["state"], body["analyzer"]) == (200, "done", old)
+    assert not [entry for entry in read_log(tmp_path, SESSION) if entry["event"] == "analysis_started"]

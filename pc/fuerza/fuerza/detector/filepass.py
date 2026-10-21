@@ -69,7 +69,7 @@ def analyze_upload(
         header = reader.header
         if header.codec != "h264":
             raise AnalysisFailed(f"el códec es {header.codec!r} y el detector solo lee h264")
-        pipeline = Pipeline(header, detector.backend, detector.settings)
+        pipeline = Pipeline(header, detector.backend, detector.settings, detector.disc_settings)
         promise = Promise(PROGRESS_INTERVAL_SECONDS)
         events: list[Event] = [detector.analyzer()]
         frames = 0
@@ -104,6 +104,7 @@ def analyze_upload(
             "analyzed": pipeline.analyzed,
             "withPerson": pipeline.with_person,
             "reps": sum(1 for event in events if event["type"] == "rep"),
+            "loads": sum(1 for event in events if event["type"] == "load"),
             "refused": promise.refused,
             "tailBytesIgnored": reader.tail_bytes_ignored,
         }

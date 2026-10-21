@@ -72,6 +72,9 @@ Copy-Item -Path (Join-Path $Source 'fuerza\*.py') -Destination $Package
 # El detector va en su subcarpeta: se copia aparte, y tests/test_scripts.py vigila que no haya otra que no se copie.
 New-Item -ItemType Directory -Force -Path (Join-Path $Package 'detector') | Out-Null
 Copy-Item -Path (Join-Path $Source 'fuerza\detector\*.py') -Destination (Join-Path $Package 'detector')
+# El lector de los discos (capa C2a) va en una subcarpeta del detector: se copia igual.
+New-Item -ItemType Directory -Force -Path (Join-Path $Package 'detector\discs') | Out-Null
+Copy-Item -Path (Join-Path $Source 'fuerza\detector\discs\*.py') -Destination (Join-Path $Package 'detector\discs')
 Copy-Item -LiteralPath (Join-Path $Source 'requirements.txt') -Destination $Requirements -Force
 Copy-Item -LiteralPath (Join-Path $Source 'requirements-detector.txt') -Destination $DetectorRequirements -Force
 # El lanzador del acceso a demanda (instalar-acceso.ps1, README seccion 6) va con el servicio y no se lanza nunca

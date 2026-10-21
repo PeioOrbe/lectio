@@ -1,0 +1,41 @@
+{
+  "type": "load",
+  "atMicros": 40000000,
+  "leftKg": [
+    20.0
+  ],
+  "rightKg": [
+    20.0
+  ],
+  "confidence": 0.55,
+  "referenceCardVisible": false,
+  "method": "thickness_v1",
+  "alternatives": [
+    {
+      "leftKg": [
+        10.0,
+        5.0
+      ],
+      "rightKg": [
+        10.0,
+        5.0
+      ],
+      "probability": 0.41
+    },
+    {
+      "leftKg": [
+        20.0,
+        5.0
+      ],
+      "rightKg": [
+        20.0,
+        5.0
+      ],
+      "probability": 0.02
+    }
+  ],
+  "previous": {
+    "atMicros": 22000000,
+    "sameConfidence": 0.4
+  }
+}

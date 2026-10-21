@@ -26,15 +26,18 @@ from support import (
     example_json,
 )
 
+import dataclasses
+
 from fuerza import __version__
 from fuerza.clips import Clip, ClipOutcome, CutReport, parse_requests
-from fuerza.detector import Detector
+from fuerza.config import DISC_READER, thresholds_hash
+from fuerza.detector import Detector, analyzer_id
 from fuerza.detector.filepass import FilePasses, read_analysis
 from fuerza.detector.pose import FakePoseBackend
 from fuerza.replay import Script
 from fuerza.storage import CLIP_NAME, Storage
 
-SCRIPTS = ("guion-dos-series.jsonl", "guion-dominadas.jsonl")
+SCRIPTS = ("guion-dos-series.jsonl", "guion-dominadas.jsonl", "guion-grosor.jsonl")
 
 
 def load_generator() -> ModuleType:
@@ -287,3 +290,71 @@ def test_the_events_of_the_done_example_keep_the_promise_and_are_valid() -> None
     assert example_json("analysis-done.json")["analyzer"] == {
         "id": "uncalibrated/" + analyzer["id"], "thresholdsHash": analyzer["thresholdsHash"]
     }
+
+
+# --------------------------------------------------------------------------------------------- la lectura por el grosor
+
+# Copiados del contrato de la capa C2a (§3.4) tal cual, y no de generar.py: es contra lo que se comprueba el generador.
+LOAD_THICKNESS = (
+    '{"type":"load","atMicros":40000000,"leftKg":[20.0],"rightKg":[20.0],"confidence":0.55,'
+    '"referenceCardVisible":false,"method":"thickness_v1","alternatives":[{"leftKg":[10.0,5.0],"rightKg":[10.0,5.0],'
+    '"probability":0.41},{"leftKg":[20.0,5.0],"rightKg":[20.0,5.0],"probability":0.02}],'
+    '"previous":{"atMicros":22000000,"sameConfidence":0.4}}'
+)
+GROSOR_FIRST = (
+    '{"type":"load","atMicros":3000000,"leftKg":[20.0,10.0],"rightKg":[20.0,10.0],"confidence":0.97,'
+    '"referenceCardVisible":false,"method":"thickness_v1","alternatives":[{"leftKg":[20.0,5.0],"rightKg":[20.0,5.0],'
+    '"probability":0.02}],"previous":null}'
+)
+GROSOR_SECOND = (
+    '{"type":"load","atMicros":22000000,"leftKg":[20.0,10.0],"rightKg":[20.0,10.0],"confidence":0.7,'
+    '"referenceCardVisible":false,"method":"thickness_v1","alternatives":[{"leftKg":[20.0,5.0],"rightKg":[20.0,5.0],'
+    '"probability":0.25}],"previous":{"atMicros":3000000,"sameConfidence":0.99}}'
+)
+
+
+def test_the_thickness_load_is_the_one_of_the_contract() -> None:
+    assert compact(example_json("load-grosor.json")) == LOAD_THICKNESS
+    # Las nueve claves, en su orden: las seis de la lectura por color y las tres nuevas detrás.
+    assert list(example_json("load-grosor.json")) == [*example_json("load.json"), "method", "alternatives", "previous"]
+
+
+def test_the_thickness_script_is_the_one_of_the_contract() -> None:
+    raw = example_bytes("guion-grosor.jsonl").decode("utf-8").split("\n")[:-1]
+    two_sets = example_bytes("guion-dos-series.jsonl").decode("utf-8").split("\n")[:-1]
+    assert len(raw) == 18
+    assert raw[0] == GROSOR_FIRST
+    assert raw[1:6] == two_sets[1:6]  # las cinco sentadillas de la primera serie, iguales byte a byte
+    assert raw[6] == GROSOR_SECOND
+    assert raw[12] == LOAD_THICKNESS
+    for first, lines in ((25_000_000, raw[7:12]), (45_000_000, raw[13:18])):
+        expected = [squat(first + 2_800_000 * k, 0.95, 41.5) for k in range(5)]
+        assert [json.loads(line) for line in lines] == expected
+        assert all(list(json.loads(line)) == list(example_json("rep.json")) for line in lines)
+    assert json.loads(raw[11])["endMicros"] == 38_600_000
+
+
+def test_the_thickness_script_plays_in_order() -> None:
+    script = Script.load(EXAMPLES / "guion-grosor.jsonl")
+    assert [event.kind for event in script.events] == ["load", *["rep"] * 5] * 3
+    assert [event.instant for event in script.events if event.kind == "load"] == [3_000_000, 22_000_000, 40_000_000]
+
+
+def test_every_figure_of_the_disc_reader_changes_the_thresholds_hash() -> None:
+    # Las cifras del lector van en el `thresholdsHash` (contrato de la C2a, §7): cambiar una lo cambia.
+    base = thresholds_hash()
+    assert base == thresholds_hash(discs=dataclasses.replace(DISC_READER))
+    for field in dataclasses.fields(DISC_READER):
+        value = getattr(DISC_READER, field.name)
+        if isinstance(value, bool):
+            changed = not value
+        elif isinstance(value, tuple):
+            changed = (value[0] + 0.1, *value[1:])
+        else:
+            changed = value + 1
+        assert thresholds_hash(discs=dataclasses.replace(DISC_READER, **{field.name: changed})) != base, field.name
+
+
+def test_the_analyzer_says_it_reads_the_thickness() -> None:
+    assert analyzer_id().startswith("uncalibrated/fuerza-")
+    assert analyzer_id().endswith("+discos-grosor1")

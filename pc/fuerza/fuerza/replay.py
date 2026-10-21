@@ -46,6 +46,10 @@ THRESHOLDS_HASH = "replay"
 EXERCISES = ("BENCH_PRESS", "SQUAT", "PULL_UP")  # los de `StrengthExercise` en Kotlin
 # Lo que en el guion no puede ir: el analyzer y los progress los pone el modo de prueba.
 OWN_TYPES = ("analyzer", "progress")
+# Las alternativas de una `load` (protocol.md §3.4, capa C2a): tres como mucho, y con la confianza no suman más de 1
+# salvo por esto, que absorbe el truncado de cada una a cuatro decimales.
+MAX_ALTERNATIVES = 3
+PROBABILITY_SLACK = 1e-3
 
 Message = dict[str, object]
 Send = Callable[[Message], Awaitable[bool]]
@@ -192,13 +196,68 @@ def _rep(fields: _Fields) -> tuple[int, int]:
 
 
 def _load(fields: _Fields) -> int:
-    """Los campos de `LoadReading` (`protocol.md` §3.4); devuelve su instante."""
+    """Los campos de `LoadReading` (`protocol.md` §3.4); devuelve su instante.
+
+    Desde la capa C2a, también `method`, `alternatives` y `previous`, que pueden faltar (valen `null`, o la lista
+    vacía) y, si están, se comprueban con **la lista entera de malformaciones** de `protocol.md` §3.4, la misma que la
+    tableta reparte entre `PcEvents.kt` (los tipos, 1–3) y los `init` de `LoadReading`, `LoadAlternative` y
+    `PreviousReading` (los valores, 4–12). Aquí van todas juntas y en ese orden.
+    """
     at = fields.micros("atMicros")
-    fields.discs("leftKg")
-    fields.discs("rightKg")
-    fields.confidence("confidence")
+    left = fields.discs("leftKg")
+    right = fields.discs("rightKg")
+    confidence = fields.confidence("confidence")
     fields.flag("referenceCardVisible")
+    # 1–3: los tipos.
+    method = fields.optional_text("method")
+    alternatives = fields.alternatives("alternatives")
+    previous = fields.previous("previous")
+    # 4: un method vacío.
+    if method == "":
+        raise _Invalid("method está vacío: o un texto, o null")
+    # 5: más de tres alternativas.
+    if len(alternatives) > MAX_ALTERNATIVES:
+        raise _Invalid(f"alternatives tiene {len(alternatives)}: tres como mucho")
+    # 6: discos y probabilidades fuera de rango.
+    for index, (alt_left, alt_right, probability) in enumerate(alternatives):
+        for disc in (*alt_left, *alt_right):
+            if not math.isfinite(disc) or disc <= 0.0:
+                raise _Invalid(f"alternatives[{index}]: un disco pesa algo, y {_show(disc)} no")
+        if not 0.0 <= probability <= 1.0:
+            raise _Invalid(f"alternatives[{index}].probability = {_show(probability)}: va de 0 a 1")
+    # 7: de más a menos probable.
+    for index in range(1, len(alternatives)):
+        if alternatives[index][2] > alternatives[index - 1][2]:
+            raise _Invalid(f"alternatives[{index}] es más probable que la anterior: van de más a menos")
+    # 8: cada alternativa, simétrica por sumas.
+    sums = []
+    for index, (alt_left, alt_right, _) in enumerate(alternatives):
+        if _grams(alt_left) != _grams(alt_right):
+            raise _Invalid(f"alternatives[{index}]: los dos lados no suman lo mismo")
+        sums.append(_grams(alt_left))
+    # 9: dos alternativas, la misma carga.
+    if len(set(sums)) != len(sums):
+        raise _Invalid("dos alternativas suman lo mismo por lado")
+    # 10: una alternativa que repite la suma de un solo lado leído, o de dos lados de la misma suma.
+    read = [_grams(side) for side in (left, right) if side is not None]
+    if (len(read) == 1 or (len(read) == 2 and read[0] == read[1])) and read[0] in sums:
+        raise _Invalid("una alternativa tiene la suma por lado de la propia lectura")
+    # 11: más probabilidad que 1.
+    if confidence + sum(probability for _, _, probability in alternatives) > 1.0 + PROBABILITY_SLACK:
+        raise _Invalid("confidence y las probabilidades de alternatives suman más de 1")
+    # 12: previous, en rango y de antes.
+    if previous is not None:
+        previous_at, same = previous
+        if not 0.0 <= same <= 1.0:
+            raise _Invalid(f"previous.sameConfidence = {_show(same)}: va de 0 a 1")
+        if previous_at >= at:
+            raise _Invalid(f"previous.atMicros = {previous_at} no es de antes que atMicros = {at}")
     return at
+
+
+def _grams(discs: list[float]) -> int:
+    """Lo que suma un lado en gramos, como `roundToLong(kg · 1000)` de Kotlin (la mitad, hacia arriba)."""
+    return math.floor(sum(discs) * 1000.0 + 0.5)
 
 
 class _Fields:
@@ -217,22 +276,70 @@ class _Fields:
         return self._value[key]
 
     def micros(self, key: str) -> int:
-        item = self._get(key)
-        # 1.0 y 1e6 no son enteros (protocol.md §1.2), y aquí caben en 64 bits, como un Long.
-        if type(item) is not int or not I64_MIN <= item <= I64_MAX:
-            raise _Invalid(f"{key} = {_show(item)} no es un entero de 64 bits")
-        return item
+        return _micros(key, self._get(key))
 
     def exercise(self, key: str) -> None:
         item = self._get(key)
         if item is not None and item not in EXERCISES:
             raise _Invalid(f"{key} = {_show(item)}: solo {', '.join(EXERCISES)} o null")
 
-    def confidence(self, key: str) -> None:
+    def confidence(self, key: str) -> float:
         item = self._get(key)
         number = _finite(item)
         if number is None or not 0.0 <= number <= 1.0:
             raise _Invalid(f"{key} = {_show(item)}: una confianza es un número de 0 a 1")
+        return number
+
+    def optional_text(self, key: str) -> str | None:
+        """Un campo que puede faltar o ser null; si está, un texto (malformación 1 de `protocol.md` §3.4)."""
+        item = self._value.get(key)
+        if item is not None and not isinstance(item, str):
+            raise _Invalid(f"{key} = {_show(item)} no es un texto ni null")
+        return item
+
+    def alternatives(self, key: str) -> list[tuple[list[float], list[float], float]]:
+        """`alternatives`: falta o null es la lista vacía; si está, una lista de objetos con `leftKg`, `rightKg` (listas
+        de números) y `probability` (un número). Solo los tipos (malformación 2); los valores, en `_load`."""
+        item = self._value.get(key)
+        if item is None:
+            return []
+        if not isinstance(item, list):
+            raise _Invalid(f"{key} = {_show(item)} no es una lista ni null")
+        found = []
+        for index, entry in enumerate(item):
+            if not isinstance(entry, dict):
+                raise _Invalid(f"{key}[{index}] = {_show(entry)} no es un objeto")
+            for name in ("leftKg", "rightKg", "probability"):
+                if name not in entry:
+                    raise _Invalid(f"{key}[{index}]: falta {name}")
+            sides = []
+            for name in ("leftKg", "rightKg"):
+                side = entry[name]
+                if not isinstance(side, list) or any(_number(disc) is None for disc in side):
+                    raise _Invalid(f"{key}[{index}].{name} = {_show(side)} no es una lista de números")
+                sides.append([_number(disc) for disc in side])
+            probability = _number(entry["probability"])
+            if probability is None:
+                raise _Invalid(f"{key}[{index}].probability = {_show(entry['probability'])} no es un número")
+            found.append((sides[0], sides[1], probability))
+        return found  # type: ignore[return-value]
+
+    def previous(self, key: str) -> tuple[int, float] | None:
+        """`previous`: falta o null, None; si está, un objeto con `atMicros` (un entero) y `sameConfidence` (un número).
+        Solo los tipos (malformación 3); los valores, en `_load`."""
+        item = self._value.get(key)
+        if item is None:
+            return None
+        if not isinstance(item, dict):
+            raise _Invalid(f"{key} = {_show(item)} no es un objeto ni null")
+        for name in ("atMicros", "sameConfidence"):
+            if name not in item:
+                raise _Invalid(f"{key}: falta {name}")
+        at = _micros(f"{key}.atMicros", item["atMicros"])
+        same = _number(item["sameConfidence"])
+        if same is None:
+            raise _Invalid(f"{key}.sameConfidence = {_show(item['sameConfidence'])} no es un número")
+        return at, same
 
     def optional_number(self, key: str) -> None:
         item = self._get(key)
@@ -249,16 +356,39 @@ class _Fields:
         if item is not None and type(item) is not bool:
             raise _Invalid(f"{key} = {_show(item)} no es un booleano ni null")
 
-    def discs(self, key: str) -> None:
+    def discs(self, key: str) -> list[float] | None:
         item = self._get(key)
         if item is None:
-            return  # ese lado no se pudo leer
+            return None  # ese lado no se pudo leer
         if not isinstance(item, list):
             raise _Invalid(f"{key} = {_show(item)} no es una lista de pesos ni null")
+        weights = []
         for disc in item:
             weight = _finite(disc)
             if weight is None or weight <= 0.0:
                 raise _Invalid(f"{key} = {_show(item)}: un disco pesa algo, y {_show(disc)} no")
+            weights.append(weight)
+        return weights
+
+
+def _micros(key: str, item: object) -> int:
+    # 1.0 y 1e6 no son enteros (protocol.md §1.2), y aquí caben en 64 bits, como un Long.
+    if type(item) is not int or not I64_MIN <= item <= I64_MAX:
+        raise _Invalid(f"{key} = {_show(item)} no es un entero de 64 bits")
+    return item
+
+
+def _number(item: object) -> float | None:
+    """El valor de un número JSON, finito o no (un `1e400` es un número que no es finito); None si no es un número, un
+    booleano incluido. Que sea finito lo mira quien lo usa: es otra malformación."""
+    if type(item) is float:
+        return item
+    if type(item) is int:
+        try:
+            return float(item)
+        except OverflowError:
+            return math.inf
+    return None
 
 
 def _finite(item: object) -> float | None:

@@ -1,35 +1,61 @@
-"""La tubería entera: registros `LFZ1` → fotogramas → postura → reps (contrato de la capa C1, §2). **Un solo camino**
-para el directo (`live.py`) y para el fichero subido (`filepass.py`): los dos le dan los registros en orden, y lo único
-que cambia es de dónde salen.
+"""La tubería entera: registros `LFZ1` → fotogramas → postura → reps y, desde la capa C2a, lecturas de los discos
+(contrato de la capa C1, §2, y de la C2a, §4.2). **Un solo camino** para el directo (`live.py`) y para el fichero subido
+(`filepass.py`): los dos le dan los registros en orden, y lo único que cambia es de dónde salen.
 
-`Promise` es la promesa de `protocol.md` §3.4 de una sesión: qué `rep` se puede mandar y qué `progress`. Es de la
-**sesión**, no de la conexión: el directo de una sesión con varias conexiones la comparte, y la pasada del fichero lleva
-la suya.
+`Promise` es la promesa de `protocol.md` §3.4 de una sesión: qué `rep` y qué `load` se pueden mandar y qué `progress`.
+Es de la **sesión**, no de la conexión: el directo de una sesión con varias conexiones la comparte, y la pasada del
+fichero lleva la suya.
+
+El lector de los discos (`discs/`) se importa **dentro** de `Pipeline.__init__`, y solo si va a crearlo: necesita numpy,
+y el servicio instalado sin las dependencias del detector (solo aiohttp y PyAV) carga este módulo al arrancar
+(`server.py` → `live.py` → aquí) y tiene que arrancar igual (contrato de la C2a, §4).
 """
 
 from __future__ import annotations
 
+import logging
 import threading
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
-from ..config import DETECTOR, DetectorSettings
+from ..config import DETECTOR, DISC_READER, DetectorSettings, DiscReaderSettings
 from ..records import KIND_FRAME, Lfz1Header
 from .frames import FrameDecoder
 from .motion import MotionAnalyzer
 from .pose import PoseBackend
 
+if TYPE_CHECKING:
+    from .discs import DiscReader
+
 Event = dict[str, object]
+
+logger = logging.getLogger("fuerza.detector")
 
 
 class Pipeline:
-    """Los registros de una grabación (o de una conexión del directo), en orden → los eventos `rep`, en orden de inicio.
+    """Los registros de una grabación (o de una conexión del directo), en orden → los eventos `rep` y `load`.
 
-    No es para varios hilos: cada conexión del directo y cada pasada del fichero tiene la suya, en su hilo.
+    No es para varios hilos: cada conexión del directo y cada pasada del fichero tiene la suya, en su hilo. Con el
+    lector de los discos solo si `discs.enabled` y la cabecera trae los discos y la barra de la sesión (§1.2): sin ellos
+    no hay con qué leer la carga. `debug` solo lo pasa la herramienta `python -m fuerza discs` (contrato §4.10).
     """
 
-    def __init__(self, header: Lfz1Header, backend: PoseBackend, settings: DetectorSettings = DETECTOR) -> None:
+    def __init__(
+        self,
+        header: Lfz1Header,
+        backend: PoseBackend,
+        settings: DetectorSettings = DETECTOR,
+        discs: DiscReaderSettings = DISC_READER,
+        debug: Callable[[dict[str, object]], None] | None = None,
+    ) -> None:
         self._decoder = FrameDecoder(header, settings.analysis_fps)
         self._motion = MotionAnalyzer(settings)
         self._backend = backend
+        self._discs: DiscReader | None = None
+        if discs.enabled and header.discs is not None and header.bar_weight_kg is not None:
+            from .discs import DiscReader  # numpy: solo si hay lector (el docstring del módulo dice por qué)
+
+            self._discs = DiscReader(header, discs, debug)
         self.last_frame_pts: int | None = None  # el mayor `ptsMicros` de fotograma recibido
         self.analyzed = 0  # fotogramas analizados (a 15 fps)
         self.with_person = 0  # de ellos, en los que había alguien
@@ -49,32 +75,52 @@ class Pipeline:
 
     def hole(self) -> list[Event]:
         """Un hueco del directo (`gap`): lo de antes que ya volvió sale; lo de a medias, no."""
-        return [rep.to_event() for rep in self._motion.hole()]
+        events = [rep.to_event() for rep in self._motion.hole()]
+        if self._discs is not None:
+            events += self._discs.hole()
+        return events
 
     def finish(self) -> list[Event]:
         """El final: lo que quede en el decodificador y lo que haya vuelto."""
         events = self._analyze(self._decoder.flush())
-        return events + [rep.to_event() for rep in self._motion.finish()]
+        events += [rep.to_event() for rep in self._motion.finish()]
+        if self._discs is not None:
+            events += self._discs.finish()
+        return events
 
     def bound(self) -> int | None:
-        """La promesa de esta tubería: ninguna `rep` que salga después de ahora empezará antes. None si todavía nada."""
-        return self._motion.bound()
+        """La promesa de esta tubería: ninguna `rep` que salga después de ahora empezará antes, ni ninguna `load` será
+        de antes. El mínimo de lo que prometen las reps y el lector de los discos; None si ninguno promete nada."""
+        bounds = [self._motion.bound()]
+        if self._discs is not None:
+            bounds.append(self._discs.bound())
+        known = [value for value in bounds if value is not None]
+        return min(known) if known else None
 
     def _analyze(self, frames: list) -> list[Event]:
         events: list[Event] = []
         for frame in frames:
-            pose = self._backend.estimate(frame)
+            seen = self._backend.see(frame)
             self.analyzed += 1
-            if pose is not None:
+            if seen.pose is not None:
                 self.with_person += 1
-            events += [rep.to_event() for rep in self._motion.feed(frame.pts_micros, pose)]
+            events += [rep.to_event() for rep in self._motion.feed(frame.pts_micros, seen.pose)]
+            if self._discs is not None:
+                try:
+                    events += self._discs.feed(frame, seen)
+                except Exception:
+                    # Un fallo del lector de los discos no se lleva las reps: se apunta una vez y esta tubería sigue
+                    # sin él. Como depende solo del vídeo, pasa en el mismo fotograma en el directo y en el fichero.
+                    logger.exception("el lector de los discos falló en %s; esta tubería sigue sin él", frame.pts_micros)
+                    self._discs = None
         return events
 
 
 class Promise:
     """La promesa de una sesión (`protocol.md` §3.4): tras un `progress` de X no sale ninguna `rep` con inicio menor que
-    X; las `rep`, en orden de inicio no decreciente; los `progress`, no decrecientes y uno por intervalo como mucho,
-    salvo el final. Con un cerrojo: las conexiones de una sesión pueden solaparse un momento (la que sustituye a otra).
+    X ni ninguna `load` con `atMicros` menor que X; las `rep`, en orden de inicio no decreciente; los `progress`, no
+    decrecientes y uno por intervalo como mucho, salvo el final. Con un cerrojo: las conexiones de una sesión pueden
+    solaparse un momento (la que sustituye a otra).
 
     `now` es un reloj en segundos: el monótono del servicio en el directo, el del vídeo en la pasada del fichero (así
     el fichero da siempre los mismos `progress`).
@@ -86,11 +132,20 @@ class Promise:
         self.progress: int | None = None
         self._progress_at: float | None = None
         self._last_start: int | None = None
-        self.refused = 0  # las `rep` que la habrían roto: no salen
+        self.refused = 0  # los eventos que la habrían roto: no salen
 
-    def admit(self, rep: Event) -> bool:
-        """Si esta `rep` puede salir; si puede, cuenta como salida."""
-        start = rep["startMicros"]
+    def admit(self, event: Event) -> bool:
+        """Si este evento puede salir; si puede, cuenta como salido. Una `load` solo tiene que no quedar por detrás del
+        último `progress` (no toca el orden de las `rep`); una `rep`, además, no empezar antes que la anterior."""
+        if event["type"] == "load":
+            at = event["atMicros"]
+            assert isinstance(at, int)
+            with self._lock:
+                if self.progress is not None and at < self.progress:
+                    self.refused += 1
+                    return False
+                return True
+        start = event["startMicros"]
         assert isinstance(start, int)
         with self._lock:
             if (self.progress is not None and start < self.progress) or (

@@ -3,8 +3,9 @@
 El contrato entre la tableta (Lectio dev, `:domain` y `:data:strength-remote`) y el servicio del PC
 (`pc/fuerza/fuerza/`). Es la versión escrita de G741 (el formato `LFZ1`) y G742 (el protocolo), del contrato de la
 capa B de la fase 12, §2, §3 y §11; de G756 (los eventos del detector) y G757 (el modo de prueba), del de la capa
-D, §1 y §2; de G765 (los clips y el borrado de la grabación), del de la capa E, §1; y del contrato de la capa C1 (el
-detector sin calibrar: los discos en la cabecera, §1.2, y la pasada del fichero, §2.5). **Si este fichero y el código
+D, §1 y §2; de G765 (los clips y el borrado de la grabación), del de la capa E, §1; del contrato de la capa C1 (el
+detector sin calibrar: los discos en la cabecera, §1.2, y la pasada del fichero, §2.5); y del de la capa C2a (la carga
+por el grosor de los discos: los tres campos nuevos de `load`, su emisión y sus ejemplos, §3.4 y §5.4). **Si este fichero y el código
 de un lado no dicen lo mismo, el defecto es del código**; y si este fichero está mal, se arregla aquí y en los dos
 lados a la vez.
 
@@ -15,8 +16,9 @@ Los ejemplos de `protocol/examples/` (§5) son la parte que se comprueba: los do
 El servicio **recibe, guarda y responde «recibido»**, y desde la capa E corta un clip por serie de su copia de la
 grabación y la borra cuando la tableta se lo pide (§2.4). Desde la capa C1, **si el PC tiene los modelos y la gráfica,
 analiza el vídeo**: el directo según llega (§3.4) y cada grabación subida entera (§2.5), con el mismo detector. Es un
-detector **sin calibrar** —todas sus cifras son 🟦 hasta las primeras sesiones reales (capa C2)—, que cuenta reps y
-reconoce el ejercicio pero **no lee los discos** (no manda ningún `load`) ni mide la técnica. Un PC sin modelos o sin
+detector **sin calibrar** —todas sus cifras son 🟦 hasta las primeras sesiones reales (capa C2)—, que cuenta reps,
+reconoce el ejercicio y, desde la capa C2a, **lee la carga por el grosor de los discos** con la barra quieta en los
+soportes (los `load`, §3.4), pero no mide la técnica. Un PC sin modelos o sin
 gráfica no analiza, y la tableta se porta como con el de la capa B. El **modo de prueba** (`serve --replay`,
 `README.md` §8) manda los mismos eventos reproduciendo un guion, y no mide nada.
 
@@ -81,8 +83,12 @@ color no viaja: al PC no le sirve):
 De los discos solo se comprueban **los tipos**, como al leer `Lfz1Disc` en Kotlin: un rango que un lado impusiera y el
 otro no haría que el PC rechazara en el directo (`bad_header`) una cabecera que la tableta da por buena. Una clave que
 falte o con otro tipo, un `count` o un entero que no quepa en 32 bits con signo, o un número que no sea finito, hacen
-la cabecera inválida. En la capa C1 el PC los lee y no los usa: la lectura de la carga por el color y el grosor es de
-la C2.
+la cabecera inválida. Desde la capa C2a el PC **usa** `diameterMm` y `thicknessMm` —lee la carga por el grosor, con el
+diámetro común como regla (§3.4)— e ignora `colorArgb`. **Solo cuentan los pesos utilizables**, los de `count ≥ 2`: uno
+con `count` 1 no cabe en una carga simétrica y no entra en nada, tampoco en el diámetro. `D`, el diámetro común, es la
+mediana de sus `diameterMm`. Si a alguno de ellos le falta el diámetro o el grosor, o sus diámetros difieren más de 5 mm
+🟦 (el mayor menos el menor), el PC no lee la carga —manda los dos lados a `null`— pero sigue diciendo si los discos
+cambiaron (`previous`). La misma regla, letra por letra, en `DiscWidths.check` de la tableta.
 
 «Entero» es un número JSON sin parte decimal ni exponente (`1920`, no `1920.0` ni `1.92e3`) que cabe en 32 bits con
 signo, como un `Int` de Kotlin (de −2.147.483.648 a 2.147.483.647); un booleano no es un entero. «Número» es un número
@@ -350,8 +356,10 @@ modo de prueba no la hace: nunca recibe subidas (§2.2).
 
 `reason` es un texto en español para el registro, como el `message` de los errores: la tableta no lo interpreta. Un
 evento de `events` se lee con las mismas reglas que en el directo (§3.4): uno malformado no se usa y la sesión no
-puede ser definitiva. Las `rep` del detector de la C1 llevan los cuatro atributos de la técnica a `null`, y no hay
-ningún `load`: la tableta pregunta la carga de cada serie, como sin lectura.
+puede ser definitiva. Las `rep` del detector llevan los cuatro atributos de la técnica a `null`. Desde la capa C2a
+puede haber `load` de la lectura por el grosor (§3.4), con los mismos valores que en el directo de una conexión sin
+huecos; una subida que analizó el detector de la C1 se sigue sirviendo como quedó, sin `load` (la C2a no vuelve a
+analizar nada: un `analysis.ok` vale para su SHA-256 sea cual sea su analizador).
 
 ---
 
@@ -450,9 +458,9 @@ igual que en el PC: así han entrado los eventos del detector, que vienen a cont
 **Los eventos del detector** (G756). Un PC que analiza el vídeo —el detector de la capa C1, si tiene los modelos y la
 gráfica, y el modo de prueba (`README.md` §8)— manda además estos cuatro mensajes. Un PC que no analiza no manda
 ninguno, y la tableta se porta como sin ellos. Ninguno es una conclusión sobre la sesión: el PC dice lo que vio, y la
-serie, el ejercicio de cada serie y la carga los decide la tableta (G723). El detector de la C1 manda `analyzer`, `rep`
-y `progress`, **nunca `load`**, y sus `rep` llevan los cuatro atributos de la técnica a `null`: no lee los discos ni
-mide la técnica, y la tableta pregunta la carga de cada serie en el descanso.
+serie, el ejercicio de cada serie y la carga los decide la tableta (G723). El detector manda `analyzer`, `rep`,
+`progress` y, desde la capa C2a, `load` de la lectura por el grosor; sus `rep` llevan los cuatro atributos de la técnica
+a `null`: no mide la técnica.
 
 **`analyzer`**, **el primero** de cada conexión que analiza, en cuanto el PC acepta su cabecera: antes de cualquier
 `rep`, `load` o `progress`.
@@ -462,10 +470,11 @@ mide la técnica, y la tableta pregunta la carga de cada serie en el descanso.
 ```
 
 - `id`: qué detector y en qué versión; `thresholdsHash`: con qué umbrales. Los dos, texto no vacío. El del detector
-  de la capa C1 es `uncalibrated/fuerza-<versión del servicio>+rtmpose-<modelo>`
-  (`uncalibrated/fuerza-0.1.0+rtmpose-m-body7-256x192-e48f03d0`), en el directo y en la pasada del fichero (§2.5), y su
-  `thresholdsHash`, el SHA-256 de sus cifras y de los SHA-256 de sus modelos (`fuerza/config.py`): cambiar una cifra o
-  un modelo lo cambia.
+  es `uncalibrated/fuerza-<versión del servicio>+rtmpose-<modelo>+discos-grosor1`
+  (`uncalibrated/fuerza-0.1.0+rtmpose-m-body7-256x192-e48f03d0+discos-grosor1`; el último tramo, desde la capa C2a, dice
+  con qué lee los discos), en el directo y en la pasada del fichero (§2.5), y su `thresholdsHash`, el SHA-256 de sus
+  cifras —las del detector y las del lector de los discos— y de los SHA-256 de sus modelos (`fuerza/config.py`):
+  cambiar una cifra o un modelo lo cambia.
 - Un `id` que empieza por **`replay/`** es el del modo de prueba: `replay/` y los 12 primeros dígitos del SHA-256 del
   guion, con `thresholdsHash` `"replay"`. Lo que manda es un guion y no una medida, y **la tableta no hace definitiva
   nunca** una sesión analizada por él.
@@ -495,19 +504,80 @@ decreciente**, también de una conexión a la siguiente: una persona no hace dos
 | `meanConcentricVelocityCmPerS` | número o `null` | la velocidad media de la subida, en cm/s, con la escala del disco de 20 kg; `null`, sin medir |
 | `rangeOfMotionCm` | número o `null` | el recorrido, en cm; `null`, sin medir |
 
-**`load`**, una lectura de los discos (`LoadReading`), con la barra quieta en los soportes antes de una serie:
+**`load`**, una lectura de los discos (`LoadReading`), con la barra quieta en los soportes antes de una serie. La de
+antes, por el color (la de los guiones de la capa D):
 
 ```json
 {"type": "load", "atMicros": 11000000, "leftKg": [20.0, 10.0], "rightKg": [20.0, 10.0], "confidence": 0.93,
  "referenceCardVisible": true}
 ```
 
+Y la de la capa C2a, por el grosor, con tres campos más:
+
+```json
+{"type": "load", "atMicros": 40000000, "leftKg": [20.0], "rightKg": [20.0], "confidence": 0.55,
+ "referenceCardVisible": false, "method": "thickness_v1",
+ "alternatives": [{"leftKg": [10.0, 5.0], "rightKg": [10.0, 5.0], "probability": 0.41},
+                  {"leftKg": [20.0, 5.0], "rightKg": [20.0, 5.0], "probability": 0.02}],
+ "previous": {"atMicros": 22000000, "sameConfidence": 0.4}}
+```
+
 | Campo | Tipo | Qué es |
 |---|---|---|
 | `atMicros` | entero | el fotograma leído, en micros del vídeo |
-| `leftKg`, `rightKg` | lista de números positivos, o `null` | los discos de cada lado, de dentro afuera, en kg; vacía, ese lado no lleva discos; `null`, no se pudo leer |
+| `leftKg`, `rightKg` | lista de números positivos, o `null` | los discos de cada lado, de dentro afuera, en kg; vacía, ese lado no lleva discos (se **ve** la manga sin discos); `null`, no se pudo leer |
 | `confidence` | número de 0 a 1 | la confianza en la lectura entera |
-| `referenceCardVisible` | booleano | si la tarjeta de referencia estaba en el encuadre |
+| `referenceCardVisible` | booleano, **obligatorio** | si la tarjeta de referencia estaba en el encuadre. Con `method` presente va siempre `false` y la tableta no lo mira: una tableta de antes ve `false`, duda y lo pregunta todo, que es el fallo seguro |
+| `method` | texto no vacío, o `null`/ausente | `"thickness_v1"` 🟦 en la lectura por el grosor. Ausente o `null`: la lectura por color de antes |
+| `alternatives` | lista de 0 a 3 objetos, o `null`/ausente (= lista vacía) | otras cargas **simétricas** que el PC ve posibles, de más a menos probable. Cada objeto, con las claves en este orden: `leftKg` (lista de números positivos, no `null`), `rightKg` (ídem), `probability` (número de 0 a 1) |
+| `previous` | objeto o `null`/ausente | `{"atMicros": i64, "sameConfidence": número de 0 a 1}`: la confianza del PC en que **los dos lados llevan los mismos discos que en su `load` anterior de esta sesión**, cuyo `atMicros` da. `null`: no comparó (la primera lectura de la tubería, la primera tras un hueco o una conexión nueva) |
+
+Quien escribe pone las claves en este orden: `type, atMicros, leftKg, rightKg, confidence, referenceCardVisible, method,
+alternatives, previous`, y el PC las nueve siempre en una lectura por el grosor. **Estos tres** son la excepción a «un
+campo que falta es malformado» (abajo): ausentes valen `null` (o la lista vacía), como la barra y los discos de §1.2. La
+lista entera de lo que hace malformado un `load` por ellos —**una sola**, la misma en `replay.py` y en la tableta, que la
+reparte entre `PcEvents.kt` (los tipos, 1–3) y los `init` de `LoadReading`, `LoadAlternative` y `PreviousReading` (los
+valores, 4–12), sin ninguna regla de más ni de menos en ningún sitio—:
+
+1. `method` está y no es texto (ni `null`);
+2. `alternatives` está y no es una lista (ni `null`); o un elemento no es un objeto; o le falta `leftKg`, `rightKg` o
+   `probability`; o `leftKg`/`rightKg` no es una lista de números; o `probability` no es un número;
+3. `previous` está y no es un objeto (ni `null`); o le falta `atMicros` o `sameConfidence`; o `atMicros` no es un
+   entero; o `sameConfidence` no es un número;
+4. `method` es el texto vacío;
+5. hay más de 3 alternativas;
+6. un disco de una alternativa no es finito y > 0, o una `probability` está fuera de 0..1;
+7. las `probability` crecen en algún paso (tienen que ir de más a menos);
+8. los dos lados de una alternativa no suman lo mismo (en gramos, `round(kg·1000)`);
+9. dos alternativas suman lo mismo por lado;
+10. la lectura tiene **un solo lado** (el otro `null`), o los dos con **la misma suma**, y una alternativa tiene esa
+    suma por lado (con los dos lados leídos y de suma distinta —una asimetría— no se mira: (25, 30) leída y (25, 25) o
+    (30, 30) como alternativas es lo que el PC tiene que poder decir);
+11. `confidence` más la suma de las `probability` pasa de 1,001;
+12. `previous.sameConfidence` está fuera de 0..1, o `previous.atMicros ≥ atMicros`.
+
+Y lo que significan:
+
+- **El PC garantiza** que, dentro de una tubería, los `atMicros` de sus `load` son **estrictamente crecientes** y que
+  `previous.atMicros` es el de un `load` que ya mandó.
+- `confidence` es la probabilidad del **par de sumas por lado** de la lectura (la carga), no de la composición de un
+  lado; las listas son la composición más probable **dentro** de ese par. `confidence`, las `probability` y
+  `sameConfidence` son sucesos del mismo posterior y suman como mucho 1.
+- **«Izquierdo» y «derecho»** son los lados de la imagen **de pie y sin espejo** (la de `frames.py`: girada
+  `rotationDegrees` y, si `mirrored`, sin el espejo).
+- `confidence`, `probability` y `sameConfidence` se **truncan hacia abajo** a 4 decimales (`floor(x·10⁴)/10⁴`), nunca se
+  redondean: redondear podría subir un 0,94996 a 0,95 y hacer «segura» una lectura que el PC no dio por tal. Los kg, los
+  del inventario de la cabecera.
+- `previous` es lo que el PC vio («la pila no cambió»), no una decisión: arrastrar una carga a la serie siguiente lo
+  decide la tableta (G723).
+
+**Cuándo manda un `load` el PC** (capa C2a): solo en una posición de la barra en los soportes que ha visto **sostenida
+sin manos** o **sacada hacia arriba**, (E1) al completar un periodo quieto de la pila; (E2) como mucho cada 2 s 🟦
+mientras siga quieta, si cambian las listas, la confianza o el orden de las alternativas; y (E3) **uno final al levantar
+la barra** si desde el último hubo un toque, o si ese periodo quieto todavía no dio ninguno, con `atMicros` en el último
+fotograma con la barra en su sitio. Ninguno con `atMicros` por debajo del último `progress`: la promesa de la tubería es
+el mínimo de la de las reps y la del lector, y la del lector, con algo pendiente, es ese último fotograma con la barra
+en su sitio, no el último recibido.
 
 **`progress`**, **una promesa**:
 
@@ -552,10 +622,11 @@ y la sesión **no puede ser definitiva**. Los campos que no conoce, los ignora.
 
 ## 4. Lo que no está en la v1
 
-El detector **está, sin calibrar** (capa C1): cuenta reps y reconoce el ejercicio, en el directo (§3.4) y en la pasada
-del fichero (§2.5). Falta, para la capa C2 y sobre las primeras sesiones reales: **leer la carga** por el color y el
-grosor de los discos con la tarjeta de referencia (los `load`), la escala en cm (la velocidad y el recorrido), la
-profundidad, la barbilla y los brazos extendidos, y **calibrar todas sus cifras**. Los clips y el borrado de la
+El detector **está, sin calibrar** (capas C1 y C2a): cuenta reps, reconoce el ejercicio y lee la carga **por el grosor
+de los discos**, con el diámetro común de los discos como regla (los `load`), en el directo (§3.4) y en la pasada del
+fichero (§2.5). Falta, para la capa C2 y sobre las primeras sesiones reales: **calibrar todas sus cifras** —también la
+precisión absoluta del ancho de las pilas—, la escala en cm (la velocidad y el recorrido), la profundidad, la barbilla y
+los brazos extendidos. Los clips y el borrado de la
 grabación entraron con la capa E (§2.4, G765). Siguen fuera: listar sesiones o clips, borrar un clip, retomar una
 subida a medias de otra forma que con `offset`, y cualquier cosa fuera de la red local. Ningún mensaje del PC lleva
 conclusiones sobre la sesión: dice lo que recibió y lo que detectó, y lo demás lo decide la tableta (G723).
@@ -627,10 +698,12 @@ El campo `version` de los tres `hello` es el del servicio cuando se generaron: l
 | `analyzer.json` | el `analyzer` de un detector |
 | `rep.json` | una sentadilla de 12 a 15,1 s, con el giro a 13,9; de frente no se mide la profundidad, y `bottomReached` es `null` |
 | `load.json` | una lectura a los 11 s: 20 + 10 kg por lado, 80 kg con la barra de 20 |
+| `load-grosor.json` | una lectura por el grosor (capa C2a) a los 40 s: 60 kg leídos con poca confianza (0,55), con 50 kg (20 frente a 10 + 5: el mismo ancho) como alternativa (0,41) y 70 (0,02), y un toque desde la lectura anterior, la de los 22 s (`sameConfidence` 0,40) |
 | `progress.json` | la promesa de no mandar nada que empiece antes de los 16 s |
 
-En compacto, cada uno es **exactamente** el del contrato de la capa D (§1), y `rep.json` y `load.json` pasan la
-validación del modo de prueba, que es la del constructor del motor (`tests/test_examples.py`).
+En compacto, cada uno es **exactamente** el del contrato de la capa D (§1) —`load-grosor.json`, el de la C2a (§3.4)—, y
+`rep.json`, `load.json` y `load-grosor.json` pasan la validación del modo de prueba, que es la del constructor del motor
+(`tests/test_examples.py`).
 
 Los guiones son la entrada del modo de prueba (`README.md` §8): **un JSON compacto por línea**, cada uno un `rep` o
 un `load` de §3.4, con las claves en el orden de los ejemplos y LF al final de cada línea, también de la última.
@@ -639,11 +712,13 @@ un `load` de §3.4, con las claves en el orden de los ejemplos y LF al final de 
 |---|---|
 | `guion-dos-series.jsonl` | doce líneas: una lectura a los 3 s (80 kg); cinco sentadillas que empiezan a los 4 s, cada 2,8 s, y duran 2,4 (la última acaba a los 17,6); otra lectura a los 40 s (90 kg); y otras cinco desde los 45 s, a 38 cm/s en vez de 41,5 y la tercera con una confianza de 0,55: el número de reps de esa serie es dudoso |
 | `guion-dominadas.jsonl` | seis dominadas que empiezan a los 5 s, cada 3 s, y duran 2,6; la sexta no llega arriba. Sin lecturas, porque su carga es el peso corporal, y sin velocidad |
+| `guion-grosor.jsonl` | dieciocho líneas (capa C2a): tres series de cinco sentadillas, cada una con su lectura por el grosor delante. A los 3 s, 80 kg con 0,97; las cinco de `guion-dos-series.jsonl` (de 4 a 17,6 s), iguales byte a byte; a los 22 s, 80 kg con 0,70 y los mismos discos que a los 3 s con 0,99; cinco desde los 25 s, cada 2,8 s; a los 40 s, la de `load-grosor.json`; y cinco desde los 45 s. La tableta lee la primera serie (`DETECTED` 80 kg), arrastra la segunda sin preguntar (`CARRIED` 80 kg) y pregunta la tercera, con 60, 50 y «como en la serie 2» entre los botones |
 
 | Guion | SHA-256 | Su analizador |
 |---|---|---|
 | `guion-dos-series.jsonl` | `16592c4a17e2c0fc43689b1e3c5b41d9da55d210619e8f7f3a1121a92bc8823e` | `replay/16592c4a17e2` |
 | `guion-dominadas.jsonl` | `e35e700891f1dada73379350946ac226b09f17f37c28e1727050965723bcb57d` | `replay/e35e700891f1` |
+| `guion-grosor.jsonl` | `61398539881270ee1177833604538cbfd8fa33beb0af7786e1311600b187ea25` | `replay/613985398812` |
 
 ### 5.5 Los clips (G765)
 

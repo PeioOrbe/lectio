@@ -7,9 +7,13 @@ cada serie**, que se queda en tu PC para verlo (§7).
 
 **Desde la capa C1, analiza el vídeo con la gráfica**: reconoce el ejercicio por la postura (RTMPose) y cuenta las
 repeticiones, en directo mientras grabas y otra vez, entera, cada grabación que la tableta le sube. Es un detector
-**sin calibrar**: sus cifras son suposiciones hasta que se ajusten con tus primeras sesiones (capa C2). **Lo que
-todavía no hace**: leer la carga de los discos —la tableta te la pregunta en cada descanso—, medir la velocidad, la
-profundidad o la barbilla sobre la barra. Sin la gráfica o sin sus modelos, **no analiza** y lo dice al arrancar:
+**sin calibrar**: sus cifras son suposiciones hasta que se ajusten con tus primeras sesiones (capa C2). **Desde la
+capa C2a lee también la carga**, por el grosor de los discos: con la barra quieta en los soportes mide el ancho de cada
+pila, con el diámetro de los discos como regla, y lo compara con las medidas que escribiste una vez en la tableta
+(«Discos y peso corporal»: el diámetro y el grosor de cada disco). Sin calibrar casi nunca está seguro de una carga
+nueva, y la tableta te la pregunta; de que los discos **no han cambiado** desde la serie anterior sí suele estarlo, y
+entonces la tableta no pregunta. **Lo que todavía no hace**: medir la velocidad, la profundidad o la barbilla sobre la
+barra. Sin la gráfica o sin sus modelos, **no analiza** y lo dice al arrancar:
 graba, guarda y corta clips igual. Para probar la tableta sin él está el modo de prueba (§8), que no mide nada. **Lo
 que no hace nunca**: mandar nada fuera de tu red local, telemetría o tocar Ollama, que sigue en su puerto 11434 como
 lo dejó la fase 9. Escucha en el **11435**.
@@ -237,7 +241,7 @@ Todo en `%LOCALAPPDATA%\LectioFuerza\datos\` (en el Explorador: Win+R → `%LOCA
 | `sessions\<id>\live-1.lfz`, `live-2.lfz`… | lo que llegó por cada conexión del directo de esa sesión (una por reconexión) |
 | `sessions\<id>\upload.lfz` | la grabación entera, si la tableta la subió |
 | `sessions\<id>\upload.ok` | que `upload.lfz` está entera: su tamaño y su SHA-256 cuadraron con los de la tableta |
-| `sessions\<id>\analysis.jsonl`, `analysis.ok` | lo que vio el detector en `upload.lfz` (las repeticiones, una por línea), y de qué subida es; la tableta lo recoge y lo pone en lugar de lo que vio en directo |
+| `sessions\<id>\analysis.jsonl`, `analysis.ok` | lo que vio el detector en `upload.lfz` (las repeticiones y las lecturas de los discos, una por línea), y de qué subida es; la tableta lo recoge y lo pone en lugar de lo que vio en directo |
 | `sessions\<id>\log.jsonl` | una línea por cosa que pasó en esa sesión: conexiones, huecos, paradas, subidas, clips, borrados, errores |
 | `clips\<id>\20261017_191233-serie-01.mp4`… | el clip de cada serie: un MP4 con la fecha y la hora de la sesión (las de tu PC) y el número de la serie |
 
@@ -254,8 +258,9 @@ Ocupan: a 8 Mbps, unos **3,6 GB por hora** de sesión. **La grabación entera de
 de esa sesión es definitivo **y** ya tiene todos sus clips; `log.jsonl` y los clips se quedan. **Con el detector de
 la capa C1 ninguna sesión llega a definitiva**, y no se borra ninguna grabación: sus cifras todavía no están calibradas,
 y su analizador lo dice (`uncalibrated/…`, `protocol.md` §3.4), así que la tableta trata lo que analiza como lo del
-modo de prueba. Esas grabaciones son el material con el que se calibrará el detector (capa C2), que las volverá a
-analizar: no las borres tú tampoco. Desde la C2, ya calibrado, las sesiones sí quedarán definitivas y sus grabaciones
+modo de prueba. Esas grabaciones son el material con el que se calibrará el detector (capa C2): no las borres tú
+tampoco. Volver a analizar una grabación con otro detector no tiene camino todavía: un análisis terminado vale para su
+grabación sea cual sea el detector que lo hizo. Desde la C2, ya calibrado, las sesiones sí quedarán definitivas y sus grabaciones
 se borrarán al tener sus clips. Para guardar los datos en otro disco, antes de la primera sesión:
 
 ```powershell
@@ -269,7 +274,8 @@ setx LECTIO_FUERZA_HOME "D:\LectioFuerza"
 Para probar la tableta —o Lectio dev en el emulador— **sin el detector** y sin hacer ejercicio delante de la cámara:
 el servicio de siempre que, además, en cada sesión del directo le va mandando a la tableta las repeticiones y las
 lecturas de los discos de un **guion**, como si las detectara. Con él se ven el recuento en vivo, el cierre de cada
-serie y las dudas del descanso (también las de la carga, que el detector de la capa C1 todavía no lee) sin gráfica.
+serie y las dudas del descanso (también las de la carga y su arrastre de una serie a la siguiente, con
+`guion-grosor.jsonl`) sin gráfica.
 El modo de prueba no analiza nunca el vídeo, aunque el PC tenga la gráfica y los modelos.
 
 **No mide nada.** No mira el vídeo: de él solo toma el reloj, y cada línea del guion sale en cuanto llega el
@@ -302,12 +308,13 @@ La consola dice que es un modo de prueba. Está aislado del servicio de verdad, 
 - **El emulador sí llega**, porque su `10.0.2.2` es el propio PC: en Lectio dev, Fuerza → El PC,
   `http://10.0.2.2:11436` y el token del modo de prueba.
 
-Los dos guiones de `protocol\examples` (`protocol.md` §5.4):
+Los tres guiones de `protocol\examples` (`protocol.md` §5.4):
 
 | Guion | Qué manda |
 |---|---|
 | `guion-dos-series.jsonl` | dos series de cinco sentadillas, con la lectura de los discos antes de cada una: 80 y 90 kg con la barra de 20. En la segunda, la tercera rep es dudosa. La primera serie va de los 4 a los 17,6 s de grabación, y la segunda, de los 45 a los 58,6 |
 | `guion-dominadas.jsonl` | seis dominadas, de los 5 a los 22,6 s; la última no llega arriba. Sin lecturas: su carga es el peso corporal |
+| `guion-grosor.jsonl` | tres series de cinco sentadillas con la lectura **por el grosor** delante de cada una (capa C2a): la primera, 80 kg seguros; la segunda, una lectura dudosa pero con los mismos discos que la primera, que la tableta arrastra sin preguntar; la tercera, tras cambiar los discos, dudosa entre 60 y 50 kg, que la tableta pregunta. Las series empiezan a los 4, 25 y 45 s |
 
 Para que salga todo, graba un poco más de lo que dura el guion —con el de dos series, más de un minuto—: lo que el
 vídeo no llega a cubrir cuando paras no se manda nunca. Tampoco lo que cae en un corte del directo o entre dos
@@ -368,15 +375,26 @@ fija todo, también lo transitivo. Los modelos van a `pc/fuerza/.venv/modelos`, 
   `config.py` (las cifras, también las del detector y sus modelos), `replay.py` (el modo de prueba, §8),
   `__main__.py` (las órdenes) y, en `fuerza/detector/`, el detector: `frames.py` (los fotogramas), `pose.py` (la
   postura, RTMPose y el modelo de pega), `motion.py` (el ejercicio y las reps), `pipeline.py` (todo junto y la
-  promesa), `live.py` (el directo), `filepass.py` (la pasada del fichero) y `models.py` (los modelos). `instalar.ps1`
-  copia `fuerza\*.py` y `fuerza\detector\*.py`; una subcarpeta nueva hay que añadírsela, y `tests/test_scripts.py`
-  lo vigila.
+  promesa), `live.py` (el directo), `filepass.py` (la pasada del fichero) y `models.py` (los modelos); y, en
+  `fuerza/detector/discs/` (capa C2a), el lector de la carga por el grosor de los discos: `geometry.py`, `configs.py`
+  (las configuraciones y el posterior), `locate.py` (dónde está la barra), `track.py` (la cámara, la quietud y los
+  toques), `measure.py` (el ancho de una pila) y `reader.py` (cuándo sale un `load`). `instalar.ps1` copia `fuerza\*.py`
+  y `fuerza\detector\*.py`; una subcarpeta nueva hay que añadírsela, y `tests/test_scripts.py` lo vigila (la de los
+  discos, también).
 - Lo del detector (numpy, OpenCV, onnxruntime, rtmlib) se importa al cargarlo, no con el servicio: sin ello, sin los
   modelos o sin la gráfica, el servicio arranca, no analiza y lo dice; `GET …/analysis` contesta `unavailable`
-  (`protocol.md` §2.5). Todas sus cifras son 🟦, con su porqué, en `config.DetectorSettings`.
+  (`protocol.md` §2.5). El lector de los discos, solo con NumPy y solo si la cabecera trae la barra y los discos. Todas
+  sus cifras son 🟦, con su porqué, en `config.DetectorSettings` y `config.DiscReaderSettings`.
+- `python -m fuerza discs <fichero.lfz>` pasa una grabación por la tubería con RTMPose (en la gráfica o, si no hay, en
+  la CPU) y escribe por la salida estándar una línea JSON por lectura de los discos, con lo de dentro: la altura y el
+  ancho de cada pila, su σ, la SNR del final del canto y del arco de su cara, la evidencia de las juntas, las cinco
+  configuraciones más probables y el `load` que salió. No guarda nada. Es con lo que la capa C2 calibrará el lector
+  contra lo que contestaste en la tableta.
 - Los tests del detector no usan vídeo tuyo: la tubería entera corre sobre la escena del emulador
   (`tests/fixtures/escena-emulador.h264`), y las posturas las pone un modelo de pega con un cuerpo de palitos que hace
-  sentadillas, banca o dominadas (`tests/synthetic.py`).
+  sentadillas, banca o dominadas (`tests/synthetic.py`). Los del lector de los discos, sobre una escena con una barra,
+  sus discos, un rack y una persona de palitos trazados por rayos (`tests/discscene.py`), y algunos pasan por el
+  H.264 de `libx264` de PyAV.
 - PyAV se importa al cortar el primer clip, no al arrancar: un servicio sin él funciona igual, y los clips contestan
   `clips_unavailable` (`protocol.md` §2.4).
 - Los tests de los clips cortan de un H.264 de verdad, `tests/fixtures/escena-emulador.h264`: tres segundos de la

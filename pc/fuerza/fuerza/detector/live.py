@@ -100,7 +100,9 @@ class LiveAnalysis:
         if not self._is_current():
             return
         try:
-            self._pipeline = Pipeline(header, self._detector.backend, self._detector.settings)
+            self._pipeline = Pipeline(
+                header, self._detector.backend, self._detector.settings, self._detector.disc_settings
+            )
         except Exception as exc:  # sin decodificador no hay análisis; el directo sigue igual
             logger.exception("no se pudo preparar el análisis del directo")
             self._log("analysis_live_unavailable", error=repr(exc))

@@ -23,6 +23,10 @@ importa `fuerza.clips`: `test_examples.py` comprueba que el servicio lee la peti
 Desde la capa C1, la barra y los discos en la cabecera de `sample.lfz` (§1.2) y las respuestas de `GET …/analysis`
 (§2.5): las mismas dos series, como las daría el detector de la C1 —sin `load` y con la técnica a null—. No importa
 `fuerza.detector`: `test_examples.py` comprueba que el servicio contesta así.
+
+Desde la capa C2a, la lectura por el grosor de los discos (§3.4): `load-grosor.json`, con sus tres campos nuevos
+(`method`, `alternatives` y `previous`), y `guion-grosor.jsonl`, tres series de sentadillas en las que la tableta lee la
+primera, arrastra la segunda y pregunta la tercera (contrato de la C2a, §3.4).
 """
 
 from __future__ import annotations
@@ -97,6 +101,25 @@ LOAD_JSON = (
     '"referenceCardVisible":true}'
 )
 PROGRESS_JSON = '{"type":"progress","analyzedUpToMicros":16000000}'
+# La lectura por el grosor copiada del contrato de la C2a (§3.4) tal cual: 60 kg con poca confianza, 50 (20 frente a
+# 10 + 5: el mismo ancho) como alternativa, y un toque desde la lectura anterior.
+LOAD_THICKNESS_JSON = (
+    '{"type":"load","atMicros":40000000,"leftKg":[20.0],"rightKg":[20.0],"confidence":0.55,'
+    '"referenceCardVisible":false,"method":"thickness_v1","alternatives":[{"leftKg":[10.0,5.0],"rightKg":[10.0,5.0],'
+    '"probability":0.41},{"leftKg":[20.0,5.0],"rightKg":[20.0,5.0],"probability":0.02}],'
+    '"previous":{"atMicros":22000000,"sameConfidence":0.4}}'
+)
+# Las dos lecturas de `guion-grosor.jsonl` que no son la de arriba, también del contrato (§3.4, líneas 1 y 7).
+GROSOR_FIRST_JSON = (
+    '{"type":"load","atMicros":3000000,"leftKg":[20.0,10.0],"rightKg":[20.0,10.0],"confidence":0.97,'
+    '"referenceCardVisible":false,"method":"thickness_v1","alternatives":[{"leftKg":[20.0,5.0],"rightKg":[20.0,5.0],'
+    '"probability":0.02}],"previous":null}'
+)
+GROSOR_SECOND_JSON = (
+    '{"type":"load","atMicros":22000000,"leftKg":[20.0,10.0],"rightKg":[20.0,10.0],"confidence":0.7,'
+    '"referenceCardVisible":false,"method":"thickness_v1","alternatives":[{"leftKg":[20.0,5.0],"rightKg":[20.0,5.0],'
+    '"probability":0.25}],"previous":{"atMicros":3000000,"sameConfidence":0.99}}'
+)
 
 # Los clips (protocol.md §2.4): las dos series de guion-dos-series.jsonl, de la primera rep de cada una a su última. Los
 # ids son de mentira, con la forma de los de la tableta (UUID en minúscula). El nombre es el de sample.lfz
@@ -191,6 +214,71 @@ def load(
         "confidence": confidence,
         "referenceCardVisible": card,
     }
+
+
+def thickness_load(
+    at: int,
+    left: list[float] | None,
+    right: list[float] | None,
+    confidence: float,
+    alternatives: list[tuple[list[float], list[float], float]],
+    previous: tuple[int, float] | None,
+) -> dict[str, object]:
+    """Una `load` de la lectura por el grosor (capa C2a): las nueve claves en su orden (`protocol.md` §3.4), la tarjeta
+    siempre en `false` y el `method` de la lectura por el grosor."""
+    return {
+        **load(at, left, right, confidence, False),
+        "method": "thickness_v1",
+        "alternatives": [
+            {"leftKg": alt_left, "rightKg": alt_right, "probability": probability}
+            for alt_left, alt_right, probability in alternatives
+        ],
+        "previous": None if previous is None else {"atMicros": previous[0], "sameConfidence": previous[1]},
+    }
+
+
+def thickness_three_sets() -> list[dict[str, object]]:
+    """`guion-grosor.jsonl` (contrato de la C2a, §3.4): dieciocho líneas, tres series de cinco sentadillas con su
+    lectura delante. Lo que hace la tableta con ellas: la primera, `DETECTED` 80 kg; la segunda, `CARRIED` 80 kg sin
+    preguntar (0,70 es dudosa, pero los mismos discos con 0,99 desde antes de la primera serie); la tercera, la pregunta
+    con 60, 50 y 80 kg entre los botones."""
+    lines = [
+        exactly(
+            thickness_load(3_000_000, [20.0, 10.0], [20.0, 10.0], 0.97, [([20.0, 5.0], [20.0, 5.0], 0.02)], None),
+            GROSOR_FIRST_JSON,
+        )
+    ]
+    lines += two_sets()[1:6]  # las cinco sentadillas de guion-dos-series.jsonl, iguales byte a byte
+    lines.append(
+        exactly(
+            thickness_load(
+                22_000_000, [20.0, 10.0], [20.0, 10.0], 0.7, [([20.0, 5.0], [20.0, 5.0], 0.25)], (3_000_000, 0.99)
+            ),
+            GROSOR_SECOND_JSON,
+        )
+    )
+    lines += squats_from(25_000_000)
+    lines.append(thickness_example())
+    lines += squats_from(45_000_000)
+    return lines
+
+
+def thickness_example() -> dict[str, object]:
+    """`load-grosor.json`: la del contrato de la C2a (§3.4), comprobada contra su texto."""
+    value = thickness_load(
+        40_000_000, [20.0], [20.0], 0.55, [([10.0, 5.0], [10.0, 5.0], 0.41), ([20.0, 5.0], [20.0, 5.0], 0.02)],
+        (22_000_000, 0.4),
+    )
+    return exactly(value, LOAD_THICKNESS_JSON)  # type: ignore[return-value]
+
+
+def squats_from(first: int) -> list[dict[str, object]]:
+    """Cinco sentadillas con el formato de las de `guion-dos-series.jsonl`: cada 2,8 s, con el giro a 1,2 s y el fin a
+    2,4 s de su inicio."""
+    return [
+        rep(start, start + 1_200_000, start + 2_400_000, "SQUAT", 0.97, 0.95, None, True, 41.5)
+        for start in (first + 2_800_000 * k for k in range(5))
+    ]
 
 
 def two_sets() -> list[dict[str, object]]:
@@ -306,9 +394,12 @@ def examples() -> dict[str, bytes]:
         ),
         "load.json": json_file(exactly(load(11_000_000, [20.0, 10.0], [20.0, 10.0], 0.93, True), LOAD_JSON)),
         "progress.json": json_file(exactly({"type": "progress", "analyzedUpToMicros": 16_000_000}, PROGRESS_JSON)),
-        # Los guiones del modo de prueba (contrato de la capa D, §2.1).
+        # La lectura por el grosor (capa C2a): la de la tercera serie de guion-grosor.jsonl.
+        "load-grosor.json": json_file(thickness_example()),
+        # Los guiones del modo de prueba (contrato de la capa D, §2.1, y de la C2a, §3.4).
         "guion-dos-series.jsonl": jsonl_file(two_sets()),
         "guion-dominadas.jsonl": jsonl_file(pull_ups()),
+        "guion-grosor.jsonl": jsonl_file(thickness_three_sets()),
         # Los clips (protocol.md §2.4): la petición de las dos series, la respuesta de un PC que corta la primera y no
         # tiene de dónde cortar la segunda, su 404 sin grabación y el borrado de una con dos conexiones y la subida.
         "clips.json": json_file(

@@ -9,6 +9,10 @@
 
 Los puntos van en píxeles del fotograma **de pie** (`frames.py` ya lo giró y le quitó el espejo): x a la derecha, y
 hacia abajo, como en la imagen.
+
+Desde la capa C2a el puerto da también las cajas (`see` → `Seen`): la de la persona elegida aunque su postura no se
+acepte, y las de las demás. El lector de los discos las necesita para saber si alguien está delante de una pila o la
+toca sin que se le vean las muñecas; `estimate` sigue siendo la postura sola.
 """
 
 from __future__ import annotations
@@ -65,22 +69,56 @@ class Pose:
         return sum(self.points[i][2] for i in indices) / len(indices)
 
 
+Box = tuple[float, float, float, float]
+"""Una caja de persona, `(x1, y1, x2, y2)` en píxeles del fotograma de pie."""
+
+
+@dataclass(frozen=True)
+class Seen:
+    """Lo que el modelo vio en un fotograma (contrato de la C2a, §4.2).
+
+    - `pose`: la postura **aceptada** de la persona elegida; None si no hay nadie o si su postura no llega a
+      `pose_min_mean_score`.
+    - `box`: la caja de esa persona **aunque su postura se rechace**; None solo si no hay ninguna caja que llegue a
+      `detection_min_score`, es decir, si no hay nadie.
+    - `others`: las demás cajas que llegan a `detection_min_score`.
+
+    Así se distingue «no hay nadie» de «hay alguien y no se le ve bien», que en la C1 eran el mismo None: el lector de
+    los discos cuenta un fotograma sin nadie como visto, y uno con alguien delante de la pila, no.
+    """
+
+    pose: Pose | None
+    box: Box | None
+    others: tuple[Box, ...] = ()
+
+
 class PoseBackend(Protocol):
-    """El puerto: la postura de la persona del fotograma, o None si no hay nadie."""
+    """El puerto: lo que se vio en el fotograma (`see`), y su postura sola (`estimate`, que vale `see(frame).pose`)."""
+
+    def see(self, frame: Frame) -> Seen: ...
 
     def estimate(self, frame: Frame) -> Pose | None: ...
 
 
 class FakePoseBackend:
-    """El modelo de pega: la postura que dé `poses` para el `ptsMicros` del fotograma, sin mirar la imagen."""
+    """El modelo de pega: lo que dé `poses` para el `ptsMicros` del fotograma, sin mirar la imagen.
 
-    def __init__(self, poses: Callable[[int], Pose | None]) -> None:
+    `poses` puede devolver una `Pose` (sin cajas: `Seen(pose, None, ())`), un `Seen` tal cual (los tests del lector de
+    los discos, que necesitan las cajas) o None (nadie: `Seen(None, None, ())`)."""
+
+    def __init__(self, poses: Callable[[int], Pose | Seen | None]) -> None:
         self._poses = poses
         self.calls = 0  # cuántos fotogramas le han pedido: los tests miran que se analiza a 15 fps
 
-    def estimate(self, frame: Frame) -> Pose | None:
+    def see(self, frame: Frame) -> Seen:
         self.calls += 1
-        return self._poses(frame.pts_micros)
+        found = self._poses(frame.pts_micros)
+        if isinstance(found, Seen):
+            return found
+        return Seen(found, None, ())
+
+    def estimate(self, frame: Frame) -> Pose | None:
+        return self.see(frame).pose
 
 
 class RtmPoseBackend:
@@ -145,20 +183,26 @@ class RtmPoseBackend:
             logger.warning("el detector corre en la CPU: no le llegará para el directo")
         self._lock = threading.Lock()
 
-    def estimate(self, frame: Frame) -> Pose | None:
+    def see(self, frame: Frame) -> Seen:
         image = frame.image()
         with self._lock:
             boxes = self._persons(image)
             if not boxes:
-                return None
+                return Seen(None, None, ())
             # Una sola persona: la de más área por confianza.
-            box = max(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]) * b[4])
+            chosen = max(range(len(boxes)), key=lambda i: _area(boxes[i]) * boxes[i][4])
+            box = boxes[chosen]
             keypoints, scores = self._pose(image, bboxes=[box[:4]])
         points = tuple(
             (float(x), float(y), float(score)) for (x, y), score in zip(keypoints[0], scores[0], strict=True)
         )
         pose = Pose(points)
-        return pose if pose.mean_score() >= self._settings.pose_min_mean_score else None
+        accepted = pose if pose.mean_score() >= self._settings.pose_min_mean_score else None
+        others = tuple(other[:4] for index, other in enumerate(boxes) if index != chosen)
+        return Seen(accepted, box[:4], others)
+
+    def estimate(self, frame: Frame) -> Pose | None:
+        return self.see(frame).pose
 
     def _persons(self, image: Any) -> list[tuple[float, float, float, float, float]]:
         """Las cajas de las personas, `(x1, y1, x2, y2, confianza)` en píxeles de `image`.
@@ -179,3 +223,7 @@ class RtmPoseBackend:
             for b, s in zip(boxes, scores, strict=True)
             if s >= minimum and b[2] > b[0] and b[3] > b[1]
         ]
+
+
+def _area(box: tuple[float, ...]) -> float:
+    return (box[2] - box[0]) * (box[3] - box[1])
