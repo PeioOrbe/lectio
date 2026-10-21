@@ -261,6 +261,7 @@
     <string name="strength_log_unreadable">This session\'s log cannot be shown: what is written about it does not add up.</string>
     <string name="strength_log_not_analyzed_short">not analysed</string>
     <string name="strength_log_no_sets">no sets</string>
+    <string name="strength_log_no_sets_found">The PC found no sets.</string>
     <string name="strength_log_time_range">%1$s to %2$s</string>
     <string name="strength_log_time_from">from %1$s</string>
     <string name="strength_log_definitive">Definitive record</string>

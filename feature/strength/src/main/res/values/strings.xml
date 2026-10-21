@@ -309,6 +309,7 @@
     <string name="strength_log_unreadable">No se puede enseñar el registro de esta sesión: lo que hay escrito de ella no cuadra.</string>
     <string name="strength_log_not_analyzed_short">sin analizar</string>
     <string name="strength_log_no_sets">ninguna serie</string>
+    <string name="strength_log_no_sets_found">El PC no encontró ninguna serie.</string>
     <string name="strength_log_time_range">%1$s a %2$s</string>
     <string name="strength_log_time_from">desde las %1$s</string>
     <string name="strength_log_definitive">Registro definitivo</string>

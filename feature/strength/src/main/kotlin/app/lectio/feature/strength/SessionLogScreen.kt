@@ -192,7 +192,8 @@ private fun Groups(
             if (view.registry == RowRegistry.NOT_ANALYZED) {
                 stringResource(R.string.strength_not_analyzed_note)
             } else {
-                stringResource(R.string.strength_stopped_no_sets).capitalized()
+                // del directo o de la pasada del fichero: el registro no dice cuál, y «en vivo» sería falso en la otra
+                stringResource(R.string.strength_log_no_sets_found)
             },
             style = MaterialTheme.typography.bodyLarge,
         )
