@@ -52,7 +52,8 @@ class MainActivity : ComponentActivity() {
  * **El tema de la app fuera del lector y el aspecto de las barras del sistema, con una sola decisión**
  * (docs/10 §108c): [mode] dice si la app va en oscuro, y eso mismo va a [LectioTheme] y a [applySystemBars],
  * así que los iconos de la barra de estado siguen al tema de Ajustes y no al modo nocturno del sistema.
- * Alto contraste cuenta como oscuro y va con el esquema oscuro fijo, sin colores dinámicos del sistema.
+ * Siempre con la paleta de las maquetas y nunca con los colores dinámicos del sistema (G638, docs/10 §113c).
+ * Alto contraste cuenta como oscuro para las barras y lleva su propio esquema, blanco sobre negro.
  *
  * Sale de `setContent` para que se pueda probar sin Hilt ni la navegación (SystemBarsTest): si las barras
  * volvieran a decidirse por el sistema, o alto contraste dejara de contar como oscuro, el test lo ve.
@@ -68,7 +69,12 @@ internal fun AppChrome(
         activity.applySystemBars(dark)
         onDispose {}
     }
-    LectioTheme(darkTheme = dark, dynamicColor = mode != AppThemeMode.HIGH_CONTRAST, content = content)
+    LectioTheme(
+        darkTheme = dark,
+        dynamicColor = false,
+        highContrast = mode == AppThemeMode.HIGH_CONTRAST,
+        content = content,
+    )
 }
 
 /** El tema fuera del lector (docs/10 §108c): el del sistema por defecto; dentro del lector manda el snapshot. */

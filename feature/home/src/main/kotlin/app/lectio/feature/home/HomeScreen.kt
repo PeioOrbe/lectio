@@ -380,10 +380,12 @@ private fun ResumeFrame(
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(I18nR.string.home_resume_title), style = MaterialTheme.typography.titleMedium)
             body()
+            // El color de la tarjeta y no `onSurfaceVariant`: desde G638 `secondaryContainer` es tinta en el claro
+            // y casi blanco en el oscuro y en alto contraste, y el gris de la superficie no se leía encima.
             Text(
                 stringResource(R.string.home_resume_window),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
             Spacer(Modifier.height(8.dp))
             Button(onClick = onResume, modifier = Modifier.heightIn(min = TOUCH_TARGET_DP.dp)) {
