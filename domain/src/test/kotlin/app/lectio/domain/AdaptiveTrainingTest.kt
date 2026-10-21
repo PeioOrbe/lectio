@@ -518,7 +518,7 @@ class AdaptiveTrainingTest : StringSpec({
     "una sesión del programa nace con su nivel, y sin él no nace" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"), installedVersionCode = 1)
             val texts = FakeTextRepository(sessions)
             texts.put(TestRecords.text("t1"), "Uno dos tres.")
             val material = PrepareReading(texts, FakeSettingsRepository(), SpanishProfile(), CountingSeeds())("t1")
@@ -547,7 +547,7 @@ class AdaptiveTrainingTest : StringSpec({
         runTest {
             val profiles = FakeProfileRepository()
             val sessions = FakeSessionRepository(profiles = profiles)
-            val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"), installedVersionCode = 1)
             val texts = FakeTextRepository(sessions)
             texts.put(TestRecords.text("t1"), "Uno dos tres.")
             val material = PrepareReading(texts, FakeSettingsRepository(), SpanishProfile(), CountingSeeds())("t1")
@@ -574,7 +574,7 @@ class AdaptiveTrainingTest : StringSpec({
                 profiles.local().totalSessions shouldBe 2
             }
             val unseededSessions = FakeSessionRepository(profiles = FakeProfileRepository(seeded = false))
-            val unseeded = SessionLifecycle(unseededSessions, fixedClock(0), CountingIds("x"))
+            val unseeded = SessionLifecycle(unseededSessions, fixedClock(0), CountingIds("x"), installedVersionCode = 1)
             val orphan = unseeded.start(material, ReadingMode.RSVP, device, 300)
             shouldThrow<IllegalStateException> { unseeded.finish(orphan, completed = true) }
             withClue("y sin tocar nada: la sesión sigue abierta") {

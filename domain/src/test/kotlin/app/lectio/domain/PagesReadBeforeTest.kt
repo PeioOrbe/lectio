@@ -23,7 +23,7 @@ class PagesReadBeforeTest : StringSpec({
 
     "una lectura libre de un trozo ya empezado en páginas queda fuera del análisis y del adaptativo; las otras, no" {
         val sessions = FakeSessionRepository()
-        val lifecycle = SessionLifecycle(sessions, fixedClock(2 * HOUR), CountingIds())
+        val lifecycle = SessionLifecycle(sessions, fixedClock(2 * HOUR), CountingIds(), installedVersionCode = 1)
         // en páginas: «c1» antes de medirlo y «c3» después de empezar a medirlo
         sessions.pagesRead("pag1", segmentId = "c1", endedAtMillis = 10 * MINUTE)
         val before = sessions.opened("antes", segmentId = "c1")
@@ -64,7 +64,8 @@ class PagesReadBeforeTest : StringSpec({
 
         val started = complete(PLAN, 0, completed = true)
         val fresh = complete(PLAN, 1, completed = true)
-        val closed = SessionLifecycle(sessions, clock, CountingIds()).finish(plan, completed = true)
+        val closed =
+            SessionLifecycle(sessions, clock, CountingIds(), installedVersionCode = 1).finish(plan, completed = true)
 
         started.excludedFromAnalysis shouldBe true
         withClue("control: el paso de un trozo sin leer en páginas entra") {

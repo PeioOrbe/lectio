@@ -575,7 +575,12 @@ private fun WarningsDialog(
         text = {
             Text(
                 listOfNotNull(
-                    if (state.powerSaveActive) stringResource(I18nR.string.reader_warning_power_save) else null,
+                    when {
+                        !state.powerSaveActive -> null
+                        // la calibración no deja sesión que marcar: dice qué hacer, no cómo cuenta
+                        state.calibration -> stringResource(I18nR.string.reader_calibration_warning_power_save)
+                        else -> stringResource(I18nR.string.reader_warning_power_save)
+                    },
                     if (state.animationsDisabled) stringResource(I18nR.string.reader_warning_animations) else null,
                     if (state.screenReaderActive) {
                         stringResource(I18nR.string.reader_warning_screen_reader)

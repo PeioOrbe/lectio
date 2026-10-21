@@ -203,7 +203,7 @@ class ComfortScenario(
     private val texts = FakeTextRepository(sessions)
     private val settings = FakeSettingsRepository()
     private val profile = SpanishProfile()
-    private val lifecycle = SessionLifecycle(sessions, clock, CountingIds("s"))
+    private val lifecycle = SessionLifecycle(sessions, clock, CountingIds("s"), installedVersionCode = 1)
     private val prepare = PrepareReading(texts, settings, profile, CountingSeeds())
     private val comfort = ComfortSessions(
         prepare = prepare,

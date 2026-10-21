@@ -51,6 +51,29 @@ class ReaderCalibrationTest {
         rig.sessions.blocks.shouldBeEmpty()
     }
 
+    /**
+     * Con el ahorro de batería avisa igual que una lectura (docs/timing-verification.md), pero el aviso sabe
+     * que es la calibración: el de una lectura dice que la sesión cuenta como entrenamiento, y aquí no la hay.
+     */
+    @Test
+    fun conElAhorroDeBateriaElAvisoPrevioEsElDeLaCalibracionYNoAbreSesion() = readerTest { rig ->
+        rig.device = rig.device.copy(powerSaveActive = true)
+        val vm = rig.viewModel()
+        vm.startCalibration()
+        rig.settle()
+        rig.compile(vm)
+
+        vm.uiState.value shouldBe ReaderUiState.Warnings(
+            powerSaveActive = true,
+            animationsDisabled = false,
+            calibration = true,
+        )
+        rig.sessions.all.shouldBeEmpty()
+        rig.send(vm, ReaderIntent.DismissWarnings)
+        vm.reading().calibration shouldBe true
+        vm.reading().phase shouldBe Phase.COUNTDOWN
+    }
+
     @Test
     fun unAjusteCongeladoEnLaCalibracionLaVuelveAMedirEnLaMismaPalabraSinSesion() = readerTest { rig ->
         val vm = rig.viewModel()

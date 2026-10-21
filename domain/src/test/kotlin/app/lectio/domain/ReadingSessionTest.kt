@@ -167,7 +167,7 @@ class ReadingSessionTest : StringSpec({
     "una sesión guarda su bloque con agregados, muestras y eventos, y se cierra completa" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"), installedVersionCode = 1)
             val m = material(UserPreferences(orpEnabled = true, timingSampleRate = 4))
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP_ORP, device, initialWpm = 300)
@@ -245,7 +245,7 @@ class ReadingSessionTest : StringSpec({
             val sessions = FakeSessionRepository()
             val m = material(content = content)
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
-            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
                 .start(m, ReadingMode.RSVP, device, 300)
             val progress = SessionProgress(m.tokens, items, m.content)
             val updated = recordBlock(sessions)(session, progress, present(m, items, 300))
@@ -269,7 +269,7 @@ class ReadingSessionTest : StringSpec({
             val groups = listOf(0 until 3, 3 until 6, 6 until 7, 7 until 9, 9 until 11)
             val grouping = Grouping(groups, ChunkTiming.FixedPlusLinear(), m.content)
             val items = RsvpItems.layoutGroups(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams(), grouping)
-            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
                 .start(m, ReadingMode.CHUNKED, device, 300)
             val progress = SessionProgress(m.tokens, items, m.content)
             val updated = recordBlock(sessions)(session, progress, present(m, items, 300))
@@ -301,7 +301,7 @@ class ReadingSessionTest : StringSpec({
     "releer no suma palabras: dos bloques sobre el mismo tramo cuentan las mismas diez" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
             val m = material()
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
@@ -327,7 +327,7 @@ class ReadingSessionTest : StringSpec({
     "cambiar la velocidad abre un segmento en el bloque, con sus propios instantes" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
             // con todas las apariciones muestreadas se ve el segundo segmento
             val m = material(UserPreferences(timingSampleRate = 1))
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
@@ -391,7 +391,7 @@ class ReadingSessionTest : StringSpec({
     "retroceder dentro de un bloque cuesta tiempo y no suma palabras, y el WPM nominal sigue siendo el pedido" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
             val m = material()
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
@@ -434,7 +434,7 @@ class ReadingSessionTest : StringSpec({
     "un tramo que empieza en la pausa final no cuenta ninguna palabra ni cubre ningún pasaje" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
             val m = material()
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
@@ -454,7 +454,7 @@ class ReadingSessionTest : StringSpec({
     "retomar repone lo visto y los agregados sin contarlos dos veces, y sigue por la palabra siguiente" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
             val m = material()
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
@@ -516,7 +516,7 @@ class ReadingSessionTest : StringSpec({
     "una sesión nace corriente, y un sondeo guarda su papel por el nombre (docs/04 §6.5)" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
             val standard = lifecycle.start(material(), ReadingMode.RSVP, device, 300)
             standard.role shouldBe "STANDARD"
             SessionRole.of(standard.role) shouldBe SessionRole.STANDARD
@@ -530,7 +530,7 @@ class ReadingSessionTest : StringSpec({
     "retomar con otra tasa de refresco cierra la sesión; con el ahorro de batería activo la marca" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
             val session = lifecycle.start(material(), ReadingMode.RSVP, device, 300)
             lifecycle.resume(session, DeviceContext("test", 1, 120f, powerSaveActive = false)).shouldBeNull()
             sessions.get("s1")!!.isOpen.shouldBeFalse()
@@ -548,13 +548,14 @@ class ReadingSessionTest : StringSpec({
             val sessions = FakeSessionRepository()
             val m = material()
             val t0 = Instant.ofEpochMilli(0)
-            SessionLifecycle(sessions, Clock.fixed(t0, ZoneOffset.UTC), CountingIds("s"))
+            SessionLifecycle(sessions, Clock.fixed(t0, ZoneOffset.UTC), CountingIds("s"), installedVersionCode = 1)
                 .start(m, ReadingMode.RSVP, device, 300)
 
             fun at(minutes: Long) = SessionLifecycle(
                 sessions,
                 Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC),
                 CountingIds("x"),
+                installedVersionCode = 1,
             )
             at(20).resumable()!!.id shouldBe "s1"
             at(40).resumable().shouldBeNull()
@@ -577,6 +578,7 @@ class ReadingSessionTest : StringSpec({
                 sessions,
                 Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC),
                 ids,
+                installedVersionCode = 1,
             )
             val rsvp = at(0).start(m, ReadingMode.RSVP, device, 300)
             val conventional = at(1).start(m, ReadingMode.CONVENTIONAL, device, 0)
@@ -595,7 +597,7 @@ class ReadingSessionTest : StringSpec({
     "con el ahorro de batería activo la sesión queda fuera del análisis aunque termine bien" {
         runTest {
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
             val session = lifecycle.start(material(), ReadingMode.RSVP, device.copy(powerSaveActive = true), 300)
             lifecycle.finish(session, completed = true).excludedFromAnalysis.shouldBeTrue()
         }
@@ -610,7 +612,7 @@ class ReadingSessionTest : StringSpec({
             val t0 = Instant.ofEpochMilli(0)
             val ids = CountingIds("s")
             fun clockAt(minutes: Long): Clock = Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC)
-            fun at(minutes: Long) = SessionLifecycle(sessions, clockAt(minutes), ids)
+            fun at(minutes: Long) = SessionLifecycle(sessions, clockAt(minutes), ids, installedVersionCode = 1)
 
             // sin más actividad que su comienzo, en el minuto 0
             val idle = at(0).start(m, ReadingMode.RSVP, device, 300)
@@ -667,6 +669,89 @@ class ReadingSessionTest : StringSpec({
         }
     }
 
+    // --- otra versión de la app (docs/02 §7.2, 07-10-2026) ---
+
+    "tras actualizar, closeExpired cierra incompletas las abiertas con la versión anterior aunque estén en la ventana" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val m = material()
+            val t0 = Instant.ofEpochMilli(0)
+            val ids = CountingIds("s")
+            fun at(
+                minutes: Long,
+                installed: Int,
+            ) = SessionLifecycle(
+                sessions,
+                Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC),
+                ids,
+                installedVersionCode = installed,
+            )
+
+            // una lectura y una sesión con plan, abiertas con la versión 1, con su calentamiento hecho
+            val old = at(0, installed = 1).start(m, ReadingMode.RSVP, device, 300)
+            sessions.createWithSteps(StepPlans.session(), StepPlans.steps())
+            val warmup = checkNotNull(sessions.step(StepPlans.SESSION, StepPlans.WARMUP))
+            val warmedUp = warmup.copy(
+                status = StepStatus.DONE,
+                startedAt = t0.plusSeconds(2 * 60),
+                completedAt = t0.plusSeconds(4 * 60),
+                completed = true,
+            )
+            sessions.updateStep(warmedUp)
+            // la app se actualiza a la 2, y en el minuto 5 se abre otra con ella
+            val current = at(5, installed = 2).start(m, ReadingMode.RSVP, device.copy(appVersionCode = 2), 300)
+
+            at(10, installed = 2).closeExpired()
+            withClue("la lectura de la 1 se cierra como una caducada: incompleta y fuera del análisis") {
+                sessions.get(old.id)!!.let {
+                    it.isOpen.shouldBeFalse()
+                    it.completed.shouldBeFalse()
+                    it.excludedFromAnalysis.shouldBeTrue()
+                    it.endedAt shouldBe t0.plusSeconds(10 * 60)
+                    it.appVersionCode shouldBe 1
+                }
+            }
+            withClue("la sesión con plan de la 1 también, y sus pasos se quedan como estaban") {
+                sessions.get(StepPlans.SESSION)!!.let {
+                    it.isOpen.shouldBeFalse()
+                    it.completed.shouldBeFalse()
+                }
+                sessions.step(StepPlans.SESSION, StepPlans.WARMUP) shouldBe warmedUp
+                sessions.stepsOf(StepPlans.SESSION).drop(1).map { it.status }.toSet() shouldBe
+                    setOf(StepStatus.PENDING)
+            }
+            withClue("la de la versión de ahora no se toca, y es la que se ofrece retomar") {
+                sessions.get(current.id)!!.isOpen.shouldBeTrue()
+                at(10, installed = 2).resumable()!!.id shouldBe current.id
+            }
+        }
+    }
+
+    "retomar desde el inicio tras actualizar no ofrece la sesión que se dejó a medias: la cierra" {
+        runTest {
+            val sessions = FakeSessionRepository()
+            val t0 = Instant.ofEpochMilli(0)
+            fun at(
+                minutes: Long,
+                installed: Int,
+            ) = SessionLifecycle(
+                sessions,
+                Clock.fixed(t0.plusSeconds(minutes * 60), ZoneOffset.UTC),
+                CountingIds("s"),
+                installedVersionCode = installed,
+            )
+            val open = at(0, installed = 3).start(material(), ReadingMode.RSVP, device.copy(appVersionCode = 3), 300)
+            at(1, installed = 3).resumable()!!.id shouldBe open.id
+
+            at(2, installed = 4).resumable().shouldBeNull()
+            sessions.get(open.id)!!.let {
+                it.isOpen.shouldBeFalse()
+                it.completed.shouldBeFalse()
+                it.excludedFromAnalysis.shouldBeTrue()
+            }
+        }
+    }
+
     // --- la dificultad del trozo en el paso 0 (docs/03 §2.4, docs/07 §8.2) ---
 
     "start congela la dificultad del trozo en el paso 0, y la sesión la conserva al guardar y al cerrar" {
@@ -679,7 +764,7 @@ class ReadingSessionTest : StringSpec({
             )
             val m = PrepareReading(texts, FakeSettingsRepository(), SpanishProfile(), CountingSeeds())("a", "a1")
             val sessions = FakeSessionRepository()
-            val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"), installedVersionCode = 1)
             val session = lifecycle.start(m, ReadingMode.RSVP, device, 300)
 
             sessions.step(session.id, SessionStepRecord.MIRROR_STEP)!!.let {
@@ -712,7 +797,7 @@ class ReadingSessionTest : StringSpec({
             val sessions = FakeSessionRepository()
             val m = material()
             m.segment.shouldBeNull()
-            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
                 .start(m, ReadingMode.RSVP, device, 300)
             sessions.step(session.id, SessionStepRecord.MIRROR_STEP)!!.segmentDifficultyScore.shouldBeNull()
         }
@@ -786,7 +871,7 @@ class ReadingSessionTest : StringSpec({
             val items = RsvpItems.layout(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams())
             for (skip in listOf(true, false)) {
                 val sessions = FakeSessionRepository()
-                val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+                val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
                     .start(m, ReadingMode.RSVP, device, 300)
                 // de la 0 a la 300, con → tras la 99 hasta la 115 si toca, y el proceso muere
                 val first = presentRun(
@@ -833,7 +918,8 @@ class ReadingSessionTest : StringSpec({
                 )
                 val spec = BlockSpec(mode, SessionStepRecord.kindFor(mode))
                 val sessions = FakeSessionRepository()
-                var session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s")).start(m, mode, device, 300)
+                var session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
+                    .start(m, mode, device, 300)
                 var progress = SessionProgress(m.tokens, items, m.content)
                 var from = 0
                 // tres cortes, cada uno con un grupo a la vista, y el proceso muere tras cada uno
@@ -872,7 +958,7 @@ class ReadingSessionTest : StringSpec({
             val items = RsvpItems.layoutGroups(m.tokens, m.snapshot.timingMode(), m.snapshot.naturalParams(), grouping)
             val spec = BlockSpec(ReadingMode.CHUNKED, SessionStepRecord.kindFor(ReadingMode.CHUNKED))
             val sessions = FakeSessionRepository()
-            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+            val session = SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
                 .start(m, ReadingMode.CHUNKED, device, 300)
             // el marcador dice 102 y el grupo que la contiene empieza en la 100: la sesión hereda 0..101
             val live = SessionProgress(m.tokens, items, m.content).also { it.markSeen(0, 101) }

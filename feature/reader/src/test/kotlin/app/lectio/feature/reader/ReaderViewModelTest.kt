@@ -1033,6 +1033,36 @@ class ReaderViewModelTest : StringSpec({
         }
     }
 
+    "tras actualizar la app, una sesión pedida de la versión anterior no se retoma aunque esté en la ventana" {
+        readerTest(CHUNKED) { rig ->
+            val text = rig.import(LONG)
+            val chunks = rig.texts.segments(text.id, SegmentKind.CHUNK)
+            val old = rig.interruptedOn(text.id, chunks[1].id)
+            rig.clock.advance(Duration.ofMinutes(5))
+
+            // Android mata el proceso al instalar encima: el lector es otro, restaurado o abierto con «Retomar»
+            rig.updateApp(versionCode = 2)
+            val vm = rig.viewModel()
+            rig.open(vm, text.id, sessionId = old.id)
+
+            withClue("se cierra como una caducada: lo leído ahora contaría como de la versión 1 (docs/02 §7.2)") {
+                val closed = rig.sessions.get(old.id).shouldNotBeNull()
+                closed.isOpen shouldBe false
+                closed.completed shouldBe false
+                closed.appVersionCode shouldBe 1
+            }
+            val fresh = rig.sessions.all.last()
+            fresh.id shouldNotBe old.id
+            fresh.isOpen shouldBe true
+            fresh.appVersionCode shouldBe 2
+            withClue("su mismo trozo, desde la primera palabra, como la que caduca") {
+                fresh.segmentId shouldBe chunks[1].id
+                vm.reading().runner.currentWord shouldBe 0
+                vm.reading().resumed shouldBe false
+            }
+        }
+    }
+
     "una sesión pedida con actividad hace menos de 30 minutos sí se retoma, en su palabra (docs/10 §103)" {
         readerTest(CHUNKED) { rig ->
             val text = rig.import(LONG)

@@ -60,10 +60,11 @@ fun BlockSummaryScreen(
             SummaryRow(I18nR.string.reader_summary_words, summary.wordsPresented.toString())
             SummaryRow(I18nR.string.reader_summary_time, formatMinutes(summary.activeMillis))
             SummaryRow(I18nR.string.reader_summary_backtracks, summary.backtrackCount.toString())
-            val timing = if (summary.timingValid) {
-                I18nR.string.reader_summary_timing_valid
-            } else {
-                I18nR.string.reader_summary_timing_invalid
+            val timing = when {
+                summary.timingValid -> I18nR.string.reader_summary_timing_valid
+                // la calibración no deja sesión: decir que «cuenta como entrenamiento» sería falso (P1)
+                summary.calibration -> I18nR.string.reader_calibration_timing_invalid
+                else -> I18nR.string.reader_summary_timing_invalid
             }
             Text(stringResource(timing, summary.timingJitterFrames), style = MaterialTheme.typography.bodySmall)
             if (summary.calibration) {

@@ -188,6 +188,13 @@ icono, G761), y el detector se presenta como `uncalibrated/`: ninguna sesión qu
 CI entero en local con `main` dentro: **619 suites y 6.187 tests**, 0 fallos, y los 615 de `pc/fuerza`. Antes de grabar: `pc/fuerza/instalar-acceso.ps1` otra vez en el PC (baja ~2 GB del detector), y el diámetro y el
 grosor de cada disco en «Discos y peso corporal».
 
+**También el 21-10-2026: los dos arreglos del 07-10-2026 que se habían quedado fuera entran en `main`.** Una
+sesión abierta con otra versión de la app ya no se retoma: se cierra como incompleta, igual que una caducada
+(`fix-retomar-otra-version`, **G571–G572**, que tenían el hueco reservado en `docs/09` §18); y el bloque de
+calibración dice cómo cuenta una sesión que no deja (`fix-calibracion-sin-sesion`). Ninguno cambia el esquema. Al traerlos, los
+tests de la fase 11 que construyen `SessionLifecycle` ganaron la versión instalada, y el doble del lector cómodo,
+la consulta nueva. CI entero en local: **620 suites y 6.199 tests**, 0 fallos.
+
 **El 21-10-2026, antes: la fase 11 está hecha.** Es el **lector cómodo, el EPUB y la tableta**, en la rama
 `fase-11-lector-comodo`, que sale de `main` con `movil-instalacion` dentro (PR #23) y trajo también el PR #24.
 Lo que hay, por capas: **A**, `lectio.db` **v12** —`ReadingMode.COMFORT`, marcadores y subrayados anclados al
@@ -286,6 +293,15 @@ un dispositivo sin autorizar junto a otro, `keytool` que falta, los mensajes nue
 verificación de timing por enlace profundo (se probó con el APK de antes). **Y sin probar aquel día:** las
 preguntas de `crear-clave.sh` en una terminal, una copia diaria escrita por la app de verdad y nada en tu
 móvil. Qué pasó de eso el 09-10-2026 y qué sigue sin pasar, en el párrafo de arriba.
+
+**Y encima, en la rama `fix-retomar-otra-version`** (también del 07-10-2026, sale de `movil-instalacion`;
+**fusionada en `main` el 21-10-2026**):
+**una sesión abierta con otra versión de la app ya no se retoma**, aunque esté dentro de los 30 minutos; se
+cierra como incompleta, igual que una caducada, en `SessionLifecycle.closeExpired`, por donde pasan todos los
+caminos de retomar. Era la tarea aparte de G568: sin ella, lo leído tras actualizar quedaba bajo el número de
+la versión con que se abrió la sesión. Sin cambio de esquema, y el calentamiento, que no miraba ni la ventana,
+ahora la mira. `instalar.sh` deja de avisarlo. CI entero en verde en local: **400 suites y 4.200 tests**, 0
+fallos. Sin probar en un dispositivo. Las decisiones, **G571–G572** al final de `docs/09` §18.
 
 **El 02-10-2026:** la fase 9 sigue siendo la última fase y está hecha. Encima de ella hay una
 **auditoría de la app ya cerrada** con 24 arreglos, en la rama `fix-auditoria`. `main` sigue en el PR
@@ -402,9 +418,8 @@ Lo más grave, y casi todo es de la copia de seguridad:
   `instalar.sh --nueva-version` y después `git push origin HEAD movil-vN`; la etiqueta es por versión y no por
   dispositivo, así que la tableta puede ir por la 3 con el móvil en la 2. **Eso sigue sin ejercitarse en un
   dispositivo de verdad** —la actualización probada es la del emulador— y será la primera vez que el camino pase
-  por encima de datos que no se pueden rehacer. Una sesión que dejaste a medias y retomas después de actualizar guarda la
-  versión con que se abrió (G568), y que la app la cierre al retomar si la versión cambió está apuntado como
-  tarea aparte. Y al publicar en Google Play, sube **esta** clave a Play App Signing: con una que genere Google,
+  por encima de datos que no se pueden rehacer. Una sesión que dejaste a medias antes de actualizar ya no se retoma: la app
+  la cierra como incompleta, igual que una caducada (G571). Y al publicar en Google Play, sube **esta** clave a Play App Signing: con una que genere Google,
   la versión de Play no actualizaría la que instalaste a mano.
 - **A5**, la revisión de los 168 ítems: es lo único que sube el corpus a calidad A y lo único que no
   puede hacer nadie más. Bloquea la línea base y cualquier experimento de la fase 8. Antes de

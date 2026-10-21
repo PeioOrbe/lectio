@@ -290,11 +290,20 @@ private fun highestRefreshMode(context: Context): Int {
  */
 fun deviceContext(context: Context): DeviceContext {
     val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-    val info = context.packageManager.getPackageInfo(context.packageName, 0)
     return DeviceContext(
         deviceModel = DeviceModel.of(Build.MANUFACTURER, Build.MODEL),
-        appVersionCode = PackageInfoCompat.getLongVersionCode(info).toInt(),
+        appVersionCode = installedVersionCode(context),
         displayRefreshHz = ContextCompat.getDisplayOrDefault(context).mode.refreshRate,
         powerSaveActive = power.isPowerSaveMode,
     )
+}
+
+/**
+ * El `versionCode` de la app que corre (docs/02 §7.2): el que [deviceContext] da a cada sesión que se abre
+ * y con el que `SessionLifecycle` decide que una sesión abierta con otro ya no se retoma. Las dos leen de
+ * aquí para que no puedan discrepar.
+ */
+fun installedVersionCode(context: Context): Int {
+    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+    return PackageInfoCompat.getLongVersionCode(info).toInt()
 }

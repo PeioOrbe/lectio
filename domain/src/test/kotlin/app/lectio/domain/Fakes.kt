@@ -272,6 +272,9 @@ class FakeSessionRepository(
     override suspend fun openBefore(before: Instant): List<SessionRecord> =
         sessions.value.values.filter { it.isOpen && lastActivity(it).isBefore(before) }
 
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> =
+        sessions.value.values.filter { it.isOpen && it.appVersionCode != appVersionCode }
+
     override fun observeAll(): Flow<List<SessionRecord>> =
         sessions.map { it.values.sortedByDescending { s -> s.startedAt } }
 

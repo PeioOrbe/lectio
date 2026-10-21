@@ -183,7 +183,8 @@ class ClosingWritesTest : StringSpec({
                 override suspend fun commitSession(commit: AdaptiveCommit) {
                     h.adaptive.commitSession(commit)
                     h.changeLevel(2)
-                    SessionLifecycle(h.sessions, h.clock, CountingIds("l")).finish(open, completed = false)
+                    SessionLifecycle(h.sessions, h.clock, CountingIds("l"), installedVersionCode = 1)
+                        .finish(open, completed = false)
                 }
             }
             val applying = ApplySessionOutcome(
@@ -219,7 +220,7 @@ class ClosingWritesTest : StringSpec({
             sessions.create(read)
             sessions.step(read.id, 0) shouldBe SessionStepRecord.mirrorOf(read)
 
-            val lifecycle = SessionLifecycle(sessions, fixedClock(120_000), CountingIds("l"))
+            val lifecycle = SessionLifecycle(sessions, fixedClock(120_000), CountingIds("l"), installedVersionCode = 1)
             val closed = lifecycle.finish(read, completed = true)
             sessions.step(read.id, 0).shouldNotBeNull().let {
                 it shouldBe SessionStepRecord.mirrorOf(closed)
@@ -233,7 +234,8 @@ class ClosingWritesTest : StringSpec({
             // la que pasó los 30 minutos sin actividad se cierra al buscar qué retomar: por close también
             val stale = TestRecords.session("caducada", "t2", "c9", 0, completed = false, open = true)
             sessions.create(stale)
-            SessionLifecycle(sessions, fixedClock(40 * 60_000L), CountingIds("x")).resumable().shouldBeNull()
+            SessionLifecycle(sessions, fixedClock(40 * 60_000L), CountingIds("x"), installedVersionCode = 1)
+                .resumable().shouldBeNull()
             sessions.step(stale.id, 0).shouldNotBeNull().let {
                 it.status shouldBe StepStatus.DONE
                 it.completed shouldBe false
@@ -250,7 +252,8 @@ class ClosingWritesTest : StringSpec({
             val open = TestRecords.session("s", "t1", "c0", 0, completed = false, open = true)
             sessions.create(open)
             shouldThrow<IllegalStateException> {
-                SessionLifecycle(sessions, fixedClock(120_000), CountingIds("l")).finish(open, completed = true)
+                SessionLifecycle(sessions, fixedClock(120_000), CountingIds("l"), installedVersionCode = 1)
+                    .finish(open, completed = true)
             }
             sessions.get(open.id) shouldBe open
             sessions.step(open.id, 0) shouldBe SessionStepRecord.mirrorOf(open)

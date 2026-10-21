@@ -944,7 +944,7 @@ private class ConventionalRig(
     private val ids = CountingIds("s")
     private val blockIds = CountingIds("b")
     private val textIds = CountingIds("t")
-    private val lifecycle = SessionLifecycle(sessions, clock, ids)
+    private val lifecycle = SessionLifecycle(sessions, clock, ids, installedVersionCode = 1)
 
     /** Empieza sesiones con plan como «Entrenar» o la línea base (`StartTrainingSession`). */
     val startTraining = StartTrainingSession(sessions, clock, ids)

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
+import app.lectio.domain.SessionLifecycle
 import app.lectio.domain.SessionRepository
 import app.lectio.engine.drills.warmup.WarmupConfig
 import app.lectio.engine.drills.warmup.WarmupScript
@@ -28,10 +29,18 @@ import kotlinx.coroutines.launch
  *
  * El paso se escribe aquí con `SessionRepository.updateStep`, solo si sigue pendiente: `CompleteWarmup`, el
  * caso de uso de la oleada 2 (tarea D1a) que lo hará en `:domain`, no estaba en la rama al escribir esto.
+ *
+ * **Y solo si su sesión se puede retomar** (docs/10 §103): antes de leer el paso cierra las sesiones sin
+ * actividad desde hace más de 30 minutos o abiertas con otra versión de la app
+ * ([SessionLifecycle.closeExpired]), y si la suya ya no está abierta no escribe nada y avisa igual, como los
+ * ejercicios: el anfitrión la ve cerrada y decide adónde. Era el único paso que no lo miraba, y una pantalla
+ * de calentamiento restaurada tras matar el proceso —o tras actualizar la app— escribía en una sesión que
+ * ningún otro camino retomaría; con la caducada, además, su final contaba como actividad y la revivía.
  */
 @HiltViewModel
 class WarmupViewModel @Inject constructor(
     private val sessions: SessionRepository,
+    private val lifecycle: SessionLifecycle,
     private val clock: Clock,
 ) : ViewModel() {
     private val state = MutableStateFlow<WarmupUiState>(WarmupUiState.Ready(DEFAULT_MINUTES, inSession = false))
@@ -115,8 +124,11 @@ class WarmupViewModel @Inject constructor(
         finishing = true
         viewModelScope.launch {
             runCatching {
+                // antes de leer la sesión: una caducada o de otra versión se cierra aquí, y su paso ya no se escribe
+                lifecycle.closeExpired()
+                val open = sessions.get(sid)?.isOpen == true
                 val step = sessions.step(sid, checkNotNull(stepIndex))
-                if (step != null && step.status == StepStatus.PENDING) {
+                if (open && step != null && step.status == StepStatus.PENDING) {
                     sessions.updateStep(marked(step, skipped, elapsedNanos))
                 }
             }.onFailure { if (it is CancellationException) throw it }

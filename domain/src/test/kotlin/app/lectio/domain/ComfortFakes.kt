@@ -214,7 +214,7 @@ class ComfortWorld(
     val settings = FakeSettingsRepository(prefs)
     val enqueuer = RecordingEnqueuer()
     val profile = SpanishProfile()
-    val lifecycle = SessionLifecycle(repo, clock, CountingIds("s"))
+    val lifecycle = SessionLifecycle(repo, clock, CountingIds("s"), installedVersionCode = 1)
     val prepare = PrepareReading(texts, settings, profile, seeds)
     val comfort = ComfortSessions(
         prepare = prepare,

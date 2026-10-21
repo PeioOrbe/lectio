@@ -81,7 +81,7 @@ class DrillRunViewModelTest : StringSpec({
         val vm = DrillRunViewModel(
             drills = drills,
             sessions = sessions,
-            lifecycle = SessionLifecycle(sessions, DrillFixtures.CLOCK, IdSource { "cierre" }),
+            lifecycle = SessionLifecycle(sessions, DrillFixtures.CLOCK, IdSource { "cierre" }, DrillFixtures.VERSION),
             settings = settings,
             wordPools = WordPoolSource { DrillFixtures.WORDS },
             record = RecordDrillRun(drills, sessions, IdSource { "pasada" }, DrillFixtures.CLOCK),
@@ -552,7 +552,7 @@ class DrillRunViewModelTest : StringSpec({
         val vm = DrillRunViewModel(
             drills = drills,
             sessions = sessions,
-            lifecycle = SessionLifecycle(sessions, DrillFixtures.CLOCK, IdSource { "cierre" }),
+            lifecycle = SessionLifecycle(sessions, DrillFixtures.CLOCK, IdSource { "cierre" }, DrillFixtures.VERSION),
             settings = FakeSettings(),
             wordPools = WordPoolSource { error("sin lista") },
             record = RecordDrillRun(drills, sessions, IdSource { "x" }, DrillFixtures.CLOCK),

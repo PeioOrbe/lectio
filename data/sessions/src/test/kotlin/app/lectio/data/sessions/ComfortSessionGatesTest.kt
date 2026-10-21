@@ -109,7 +109,7 @@ class ComfortSessionGatesTest {
         val settings = FixedSettings()
         var sessionIds = 0
         var blockIds = 0
-        lifecycle = SessionLifecycle(sessions, clock) { "s${++sessionIds}" }
+        lifecycle = SessionLifecycle(sessions, clock, { "s${++sessionIds}" }, installedVersionCode = 1)
         prepare = PrepareReading(texts, settings, profile) { NO_SEED_EXPECTED }
         comfort = ComfortSessions(
             prepare = prepare,

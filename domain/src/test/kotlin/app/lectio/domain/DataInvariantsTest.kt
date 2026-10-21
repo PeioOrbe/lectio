@@ -46,7 +46,7 @@ class DataInvariantsTest : StringSpec({
         val sessions = FakeSessionRepository()
         val texts = FakeTextRepository(sessions)
         val outcome = imported(texts, "a", List(30) { PROSE }.joinToString("\n"))
-        val lifecycle = SessionLifecycle(sessions, fixedClock(1_000), CountingIds("s"))
+        val lifecycle = SessionLifecycle(sessions, fixedClock(1_000), CountingIds("s"), installedVersionCode = 1)
         val prepare = PrepareReading(texts, FakeSettingsRepository(), profile, CountingSeeds())
         val chunks = texts.segments(outcome.text.id, SegmentKind.CHUNK)
         (chunks.size > 1).shouldBeTrue() // con varios trozos el invariante dice algo
@@ -106,7 +106,7 @@ class DataInvariantsTest : StringSpec({
         val texts = FakeTextRepository(sessions)
         texts.put(text("t").copy(extractionQuality = quality), "Uno dos tres.")
         val material = PrepareReading(texts, FakeSettingsRepository(), profile, CountingSeeds())("t")
-        return SessionLifecycle(sessions, fixedClock(0), CountingIds("s"))
+        return SessionLifecycle(sessions, fixedClock(0), CountingIds("s"), installedVersionCode = 1)
             .start(material, ReadingMode.RSVP, device, initialWpm = 300)
     }
 

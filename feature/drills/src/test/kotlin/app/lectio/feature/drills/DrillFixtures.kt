@@ -115,7 +115,7 @@ object DrillFixtures {
         effectiveWpm = null, scoreFormulaId = "NONE", retentionImmediate = null, backtrackCount = 0,
         pauseCount = 0, speedAdjustCount = 0, completed = false, timingValid = true, extractionQualityLow = false,
         powerSaveActive = false, excludedFromAnalysis = true, timingJitterP95Nanos = 0L, displayRefreshHz = 60f,
-        deviceModel = "test", appVersionCode = 1,
+        deviceModel = "test", appVersionCode = VERSION,
         config = SessionConfigSnapshot.of(UserPreferences(), "NONE", orpAbSeed = null),
         planKind = SessionPlanKind.FULL,
     )
@@ -128,6 +128,9 @@ object DrillFixtures {
     }
 
     const val START = 5_000_000_000L
+
+    /** La versión de la app con que se abren las sesiones de [session] y la que los tests dan por instalada. */
+    const val VERSION = 1
     private const val RESPONSE_MILLIS = 700L
 }
 
@@ -176,10 +179,11 @@ class FakeDrills(private val sessions: FakeSessions? = null) : DrillRepository {
 /**
  * Las sesiones y sus pasos, lo único de [SessionRepository] que tocan los ejercicios y el calentamiento.
  *
- * Cada sesión que nombran los [steps] está **abierta** desde el instante del reloj de los tests, salvo que
- * [sessions] diga otra cosa. [openBefore] sigue la regla de actividad de docs/10 §103 (b+d, precisada en la
- * fase 6), como Room y los dobles del dominio y del lector: la última actividad es el mayor de su comienzo,
- * el cierre de sus fragmentos y el final de sus pasos. [close] guarda la fila cerrada, como el puerto, y
+ * Cada sesión que nombran los [steps] está **abierta** desde el instante del reloj de los tests, con la
+ * versión de la app [DrillFixtures.VERSION], salvo que [sessions] diga otra cosa. [openBefore] sigue la
+ * regla de actividad de docs/10 §103 (b+d, precisada en la fase 6), como Room y los dobles del dominio y del
+ * lector: la última actividad es el mayor de su comienzo, el cierre de sus fragmentos y el final de sus
+ * pasos. [close] guarda la fila cerrada, como el puerto, y
  * [closes] cuenta las que estaban abiertas.
  */
 class FakeSessions(
@@ -201,6 +205,9 @@ class FakeSessions(
 
     override suspend fun openBefore(before: Instant): List<SessionRecord> =
         sessions.values.filter { it.isOpen && lastActivity(it).isBefore(before) }
+
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> =
+        sessions.values.filter { it.isOpen && it.appVersionCode != appVersionCode }
 
     override suspend fun stepsOf(sessionId: String): List<SessionStepRecord> =
         steps.values.filter { it.sessionId == sessionId }.sortedBy { it.stepIndex }

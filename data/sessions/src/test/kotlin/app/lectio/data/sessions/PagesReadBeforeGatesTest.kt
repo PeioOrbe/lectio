@@ -97,7 +97,7 @@ class PagesReadBeforeGatesTest {
         texts = FileTextRepository(files.root, db.textDao())
         var sessionIds = 0
         var blockIds = 0
-        lifecycle = SessionLifecycle(sessions, clock) { "s${++sessionIds}" }
+        lifecycle = SessionLifecycle(sessions, clock, { "s${++sessionIds}" }, installedVersionCode = 1)
         prepare = PrepareReading(texts, FixedSettings(), profile) { NO_SEED_EXPECTED }
         record = RecordComfortFragment(sessions, { "b${++blockIds}" }, clock)
     }

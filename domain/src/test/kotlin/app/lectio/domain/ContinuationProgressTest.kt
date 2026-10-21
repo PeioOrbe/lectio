@@ -144,7 +144,7 @@ class ContinuationProgressTest : StringSpec({
         val sessions = FakeSessionRepository()
         val open = TestRecords.session("s1", "t1", "k1", startedAtMillis = 0, completed = false, open = true)
         sessions.create(open)
-        val closed = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"))
+        val closed = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"), installedVersionCode = 1)
             .finish(open, completed = false, continuedToEnd = true)
 
         closed.continuedToEnd.shouldBeTrue()
@@ -161,7 +161,7 @@ class ContinuationProgressTest : StringSpec({
         val sessions = FakeSessionRepository()
         val open = TestRecords.session("s1", "t1", "k1", startedAtMillis = 0, completed = false, open = true)
         sessions.create(open)
-        val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"))
+        val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"), installedVersionCode = 1)
         shouldThrow<IllegalArgumentException> { lifecycle.finish(open, completed = true, continuedToEnd = true) }
         // y no se cerró nada
         sessions.get("s1").shouldNotBeNull().isOpen.shouldBeTrue()
@@ -173,7 +173,7 @@ class ContinuationProgressTest : StringSpec({
         val b = TestRecords.session("s2", "t1", "k2", startedAtMillis = 0, completed = false, open = true)
         sessions.create(a)
         sessions.create(b)
-        val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"))
+        val lifecycle = SessionLifecycle(sessions, fixedClock(60_000), CountingIds("s"), installedVersionCode = 1)
 
         with(lifecycle.finish(a, true)) {
             completed.shouldBeTrue()
@@ -191,7 +191,8 @@ class ContinuationProgressTest : StringSpec({
     "un paso de una sesión con plan no continúa otra lectura: continuedToEnd se rechaza en vez de perderse" {
         val planned = TestRecords.session("s1", "t1", null, startedAtMillis = 0, completed = false, open = true)
             .copy(textId = null, planKind = SessionPlanKind.FULL, mode = ReadingMode.ADAPTIVE)
-        val lifecycle = SessionLifecycle(FakeSessionRepository(), fixedClock(60_000), CountingIds("s"))
+        val lifecycle =
+            SessionLifecycle(FakeSessionRepository(), fixedClock(60_000), CountingIds("s"), installedVersionCode = 1)
         shouldThrow<IllegalArgumentException> { lifecycle.finish(planned, completed = false, continuedToEnd = true) }
     }
 })
