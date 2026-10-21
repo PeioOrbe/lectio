@@ -138,6 +138,8 @@ sealed interface DrillRunUiState {
         val series: List<ThresholdView>,
         val level: LevelNews,
         val inSession: Boolean,
+        /** En la concordancia, los aciertos de las que concuerdan y de las que no, por separado (docs/04 §8.2). */
+        val agreement: AgreementSplit? = null,
     ) : DrillRunUiState {
         val family: DrillFamily get() = DrillFamily.of(type)
 
@@ -159,6 +161,14 @@ sealed interface DrillRunUiState {
         const val NO_DISTANCE = 0
     }
 }
+
+/** Los aciertos de la concordancia, por tipo de frase, entre los ensayos que cuentan. */
+data class AgreementSplit(
+    val agreeingCorrect: Int,
+    val agreeingCounted: Int,
+    val disagreeingCorrect: Int,
+    val disagreeingCounted: Int,
+)
 
 enum class FailureReason {
     LOAD,

@@ -148,7 +148,7 @@ class TrainingPlanTest : StringSpec({
     "la corta rota campo visual, ejercicio y fijaciones, y los ejercicios van uno detrás de otro" {
         ShortRotation.of(0) shouldBe ShortRotation.VisualField
         ShortRotation.of(2) shouldBe ShortRotation.Fixation
-        (0 until 20).filter { ShortRotation.of(it) is ShortRotation.Processing }
+        (0 until 26).filter { ShortRotation.of(it) is ShortRotation.Processing }
             .map { (ShortRotation.of(it) as ShortRotation.Processing).drill } shouldContainExactly listOf(
             DrillType.ODD_ONE_OUT,
             DrillType.TARGET_DETECTION,
@@ -156,6 +156,8 @@ class TrainingPlanTest : StringSpec({
             DrillType.LETTER_FLASH,
             DrillType.COUNTING,
             DrillType.WORD_GROUP_FLASH,
+            DrillType.AGREEMENT,
+            DrillType.SCATTERED_SERIES,
             DrillType.ODD_ONE_OUT,
         )
         runTest {

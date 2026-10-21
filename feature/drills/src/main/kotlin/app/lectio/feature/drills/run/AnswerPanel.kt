@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.lectio.core.model.DrillType
+import app.lectio.engine.drills.stimulus.AgreementAnswer
 import app.lectio.engine.drills.stimulus.AnswerFormat
 import app.lectio.engine.drills.stimulus.StimulusGenerator
 import app.lectio.feature.drills.R
@@ -56,7 +57,8 @@ fun AnswerPanel(
             textAlign = TextAlign.Center,
         )
         when (trial.answer.format) {
-            AnswerFormat.CHOICE -> Choices(trial.answer.options, onIntent)
+            AnswerFormat.CHOICE ->
+                if (trial.drillType == DrillType.AGREEMENT) YesNo(onIntent) else Choices(trial.answer.options, onIntent)
             AnswerFormat.POSITION -> Positions(trial.answer.options, rowSizes, onIntent)
             AnswerFormat.TYPED -> Keypad(
                 typed = state.typed,
@@ -82,6 +84,29 @@ private fun Choices(
                 .heightIn(min = TOUCH_TARGET_DP.dp),
         ) {
             Text(option, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+/**
+ * La concordancia (docs/04 §8.2): «Sí» a la izquierda y «No» a la derecha, siempre en ese orden. Se
+ * responde con lo que se guarda ([AgreementAnswer.YES], [AgreementAnswer.NO]), no con el texto.
+ */
+@Composable
+private fun YesNo(onIntent: (DrillRunIntent) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            AgreementAnswer.YES to R.string.drills_answer_yes,
+            AgreementAnswer.NO to R.string.drills_answer_no,
+        ).forEach { (answer, label) ->
+            OutlinedButton(
+                onClick = { onIntent(DrillRunIntent.Answer(answer)) },
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = TOUCH_TARGET_DP.dp),
+            ) {
+                Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
 }

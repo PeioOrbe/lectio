@@ -63,6 +63,18 @@ internal fun SummaryContent(
             style = MaterialTheme.typography.bodyMedium,
         )
     }
+    state.agreement?.let { split ->
+        Text(
+            stringResource(
+                R.string.drills_accuracy_agreement,
+                split.agreeingCorrect,
+                split.agreeingCounted,
+                split.disagreeingCorrect,
+                split.disagreeingCounted,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
     if (state.leftCounted > 0) {
         Text(
             stringResource(R.string.drills_accuracy_left, state.leftCorrect, state.leftCounted),
@@ -87,6 +99,7 @@ internal fun SummaryContent(
     // la parada se explica con la cifra que se ve: la de la escalera solo se enseña cuando hay dos
     Text(levelText(state.level, state.staircaseDiffers), style = MaterialTheme.typography.bodyLarge)
     FamilyNotes(state.family)
+    TypeNotes(state.type)
     if (state.inSession) {
         Button(
             onClick = { onIntent(DrillRunIntent.Done) },

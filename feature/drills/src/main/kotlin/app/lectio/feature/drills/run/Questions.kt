@@ -19,9 +19,13 @@ internal fun questionOf(trial: DrillTrial): UiText = when (trial.drillType) {
     DrillType.NUMBER_FLASH -> UiText.Res(R.string.drills_question_digits)
     DrillType.LETTER_FLASH -> UiText.Res(R.string.drills_question_letters)
     DrillType.COUNTING -> {
-        // las veces que salió la correcta, que es lo que se pregunta: las del nivel, contadas en la serie
-        val times = (trial.stimulus as WordSeriesStimulus).words.count { it == trial.answer.expected }
-        UiText.Res(R.string.drills_question_counting, listOf(times))
+        val series = trial.stimulus as WordSeriesStimulus
+        if (series.asksAbsent) {
+            UiText.Res(R.string.drills_question_absent)
+        } else {
+            // las veces que salió la correcta, que es lo que se pregunta: las del nivel, contadas en la serie
+            UiText.Res(R.string.drills_question_counting, listOf(series.words.count { it == trial.answer.expected }))
+        }
     }
     DrillType.WORD_GROUP_FLASH ->
         UiText.Plural(R.plurals.drills_question_group, (trial.stimulus as WordGroupStimulus).words.size)
@@ -29,7 +33,13 @@ internal fun questionOf(trial: DrillTrial): UiText = when (trial.drillType) {
         if (trial.side == Side.LEFT) R.string.drills_question_field_left else R.string.drills_question_field_right,
     )
     DrillType.COLUMN_SWITCH -> UiText.Res(R.string.drills_question_columns)
+    DrillType.AGREEMENT -> UiText.Res(R.string.drills_question_agreement)
+    // el repetido sale dos veces (docs/04 §8.3): la misma pregunta que el recuento
+    DrillType.SCATTERED_SERIES -> UiText.Res(R.string.drills_question_counting, listOf(SCATTERED_REPEATS))
 }
+
+/** Las veces que sale el repetido de la serie dispersa. */
+private const val SCATTERED_REPEATS = 2
 
 /** Cuántas hay que marcar en el flash de grupo: las que se vieron. */
 internal fun selectionSize(trial: DrillTrial): Int = (trial.stimulus as? WordGroupStimulus)?.words?.size ?: 0

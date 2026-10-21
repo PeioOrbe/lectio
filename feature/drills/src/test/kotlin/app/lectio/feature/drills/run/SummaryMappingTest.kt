@@ -6,6 +6,7 @@ import app.lectio.engine.drills.DrillPass
 import app.lectio.engine.drills.DrillTrial
 import app.lectio.engine.drills.StopReason
 import app.lectio.engine.drills.field.Side
+import app.lectio.engine.drills.stimulus.AgreementAnswer
 import app.lectio.engine.drills.stimulus.WordRowStimulus
 import app.lectio.engine.drills.trial.TrialFlag
 import app.lectio.feature.drills.Bound
@@ -145,8 +146,25 @@ class SummaryMappingTest : StringSpec({
         SummaryMapping.levelNews(bad2, listOf(saved1, saved2)) shouldBe LevelNews.Stalled
     }
 
+    "la concordancia cuenta los aciertos de las frases que concuerdan y de las que no, por separado" {
+        // acierta las que concuerdan y falla las que no: quien dice siempre «sí»
+        val pass = DrillFixtures.pass(DrillType.AGREEMENT) { AgreementAnswer.YES }
+        val saved = DrillFixtures.saved(pass, second = 10)
+        val split = SummaryMapping.summary(pass, saved, listOf(saved), false).agreement.shouldNotBeNull()
+        val counted = pass.trials.filter { !it.flagged }
+        split.agreeingCounted shouldBe counted.count { it.expected == AgreementAnswer.YES }
+        split.agreeingCorrect shouldBe split.agreeingCounted
+        split.disagreeingCounted shouldBe counted.size - split.agreeingCounted
+        split.disagreeingCorrect shouldBe 0
+        // y en los demás ejercicios no hay tal cifra
+        val other = DrillFixtures.pass(DrillType.ODD_ONE_OUT)
+        val otherSaved = DrillFixtures.saved(other, second = 20)
+        SummaryMapping.summary(other, otherSaved, listOf(otherSaved), false).agreement.shouldBeNull()
+    }
+
     "en el último nivel no hay nivel siguiente" {
-        val last = DrillFixtures.pass(DrillType.COUNTING, level = 4) { DrillFixtures.wrong(it.answer) }
+        // el recuento llega al 6: los dos de «¿cuál no salió?» van detrás de los cuatro (docs/04 §8.3)
+        val last = DrillFixtures.pass(DrillType.COUNTING, level = 6) { DrillFixtures.wrong(it.answer) }
         SummaryMapping.levelNews(last, listOf(DrillFixtures.saved(last, second = 10))) shouldBe LevelNews.Last
     }
 

@@ -20,7 +20,9 @@
     <string name="drills_desc_target_detection">A word to look for among others: where was it?</string>
     <string name="drills_desc_number_flash">Digits for an instant: type them in order.</string>
     <string name="drills_desc_letter_flash">Letters for an instant: type them in order.</string>
-    <string name="drills_desc_counting">A series of words: which one appeared three times?</string>
+    <string name="drills_desc_counting">A series of words: which one appeared three times? In the last two levels, which one did not appear?</string>
+    <string name="drills_desc_agreement">Two or three words for an instant: do they agree in gender and number?</string>
+    <string name="drills_desc_scattered_series">A series that jumps from place to place on the screen: which one appeared twice?</string>
     <string name="drills_desc_word_group_flash">Several words at once: which ones did you see?</string>
     <string name="drills_desc_visual_field">A word away from the point you are looking at: which was it?</string>
     <string name="drills_desc_column_switch">Two columns and a guide that jumps between them: which word appeared?</string>
@@ -37,6 +39,9 @@
     <string name="drills_field_hypothesis">These drills train your ability to use information outside the centre of your gaze.</string>
     <string name="drills_field_evidence">They do not expand your visual field: the visual field does not change with practice. What varies between readers is how much useful information each one extracts from what they see (Rayner, Slattery and Bélanger, 2010).</string>
     <string name="drills_processing_evidence">Improvement in these drills may be specific to the task: people usually get better at what they practise and not at different tasks (Simons et al., 2016).</string>
+    <string name="drills_agreement_proposal">Deciding whether some words agree comes from the processing drills of Campayo\'s method. There, the time you took to answer was measured; here, the exposure at which you get 80 % right, as in the other drills.</string>
+    <string name="drills_agreement_caveat">Deciding whether a phrase agrees is not reading: when you read, agreement is processed without deciding anything about it. This threshold may fall because you learn to look at the endings, not because you understand faster.</string>
+    <string name="drills_scattered_proposal">Following a series that appears in different places on the screen comes from the eye agility drills of Campayo\'s method. Here the staircase adjusts how long each item is shown.</string>
     <string name="drills_processing_hypothesis">That your thresholds here and your reading improve together is what this app assumes and what your own data have to test. If you improve at the drills and your sustainable reading speed does not, the drill is training itself.</string>
     <string name="drills_columns_proposal">Fixing your gaze on set positions and training the jump between them is a proposal of Campayo\'s method. At the end you are asked about what appeared: looking without reading does not count.</string>
     <string name="drills_columns_narrow">In portrait the width limits the separation: these are two narrow columns, and the jump spans the degrees that fit, no more.</string>
@@ -70,6 +75,10 @@
     </plurals>
     <string name="drills_question_field_right">Which word appeared on the right?</string>
     <string name="drills_question_field_left">Which word appeared on the left?</string>
+    <string name="drills_question_absent">Which of these words did not appear?</string>
+    <string name="drills_question_agreement">Do they agree in gender and number?</string>
+    <string name="drills_answer_yes">Yes</string>
+    <string name="drills_answer_no">No</string>
     <string name="drills_question_columns">Which of these words appeared?</string>
     <string name="drills_answer">Answer</string>
     <string name="drills_delete">Delete</string>
@@ -109,6 +118,7 @@
     <string name="drills_accuracy">Correct: %1$d of %2$d (%3$d%%)</string>
     <string name="drills_accuracy_staircase">Of those, the ones that move the staircase: %1$d of %2$d (%3$d%%). This is the figure that decides whether progress stalls.</string>
     <string name="drills_accuracy_left">On the left, which moves neither the staircase nor the level: %1$d of %2$d.</string>
+    <string name="drills_accuracy_agreement">Phrases that agree: %1$d of %2$d. Phrases that do not: %3$d of %4$d. If one figure is far below the other, you give the same answer almost every time you are unsure.</string>
     <plurals name="drills_flagged">
         <item quantity="one">%1$d trial was repeated because its exposure did not last exactly as requested: one frame too many or too few.</item>
         <item quantity="other">%1$d trials were repeated because their exposure did not last exactly as requested: one frame too many or too few.</item>
