@@ -8,6 +8,7 @@ import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.domain.BookPlace
 import app.lectio.domain.BookProgress
 import app.lectio.domain.LibraryEntry
+import app.lectio.domain.readPastSuggestion
 import app.lectio.engine.adaptive.LevelTable
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -219,6 +220,39 @@ class HomeMappingTest : StringSpec({
             .shouldNotBeNull()
 
         card.place shouldBe BookPlaceLabel("La memoria", page = 3, pageCount = 5, percent = 48, finished = false)
+    }
+
+    "con trozos leídos detrás del marcador, la tarjeta dice los trozos leídos y no el lugar, como la ficha (G643)" {
+        // se leyó saltando: el 1, el 3 y el 4 de cinco, y la regla de seguir volvió al primero sin leer, el 2. Su
+        // lugar —el 20 % del libro— sería una posición y no lo leído (P1): la ficha y la lista dicen «3 de 5 trozos»
+        val overview = Samples.overview(chunkCount = 5, next = 1, chapter = "Capítulo 3", readPast = setOf(2, 3))
+        val card = HomeMapping.state(emptyList(), Samples.progress(overview), resumable = null)
+            .continueReading
+            .shouldNotBeNull()
+
+        withClue("la misma regla de :domain que leen la ficha y la lista") {
+            overview.readPastSuggestion shouldBe true
+        }
+        card.readSoFar shouldBe ReadSoFar.Chunks(read = 3, of = 5)
+        withClue("la tarjeta sigue llevando al marcador, que es adonde aterrizan los dos botones") {
+            card.segmentId shouldBe "k1"
+        }
+    }
+
+    "un texto leído entero antes de los trozos y sin ninguno leído lo dice, como la ficha (G643)" {
+        val overview = Samples.overview(chunkCount = 5, next = 0).copy(readWholeBeforeChunks = true)
+        HomeMapping.state(emptyList(), Samples.progress(overview), resumable = null)
+            .continueReading
+            ?.readSoFar shouldBe ReadSoFar.BeforeChunks
+    }
+
+    "leyendo en orden, la tarjeta dice el lugar del marcador y no los trozos" {
+        val overview = Samples.overview(chunkCount = 5, next = 2, chapter = "Capítulo 3")
+        HomeMapping.state(emptyList(), Samples.progress(overview), resumable = null)
+            .continueReading
+            .shouldNotBeNull()
+            .readSoFar
+            .shouldBeNull()
     }
 
     "la ficha de un curado no da tarjeta de seguir aunque tenga un trozo que proponer (G658)" {

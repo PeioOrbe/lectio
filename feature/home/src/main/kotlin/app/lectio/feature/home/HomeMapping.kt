@@ -9,6 +9,8 @@ import app.lectio.core.ui.cover.CoverUi
 import app.lectio.core.ui.text.toLabel
 import app.lectio.domain.BookProgress
 import app.lectio.domain.LibraryEntry
+import app.lectio.domain.TextOverview
+import app.lectio.domain.readPastSuggestion
 import app.lectio.engine.adaptive.LevelDefinition
 
 /**
@@ -145,7 +147,19 @@ internal object HomeMapping {
             chunkCount = overview.chunkCount,
             place = progress.place?.toLabel()?.let { it.copy(finished = it.finished && bookFinished) },
             cover = overview.text.coverOf(covers),
+            readSoFar = overview.readSoFar(),
         )
+    }
+
+    /**
+     * La regla de la línea de progreso de la ficha y de la lista (G643), para que la tarjeta diga lo mismo que ellas
+     * (criterio 2 de la fase 11): leído entero antes de los trozos; con trozos leídos detrás del marcador, cuántos
+     * —`readPastSuggestion`, la regla que ellas leen de `:domain`—; y si no, null y el lugar del marcador.
+     */
+    private fun TextOverview.readSoFar(): ReadSoFar? = when {
+        readWholeBeforeChunks && chunksRead == 0 -> ReadSoFar.BeforeChunks
+        readPastSuggestion -> ReadSoFar.Chunks(read = chunksRead, of = chunkCount)
+        else -> null
     }
 
     private fun LibraryEntry.toRecent(covers: Map<String, String>) = RecentText(

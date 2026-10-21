@@ -64,7 +64,8 @@ data class PlanResumeCard(
  *
  * Hace lo mismo que la ficha (G652): «Seguir leyendo» abre las **páginas** y «Entrenar», el RSVP **de corrido**,
  * los dos en el marcador del libro —la palabra exacta donde se quedó—, así que no se le pasa ningún trozo a
- * ninguno de los dos. La tarjeta dice dónde está eso en el libro: capítulo, página y porcentaje.
+ * ninguno de los dos. La tarjeta dice dónde está eso en el libro: capítulo, página y porcentaje; salvo cuando ese
+ * lugar no es lo leído, y entonces dice lo mismo que la ficha y la lista ([readSoFar], G643).
  *
  * **Solo es de textos propios** (G658). Un curado empezado y sin terminar no tiene tarjeta: su primera lectura ya
  * está gastada, y seguirlo lo volvería a empezar desde la palabra 0 y lo mediría con ventaja (G669). Todo reservado
@@ -89,7 +90,31 @@ data class ContinueCard(
     val place: BookPlaceLabel?,
     /** La portada (G640): la real si es un EPUB con portada, si no la generada, con el autor corto de pie. */
     val cover: CoverUi,
+    /**
+     * Lo que la tarjeta dice **en lugar de** [place] cuando el lugar del marcador no es lo leído, con la regla y en
+     * el orden de la ficha y de la lista (G643); null en otro caso, y entonces dice [place].
+     */
+    val readSoFar: ReadSoFar? = null,
 )
+
+/**
+ * Lo leído de un libro cuando el marcador no lo dice (G643, P1). Son los dos casos de la línea de progreso de la
+ * ficha que pueden tener tarjeta de seguir: «Terminado» no, porque un libro terminado no tiene trozo que seguir.
+ */
+sealed interface ReadSoFar {
+    /**
+     * Hay trozos leídos **detrás** del marcador (`readPastSuggestion`): se leyó saltando y la regla de seguir volvió
+     * al primero sin leer, así que su porcentaje sería una posición y no lo leído. «9 de 10 trozos leídos», sin
+     * lugar.
+     */
+    data class Chunks(
+        val read: Int,
+        val of: Int,
+    ) : ReadSoFar
+
+    /** Un texto de la fase 1 leído entero antes de trocearse, sin ningún trozo leído desde entonces. */
+    data object BeforeChunks : ReadSoFar
+}
 
 /** Un texto reciente de la biblioteca: tocarlo abre su ficha, no el lector. */
 data class RecentText(

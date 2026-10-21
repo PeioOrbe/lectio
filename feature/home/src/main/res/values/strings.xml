@@ -27,6 +27,16 @@
     <string name="home_continue_train">Entrenar</string>
     <string name="home_continue_chunk">Trozo %1$d de %2$d</string>
     <string name="home_continue_chunk_chapter">%1$s · trozo %2$d de %3$d</string>
+    <!--
+      cuando el lugar del marcador no es lo leído, lo que dicen la ficha y la lista (G643): con trozos leídos detrás
+      del marcador, cuántos, y no el porcentaje, que sería una posición (P1); y un texto de la fase 1 leído entero antes
+      de trocearse. Concuerda con el total, que es el que manda.
+    -->
+    <plurals name="home_continue_chunks_read">
+        <item quantity="one">%1$d de %2$d trozo leído</item>
+        <item quantity="other">%1$d de %2$d trozos leídos</item>
+    </plurals>
+    <string name="home_continue_read_before_chunks">Leído entero antes de que existieran los trozos</string>
 
     <!-- textos recientes -->
     <string name="home_recent_title">Textos recientes</string>

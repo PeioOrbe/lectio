@@ -1,5 +1,7 @@
 package app.lectio.feature.stats
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -96,18 +98,25 @@ private fun SustainableSeries(series: SustainableSeriesCard.Series) {
  * El objetivo que define la cifra, **en las dos escalas y con su *k***: la curva se ajusta sobre la
  * comprensión corregida por azar y el objetivo se configura en bruta (docs/10 §175a), así que enseñar solo
  * una de las dos haría creer que la sostenible cruza otra línea.
+ *
+ * El nombre va **encima** de la cifra y no a su lado como en [CardFigure]: la cifra es una frase entera, y en la
+ * fila de [CardFigure] se medía antes que el nombre y se llevaba todo el ancho, así que «Objetivo de comprensión»
+ * salía en vertical, una letra por renglón.
  */
 @Composable
 internal fun TargetFigure(target: TargetOfToday) {
-    CardFigure(
-        stringResource(R.string.stats_card_target),
-        stringResource(
-            R.string.stats_card_target_value,
-            percentText(target.target.raw),
-            percentText(target.target.corrected),
-            target.target.optionCount,
-        ),
-    )
+    Column(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.stats_card_target), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            stringResource(
+                R.string.stats_card_target_value,
+                percentText(target.target.raw),
+                percentText(target.target.corrected),
+                target.target.optionCount,
+            ),
+            style = MaterialTheme.typography.titleSmall,
+        )
+    }
     // Siempre: el campo es true por construcción y lo que se afirma es que no se sabe si cambió.
     if (target.mayDifferFromEstimates) CardNote(stringResource(R.string.stats_card_target_today))
     if (target.target.mixedOptionCounts) CardNote(stringResource(R.string.stats_card_target_mixed))

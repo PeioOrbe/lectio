@@ -15,6 +15,11 @@
     <string name="home_continue_train">Train</string>
     <string name="home_continue_chunk">Chunk %1$d of %2$d</string>
     <string name="home_continue_chunk_chapter">%1$s · chunk %2$d of %3$d</string>
+    <plurals name="home_continue_chunks_read">
+        <item quantity="one">%1$d of %2$d chunk read</item>
+        <item quantity="other">%1$d of %2$d chunks read</item>
+    </plurals>
+    <string name="home_continue_read_before_chunks">Read in full before chunks existed</string>
 
     <string name="home_recent_title">Recent texts</string>
     <string name="home_empty_body">Paste a text or import a file to get started.</string>

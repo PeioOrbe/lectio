@@ -426,7 +426,7 @@ private fun ContinueCardView(
                         )
                     }
                     Text(
-                        next.place?.let { bookPlaceText(it) } ?: chunkLabel(next),
+                        whereText(next),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -447,6 +447,17 @@ private fun ContinueCardView(
             }
         }
     }
+}
+
+/**
+ * Dónde se quedó, con las palabras de la ficha (G643): lo leído si el lugar del marcador no lo es —«3 de 5 trozos
+ * leídos», o leído entero antes de los trozos—; si no, el lugar; y sin lugar, el trozo.
+ */
+@Composable
+private fun whereText(next: ContinueCard): String = when (val read = next.readSoFar) {
+    is ReadSoFar.Chunks -> pluralStringResource(R.plurals.home_continue_chunks_read, read.of, read.read, read.of)
+    ReadSoFar.BeforeChunks -> stringResource(R.string.home_continue_read_before_chunks)
+    null -> next.place?.let { bookPlaceText(it) } ?: chunkLabel(next)
 }
 
 /** «Capítulo 3 · trozo 2 de 5», o «Trozo 2 de 12» si el texto no tiene títulos (docs/10 §65b). */
