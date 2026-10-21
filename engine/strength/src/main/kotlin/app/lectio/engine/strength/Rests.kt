@@ -14,7 +14,7 @@ data class SetSpan(
  * Los descansos de una sesión (docs/04 §9, encargo §2): del `end` de la última rep de una serie al `start` de la
  * primera de la siguiente. Cambiar discos y salir del plano están dentro del descanso.
  *
- * **No se guardan, se derivan** de dos series consecutivas (G713): guardarlos sería guardar dos veces lo mismo, y dos
+ * **No se guardan, se derivan** de dos series consecutivas (G770): guardarlos sería guardar dos veces lo mismo, y dos
  * copias se separan sin que nadie lo note (G309). Este objeto es el que los deriva.
  *
  * Lo que **no** hace: no cuenta el descanso que corre en la pantalla grande —ese lo cuenta la tableta con `nanoTime`

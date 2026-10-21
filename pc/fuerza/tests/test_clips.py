@@ -1,4 +1,4 @@
-"""Los clips de cada serie y el borrado de la grabación (`protocol.md` §2.4; contrato de la capa E, §1; G765).
+"""Los clips de cada serie y el borrado de la grabación (`protocol.md` §2.4; contrato de la capa E, §1; G822).
 
 Con un H.264 de verdad: `fixtures/escena-emulador.h264` es la configuración (SPS y PPS) y tres GOP de 30 fotogramas
 de la escena sintética del emulador, a 1920 × 1080, recortados de una grabación de Lectio dev del 17-10-2026. **No es

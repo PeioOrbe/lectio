@@ -21,7 +21,7 @@ internal data class EncoderSpec(
 )
 
 /**
- * El pegamento con `MediaCodec` (fase 12, contrato de la capa B, §4.1, G743): un codificador H.264 cuya entrada es una
+ * El pegamento con `MediaCodec` (fase 12, contrato de la capa B, §4.1, G800): un codificador H.264 cuya entrada es una
  * superficie ([inputSurface]) que se le da a CameraX, y cuya salida, en modo asíncrono y en **su propio hilo** —el de
  * vaciado—, se copia a la memoria y se le da a una [EncodedFrameSink], que la escribe.
  *

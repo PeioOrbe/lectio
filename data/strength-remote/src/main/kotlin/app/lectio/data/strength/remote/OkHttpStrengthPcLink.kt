@@ -20,9 +20,9 @@ import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
- * El enlace de la tableta con el servicio de la fuerza del PC (fase 12, contrato de la capa B, §3 y §4; G742 y G745),
+ * El enlace de la tableta con el servicio de la fuerza del PC (fase 12, contrato de la capa B, §3 y §4; G799 y G802),
  * sobre OkHttp: `hello`, el directo por WebSocket ([OkHttpLiveChannel]), la subida de la grabación entera y, desde la
- * capa E (G769), los clips de cada serie y el borrado de la grabación en el PC, y desde la capa C, lo que el PC vio al
+ * capa E (G826), los clips de cada serie y el borrado de la grabación en el PC, y desde la capa C, lo que el PC vio al
  * analizar la grabación subida entera ([analysis]), tal como los define
  * `pc/fuerza/protocol.md`. Es `@Singleton` (`StrengthRemoteModule`) y tiene **un solo cliente**,
  * [strengthHttpClient], sin proxy, sin redirecciones y sin comprimir; [completeClient], [uploadClient] y [clipsClient]
@@ -80,7 +80,7 @@ internal class OkHttpStrengthPcLink(
         .build()
 
     /**
-     * El mismo cliente con 300 s para leer y **sin los reintentos de OkHttp**, para `POST …/clips` (capa E, G769):
+     * El mismo cliente con 300 s para leer y **sin los reintentos de OkHttp**, para `POST …/clips` (capa E, G826):
      * el PC lee la grabación entera y escribe un MP4 por serie antes de contestar (`protocol.md` §2.4). Un reintento
      * callado de OkHttp volvería a esperar el cerrojo de la sesión en el PC detrás del corte que ya estaba en marcha;
      * quien decide repetir es `TidyDefinitiveSessions`, en su próxima pasada.

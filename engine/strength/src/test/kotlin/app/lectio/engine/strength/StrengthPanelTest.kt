@@ -26,7 +26,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
- * El panel de la fuerza, fila a fila (G766): las sesiones del PC de pega fuera siempre, las provisionales solo en el
+ * El panel de la fuerza, fila a fila (G823): las sesiones del PC de pega fuera siempre, las provisionales solo en el
  * tonelaje, qué sesiones salen en cada ejercicio —también las que no cuentan—, la mejor serie sin las de 0 reps, los
  * días en la zona del panel, el peso corporal de cada sesión, los bordes del periodo y el 1RM.
  */

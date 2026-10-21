@@ -15,7 +15,8 @@ import kotlinx.serialization.UseSerializers
  * Añadido de la fase 2: [removedAt], el borrado lógico (docs/03 §2.1). Y, de la auditoría del modelo
  * de datos (20-09-2026), la procedencia de la importación: qué decidió el usuario en la revisión, qué
  * parte del original se importó y con qué fórmulas se midió ([ImportProvenance]). Nada de eso se
- * podía reconstruir después, porque el fichero original no se copia (docs/10 §28a).
+ * podía reconstruir después, porque el fichero original no se copia (docs/10 §28a). De la v11, el mapa de
+ * páginas ([pageMap]); de la v12 (fase 11), la serie ([series] y [seriesIndex]).
  */
 @Serializable
 data class TextRecord(
@@ -144,4 +145,17 @@ data class TextRecord(
      * puede errar en ±1 (conjetura 🟦, docs/01).
      */
     val pageMap: String? = null,
+    /**
+     * La serie a la que pertenece el libro, tal como la declara el original (v12, fase 11, G592): la de
+     * los metadatos de un EPUB. **null = sin serie conocida**, y en las filas anteriores a la v12 es el
+     * hecho y no un centinela: antes de la v12 nadie leía series, así que de ningún texto se sabía.
+     */
+    val series: String? = null,
+    /**
+     * El número del libro dentro de [series] (v12), con decimales porque los metadatos los admiten (un
+     * «2.5» entre el 2 y el 3). null sin serie conocida o sin número declarado, con el mismo significado.
+     * Un valor no finito —el infinito que da leer un `1e999`, o NaN— no llega ni a la base ni al volcado:
+     * los traductores de `:data:library` lo dejan en null, porque el JSON de la copia no lo admite.
+     */
+    val seriesIndex: Double? = null,
 )

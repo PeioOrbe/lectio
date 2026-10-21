@@ -86,7 +86,7 @@ def test_a_person_who_comes_squats_and_leaves() -> None:
     script = synthetic.squats(3, absent=5.0)
     reps, promised = run(script)
     assert [rep.exercise for rep in reps] == ["SQUAT"] * 3
-    # Sin nadie, la promesa sigue avanzando: es lo que deja a la tableta cerrar la serie tras la pausa (G758).
+    # Sin nadie, la promesa sigue avanzando: es lo que deja a la tableta cerrar la serie tras la pausa (G815).
     assert promised[-1] / 1e6 >= script.duration - 1.5
 
 

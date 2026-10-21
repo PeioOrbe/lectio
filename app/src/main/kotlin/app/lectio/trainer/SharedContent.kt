@@ -21,7 +21,8 @@ sealed interface SharedContent {
 
     companion object {
         /**
-         * - `ACTION_SEND` con `EXTRA_STREAM` (un PDF, un TXT o un Markdown compartidos como fichero) → [Document].
+         * - `ACTION_SEND` con `EXTRA_STREAM` (un PDF, un EPUB, un TXT o un Markdown compartidos como fichero)
+         *   → [Document].
          * - `ACTION_SEND` con `EXTRA_TEXT` (texto seleccionado y compartido) → [Text].
          * - `ACTION_PROCESS_TEXT` (el menú de selección de texto del sistema) → [Text].
          * Cualquier otra cosa, o un texto vacío: null.

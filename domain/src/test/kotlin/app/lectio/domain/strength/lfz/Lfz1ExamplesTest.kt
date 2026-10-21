@@ -16,7 +16,7 @@ import java.security.MessageDigest
 import java.util.HexFormat
 
 /**
- * Los dos lados del formato, contra los mismos bytes (G741; contrato de la capa B, §11; `pc/fuerza/protocol.md` §5):
+ * Los dos lados del formato, contra los mismos bytes (G798; contrato de la capa B, §11; `pc/fuerza/protocol.md` §5):
  * `sample.lfz` y `truncated.lfz` los genera `pc/fuerza/protocol/examples/generar.py` sin pasar por el código del PC,
  * los lee también el lado de Python, y aquí **el escritor de Kotlin tiene que dar `sample.lfz` byte a byte** y el
  * lector tiene que leer los dos como dice el contrato. Si una de las dos definiciones se separa, falla un test y no una

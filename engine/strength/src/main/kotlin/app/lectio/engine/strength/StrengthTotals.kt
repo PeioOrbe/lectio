@@ -35,7 +35,7 @@ sealed interface Tonnage {
 
 /**
  * Los totales del panel de la fuerza (encargo §3): el tonelaje, la mejor serie, el descanso medio y cuántas reps
- * fueron completas. **Ninguno se guarda**: se derivan de las series y las reps cada vez (G713, G309).
+ * fueron completas. **Ninguno se guarda**: se derivan de las series y las reps cada vez (G770, G309).
  *
  * Solo entra lo que cuenta ([counts]): lo dudoso que nadie contestó es «sin confirmar», no entra en ningún total ni
  * gráfico, y **deja incompleto** lo que lo habría contado: nunca un número menor (docs/00 P1). Una carga sin medir no
@@ -108,7 +108,7 @@ object StrengthTotals {
      * no cambia, porque 0 × carga suma 0.
      *
      * La carga de las dominadas es el peso corporal vigente **de la sesión de cada serie**, que da [bodyWeightKg] —null
-     * si esa sesión no tiene ninguno—: las series de un periodo son de sesiones con pesos distintos (G766). Solo se le
+     * si esa sesión no tiene ninguno—: las series de un periodo son de sesiones con pesos distintos (G823). Solo se le
      * pregunta por las que llevan el peso corporal.
      */
     fun bestSet(

@@ -17,9 +17,9 @@ import kotlinx.serialization.json.Json
  * regla del motor (`:engine:strength`), y escritas aquí serían la regla del día en que se exportó, no la de cuando se
  * midió; además ataría el formato de los datos al motor. Lo que va es lo medido y su origen, y el diccionario
  * ([VariableDictionary]) dice cómo se derivan las dos cosas. Por lo mismo no van los descansos, el tempo ni el
- * tonelaje (docs/09 G713).
+ * tonelaje (docs/09 G770).
  *
- * **Los instantes son micros del vídeo desde el primer fotograma** (PTS − PTS₀, G719), y una celda vacía es «no hay
+ * **Los instantes son micros del vídeo desde el primer fotograma** (PTS − PTS₀, G776), y una celda vacía es «no hay
  * dato», nunca un cero ([CsvRow]).
  */
 

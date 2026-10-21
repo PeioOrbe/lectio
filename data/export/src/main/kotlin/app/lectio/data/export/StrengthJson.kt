@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * La sección de la fuerza en `lectio-full.json` (docs/09 G710):
+ * La sección de la fuerza en `lectio-full.json` (docs/09 G767):
  *
  * ```
  * "strength": {"schemaVersion": 1, "tables": {"strengthSessions": […], "strengthSets": […], "strengthReps": […],

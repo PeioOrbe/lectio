@@ -3,10 +3,12 @@ package app.lectio.feature.home
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRecord
+import app.lectio.core.ui.cover.CoverUi
 import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.domain.BookPlace
 import app.lectio.domain.BookProgress
 import app.lectio.domain.LibraryEntry
+import app.lectio.domain.readPastSuggestion
 import app.lectio.engine.adaptive.LevelTable
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -16,7 +18,10 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import java.time.Instant
 
-/** Lo que el inicio decide enseñar (docs/07 §8, docs/10 §70d y §103d; de corrido, fase 9). */
+/**
+ * Lo que el inicio decide enseñar (docs/07 §8, docs/10 §70d y §103d; de corrido, fase 9; la tarjeta de seguir con
+ * su portada y solo de libros propios, G658).
+ */
 class HomeMappingTest : StringSpec({
 
     "la entrada de entrenar lleva el nivel vigente y su palanca" {
@@ -133,6 +138,18 @@ class HomeMappingTest : StringSpec({
         HomeMapping.continueCandidate(listOf(recent, older))?.text?.id shouldBe "viejo"
     }
 
+    "un curado empezado y sin terminar no es «seguir leyendo»: lo es el propio, aunque se leyera antes (G658)" {
+        // su primera lectura ya está gastada: seguirlo lo volvería a leer desde la palabra 0 con ventaja (G669)
+        val curated = Samples.entry(
+            Samples.text(id = "curado", curated = true),
+            chunkCount = 1,
+            lastReadAt = Instant.parse("2026-09-19T12:00:00Z"),
+        )
+        val own = Samples.entry(Samples.text(id = "propio"), lastReadAt = Instant.parse("2026-09-18T10:00:00Z"))
+        HomeMapping.continueCandidate(listOf(curated, own))?.text?.id shouldBe "propio"
+        HomeMapping.continueCandidate(listOf(curated)).shouldBeNull()
+    }
+
     "un texto importado y sin abrir no es «seguir leyendo»" {
         HomeMapping.continueCandidate(listOf(Samples.entry(lastReadAt = null))).shouldBeNull()
     }
@@ -166,29 +183,35 @@ class HomeMappingTest : StringSpec({
         HomeMapping.continueCandidate(listOf(finished)).shouldBeNull()
     }
 
-    "la tarjeta de seguir dice el capítulo y qué trozo toca, y de un texto propio, su lugar en el libro" {
+    "la tarjeta de seguir dice el libro, su autor y su lugar, y lleva la portada con el autor corto de pie" {
         val overview = Samples.overview(
-            Samples.text(title = "Sobre la memoria"),
+            Samples.text(title = "Sobre la memoria", author = "Elena Ruiz Alba"),
             chunkCount = 5,
             next = 1,
             chapter = "Capítulo 3",
         )
         // sin fragmentos del trozo 2 se sigue por su palabra 0: 500 de 2.500 palabras, el 20 %, y sin mapa
-        // de páginas no se dice página
-        HomeMapping.state(emptyList(), Samples.progress(overview), resumable = null).continueReading shouldBe
-            ContinueCard(
-                textId = "t",
-                segmentId = "k1",
-                title = "Sobre la memoria",
-                chapter = "Capítulo 3",
-                chunkNumber = 2,
-                chunkCount = 5,
-                continuous = true,
-                place = BookPlaceLabel("Capítulo 3", page = null, pageCount = null, percent = 20, finished = false),
-            )
+        // de páginas no se dice página; la portada real es la que ya se encontró para su contentHash (G666)
+        val state = HomeMapping.state(
+            emptyList(),
+            Samples.progress(overview),
+            resumable = null,
+            covers = mapOf("t" to "covers/t.jpg"),
+        )
+        state.continueReading shouldBe ContinueCard(
+            textId = "t",
+            segmentId = "k1",
+            title = "Sobre la memoria",
+            author = "Elena Ruiz Alba",
+            chapter = "Capítulo 3",
+            chunkNumber = 2,
+            chunkCount = 5,
+            place = BookPlaceLabel("Capítulo 3", page = null, pageCount = null, percent = 20, finished = false),
+            cover = CoverUi("Sobre la memoria", caption = "E. Ruiz Alba", imagePath = "covers/t.jpg"),
+        )
     }
 
-    "un texto propio va de corrido, y su lugar lleva capítulo, página y porcentaje en la palabra del marcador" {
+    "el lugar de un texto propio lleva capítulo, página y porcentaje en la palabra del marcador" {
         // un PDF de cinco páginas, una cada 500 palabras; se leyeron 200 palabras del trozo 3 (la última,
         // la 199): el marcador es la palabra 1.200 de 2.500, en la tercera página, el 48 %
         val overview = Samples.overview(Samples.paged(pages = 5), chunkCount = 5, next = 2, chapter = "La memoria")
@@ -196,20 +219,45 @@ class HomeMappingTest : StringSpec({
             .continueReading
             .shouldNotBeNull()
 
-        card.continuous shouldBe true
         card.place shouldBe BookPlaceLabel("La memoria", page = 3, pageCount = 5, percent = 48, finished = false)
     }
 
-    "un texto curado no va de corrido y conserva el capítulo y el trozo de siempre" {
-        val overview = Samples.overview(Samples.text(curated = true), chunkCount = 5, next = 1, chapter = "Capítulo 3")
+    "con trozos leídos detrás del marcador, la tarjeta dice los trozos leídos y no el lugar, como la ficha (G643)" {
+        // se leyó saltando: el 1, el 3 y el 4 de cinco, y la regla de seguir volvió al primero sin leer, el 2. Su
+        // lugar —el 20 % del libro— sería una posición y no lo leído (P1): la ficha y la lista dicen «3 de 5 trozos»
+        val overview = Samples.overview(chunkCount = 5, next = 1, chapter = "Capítulo 3", readPast = setOf(2, 3))
         val card = HomeMapping.state(emptyList(), Samples.progress(overview), resumable = null)
             .continueReading
             .shouldNotBeNull()
 
-        card.continuous shouldBe false
-        card.chapter shouldBe "Capítulo 3"
-        card.chunkNumber shouldBe 2
-        card.chunkCount shouldBe 5
+        withClue("la misma regla de :domain que leen la ficha y la lista") {
+            overview.readPastSuggestion shouldBe true
+        }
+        card.readSoFar shouldBe ReadSoFar.Chunks(read = 3, of = 5)
+        withClue("la tarjeta sigue llevando al marcador, que es adonde aterrizan los dos botones") {
+            card.segmentId shouldBe "k1"
+        }
+    }
+
+    "un texto leído entero antes de los trozos y sin ninguno leído lo dice, como la ficha (G643)" {
+        val overview = Samples.overview(chunkCount = 5, next = 0).copy(readWholeBeforeChunks = true)
+        HomeMapping.state(emptyList(), Samples.progress(overview), resumable = null)
+            .continueReading
+            ?.readSoFar shouldBe ReadSoFar.BeforeChunks
+    }
+
+    "leyendo en orden, la tarjeta dice el lugar del marcador y no los trozos" {
+        val overview = Samples.overview(chunkCount = 5, next = 2, chapter = "Capítulo 3")
+        HomeMapping.state(emptyList(), Samples.progress(overview), resumable = null)
+            .continueReading
+            .shouldNotBeNull()
+            .readSoFar
+            .shouldBeNull()
+    }
+
+    "la ficha de un curado no da tarjeta de seguir aunque tenga un trozo que proponer (G658)" {
+        val overview = Samples.overview(Samples.text(curated = true), chunkCount = 5, next = 1, chapter = "Capítulo 3")
+        HomeMapping.state(emptyList(), Samples.progress(overview), resumable = null).continueReading.shouldBeNull()
     }
 
     "si hay tarjeta de seguir, su lugar nunca dice «terminado»: queda algún trozo sin leer (H13)" {
@@ -248,8 +296,10 @@ class HomeMappingTest : StringSpec({
         state.loading shouldBe false
     }
 
-    "un autor en blanco no se enseña" {
+    "un autor en blanco no se enseña, tampoco al pie de la portada" {
         val entries = listOf(Samples.entry(Samples.text(author = "   ")))
-        HomeMapping.state(entries, progress = null, resumable = null).recent.single().author.shouldBeNull()
+        val recent = HomeMapping.state(entries, progress = null, resumable = null).recent.single()
+        recent.author.shouldBeNull()
+        recent.cover.caption.shouldBeNull()
     }
 })

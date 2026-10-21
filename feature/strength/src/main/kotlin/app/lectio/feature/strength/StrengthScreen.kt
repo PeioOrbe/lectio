@@ -50,12 +50,12 @@ import app.lectio.domain.strength.PcStatus
 import app.lectio.domain.strength.StrengthPreflight
 
 /**
- * La sección de la fuerza antes de grabar, sin estado (fase 12, G750; maquetas «La sección» y «Sin PC»): arriba el
+ * La sección de la fuerza antes de grabar, sin estado (fase 12, G807; maquetas «La sección» y «Sin PC»): arriba el
  * encuadre, debajo el PC y la batería, «Grabar» y las últimas sesiones, y al final las entradas a «Discos y peso
  * corporal» y a «El PC». [viewfinder] pinta la cámara dentro de su caja: la ruta le pasa `CameraXViewfinder`, y las
  * capturas, nada.
  *
- * Desde la capa E (G768), lo que queda de las sesiones: «Panel» en la barra de arriba, como en la maqueta; «Ver todas»
+ * Desde la capa E (G825), lo que queda de las sesiones: «Panel» en la barra de arriba, como en la maqueta; «Ver todas»
  * junto a las últimas sesiones; cada fila lleva a su registro; y la entrada a los discos, sus medidas y el peso
  * corporal. La maqueta los separaba en dos tarjetas —«Peso corporal» y «Discos y colores»—, y aquí es una sola, porque
  * los dos están en la misma pantalla (maqueta «Discos»): dos entradas al mismo sitio dirían que son dos.

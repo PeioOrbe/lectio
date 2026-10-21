@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * La sesión en vivo de una sesión de fuerza (fase 12, contrato de la capa D, §4; G759): **la única** que escribe sus
+ * La sesión en vivo de una sesión de fuerza (fase 12, contrato de la capa D, §4; G816): **la única** que escribe sus
  * series, sus reps y sus dudas mientras exista, y lo que enseñan la pantalla de grabación y «Sesión terminada».
  *
  * **Un actor.** Una corrutina lee, en orden y de una en una, las entradas de un canal sin límite: lo que manda el PC

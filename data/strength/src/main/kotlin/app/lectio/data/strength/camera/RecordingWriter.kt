@@ -11,7 +11,7 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
 /**
- * El fichero de una grabación mientras se escribe (fase 12, contrato de la capa B, §4.1, G741 y G743).
+ * El fichero de una grabación mientras se escribe (fase 12, contrato de la capa B, §4.1, G798 y G800).
  *
  * - **Cada trozo va entero y en el acto al sistema**, sin búfer en el proceso: si el proceso muere, lo escrito ya está
  *   en el fichero, y el lector de `LFZ1` lo lee hasta el último registro bueno. Es el «`flush` en cada registro» del

@@ -65,18 +65,27 @@ private const val FINISHED_CHUNK = "(completed = 1 OR continuedToEnd = 1)"
 
 /**
  * Lo común de `SessionDao.close` y `closeMirrored`, que lo llaman dentro de su transacción: mira si la
- * fila guardada seguía abierta, escribe la sesión con [write] y, si lo estaba, la suma a los totales de
- * su perfil. Fuera de la interfaz para que Room no lo tome por un método del DAO.
+ * fila guardada seguía abierta, escribe la sesión con [write] y, si lo estaba y [addToTotals] lo pide, la
+ * suma a los totales de su perfil. Devuelve si la fila seguía abierta, que es si esta llamada la cerró.
+ * Fuera de la interfaz para que Room no lo tome por un método del DAO.
+ *
+ * [addToTotals] lo decide quien cierra y no esta consulta (G578): leer en páginas no es entrenar, y la
+ * sesión del lector cómodo se cierra sin sumar su tiempo ni sus palabras a lo entrenado. Si fuera el DAO
+ * el que mirara el modo, la regla viviría en SQL lejos de la que excluye esas sesiones del análisis
+ * (`SessionLifecycle`, en `:domain`), y el día que una cambiara la otra no se enteraría.
  */
 private suspend fun SessionDao.closeWith(
     session: SessionEntity,
+    addToTotals: Boolean,
     write: suspend () -> Unit,
 ): Boolean {
     val wasOpen = get(session.id)?.let { it.endedAt == null } == true
     write()
     if (!wasOpen) return false
-    check(addToProfileTotals(session.profileId, session.activeMillis, session.wordsPresented.toLong()) == 1) {
-        "el perfil ${session.profileId} no tiene fila: la base no se sembró (docs/03 §2.8)"
+    if (addToTotals) {
+        check(addToProfileTotals(session.profileId, session.activeMillis, session.wordsPresented.toLong()) == 1) {
+            "el perfil ${session.profileId} no tiene fila: la base no se sembró (docs/03 §2.8)"
+        }
     }
     return true
 }
@@ -332,28 +341,37 @@ interface SessionDao {
     ): Int
 
     /**
-     * Guarda [session], ya cerrada, y si la fila seguía abierta la suma a los totales de su perfil,
-     * **entero o nada**: sin fila del perfil falla y la sesión se queda como estaba. Devuelve si la
-     * sumó. Lo que decide es la fila guardada, no [session], que puede venir de antes de que otro la
-     * cerrara. Eran dos escrituras sueltas desde el dominio, y una muerte del proceso entre las dos
+     * Guarda [session], ya cerrada, y si la fila seguía abierta y [addToTotals] lo pide la suma a los
+     * totales de su perfil, **entero o nada**: sin fila del perfil falla y la sesión se queda como
+     * estaba. Devuelve si la fila seguía abierta, que es si esta llamada la cerró; con [addToTotals],
+     * también si la sumó. Lo que decide es la fila guardada, no [session], que puede venir de antes de que
+     * otro la cerrara. Eran dos escrituras sueltas desde el dominio, y una muerte del proceso entre las dos
      * dejaba la sesión cerrada sin sumar para siempre (revisión de cierre de la fase 5).
+     *
+     * [addToTotals] es false en una sesión que no entrena —la del lector cómodo (G578)— y lo decide quien
+     * cierra, no el modo de la fila: el porqué, en el KDoc de [closeWith]. Sin valor por defecto, para que
+     * ningún cierre se quede sin decidirlo.
      *
      * Es el cierre de una sesión **con plan**, que no toca sus pasos; el de una `READING` es
      * [closeMirrored].
      */
     @Transaction
-    suspend fun close(session: SessionEntity): Boolean = closeWith(session) { update(session) }
+    suspend fun close(
+        session: SessionEntity,
+        addToTotals: Boolean,
+    ): Boolean = closeWith(session, addToTotals) { update(session) }
 
     /**
      * [close] de una sesión `READING`: además, su paso 0 al día ([updateMirrored]) —`DONE`, su
-     * `completedAt` y sus resultados—, en la misma transacción. Sin fila del perfil falla y no queda
-     * escrito ni la sesión ni el paso.
+     * `completedAt` y sus resultados—, en la misma transacción. Sin fila del perfil, si [addToTotals]
+     * pide sumarla, falla y no queda escrito ni la sesión ni el paso.
      */
     @Transaction
     suspend fun closeMirrored(
         session: SessionEntity,
+        addToTotals: Boolean,
         mirror: (SessionStepEntity?) -> SessionStepEntity,
-    ): Boolean = closeWith(session) { updateMirrored(session, mirror) }
+    ): Boolean = closeWith(session, addToTotals) { updateMirrored(session, mirror) }
 
     @Query("SELECT * FROM session ORDER BY startedAt DESC")
     fun observeAll(): Flow<List<SessionEntity>>
@@ -399,9 +417,14 @@ interface SessionDao {
      * Salen también las que no tienen familia de modo, porque la familia no está en la fila: quien
      * llama las deja fuera con `ModeFamily.of`. `NOT EXISTS` y no un `LEFT JOIN`: una sesión deja
      * como mucho un ajuste por bucket y solo tiene un bucket, pero la consulta no depende de ello.
+     *
+     * **Menos las del lector cómodo** (`COMFORT`, v12, G578), que se quitan aquí y no las filtra quien
+     * llama: no pasan nunca por el adaptativo, así que nunca dejan ajuste, y sin esto el barrido las vería
+     * para siempre —una por trozo leído en páginas, cada vez que el inicio vuelve a primer plano— y las
+     * recorrería todas cada vez para descartarlas.
      */
     @Query(
-        "SELECT * FROM session WHERE endedAt IS NOT NULL " +
+        "SELECT * FROM session WHERE endedAt IS NOT NULL AND mode <> 'COMFORT' " +
             "AND NOT EXISTS (SELECT 1 FROM adaptive_update WHERE adaptive_update.sessionId = session.id) " +
             "ORDER BY startedAt",
     )
@@ -491,6 +514,53 @@ interface SessionDao {
             "FROM session_step WHERE textId IS NOT NULL AND startedAt IS NOT NULL GROUP BY textId",
     )
     fun observeReadingSummaries(): Flow<List<TextReadingRow>>
+
+    // --- el lector cómodo (v12, fase 11) ---
+    //
+    // Como las demás de este apartado, leen los **pasos** y no `session`: una sesión del lector cómodo es
+    // una `READING` cuyo paso 0 es su espejo (G580), así que hoy las dos tablas dan lo mismo, y leyendo los
+    // pasos estas consultas siguen diciendo la verdad el día que un plan lleve un paso en páginas. Van por
+    // el índice `session_step(textId)`.
+
+    /**
+     * El tiempo activo leído en páginas de un texto (G578, la ficha), en milisegundos y al día: la suma de
+     * `activeMillis` de sus pasos `COMFORT` **ya cerrados** (`DONE`, que en un espejo es «su sesión se
+     * cerró»). 0 si no hay ninguno: ninguna lectura en páginas **cerrada**; la que sigue abierta no cuenta
+     * hasta cerrarse.
+     *
+     * Solo los cerrados, para que el número no cambie a cada fragmento guardado; el tiempo de una sesión
+     * que se queda abierta llega igual al cerrarla el barrido de los 30 minutos. Es tiempo y nunca un WPM
+     * (CLAUDE.md, regla 2): leer en páginas no se mide.
+     */
+    @Query(
+        "SELECT COALESCE(SUM(activeMillis), 0) FROM session_step " +
+            "WHERE textId = :textId AND mode = 'COMFORT' AND status = 'DONE'",
+    )
+    fun comfortActiveMillisOf(textId: String): Flow<Long>
+
+    /**
+     * Los [limit] fragmentos `COMFORT` más recientes de un texto, el último primero, con sus palabras y su
+     * tiempo activo: de ahí sale el ritmo de **este libro en páginas** con que se estima «aprox. N min de
+     * capítulo» (G608). Son fragmentos y no sesiones porque esa estimación descarta los que van fuera de 50
+     * a 1.000 palabras por minuto —una página dejada abierta, un salto que se coló— y suma los demás hasta
+     * tener bastantes palabras; los umbrales son de `:domain`, no de esta consulta.
+     *
+     * De cualquier sesión, **cerrada o no**: la estimación cuenta también lo leído en la que está abierta.
+     * El texto es el del paso del fragmento (`session_step`), porque `session_block` no lo guarda; el
+     * fragmento se reconoce por su propio modo. Va por `session_step(textId)` y, de ahí, por
+     * `session_block(sessionId, stepIndex)`.
+     */
+    @Query(
+        "SELECT b.sessionId AS sessionId, b.wordsPresented AS wordsPresented, b.activeMillis AS activeMillis, " +
+            "b.endedAt AS endedAt FROM session_block AS b " +
+            "JOIN session_step AS st ON st.sessionId = b.sessionId AND st.stepIndex = b.stepIndex " +
+            "WHERE st.textId = :textId AND b.mode = 'COMFORT' " +
+            "ORDER BY b.endedAt DESC, b.sessionId DESC, b.orderIndex DESC LIMIT :limit",
+    )
+    suspend fun recentComfortReadingOf(
+        textId: String,
+        limit: Int,
+    ): List<ComfortFragmentRow>
 
     // --- pasos (v7, docs/03 §2.4) ---
 

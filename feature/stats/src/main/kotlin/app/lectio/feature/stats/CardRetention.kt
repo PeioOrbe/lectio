@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lectio.core.model.DelayBucket
@@ -40,9 +41,10 @@ import java.util.Locale
  *    igual sería decir «aún no hay datos» de una que nunca los tendrá, y decir lo contrario de una que sí
  *    puede medir es el mismo error al revés (G315).
  * 3. **Cada ventana lleva su censo**: cuántas se pidieron, cuántas se respondieron, cuántas no midieron
- *    nada, cuántas llegaron fuera de plazo —que no se descartan (docs/10 §95b)— y cuántas quedan fuera del
- *    análisis. Una media dibujada solo con los supervivientes está sesgada, y el tipo no deja dar la media
- *    sin el censo.
+ *    nada, cuántas llegaron fuera de plazo —que no se descartan (docs/10 §95b)—, cuántas quedan fuera del
+ *    análisis y, si las hay, cuántas se respondieron tras releer su trozo en páginas, que no están en la
+ *    curva (G596). Una media dibujada solo con los supervivientes está sesgada, y el tipo no deja dar la
+ *    media sin el censo.
  *
  * Y dice lo que hoy **no** se mide: en la fase 7 ninguna de las dos ventanas diferidas se mide sobre texto
  * curado, porque les tocaría la variante C y la C no está escrita (`RetentionCard.deferredOnOwnTextsOnly`).
@@ -92,8 +94,9 @@ private fun ForgettingCurve(points: List<RetentionPoint>) {
         // puntos y el retraso máximo son minutos, así que el eje se dibuja con el mínimo de una hora y
         // rotularlo con el dato declararía un eje que no es el del dibujo (ver `ComprehensionScatter`).
         xAxis = { top -> stringResource(R.string.stats_card_retention_axis_x, top) },
-        description = stringResource(
-            R.string.stats_card_retention_description,
+        description = pluralStringResource(
+            R.plurals.stats_card_retention_description,
+            dots.size,
             dots.size,
             dots.count { it.marked },
             comprehensionRangeText(dots),
@@ -102,7 +105,7 @@ private fun ForgettingCurve(points: List<RetentionPoint>) {
     )
     ComprehensionDotKey()
     val late = dots.count { it.marked }
-    if (late > 0) CardNote(stringResource(R.string.stats_card_retention_late, late))
+    if (late > 0) CardNote(pluralStringResource(R.plurals.stats_card_retention_late, late, late))
 }
 
 /** Una ventana: su nombre, lo que es de ella —de las tres maneras— y su censo. */
@@ -136,7 +139,11 @@ private fun RetentionWindowRow(window: RetentionWindowSeries) {
                 CardNote(stringResource(R.string.stats_card_retention_never_asked))
                 if (series.elapsedWithoutNotice > 0) {
                     CardNote(
-                        stringResource(R.string.stats_card_retention_without_notice, series.elapsedWithoutNotice),
+                        pluralStringResource(
+                            R.plurals.stats_card_retention_without_notice,
+                            series.elapsedWithoutNotice,
+                            series.elapsedWithoutNotice,
+                        ),
                     )
                 }
             }
@@ -181,7 +188,24 @@ private fun CensusNote(census: RetentionCensus) {
         CardNote(stringResource(R.string.stats_card_retention_notified, notified, census.requested))
     }
     if (census.elapsedWithoutNotice > 0) {
-        CardNote(stringResource(R.string.stats_card_retention_without_notice, census.elapsedWithoutNotice))
+        CardNote(
+            pluralStringResource(
+                R.plurals.stats_card_retention_without_notice,
+                census.elapsedWithoutNotice,
+                census.elapsedWithoutNotice,
+            ),
+        )
+    }
+    // Solo si las hay (G596): una sonda respondida tras releer su trozo en páginas no está en la curva, y sin
+    // esto la diferencia entre pedidas y respondidas se leería como sondas que nadie contestó.
+    if (census.rereadInPages > 0) {
+        CardNote(
+            pluralStringResource(
+                R.plurals.stats_card_retention_reread_in_pages,
+                census.rereadInPages,
+                census.rereadInPages,
+            ),
+        )
     }
     when (val reach = census.reach) {
         CensusReach.Complete -> Unit

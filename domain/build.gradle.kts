@@ -38,7 +38,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
-// Los tests del formato LFZ1 de la fuerza (fase 12, docs/09 G741) leen los ejemplos sintéticos del servicio del PC,
+// Los tests del formato LFZ1 de la fuerza (fase 12, docs/09 G798) leen los ejemplos sintéticos del servicio del PC,
 // `sample.lfz` y `truncated.lfz`, que el lado de Python lee también: es lo que impide que las dos definiciones del
 // formato se separen. Gradle no los ve como entradas de esta tarea, y sin declararlos un cambio solo en los ejemplos
 // saldría de la caché sin volver a comprobarlos, también en el CI (lo mismo que las cadenas de :core:i18n y el informe

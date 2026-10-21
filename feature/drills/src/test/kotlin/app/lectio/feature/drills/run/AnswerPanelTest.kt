@@ -5,10 +5,12 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioReaderTheme
 import app.lectio.core.model.DrillType
+import app.lectio.engine.drills.stimulus.AgreementAnswer
 import app.lectio.engine.drills.stimulus.AnswerFormat
 import app.lectio.feature.drills.Screenshots
 import io.kotest.assertions.withClue
@@ -54,6 +56,27 @@ class AnswerPanelTest {
                 bounds.right shouldBeLessThanOrEqual root.right
             }
         }
+    }
+
+    /** La concordancia (docs/04 §8.2): «Sí» a la izquierda y «No» a la derecha, y responden lo que se guarda. */
+    @Test
+    fun laConcordanciaSeRespondeConSiYNo() {
+        val answers = ArrayList<String>()
+        compose.setContent {
+            val trial = Screenshots.firstTrial(DrillType.AGREEMENT, level = 1, density = LocalDensity.current.density)
+            LectioReaderTheme {
+                AnswerPanel(DrillRunUiState.Responding(trial, trialNumber = 1), emptyList(), onIntent = { intent ->
+                    if (intent is DrillRunIntent.Answer) answers += intent.given
+                })
+            }
+        }
+        compose.waitForIdle()
+        val yes = compose.onNode(hasText("Sí") and hasClickAction())
+        val no = compose.onNode(hasText("No") and hasClickAction())
+        (yes.fetchSemanticsNode().boundsInRoot.right <= no.fetchSemanticsNode().boundsInRoot.left) shouldBe true
+        yes.performClick()
+        no.performClick()
+        answers shouldBe listOf(AgreementAnswer.YES, AgreementAnswer.NO)
     }
 
     private companion object {

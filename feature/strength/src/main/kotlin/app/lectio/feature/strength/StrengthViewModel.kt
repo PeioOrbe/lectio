@@ -31,13 +31,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * La sección de la fuerza (fase 12, G750; contrato de la capa B §6.1): el encuadre, el PC, la batería, «Grabar» y las
+ * La sección de la fuerza (fase 12, G807; contrato de la capa B §6.1): el encuadre, el PC, la batería, «Grabar» y las
  * últimas sesiones. Es la raíz de la sección: su entrada está en la pila mientras la sección está abierta, debajo de
  * «Grabando», de «Sesión terminada» y de «El PC».
  *
  * Lo que hace al pasar a primer plano ([onResume]), y por qué ahí:
  * - **Si hay una grabación en curso, va a ella** y no hace nada más: la sección se puede volver a abrir con la
- *   grabación en marcha —el acceso directo de Lectio dev la abre encima de lo que haya, con la actividad viva (G704,
+ *   grabación en marcha —el acceso directo de Lectio dev la abre encima de lo que haya, con la actividad viva (G761,
  *   L6-2)—, y la pantalla de grabación es la única desde la que se para.
  * - **Cierra las interrumpidas** (`CloseInterruptedStrengthSessions`, por [StrengthRecordingHost.closeInterrupted]),
  *   que es lo que el contrato pide al abrir la sección: las que dejó el proceso al morir y la que no se pudo parar.
@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
  *   registro de esa sesión se hace definitivo. Va **entre** la subida y el orden de las definitivas: lo que sube ahora
  *   el PC lo analiza después, y una sesión que la pasada hace definitiva se ordena en la misma vuelta. Con el modo de
  *   prueba no corre, y grabando tampoco.
- * - **Y detrás, ordena lo de las sesiones definitivas** (`TidyDefinitiveSessions`, capa E, G768): sus clips en el PC
+ * - **Y detrás, ordena lo de las sesiones definitivas** (`TidyDefinitiveSessions`, capa E, G825): sus clips en el PC
  *   y, con todos, el borrado de la grabación entera, en el PC y en la tableta. Va **después** de la subida, en la misma
  *   pasada: las dos hablan con el mismo PC, y cortar clips de gigas mientras se suben otros gigas no le hace bien a
  *   ninguna de las dos. «Grabar» la para con la subida (y `StrengthRecordingHost` la cancela antes de empezar). Sin
@@ -281,7 +281,7 @@ class StrengthViewModel internal constructor(
     )
 
     companion object {
-        /** Las sesiones de la lista 🟦 (G750): las de una o dos semanas; las demás, en «Todas las sesiones». */
+        /** Las sesiones de la lista 🟦 (G807): las de una o dos semanas; las demás, en «Todas las sesiones». */
         const val RECENT_LIMIT = 5
     }
 }

@@ -4,6 +4,7 @@ import app.lectio.domain.DocumentExtractor
 import app.lectio.domain.IdSource
 import app.lectio.domain.ImportDocument
 import app.lectio.domain.SettingsRepository
+import app.lectio.domain.TextAssetRepository
 import app.lectio.domain.TextRepository
 import app.lectio.engine.tokenizer.LanguageProfile
 import dagger.Module
@@ -38,9 +39,10 @@ object IngestModule {
     fun importDocument(
         extractors: Set<@JvmSuppressWildcards DocumentExtractor>,
         texts: TextRepository,
+        assets: TextAssetRepository,
         settings: SettingsRepository,
         profile: LanguageProfile,
         clock: Clock,
         ids: IdSource,
-    ): ImportDocument = ImportDocument(extractors, texts, settings, profile, clock, ids)
+    ): ImportDocument = ImportDocument(extractors, texts, assets, settings, profile, clock, ids)
 }

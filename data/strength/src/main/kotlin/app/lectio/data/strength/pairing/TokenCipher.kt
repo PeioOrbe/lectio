@@ -12,7 +12,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Cifra y descifra el token del PC (fase 12, contrato de la capa B, §4.5, G748). Es un puerto pequeño para poder probar
+ * Cifra y descifra el token del PC (fase 12, contrato de la capa B, §4.5, G805). Es un puerto pequeño para poder probar
  * el almacén ([KeystorePcPairingStore]) sin el Keystore de Android, que Robolectric no tiene: los tests le dan uno
  * falso.
  *
@@ -28,7 +28,7 @@ internal interface TokenCipher {
 /**
  * AES-GCM con una clave del Android Keystore (docs/10 §26c: la clave de API se cifra), con el alias
  * [ALIAS]. La clave **no sale nunca del Keystore** —ni viaja en un respaldo—, y por eso un token cifrado en una tableta
- * no se descifra en otra: tras restaurar, se vuelve a emparejar (G748).
+ * no se descifra en otra: tras restaurar, se vuelve a emparejar (G805).
  *
  * Lo cifrado es `u8 n`, los `n` bytes del vector de inicio —lo elige el Keystore, uno nuevo cada vez— y el cifrado con
  * su etiqueta de 128 bits. La clave se crea al cifrar la primera vez, nunca al descifrar: descifrar sin clave es un

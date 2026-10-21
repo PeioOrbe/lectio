@@ -18,11 +18,11 @@ import javax.inject.Singleton
 /**
  * Lo que `:data:strength` pone en el grafo (fase 12): `strength.db`, su DAO, el puerto con que la exportación y la
  * restauración la leen y escriben, y los ajustes de la fuerza. Aquí y no en `PersistenceModule` de `:app`, que es un
- * fichero que la fase 11 también toca (docs/09 G706): quien es dueño de la base la provee.
+ * fichero que la fase 11 también toca (docs/09 G763): quien es dueño de la base la provee.
  *
  * **No provee ninguna `LastActivitySource`**: `SessionsModule` ya liga una, y dos serían un enlace duplicado. La
  * actividad de la fuerza sale por [StrengthBackup.latestActivityAt], que `SessionsModule` ya recibe para el exportador
- * y junta con la de la lectura (G712).
+ * y junta con la de la lectura (G769).
  */
 @Module
 @InstallIn(SingletonComponent::class)

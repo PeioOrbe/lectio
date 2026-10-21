@@ -7,7 +7,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
- * Entrada de navegación de «El PC» (destino `StrengthPairing`; fase 12, G750). Cuelga de Fuerza: atrás ([onBack]) y
+ * Entrada de navegación de «El PC» (destino `StrengthPairing`; fase 12, G807). Cuelga de Fuerza: atrás ([onBack]) y
  * guardar ([onSaved]) vuelven a ella, que al pasar a primer plano pregunta al PC con lo que se acaba de guardar.
  */
 @Composable

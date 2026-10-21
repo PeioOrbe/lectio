@@ -3,13 +3,13 @@ package app.lectio.engine.strength
 /**
  * Cierra las series por la pausa (docs/04 §9, encargo §2): reps consecutivas cuya pausa —del `end` de una al
  * `start` de la siguiente— es **menor** que la congelada en la sesión (`setClosingPauseMillis`) forman una serie;
- * una pausa igual o mayor la cierra. Lo hace la tableta y no el PC, que solo detecta reps (G723): así la pausa que
+ * una pausa igual o mayor la cierra. Lo hace la tableta y no el PC, que solo detecta reps (G780): así la pausa que
  * decidió las series es la del congelado de la sesión.
  *
  * Por construcción, una serie solo se sabe cerrada **cuando la pausa ya ha pasado**, no en su última rep: el pitido
  * de fin de serie llega con ese retraso, y la pantalla lo dice en vez de disimularlo (encargo §3). Este objeto no
  * sabe nada de eso: parte una lista de reps entera, la de la pasada del fichero. En el directo las parte
- * [LiveSegmenter] a medida que llegan, con esta misma regla, y con la promesa del PC salen las mismas series (G758):
+ * [LiveSegmenter] a medida que llegan, con esta misma regla, y con la promesa del PC salen las mismas series (G815):
  * el detector es uno y sus entradas, dos.
  *
  * Lo que **no** hace: no decide el ejercicio ([ExerciseVerdicts]), no descarta reps —toda rep cuenta— y no mira la

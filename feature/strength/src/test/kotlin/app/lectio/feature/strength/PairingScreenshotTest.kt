@@ -9,7 +9,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * «El PC» (G750; contrato de la capa B §4.5), en la tableta: vacío, probando, y con cuatro de las respuestas de
+ * «El PC» (G807; contrato de la capa B §4.5), en la tableta: vacío, probando, y con cuatro de las respuestas de
  * «Probar conexión» —responde, responde sin token, token incorrecto y fuera de la red local—. El token que se ve es de
  * mentira.
  */

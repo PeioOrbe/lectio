@@ -10,7 +10,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * «Todas las sesiones» (capa E, G768), en la tableta: la lista entera con las filas de Fuerza —también la de una
+ * «Todas las sesiones» (capa E, G825), en la tableta: la lista entera con las filas de Fuerza —también la de una
  * sesión cuya grabación ya se borró de la tableta, con su estado propio—, y vacía. Como en Fuerza, **ninguna fila es
  * un resultado** (CLAUDE.md regla 2).
  */

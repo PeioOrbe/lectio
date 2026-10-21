@@ -41,7 +41,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Lo que queda de las sesiones sobre una `strength.db` de verdad (capa E, G769), por los traductores de
+ * Lo que queda de las sesiones sobre una `strength.db` de verdad (capa E, G826), por los traductores de
  * `StrengthMappers`: el registro de una sesión llega con sus series por su puesto, las reps de cada una en su orden y
  * las dudas en el de `doubtsOf`, aunque se escribieran desordenadas y Room las dé sin orden; y los pesos corporales se
  * apuntan sin reescribir ninguno y se ven al día. Las consultas en sí, y que se refrescan enteras, las prueba

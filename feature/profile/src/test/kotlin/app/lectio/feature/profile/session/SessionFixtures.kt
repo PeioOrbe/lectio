@@ -202,7 +202,10 @@ internal class PlanSessions(
     override suspend fun closedWithoutOutcome(): List<SessionRecord> =
         listOfNotNull(session?.takeIf { !it.isOpen && !applied })
 
-    override suspend fun close(closed: SessionRecord): Boolean {
+    override suspend fun close(
+        closed: SessionRecord,
+        addToTotals: Boolean,
+    ): Boolean {
         val wasOpen = session?.isOpen == true
         session = closed
         if (wasOpen) closes++

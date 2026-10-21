@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A book's marks (phase 11, G612): its bookmarks and highlights, in page reading (“Bookmarks and
+  highlights”) and in the text entry's “Marks” tab. Every key here exists in values/strings_marks.xml and
+  the other way round; TranslationsTest checks it (G624). The percentage is a place in the book, not how
+  much was read. No string makes the claims of docs/00 §4.
+-->
+<resources>
+    <string name="marks_title">Bookmarks and highlights</string>
+
+    <string name="marks_filter_all">All · %1$d</string>
+    <string name="marks_filter_bookmarks">Bookmarks · %1$d</string>
+    <string name="marks_filter_noted">With a note · %1$d</string>
+
+    <string name="marks_where_bookmark">Bookmark · %1$s · %2$d%%</string>
+    <string name="marks_where_bookmark_no_chapter">Bookmark · %1$d%%</string>
+    <string name="marks_where_highlight">Highlight · %1$s · %2$d%%</string>
+    <string name="marks_where_highlight_no_chapter">Highlight · %1$d%%</string>
+
+    <string name="marks_color_yellow">Yellow</string>
+    <string name="marks_color_green">Green</string>
+    <string name="marks_color_blue">Blue</string>
+    <string name="marks_color_pink">Pink</string>
+
+    <string name="marks_open">Go to the page</string>
+    <string name="marks_note_add">Add a note</string>
+    <string name="marks_note_edit">Edit the note</string>
+    <string name="marks_remove">Remove</string>
+
+    <string name="marks_empty">This book has no bookmarks or highlights.</string>
+    <string name="marks_empty_hint">Bookmarks and highlights are added while reading in pages.</string>
+    <string name="marks_empty_bookmarks">No bookmarks.</string>
+    <string name="marks_empty_noted">No highlights with a note.</string>
+
+    <string name="marks_remove_noted_title">Remove the highlight?</string>
+    <string name="marks_remove_noted_text">Its note is lost with it.</string>
+    <string name="marks_remove_confirm">Remove</string>
+    <string name="marks_remove_cancel">Cancel</string>
+</resources>

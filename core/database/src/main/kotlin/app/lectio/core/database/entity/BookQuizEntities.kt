@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SummaryLevel
 import java.time.Instant
@@ -17,7 +18,9 @@ import java.time.Instant
  * transferencia ni el adaptativo pueden contarlas, se olvide quien se olvide de filtrar. Por lo mismo no
  * tiene modo, ni género, ni dificultad, ni configuración congelada: no presenta nada. Lo que lo ata a una
  * lectura es su texto y el alcance que congela al crearse ([bookFinished], [chunksRead], [chunkCount] y
- * [chunksPending]).
+ * [chunksPending]) y, desde la **v12**, de qué es: del libro o de un capítulo ([scope] y
+ * [chapterSegmentId], G595). El cuestionario del capítulo es este mismo, con otro alcance, y no otra
+ * tabla: comparte con el del libro todo lo que lo hace no ser una medida.
  *
  * **Nace entero y solo cambia [completedAt], una vez** (`BookQuizDao.markCompleted`, con la guarda
  * `completedAt IS NULL`). Ninguna consulta reescribe la semilla, el algoritmo ni el alcance; lo vigila
@@ -51,6 +54,24 @@ data class BookQuizEntity(
     val chunkCount: Int,
     /** Trozos leídos que el PC no había procesado al crearlo: sus preguntas irán al cuestionario siguiente. */
     val chunksPending: Int,
+
+    // --- alcance (v12, fase 11) ---
+    /**
+     * De qué es el cuestionario (G595): del libro, sobre todo lo leído, o de un capítulo, solo con sus
+     * preguntas. Por su nombre. `BOOK` en las filas de la v11, y no es un centinela sino **el hecho**: hasta
+     * la v12 no había otro alcance. Es parte de lo congelado al crearlo, como [chunksRead]: ninguna
+     * consulta lo reescribe.
+     *
+     * **Sin valor por defecto en Kotlin**, ni este ni [chapterSegmentId], a diferencia de las columnas de
+     * la v11: un traductor que se olvidara de ellos guardaría como del libro un cuestionario de capítulo, y
+     * `BookQuizDao.openOf` lo ofrecería en el sitio equivocado. Así lo olvidado no compila.
+     */
+    val scope: BookQuizScope,
+    /**
+     * El capítulo (`text_segment` CHAPTER) de un cuestionario [BookQuizScope.CHAPTER]; null en uno del
+     * libro, y en todas las filas de la v11. No es clave ajena, como [textId].
+     */
+    val chapterSegmentId: String?,
 )
 
 /**

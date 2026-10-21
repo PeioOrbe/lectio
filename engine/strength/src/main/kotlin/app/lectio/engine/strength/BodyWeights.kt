@@ -5,15 +5,15 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * El peso corporal vigente de una sesión (G716): la carga de las dominadas y la que entra en su tonelaje. No se
+ * El peso corporal vigente de una sesión (G773): la carga de las dominadas y la que entra en su tonelaje. No se
  * guarda en la serie, porque se apunta a mano y aparte, y se deriva aquí de las entradas de `body_weight`.
  *
  * Un peso vale para las sesiones que **empiezan** a `bodyWeightValidityDays` días de él o menos (7 🟦 de fábrica,
- * congelado en la sesión), **antes o después** (G716): amplía hacia atrás el «7 días desde que se apunta» del
+ * congelado en la sesión), **antes o después** (G773): amplía hacia atrás el «7 días desde que se apunta» del
  * encargo para que apuntarlo al terminar de entrenar cuente. Fuera de ese plazo, la carga de las dominadas dice «sin
  * introducir» y su tonelaje no se calcula (encargo §3).
  *
- * Los instantes son de reloj de pared y no del vídeo (docs/09 G719): `startedAt` de la sesión y `recordedAt` de la
+ * Los instantes son de reloj de pared y no del vídeo (docs/09 G776): `startedAt` de la sesión y `recordedAt` de la
  * entrada. Lo que **no** hace: no promedia pesos ni interpola entre dos; elige uno, el que se apuntó más cerca.
  */
 object BodyWeights {

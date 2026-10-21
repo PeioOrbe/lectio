@@ -45,7 +45,7 @@ import java.time.LocalDateTime
 import java.util.Locale
 
 /**
- * Los discos y el peso corporal, sin estado (fase 12, capa E, G768, y capa C2a; maqueta «Discos»): qué mide el PC y qué
+ * Los discos y el peso corporal, sin estado (fase 12, capa E, G825, y capa C2a; maqueta «Discos»): qué mide el PC y qué
  * necesita; cada disco con cuántos hay, su diámetro y su grosor, y «Editar»; la barra; lo que el ancho de los discos no
  * separa con esas medidas; y el peso corporal con «Apuntar».
  *
@@ -57,7 +57,7 @@ import java.util.Locale
  *   carga, o qué cargas ocupan casi lo mismo en la barra y se preguntarían si no se ve la junta entre dos discos. Se
  *   dice que es una cuenta y no una garantía de lo que lea el PC.
  * - **El peso corporal** dice desde cuándo vale y para qué sesiones —las que empiezan a tantos días de él o menos,
- *   antes o después (G716)—, y con un peso fuera de rango, que no se ha apuntado nada y entre qué valores.
+ *   antes o después (G773)—, y con un peso fuera de rango, que no se ha apuntado nada y entre qué valores.
  *
  * Lo que la maqueta enseñaba y aquí **no**: el papel de color de cada disco, su foto y la tarjeta de referencia, de la
  * lectura por color de la capa E, que la C2a sustituye; el «dos discos de cada peso» del texto de arriba, que es el

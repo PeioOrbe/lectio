@@ -2,7 +2,7 @@
 
 Mira el vídeo y le dice a la tableta lo que vio: las reps, con su ejercicio y su confianza, hasta dónde ha mirado y,
 desde la capa C2a, los discos de la barra quieta en los soportes (los eventos `analyzer`, `rep`, `progress` y `load` de
-`protocol.md` §3.4). No decide series ni cargas: eso es de la tableta (G723). Deja a null los atributos de la técnica;
+`protocol.md` §3.4). No decide series ni cargas: eso es de la tableta (G780). Deja a null los atributos de la técnica;
 la C2 calibrará las cifras con las primeras sesiones reales. **Ninguna cifra está calibrada** (🟦,
 `config.DetectorSettings` y `config.DiscReaderSettings`).
 

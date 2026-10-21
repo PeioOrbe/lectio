@@ -20,6 +20,11 @@ enum class TextFormat(val source: TextSource) {
          * `text/plain` para un `.md`, o ninguno—, y un `.txt` que se abre es mejor que un «formato no
          * admitido». El tipo concreto de Markdown manda sobre la extensión (`text/markdown` es Markdown
          * aunque se llame `.txt`); si no, manda la extensión, y solo cuando no dice nada, el tipo.
+         *
+         * **Un `.epub` no es nunca de este módulo**, diga lo que diga el tipo (fase 11, G598): es un ZIP, y lo
+         * lee `:data:ingest-epub`. Los gestores de ficheros dan a veces `text/plain` a un `.epub`, y con él el
+         * tipo lo haría texto; como quien importa elige el primer extractor que dice poder leer el fichero, y
+         * el conjunto de extractores no tiene orden, dos que lo reclamaran lo darían a uno u otro al azar.
          */
         fun of(
             mimeType: String?,
@@ -31,12 +36,17 @@ enum class TextFormat(val source: TextSource) {
                 mime == PLAIN_MIME -> PLAIN
                 else -> null
             }
-            val byExtension = when (extensionOf(fileName)) {
+            val extension = extensionOf(fileName)
+            val byExtension = when (extension) {
                 in MARKDOWN_EXTENSIONS -> MARKDOWN
                 in PLAIN_EXTENSIONS -> PLAIN
                 else -> null
             }
-            return if (byMime == MARKDOWN) MARKDOWN else byExtension ?: byMime
+            return when {
+                extension in OTHER_EXTRACTORS -> null
+                byMime == MARKDOWN -> MARKDOWN
+                else -> byExtension ?: byMime
+            }
         }
 
         /** El título por defecto: el nombre del fichero sin su extensión (`Mi libro.txt` → `Mi libro`). */
@@ -64,6 +74,9 @@ enum class TextFormat(val source: TextSource) {
         private val MARKDOWN_MIMES = setOf("text/markdown", "text/x-markdown")
         private val MARKDOWN_EXTENSIONS = setOf("md", "markdown")
         private val PLAIN_EXTENSIONS = setOf("txt")
+
+        /** Las extensiones de lo que lee otro extractor aunque el tipo diga texto: el EPUB. */
+        private val OTHER_EXTRACTORS = setOf("epub")
     }
 }
 

@@ -34,6 +34,8 @@ fun drillTypeLabel(type: DrillType): Int = when (type) {
     DrillType.WORD_GROUP_FLASH -> R.string.drill_type_word_group_flash
     DrillType.VISUAL_FIELD -> R.string.drill_type_visual_field
     DrillType.COLUMN_SWITCH -> R.string.drill_type_column_switch
+    DrillType.AGREEMENT -> R.string.drill_type_agreement
+    DrillType.SCATTERED_SERIES -> R.string.drill_type_scattered_series
 }
 
 /**

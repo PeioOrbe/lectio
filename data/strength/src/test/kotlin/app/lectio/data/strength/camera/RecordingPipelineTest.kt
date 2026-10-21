@@ -77,7 +77,7 @@ class RecordingPipelineTest {
             Lfz1.encodeRecord(Lfz1.KIND_FRAME, 0, 66_667, frame(0x05)),
         )
         val written = file.readBytes()
-        withClue("la cabecera y, detrás, la configuración y los fotogramas desde el clave, que es PTS₀ (G719)") {
+        withClue("la cabecera y, detrás, la configuración y los fotogramas desde el clave, que es PTS₀ (G776)") {
             written shouldBe expected.fold(HEADER) { all, record -> all + record }
         }
         withClue("quien escucha recibe los mismos bytes, en el mismo orden, con su clave y su instante") {

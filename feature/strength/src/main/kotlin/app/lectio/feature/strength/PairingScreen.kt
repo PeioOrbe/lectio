@@ -33,7 +33,7 @@ import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.StrengthDefinitions
 
 /**
- * «El PC», sin estado (fase 12, G750; contrato de la capa B §4.5 y §6.1): la dirección —con el puerto; si falta,
+ * «El PC», sin estado (fase 12, G807; contrato de la capa B §4.5 y §6.1): la dirección —con el puerto; si falta,
  * [StrengthDefinitions.PC_PORT]—, el token, «Probar conexión» con su resultado, «Guardar», y dos líneas sobre dónde se
  * ven la IP y el token en el PC.
  *

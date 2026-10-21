@@ -14,12 +14,12 @@ import kotlinx.serialization.UseSerializers
  * **Los instantes de una sesión son los del vídeo** (`…Micros`): el `presentationTimeUs` del fotograma en que
  * ocurrió cada cosa **menos el del primer fotograma de la grabación** (PTS − PTS₀), así que el primer fotograma
  * es el 0. El mismo origen en el flujo en vivo, en el fichero que se sube, en la base y en el protocolo: si no lo
- * compartieran, la reconciliación de ±2 s no casaría nada (G719). La tableta ancla ese 0 a `System.nanoTime` al
+ * compartieran, la reconciliación de ±2 s no casaría nada (G776). La tableta ancla ese 0 a `System.nanoTime` al
  * empezar a grabar, y con él cuenta el descanso que enseña. Nunca la hora de llegada por la red, que depende de la
  * Wi-Fi y no de lo que se hizo. La hora de pared solo está en `startedAt`, `endedAt` y en los momentos en que el
- * usuario contestó algo (docs/09 G719, encargo §3).
+ * usuario contestó algo (docs/09 G776, encargo §3).
  *
- * **Lo que no se guarda, a propósito, porque se deriva** (G713, G309): los descansos —de dos series
+ * **Lo que no se guarda, a propósito, porque se deriva** (G770, G309): los descansos —de dos series
  * consecutivas—, el tempo —de los tres instantes de cada rep—, cuántas reps fueron completas —de sus dos
  * atributos— y el tonelaje. Guardar cualquiera de ellos sería guardar dos veces lo mismo, y dos copias se
  * separan sin que nadie lo note.
@@ -37,18 +37,18 @@ object StrengthDefinitions {
     /** Qué es una rep, una serie y un descanso (docs/04 §9). */
     const val REP_V1 = "rep_v1"
 
-    /** El 1RM de Epley: el propio peso con 1 rep, `peso · (1 + reps/30)` de 2 a 12, y nada fuera de ahí (G717) 🟦. */
+    /** El 1RM de Epley: el propio peso con 1 rep, `peso · (1 + reps/30)` de 2 a 12, y nada fuera de ahí (G774) 🟦. */
     const val EPLEY_V1 = "epley_v1"
 
     /**
-     * El puerto del servicio de la fuerza en el PC (G742) 🟦, el que `RemoteEndpoint.parse` pone a la dirección de
+     * El puerto del servicio de la fuerza en el PC (G799) 🟦, el que `RemoteEndpoint.parse` pone a la dirección de
      * «El PC» cuando no lleva ninguno. Es el de Ollama más uno: los dos viven en el mismo PC, y una dirección de la
      * fuerza sin puerto no puede acabar en el modelo, que además no contesta `"service": "lectio-fuerza"`.
      */
     const val PC_PORT = 11435
 
     /**
-     * El principio del `analyzerId` del modo de prueba del PC (`pc/fuerza/protocol.md` §3.4, G757): lo que manda es un
+     * El principio del `analyzerId` del modo de prueba del PC (`pc/fuerza/protocol.md` §3.4, G814): lo que manda es un
      * guion y no una medida. Una sesión analizada por él no se hace definitiva nunca y no entra en el panel. Aquí y no
      * en quien lo mira, porque lo miran dos —la parada y el panel— y tienen que decir lo mismo (G309).
      */
@@ -90,7 +90,7 @@ enum class FieldOrigin {
  *
  * [UNMEASURED] es «sin medir»: no se pudo leer ni nadie la confirmó, y la serie cuenta sus reps igual; un
  * tonelaje con ella dentro es «incompleto», no un número menor (encargo §3). [BODY_WEIGHT] es la de las
- * dominadas, que no se guarda en la serie: es el peso corporal vigente, que se deriva de `body_weight` (G716).
+ * dominadas, que no se guarda en la serie: es el peso corporal vigente, que se deriva de `body_weight` (G773).
  */
 enum class LoadOrigin {
     DETECTED,
@@ -173,7 +173,7 @@ enum class DoubtRaisedBy {
 /**
  * Cuándo se preguntó. [REST], en el descanso siguiente, que es lo normal. [END], al terminar: las que pasaron
  * del tope de la sesión, las de la serie que se cierra al parar —que no tiene descanso detrás—, las del descanso
- * que nadie contestó antes de parar y las que la pasada definitiva no pudo volver a casar (encargo §3, G759). Las
+ * que nadie contestó antes de parar y las que la pasada definitiva no pudo volver a casar (encargo §3, G816). Las
  * que se vuelven a preguntar se distinguen por [StrengthDoubtRecord.reaskOf]: lo llevan, y las demás no.
  */
 enum class DoubtMoment {
@@ -183,9 +183,9 @@ enum class DoubtMoment {
 
 /**
  * Cómo acabó una pregunta. [PENDING] es que todavía se puede contestar. [CONFIRMED] y [CORRECTED] salen de
- * comparar la respuesta con lo detectado, las dos en su forma canónica (G715): iguales, o no. Las otras dos son
+ * comparar la respuesta con lo detectado, las dos en su forma canónica (G772): iguales, o no. Las otras dos son
  * finales y sin respuesta: [UNANSWERED], se dejó de poder contestar sin que nadie lo hiciera —se salió de «Sesión
- * terminada», o la sesión se interrumpió y nadie la preguntó (G759)—, y lo que preguntaba queda «sin confirmar»;
+ * terminada», o la sesión se interrumpió y nadie la preguntó (G816)—, y lo que preguntaba queda «sin confirmar»;
  * [MOOT], otra respuesta la volvió inútil.
  */
 enum class DoubtOutcome {
@@ -195,7 +195,7 @@ enum class DoubtOutcome {
     UNANSWERED,
 
     /**
-     * Dejó de tener sentido, porque otra respuesta sobre la misma serie la volvió inútil (G758): las reps y la carga
+     * Dejó de tener sentido, porque otra respuesta sobre la misma serie la volvió inútil (G815): las reps y la carga
      * de una serie que «no era una serie», que no entra en nada, o la carga de una que resultó ser de dominadas, que
      * es el peso corporal y no se lee. Es final, como [UNANSWERED].
      */
@@ -241,7 +241,7 @@ data class StrengthConfigSnapshot(
     /** Qué es una rep para el motor: `rep_v1` (docs/04 §9). */
     val repDefinitionId: String,
     /**
-     * Por debajo de estas confianzas, lo que dio el detector es dudoso y se pregunta 🟦. **Tres y no uno** (G720):
+     * Por debajo de estas confianzas, lo que dio el detector es dudoso y se pregunta 🟦. **Tres y no uno** (G777):
      * el ejercicio sale de un modelo de postura, las reps de una trayectoria y la carga de lo que se lee en los discos,
      * y no hay ninguna razón para que sus confianzas estén en la misma escala. Calibrarlas por separado con las
      * sesiones reales de la capa C no tiene que costar una migración.
@@ -271,7 +271,7 @@ data class StrengthConfigSnapshot(
     val cameraLens: String,
     /**
      * El fotograma **tal como lo recibe el detector, de pie**: con la tableta en vertical, el ancho es el lado
-     * corto. Es lo que de verdad dio la captura y no lo que se pidió en los ajustes (G721), así que lo escribe quien
+     * corto. Es lo que de verdad dio la captura y no lo que se pidió en los ajustes (G778), así que lo escribe quien
      * abre la cámara ([StrengthPreferences.snapshot] lo recibe en un [CaptureFormat]).
      */
     val videoWidth: Int,
@@ -281,7 +281,7 @@ data class StrengthConfigSnapshot(
 )
 
 /**
- * Lo que de verdad dio la captura al empezar a grabar (G721): el tamaño del fotograma de pie, los fotogramas por
+ * Lo que de verdad dio la captura al empezar a grabar (G778): el tamaño del fotograma de pie, los fotogramas por
  * segundo y la tasa del codificador. Va al congelado de la sesión en lugar de lo pedido en los ajustes, porque una
  * cámara que no admite lo pedido da otra cosa, y lo que decide el resultado es lo que dio.
  */
@@ -317,7 +317,7 @@ data class StrengthSessionRecord(
     /**
      * Qué análisis dio **las series que hay ahora** —el servicio del PC y sus modelos—, sea la pasada en vivo o la del
      * fichero. Se escribe en cuanto el PC dice su analizador en vivo, aunque todavía no haya ninguna serie, para que
-     * una sesión analizada sin series no se lea como «sin analizar»; null si ningún PC la ha analizado (G722, ampliado
+     * una sesión analizada sin series no se lea como «sin analizar»; null si ningún PC la ha analizado (G779, ampliado
      * en la revisión de la fase 12). Si dependiera del registro definitivo, una sesión cuya subida acabara
      * [StrengthUploadState.LOST] se quedaría para siempre con series sin procedencia (regla 6).
      */
@@ -326,7 +326,7 @@ data class StrengthSessionRecord(
     val analyzerThresholdsHash: String?,
     /**
      * Las dudas del detector de la sesión, **todas** —las de los descansos, las del final y las que nacen de una
-     * respuesta—, pasaron de [StrengthConfigSnapshot.maxRestDoubts]: «poco fiable» (encargo §3, docs/04 §9.2, G759).
+     * respuesta—, pasaron de [StrengthConfigSnapshot.maxRestDoubts]: «poco fiable» (encargo §3, docs/04 §9.2, G816).
      * Las que abre el usuario al corregir una serie no cuentan: no dicen nada del detector.
      */
     val unreliable: Boolean,
@@ -337,7 +337,7 @@ data class StrengthSessionRecord(
     val uploadLastAttemptAt: Instant?,
     /**
      * La grabación en la tableta, por su nombre; null si nunca llegó a existir. **Borrarla no lo vuelve null** (capa E,
-     * G767): se queda como el nombre de lo que hubo, y que ya no está lo dice [videoDeletedAt].
+     * G824): se queda como el nombre de lo que hubo, y que ya no está lo dice [videoDeletedAt].
      */
     val videoFileName: String?,
     val videoDeletedAt: Instant?,
@@ -418,13 +418,13 @@ data class StrengthRepRecord(
 /**
  * Una pregunta sobre una serie: la que hizo el detector en un descanso o al terminar, o la que abrió el usuario
  * corrigiendo sin que se le preguntara (encargo §3). **Toda intervención del usuario deja su fila**, también
- * confirmar lo que se le enseñó (G714): es la materia del criterio de la fase, y lo que no tiene fila se pierde con
+ * confirmar lo que se le enseñó (G771): es la materia del criterio de la fase, y lo que no tiene fila se pierde con
  * la pasada que sustituye las series.
  *
- * **No cuelga de la serie por clave ajena**, y es a propósito (G714): la pasada definitiva sustituye las series
+ * **No cuelga de la serie por clave ajena**, y es a propósito (G771): la pasada definitiva sustituye las series
  * provisionales, y lo que el usuario contestó no se puede perder con ellas. Se vuelve a casar con la serie por
  * [setStartMicros]. Los valores van en su forma canónica ([StrengthDoubtValues]), así que [detected] y [answer]
- * se comparan con un `==` (G715).
+ * se comparan con un `==` (G772).
  */
 @Serializable
 data class StrengthDoubtRecord(
@@ -449,14 +449,14 @@ data class StrengthDoubtRecord(
     /**
      * La duda o la confirmación anterior que esta vuelve a preguntar, porque la pasada definitiva no encontró su
      * serie en el mismo instante (encargo §3); null si es la primera vez. La anterior **no se reescribe**: lo que se
-     * contestó en el descanso es lo que mide el criterio, y una fila nueva sin enlace no diría de qué viene (G714).
+     * contestó en el descanso es lo que mide el criterio, y una fila nueva sin enlace no diría de qué viene (G771).
      */
     val reaskOf: String?,
 )
 
 /**
  * El peso corporal, apuntado a mano (encargo §2). Vale para las dominadas y el tonelaje de las sesiones que
- * empiezan a menos de `bodyWeightValidityDays` de él, antes o después (G716).
+ * empiezan a menos de `bodyWeightValidityDays` de él, antes o después (G773).
  */
 @Serializable
 data class BodyWeightRecord(
@@ -466,7 +466,7 @@ data class BodyWeightRecord(
 )
 
 /**
- * La forma canónica de los valores de una duda (G715): un texto por valor, el mismo al detectarlo que al
+ * La forma canónica de los valores de una duda (G772): un texto por valor, el mismo al detectarlo que al
  * contestarlo, para que comparar lo detectado con lo respondido sea comparar dos cadenas.
  *
  * - Reps: el entero en decimal, `"5"`.
@@ -530,7 +530,7 @@ object StrengthDoubtValues {
     }
 
     /**
-     * Los discos que leyó el detector en la barra, en un texto (G758): cada lado, sus discos de dentro afuera en
+     * Los discos que leyó el detector en la barra, en un texto (G815): cada lado, sus discos de dentro afuera en
      * la forma de [encodeLoad] y unidos por `+`; un lado sin discos, vacío; uno que no se pudo leer (null), `?`; y
      * los dos, el izquierdo y el derecho, unidos por `|`. `"20+10|20+10"`; `"20|?"`, con el derecho ilegible; `"|"`,
      * la barra sola; `"?|?"`, ninguno legible. Es lo que guarda [StrengthSetRecord.discsRead].

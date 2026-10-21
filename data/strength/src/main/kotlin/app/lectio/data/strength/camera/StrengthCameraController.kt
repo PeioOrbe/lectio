@@ -34,8 +34,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * La cámara frontal de la fuerza (fase 12, contrato de la capa B, §4.1; G743): el encuadre de las pantallas de Fuerza y
- * de los discos, la lectura del color de un disco (capa E, G769) y la grabación de una sesión en `LFZ1`. CameraX 1.6 y
+ * La cámara frontal de la fuerza (fase 12, contrato de la capa B, §4.1; G800): el encuadre de las pantallas de Fuerza y
+ * de los discos, la lectura del color de un disco (capa E, G826) y la grabación de una sesión en `LFZ1`. CameraX 1.6 y
  * no Camera2 a mano, porque la fase 10 reutiliza la captura.
  *
  * **Vive en el proceso, no en una pantalla** (`@Singleton`), con su propio `LifecycleOwner`, en `STARTED` mientras hay
@@ -44,7 +44,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * soltar.
  *
  * Para las pantallas:
- * - [openViewfinder] y [closeViewfinder], **con su dueño** (capa E, G769): cada pantalla que lo quiere lo pide en su
+ * - [openViewfinder] y [closeViewfinder], **con su dueño** (capa E, G826): cada pantalla que lo quiere lo pide en su
  *   nombre, y el encuadre está mientras quede alguna que lo quiera ([ViewfinderOwners]). Con un solo deseo para todas,
  *   el `close` tardío de Fuerza —que se pausa cuando se abre encima la de los discos— dejaba en negro a la que lo
  *   acababa de pedir. Si se piden mientras se graba, se apuntan y se cumplen al parar. Abrir lanza
@@ -156,7 +156,7 @@ class StrengthCameraController @Inject constructor(
     }
 
     /**
-     * «Leer el color» (capa E, G769), el puerto `ColorSampler`: el color medio, en ARGB opaco, del recuadro central del
+     * «Leer el color» (capa E, G826), el puerto `ColorSampler`: el color medio, en ARGB opaco, del recuadro central del
      * encuadre (`ColorSampleBox`, que dice cómo se casa con el que pinta la pantalla), de unos fotogramas tomados
      * cuando la exposición ya ha vuelto ([ColorSampleTimings]). Enlaza la lectura junto al encuadre, espera el color
      * como mucho [ColorSampleTimings.TIMEOUT_MILLIS] y la quita, pase lo que pase.

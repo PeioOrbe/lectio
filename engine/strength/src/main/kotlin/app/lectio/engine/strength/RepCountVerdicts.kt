@@ -13,11 +13,11 @@ data class RepCountVerdict(
 
 /**
  * Si el número de reps de una serie es dudoso (encargo §3): lo es en cuanto **una** rep tiene una confianza por
- * debajo del umbral de las reps congelado en la sesión (`repDoubtThreshold`, G720). Contar es todo o nada —una rep
+ * debajo del umbral de las reps congelado en la sesión (`repDoubtThreshold`, G777). Contar es todo o nada —una rep
  * de más o de menos ya es otro número, y el criterio de la fase se mide en reps mal contadas (encargo §5)—, así que la
  * confianza de la serie es la de su rep menos segura y no una media que la diluya.
  *
- * Decide la tableta con lo que detecta el PC (G723). Lo que **no** hace: no sabe de las reps que el detector no vio
+ * Decide la tableta con lo que detecta el PC (G780). Lo que **no** hace: no sabe de las reps que el detector no vio
  * —una rep perdida no deja ninguna confianza que mirar—, ni decide el ejercicio ([ExerciseVerdicts]) ni la carga
  * ([LoadRules]).
  */

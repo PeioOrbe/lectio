@@ -8,7 +8,7 @@ import app.lectio.core.model.StrengthExercise
 import app.lectio.engine.strength.LoadDoubt
 
 /*
- * Las palabras de lo que se cuenta en vivo (fase 12, contrato de la capa D, §6; G760), en un solo sitio para que
+ * Las palabras de lo que se cuenta en vivo (fase 12, contrato de la capa D, §6; G817), en un solo sitio para que
  * «Grabando» y «Sesión terminada» digan lo mismo de lo mismo: el nombre de cada ejercicio, de dónde sale cada carga, lo
  * que vio el PC y por qué duda. Lo que se dice lo decide `LivePanels`; aquí solo se pone en palabras.
  */

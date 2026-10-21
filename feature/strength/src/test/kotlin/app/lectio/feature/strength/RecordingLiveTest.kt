@@ -20,7 +20,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /**
- * «Grabando» con una sesión en vivo de verdad (contrato de la capa D, §6; G760): un PC de pega que analiza manda sus
+ * «Grabando» con una sesión en vivo de verdad (contrato de la capa D, §6; G817): un PC de pega que analiza manda sus
  * reps, sus lecturas y su `progress` por el directo, y la pantalla pinta lo que dice la sesión en vivo —sin análisis,
  * esperando, en serie, en el descanso con el descanso corriendo— y contesta por ella las dudas y las correcciones.
  * Y el anfitrión del proceso pita, sin ráfagas.

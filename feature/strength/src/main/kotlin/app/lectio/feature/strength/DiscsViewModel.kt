@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Los discos y el peso corporal (fase 12, capa E, G768, y capa C2a).
+ * Los discos y el peso corporal (fase 12, capa E, G825, y capa C2a).
  *
  * - **Los discos** salen de los ajustes de la fuerza, al día, y se cambian con `UpdateDiscs`: el diámetro y el grosor
  *   juntos, desde «Editar»; y el diámetro de todos de una vez, con «El mismo en todos» —un `UpdateDiscs` por disco—,

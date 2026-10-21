@@ -60,7 +60,7 @@ async def test_a_whole_session_ends_with_the_final_ack_and_a_copy_byte_for_byte(
         _, final = await receive_until_final(ws)
         assert final == example_json("ack-final.json")
         await expect_close(ws, 1000)
-    # La copia del PC es el fichero de la tableta: es lo que permite no subirla (G746).
+    # La copia del PC es el fichero de la tableta: es lo que permite no subirla (G803).
     assert live_file(home).read_bytes() == example_bytes("sample.lfz")
     await wait_for_event(home, "live_closed")
     assert events(home) == [

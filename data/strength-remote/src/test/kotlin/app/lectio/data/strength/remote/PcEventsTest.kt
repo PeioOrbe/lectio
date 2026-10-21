@@ -9,7 +9,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 
 /**
- * Los eventos del detector tal como los lee la tableta (`protocol.md` §3.4, G756): los cuatro ejemplos de
+ * Los eventos del detector tal como los lee la tableta (`protocol.md` §3.4, G813): los cuatro ejemplos de
  * `pc/fuerza/protocol/examples` dan los tipos del motor con sus números exactos; cada campo que falta, que trae otro
  * tipo o que el motor rechaza da [PcEvent.Malformed] con su `type`, **nunca null**; lo que no es uno de los cuatro se
  * ignora, como antes; y lo que el protocolo admite —los `null` donde caben, un entero donde va un número, los campos de

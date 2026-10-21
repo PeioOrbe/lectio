@@ -18,7 +18,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 /**
- * El panel como propiedades (G766): las sesiones del PC de pega no cambian nada; una sesión sale en un ejercicio si
+ * El panel como propiedades (G823): las sesiones del PC de pega no cambian nada; una sesión sale en un ejercicio si
  * tiene una serie suya con el ejercicio sabido, cuente o no; y las provisionales no cambian la mejor serie, el 1RM, el
  * descanso ni la duración, y en el tonelaje dicen siempre «incompleto».
  */

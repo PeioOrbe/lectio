@@ -17,7 +17,7 @@ import io.kotest.property.checkAll
 import kotlin.math.abs
 
 /**
- * Volver a casar las series provisionales con las de la pasada definitiva por su inicio (G714): nadie se casa dos
+ * Volver a casar las series provisionales con las de la pasada definitiva por su inicio (G771): nadie se casa dos
  * veces, solo dentro de la tolerancia, el par más cercano de todos siempre se casa, y no queda sin casar ninguna
  * pareja que se pudiera casar.
  */

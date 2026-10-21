@@ -8,7 +8,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
- * Entrada de navegación de «Sesión terminada» (destino `StrengthStopped(sessionId)`; fase 12, G750 y G760). Sustituye a
+ * Entrada de navegación de «Sesión terminada» (destino `StrengthStopped(sessionId)`; fase 12, G807 y G817). Sustituye a
  * la de grabación en la pila, así que atrás —el del sistema o «Volver a Fuerza», [onBackToStrength]— vuelve a Fuerza.
  * [sessionId] llega como argumento, como en `RecordingRoute`.
  *

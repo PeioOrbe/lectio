@@ -896,7 +896,7 @@ class FakeStrengthLiveStore(
 
     /**
      * Las series de [sessionId], con sus reps, sustituidas por [replacement]: lo que hace la pasada del fichero
-     * (`StrengthDao.replaceSets`). Las dudas no se tocan: cuelgan de la sesión (G714).
+     * (`StrengthDao.replaceSets`). Las dudas no se tocan: cuelgan de la sesión (G771).
      */
     fun replaceSetsOf(
         sessionId: String,

@@ -11,7 +11,7 @@ package app.lectio.core.model
  *
  * La regla: con `https`, cualquier host; con `http`, solo la red local ([isLocal]). El servicio de la fuerza
  * del PC (fase 12) pide más, `http` **y** red local ([isLanHttp]), y lo mira igual antes de cada petición y de
- * cada conexión (G745).
+ * cada conexión (G802).
  *
  * Se obtiene de [parse], que normaliza: esquema y host en minúsculas, el host IPv6 sin corchetes y el
  * puerto siempre explícito. Así [authority] es la forma única de una dirección, la que se guarda como
@@ -44,7 +44,7 @@ data class RemoteEndpoint(
         get() = scheme == HTTPS || isLocal
 
     /**
-     * Si vale para el servicio de la fuerza del PC (fase 12, G745): **en claro y en la red local**, las dos
+     * Si vale para el servicio de la fuerza del PC (fase 12, G802): **en claro y en la red local**, las dos
      * cosas. Es más estricto que [isAllowed], que admite `https` a cualquier host, y a propósito: ese servicio
      * solo habla `http` y solo existe en casa, así que una `https`, aunque sea a un host local, no es la suya, y
      * una `http` de fuera no se abre nunca. Como [isLocal], mira la forma del host y no resuelve ningún nombre.

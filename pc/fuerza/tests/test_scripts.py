@@ -61,7 +61,7 @@ def test_installer_copies_the_launcher_next_to_the_service() -> None:
 
 
 def test_installer_installs_pyav_and_checks_that_it_imports() -> None:
-    # Los clips (capa E, G765) los corta PyAV: instalar.ps1 lo instala con la versión fijada, como aiohttp, y comprueba
+    # Los clips (capa E, G822) los corta PyAV: instalar.ps1 lo instala con la versión fijada, como aiohttp, y comprueba
     # que se importa, porque sin él el servicio arranca igual y el fallo saldría al pedir el primer clip.
     installer = (ROOT / "instalar.ps1").read_text(encoding="ascii")
     assert "-c $Requirements aiohttp av" in installer

@@ -11,10 +11,10 @@ import app.lectio.trainer.MainActivity
 import app.lectio.trainer.R
 
 /**
- * **El acceso directo «Fuerza» de Lectio dev** (fase 12, G704): la segunda mitad del camino provisional a la sección,
+ * **El acceso directo «Fuerza» de Lectio dev** (fase 12, G761): la segunda mitad del camino provisional a la sección,
  * junto al enlace profundo de [strengthGraph]. Sale al mantener pulsado el icono de Lectio dev y se puede fijar en la
  * pantalla de inicio de la tableta, que es con lo que el usuario abre la sección en su gimnasio, sin un PC con `adb` al
- * lado. La entrada de verdad, en el inicio, es de la capa G (G707), que quita esto.
+ * lado. La entrada de verdad, en el inicio, es de la capa G (G764), que quita esto.
  *
  * Es un acceso **dinámico** (`ShortcutManagerCompat`) que apunta **a la propia actividad** con `ACTION_VIEW` y
  * [STRENGTH_DEEP_LINK]: el manifiesto no gana ningún filtro, y la navegación resuelve el enlace del `Intent` igual que

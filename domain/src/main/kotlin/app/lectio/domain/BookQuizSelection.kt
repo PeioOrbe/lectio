@@ -95,6 +95,10 @@ data class QuizPick(
  *  4. Una permutación de las opciones por pregunta, en el orden en que se enseñan.
  *
  * Los tres números —15, 2 y 2— son conjeturas 🟦 (docs/01): docs/08 §8 dice «unas 15» sin fijarlas.
+ *
+ * El cuestionario de un capítulo (`ChapterQuizSelection`, G595) usa este mismo algoritmo con sus propios
+ * topes ([sizeOf] y [select] reciben `target` y `maxChapterLevel`): con los de aquí por defecto, lo que
+ * elige `book_quiz_v1` no cambia.
  */
 object BookQuizSelection {
     /** El algoritmo de este fichero, guardado en `book_quiz.selectionId`. */
@@ -189,13 +193,14 @@ object BookQuizSelection {
 
     /**
      * Cuántas preguntas tendría un cuestionario elegido ahora de [candidates] con [target] plazas: las
-     * del libro hasta [MAX_BOOK], y las de cada capítulo —las de capítulo hasta [MAX_CHAPTER_LEVEL] y
+     * del libro hasta [MAX_BOOK], y las de cada capítulo —las de capítulo hasta [maxChapterLevel] y
      * todas las de sus trozos—, sin pasar de [target]. No sortea: es el tamaño de [select] con cualquier
-     * semilla, y lo que se puede prometer antes de empezar («Empezar con 15 preguntas»).
+     * semilla y los mismos topes, y lo que se puede prometer antes de empezar («Empezar con 15 preguntas»).
      */
     fun sizeOf(
         candidates: List<QuizCandidate>,
         target: Int = TARGET,
+        maxChapterLevel: Int = MAX_CHAPTER_LEVEL,
     ): Int {
         val unique = candidates.sortedWith(CANONICAL).distinctBy { it.question.id }
         val book = minOf(unique.count { it.level == SummaryLevel.BOOK }, MAX_BOOK, target)
@@ -203,7 +208,7 @@ object BookQuizSelection {
             .groupBy { chapterKey(it) }
             .values
             .sumOf { ofChapter ->
-                minOf(ofChapter.count { it.level == SummaryLevel.CHAPTER }, MAX_CHAPTER_LEVEL) +
+                minOf(ofChapter.count { it.level == SummaryLevel.CHAPTER }, maxChapterLevel) +
                     ofChapter.count { it.level == SummaryLevel.CHUNK }
             }
         return book + minOf(chapters, target - book)
@@ -211,15 +216,18 @@ object BookQuizSelection {
 
     /**
      * Las preguntas de un cuestionario, elegidas de [candidates] con [seed] y en el orden en que se
-     * enseñan, cada una con el barajado de sus opciones. El algoritmo y el orden de sus sorteos, en el
-     * KDoc de la clase. Tiene [sizeOf] preguntas.
+     * enseñan, cada una con el barajado de sus opciones: como mucho [target], y no más de
+     * [maxChapterLevel] de nivel de capítulo por capítulo. El algoritmo y el orden de sus sorteos, en el
+     * KDoc de la clase; los topes no cambian ese orden, solo cuántas se toman. Tiene [sizeOf] preguntas.
      */
     fun select(
         candidates: List<QuizCandidate>,
         seed: Long,
         target: Int = TARGET,
+        maxChapterLevel: Int = MAX_CHAPTER_LEVEL,
     ): List<QuizPick> {
         require(target >= 0) { "un cuestionario no puede tener $target preguntas" }
+        require(maxChapterLevel >= 0) { "un capítulo no puede tener $maxChapterLevel preguntas de capítulo" }
         val ordered = candidates.sortedWith(CANONICAL).distinctBy { it.question.id }
         val draws = SeededDraws(seed)
         // (2) las del libro
@@ -229,7 +237,7 @@ object BookQuizSelection {
         val queues = ordered.filter { it.level != SummaryLevel.BOOK }
             .groupBy { chapterKey(it) }
             .values
-            .map { queueOf(it, draws) }
+            .map { queueOf(it, draws, maxChapterLevel) }
         val chosen = allocate(queues, target - book.size) + book
         // (4) las opciones, en el orden en que se enseñan
         return chosen.sortedWith(CANONICAL).map { QuizPick(it, draws.shuffled(it.question.options.indices.toList())) }
@@ -267,7 +275,7 @@ object BookQuizSelection {
 
     /**
      * La cola de un capítulo (paso 3): sus preguntas de capítulo, barajadas, por veces preguntadas y
-     * hasta [MAX_CHAPTER_LEVEL]; detrás, las de sus trozos alternando trozos. Las de cada trozo se
+     * hasta [maxChapterLevel]; detrás, las de sus trozos alternando trozos. Las de cada trozo se
      * barajan y se ordenan por veces preguntadas, y el orden de los turnos se sortea; la cola toma
      * primero las que menos veces salieron —las nunca preguntadas de todos sus trozos antes que
      * cualquier otra—, y entre las que salieron las mismas veces, una de cada trozo por turno.
@@ -275,9 +283,10 @@ object BookQuizSelection {
     private fun queueOf(
         ofChapter: List<QuizCandidate>,
         draws: SeededDraws,
+        maxChapterLevel: Int,
     ): List<QuizCandidate> {
         val chapterLevel = byUse(draws.shuffled(ofChapter.filter { it.level == SummaryLevel.CHAPTER }))
-            .take(MAX_CHAPTER_LEVEL)
+            .take(maxChapterLevel)
         val perChunk = ofChapter.filter { it.level == SummaryLevel.CHUNK }
             .groupBy { it.chunkPosition }
             .values

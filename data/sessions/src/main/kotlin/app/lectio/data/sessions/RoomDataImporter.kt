@@ -31,7 +31,7 @@ import java.time.Instant
  * con la mitad de las sesiones y sin sus respuestas, las medias salen mal y nadie sabría por qué. Si
  * algo falla, no se escribe nada.
  *
- * **`strength.db` va en su propia transacción, que envuelve la de `lectio.db`** (fase 12, docs/09 G711): primero se
+ * **`strength.db` va en su propia transacción, que envuelve la de `lectio.db`** (fase 12, docs/09 G768): primero se
  * escribe la fuerza y la lectura va la última, dentro. Si la de la lectura lanza, la de la fuerza se deshace; si la de
  * la fuerza lanza, la de la lectura no llega a empezar. Así «no se ha escrito nada» sigue siendo verdad si algo falla.
  * Queda una ventana —entre el `commit` de la lectura y el de la fuerza— que solo cerraría una transacción entre dos
@@ -43,16 +43,18 @@ import java.time.Instant
  * porque los agregados de cada fragmento están en `lectio.db` (docs/03 §5.1)— y por eso van últimas.
  *
  * **El orden importa** y no es el de las tablas: lo fijan las claves ajenas. Primero los textos y sus
- * trozos, porque de ellos cuelgan las sesiones; luego los conjuntos de preguntas antes que sus ítems
+ * trozos, porque de ellos cuelgan las sesiones y **las marcas del lector cómodo** (v12), que van justo
+ * detrás porque su `textId` es clave ajena con CASCADE; luego los conjuntos de preguntas antes que sus ítems
  * y que las respuestas; detrás de ellos la cola del modelo del PC y **los cuestionarios del libro antes
  * que sus preguntas**, porque `book_quiz_item.quizId` es clave ajena con CASCADE; **los experimentos
  * antes que sus plazas**, por lo mismo con `experiment_slot.runId`; y al final el estado del
  * adaptativo, los niveles y el perfil, que no cuelgan de nada.
  *
- * **Un volcado de la v10 también entra** (fase 9): `FullJsonReader` lo sube a la v11 con los mismos
- * valores que la migración de la base —`pageMap` a `"UNKNOWN"` en los PDF, ninguna continuación
- * terminada, ninguna tanda y las tablas nuevas vacías— y aquí llega como uno de la v11. Cualquier otra
- * versión se sigue rechazando.
+ * **Un volcado de la v10 o de la v11 también entra** (fases 9 y 11): `FullJsonReader` lo sube, salto a
+ * salto, con los mismos valores que las migraciones de la base —`pageMap` a `"UNKNOWN"` en los PDF, ninguna
+ * continuación terminada, ninguna tanda, ninguna serie, todos los cuestionarios del libro, la configuración
+ * congelada con su centinela de «no se registró» y las tablas nuevas vacías— y aquí llega como uno de la
+ * v12. Cualquier otra versión se sigue rechazando.
  *
  * **Y escribe una fila que no viene del volcado**: la marca de discontinuidad por cambio de
  * dispositivo (docs/10 §25d), cuando el volcado trae sesiones de otro móvil. Ver [markDiscontinuity].
@@ -72,7 +74,7 @@ import java.time.Instant
 class RoomDataImporter(
     private val lectio: LectioDatabase,
     private val timingDb: TimingDatabase,
-    /** La fuerza (fase 12), por su puerto: `strength.db` es de `:data:strength` (G718). Sin valor por defecto. */
+    /** La fuerza (fase 12), por su puerto: `strength.db` es de `:data:strength` (G775). Sin valor por defecto. */
     private val strength: StrengthBackup,
     private val bodies: TextBodyStore,
     private val currentDevice: String,
@@ -145,7 +147,7 @@ class RoomDataImporter(
      * Escribe y cuenta. Cada inserción devuelve un `rowId` por fila y **-1 por cada una que ya
      * estaba**, así que las escritas se cuentan sin leer la tabla antes ni fiarse de nada.
      *
-     * Tres bases y tres pasos, en este orden (G711): la fuerza, y dentro de su transacción la de la lectura
+     * Tres bases y tres pasos, en este orden (G768): la fuerza, y dentro de su transacción la de la lectura
      * ([writeLectio]); y después, fuera de las dos, las muestras de `timing.db`.
      */
     private suspend fun write(
@@ -155,7 +157,7 @@ class RoomDataImporter(
         var estado = StateWrite(emptyMap(), skippedBecauseInUse = false)
         var marcado: Instant? = null
         var cuentasFuerza: Map<String, Int> = emptyMap()
-        // La fuerza primero y la lectura la última, **dentro** de la transacción de la fuerza (G711): si la de la
+        // La fuerza primero y la lectura la última, **dentro** de la transacción de la fuerza (G768): si la de la
         // lectura lanza, la de la fuerza se deshace con ella.
         val enBase = strength.withinTransaction {
             cuentasFuerza = strength.write(data.strength)
@@ -199,6 +201,14 @@ class RoomDataImporter(
             val cuentas = mapOf(
                 "texts" to texts.restoreTexts(data.texts.map { it.toEntity() }).inserted(),
                 "textSegments" to texts.restoreTextSegments(data.textSegments.map { it.toEntity() }).inserted(),
+                // **Detrás de los textos, y este orden es el contrato**: `textId` es clave ajena con CASCADE, y
+                // un `IGNORE` no alcanza a las claves ajenas, así que una marca escrita antes que su texto
+                // haría fallar la transacción entera. `RestorePlan` ya dejó fuera las que se quedan sin él. Y
+                // `IGNORE` en las dos: un color o una nota cambiados aquí no vuelven a como estaban en la copia.
+                "bookmarks" to lectio.bookmarkDao().restoreBookmarks(data.bookmarks.map { it.toEntity() }).inserted(),
+                "highlights" to lectio.highlightDao()
+                    .restoreHighlights(data.highlights.map { it.toEntity() })
+                    .inserted(),
                 "questionSets" to questions.restoreSets(
                     data.questions.map { it.second }.distinctBy { it.id }.map { it.toEntity() },
                 ).inserted(),
@@ -418,6 +428,9 @@ class RoomDataImporter(
         "summaries" to data.summaries.size,
         "bookQuizzes" to data.bookQuizzes.size,
         "bookQuizItems" to data.bookQuizItems.size,
+        // Las dos de la v12, con las mismas claves que `write` y que `Orphans.byTable`.
+        "bookmarks" to data.bookmarks.size,
+        "highlights" to data.highlights.size,
         "adaptiveStates" to data.adaptiveStates.size,
         "adaptiveUpdates" to data.adaptiveUpdates.size,
         "levels" to data.levels.size,

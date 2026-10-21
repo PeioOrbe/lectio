@@ -1,6 +1,8 @@
 package app.lectio.feature.importer
 
+import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.TextSource
@@ -13,6 +15,8 @@ import app.lectio.domain.ImportOutcome
 import app.lectio.domain.OpenResult
 import app.lectio.domain.ReviewChoices
 import app.lectio.domain.ReviewSnapshot
+import app.lectio.domain.UnreadableReasons
+import app.lectio.domain.WatchedFolder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -32,7 +36,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Importar un fichero (docs/05 §1): abrirlo, pedir la contraseña si la tiene (§2.1), elegir páginas
- * si es un PDF de más de una (§5), extraerlo con su progreso, revisar la limpieza (§4) y guardarlo.
+ * si es un PDF de más de una (§5), extraerlo con su progreso, revisar la limpieza (§4) y guardarlo. Un
+ * EPUB, un texto o un Markdown se extraen enteros.
  *
  * La revisión se vuelve a evaluar entera con cada cambio de [ReviewChoices], en el hilo de
  * [EVALUATION] y de una en una: en un libro tarda y solo vale la última, pero `DocumentReview.evaluate`
@@ -42,6 +47,10 @@ import kotlinx.coroutines.withContext
  *
  * La contraseña vive aquí mientras hace falta para extraer, y se olvida en cuanto hay texto: no va al
  * estado de la pantalla ni a ningún sitio que sobreviva al proceso (docs/05 §2.1).
+ *
+ * Un documento de la carpeta vigilada llega con su `documentId` (G649), y se da por visto al guardar **su**
+ * importación: el `documentId` se ata al fichero con que empieza la pantalla, una sola vez, y elegir otro
+ * archivo desde aquí no lo hereda. Cancelar la revisión no lo marca: sigue saliendo como nuevo.
  */
 @Suppress("TooManyFunctions") // una función por paso de la importación; repartirlas separaría un estado que es uno
 @HiltViewModel
@@ -50,11 +59,28 @@ class ImportFileViewModel internal constructor(
     private val files: ImportFiles,
     /** Donde corre `DocumentReview.evaluate`, que es CPU pura: una a la vez ([EVALUATION]). */
     private val evaluation: CoroutineDispatcher,
+    /**
+     * El documento de la carpeta vigilada que se importa, o null si no viene de ella (G649). En la app llega
+     * por el `SavedStateHandle` ([WATCHED_DOCUMENT_ID]), sin cambiar la firma de `ImportFileRoute`.
+     */
+    private val watchedDocumentId: String? = null,
+    /** Lo da por visto: `WatchedFolder.markSeen` en la app. */
+    private val markSeen: suspend (documentId: String) -> Unit = {},
+    /** Dónde va lo que falla sin parar la importación: `Log.w` en la app; los tests lo recogen. */
+    private val warn: (String, Throwable) -> Unit = { message, error -> Log.w(TAG, message, error) },
 ) : ViewModel() {
     @Inject internal constructor(
         importDocument: ImportDocument,
         files: AndroidImportFiles,
-    ) : this(DomainDocumentImporter(importDocument), files, EVALUATION)
+        savedState: SavedStateHandle,
+        watched: WatchedFolder,
+    ) : this(
+        DomainDocumentImporter(importDocument),
+        files,
+        EVALUATION,
+        watchedDocumentId = savedState.get<String>(WATCHED_DOCUMENT_ID),
+        markSeen = { watched.markSeen(listOf(it)) },
+    )
 
     private val _uiState = MutableStateFlow(ImportFileUiState())
     val uiState: StateFlow<ImportFileUiState> = _uiState.asStateFlow()
@@ -64,6 +90,12 @@ class ImportFileViewModel internal constructor(
     val events: Flow<ImportFileEvent> = _events.receiveAsFlow()
 
     private var begun = false
+
+    /**
+     * El fichero al que se ata [watchedDocumentId] (G649): el URI con que empieza la pantalla, puesto una sola
+     * vez en [begin]. Lo que se elija después desde aquí tiene otro URI y no se da por visto al guardarlo.
+     */
+    private var watchedUri: String? = null
     private var ref: DocumentRef? = null
     private var info: DocumentInfo? = null
     private var password: String? = null
@@ -96,10 +128,14 @@ class ImportFileViewModel internal constructor(
     private var workJob: Job? = null
     private var evaluateJob: Job? = null
 
-    /** Una vez por ViewModel: con [uri] empieza por ella (compartida desde otra app); sin ella, el selector. */
+    /**
+     * Una vez por ViewModel: con [uri] empieza por ella (compartida desde otra app o de la carpeta vigilada); sin
+     * ella, el selector. Es aquí, y solo aquí, donde [watchedDocumentId] se ata a su fichero (G649).
+     */
     fun begin(uri: String?) {
         if (begun) return
         begun = true
+        if (watchedDocumentId != null) watchedUri = uri
         if (uri == null) pick() else start(uri)
     }
 
@@ -195,12 +231,15 @@ class ImportFileViewModel internal constructor(
         workJob = viewModelScope.launch { open(ref) }
     }
 
-    /** Un PDF de más de una página pasa por el selector (docs/05 §5); lo demás se extrae entero. */
+    /**
+     * Un PDF de más de una página pasa por el selector (docs/05 §5); lo demás se extrae entero, también un
+     * EPUB, que no tiene páginas ([hasPages]).
+     */
     private suspend fun opened(info: DocumentInfo) {
         this.info = info
         when {
             pagesChosen -> extract(pages)
-            info.source == TextSource.PDF && info.pageCount > 1 -> choosePagesUnlessScanned(info)
+            hasPages(info) -> choosePagesUnlessScanned(info)
             else -> extract(null)
         }
     }
@@ -320,7 +359,8 @@ class ImportFileViewModel internal constructor(
         val ref = ref ?: return
         this.pages = pages
         val total = pages?.size ?: info?.pageCount ?: 0
-        _uiState.update { it.copy(step = ImportStep.Extracting(done = 0, total = total)) }
+        val unit = extractionUnit(info)
+        _uiState.update { it.copy(step = ImportStep.Extracting(done = 0, total = total, unit = unit)) }
         workJob?.cancel()
         workJob = viewModelScope.launch {
             val outcome = attempt { importer.extract(ref, password, pages, ::progress) }.getOrElse {
@@ -352,7 +392,7 @@ class ImportFileViewModel internal constructor(
     }
 
     /** Un PDF de más de una página, que es el que pasa por el selector (docs/05 §5). */
-    private fun hasPageSelector(): Boolean = info?.let { it.source == TextSource.PDF && it.pageCount > 1 } == true
+    private fun hasPageSelector(): Boolean = hasPages(info)
 
     private fun fail(
         problem: ImportProblem,
@@ -360,7 +400,13 @@ class ImportFileViewModel internal constructor(
         canChoosePages: Boolean = false,
     ) {
         password = null
-        _uiState.update { it.copy(step = ImportStep.Failed(problem, reason, canChoosePages)) }
+        // el DRM llega como un ilegible más, con su motivo del puerto: aquí se reconoce y se dice aparte
+        val step = if (problem == ImportProblem.UNREADABLE && reason == UnreadableReasons.DRM) {
+            ImportStep.Failed(ImportProblem.DRM)
+        } else {
+            ImportStep.Failed(problem, reason, canChoosePages)
+        }
+        _uiState.update { it.copy(step = step) }
     }
 
     // --- la revisión ---
@@ -375,7 +421,8 @@ class ImportFileViewModel internal constructor(
         )
         _uiState.update { state ->
             val step = state.step as? ImportStep.Extracting
-            state.copy(step = ImportStep.Extracting(step?.total ?: 0, step?.total ?: 0, cleaning = true))
+                ?: ImportStep.Extracting(done = 0, total = 0, unit = extractionUnit(info))
+            state.copy(step = step.copy(done = step.total, cleaning = true))
         }
         val first = attempt { withContext(evaluation) { importer.evaluate(review, choices) } }.getOrElse {
             fail(ImportProblem.UNREADABLE, it.message)
@@ -387,7 +434,7 @@ class ImportFileViewModel internal constructor(
     private fun show(next: ReviewSnapshot) {
         snapshot = next
         choices = next.choices
-        val mapped = ReviewMapping.toUi(next, form, showPages = (info?.pageCount ?: 1) > 1)
+        val mapped = ReviewMapping.toUi(next, form, showPages = hasPages(info))
         _uiState.update { state ->
             val current = (state.step as? ImportStep.Review)?.review
             state.copy(step = ImportStep.Review(mapped.copy(sheet = current?.sheet, editor = current?.editor)))
@@ -467,7 +514,7 @@ class ImportFileViewModel internal constructor(
     private fun restoreAfterFailure() {
         val last = snapshot ?: return
         choices = last.choices
-        val mapped = ReviewMapping.toUi(last, form, showPages = (info?.pageCount ?: 1) > 1)
+        val mapped = ReviewMapping.toUi(last, form, showPages = hasPages(info))
         updateReview { mapped.copy(failure = ReviewFailure.EVALUATE, sheet = it.sheet, editor = it.editor) }
     }
 
@@ -483,8 +530,7 @@ class ImportFileViewModel internal constructor(
 
     private fun showRemoved(cleanerId: String) {
         val s = snapshot ?: return
-        val showPages = (info?.pageCount ?: 1) > 1
-        openSheet(ReviewSheet.Removed(cleanerId, ReviewMapping.removedItems(s, cleanerId, showPages)))
+        openSheet(ReviewSheet.Removed(cleanerId, ReviewMapping.removedItems(s, cleanerId, hasPages(info))))
     }
 
     private fun openSheet(sheet: ReviewSheet) = updateReview { it.copy(sheet = sheet) }
@@ -525,6 +571,7 @@ class ImportFileViewModel internal constructor(
         viewModelScope.launch {
             attempt { importer.save(review, snapshot, form.details(snapshot.suggestedGenre)) }
                 .onSuccess { outcome ->
+                    markWatchedSeen()
                     // sigue en «guardando» mientras se abre el lector: un segundo toque no guarda dos veces
                     _events.send(ImportFileEvent.OpenReader(outcome.text.id, outcome.firstChunk?.id, notice(outcome)))
                 }.onFailure {
@@ -533,7 +580,25 @@ class ImportFileViewModel internal constructor(
         }
     }
 
+    /**
+     * G649: el documento de la carpeta vigilada se da por visto al guardar su importación —también si ya estaba
+     * en la biblioteca—, y solo si lo guardado es el fichero con que empezó la pantalla ([watchedUri]): tras
+     * «Elegir otro archivo», lo guardado es otro y el de la carpeta sigue saliendo como nuevo. Que no se pueda
+     * anotar no deshace lo guardado ni impide abrirlo: se registra, y el documento vuelve a salir en el aviso.
+     */
+    private suspend fun markWatchedSeen() {
+        val documentId = watchedDocumentId
+        val bound = watchedUri
+        if (documentId == null || bound == null || ref?.uri != bound) return
+        attempt { markSeen(documentId) }.onFailure { warn("no se pudo dar por visto el documento de la carpeta", it) }
+    }
+
+    /**
+     * Lo que se avisa al abrir el lector. Que falten los estilos o la portada va primero: es lo único que el
+     * usuario puede arreglar (reimportando), y el texto está en la biblioteca igual (B26).
+     */
     private fun notice(outcome: ImportOutcome): ImportNotice? = when {
+        outcome.assetsFailed -> ImportNotice.ASSETS_NOT_SAVED
         outcome.restored -> ImportNotice.RESTORED
         outcome.alreadyExisted -> ImportNotice.ALREADY_IN_LIBRARY
         else -> null
@@ -563,10 +628,41 @@ class ImportFileViewModel internal constructor(
     }
 
     internal companion object {
-        /** Lo que ofrece el selector del sistema: PDF, texto y Markdown (docs/05 §2). */
-        val MIME_TYPES = arrayOf("application/pdf", "text/plain", "text/markdown", "text/x-markdown")
+        /** Lo que ofrece el selector del sistema: PDF, EPUB, texto y Markdown (docs/05 §2, G601). */
+        val MIME_TYPES = arrayOf(
+            "application/pdf",
+            "application/epub+zip",
+            "text/plain",
+            "text/markdown",
+            "text/x-markdown",
+        )
+
+        /**
+         * Si las páginas del documento significan algo: las de un PDF de más de una. Lo decide todo lo que
+         * habla de páginas —el selector (docs/05 §5) y la página de lo quitado en la revisión—, y por eso va
+         * en un solo sitio. Un EPUB no tiene páginas: su extractor dice una (G598), y aunque dijera otra
+         * cifra no serían las de ningún lector, así que no pasa por el selector ni enseña «p. N».
+         */
+        fun hasPages(info: DocumentInfo?): Boolean = info != null && info.source == TextSource.PDF && info.pageCount > 1
+
+        /**
+         * En qué cuenta su progreso la extracción: páginas solo en un PDF. Un EPUB avanza fichero a fichero por
+         * su spine, y esos ficheros no son páginas de ningún lector (B25); un texto o un Markdown son una sola
+         * parte.
+         */
+        fun extractionUnit(info: DocumentInfo?): ExtractionUnit =
+            if (info?.source == TextSource.PDF) ExtractionUnit.PAGES else ExtractionUnit.PARTS
 
         const val MAX_THUMBNAILS = 40
+
+        /**
+         * La clave del `SavedStateHandle` con el documento de la carpeta vigilada (G649): el nombre del campo
+         * `watchedDocumentId` de la ruta `ImportFile` en `:app`. Renombrar uno sin el otro haría leer null aquí
+         * sin que nada fallara: lo mira la prueba de la navegación de `:app` (capa E, §4).
+         */
+        const val WATCHED_DOCUMENT_ID = "watchedDocumentId"
+
+        private const val TAG = "ImportFile"
 
         /**
          * El tope de caracteres del editor de la revisión (docs/05 §4), unos 60.000: aproximadamente un

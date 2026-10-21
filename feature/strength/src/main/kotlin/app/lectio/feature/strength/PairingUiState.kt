@@ -5,9 +5,9 @@ import app.lectio.domain.strength.PairingTest
 import app.lectio.domain.strength.PcState
 
 /*
- * «El PC» (fase 12, G750; contrato de la capa B §4.5 y §6.1): la dirección del servicio de la fuerza —con el puerto,
+ * «El PC» (fase 12, G807; contrato de la capa B §4.5 y §6.1): la dirección del servicio de la fuerza —con el puerto,
  * 11435 si falta— y su token, «Probar conexión», «Guardar» y dónde se ven las dos cosas en el PC. Lo que decide qué
- * vale es `PairPc`; dónde y cómo se guarda —el token cifrado, fuera del respaldo— es del almacén (G748).
+ * vale es `PairPc`; dónde y cómo se guarda —el token cifrado, fuera del respaldo— es del almacén (G805).
  */
 
 /** Lo que dicen «Probar conexión» y «Guardar» (§4.5), en el orden en que lo comprueba `PairPc`. */

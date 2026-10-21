@@ -112,16 +112,21 @@ dependencies {
     // Los extractores de la ingesta (docs/05 §2) entran en el grafo por su @IntoSet; la app no los nombra.
     implementation(project(":data:ingest-pdf"))
     implementation(project(":data:ingest-text"))
+    implementation(project(":data:ingest-epub"))
     // La fuerza (fase 12): `strength.db`, sus ajustes y el puerto con que la exportación y la restauración la leen y
-    // escriben entran en el grafo por su `StrengthDataModule`; la app no los nombra (docs/09 G718). Desde la capa B
+    // escriben entran en el grafo por su `StrengthDataModule`; la app no los nombra (docs/09 G775). Desde la capa B
     // trae también la cámara, y con ella CAMERA, que solo puede llegar de aquí (CameraPermissionOriginTest).
     implementation(project(":data:strength"))
-    // El segundo módulo con INTERNET (fase 12, capa B; G745): el enlace con el servicio de la fuerza del PC, sobre
+    // El segundo módulo con INTERNET (fase 12, capa B; G802): el enlace con el servicio de la fuerza del PC, sobre
     // OkHttp. Entra por su módulo de Hilt, que pone `StrengthPcLink` en el grafo, y por su manifiesto, con el permiso
     // y el texto en claro; el de OkHttp (`okhttp-android`) trae otro INTERNET, que la guarda admite solo junto a este
     // módulo (NetworkPermissionOriginTest). La app no lo nombra.
     implementation(project(":data:strength-remote"))
     implementation(project(":tracking:api"))
+    // El lector en páginas (fase 11), el módulo 45: sin él `LectioNavHost` no ve `BookReaderRoute` ni el destino
+    // `BookReader` tiene pantalla. No trae permisos: su manifiesto solo declara el `<queries>` del diccionario
+    // (G610), e INTERNET sigue llegando solo de :qgen:remote (NetworkPermissionOriginTest).
+    implementation(project(":feature:bookreader"))
     implementation(project(":feature:home"))
     implementation(project(":feature:comprehension"))
     implementation(project(":feature:drills"))
@@ -134,8 +139,8 @@ dependencies {
     implementation(project(":feature:reader"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:stats"))
-    // El módulo 49 (fase 12, capa B; provisional, G703): las cuatro pantallas de la fuerza, que registra
-    // StrengthNavigation.kt; hasta la capa G, solo se llega a ellas en Lectio dev (G704).
+    // El módulo 49 (fase 12, capa B; provisional, G760): las cuatro pantallas de la fuerza, que registra
+    // StrengthNavigation.kt; hasta la capa G, solo se llega a ellas en Lectio dev (G761).
     implementation(project(":feature:strength"))
 
     implementation(platform(libs.androidx.compose.bom))

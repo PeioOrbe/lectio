@@ -2,14 +2,14 @@ package app.lectio.trainer.navigation
 
 import kotlinx.serialization.Serializable
 
-// Los destinos de la fuerza (fase 12, capa B; contrato de la capa B §6.2, G750), en un fichero propio y no en
-// Destinations.kt, que la fase 11 también toca (docs/09 G706). Los pinta :feature:strength (NavHostWiringTest) y los
+// Los destinos de la fuerza (fase 12, capa B; contrato de la capa B §6.2, G807), en un fichero propio y no en
+// Destinations.kt, que la fase 11 también toca (docs/09 G763). Los pinta :feature:strength (NavHostWiringTest) y los
 // registra `strengthGraph` dentro de `lectioGraph` (LectioNavGraphTest).
 //
-// **Hasta la capa G, a la sección se llega solo en Lectio dev** (G704): por el enlace profundo `lectio://strength` y
+// **Hasta la capa G, a la sección se llega solo en Lectio dev** (G761): por el enlace profundo `lectio://strength` y
 // por el acceso directo «Fuerza» del icono, los dos solo con la app depurable (`StrengthShortcut`,
 // StrengthNavigation.kt). La entrada del inicio, con su comprobación por nombre en ReachableDestinationsTest, es de la
-// capa G (G707).
+// capa G (G764).
 
 /**
  * La sección de la fuerza: el encuadre, el PC, la batería, «Grabar» y las últimas sesiones. Es la raíz de la sección:
@@ -33,21 +33,21 @@ data class StrengthStopped(val sessionId: String)
 @Serializable
 data object StrengthPairing
 
-/** «Todas las sesiones» (capa E, G768): «Ver todas» de Fuerza. Cuelga de Fuerza. */
+/** «Todas las sesiones» (capa E, G825): «Ver todas» de Fuerza. Cuelga de Fuerza. */
 @Serializable
 data object StrengthSessions
 
 /**
- * El registro de la sesión [sessionId] (capa E, G768), desde una fila de Fuerza o de «Todas las sesiones», que se
+ * El registro de la sesión [sessionId] (capa E, G825), desde una fila de Fuerza o de «Todas las sesiones», que se
  * quedan debajo. `SessionLogRoute` lo recibe como argumento, como la grabación.
  */
 @Serializable
 data class StrengthSessionLog(val sessionId: String)
 
-/** El panel de la fuerza (capa E, G768): «Panel» de Fuerza. Cuelga de Fuerza. */
+/** El panel de la fuerza (capa E, G825): «Panel» de Fuerza. Cuelga de Fuerza. */
 @Serializable
 data object StrengthPanel
 
-/** Los discos, sus colores y el peso corporal (capa E, G768). Cuelga de Fuerza. */
+/** Los discos, sus colores y el peso corporal (capa E, G825). Cuelga de Fuerza. */
 @Serializable
 data object StrengthDiscs

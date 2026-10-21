@@ -13,7 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.File
 
 /**
- * Entrada de navegación del registro de una sesión (destino `StrengthSessionLog(sessionId)`; fase 12, capa E, G768).
+ * Entrada de navegación del registro de una sesión (destino `StrengthSessionLog(sessionId)`; fase 12, capa E, G825).
  * [sessionId] llega como argumento, como en `RecordingRoute`. Cuelga de Fuerza o de «Todas las sesiones», y atrás
  * ([onBack]) vuelve a la que lo abrió.
  *

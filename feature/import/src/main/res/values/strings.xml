@@ -7,7 +7,7 @@
 <resources>
     <!-- el fichero -->
     <string name="import_file_title">Importar un fichero</string>
-    <string name="import_picking">Elige un PDF, un texto (.txt) o un Markdown (.md).</string>
+    <string name="import_picking">Elige un EPUB, un PDF, un texto (.txt) o un Markdown (.md).</string>
     <string name="import_pick_file">Elegir fichero</string>
     <string name="import_opening">Abriendo «%1$s»…</string>
     <string name="import_opening_unnamed">Abriendo el fichero…</string>
@@ -47,11 +47,20 @@
         <item quantity="one">%1$d de %2$d página</item>
         <item quantity="other">%1$d de %2$d páginas</item>
     </plurals>
+    <!--
+      B25: lo que no es un PDF no tiene páginas. Un EPUB se extrae fichero a fichero, y esos ficheros no son las
+      páginas de ningún lector: se cuentan como partes. El plural va con el total (%2$d).
+    -->
+    <plurals name="import_extracting_progress_parts">
+        <item quantity="one">%1$d de %2$d parte</item>
+        <item quantity="other">%1$d de %2$d partes</item>
+    </plurals>
     <string name="import_cleaning">Limpiando y midiendo el texto…</string>
 
     <!-- lo que impide revisar -->
-    <string name="import_problem_scanned">Este PDF parece escaneado: no tiene texto que leer. Lectio todavía no hace OCR; si tienes el libro en texto (.txt o Markdown), impórtalo así.</string>
-    <string name="import_problem_unsupported">Lectio no sabe leer este tipo de fichero. Por ahora lee PDF, texto (.txt) y Markdown (.md).</string>
+    <!-- el EPUB vuelve a ser la alternativa desde la fase 11, como dejó escrito docs/09 (fase 2, punto 1) -->
+    <string name="import_problem_scanned">Este PDF parece escaneado: no tiene texto que leer. Lectio todavía no hace OCR; si tienes el libro en EPUB sin DRM o en texto (.txt o Markdown), impórtalo así.</string>
+    <string name="import_problem_unsupported">Lectio no sabe leer este tipo de fichero. Por ahora lee EPUB, PDF, texto (.txt) y Markdown (.md).</string>
     <string name="import_problem_empty">El documento no tiene texto que leer.</string>
     <!-- solo se juzgaron las páginas elegidas: el documento puede tener texto en otras -->
     <string name="import_problem_empty_pages">Las páginas elegidas no tienen texto que leer.</string>
@@ -59,6 +68,7 @@
     <string name="import_problem_scanned_pages">Este PDF parece escaneado: en las páginas que se miraron no hay texto que leer, y Lectio todavía no hace OCR. Si una parte sí tiene texto, como un libro con un anexo escaneado, elige esas páginas.</string>
     <string name="import_problem_unreadable">No se pudo leer el fichero: %1$s</string>
     <string name="import_problem_unreadable_unknown">No se pudo leer el fichero.</string>
+    <string name="import_problem_drm">Este EPUB está protegido con DRM, y Lectio no lo abre. Si tienes una copia sin DRM, impórtala.</string>
     <string name="import_problem_pick_another">Elegir otro fichero</string>
     <string name="import_problem_choose_pages">Elegir otras páginas</string>
     <string name="import_problem_choose_text_pages">Elegir páginas con texto</string>
@@ -125,6 +135,23 @@
     <string name="import_review_preview_empty">El texto se ha quedado sin palabras.</string>
     <string name="import_review_edit">Editar texto</string>
     <string name="import_review_edited">Editado a mano.</string>
+    <!--
+      G599: el formato de los párrafos que se cambiaron en el editor no se puede recolocar y se pierde. Solo
+      dice cuánto y de dónde; %1$s ya formateado según el idioma.
+    -->
+    <plurals name="import_review_styles_lost">
+        <item quantity="one">Se ha perdido %1$s marca de formato (cursiva, negrita, cita o separador de escena) de los párrafos que editaste.</item>
+        <item quantity="other">Se han perdido %1$s marcas de formato (cursivas, negritas, citas o separadores de escena) de los párrafos que editaste.</item>
+    </plurals>
+    <!--
+      B21 y B27: lo que se perdió porque entre el primer cambio y el último hay demasiados párrafos para
+      emparejarlos (el tope de StyleRemap). Esos párrafos siguen en el texto con las mismas palabras, así que la
+      frase no dice que vinieran de lo editado; %1$s ya formateado según el idioma.
+    -->
+    <plurals name="import_review_styles_unplaced">
+        <item quantity="one">Se ha perdido %1$s marca de formato (cursiva, negrita, cita o separador de escena) que no se pudo recolocar: entre el primer cambio y el último hay demasiados párrafos para emparejarlos.</item>
+        <item quantity="other">Se han perdido %1$s marcas de formato (cursivas, negritas, citas o separadores de escena) que no se pudieron recolocar: entre el primer cambio y el último hay demasiados párrafos para emparejarlos.</item>
+    </plurals>
     <string name="import_review_revert_edit">Volver al texto limpio</string>
     <!-- por encima del tope del editor (ImportFileViewModel.EDITOR_MAX_CHARS); %1$s ya formateado según el idioma -->
     <string name="import_review_edit_too_long">El texto es demasiado largo para editarlo aquí (%1$s caracteres). Edítalo antes de importarlo o, si es un PDF, elige menos páginas.</string>
@@ -208,6 +235,8 @@
     <!-- al abrir el lector -->
     <string name="import_notice_already">Ya estaba en tu biblioteca</string>
     <string name="import_notice_restored">Ha vuelto a tu biblioteca</string>
+    <!-- B26: el texto se guardó (o ya estaba), pero sus estilos o su portada fallaron al escribirse -->
+    <string name="import_notice_assets_not_saved">El texto está en tu biblioteca, pero no se pudo guardar todo lo que lo acompaña (el formato o la portada). Importar otra vez el mismo fichero lo vuelve a intentar.</string>
 
     <!-- pegar texto compartido desde otra app (docs/05 §2.4, docs/10 §67b) -->
     <string name="import_paste_shared">Texto recibido de otra app: revísalo y ponle título antes de guardar.</string>

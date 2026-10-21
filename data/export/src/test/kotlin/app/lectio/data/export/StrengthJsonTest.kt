@@ -13,7 +13,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 /**
- * La sección de la fuerza en `lectio-full.json` (fase 12, docs/09 G710): que vuelve entera, que un volcado de antes
+ * La sección de la fuerza en `lectio-full.json` (fase 12, docs/09 G767): que vuelve entera, que un volcado de antes
  * de la fase se distingue de uno sin entrenamientos, y que lo que no es de esta versión se rechaza diciendo por qué.
  */
 class StrengthJsonTest : StringSpec({

@@ -46,7 +46,7 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /**
- * El panel de la fuerza, sin estado (fase 12, capa E, G768; maqueta «Panel A»): una pestaña por ejercicio, con la mejor
+ * El panel de la fuerza, sin estado (fase 12, capa E, G825; maqueta «Panel A»): una pestaña por ejercicio, con la mejor
  * serie de cada día y el tonelaje de cada sesión en dos gráficos, el descanso medio, la duración media y el 1RM
  * estimado; y debajo, qué entra en cada cosa.
  *

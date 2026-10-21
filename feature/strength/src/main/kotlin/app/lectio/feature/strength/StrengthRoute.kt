@@ -20,7 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lectio.core.ui.presentation.deviceContext
 
 /**
- * Entrada de navegación de la sección de la fuerza (destino `Strength`; fase 12, G750; contrato de la capa B §6.1).
+ * Entrada de navegación de la sección de la fuerza (destino `Strength`; fase 12, G807; contrato de la capa B §6.1).
  * Aquí vive lo que necesita una actividad y el ViewModel no tiene:
  *
  * - **El permiso de la cámara**, que se pide **al entrar** —una vez por entrada: `asked` sobrevive a la recomposición y

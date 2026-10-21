@@ -24,7 +24,7 @@ import java.util.TreeSet
 import kotlin.math.roundToLong
 
 /*
- * La sesión en vivo como la pintan «Grabando» y «Sesión terminada» (fase 12, contrato de la capa D, §6; G760; maquetas
+ * La sesión en vivo como la pintan «Grabando» y «Sesión terminada» (fase 12, contrato de la capa D, §6; G817; maquetas
  * «En serie, B», «Entre series, A» y «La duda»), **ya decidida**: las pantallas solo ponen las palabras. Sale de lo que
  * el dominio dice que se enseña (`LiveView`) con funciones puras, que se prueban sin Compose.
  *
@@ -36,7 +36,7 @@ import kotlin.math.roundToLong
  *  - **Lo que no se midió no se dice**: «N completas» solo con `StrengthTotals.fullRangeCount`, que es null en cuanto
  *    una marca está sin medir.
  *
- * El recuento de una serie abierta es **en curso**, como el WPM del lector, y no un resultado (G726): se enseña solo.
+ * El recuento de una serie abierta es **en curso**, como el WPM del lector, y no un resultado (G783): se enseña solo.
  *
  * Desde la capa C2a, una carga puede venir **arrastrada** (`LoadOrigin.CARRIED`): el PC dijo que eran los mismos discos
  * que en la serie de barra anterior, y la serie lleva la carga de aquella. Lo dice siempre —«los mismos discos que en

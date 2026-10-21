@@ -25,7 +25,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 
 /**
- * Lo que queda de una sesión, salvo los clips (contrato de la capa E, §3.2; G767): un test de humo de los dos
+ * Lo que queda de una sesión, salvo los clips (contrato de la capa E, §3.2; G824): un test de humo de los dos
  * `Observe…` —el panel y el registro salen del motor y se vuelven a emitir solos—, el peso corporal en el borde y fuera
  * de él, que nunca se acota, y los discos.
  */

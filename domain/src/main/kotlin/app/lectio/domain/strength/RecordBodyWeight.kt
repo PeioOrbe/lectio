@@ -6,8 +6,8 @@ import app.lectio.domain.IdSource
 import java.time.Clock
 
 /**
- * Apuntar el peso corporal (fase 12, capa E, G767; encargo §3): la carga de las dominadas y la de su tonelaje en las
- * sesiones que empiezan a `bodyWeightValidityDays` días de él o menos, antes o después (G716).
+ * Apuntar el peso corporal (fase 12, capa E, G824; encargo §3): la carga de las dominadas y la de su tonelaje en las
+ * sesiones que empiezan a `bodyWeightValidityDays` días de él o menos, antes o después (G773).
  *
  * - Dentro de [StrengthLimits.BODY_WEIGHT_KG] 🟦, se apunta con la hora de pared de ahora.
  * - Fuera —o sin ser un número—, **no se apunta nada** y se dice ([BodyWeightOutcome.OutOfRange]). **Nunca se acota**:

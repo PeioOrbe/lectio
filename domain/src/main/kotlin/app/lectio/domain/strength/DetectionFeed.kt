@@ -7,7 +7,7 @@ import app.lectio.engine.strength.RepObservation
 
 /**
  * Lo que hace cada evento del PC con lo detectado de una sesión, **el mismo para el directo y para la pasada del
- * fichero** (capa C, contrato de la capa C1 §3.3; G758): qué analizador manda ([gate]), qué rep entra y qué serie
+ * fichero** (capa C, contrato de la capa C1 §3.3; G815): qué analizador manda ([gate]), qué rep entra y qué serie
  * cierra ([segmenter]) y qué lectura de los discos se usa. Antes vivía dentro de [LiveMachine]; salió de ahí, sin
  * cambiar lo que hace, para que `ApplyFilePass` pase los eventos de la grabación entera por las mismas reglas y no por
  * una copia de ellas, que con el tiempo se separaría.

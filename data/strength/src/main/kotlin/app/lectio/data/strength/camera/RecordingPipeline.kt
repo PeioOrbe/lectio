@@ -11,7 +11,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * La tubería de una grabación (fase 12, contrato de la capa B, §4.1, G741 y G743): de lo que saca el códec a un
+ * La tubería de una grabación (fase 12, contrato de la capa B, §4.1, G798 y G800): de lo que saca el códec a un
  * fichero `LFZ1` y a quien escucha. Es la parte de la captura que **no** sabe de CameraX ni de `MediaCodec`, y por eso
  * la que tiene tests (`RecordingPipelineTest`, con una fuente falsa); el pegamento con la cámara y el códec
  * ([CodecFrameSource], `StrengthCameraController`) se prueba en la tableta.
@@ -20,7 +20,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   guarda la última configuración (SPS y PPS), que el códec da una vez al arrancar y hace falta delante del primer
  *   fotograma. Si el proceso muere entre preparar y empezar, no queda fichero.
  * - **[begin] escribe la cabecera** y pide un fotograma clave; hasta que llega, los fotogramas se tiran. Ese primero es
- *   **PTS₀**: su `ptsMicros` es 0 y el de cada uno de los siguientes, `presentationTimeUs − PTS₀` (G719). Delante de él
+ *   **PTS₀**: su `ptsMicros` es 0 y el de cada uno de los siguientes, `presentationTimeUs − PTS₀` (G776). Delante de él
  *   va la configuración, así que lo escrito se puede decodificar desde el principio.
  * - **Cada registro, primero al fichero y después a quien escucha**, con los mismos bytes: el directo no retrasa nunca
  *   el fichero, y lo que va por el WebSocket es lo que ya está escrito. Lo que lanza quien escucha se apunta y no para

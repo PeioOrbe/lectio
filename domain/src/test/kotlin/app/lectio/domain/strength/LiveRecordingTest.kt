@@ -19,7 +19,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 /**
- * El dueño de los huecos del directo (contrato de la capa B, §8.2; G751): qué sale por el canal y cuándo se tira, un
+ * El dueño de los huecos del directo (contrato de la capa B, §8.2; G808): qué sale por el canal y cuándo se tira, un
  * hueco por transición y guardado en el acto, el `gap` al PC si el canal sigue abierto, los reintentos cada 10 s —y
  * ninguno tras `storage`—, el fotograma clave que se pide al volver y el tiempo grabado desde el primer fotograma.
  * Desde la capa D (§4.3), los reintentos también para una sesión que empezó sin directo, si hay un PC emparejado.

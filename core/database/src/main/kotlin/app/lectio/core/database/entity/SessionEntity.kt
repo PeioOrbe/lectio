@@ -119,8 +119,10 @@ data class SessionEntity(
     /** El ahorro de batería estaba activo al empezar: limita el refresco (docs/10 §106d, hueco G5). */
     val powerSaveActive: Boolean,
     /**
-     * Derivado: timing inválido, extracción mala, respuestas sospechosas, abandono o ahorro de
-     * batería activo.
+     * Derivado, al cerrar (`SessionLifecycle.isExcludedFromAnalysis`, docs/03 §2.3): timing inválido, extracción
+     * mala, abandono, ahorro de batería activo, una lectura en páginas (modo COMFORT, G577) o una lectura medida de
+     * un trozo del que ya se habían leído palabras en páginas antes de empezarla (G676). Las respuestas sospechosas
+     * de docs/03 §2.3 siguen sin implementar.
      */
     val excludedFromAnalysis: Boolean,
     val timingJitterP95Nanos: Long,

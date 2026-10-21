@@ -4,7 +4,7 @@ package app.lectio.engine.strength
  * Cuánto confía el PC en que los discos de una lectura son los de antes (capa C2a): el **camino** de «los mismos
  * discos» que va de una lectura hacia atrás por sus `previous`. Cada paso es una afirmación del PC con su confianza
  * ([PreviousReading.sameConfidence]) —que la pila no cambió entre dos lecturas suyas—, y el camino entero vale el
- * producto: que no cambió en ninguno de los pasos. Lo decide la tableta, con su umbral congelado ([SetJudge], G723);
+ * producto: que no cambió en ninguno de los pasos. Lo decide la tableta, con su umbral congelado ([SetJudge], G780);
  * el PC solo dice lo que vio.
  *
  * Lo que **no** hace: no sabe de series ni de cargas, y no aprende nada de las respuestas.

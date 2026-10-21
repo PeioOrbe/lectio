@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  English strings for the strength section (phase 12, layers B, D and E; layer B contract §6.1, G750, layer D
-  contract §6, G760, and layer E contract §5, G768). Same keys as values/strings.xml (TranslationsTest); none of them
+  English strings for the strength section (phase 12, layers B, D and E; layer B contract §6.1, G807, layer D
+  contract §6, G817, and layer E contract §5, G825). Same keys as values/strings.xml (TranslationsTest); none of them
   makes the claims listed in docs/00 §4 (ForbiddenClaimsTest). No strength number without its origin: a doubtful load
   is «to be confirmed», never «read on the plates»; what nobody answered is «unconfirmed»; what was not measured is not
   said. «Not analysed» only when there was no analysis. The 1RM is always «estimated», with its formula and the set it

@@ -10,7 +10,7 @@ import io.kotest.property.arbitrary.orNull
 import io.kotest.property.checkAll
 import java.time.Instant
 
-/** «Hubo actividad» con dos bases (G712): el máximo de las que tienen algo, y null solo si ninguna tiene nada. */
+/** «Hubo actividad» con dos bases (G769): el máximo de las que tienen algo, y null solo si ninguna tiene nada. */
 class LatestActivityTest : StringSpec({
 
     fun source(at: Instant?) = object : LastActivitySource {

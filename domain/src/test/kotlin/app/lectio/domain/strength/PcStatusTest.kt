@@ -12,7 +12,7 @@ import io.kotest.matchers.string.shouldNotContain
 /**
  * La tarjeta del PC y «Probar conexión» (contrato de la capa B, §4.5 y §8.2; `pc/fuerza/protocol.md` §2.2): cada
  * respuesta de `hello` con lo que se dice de ella, y ninguna conexión a una dirección que no es `http` de la red local
- * (G745). Y el emparejamiento: el puerto de la fuerza si no se escribe ninguno, el token sin espacios, y nada guardado
+ * (G802). Y el emparejamiento: el puerto de la fuerza si no se escribe ninguno, el token sin espacios, y nada guardado
  * que no valga.
  */
 class PcStatusTest : StringSpec({

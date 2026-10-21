@@ -7,7 +7,7 @@ import app.lectio.core.model.RemoteEndpoint
  * la pantalla de Fuerza, y lo que decide si se graba con directo o sin él.
  *
  * Pregunta `GET /v1/hello` con el token guardado y traduce lo que contesta. **Antes de abrir nada** comprueba que la
- * dirección es `http` de la red local ([RemoteEndpoint.isLanHttp], G745): una que no lo es da [PcState.NotLocal] sin
+ * dirección es `http` de la red local ([RemoteEndpoint.isLanHttp], G802): una que no lo es da [PcState.NotLocal] sin
  * ninguna conexión, aunque el enlace lo vuelva a mirar (regla 7).
  */
 class PcStatus(
@@ -39,7 +39,7 @@ sealed interface PcState {
 
     /**
      * Es el servicio de Lectio, de esta versión, con el token bueno, y es **el modo de prueba** (`serve --replay`,
-     * G757): cuenta lo que dice un guion y no mide nada (L4-2). Con él se graba con directo —es para lo que existe—,
+     * G814): cuenta lo que dice un guion y no mide nada (L4-2). Con él se graba con directo —es para lo que existe—,
      * pero nunca se le sube ni se le ordena ninguna sesión: sería dejar las de verdad en la carpeta del modo de prueba,
      * o borrar su grabación de la tableta con los clips cortados allí.
      */

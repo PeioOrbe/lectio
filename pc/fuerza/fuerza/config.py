@@ -349,7 +349,7 @@ MODELS_DIR_NAME = "modelos"
 # `progress` se queda donde llegó; la pasada del fichero lo hará entero.
 LIVE_QUEUE_MAX_BYTES = 256 * 1024 * 1024
 # 🟦 Tras el `stop`, cuánto se espera a que el análisis del directo acabe lo que tiene antes del ack final: la tableta
-# espera el ack final 10 s (G746). Si no acaba, el `progress` final dice hasta dónde llegó, no el final del vídeo.
+# espera el ack final 10 s (G803). Si no acaba, el `progress` final dice hasta dónde llegó, no el final del vídeo.
 STOP_DRAIN_SECONDS = 5.0
 
 

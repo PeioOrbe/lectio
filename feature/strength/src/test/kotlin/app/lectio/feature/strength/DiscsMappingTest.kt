@@ -12,7 +12,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
- * El peso corporal de la tarjeta de los discos (capa E, G768; L2-10): **entre qué dos instantes vale**, que son los que
+ * El peso corporal de la tarjeta de los discos (capa E, G825; L2-10): **entre qué dos instantes vale**, que son los que
  * compara `BodyWeights.validFor` —su hora menos y más los días de los ajustes, de 24 h—, y no días de calendario. Un
  * peso apuntado el lunes 12 a las 8:00 no vale para una sesión del lunes 19 a las 19:00, aunque esté «a 7 días de esa
  * fecha»: lo que se enseña tiene que decir el 19 a las 8:00.

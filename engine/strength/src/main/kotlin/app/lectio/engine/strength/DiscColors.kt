@@ -3,7 +3,7 @@ package app.lectio.engine.strength
 import app.lectio.core.model.DiscSpec
 
 /**
- * Si los colores fotografiados de los discos se distinguen entre sí (encargo §3, G766): **una ayuda para elegirlos, no
+ * Si los colores fotografiados de los discos se distinguen entre sí (encargo §3, G823): **una ayuda para elegirlos, no
  * una garantía**. Lo que vale es lo que lea el detector del PC, que compara cada disco con la tarjeta de referencia en
  * cada fotograma (docs/04 §9.2).
  *
@@ -76,7 +76,7 @@ object DiscColors {
     /**
      * Por debajo de esta diferencia, con poca luz, se confunden 🟦. El mismo número que con la de la foto: el detector
      * necesita la misma distancia con cualquier luz, y es la distancia la que encoge. Van separados para poder
-     * calibrarlos por separado con las sesiones reales (como los tres umbrales de las dudas, G720).
+     * calibrarlos por separado con las sesiones reales (como los tres umbrales de las dudas, G777).
      */
     internal const val LOW_LIGHT_DELTA_E = 15.0
 }

@@ -40,7 +40,7 @@ import org.robolectric.annotation.Config
 /**
  * El puerto de la copia de seguridad de la fuerza sobre una `strength.db` de verdad (fase 12, docs/03 §7): lo que el
  * volcado lee, lo que la restauración escribe y cómo lo cuenta, y la transacción dentro de la que el importador mete
- * la de `lectio.db` (docs/09 G711). Que esa transacción envuelva de verdad a la otra lo prueba `RoomDataImporterTest`,
+ * la de `lectio.db` (docs/09 G768). Que esa transacción envuelva de verdad a la otra lo prueba `RoomDataImporterTest`,
  * en `:data:sessions`, que es donde están las dos bases.
  */
 @RunWith(AndroidJUnit4::class)

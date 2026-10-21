@@ -9,9 +9,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
- * Los pesos corporales apuntados (`body_weight`, G716): **el único lector de la tabla**, para los dos puertos que la
+ * Los pesos corporales apuntados (`body_weight`, G773): **el único lector de la tabla**, para los dos puertos que la
  * leen. Para la carga de las dominadas ([BodyWeightSource]), todos tal como están al pedirlos; para la pantalla de los
- * discos y el registro ([BodyWeightLog], capa E, G769), al día. Siempre del más reciente al más antiguo, y sin filtrar
+ * discos y el registro ([BodyWeightLog], capa E, G826), al día. Siempre del más reciente al más antiguo, y sin filtrar
  * nada: cuál vale para una sesión lo decide `BodyWeights.validFor`, del motor.
  *
  * **Apuntar uno nunca reescribe otro**: es una inserción **ABORT**, y uno con un id que ya está lanza y no cambia nada.

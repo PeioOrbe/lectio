@@ -45,7 +45,7 @@ import app.lectio.engine.strength.DoubtValue
 import java.io.File
 
 /**
- * El registro de una sesión, sin estado (fase 12, capa E, G768; maqueta «Registro»): el día, lo que duró, las series y
+ * El registro de una sesión, sin estado (fase 12, capa E, G825; maqueta «Registro»): el día, lo que duró, las series y
  * la hora; cómo está su registro y sus dudas; y las series, agrupadas por ejercicio —«barra de 20 kg» o «con tu peso,
  * 72,5 kg (apuntado el …)»— con su resultado, el tempo y la velocidad o «N completas», de dónde sale cada una, el
  * descanso que la sigue, «Ver clip» si tiene y «Corregir esta serie». Abajo, lo que no sale: la profundidad de la
@@ -56,7 +56,7 @@ import java.io.File
  * que se siguen pudiendo tocar.
  *
  * Lo que la maqueta enseñaba y aquí **no**: una razón de una carga sin medir que no se guarda («la tarjeta de colores
- * no se veía»). Lo que se dice de ella es lo que dicen los discos leídos (G766).
+ * no se veía»). Lo que se dice de ella es lo que dicen los discos leídos (G823).
  *
  * Con un clip abierto, el clip ocupa la pantalla, con [player] —un `VideoView` en la ruta, nada en las capturas—; con
  * «Corregir esta serie», la misma pregunta que en el descanso (`QuestionPanel`).
@@ -395,7 +395,7 @@ private fun Origin(origin: OriginLine) {
     }
 }
 
-/** Lo que se contestó de series que ya no están: no se pierde (G714). */
+/** Lo que se contestó de series que ya no están: no se pierde (G771). */
 @Composable
 private fun OtherAnswers(answers: List<OriginLine.Answered>) {
     OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(CARD_CORNER_DP.dp)) {
@@ -760,7 +760,7 @@ private fun valueText(
     )
 }
 
-/** Lo que dicen los discos leídos de una carga sin medir, y nada más (G766); null si no dicen nada. */
+/** Lo que dicen los discos leídos de una carga sin medir, y nada más (G823); null si no dicen nada. */
 @Composable
 private fun discsText(note: DiscsNote): String? = when (note) {
     DiscsNote.NoReading -> stringResource(R.string.strength_log_discs_no_reading)

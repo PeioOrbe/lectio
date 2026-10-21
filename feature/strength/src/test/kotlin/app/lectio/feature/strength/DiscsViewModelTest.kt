@@ -14,7 +14,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /**
- * Los discos y el peso corporal (capa E, G768, y capa C2a) con los casos de uso de verdad ([StrengthWorld]), en lo que
+ * Los discos y el peso corporal (capa E, G825, y capa C2a) con los casos de uso de verdad ([StrengthWorld]), en lo que
  * una captura no ve: un peso fuera de rango **no se apunta** y se dice, y uno dentro sí; y «El mismo en todos» escribe
  * el diámetro en todos los discos, o en ninguno si se sale del rango.
  */

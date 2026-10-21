@@ -1,4 +1,4 @@
-"""El modo de prueba: un PC de pega que reproduce un guion (contrato de la capa D, §2; G757; `README.md` §8).
+"""El modo de prueba: un PC de pega que reproduce un guion (contrato de la capa D, §2; G814; `README.md` §8).
 
 `python -m fuerza serve --replay guion.jsonl` es el servicio de siempre —recibe, guarda y contesta «recibido» igual—
 que, además, en cada sesión del directo le va mandando a la tableta los eventos de un guion como si los detectara:

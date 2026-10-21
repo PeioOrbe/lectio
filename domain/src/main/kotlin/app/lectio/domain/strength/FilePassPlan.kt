@@ -43,14 +43,14 @@ internal class FilePassPlan(
 }
 
 /**
- * La pasada del fichero de una sesión, **con las reglas del directo** (G758; contrato de la capa C1 §3.3):
+ * La pasada del fichero de una sesión, **con las reglas del directo** (G815; contrato de la capa C1 §3.3):
  *
  * 1. **Los eventos, por [DetectionFeed]**, la misma pieza que el directo, como si llegaran por una sola conexión: el
  *    analizador de la respuesta primero, y después los eventos en su orden. Cada serie sale cuando el directo la habría
  *    cerrado, y se juzga con las lecturas que habían llegado hasta entonces —las mismas que habría tenido el directo—.
  * 2. **Las series de antes se casan con las nuevas** por su inicio ([Reconciliation], con la tolerancia congelada). La
  *    nueva que casa **hereda el id** de la de antes: así las dudas que preguntaban por ella —que no cuelgan de la serie
- *    por clave ajena, y no se reescriben (G714)— siguen siendo de su serie, y el registro las enseña con ella.
+ *    por clave ajena, y no se reescriben (G771)— siguen siendo de su serie, y el registro las enseña con ella.
  * 3. **Lo contestado de una serie casada se conserva y se aplica a la nueva** con [AnswerRules], la misma regla del
  *    descanso, **en el orden en que se contestó en toda la sesión**, cada respuesta en cuanto su serie está cerrada y
  *    detrás de todo lo que se contestó antes, que es como lo recibió el directo. Desde la capa C2a importa: la

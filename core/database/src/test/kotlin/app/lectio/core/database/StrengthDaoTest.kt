@@ -48,13 +48,13 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * `strength.db` (fase 12, docs/03 §7), sin la base de la lectura al lado (G701): las cascadas desde la sesión y
- * desde la serie, la sustitución de las series que deja las dudas (G714), el puesto único de una serie, la última
- * actividad para la copia diaria (G712), la restauración que no reescribe nada (G724), el congelado con sus discos,
+ * `strength.db` (fase 12, docs/03 §7), sin la base de la lectura al lado (G758): las cascadas desde la sesión y
+ * desde la serie, la sustitución de las series que deja las dudas (G771), el puesto único de una serie, la última
+ * actividad para la copia diaria (G769), la restauración que no reescribe nada (G781), el congelado con sus discos,
  * que vuelve igual, y las consultas de la capa B (contrato de la capa B, §4.6): las abiertas, las últimas y las tres
- * escrituras puntuales, que cambian sus columnas y ninguna más. Y las de la sesión en vivo (capa D, G759): cada serie
- * entera o nada con el analizador solo la primera vez (G722), las dudas pendientes y su cierre, «poco fiable» y el
- * registro definitivo, que no pisa el analizador que había. Y las de lo que queda de una sesión (capa E, G769): cada
+ * escrituras puntuales, que cambian sus columnas y ninguna más. Y las de la sesión en vivo (capa D, G816): cada serie
+ * entera o nada con el analizador solo la primera vez (G779), las dudas pendientes y su cierre, «poco fiable» y el
+ * registro definitivo, que no pisa el analizador que había. Y las de lo que queda de una sesión (capa E, G826): cada
  * sesión con lo suyo en una sola lectura, que se refresca entera al sustituir las series, las que quedan por ordenar, y
  * el clip de una serie y el borrado del vídeo, puntuales. Y lo que dejó la revisión de la fase: una respuesta escribe
  * solo lo suyo y no borra el clip (L1-1), y las cerradas pendientes de subir, para dar por perdidas las que ya no
@@ -123,7 +123,7 @@ class StrengthDaoTest {
             dao.repsOf("s1-0").shouldBeEmpty()
             dao.repsOf("s1-1").shouldBeEmpty()
         }
-        withClue("lo que el usuario contestó se queda, con el id de una serie que ya no existe (G714)") {
+        withClue("lo que el usuario contestó se queda, con el id de una serie que ya no existe (G771)") {
             dao.doubtsOf("s1") shouldContainExactly listOf(answered, reasked)
         }
         withClue("una duda puede nombrar una serie o una duda que no están: no son claves ajenas") {
@@ -204,7 +204,7 @@ class StrengthDaoTest {
         withClue("en cada tabla, -1 por la fila que ya estaba y su rowId por la nueva") {
             restored.map { it.written() } shouldContainExactly List(restored.size) { listOf(false, true) }
         }
-        withClue("lo que ya estaba no se reescribe, aunque la copia lo traiga más nuevo (G724)") {
+        withClue("lo que ya estaba no se reescribe, aunque la copia lo traiga más nuevo (G781)") {
             dao.session("s1") shouldBe session
             dao.setsOf("s1") shouldContainExactly sets
             dao.repsOf("s1-0") shouldContainExactly reps
@@ -420,8 +420,8 @@ class StrengthDaoTest {
     }
 
     /**
-     * La sesión en vivo escribe cada serie al cerrarse (capa D, G759): la serie, sus reps y sus dudas juntas, y el
-     * analizador de la sesión con la primera, que es el que dio todas (G722). La segunda no lo cambia aunque traiga
+     * La sesión en vivo escribe cada serie al cerrarse (capa D, G816): la serie, sus reps y sus dudas juntas, y el
+     * analizador de la sesión con la primera, que es el que dio todas (G779). La segunda no lo cambia aunque traiga
      * otro, y de la sesión no se toca nada más.
      */
     @Test
@@ -445,7 +445,7 @@ class StrengthDaoTest {
 
         dao.setsOf("s1") shouldContainExactly listOf(first, second)
         dao.repsOf(second.id) shouldContainExactly repRows(second.id, 2)
-        withClue("el analizador de la primera se queda: es el que dio las series que hay (G722)") {
+        withClue("el analizador de la primera se queda: es el que dio las series que hay (G779)") {
             dao.session("s1") shouldBe open.copy(analyzerId = ANALYZER, analyzerThresholdsHash = THRESHOLDS)
         }
         withClue("la otra sesión no se toca") { dao.session("s2") shouldBe other }
@@ -683,7 +683,7 @@ class StrengthDaoTest {
                 analyzerThresholdsHash = THRESHOLDS,
             )
         }
-        withClue("el analizador que había, el de sus series, no se pisa (G722)") {
+        withClue("el analizador que había, el de sus series, no se pisa (G779)") {
             dao.session("con-series") shouldBe analyzed.copy(
                 registryState = StrengthRegistryState.DEFINITIVE,
                 definitiveAt = at(DAY + 90),
@@ -698,7 +698,7 @@ class StrengthDaoTest {
     }
 
     /**
-     * Lo que leen el panel y el registro (capa E, G769): cada sesión desde una fecha con sus series y las reps de cada
+     * Lo que leen el panel y el registro (capa E, G826): cada sesión desde una fecha con sus series y las reps de cada
      * una, y una sesión con sus dudas —también la de una serie que ya no está—, en una sola lectura.
      */
     @Test
@@ -732,7 +732,7 @@ class StrengthDaoTest {
         val detail = dao.observeSessionDetail("martes").first().shouldNotBeNull()
         detail.session shouldBe dao.session("martes")
         detail.sets.map { it.set.id }.toSet() shouldBe setOf("martes-0", "martes-1")
-        withClue("las dudas de la sesión, también la de una serie que ya no está (G714)") {
+        withClue("las dudas de la sesión, también la de una serie que ya no está (G771)") {
             detail.doubts.toSet() shouldBe setOf(asked, stray)
         }
         dao.observeSessionDetail("nadie").first().shouldBeNull()
@@ -740,7 +740,7 @@ class StrengthDaoTest {
 
     /**
      * El registro se refresca solo cuando la pasada del fichero sustituye las series (`replaceSets`), y la emisión
-     * nueva trae las series nuevas con sus reps: nunca unas series con las reps de otras (G769).
+     * nueva trae las series nuevas con sus reps: nunca unas series con las reps de otras (G826).
      */
     @Test
     fun alSustituirLasSeriesElRegistroVuelveAEmitirConLasNuevasYSusReps() = runTest {
@@ -765,7 +765,7 @@ class StrengthDaoTest {
     /**
      * Las que quedan por ordenar son las definitivas con la grabación sin borrar; el clip de una serie y el borrado del
      * vídeo tocan su columna y ninguna más, y el borrado se queda con la primera hora y saca la sesión de las que
-     * quedan (G769).
+     * quedan (G826).
      */
     @Test
     fun losClipsYElBorradoDelVideoSonPuntualesYSacanLaSesionDeLasQueQuedan() = runTest {
@@ -931,7 +931,7 @@ private const val ANALYZER = "fuerza-0.2+pose-x"
 private const val THRESHOLDS = "h-umbrales-1"
 
 /**
- * Una duda del detector como la escribe la sesión en vivo al cerrar [set] (G759): de esa serie y de su inicio,
+ * Una duda del detector como la escribe la sesión en vivo al cerrar [set] (G816): de esa serie y de su inicio,
  * pendiente, sin enseñar todavía y en el descanso, con lo detectado en su forma canónica.
  */
 private fun liveDoubtRow(

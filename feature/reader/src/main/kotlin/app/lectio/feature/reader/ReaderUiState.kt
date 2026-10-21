@@ -145,7 +145,8 @@ sealed interface ReaderUiState {
     /**
      * Fin de una tanda de lectura de corrido (fase 9): se paró, o se llegó al final del libro. Es el único
      * resumen de corrido —entre dos trozos no hay ninguno— y sale sin salir del lector: desde aquí se sigue
-     * leyendo por la palabra guardada, se va al cuestionario del libro o se sale.
+     * leyendo por la palabra guardada, se va al cuestionario del libro o al del último capítulo terminado
+     * (fase 11), o se sale.
      */
     data class SittingEnded(val summary: SittingSummary) : ReaderUiState
 
@@ -303,6 +304,35 @@ data class SittingSummary(
      * PC —curado, reservado o quitado— no se dice nada, porque encenderla no cambiaría nada (P1).
      */
     val bookQuizTurnedOff: Boolean = false,
+    /**
+     * «Responder las preguntas del capítulo» (fase 11, G609): el cuestionario del **último capítulo que la
+     * tanda dejó leído entero** (G633), solo si sus preguntas están listas (G632). null si la tanda no terminó
+     * ningún capítulo, si el texto no tiene capítulos o si las del capítulo todavía no están, que es lo más
+     * frecuente: esperan a que el modelo del PC procese lo recién leído. Al parar y al llegar al final del
+     * libro; llega un momento después de enseñarse el resumen, como [offerBookQuiz].
+     */
+    val chapterQuiz: SittingChapterQuiz? = null,
+)
+
+/**
+ * El cuestionario de capítulo que ofrece el resumen de una tanda (fase 11, G609 y G633): el del último
+ * capítulo que la tanda dejó leído entero, con sus preguntas listas (G632). Como el del libro, **no es una
+ * medida** (CLAUDE.md, regla 8): no mueve el adaptativo ni entra en ninguna media, y la pantalla lo dice.
+ */
+data class SittingChapterQuiz(
+    /** El segmento CHAPTER del capítulo: lo que la navegación pasa al cuestionario (`BookQuiz.chapterSegmentId`). */
+    val chapterSegmentId: String,
+    /**
+     * El título del capítulo tal como vino, sin blancos alrededor; vacío en uno sin título, que es lo que va
+     * antes del primer título del libro y así se nombra (como en el cuestionario).
+     */
+    val label: String,
+    /**
+     * Cuántas tendría el cuestionario si se empieza ahora (`BookQuizOffer.quizSize`), con los topes de
+     * `ChapterQuizSelection`: el número que se puede prometer. 0 si hay uno empezado de este capítulo sobre lo
+     * leído de hoy, porque entonces se retoma con las suyas, que la oferta no cuenta, y no se dice ningún número.
+     */
+    val questions: Int,
 )
 
 /** Lo que el panel puede cambiar. Lo que congela el snapshot abre sesión nueva en el mismo punto (hueco G12). */
@@ -405,6 +435,12 @@ sealed interface ReaderIntent {
 
     /** «Responder las preguntas del libro» del resumen de la tanda (fase 9): abre el cuestionario del libro. */
     data object OpenBookQuiz : ReaderIntent
+
+    /**
+     * «Responder las preguntas del capítulo» del resumen de la tanda (fase 11, G609): abre el cuestionario del
+     * capítulo que el resumen ofrece (`SittingSummary.chapterQuiz`). Sin oferta no hace nada.
+     */
+    data object OpenChapterQuiz : ReaderIntent
 
     data object Leave : ReaderIntent
 }

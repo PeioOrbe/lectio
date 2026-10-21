@@ -13,7 +13,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /*
- * Los cuatro eventos del detector (`pc/fuerza/protocol.md` §3.4, G756) en los tipos del motor: `analyzer`, `rep` con
+ * Los cuatro eventos del detector (`pc/fuerza/protocol.md` §3.4, G813) en los tipos del motor: `analyzer`, `rep` con
  * los campos de `RepObservation`, `load` con los de `LoadReading` y `progress`, **con los mismos nombres**. La entrada
  * es [pcEventOf] (`PcMessages.kt`); aquí, cómo se lee cada campo.
  *

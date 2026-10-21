@@ -9,11 +9,11 @@ import app.lectio.engine.strength.RepObservation
 import java.time.Instant
 
 /*
- * Los puertos de la sesión en vivo (fase 12, capa D, G759): lo que el PC cuenta por el directo mientras se graba y
+ * Los puertos de la sesión en vivo (fase 12, capa D, G816): lo que el PC cuenta por el directo mientras se graba y
  * dónde se escriben las series que salen de ahí. Los implementan `:data:strength-remote` ([PcEvent], por
  * `LiveChannel.events`) y `:data:strength` ([StrengthLiveStore], [BodyWeightSource]). **Las decisiones son de
  * `:domain`**: cuándo se cierra una serie, qué es dudoso, cuándo se pregunta y si el registro queda definitivo; el PC
- * solo detecta (G723), y los adaptadores traducen y escriben lo que se les pide.
+ * solo detecta (G780), y los adaptadores traducen y escriben lo que se les pide.
  */
 
 /**
@@ -60,8 +60,8 @@ sealed interface PcEvent {
 interface StrengthLiveStore {
     /**
      * El analizador de la sesión, **en cuanto llega el primero** y aunque todavía no tenga ninguna serie; con uno ya
-     * puesto, nada (L2-9, G722). Así una sesión analizada sin series no se toma por una sin analizar, y una del modo de
-     * prueba sin series se sabe que lo es. Uno en conflicto (G762) no cambia lo escrito.
+     * puesto, nada (L2-9, G779). Así una sesión analizada sin series no se toma por una sin analizar, y una del modo de
+     * prueba sin series se sabe que lo es. Uno en conflicto (G819) no cambia lo escrito.
      */
     suspend fun setAnalyzerIfNone(
         sessionId: String,
@@ -71,7 +71,7 @@ interface StrengthLiveStore {
 
     /**
      * Una serie cerrada, sus reps y sus dudas, en **una transacción**; y, si la sesión todavía no tiene analizador, el
-     * de esta serie, que es el que dio todas las que tiene (G722): normalmente ya lo tiene, desde que llegó
+     * de esta serie, que es el que dio todas las que tiene (G779): normalmente ya lo tiene, desde que llegó
      * ([setAnalyzerIfNone]), y esto queda por si aquella escritura falló.
      */
     suspend fun closeSet(
@@ -159,7 +159,7 @@ interface StrengthLiveStore {
  *
  * @property supersededDoubtIds las dudas pendientes de la sesión al leerla, que la pasada deja sin sentido: lo que
  *   preguntaban es de unas series que ya no son las de la sesión, y lo que haya que preguntar de las nuevas son
- *   [newDoubts]. No se reescriben de otra forma: lo que se contestó no se toca (G714).
+ *   [newDoubts]. No se reescriben de otra forma: lo que se contestó no se toca (G771).
  * @property unreliable las dudas del detector de la pasada pasan del tope: «poco fiable». Si no, no se quita la marca
  *   que pudiera tener: se dijo en vivo, y se dijo.
  */
@@ -175,7 +175,7 @@ data class FilePassWrite(
     val definitiveAt: Instant?,
 )
 
-/** Los pesos corporales apuntados (`body_weight`), para la carga de las dominadas (G716). */
+/** Los pesos corporales apuntados (`body_weight`), para la carga de las dominadas (G773). */
 fun interface BodyWeightSource {
     suspend fun entries(): List<BodyWeightRecord>
 }

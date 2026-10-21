@@ -6,7 +6,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
- * Entrada de navegación de «Todas las sesiones» (destino `StrengthSessions`; fase 12, capa E, G768). Cuelga de Fuerza:
+ * Entrada de navegación de «Todas las sesiones» (destino `StrengthSessions`; fase 12, capa E, G825). Cuelga de Fuerza:
  * atrás ([onBack]) vuelve a ella, y cada fila abre su registro ([onOpenSession]).
  */
 @Composable

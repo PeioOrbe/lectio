@@ -11,7 +11,7 @@ import app.lectio.engine.strength.RepObservation
 
 /**
  * Lo que enseña la pantalla de una sesión de fuerza mientras se graba y al terminar (fase 12, contrato de la capa D,
- * §4.2; G759): la fase en que está y todo lo que hace falta para decirla **sin decidir nada en la pantalla**. Lo
+ * §4.2; G816): la fase en que está y todo lo que hace falta para decirla **sin decidir nada en la pantalla**. Lo
  * escribe solo la sesión en vivo ([LiveSession.view]), después de cada cosa que le llega.
  *
  * @property phase en qué está: sin análisis, esperando la primera serie, en una serie, en un descanso o terminada.
@@ -48,7 +48,7 @@ sealed interface LivePhase {
     data object Waiting : LivePhase
 
     /**
-     * Una serie abierta. El recuento es **en curso** y no un resultado, como el WPM del lector (G726).
+     * Una serie abierta. El recuento es **en curso** y no un resultado, como el WPM del lector (G783).
      *
      * @property orderIndex su puesto en la sesión: 0 la primera.
      * @property reps las que lleva, en orden de llegada; el recuento es cuántas.

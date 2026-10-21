@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * El registro de la sesión [bind] (fase 12, capa E, G768; contrato de la capa E §5).
+ * El registro de la sesión [bind] (fase 12, capa E, G825; contrato de la capa E §5).
  *
  * - **Lo lee al día** (`ObserveSessionLog`): el flujo vuelve a emitir en cuanto cambia lo escrito, así que una serie
  *   corregida aquí se ve corregida sin volver a pedir nada. Si el motor no puede armarlo, se dice «no se puede enseñar»

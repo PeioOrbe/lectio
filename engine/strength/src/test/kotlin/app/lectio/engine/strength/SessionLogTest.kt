@@ -36,7 +36,7 @@ import java.time.Duration
 import kotlin.random.Random
 
 /**
- * El registro de una sesión, fila a fila (G766): los grupos por ejercicio seguido, el descanso que sigue a cada serie,
+ * El registro de una sesión, fila a fila (G823): los grupos por ejercicio seguido, el descanso que sigue a cada serie,
  * el tempo de cada rep, lo que se resume de sus reps, cómo se contestó cada duda y la carga con lo que dicen sus
  * discos.
  */

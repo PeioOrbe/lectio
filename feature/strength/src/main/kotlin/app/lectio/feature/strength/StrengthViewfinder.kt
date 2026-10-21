@@ -4,9 +4,9 @@ import androidx.camera.core.SurfaceRequest
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * El encuadre de la cámara frontal visto por la sección (fase 12, G750; contrato de la capa B §4.1 y §6.1): lo que la
+ * El encuadre de la cámara frontal visto por la sección (fase 12, G807; contrato de la capa B §4.1 y §6.1): lo que la
  * pantalla de Fuerza pinta antes de grabar, para colocar la tableta en el trípode, y la de los discos al fotografiar
- * el color de uno (capa E, G768). Cada pantalla tiene el suyo y es su dueña ([ControllerViewfinder]).
+ * el color de uno (capa E, G825). Cada pantalla tiene el suyo y es su dueña ([ControllerViewfinder]).
  *
  * La cámara vive en el proceso (`StrengthCameraController`, de `:data:strength`), no en una pantalla: si se enlazara a
  * la entrada de la pila de Fuerza, navegar a la de grabación la cerraría. Esta interfaz es lo que el resto del módulo
@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 interface StrengthViewfinder {
     /**
      * Lo que pinta `CameraXViewfinder`; null con el encuadre cerrado, todavía abriéndose, mientras se graba o mientras
-     * lo pinta otra pantalla —la última que lo pidió, que es la única a la que va (capa E, G769)—.
+     * lo pinta otra pantalla —la última que lo pidió, que es la única a la que va (capa E, G826)—.
      */
     val request: StateFlow<SurfaceRequest?>
 

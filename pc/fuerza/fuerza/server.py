@@ -1,6 +1,6 @@
 """La aplicación aiohttp del servicio (contrato §5.3; `protocol.md` §2 y §3).
 
-`hello`, el directo por WebSocket, la subida de la grabación entera y, desde la capa E (G765), los clips de cada serie
+`hello`, el directo por WebSocket, la subida de la grabación entera y, desde la capa E (G822), los clips de cada serie
 y el borrado de la grabación cuando la tableta ya los tiene. Cada petición pasa primero por la red (403), después por
 el token (401, menos `hello`) y después por el id de sesión (400).
 
@@ -27,7 +27,7 @@ los eventos de `protocol.md` §3.4. Es el del detector (`detector/live.py`) si e
 el del modo de prueba (`replay.py`), que reproduce un guion; la interfaz es la misma (`ConnectionAnalysis`). Sin ninguno
 de los dos —sin modelos o sin gráfica—, el directo es el de siempre y no manda eventos. Tras un `complete` que cuadra,
 la pasada del fichero (`detector/filepass.py`) analiza `upload.lfz` en segundo plano, y `GET …/analysis` dice cómo va
-(§2.5). El modo de prueba no hace pasada del fichero: nunca recibe subidas (G778), y contesta `unavailable`.
+(§2.5). El modo de prueba no hace pasada del fichero: nunca recibe subidas (G835), y contesta `unavailable`.
 
 Lo que **no** hace: juntar los `live-<k>.lfz` de una sesión; y no borra nada que la tableta no pida, ni nunca un clip.
 El `hello` del modo de prueba lo dice (`"replay": true`), para que la tableta no le suba ni le ordene nada; si se le
@@ -453,7 +453,7 @@ def _truncate(path: Path) -> None:
 
 async def _upload_complete(request: web.Request) -> web.Response:
     """`POST …/upload/complete`: 200 si tamaño y SHA-256 cuadran, y lo apunta en `upload.ok`; si no, quita `upload.ok`,
-    trunca a 0 y 422 (§2.3, G747). Con `upload.ok`, los clips salen de `upload.lfz` (§2.4). `upload.lfz` va al disco
+    trunca a 0 y 422 (§2.3, G804). Con `upload.ok`, los clips salen de `upload.lfz` (§2.4). `upload.lfz` va al disco
     antes de calcular nada, y `upload.ok` después: lo que dice la marca está en el disco antes que ella."""
     session_id = _session_id(request)
     expected_size, expected_sha = await _complete_body(request)
@@ -505,7 +505,7 @@ async def _clips_body(request: web.Request) -> list[ClipRequest]:
 
 
 async def _clips_post(request: web.Request) -> web.Response:
-    """`POST …/clips`: un clip por serie, cortado de la mejor copia de la grabación que tenga el PC (§2.4, G765).
+    """`POST …/clips`: un clip por serie, cortado de la mejor copia de la grabación que tenga el PC (§2.4, G822).
 
     El corte va en otro hilo y con el cerrojo de la sesión: mientras dura, la subida y el borrado de esta sesión
     esperan, y lo demás sigue.
@@ -882,7 +882,7 @@ class LiveConnection:
             logger.debug("sesión %s: cerrar el WebSocket falló: %r", self.session_id, exc)
 
     async def _finish_file(self) -> None:
-        """Al disco de verdad antes del ack final: con él la tableta puede no subir la grabación (G746)."""
+        """Al disco de verdad antes del ack final: con él la tableta puede no subir la grabación (G803)."""
         file, self._file = self._file, None
         if file is None:
             return

@@ -15,7 +15,7 @@ object OneRepMax {
     /**
      * El 1RM de [loadKg] levantado [reps] veces con la fórmula [formulaId], o null si no se puede estimar.
      *
-     * [StrengthDefinitions.EPLEY_V1] (G717): con 1 rep, la propia carga —la serie ya es un 1RM—; de 2 a 12,
+     * [StrengthDefinitions.EPLEY_V1] (G774): con 1 rep, la propia carga —la serie ya es un 1RM—; de 2 a 12,
      * `carga · (1 + reps / 30)`; fuera de 1..12, null, porque no se extrapola. Un identificador que el motor no conoce,
      * o una carga negativa o que no es un número, también null: un número inventado se leería como una estimación.
      */
@@ -31,7 +31,7 @@ object OneRepMax {
         else -> loadKg * (1 + reps / EPLEY_DIVISOR)
     }
 
-    /** Las reps en las que Epley estima; fuera, no se extrapola (G717) 🟦. */
+    /** Las reps en las que Epley estima; fuera, no se extrapola (G774) 🟦. */
     private val EPLEY_REPS = 1..12
 
     /** El 30 de Epley: cada rep suma un trigésimo de la carga. */

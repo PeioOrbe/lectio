@@ -19,7 +19,7 @@ enum class DrillFamily {
     /** Las columnas de palabras sueltas (docs/07 §4.1): un ritmo, con la separación en grados si se sabe. */
     COLUMNS,
 
-    /** Los seis de velocidad de procesamiento (docs/07 §5). */
+    /** Los de velocidad de procesamiento (docs/07 §5): los seis de la fase 6, la concordancia y la serie dispersa. */
     PROCESSING,
     ;
 
@@ -30,7 +30,7 @@ enum class DrillFamily {
             else -> PROCESSING
         }
 
-        /** El orden de la lista: el campo visual y las columnas primero, y los seis de docs/07 §5 en su orden. */
+        /** El orden de la lista: el campo visual y las columnas primero, y los de docs/07 §5 en su orden. */
         val ORDER: List<DrillType> = listOf(
             DrillType.VISUAL_FIELD,
             DrillType.COLUMN_SWITCH,
@@ -40,6 +40,8 @@ enum class DrillFamily {
             DrillType.LETTER_FLASH,
             DrillType.COUNTING,
             DrillType.WORD_GROUP_FLASH,
+            DrillType.AGREEMENT,
+            DrillType.SCATTERED_SERIES,
         )
     }
 }

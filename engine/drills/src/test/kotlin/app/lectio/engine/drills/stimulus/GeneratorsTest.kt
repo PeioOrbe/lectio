@@ -272,6 +272,8 @@ class GeneratorsTest : StringSpec({
             DrillType.WORD_GROUP_FLASH to 3.0,
             DrillType.VISUAL_FIELD to 3.0,
             DrillType.COLUMN_SWITCH to 18.0,
+            DrillType.AGREEMENT to 12.0,
+            DrillType.SCATTERED_SERIES to 20.0,
         )
         val vector = DrillType.entries.map { type ->
             val side = if (type == DrillType.VISUAL_FIELD) Side.RIGHT else null
@@ -318,6 +320,17 @@ class GeneratorsTest : StringSpec({
                 "rows=5;separation=0.40;guide=1.00;words=vaso lobo música sol papel fecha río pez pequeño escuela",
                 "vaso",
                 "vaso,peso,cena,foco",
+            ),
+            // los dos de docs/04 §8.2–§8.3, fijados el día en que entraron (21-10-2026)
+            listOf(
+                "phrase=las palabra;agrees=false;changed=0:NUMBER",
+                "no",
+                "yes,no",
+            ),
+            listOf(
+                "grid=3x4;items=0@2,8@7,5@4,8@8,7@9,6@1,1@6,9@10",
+                "8",
+                "9,8,5,7",
             ),
         )
     }

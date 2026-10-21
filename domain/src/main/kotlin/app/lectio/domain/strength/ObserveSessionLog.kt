@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
 /**
- * El registro de una sesión de fuerza, para su pantalla (fase 12, capa E, G767; docs/07 §11): lo arma el motor
+ * El registro de una sesión de fuerza, para su pantalla (fase 12, capa E, G824; docs/07 §11): lo arma el motor
  * ([SessionLog.of]) con la sesión, sus series, sus reps, sus dudas y **todos** los pesos corporales apuntados, de los
  * que él elige el vigente. Se vuelve a emitir cuando cambia lo que lee: el registro enseña la corrección de una serie
  * en cuanto se guarda.

@@ -19,7 +19,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 /**
- * Parar (contrato de la capa B, §4.3; G746): `NOT_NEEDED` **solo** con una sola conexión, ningún hueco y el `ack` final
+ * Parar (contrato de la capa B, §4.3; G803): `NOT_NEEDED` **solo** con una sola conexión, ningún hueco y el `ack` final
  * a tiempo con el SHA-256 del fichero de la tableta; `PENDING` en cualquier otro caso. Y parar una sola vez, entera,
  * con su motivo.
  */
@@ -238,7 +238,7 @@ class StopStrengthSessionTest : StringSpec({
         }
     }
 
-    "la regla de G746, fila a fila: solo una conexión limpia con su copia exacta se ahorra la subida" {
+    "la regla de G803, fila a fila: solo una conexión limpia con su copia exacta se ahorra la subida" {
         val outcome = RecordingOutcome(recordedDurationMicros = 66_667, records = 4, bytes = 382, sha256 = SHA)
         val exact = LiveAck(records = 4, bytes = 382, lastPtsMicros = 66_667, sha256 = SHA, final = true)
         val notNeeded = StrengthUploadState.NOT_NEEDED

@@ -27,9 +27,10 @@ sealed interface RestoreNotice {
      * Textos que ya estaban con **otro identificador** —mismo `contentHash`, misma lectura— y que **no se
      * han podido enlazar** con el de aquí, porque sus trozos no coinciden con los de aquí (otro tamaño de
      * trozo al importar, por ejemplo). Se dejan fuera para no duplicar la biblioteca, y con ellos se cae
-     * todo lo que colgaba de ellos. Quien lo pinte tiene que dar **esa** causa, la de los trozos: el mismo
-     * contenido con otro identificador lo tienen también los que sí se enlazan, y si salen los dos avisos
-     * juntos el mismo motivo no puede explicar dos resultados opuestos.
+     * lo que colgaba de ellos **menos sus marcadores y subrayados**, que se anclan al contenido y no a los
+     * trozos, así que pasan al texto de aquí (G594). Quien lo pinte tiene que dar **esa** causa, la de los
+     * trozos: el mismo contenido con otro identificador lo tienen también los que sí se enlazan, y si salen
+     * los dos avisos juntos el mismo motivo no puede explicar dos resultados opuestos.
      *
      * Los que sí se enlazan no cuentan aquí: los dice [TextsRelinked], y no se pierde nada de ellos.
      */
@@ -78,7 +79,7 @@ sealed interface RestoreNotice {
      * Sesiones de fuerza (fase 12) que **ya estaban aquí** y para las que la copia traía filas suyas que aquí
      * **no están**: las series y las reps de otra pasada del análisis, las dudas que abrió una corrección, una
      * pregunta repetida al final. **No se han escrito**: de una sesión que ya está se queda la versión de aquí,
-     * entera, porque una restauración no es una fusión (docs/03 §5, G724), y mezclar dos versiones de la misma
+     * entera, porque una restauración no es una fusión (docs/03 §5, G781), y mezclar dos versiones de la misma
      * sesión daría una que no es ninguna de las dos.
      *
      * [sessions] es cuántas sesiones; [byTable], cuántas filas de cada tabla, con las claves de la fuerza del

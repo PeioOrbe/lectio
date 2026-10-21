@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * El registro de una sesión (capa E, G768; maqueta «Registro»), en la tableta, **armado por el motor** con
+ * El registro de una sesión (capa E, G825; maqueta «Registro»), en la tableta, **armado por el motor** con
  * `SessionLog.of` sobre las filas de la maqueta: el definitivo con sus nueve series, sus orígenes, lo atenuado y sus
  * clips; «Ver clip» pidiéndose, sin PC y abierto; «Corregir esta serie» eligiendo qué y con las reps; uno provisional y
  * poco fiable con lo que la maqueta no enseñaba; uno sin analizar; uno que no está y uno que no se puede armar; con

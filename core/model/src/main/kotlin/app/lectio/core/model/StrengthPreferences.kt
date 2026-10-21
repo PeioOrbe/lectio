@@ -3,18 +3,18 @@ package app.lectio.core.model
 /**
  * Los ajustes de la fuerza (fase 12), con sus valores de fábrica: **la única fuente** de esos valores, como
  * `UserPreferences` lo es de los de la lectura. Se guardan en su propio fichero de DataStore,
- * `strength_settings.pb`, y no en `UserSettings` (docs/09 G702): es una excepción a la convención de
+ * `strength_settings.pb`, y no en `UserSettings` (docs/09 G759): es una excepción a la convención de
  * `CLAUDE.md`, con el mismo par que la convención pide —el ajuste y su congelado, [StrengthConfigSnapshot]—.
  *
  * Casi todos los números son conjeturas 🟦 puestas a mano para arrancar (encargo §9, docs/01 §2.20): se
  * revisan con las diez sesiones del criterio de la fase. Los tres umbrales de las dudas, sobre todo, no tienen
- * todavía ninguna escala medida detrás: las confianzas las dará el detector de la capa C (G720).
+ * todavía ninguna escala medida detrás: las confianzas las dará el detector de la capa C (G777).
  *
  * El vídeo se pide por sus **lados largo y corto**, sin orientación: la orientación la decide la tableta en el
- * trípode, y lo que de verdad dé la cámara va al congelado, no lo pedido (G721).
+ * trípode, y lo que de verdad dé la cámara va al congelado, no lo pedido (G778).
  *
  * El emparejamiento con el PC —su dirección y su token— no está aquí: llega con la capa B, que es la que lo usa
- * (G709), y el token, cifrado como pide doc. 10 §26c.
+ * (G766), y el token, cifrado como pide doc. 10 §26c.
  */
 data class StrengthPreferences(
     val setClosingPauseMillis: Int = 15_000,
@@ -27,7 +27,7 @@ data class StrengthPreferences(
      * la de la raíz del tramo por el producto de «los mismos discos» hasta ella, que también es una probabilidad del
      * mismo detector de que la carga dada sea la buena. Se
      * guarda en un campo nuevo de `strength_settings.pb` —el de antes era de la lectura por color, otra escala
-     * (G720)—, así que toda tableta toma este en la sesión siguiente.
+     * (G777)—, así que toda tableta toma este en la sesión siguiente.
      */
     val loadDoubtThreshold: Double = 0.95,
     val maxRestDoubts: Int = 3,
@@ -72,7 +72,7 @@ data class StrengthPreferences(
 
     /**
      * Lo que congela una sesión al empezar: las reglas, de los ajustes **ya coherentes**, y el vídeo, de lo que de
-     * verdad dio la cámara ([capture], G721). [repDefinitionId] no es un ajuste: es la definición de rep con la que
+     * verdad dio la cámara ([capture], G778). [repDefinitionId] no es un ajuste: es la definición de rep con la que
      * se analiza ([StrengthDefinitions.REP_V1] mientras sea la única).
      */
     fun snapshot(
@@ -153,7 +153,7 @@ object StrengthLimits {
     val VIDEO_BITRATE_BPS = 1_000_000..40_000_000
 
     /**
-     * Un peso corporal que se puede apuntar 🟦 (G767). No es un ajuste ni se acota: un peso fuera de aquí no se apunta,
+     * Un peso corporal que se puede apuntar 🟦 (G824). No es un ajuste ni se acota: un peso fuera de aquí no se apunta,
      * porque un peso acotado sería un peso inventado, y una medida no se inventa.
      */
     val BODY_WEIGHT_KG = 30.0..250.0

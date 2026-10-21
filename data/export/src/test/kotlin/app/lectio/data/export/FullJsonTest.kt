@@ -11,6 +11,8 @@ import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.BodyWeightRecord
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookQuizScope
+import app.lectio.core.model.BookmarkRecord
 import app.lectio.core.model.CaptureFormat
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.DoubtKind
@@ -29,6 +31,8 @@ import app.lectio.core.model.EyeDistanceMethod
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.FieldOrigin
 import app.lectio.core.model.GenreFamily
+import app.lectio.core.model.HighlightColor
+import app.lectio.core.model.HighlightRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.LevelProgressRecord
@@ -43,6 +47,7 @@ import app.lectio.core.model.QuestionSetRecord
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
+import app.lectio.core.model.RsvpText
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionOrigin
@@ -118,7 +123,7 @@ class FullJsonTest : StringSpec({
 
         vuelta.score shouldBe exacto
         withClue("y el CSV, en cambio, redondea a tres: por eso hacen falta los dos ficheros") {
-            ProbeCsv.row(probe)[7] shouldBe "0.833"
+            ProbeCsv.row(probe, reread = false)[7] shouldBe "0.833"
         }
     }
 
@@ -193,6 +198,9 @@ class FullJsonTest : StringSpec({
             // volcado vuelva a quedarse sin ellas: sin `texts` cada sesión restaurada apuntaría a un
             // texto que no existe, y sin las del adaptativo se perdería la curva entera.
             "texts", "textSegments", "adaptiveStates", "adaptiveUpdates", "levels", "profiles",
+            // Las dos de la v12 (fase 11): las marcas del lector cómodo. No son una medida, pero son del
+            // lector y no se pueden rehacer; sin ellas, restaurar las perdería.
+            "bookmarks", "highlights",
             // Y la séptima, de la v11: la cola del modelo del PC. Sin ella, restaurar volvería a enviar
             // al PC cada trozo ya resumido (docs/10 §145).
             "summaries",
@@ -271,6 +279,79 @@ class FullJsonTest : StringSpec({
             otra.shouldBeInstanceOf<BackupParse.Ok>()
             otra.backup.data.texts.single().pageMap shouldBe null
         }
+    }
+
+    "las columnas de la v12 viajan en sus registros: la serie, el alcance y la página congelada" {
+        // No necesitan nada en `FullJson`, como las de la v11. Lo que se vigila es que los valores de una
+        // sesión nueva —el interlineado que se pintó y los tres booleanos a false— vuelvan como tales y no
+        // como el centinela «no se registró» de las filas anteriores a la v12, ni al revés.
+        val completo = FullExport.data()
+
+        val vuelta = FullJsonReader.parse(
+            FullJson.dump(completo, context),
+            context.lectioSchemaVersion,
+            context.strengthSchemaVersion,
+        )
+
+        vuelta.shouldBeInstanceOf<BackupParse.Ok>()
+        val datos = vuelta.backup.data
+        datos.texts.single().let { it.series to it.seriesIndex } shouldBe ("Las mareas del norte" to 2.0)
+        datos.bookQuizzes.map { it.scope to it.chapterSegmentId } shouldContainExactly
+            listOf(BookQuizScope.BOOK to null, BookQuizScope.CHAPTER to "t1-c0")
+        listOf(datos.sessions.single().config, datos.steps.single().config).forEach { config ->
+            config.lineHeightEm shouldBe RsvpText.LINE_HEIGHT_EM
+            listOf(config.justified, config.hyphenated, config.pageTurnAnimated) shouldBe listOf(false, false, false)
+        }
+        withClue("y el centinela de una fila anterior a la v12 vuelve como centinela, con sus nulos") {
+            val sinRegistrar = completo.sessions.single().let {
+                it.copy(
+                    config = it.config.copy(
+                        lineHeightEm = SessionConfigSnapshot.LINE_HEIGHT_NOT_RECORDED,
+                        justified = null,
+                        hyphenated = null,
+                        pageTurnAnimated = null,
+                    ),
+                )
+            }
+            val otra = FullJsonReader.parse(
+                FullJson.dump(ExportData(sessions = listOf(sinRegistrar)), context),
+                context.lectioSchemaVersion,
+                context.strengthSchemaVersion,
+            )
+            otra.shouldBeInstanceOf<BackupParse.Ok>()
+            otra.backup.data.sessions shouldContainExactly listOf(sinRegistrar)
+        }
+    }
+
+    "las marcas del lector van y vuelven enteras: la cita con su prosa y la nota nula como nula" {
+        // Un subrayado sin nota y uno con nota: null es «sin nota», que no es una nota vacía. Y la cita
+        // lleva comas, comillas y un salto de línea, que el volcado tiene que devolver tal cual.
+        val sinNota = FullExport.highlight().copy(id = "h2", note = null)
+        val datos = ExportData(
+            bookmarks = listOf(FullExport.bookmark()),
+            highlights = listOf(FullExport.highlight(), sinNota),
+        )
+
+        val vuelta = FullJsonReader.parse(
+            FullJson.dump(datos, context),
+            context.lectioSchemaVersion,
+            context.strengthSchemaVersion,
+        )
+
+        vuelta.shouldBeInstanceOf<BackupParse.Ok>()
+        vuelta.backup.data.bookmarks shouldContainExactly datos.bookmarks
+        vuelta.backup.data.highlights shouldContainExactly datos.highlights
+        vuelta.backup.data.highlights.map { it.note } shouldBe listOf("Vuelve en el capítulo 7, \"la marea\".", null)
+    }
+
+    "las marcas van detrás de los textos, que es el orden en que se escriben" {
+        // `bookmark.textId` y `highlight.textId` son claves ajenas con CASCADE: quien restaure tabla a tabla
+        // tiene que escribir antes los textos.
+        val claves = Json.parseToJsonElement(FullJson.dump(ExportData(), context)).jsonObject
+            .getValue("tables").jsonObject.keys.toList()
+
+        claves.indexOf("texts") shouldBeLessThan claves.indexOf("bookmarks")
+        claves.indexOf("texts") shouldBeLessThan claves.indexOf("highlights")
     }
 
     "el cuestionario del libro va antes que sus preguntas, que es el orden en que se escriben" {
@@ -443,9 +524,10 @@ private fun probe(
 
 /**
  * Un volcado con **al menos una fila en cada lista** de [ExportData], todas colgando de lo que deben
- * —un texto PDF `t1` con su mapa de páginas, la sesión `s1` que lo leyó de corrido, su fragmento `b1`,
- * el conjunto `qs1`, el ejercicio `d1`, el experimento `e1` y el cuestionario del libro `bq1`—, así que
- * [RestorePlan] lo deja entrar entero y un texto que se caiga lo arrastra todo.
+ * —un texto PDF `t1` con su mapa de páginas y su serie, la sesión `s1` que lo leyó de corrido, su fragmento
+ * `b1`, el conjunto `qs1`, el ejercicio `d1`, el experimento `e1`, el cuestionario del libro `bq1` y el de
+ * su capítulo `bq2`, y un marcador y un subrayado del texto—, así que [RestorePlan] lo deja entrar entero y
+ * un texto que se caiga lo arrastra todo.
  *
  * Es la pieza de los tests de ida y vuelta de la v11: el volcado, la lectura y el plan se comprueban
  * contra **todas** las listas a la vez, y no contra una lista escrita a mano de las que existen. Lo usan
@@ -632,8 +714,10 @@ internal object FullExport {
                 referenceSegmentId = null, difficultyDelta = null, lengthRatio = null, matched = null,
             ),
         ),
-        bookQuizzes = listOf(bookQuiz()),
+        bookQuizzes = listOf(bookQuiz(), chapterQuiz()),
         bookQuizItems = listOf(answeredItem(), blankItem()),
+        bookmarks = listOf(bookmark()),
+        highlights = listOf(highlight()),
         adaptiveStates = listOf(
             AdaptiveStateRecord(
                 bucket = BUCKET, priorAsymptote = 0.9, priorW50 = 520.0, priorSlope = 0.012, w50 = 505.5,
@@ -767,7 +851,10 @@ internal object FullExport {
 
     private val BUCKET = AdaptiveBucket("local", ModeFamily.WORD_BY_WORD, GenreFamily.INFORMATIVE)
 
-    /** Un PDF importado desde la v11: tiene su mapa de páginas, que es lo que la columna nueva guarda. */
+    /**
+     * Un PDF importado desde la v11: tiene su mapa de páginas, que es lo que la columna nueva guarda. Y una
+     * serie, de la v12, para que su viaje de ida y vuelta se compruebe con un valor y no con el nulo de siempre.
+     */
     fun text() = TextRecord(
         id = "t1",
         title = "El libro de las mareas",
@@ -799,6 +886,8 @@ internal object FullExport {
         reservedFor = "NONE",
         sourcePageCount = 2,
         pageMap = "pm1:0,0;1,431",
+        series = "Las mareas del norte",
+        seriesIndex = 2.0,
     )
 
     private fun segment(
@@ -935,6 +1024,50 @@ internal object FullExport {
         chunksRead = 1,
         chunkCount = 2,
         chunksPending = 0,
+    )
+
+    /**
+     * El del capítulo `t1-c0` (v12, G595), sin entregar y sin preguntas: su alcance y su capítulo son lo que
+     * el reenlace tiene que reescribir y el volcado devolver.
+     */
+    fun chapterQuiz() = BookQuizRecord(
+        id = "bq2",
+        textId = "t1",
+        seed = 42L,
+        selectionId = "book_quiz_chapter_v1",
+        createdAt = T0.plusSeconds(5_400),
+        completedAt = null,
+        bookFinished = false,
+        chunksRead = 1,
+        chunkCount = 1,
+        chunksPending = 0,
+        scope = BookQuizScope.CHAPTER,
+        chapterSegmentId = "t1-c0",
+    )
+
+    /** Un marcador del texto `t1`, con una cita con raya de diálogo, comillas latinas y una coma. */
+    fun bookmark() = BookmarkRecord(
+        id = "m1",
+        textId = "t1",
+        bodyOffset = 431,
+        quote = "—¿Y si la marea no vuelve? —preguntó, «por si acaso».",
+        createdAt = T0.plusSeconds(3_700),
+    )
+
+    /**
+     * Un subrayado verde del texto `t1` con su nota, cambiado después de hacerlo: la cita lleva un salto de
+     * línea y la nota comillas rectas, que son lo que un CSV tiene que entrecomillar.
+     */
+    fun highlight() = HighlightRecord(
+        id = "h1",
+        textId = "t1",
+        startOffset = 120,
+        endOffset = 240,
+        quote = "La Luna tira del agua,\ndos veces al día.",
+        color = HighlightColor.GREEN,
+        note = "Vuelve en el capítulo 7, \"la marea\".",
+        createdAt = T0.plusSeconds(3_650),
+        updatedAt = T0.plusSeconds(3_800),
     )
 
     /** De trozo, con su evidencia, respondida y acertada; las opciones en el orden en que se enseñaron. */

@@ -48,7 +48,7 @@ import app.lectio.core.model.DoubtKind
 import app.lectio.core.model.StrengthDoubtValues
 
 /**
- * Una pregunta sobre una serie (fase 12, contrato de la capa D, §6; G760; maqueta «La duda»), **la misma** en el
+ * Una pregunta sobre una serie (fase 12, contrato de la capa D, §6; G817; maqueta «La duda»), **la misma** en el
  * descanso, en «Corregir esta serie» y al terminar, para que una serie no se conteste distinto según dónde: de qué
  * serie es, qué se pregunta, qué vio el PC y por qué duda, y las respuestas grandes, para tocarlas a dos metros con las
  * manos ocupadas. «Otra» abre su selector en el mismo sitio: las reps de 0 a 99, o las cargas que permite el inventario

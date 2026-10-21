@@ -8,18 +8,18 @@ import app.lectio.domain.strength.LiveView
 import app.lectio.domain.strength.RecordingStatus
 
 /*
- * La pantalla de grabación (fase 12, G750 y G760; contratos de la capa B §6.1 y de la capa D §6), en oscuro: el tiempo
+ * La pantalla de grabación (fase 12, G807 y G817; contratos de la capa B §6.1 y de la capa D §6), en oscuro: el tiempo
  * grabado corriendo, el enlace con el PC y «Mantén pulsado para parar», y encima **lo que cuenta el PC en vivo**
  * ([LivePanel]): sin recuento, esperando la primera serie, en serie, o en el descanso con su duda.
  *
  * El tiempo que corre no es un resultado sino lo que lleva el vídeo, contado con el reloj monótono desde el primer
- * fotograma (`LiveRecording`, G719), y el descanso, lo mismo desde el final de la última rep. El recuento de una serie
- * abierta es en curso, como el WPM del lector (G726); el resultado de una serie sale al cerrarla, con su origen.
+ * fotograma (`LiveRecording`, G776), y el descanso, lo mismo desde el final de la última rep. El recuento de una serie
+ * abierta es en curso, como el WPM del lector (G783); el resultado de una serie sale al cerrarla, con su origen.
  */
 
 /**
  * @property elapsedMicros el tiempo grabado (`LiveRecording.elapsedMicros`); null antes del primer fotograma.
- * @property liveGapCount las veces que se cortó el directo, contadas por transición (G751).
+ * @property liveGapCount las veces que se cortó el directo, contadas por transición (G808).
  * @property failure el fallo de la captura que la va a parar, si lo hubo: la para el vigilante del proceso, no la
  *   pantalla (`StrengthRecordingHost`).
  * @property stopping se pidió parar, o ya no graba: hasta que «Sesión terminada» sustituya a esta pantalla, que espera

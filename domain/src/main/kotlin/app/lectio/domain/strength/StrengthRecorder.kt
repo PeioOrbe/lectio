@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 
 /**
- * Lo que comparten las grabaciones de la fuerza de un proceso (fase 12, G751 y G759): los puertos con que graba,
+ * Lo que comparten las grabaciones de la fuerza de un proceso (fase 12, G808 y G816): los puertos con que graba,
  * transmite y escribe lo que cuenta en vivo, **la grabación en curso**, que es una sola, y **la sesión en vivo de la
  * última parada**, mientras pueda contestar sus dudas del final. Lo usan [StartStrengthSession], [StopStrengthSession],
  * [BatteryGuard], [AnswerStrengthDoubt] y [CloseInterruptedStrengthSessions], y la app lo tiene como `@Singleton`:
@@ -183,7 +183,7 @@ class StrengthRecorder(
 
     companion object {
         /**
-         * Cuánto se espera a que se abra el directo, al empezar y en cada reintento 🟦 (G751), **con el saludo dentro**
+         * Cuánto se espera a que se abra el directo, al empezar y en cada reintento 🟦 (G808), **con el saludo dentro**
          * (L4-4). El enlace conecta en 3 s como mucho (§4.2), y con un PC que acaba de responder a `hello` el WebSocket
          * se abre en milisegundos; pasado esto, la sesión empieza sin directo en vez de dejar «Grabar» colgado.
          */

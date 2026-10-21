@@ -4,7 +4,7 @@ import app.lectio.core.model.DiscSpec
 import app.lectio.core.model.StrengthLimits
 
 /**
- * Cambiar un disco del inventario (fase 12, capa E, G767): el nombre de su color, el color de su foto, su diámetro y su
+ * Cambiar un disco del inventario (fase 12, capa E, G824): el nombre de su color, el color de su foto, su diámetro y su
  * grosor, en los ajustes de la fuerza ([StrengthSettingsRepository], que guarda pasando por `coherent()`).
  *
  * **No toca ninguna sesión**: cada una lleva su inventario congelado (`StrengthConfigSnapshot.discs`, la regla 6 por

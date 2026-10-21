@@ -19,7 +19,7 @@ data class SetJudgement(
 
 /**
  * Una duda del detector sin fila todavía: la fila —su id, su momento, cuándo se enseñó…— la escribe `:domain`, que es
- * quien sabe si cabe en el tope de la sesión ([DoubtBudget], G759).
+ * quien sabe si cabe en el tope de la sesión ([DoubtBudget], G816).
  *
  * El constructor rechaza lo que no puede ser una duda del detector, por lo mismo que [RepObservation]: una confianza
  * fuera de 0..1, lo detectado fuera de su forma canónica, «no era una serie» como propuesta, razones de carga en una
@@ -58,9 +58,9 @@ data class DoubtDraft(
 }
 
 /**
- * Juzga una serie al cerrarla (G758): compone [ExerciseVerdicts], [RepCountVerdicts], [LoadForSet] y [LoadRules] con
+ * Juzga una serie al cerrarla (G815): compone [ExerciseVerdicts], [RepCountVerdicts], [LoadForSet] y [LoadRules] con
  * los umbrales, la barra y el inventario congelados en la sesión, y da la fila de la serie y sus dudas. Es la tableta
- * decidiendo con lo que detectó el PC (G723), y vale igual para la pasada del fichero, que trae las mismas entradas
+ * decidiendo con lo que detectó el PC (G780), y vale igual para la pasada del fichero, que trae las mismas entradas
  * (docs/04 §9).
  *
  * Lo dudoso entra en la fila «sin confirmar» —o «sin medir», la carga— hasta que alguien lo conteste
@@ -366,7 +366,7 @@ internal class LoadJudgement(
     val doubt: DoubtDraft?,
 ) {
     companion object {
-        /** Las dominadas: la carga es el peso corporal vigente, que no se lee ni se guarda en la serie (G716). */
+        /** Las dominadas: la carga es el peso corporal vigente, que no se lee ni se guarda en la serie (G773). */
         val BODY_WEIGHT = LoadJudgement(
             loadKg = null,
             origin = LoadOrigin.BODY_WEIGHT,

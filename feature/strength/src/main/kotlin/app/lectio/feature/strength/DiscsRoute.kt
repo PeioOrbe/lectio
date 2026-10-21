@@ -7,7 +7,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
- * Entrada de navegación de los discos y el peso corporal (destino `StrengthDiscs`; fase 12, capa E, G768, y capa C2a).
+ * Entrada de navegación de los discos y el peso corporal (destino `StrengthDiscs`; fase 12, capa E, G825, y capa C2a).
  * Cuelga de Fuerza, y atrás ([onBack]) vuelve a ella.
  *
  * **Atrás deshace primero lo abierto**: «Editar», y si no hay nada abierto, sale.

@@ -10,7 +10,7 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * La pasada del fichero en la tableta (fase 12, capa C; contrato de la capa C1 §3.3): recoger lo que el PC vio al
- * analizar la grabación subida entera de una sesión y hacer con ello **lo que habría hecho el directo** (G758). Para
+ * analizar la grabación subida entera de una sesión y hacer con ello **lo que habría hecho el directo** (G815). Para
  * cada sesión cerrada, con la subida `DONE`, el registro `PROVISIONAL` y sin el analizador del modo de prueba, de la
  * más antigua a la más reciente:
  *
@@ -33,7 +33,7 @@ import kotlinx.coroutines.sync.withLock
  * hace definitiva si toca.
  *
  * - **Solo con el PC de verdad** ([PcState.Responds]): el modo de prueba no recibe subidas, así que no tiene de qué
- *   analizar nada (G778).
+ *   analizar nada (G835).
  * - **Nunca mientras se graba ni con la sesión que todavía pregunta** en «Sesión terminada»
  *   ([StrengthRecorder.lastStopped]): mientras haya una sesión en vivo, es ella la única que escribe la suya.
  * - **Una pasada a la vez** (un `Mutex`; la app lo tiene como `@Singleton`). La lanza Fuerza al abrirse, detrás de la
@@ -159,7 +159,7 @@ class ApplyFilePass(
 
 /**
  * Si [session] espera la pasada del fichero: cerrada, con la subida confirmada, el registro provisional y sin el
- * analizador del modo de prueba, que no es una medida (G757).
+ * analizador del modo de prueba, que no es una medida (G814).
  */
 private fun awaitsFilePass(session: StrengthSessionRecord): Boolean = session.endedAt != null &&
     session.uploadState == StrengthUploadState.DONE &&

@@ -31,7 +31,7 @@ import io.kotest.property.arbitrary.arbitrary
 import io.kotest.property.checkAll
 
 /**
- * Lo que hace una respuesta con su serie (G758), tipo a tipo: las reps, la carga —un peso, «no lo sé», y nada que
+ * Lo que hace una respuesta con su serie (G815), tipo a tipo: las reps, la carga —un peso, «no lo sé», y nada que
  * contestar en dominadas— y el ejercicio, con la carga siguiendo su camino en los dos sentidos y «no era una serie».
  * Confirmar es responder lo propuesto, y cualquier otra cosa es corregir. Y como propiedades, que una respuesta solo
  * toca lo suyo y que la carga sigue siempre al ejercicio respondido.

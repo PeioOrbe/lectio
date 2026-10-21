@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /**
- * Las grabaciones de la sección tal como las ven sus pantallas (fase 12, G750; contrato de la capa B §4.3 y §4.4): las
+ * Las grabaciones de la sección tal como las ven sus pantallas (fase 12, G807; contrato de la capa B §4.3 y §4.4): las
  * últimas sesiones con el tamaño de su fichero, una sesión suelta, las que faltan por subir y la subida, que es una a
  * la vez para toda la app (`UploadPendingRecording`, `@Singleton`) y con el mismo [progress] en las dos pantallas que
  * la lanzan, Fuerza y «Sesión terminada»; las series escritas de una sesión ([sets], capa D), para la «Sesión
@@ -123,7 +123,7 @@ class StrengthRecordings internal constructor(
 
     companion object {
         /**
-         * Cuántas de las más recientes se miran al buscar qué subir 🟦 (G750): en esta capa se graban unas pocas
+         * Cuántas de las más recientes se miran al buscar qué subir 🟦 (G807): en esta capa se graban unas pocas
          * sesiones por semana, y cien pendientes serían meses sin PC. Es un tope de la consulta, no de la cola.
          */
         const val UPLOAD_SCAN_LIMIT = 100

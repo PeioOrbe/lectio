@@ -13,8 +13,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
- * Importar un fichero (docs/05 §1). Sin [uri], abre al entrar el selector del sistema con PDF, texto
- * y Markdown, y cancelarlo vuelve atrás. Con [uri], un fichero compartido desde otra app (§2.4),
+ * Importar un fichero (docs/05 §1). Sin [uri], abre al entrar el selector del sistema con PDF, EPUB,
+ * texto y Markdown, y cancelarlo vuelve atrás. Con [uri], un fichero compartido desde otra app (§2.4),
  * empieza directamente. Al guardar abre el lector en el primer trozo ([onOpenReader] recibe su
  * `segmentId`, null en un texto sin trozos).
  */
@@ -53,7 +53,7 @@ fun ImportFileRoute(
         viewModel.events.collect { event ->
             when (event) {
                 is ImportFileEvent.OpenReader -> {
-                    event.notice?.let { Toast.makeText(context, noticeText(it), Toast.LENGTH_SHORT).show() }
+                    event.notice?.let { Toast.makeText(context, noticeText(it), noticeLength(it)).show() }
                     openReader(event.textId, event.segmentId)
                 }
             }
@@ -64,3 +64,7 @@ fun ImportFileRoute(
         if (intent == ImportFileIntent.Back) onBack() else viewModel.onIntent(intent)
     }
 }
+
+/** El aviso de que faltan el formato o la portada es largo y pide algo: se deja más rato a la vista. */
+private fun noticeLength(notice: ImportNotice): Int =
+    if (notice == ImportNotice.ASSETS_NOT_SAVED) Toast.LENGTH_LONG else Toast.LENGTH_SHORT

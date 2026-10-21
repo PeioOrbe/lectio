@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * «Sesión terminada» de la sesión [bind] (fase 12, G750 y G760; contratos de la capa B §4.3, §4.4 y §6.1 y de la capa D
+ * «Sesión terminada» de la sesión [bind] (fase 12, G807 y G817; contratos de la capa B §4.3, §4.4 y §6.1 y de la capa D
  * §4.3 y §6).
  *
  * - **Lee la sesión de la base**, no de lo que devolvió la parada: es la misma pantalla para una sesión parada a mano,

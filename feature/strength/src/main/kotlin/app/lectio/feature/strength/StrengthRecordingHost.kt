@@ -32,7 +32,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * **Lo que de una grabación vive en el proceso y no en una pantalla** (fase 12, G750; contrato de la capa B §8.2). La
+ * **Lo que de una grabación vive en el proceso y no en una pantalla** (fase 12, G807; contrato de la capa B §8.2). La
  * grabación es del proceso —la cámara tiene su propio `LifecycleOwner` (§4.1) y [StrengthRecorder] la guarda en
  * `active`—, y lo que la acompaña tiene que vivir lo mismo que ella, no lo que viva un ViewModel:
  *
@@ -52,13 +52,13 @@ import kotlinx.coroutines.sync.withLock
  * - **Cerrar las interrumpidas** ([closeInterrupted]) va bajo el **mismo cerrojo** que empezar. Si no, una sesión que
  *   se está abriendo —ya con fila y todavía no activa— podría leerse como abierta justo después de que
  *   `activeSessionId` se mirara sin ella, y se cerraría como interrumpida por el proceso con la grabación en marcha.
- * - **Los pitidos** (capa D, §6; G760): uno por rep y otro por serie cerrada, con [BeepPlayer], desde que empieza la
+ * - **Los pitidos** (capa D, §6; G817): uno por rep y otro por serie cerrada, con [BeepPlayer], desde que empieza la
  *   grabación hasta que acaba. Aquí y no en la pantalla, por lo mismo que los vigilantes: suenan aunque la pantalla de
  *   grabación no esté delante, y una pantalla que se vuelve a crear no los duplica. Las señales no se repiten
  *   (`LiveSession.signals`), así que se escuchan desde el mismo momento en que la grabación existe.
  * - **Cerrar las preguntas del final** ([endQuestions]), al salir de «Sesión terminada»: en el ámbito del proceso,
  *   porque quien sale es una pantalla que se está destruyendo y su ámbito ya no acaba nada.
- * - **Ordenar lo de las sesiones definitivas** (`TidyDefinitiveSessions`, capa E, G768) en los dos momentos que son de
+ * - **Ordenar lo de las sesiones definitivas** (`TidyDefinitiveSessions`, capa E, G825) en los dos momentos que son de
  *   la grabación: **se cancela al tocar «Grabar»**, antes de `StartStrengthSession` —la reserva de la sesión, que es lo
  *   que la pasada mira para no correr grabando, llega después de preparar la cámara, y cortar clips o borrar gigas le
  *   quita disco y red a una grabación que empieza—; y **se lanza cuando una parada vuelve definitiva**, en el ámbito

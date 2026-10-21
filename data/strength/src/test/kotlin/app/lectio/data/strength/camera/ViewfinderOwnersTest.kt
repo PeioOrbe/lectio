@@ -6,7 +6,7 @@ import io.kotest.matchers.shouldBe
 import org.junit.Test
 
 /**
- * El encuadre con dueños, sin CameraX (capa E, G769): con dos pantallas que lo abren —Fuerza y la de los discos—, el
+ * El encuadre con dueños, sin CameraX (capa E, G826): con dos pantallas que lo abren —Fuerza y la de los discos—, el
  * `close` tardío de una no le quita el encuadre a la otra, lo pinta la última que lo pidió, y su petición de superficie
  * le llega solo a ella. Que CameraX mande una petición nueva al pasar de una a otra es pegamento: se prueba en la
  * tableta.

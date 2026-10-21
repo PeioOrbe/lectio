@@ -8,8 +8,8 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /*
- * Cómo se llega a la sección de la fuerza **con la actividad ya viva** (fase 12, G704): lo que `MainActivity` hace con
- * un `Intent` que no la crea, en un fichero de la fuerza para que lo provisional se quite junto con la capa G (G707).
+ * Cómo se llega a la sección de la fuerza **con la actividad ya viva** (fase 12, G761): lo que `MainActivity` hace con
+ * un `Intent` que no la crea, en un fichero de la fuerza para que lo provisional se quite junto con la capa G (G764).
  *
  * El primer enlace, el que crea la actividad, lo resuelve el `NavHost` solo (`handleDeepLink`, con el enlace profundo
  * de [strengthGraph]). Los de después llegan por `onNewIntent` —el acceso directo lleva `FLAG_ACTIVITY_SINGLE_TOP`
@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
  * Si [intent] es el enlace de la sección: `ACTION_VIEW` con [STRENGTH_DEEP_LINK], el del acceso directo «Fuerza» y el
- * de `adb`. Quien llama mira además que la app sea depurable, como el enlace del grafo (G704).
+ * de `adb`. Quien llama mira además que la app sea depurable, como el enlace del grafo (G761).
  */
 internal fun isStrengthLink(intent: Intent?): Boolean =
     intent != null && intent.action == Intent.ACTION_VIEW && intent.data?.toString() == STRENGTH_DEEP_LINK

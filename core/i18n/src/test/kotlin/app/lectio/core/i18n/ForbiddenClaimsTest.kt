@@ -1,5 +1,7 @@
 package app.lectio.core.i18n
 
+import app.lectio.core.i18n.StringFixtures.inRepo
+import app.lectio.core.i18n.StringFixtures.write
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -26,13 +28,21 @@ class ForbiddenClaimsTest : StringSpec({
         withClue("No se encontró ningún strings.xml: el test estaría pasando en vacío") {
             strings.isEmpty() shouldBe false
         }
-        val violations = strings
-            .filterKeys { key -> ALLOWED.keys.none { key.endsWith("/$it") } }
-            .flatMap { (key, value) ->
-                FORBIDDEN.filterValues { it.containsMatchIn(value) }.keys.map { claim -> "$key → «$value» ($claim)" }
-            }
+        val violations = violationsIn(strings)
         withClue("Afirmaciones prohibidas (docs/00 §4):\n${violations.joinToString("\n")}") {
             violations.shouldBeEmpty()
+        }
+    }
+
+    "una frase prohibida en un strings_*.xml también dispara el test" {
+        // G624: las cadenas de un módulo pueden repartirse en varios ficheros, y la guarda los lee todos
+        inRepo { root ->
+            write(root, "feature/x/src/main/res/values/strings.xml", "ok" to "Página siguiente")
+            write(root, "feature/x/src/main/res/values/strings_tools.xml", "tool" to "Amplía tu campo visual.")
+
+            violationsIn(StringResources.all(root)) shouldBe listOf(
+                "feature/x/values/strings_tools.xml/tool → «Amplía tu campo visual.» (campo visual)",
+            )
         }
     }
 
@@ -199,6 +209,13 @@ class ForbiddenClaimsTest : StringSpec({
         const val AMOUNT = """(\d+([.,]\d+)?|%(\d+\$)?[.\d]*[sdf])"""
 
         private fun claim(pattern: String) = Regex("(?U)$pattern", RegexOption.IGNORE_CASE)
+
+        /** Cada cadena de [strings] que hace una afirmación prohibida, salvo las de [ALLOWED], con su clave. */
+        fun violationsIn(strings: Map<String, String>): List<String> = strings
+            .filterKeys { key -> ALLOWED.keys.none { key.endsWith("/$it") } }
+            .flatMap { (key, value) ->
+                FORBIDDEN.filterValues { it.containsMatchIn(value) }.keys.map { claim -> "$key → «$value» ($claim)" }
+            }
 
         /**
          * Una entrada por frase de docs/00 §4 —las ocho de la lectura y las seis de la fuerza—, más la

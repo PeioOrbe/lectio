@@ -89,8 +89,9 @@ data class HeaderFooterConfig(
  * pie `1/12` … `12/12` que añade el navegador al guardar una web como PDF, o la fecha y la hora de
  * su cabecera, no tienen forma de número de página y solo este limpiador puede quitarlos.
  *
- * Quita las líneas del documento y devuelve un [RemovedSpan] por cada una. Sin geometría (TXT,
- * Markdown) devuelve el documento tal cual.
+ * Quita las líneas del documento y devuelve un [RemovedSpan] por cada una; el cambio de escena de una
+ * línea quitada pasa a la siguiente (fase 11, [withoutLines]). Sin geometría (TXT, Markdown, EPUB)
+ * devuelve el documento tal cual.
  */
 class RepeatedHeaderFooterCleaner(private val config: HeaderFooterConfig = HeaderFooterConfig()) : TextCleaner {
     override val id: String = CleanerIds.HEADERS_FOOTERS
@@ -107,14 +108,13 @@ class RepeatedHeaderFooterCleaner(private val config: HeaderFooterConfig = Heade
         val headers = pagesByKey.filterValues(repetition::isHeader).keys
 
         val removed = ArrayList<RemovedSpan>()
-        val cleaned = if (headers.isEmpty()) {
-            doc
-        } else {
-            doc.mapPages { page ->
-                val (drop, keep) = page.lines.partition { candidateKey(page, it) in headers }
-                drop.forEach { removed += RemovedSpan(id, page.index, it.text) }
-                if (drop.isEmpty()) page else page.copy(lines = keep)
-            }
+        // quitar una línea no se lleva su cambio de escena: pasa a la siguiente que se queda (withoutLines)
+        val cleaned = withoutLines(doc) { p, i ->
+            val page = doc.pages[p]
+            val line = page.lines[i]
+            val drop = headers.isNotEmpty() && candidateKey(page, line) in headers
+            if (drop) removed += RemovedSpan(id, page.index, line.text)
+            drop
         }
         return CleanResult(cleaned, removed = removed)
     }

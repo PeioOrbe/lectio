@@ -5,14 +5,14 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /*
- * El color de un disco leído con la cámara frontal (fase 12, capa E, G769): el recuadro donde se lee, su media y los
+ * El color de un disco leído con la cámara frontal (fase 12, capa E, G826): el recuadro donde se lee, su media y los
  * fotogramas que cuentan. Es lo que se prueba sin CameraX (`ColorSamplingTest`); el pegamento —enlazar el
  * `ImageAnalysis` y darle sus fotogramas— está en `StrengthCameraController` y `ColorReading`, y se prueba en la
  * tableta.
  */
 
 /**
- * El recuadro donde se lee el color de un disco (G769), **el mismo que pinta el encuadre**: un cuadrado **centrado** en
+ * El recuadro donde se lee el color de un disco (G826), **el mismo que pinta el encuadre**: un cuadrado **centrado** en
  * el fotograma, de lado [SIDE_FRACTION] del lado corto del fotograma.
  *
  * **Cómo se casan el pintado y el leído.** El encuadre (un `Preview`) y la lectura (un `ImageAnalysis`) son dos salidas
@@ -37,7 +37,7 @@ object ColorSampleBox {
     const val SIDE_FRACTION = 0.15
 }
 
-/** Los plazos de una lectura del color 🟦 (G769). */
+/** Los plazos de una lectura del color 🟦 (G826). */
 internal object ColorSampleTimings {
     /**
      * Los fotogramas que se descartan, desde el primero de la lectura: enlazarla reconfigura la cámara, y la exposición

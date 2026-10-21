@@ -74,8 +74,15 @@ class RestorePlanTest : StringSpec({
             w.summaries.map { it.textId }.toSet() shouldBe setOf("A")
             w.summaries.map { it.segmentId } shouldContainExactly listOf("A-k0", "A-c0")
         }
-        w.bookQuizzes.single().textId shouldBe "A"
+        withClue("el cuestionario del libro y el del capítulo nombran el texto de aquí, y el segundo su capítulo") {
+            w.bookQuizzes.map { it.textId to it.chapterSegmentId } shouldContainExactly
+                listOf("A" to null, "A" to "A-c0")
+        }
         w.bookQuizItems.map { it.chapterSegmentId } shouldContainExactly listOf("A-c0", "A-c0")
+        withClue("las marcas nombran el texto de aquí, con los mismos offsets: el contenido es el mismo") {
+            w.bookmarks shouldContainExactly completo.bookmarks.map { it.copy(textId = "A") }
+            w.highlights shouldContainExactly completo.highlights.map { it.copy(textId = "A") }
+        }
         w.bookQuizItems.map { it.evidenceSegmentId } shouldContainExactly listOf("A-k0", null)
         withClue("los conjuntos no cambian de id: los curados salen de su contenido, no del texto") {
             w.questions.single().second.id shouldBe "qs1"
@@ -552,14 +559,55 @@ class RestorePlanTest : StringSpec({
         )
 
         val huerfanas = plan.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable
-        huerfanas.keys shouldBe FullExport.listsOf(completo).keys - ENTRAN_ENTERAS
+        huerfanas.keys shouldBe FullExport.listsOf(completo).keys - ENTRAN_ENTERAS - SIGUEN_AL_CONTENIDO
         withClue("y el texto no es una huérfana: es el mismo contenido con otro id, y se dice así") {
             plan.notices.filterIsInstance<RestoreNotice.DuplicateTexts>().single().count shouldBe 1
         }
         withClue("las de la v11, con su cuenta") {
             huerfanas["summaries"] shouldBe 2
-            huerfanas["bookQuizzes"] shouldBe 1
+            huerfanas["bookQuizzes"] shouldBe 2
             huerfanas["bookQuizItems"] shouldBe 2
+        }
+        withClue("y las marcas de la v12 no se caen: su ancla es el cuerpo, y el contenido está aquí como t-otro") {
+            plan.write.bookmarks.map { it.textId } shouldContainExactly listOf("t-otro")
+            plan.write.highlights.map { it.textId } shouldContainExactly listOf("t-otro")
+        }
+    }
+
+    "un texto que no se puede enlazar deja sus marcas en el de aquí: se anclan al cuerpo, no a los trozos" {
+        // Hallazgo A2 de la revisión de la capa A. El mismo libro importado aquí con otro tamaño de trozo: el
+        // mismo `contentHash` y otros trozos. Lo que nombra un trozo de la copia se cae, porque su `segmentId`
+        // no significa nada en otro troceo; las marcas no nombran ninguno, y sus offsets son del cuerpo
+        // entero, que es el mismo. Antes se tiraban como huérfanas, con sus notas (regla 3).
+        val backup = ExportData(
+            texts = listOf(FullExport.text()),
+            textSegments = FullExport.data().textSegments,
+            sessions = listOf(session(id = "s1", textId = "t1")),
+            bookmarks = listOf(FullExport.bookmark()),
+            highlights = listOf(FullExport.highlight(), FullExport.highlight().copy(id = "h2", note = null)),
+        )
+        val otroTroceo = ExistingKeys(
+            textIds = setOf("A"),
+            textIdsByContentHash = mapOf("h-t1" to "A"),
+            segmentIdsByKey = mapOf(textSegmentKey("A", SegmentKind.CHUNK, 0, "h-otro-troceo") to "A-k0"),
+        )
+
+        val plan = RestorePlan.of(backup, otroTroceo, "Pixel 8")
+
+        withClue("las marcas nombran el texto de aquí, con los mismos offsets, la misma cita y la misma nota") {
+            plan.write.bookmarks shouldContainExactly backup.bookmarks.map { it.copy(textId = "A") }
+            plan.write.highlights shouldContainExactly backup.highlights.map { it.copy(textId = "A") }
+        }
+        withClue("lo que nombra un trozo sigue la cascada: ni el texto, ni sus trozos, ni la sesión") {
+            plan.write.texts.shouldBeEmpty()
+            plan.write.textSegments.shouldBeEmpty()
+            plan.write.sessions.shouldBeEmpty()
+        }
+        withClue("y el aviso no las cuenta como perdidas: el texto no se enlazó, y faltan la sesión y los trozos") {
+            plan.notices.filterIsInstance<RestoreNotice.DuplicateTexts>().single().count shouldBe 1
+            plan.notices.filterIsInstance<RestoreNotice.TextsRelinked>().shouldBeEmpty()
+            plan.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable shouldBe
+                mapOf("sessions" to 1, "textSegments" to 2)
         }
     }
 
@@ -641,6 +689,59 @@ class RestorePlanTest : StringSpec({
         }
     }
 
+    "una marca cuyo texto no va a estar se queda fuera, y se cuenta: la clave ajena la rechazaría" {
+        // `bookmark.textId` y `highlight.textId` son claves ajenas con CASCADE (G594), y un `IGNORE` no
+        // alcanza a las claves ajenas: una marca sin su texto haría fallar la transacción entera.
+        val backup = ExportData(
+            bookmarks = listOf(FullExport.bookmark()),
+            highlights = listOf(FullExport.highlight(), FullExport.highlight().copy(id = "h2")),
+        )
+
+        val plan = RestorePlan.of(backup, ExistingKeys(), "Pixel 8")
+
+        plan.write.bookmarks.shouldBeEmpty()
+        plan.write.highlights.shouldBeEmpty()
+        plan.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable shouldBe
+            mapOf("bookmarks" to 1, "highlights" to 2)
+    }
+
+    "y con su texto ya en la base, o entrando ahora, las marcas entran tal cual" {
+        val marcas = ExportData(bookmarks = listOf(FullExport.bookmark()), highlights = listOf(FullExport.highlight()))
+
+        val yaEstaba = RestorePlan.of(marcas, ExistingKeys(textIds = setOf("t1")), "Pixel 8")
+        val entra = RestorePlan.of(marcas.copy(texts = listOf(text(id = "t1", hash = "h1"))), ExistingKeys(), "Pixel 8")
+
+        listOf(yaEstaba, entra).forEach { plan ->
+            plan.write.bookmarks shouldContainExactly marcas.bookmarks
+            plan.write.highlights shouldContainExactly marcas.highlights
+            withClue("una marca que ya estuviera no se pisa, pero eso es del IGNORE y no de este plan") {
+                plan.notices.shouldBeEmpty()
+            }
+        }
+    }
+
+    "un texto enlazado lleva sus marcas al de aquí y el capítulo de su cuestionario a su trozo de aquí" {
+        // Crítica 7 del contrato de la fase 11: el reenlace reescribía el `textId` del cuestionario y no su
+        // capítulo, así que uno de capítulo apuntaría a un trozo que aquí no existe y no se encontraría
+        // nunca como el abierto de ese capítulo. Las marcas, solo su texto: enlazar exige el mismo contenido.
+        val backup = ExportData(
+            texts = listOf(FullExport.text()),
+            textSegments = FullExport.data().textSegments,
+            bookQuizzes = listOf(FullExport.chapterQuiz()),
+            bookmarks = listOf(FullExport.bookmark()),
+            highlights = listOf(FullExport.highlight()),
+        )
+
+        val plan = RestorePlan.of(backup, enlazable(), "Pixel 8")
+
+        plan.write.bookQuizzes.single().let { it.textId to it.chapterSegmentId } shouldBe ("A" to "A-c0")
+        plan.write.bookmarks.single().let { it.textId to it.bodyOffset } shouldBe
+            ("A" to FullExport.bookmark().bodyOffset)
+        plan.write.highlights.single().let { listOf(it.textId, it.startOffset, it.endOffset) } shouldBe
+            listOf("A", FullExport.highlight().startOffset, FullExport.highlight().endOffset)
+        plan.notices shouldBe listOf(RestoreNotice.TextsRelinked(1))
+    }
+
     "una pregunta sin su cuestionario en ningún sitio no entra: la clave ajena la rechazaría" {
         val backup = ExportData(bookQuizItems = listOf(FullExport.answeredItem()))
 
@@ -669,6 +770,16 @@ private val ENTRAN_ENTERAS = setOf(
     "adaptiveStates",
     "levels",
     "profiles",
+)
+
+/**
+ * Las listas que, con su texto caído por no poderse enlazar, **siguen a su contenido** en vez de caerse con
+ * él: las marcas del lector, que se anclan al cuerpo entero y no a un trozo (KDoc de [RestorePlan]). Sin su
+ * contenido aquí sí se caen y se cuentan, y eso lo prueba otro caso de este fichero.
+ */
+private val SIGUEN_AL_CONTENIDO = setOf(
+    "bookmarks",
+    "highlights",
 )
 
 private val SNAPSHOT = SessionConfigSnapshot.of(UserPreferences(), lexiconId = "lex-1", orpAbSeed = null)

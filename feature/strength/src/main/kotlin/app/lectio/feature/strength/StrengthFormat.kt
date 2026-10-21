@@ -13,7 +13,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 /*
- * Cómo dicen las pantallas de la fuerza las duraciones, los tamaños y las fechas (fase 12, G750). La parte que decide
+ * Cómo dicen las pantallas de la fuerza las duraciones, los tamaños y las fechas (fase 12, G807). La parte que decide
  * —en qué unidad va cada cosa y cómo se redondea— es pura y tiene sus tests; la que pone las palabras lee las cadenas.
  */
 

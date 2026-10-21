@@ -1,19 +1,19 @@
 package app.lectio.engine.strength
 
 /**
- * Las series del directo, a medida que llegan las reps (G758): la regla de [SetSegmentation] —una pausa igual o mayor
+ * Las series del directo, a medida que llegan las reps (G815): la regla de [SetSegmentation] —una pausa igual o mayor
  * que la congelada cierra la serie, medida desde el `end` de la última rep que entró— aplicada rep a rep, para que la
  * serie se cierre durante la sesión y su descanso pueda preguntar lo dudoso. Uno por sesión y no por conexión: una
  * reconexión sigue con la serie abierta.
  *
  * Una serie sale **en cuanto se sabe cerrada**, y no antes: cuando llega la primera rep de la siguiente, o cuando el
  * PC promete con un `progress` que ya lo ha analizado todo hasta un instante que deja la pausa atrás. **La promesa**
- * (G756, `pc/fuerza/protocol.md` §3.4): las reps llegan en orden de inicio no decreciente, también de una conexión a
+ * (G813, `pc/fuerza/protocol.md` §3.4): las reps llegan en orden de inicio no decreciente, también de una conexión a
  * la siguiente, y después de un `progress` X ninguna empieza antes de X. Con ella, lo que sale de aquí es exactamente
  * lo que daría [SetSegmentation] con todas las reps de la sesión, y una serie que salió ya no cambia: ninguna rep que
  * la cumpla podría haber entrado en ella. Una rep que la rompe se rechaza y se cuenta ([violations]), sin entrar en
  * nada: meterla cambiaría una serie que ya salió, y quizá ya se preguntó. Que con alguna la sesión no pueda ser
- * definitiva lo decide quien lo lee (G759).
+ * definitiva lo decide quien lo lee (G816).
  *
  * Lo que **no** hace: no juzga la serie que sale —el ejercicio, las reps y la carga son de [SetJudge]—, no mira la
  * hora de llegada, solo los instantes del vídeo, y no es seguro entre hilos: tiene un solo dueño, el que escribe las

@@ -18,7 +18,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /**
- * «Sesión terminada» tras una sesión en vivo de verdad (contrato de la capa D, §4.3 y §6; G760): dice lo que se contó
+ * «Sesión terminada» tras una sesión en vivo de verdad (contrato de la capa D, §4.3 y §6; G817): dice lo que se contó
  * —cuántas series y de qué—, que el registro es provisional, las preguntas del final, que se contestan una a una por la
  * sesión en vivo que sigue preguntando, y que al salir lo que no se contestó queda «sin confirmar». Sin análisis en
  * vivo, «sin analizar» y ninguna pregunta.

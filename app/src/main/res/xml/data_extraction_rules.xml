@@ -22,6 +22,21 @@
   original no hay copia (docs/10 §28a), así que reimportar es la única vía; el histórico de sesiones,
   que es lo irreemplazable, sí viene en el respaldo.
 
+  Con el cuerpo se quedan fuera de la nube sus estilos (texts/{id}.styles, G591: cursivas, títulos,
+  citas), en ese mismo directorio a propósito: sus offsets son del cuerpo entero y sin él no apuntan
+  a nada, así que van y vuelven juntos en cada destino. Reimportar el mismo documento los repone
+  también, si la importación los trae, aunque el cuerpo ya estuviera; y rehace unos que estén pero
+  no se entiendan.
+
+  files/covers/ (G593) sí viaja, a la nube y en la transferencia: una portada por contentHash, fuera
+  de texts/ justo para eso, para que la biblioteca restaurada las enseñe aunque los cuerpos falten.
+  **Cuenta en el tope de 25 MB** junto a lectio.db: cada una pesa como mucho 40 KB
+  (CoverThumbnails.MAX_BYTES, que FileTextAssetRepository.saveCover no deja pasar), así que hacen
+  falta cientos de libros para notarlo, pero quien vigile ese tope tiene que sumarlas. Reimportar
+  repone la portada que falte o esté rota, si la importación la trae. Las escrituras de estilos y
+  portadas pasan por un temporal en no_backup/, que Android no respalda nunca, ni en la nube ni en
+  la transferencia: el de una escritura cortada no viaja.
+
   La base de WorkManager (`androidx.work.workdb`) queda fuera de todo, y **no por tamaño** como
   timing.db: es que la cola de trabajos de otro móvil no significa nada en este. Sus filas guardan
   trabajos con su instante de disparo y su estado, y restaurarlas traería sondas programadas contra
@@ -40,9 +55,9 @@
   files/logs/ —el registro local de fallos (docs/10 §30b)— queda fuera por lo mismo: el registro de
   otro móvil no dice nada de este.
 
-  La transferencia entre dispositivos no tiene ese límite, así que ahí timing.db y los textos sí
-  viajan. La base de WorkManager, la marca de la copia diaria y el registro de fallos, no: no son
-  cuestión de tamaño.
+  La transferencia entre dispositivos no tiene ese límite, así que ahí timing.db y los textos, con
+  sus estilos, sí viajan. La base de WorkManager, la marca de la copia diaria y el registro de
+  fallos, no: no son cuestión de tamaño.
 -->
 <data-extraction-rules>
     <cloud-backup>

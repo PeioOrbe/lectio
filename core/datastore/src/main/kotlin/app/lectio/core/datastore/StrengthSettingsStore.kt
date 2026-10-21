@@ -37,7 +37,7 @@ object StrengthSettingsSerializer : Serializer<StrengthSettings> {
 
 /**
  * [StrengthSettingsRepository] sobre su propio DataStore, `strength_settings.pb`, y no sobre el de `UserSettings`
- * (docs/09 G702; el porqué, en la cabecera de `strength_settings.proto`).
+ * (docs/09 G759; el porqué, en la cabecera de `strength_settings.proto`).
  *
  * **Lo que se lee y lo que se guarda pasa por `coherent()`.** Lo que se guarda, para que esta app no escriba nunca un
  * número fuera de `StrengthLimits`; lo que se lee, porque el fichero puede no haberlo escrito esta versión —vuelve
@@ -45,7 +45,7 @@ object StrengthSettingsSerializer : Serializer<StrengthSettings> {
  * congelado de cada sesión sale de lo mismo que enseña Ajustes. [StrengthSettingsMapper] no acota: traduce.
  *
  * **Lo que no hace**: no congela nada —la sesión guarda su `StrengthConfigSnapshot` al empezar, y cambiar un ajuste
- * no la toca— ni guarda el emparejamiento con el PC, que es de la capa B (G709).
+ * no la toca— ni guarda el emparejamiento con el PC, que es de la capa B (G766).
  */
 class DataStoreStrengthSettings(private val dataStore: DataStore<StrengthSettings>) : StrengthSettingsRepository {
     override val preferences: Flow<StrengthPreferences> = dataStore.data.map { stored -> coherentOf(stored) }

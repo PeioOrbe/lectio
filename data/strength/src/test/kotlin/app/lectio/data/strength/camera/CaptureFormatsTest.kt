@@ -13,7 +13,7 @@ import java.time.Instant
 import org.junit.Test
 
 /**
- * Las reglas puras de la captura (contrato de la capa B, §4.1; G721 y G741): qué se congela de lo que dio la cámara,
+ * Las reglas puras de la captura (contrato de la capa B, §4.1; G778 y G798): qué se congela de lo que dio la cámara,
  * qué va a la cabecera, qué fotogramas por segundo se piden y cuándo lo codificado está en espejo. Lo que CameraX dice
  * de verdad en la tableta —el giro y el espejo de su `TransformationInfo`— no se ve aquí: se comprueba allí.
  */
@@ -29,7 +29,7 @@ class CaptureFormatsTest {
             bitrateBps = 8_000_000,
         )
 
-        withClue("con un cuarto de vuelta, el congelado cruza ancho y alto: la tableta en vertical (G721)") {
+        withClue("con un cuarto de vuelta, el congelado cruza ancho y alto: la tableta en vertical (G778)") {
             prepared.captureFormat() shouldBe CaptureFormat(1080, 1920, 30, 8_000_000, StrengthPreferences.FRONT_LENS)
             prepared.copy(rotationDegrees = 90).captureFormat().widthPx shouldBe 1080
         }

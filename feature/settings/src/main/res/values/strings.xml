@@ -117,7 +117,7 @@
     <string name="settings_data_restored_written">Escritas, por tabla: %1$s</string>
     <string name="settings_data_restored_skipped">Ya estaban, por tabla: %1$s</string>
     <string name="settings_data_restored_nothing_left_out">No se ha dejado nada fuera.</string>
-    <string name="settings_data_notice_duplicate_texts">%1$s texto(s) no entran: ya estaban con otro identificador y el mismo contenido, pero sus trozos no coinciden con los de aquí, así que no se pueden enlazar y la biblioteca no se duplica. Con ellos se queda fuera lo que colgaba de ellos.</string>
+    <string name="settings_data_notice_duplicate_texts">%1$s texto(s) no entran: ya estaban con otro identificador y el mismo contenido, pero sus trozos no coinciden con los de aquí, así que no se pueden enlazar y la biblioteca no se duplica. Con ellos se queda fuera lo que colgaba de ellos, menos sus marcadores y subrayados, que se anclan al contenido y pasan al de aquí.</string>
     <string name="settings_data_notice_orphans">No entran por faltarles aquello de lo que cuelgan: %1$s. Una fila que apunta a un texto o a una sesión que no está no se puede abrir ni analizar.</string>
     <string name="settings_data_notice_already_present">Ya estaban en la base y no se han tocado: %1$s. No es un error: es la prueba de que restaurar no pisa nada.</string>
     <string name="settings_data_notice_different_device">La copia viene de otro dispositivo (%1$s; ahora, %2$s): el timing y la pantalla no son los mismos, así que lo de antes y lo de después no son la misma serie. Conviene volver a medir la línea base, y esta versión no la sustituye: la referencia se escribe una sola vez y los textos reservados se gastan al leerlos.</string>

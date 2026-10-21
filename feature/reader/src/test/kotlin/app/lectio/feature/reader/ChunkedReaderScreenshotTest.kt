@@ -16,10 +16,12 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.designsystem.theme.LectioReaderTheme
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.GuideLevel
+import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
@@ -100,7 +102,8 @@ class ChunkedReaderScreenshotTest {
     @Test
     fun panelConPalabrasPorFijacionYNivelDeGuia() {
         compose.setContent {
-            LectioTheme(darkTheme = true, dynamicColor = false) {
+            // con el tema del lector, como la ruta: el de la app tiene otra paleta desde G638
+            LectioReaderTheme(ReaderTheme.DARK) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
                         ControlSheetContent(readingState(Phase.PANEL), onIntent = {}, onOpenSettings = {})

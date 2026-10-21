@@ -34,8 +34,8 @@ import javax.inject.Singleton
 /**
  * Lo que la capa B de la fuerza pone en el grafo desde `:data:strength` (fase 12, contrato de la capa B, §4.1, §4.5 y
  * §4.6): la cámara, las grabaciones, el emparejamiento con el PC, las sesiones y el estado de la tableta, cada uno
- * detrás de su puerto de `:domain`. Desde la capa D (G759), también lo que escribe la sesión en vivo —las series, sus
- * reps y sus dudas— y los pesos corporales que lee para las dominadas. Desde la capa E (G769), lo que queda de las
+ * detrás de su puerto de `:domain`. Desde la capa D (G816), también lo que escribe la sesión en vivo —las series, sus
+ * reps y sus dudas— y los pesos corporales que lee para las dominadas. Desde la capa E (G826), lo que queda de las
  * sesiones para el registro, el panel y los clips, los pesos corporales para apuntarlos y la lectura del color de un
  * disco. Los casos de uso que los usan los construye `:app` (`StrengthModule`).
  *
@@ -49,7 +49,7 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 @Suppress("TooManyFunctions") // un @Provides por puerto de la fuerza: partirlo separaría lo que se busca junto
 object StrengthCaptureModule {
-    /** `noBackupFilesDir/strength/` (G725): donde la cámara escribe y de donde leen el cierre y la subida. */
+    /** `noBackupFilesDir/strength/` (G782): donde la cámara escribe y de donde leen el cierre y la subida. */
     @Provides
     @Singleton
     fun recordingFiles(@ApplicationContext context: Context): FileRecordingFiles =
@@ -63,7 +63,7 @@ object StrengthCaptureModule {
     fun strengthCamera(controller: StrengthCameraController): StrengthCamera = controller
 
     /**
-     * `noBackupFilesDir/strength/pc.bin`, con el token cifrado por el Keystore (G748). Un aviso de un fichero que no se
+     * `noBackupFilesDir/strength/pc.bin`, con el token cifrado por el Keystore (G805). Un aviso de un fichero que no se
      * lee va a logcat con la clase del error, nunca con su contenido ni el token.
      */
     @Provides
@@ -77,28 +77,28 @@ object StrengthCaptureModule {
     @Provides
     fun strengthSessions(dao: StrengthDao): StrengthSessionRepository = RoomStrengthSessions(dao)
 
-    /** Las series, las reps y las dudas que escribe la sesión en vivo (capa D, G759). */
+    /** Las series, las reps y las dudas que escribe la sesión en vivo (capa D, G816). */
     @Provides
     fun strengthLiveStore(dao: StrengthDao): StrengthLiveStore = RoomStrengthLiveStore(dao)
 
-    /** Lo que queda de las sesiones, para el registro, el panel y los clips (capa E, G769). */
+    /** Lo que queda de las sesiones, para el registro, el panel y los clips (capa E, G826). */
     @Provides
     fun strengthHistory(dao: StrengthDao): StrengthHistory = RoomStrengthHistory(dao)
 
-    /** El único lector de `body_weight`, detrás de sus dos puertos: el de las dominadas y el de apuntar (G769). */
+    /** El único lector de `body_weight`, detrás de sus dos puertos: el de las dominadas y el de apuntar (G826). */
     @Provides
     fun bodyWeights(dao: StrengthDao): RoomBodyWeights = RoomBodyWeights(dao)
 
-    /** Los pesos corporales apuntados, para la carga de las dominadas (G716). */
+    /** Los pesos corporales apuntados, para la carga de las dominadas (G773). */
     @Provides
     fun bodyWeightSource(weights: RoomBodyWeights): BodyWeightSource = weights
 
-    /** Los pesos corporales, al día, y apuntar uno nuevo: la pantalla de los discos (capa E, G769). */
+    /** Los pesos corporales, al día, y apuntar uno nuevo: la pantalla de los discos (capa E, G826). */
     @Provides
     fun bodyWeightLog(weights: RoomBodyWeights): BodyWeightLog = weights
 
     /**
-     * «Leer el color» de un disco con la cámara frontal (capa E, G769): la misma cámara, que lo ordena con el encuadre
+     * «Leer el color» de un disco con la cámara frontal (capa E, G826): la misma cámara, que lo ordena con el encuadre
      * y la grabación bajo su cerrojo (`StrengthCameraController.sampleColor`).
      */
     @Provides

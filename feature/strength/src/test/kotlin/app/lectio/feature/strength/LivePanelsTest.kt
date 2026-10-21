@@ -20,7 +20,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 
 /**
- * Lo que «Grabando» y «Sesión terminada» pintan de la sesión en vivo (contrato de la capa D, §6; G760), sin Compose:
+ * Lo que «Grabando» y «Sesión terminada» pintan de la sesión en vivo (contrato de la capa D, §6; G817), sin Compose:
  * ningún número sin su origen, lo dudoso «por confirmar» o «sin confirmar», «N completas» solo de lo medido, el
  * descanso con el reloj de la grabación, las respuestas de la maqueta «La duda», y los pitidos sin ráfagas.
  */

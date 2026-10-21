@@ -29,7 +29,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /*
- * El registro de una sesión de fuerza (fase 12, capa E, G768; contrato de la capa E §5; maqueta «Registro»), **ya
+ * El registro de una sesión de fuerza (fase 12, capa E, G825; contrato de la capa E §5; maqueta «Registro»), **ya
  * decidido**: lo arma el motor (`SessionLog`) y aquí solo se traduce a lo que pinta la pantalla, con funciones puras.
  *
  * Tres reglas mandan sobre todo lo de aquí (CLAUDE.md regla 2, docs/00 P1):
@@ -38,7 +38,7 @@ import java.time.ZoneId
  *  - **Lo que no entra en el panel se ve distinto**: sin confirmar, sin reconocer o «no era una serie», atenuado.
  *  - **Lo que no se midió no se dice**: el tempo, la velocidad y «N completas» salen del motor, que los da a null en
  *    cuanto no son de la serie; de una carga sin medir se dice lo que dicen los discos leídos, nunca una razón que no
- *    se guarda (G766).
+ *    se guarda (G823).
  */
 
 /** Lo que se sabe del registro. */
@@ -63,11 +63,11 @@ sealed interface LogContent {
  * @property endedAt la hora en que se paró; null si no se sabe: sin cerrar, o cerrada al descubrir que el proceso
  *   murió, cuya hora de cierre es la del descubrimiento y no la del final de la grabación.
  * @property sets las que eran series, sin las que el usuario dijo que no lo eran.
- * @property replay lo contó el modo de prueba del PC: un guion, no una medida (G757).
+ * @property replay lo contó el modo de prueba del PC: un guion, no una medida (G814).
  * @property doubts las dudas del detector de la sesión, con cuántas quedaron sin contestar.
  * @property videoDeleted la grabación entera ya se borró de la tableta (`videoDeletedAt`).
  * @property uploadLost su subida está `LOST`: la grabación ya no está en la tableta. En una definitiva sin clips es que
- *   el PC no tenía de dónde cortarlos y ya no se le pueden pedir (`TidyDefinitiveSessions`, G773).
+ *   el PC no tenía de dónde cortarlos y ya no se le pueden pedir (`TidyDefinitiveSessions`, G830).
  * @property otherAnswers lo que se contestó de series que ya no están (`SessionLog.otherAnswers`): no se pierde.
  * @property uncalibrated la analizó un detector todavía sin calibrar (capa C1): su registro no se hace definitivo nunca
  *   y su grabación no se borra. Sus series, en cambio, son del detector, y no se atenúan por esto.
@@ -120,7 +120,7 @@ sealed interface GroupNote {
     /** Banca y sentadilla: la barra congelada de la sesión. */
     data class Bar(val kg: Double) : GroupNote
 
-    /** Dominadas, con el peso corporal vigente de la sesión, que es su carga (G716), y el día en que se apuntó. */
+    /** Dominadas, con el peso corporal vigente de la sesión, que es su carga (G773), y el día en que se apuntó. */
     data class BodyWeight(
         val kg: Double,
         val recordedOn: LocalDate,

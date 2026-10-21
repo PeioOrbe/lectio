@@ -27,7 +27,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.property.checkAll
 
 /**
- * Juzgar una serie al cerrarla (G758), rama a rama: el ejercicio —ganador seguro, dudoso o ninguno—, las reps, la
+ * Juzgar una serie al cerrarla (G815), rama a rama: el ejercicio —ganador seguro, dudoso o ninguno—, las reps, la
  * carga por el camino del ejercicio —dominadas sin carga ni duda, la barra leída, dudosa con lectura y sin ella, y una
  * ventana que salta lo que no era una serie— y el orden de las dudas. Y como propiedad, que una serie sin dudas tiene
  * sus campos detectados y una con dudas tiene sin confirmar o sin medir justo los de sus dudas.

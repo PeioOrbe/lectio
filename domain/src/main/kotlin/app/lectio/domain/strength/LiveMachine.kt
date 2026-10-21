@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * El estado de una sesión en vivo y lo que hace con cada entrada (fase 12, contrato de la capa D, §4.1 y §4.2; G759).
+ * El estado de una sesión en vivo y lo que hace con cada entrada (fase 12, contrato de la capa D, §4.1 y §4.2; G816).
  * Lo mueve **un solo** actor, [LiveSession], entrada a entrada y en el orden en que llegan, así que nada de aquí es
  * seguro entre hilos ni tiene que serlo.
  *
@@ -213,12 +213,12 @@ internal class LiveMachine(
  * Qué evento de detección se usa (contrato §4.1). El analizador es lo que dice qué análisis dio lo que viene detrás:
  *
  * - **El primer `Analyzer` de la sesión es el suyo**, y se escribe **al llegar** (L2-9), aunque todavía no haya ninguna
- *   serie: antes se escribía con la primera (G722), y una sesión analizada sin series se quedaba sin decir qué análisis
+ *   serie: antes se escribía con la primera (G779), y una sesión analizada sin series se quedaba sin decir qué análisis
  *   dijo que no había ninguna —«sin analizar»—, o que era del modo de prueba.
  * - **Un evento de detección de una conexión que no ha mandado su `Analyzer` es malformado**: se cuenta y no se usa.
  * - **Otro `id` u otro `thresholdsHash`**, en una conexión posterior o en la misma, es un **conflicto**: desde ahí no
  *   se usa ningún evento de detección más, y el directo no está completo. Lo de dos análisis no se mezcla en una
- *   sesión, y el que se escribió no cambia (G762).
+ *   sesión, y el que se escribió no cambia (G819).
  */
 internal class DetectionGate {
     var analyzer: PcEvent.Analyzer? = null

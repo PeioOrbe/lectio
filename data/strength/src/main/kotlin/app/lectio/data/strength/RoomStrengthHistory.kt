@@ -16,9 +16,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * Lo que queda de las sesiones de fuerza sobre `strength.db` (fase 12, capa E, G769; docs/03 §7), sin cambio de
+ * Lo que queda de las sesiones de fuerza sobre `strength.db` (fase 12, capa E, G826; docs/03 §7), sin cambio de
  * esquema: lo leen el registro y el panel, y lo escriben, puntualmente, los clips y el borrado del vídeo
- * (`TidyDefinitiveSessions`). Con los traductores de `StrengthMappers`, que son los únicos (G718): aquí solo se
+ * (`TidyDefinitiveSessions`). Con los traductores de `StrengthMappers`, que son los únicos (G775): aquí solo se
  * componen.
  *
  * **Cada emisión sale de una sola lectura.** Una sesión con sus series y sus reps es **una** consulta de

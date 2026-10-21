@@ -16,7 +16,7 @@ import app.lectio.domain.strength.UploadProgress
 import app.lectio.engine.strength.StrengthTotals
 
 /*
- * «Sesión terminada» (fase 12, G750 y G760; contratos de la capa B §4.3 y §6.1 y de la capa D §6; maqueta «Al parar»):
+ * «Sesión terminada» (fase 12, G807 y G817; contratos de la capa B §4.3 y §6.1 y de la capa D §6; maqueta «Al parar»):
  * lo que duró la grabación y lo que se contó en vivo —cuántas series y de qué—, por qué paró si no fue a mano, si el
  * registro quedó definitivo o es provisional y por qué, las preguntas que quedan, con «Contestarlas ahora», y si el PC
  * tiene la grabación entera o falta subirla, con su barra. Sin análisis en vivo, «sin analizar», como en la capa B.
@@ -74,7 +74,7 @@ sealed interface StoppedContent {
  * @property definitive el registro quedó definitivo al parar; si no, es provisional.
  * @property replay lo contó el modo de prueba del PC, que reproduce un guion
  *   (`StrengthDefinitions.REPLAY_ANALYZER_PREFIX`): no es una medida. Se sabe por el analizador de la fila, que se
- *   escribe **en cuanto llega** (L2-9), haya o no alguna serie: antes solo con la primera serie (G722), y una sesión
+ *   escribe **en cuanto llega** (L2-9), haya o no alguna serie: antes solo con la primera serie (G779), y una sesión
  *   del modo de prueba sin ninguna salía con el motivo y la promesa de borrado de una de verdad.
  * @property detectorChanged el PC cambió de análisis a mitad: desde ahí no se contó nada.
  * @property unreliable las dudas del detector pasaron del tope: «poco fiable».
@@ -265,7 +265,7 @@ internal object StoppedMapping {
     }
 
     /**
-     * Por qué falta subirla, en el orden de G746 al revés: sin directo no hubo copia; con cortes, la copia tiene
+     * Por qué falta subirla, en el orden de G803 al revés: sin directo no hubo copia; con cortes, la copia tiene
      * huecos; sin cerrar en orden no hubo `ack` final; y si no, fue el `ack` el que no llegó o no cuadró.
      */
     fun pendingReason(ready: StoppedContent.Ready): PendingReason = when {

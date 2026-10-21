@@ -213,10 +213,19 @@ class ObserveTextOverview(
     private val texts: TextRepository,
     private val sessions: SessionRepository,
 ) {
-    /** null si el texto no existe. Un texto sin trozos (de la fase 1) sale con [TextOverview.chapters] vacío. */
-    operator fun invoke(textId: String): Flow<TextOverview?> = flow {
-        // ni las notas ni la bibliografía cambian después de importar: se leen del fichero una vez
-        var apart: ApartCounts? = null
+    /**
+     * null si el texto no existe. Un texto sin trozos (de la fase 1) sale con [TextOverview.chapters] vacío.
+     *
+     * Con [countApart] false, [TextOverview.noteCount] y [TextOverview.bibliographyCount] son 0 y no se leen
+     * del disco (G644): la lista de la biblioteca pide el lugar de cada libro que se está leyendo y no enseña
+     * esas cuentas, que son dos ficheros por texto en cada suscripción.
+     */
+    operator fun invoke(
+        textId: String,
+        countApart: Boolean = true,
+    ): Flow<TextOverview?> = flow {
+        // ni las notas ni la bibliografía cambian después de importar: se leen del fichero una vez, o ninguna
+        var apart: ApartCounts? = if (countApart) null else ApartCounts(notes = 0, bibliography = 0)
         emitAll(
             combine(
                 texts.observe(textId),

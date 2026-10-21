@@ -15,7 +15,7 @@ import io.kotest.property.checkAll
 
 /**
  * El número de reps de una serie es dudoso en cuanto una rep está por debajo del umbral de las reps (encargo §3,
- * G720): la confianza de la serie es la de su rep menos segura. Confianzas y umbrales en múltiplos de 1/1024, como en
+ * G777): la confianza de la serie es la de su rep menos segura. Confianzas y umbrales en múltiplos de 1/1024, como en
  * el ejercicio, para probar la frontera tal cual.
  */
 class RepCountVerdictsProperties : StringSpec({

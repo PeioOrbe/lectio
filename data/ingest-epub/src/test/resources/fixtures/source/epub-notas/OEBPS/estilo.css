@@ -1,0 +1,5 @@
+body { font-family: serif; }
+p { text-indent: 1.5em; margin: 0; }
+p.subtitulo, p.centrado { text-align: center; text-indent: 0; }
+blockquote.epigrafe { font-style: italic; margin: 1em 2em; }
+hr.escena { border: none; margin: 1em; }

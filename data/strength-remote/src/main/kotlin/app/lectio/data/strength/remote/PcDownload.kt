@@ -18,7 +18,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody
 
 /*
- * La descarga de un clip del PC (`GET …/clips/{name}`, `pc/fuerza/protocol.md` §2.4; capa E, G769): **en flujo a un
+ * La descarga de un clip del PC (`GET …/clips/{name}`, `pc/fuerza/protocol.md` §2.4; capa E, G826): **en flujo a un
  * fichero** de la caché de la tableta, con su SHA-256 calculado mientras se escribe y un tope de tamaño. Va **fuera de
  * `exchange`**, que lee como mucho `MAX_REPLY_BYTES` y como texto: un clip son decenas de megas de MP4.
  */

@@ -21,10 +21,10 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Las grabaciones de la tableta (contrato de la capa B, §4.1; G725): dónde están, cómo se escanea una que se cortó a
+ * Las grabaciones de la tableta (contrato de la capa B, §4.1; G782): dónde están, cómo se escanea una que se cortó a
  * mitad —un corte de luz deja un registro a medias, y eso no es un error—, cómo se leen sus trozos para subirlas y su
  * SHA-256, que un nombre que no es de una grabación no lleva a ningún otro fichero, y que borrar solo borra una
- * grabación (capa E, G769).
+ * grabación (capa E, G826).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -124,7 +124,7 @@ class FileRecordingFilesTest {
     }
 
     /**
-     * Borrar una grabación (capa E, G769): la que está se borra, y una que ya no está cuenta como borrada. Ningún otro
+     * Borrar una grabación (capa E, G826): la que está se borra, y una que ya no está cuenta como borrada. Ningún otro
      * fichero —el emparejamiento, `pc.bin`, vive en la misma carpeta—, ni una carpeta, ni nada de fuera se toca.
      */
     @Test

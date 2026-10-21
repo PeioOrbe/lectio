@@ -2,7 +2,9 @@ package app.lectio.feature.comprehension
 
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.model.BookQuizScope as QuizScope
 import app.lectio.domain.BookQuizUnavailable
+import app.lectio.domain.ChapterQuizSelection
 import app.lectio.domain.QueueProblem
 import app.lectio.domain.RemoteModelAccess
 import app.lectio.feature.comprehension.BookQuizFixtures.STORED
@@ -385,6 +387,102 @@ class BookQuizViewModelTest {
         warnings() shouldBe true
         withClue("no se guardó nada: sigue sin entregar, y al volver con el mismo alcance se retoma") {
             rig.quizzes.openOf(TEXT).shouldNotBeNull()
+        }
+    }
+
+    // --- el cuestionario de un capítulo (fase 11, G595 y G631) ---
+
+    @Test
+    fun conUnCapituloEmpiezaElSuyoConSuTituloYSoloSusPreguntas() = runTest(dispatcher) {
+        val rig = BookQuizRig()
+        rig.quizzes.putQuestions(STORED)
+        rig.read("k0", "k1", "k2", "k3")
+        val vm = rig.viewModel(chapterSegmentId = "c1")
+        withClue("el título es del capítulo desde el principio, sin nombre hasta que se lee el segmento") {
+            vm.subject.value shouldBe BookQuizSubject.Chapter(label = null)
+        }
+        advanceUntilIdle()
+
+        vm.subject.value shouldBe BookQuizSubject.Chapter(BookQuizGroupLabel.Chapter("Dos"))
+        val answering = vm.state.value.shouldBeInstanceOf<BookQuizUiState.Answering>()
+        withClue("las de sus trozos y la del capítulo; ninguna del libro, aunque el libro esté terminado") {
+            answering.questions.map { it.id }.toSet() shouldBe setOf("q-k2", "q-k3", "q-c1")
+            answering.groups.forAll { it shouldBe BookQuizGroupLabel.Chapter("Dos") }
+        }
+        withClue("G631: los trozos son los del capítulo; si el libro está terminado lo dice el libro") {
+            answering.scope shouldBe BookQuizScope(bookFinished = true, chunksRead = 2, chunkCount = 2)
+        }
+        rig.quizzes.openOf(TEXT, QuizScope.CHAPTER, "c1").shouldNotBeNull().selectionId shouldBe
+            ChapterQuizSelection.ID
+        withClue("no crea ni toca el del libro") { rig.quizzes.openOf(TEXT).shouldBeNull() }
+
+        val reviewed = deliverBlank(vm)
+        reviewed.groups.map { it.label to it.asked } shouldContainExactly
+            listOf(BookQuizGroupLabel.Chapter("Dos") to 3)
+        reviewed.scope shouldBe answering.scope
+    }
+
+    @Test
+    fun unCapituloSinNadaLeidoLoDiceYNoCreaNadaAunqueElLibroTengaLoLeido() = runTest(dispatcher) {
+        val rig = BookQuizRig()
+        rig.quizzes.putQuestions(STORED)
+        rig.read("k0", "k1")
+        val vm = rig.viewModel(chapterSegmentId = "c1")
+        advanceUntilIdle()
+
+        vm.state.value.shouldBeInstanceOf<BookQuizUiState.Unavailable>().reason shouldBe
+            BookQuizUnavailable.NOTHING_READ
+        vm.onIntent(BookQuizIntent.Start)
+        advanceUntilIdle()
+        withClue("nada escrito, ni del capítulo ni del libro") {
+            rig.quizzes.openOf(TEXT, QuizScope.CHAPTER, "c1").shouldBeNull()
+            rig.quizzes.openOf(TEXT).shouldBeNull()
+        }
+
+        withClue("un segmento que no es un capítulo de este texto no se nombra, y no hay nada que preguntar") {
+            val chunk = rig.viewModel(chapterSegmentId = "k0")
+            advanceUntilIdle()
+            chunk.subject.value shouldBe BookQuizSubject.Chapter(label = null)
+            chunk.state.value.shouldBeInstanceOf<BookQuizUiState.Unavailable>().reason shouldBe
+                BookQuizUnavailable.NOTHING_READ
+        }
+
+        withClue("el del libro, en cambio, pregunta por lo leído de «Uno»") {
+            val book = rig.viewModel()
+            advanceUntilIdle()
+            book.subject.value shouldBe BookQuizSubject.Book
+            book.state.value.shouldBeInstanceOf<BookQuizUiState.Answering>().questions.map { it.id }.toSet() shouldBe
+                setOf("q-k0", "q-k1", "q-c0")
+        }
+    }
+
+    @Test
+    fun elDelCapituloRetomaElSuyoYNuncaElDelLibro() = runTest(dispatcher) {
+        val rig = BookQuizRig()
+        rig.quizzes.putQuestions(STORED)
+        rig.read("k0", "k1")
+        val (open, items) = BookQuizFixtures.openQuiz(chunksRead = 2, questionIds = listOf("q-k1", "q-k0"))
+        rig.quizzes.create(open, items)
+
+        val first = rig.viewModel(chapterSegmentId = "c0")
+        advanceUntilIdle()
+        withClue("el del libro empezado no es el de «Uno»") {
+            first.state.value.shouldBeInstanceOf<BookQuizUiState.Answering>().resumed shouldBe false
+        }
+        val chapterQuiz = rig.quizzes.openOf(TEXT, QuizScope.CHAPTER, "c0").shouldNotBeNull()
+
+        val again = rig.viewModel(chapterSegmentId = "c0")
+        advanceUntilIdle()
+        again.state.value.shouldBeInstanceOf<BookQuizUiState.Answering>().resumed shouldBe true
+        rig.quizzes.openOf(TEXT, QuizScope.CHAPTER, "c0") shouldBe chapterQuiz
+
+        withClue("y sin capítulo se retoma el del libro, no el de «Uno»") {
+            val book = rig.viewModel()
+            advanceUntilIdle()
+            book.state.value.shouldBeInstanceOf<BookQuizUiState.Answering>().let {
+                it.resumed shouldBe true
+                it.questions.map { q -> q.id } shouldContainExactly listOf("q-k1", "q-k0")
+            }
         }
     }
 

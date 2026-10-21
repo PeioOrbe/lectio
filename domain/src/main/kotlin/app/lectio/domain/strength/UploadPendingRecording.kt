@@ -10,7 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Subir al PC la grabación entera de una sesión `PENDING` (fase 12, contrato de la capa B, §4.4; G747), cuando el
+ * Subir al PC la grabación entera de una sesión `PENDING` (fase 12, contrato de la capa B, §4.4; G804), cuando el
  * directo no le dejó una copia exacta.
  *
  * - **Reanudable**: primero se pregunta cuánto tiene el PC, y se sigue desde ahí en trozos de [CHUNK_BYTES] con su

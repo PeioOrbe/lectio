@@ -46,6 +46,40 @@ class BookQuizRecordsTest : StringSpec({
         }
     }
 
+    // v12 (fase 11, G595): el alcance de capítulo es parte de lo congelado, y un cuestionario del libro
+    // de la fase 9, escrito sin las dos claves, se lee como lo que era.
+    "un cuestionario de capítulo va y vuelve con su alcance y su capítulo" {
+        formats.forEach { (name, json) ->
+            withClue(name) { CHAPTER_QUIZ.through(json) shouldBe CHAPTER_QUIZ }
+        }
+        val encoded = compact.encodeToString(BookQuizRecord.serializer(), CHAPTER_QUIZ)
+        encoded shouldContain "\"scope\":\"CHAPTER\""
+        encoded shouldContain "\"chapterSegmentId\":\"seg-ch4\""
+    }
+
+    "el alcance viaja por su nombre, y el volcado escribe también el del libro" {
+        BookQuizScope.entries.map { it.name } shouldBe listOf("BOOK", "CHAPTER")
+        BookQuizScope.entries.forEach { scope ->
+            val quiz = OPEN_QUIZ.copy(scope = scope)
+            withClue(scope) {
+                dump.encodeToString(BookQuizRecord.serializer(), quiz) shouldContain "\"scope\":\"${scope.name}\""
+                formats.values.forEach { json -> quiz.through(json) shouldBe quiz }
+            }
+        }
+    }
+
+    "una fila de la v11, sin alcance ni capítulo, es un cuestionario del libro" {
+        val row = """
+            {"id":"bq1","textId":"t1","seed":-7046029254386353131,"selectionId":"book_quiz_v1",
+             "createdAt":"2026-09-30T18:00:00Z","completedAt":null,"bookFinished":false,
+             "chunksRead":7,"chunkCount":12,"chunksPending":2}
+        """.trimIndent()
+        val quiz = compact.decodeFromString(BookQuizRecord.serializer(), row)
+        quiz.scope shouldBe BookQuizScope.BOOK
+        quiz.chapterSegmentId.shouldBeNull()
+        quiz shouldBe OPEN_QUIZ
+    }
+
     "un cuestionario sin entregar vuelve sin entregar, no con una fecha" {
         val encoded = compact.encodeToString(BookQuizRecord.serializer(), OPEN_QUIZ)
         withClue("el nulo se escribe: no tiene valor por defecto que lo sustituya al leer") {
@@ -216,6 +250,14 @@ private val OPEN_QUIZ = BookQuizRecord(
     chunksRead = 7,
     chunkCount = 12,
     chunksPending = 2,
+)
+
+/** El del capítulo 4, recién terminado de leer: sus trozos y él, nunca el libro (G595). */
+private val CHAPTER_QUIZ = OPEN_QUIZ.copy(
+    id = "bq2",
+    selectionId = "book_quiz_chapter_v1",
+    scope = BookQuizScope.CHAPTER,
+    chapterSegmentId = "seg-ch4",
 )
 
 private val DELIVERED_QUIZ = OPEN_QUIZ.copy(

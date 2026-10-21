@@ -9,7 +9,7 @@ import java.time.Instant
 
 /**
  * Lo que la exportación, la restauración y la copia diaria le piden a `strength.db` (fase 12, docs/03 §7), sobre Room.
- * `:data:strength` es el único que abre esa base (docs/09 G718): `:data:sessions` la lee por este puerto.
+ * `:data:strength` es el único que abre esa base (docs/09 G775): `:data:sessions` la lee por este puerto.
  *
  * **Escribir es con `IGNORE`**, como toda la restauración: una fila que vuelve de una copia no es más reciente que la
  * que hay, es más vieja (docs/03 §5). Cada inserción devuelve un `rowId` por fila y -1 por cada una que ya estaba, así
@@ -35,7 +35,7 @@ class RoomStrengthBackup(private val db: StrengthDatabase) : StrengthBackup {
     override suspend fun latestActivityAt(): Instant? = dao.latestActivityAt()
 
     /**
-     * Una transacción de `strength.db`. El importador mete dentro la de `lectio.db` (G711): Room, en el modo que usa el
+     * Una transacción de `strength.db`. El importador mete dentro la de `lectio.db` (G768): Room, en el modo que usa el
      * proyecto, ejecuta la de dentro en el mismo hilo de transacción, y cada base abre la suya, así que si la de dentro
      * lanza, esta se deshace.
      */

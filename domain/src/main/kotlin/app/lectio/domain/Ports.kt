@@ -173,22 +173,31 @@ interface SessionRepository {
     suspend fun update(session: SessionRecord)
 
     /**
-     * Guarda [closed] —la sesión ya cerrada— y, si la base la tenía todavía abierta, la suma a los
-     * totales de su perfil (docs/03 §2.8: sesiones, tiempo activo y palabras), **en una
-     * transacción**. Devuelve si la sumó: cerrar otra vez una ya cerrada la guarda y no suma, y lo
-     * que decide es la fila, no el registro que trae quien llama, que puede venir de antes de que otro
-     * la cerrara. Sin fila del perfil falla sin tocar nada.
+     * Guarda [closed] —la sesión ya cerrada— y, si la base la tenía todavía abierta y [addToTotals] lo
+     * pide, la suma a los totales de su perfil (docs/03 §2.8: sesiones, tiempo activo y palabras), **en
+     * una transacción**. Devuelve si la base la tenía abierta, que es si esta llamada la cerró; con
+     * [addToTotals], también si la sumó: cerrar otra vez una ya cerrada la guarda y no suma, y lo que
+     * decide es la fila, no el registro que trae quien llama, que puede venir de antes de que otro la
+     * cerrara. Si hay que sumar y no hay fila del perfil, falla sin tocar nada.
      *
      * Eran dos escrituras sueltas, y una muerte del proceso entre las dos dejaba la sesión cerrada
      * sin sumar: ningún cierre posterior la encontraba abierta, y los totales se quedaban para
      * siempre por debajo de los que calcula la consulta de siembra de la v6.
+     *
+     * [addToTotals] lo decide quien cierra, que es [SessionLifecycle.finish], y no el repositorio por el
+     * modo de la fila (G578): leer en páginas no es entrenar, y la sesión del lector cómodo se cierra sin
+     * sumar su tiempo ni sus palabras a lo entrenado. Sin valor por defecto, para que ningún cierre se
+     * quede sin decidirlo.
      *
      * En una sesión [SessionPlanKind.READING] el paso 0 se cierra con ella —`DONE`, su `completedAt`
      * y sus resultados— en la misma transacción, como en [update]: es una escritura de la sesión más,
      * y sin él la biblioteca, los trozos leídos y la ventana de retomar, que leen los pasos, no verían
      * el cierre.
      */
-    suspend fun close(closed: SessionRecord): Boolean
+    suspend fun close(
+        closed: SessionRecord,
+        addToTotals: Boolean,
+    ): Boolean
 
     suspend fun get(id: String): SessionRecord?
 
@@ -237,6 +246,10 @@ interface SessionRepository {
      * Las sesiones cerradas que todavía no dejaron ajuste en `adaptive_update`, de la más antigua a
      * la más reciente: lo que `ApplyPendingOutcomes` pasa por el adaptativo en orden. Vienen también
      * las de un modo sin familia (docs/10 §92b), que nunca dejan ajuste: quien llama las filtra.
+     *
+     * **Menos las del lector cómodo** ([app.lectio.core.model.ReadingMode.COMFORT], G578), que las quita
+     * el repositorio y no quien llama: no pasan nunca por el adaptativo, y sin esto el barrido las vería
+     * para siempre —una por trozo leído en páginas— cada vez que el inicio vuelve a primer plano.
      */
     suspend fun closedWithoutOutcome(): List<SessionRecord>
 
@@ -263,6 +276,24 @@ interface SessionRepository {
      * y su fila no dice cuáles (fase 6, revisión de la tarea D1a).
      */
     fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>>
+
+    /**
+     * El tiempo activo leído **en páginas** de un texto (G578, la ficha), en milisegundos y al día: la suma
+     * del de sus pasos del lector cómodo ([app.lectio.core.model.ReadingMode.COMFORT]) **ya cerrados**
+     * (`DONE`, que en un espejo es «su sesión se cerró»). 0 si no hay ninguno cerrado.
+     *
+     * **0 no es «no se ha leído en páginas»**: es que no hay ninguna lectura en páginas de este texto
+     * cerrada. Una sesión cómoda abierta no suma nada, con lo que lleve, hasta que se cierra: la que se está
+     * leyendo, y también la que dejó a medias un proceso muerto, que sigue abierta hasta que algo pase por
+     * `SessionLifecycle.closeExpired` —el inicio u otro lector, pasados los 30 minutos—. Un libro leído
+     * solo en esa sesión da 0 mientras tanto.
+     *
+     * Es tiempo y nunca un WPM (CLAUDE.md, regla 2): leer en páginas no se mide, y por eso la ficha
+     * (`ObserveTextReadings`) deja esas lecturas fuera de su lista y enseña aparte este tiempo
+     * (`ObserveTimeReadInPages`). Solo los cerrados, para que el número no se mueva con cada fragmento
+     * guardado.
+     */
+    fun observeComfortActiveMillis(textId: String): Flow<Long>
 
     /**
      * La última palabra a la que llegó la lectura de un trozo (v11, fase 9): el `endWordIndex` del

@@ -31,7 +31,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
- * Lo que las pantallas de la fuerza enseñan de lo que dice `:domain` (fase 12, G750; contrato de la capa B §4.3–§4.5 y
+ * Lo que las pantallas de la fuerza enseñan de lo que dice `:domain` (fase 12, G807; contrato de la capa B §4.3–§4.5 y
  * §6.1), fila a fila: el encuadre según el permiso, dónde está cada grabación, por qué falta subirla, qué dijo «Probar
  * conexión» y cuándo acaba una pasada de subida. Las filas salen del contrato, no del código.
  */
@@ -210,7 +210,7 @@ class StrengthMappingTest : StringSpec({
         ) shouldBe RowRegistry.DEFINITIVE
     }
 
-    "por qué falta subirla, en el orden de G746 al revés" {
+    "por qué falta subirla, en el orden de G803 al revés" {
         val base = StoppedContent.Ready(
             durationMicros = 1L,
             endReason = StrengthEndReason.USER_STOPPED,

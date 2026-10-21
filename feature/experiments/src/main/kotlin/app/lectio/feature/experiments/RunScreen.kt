@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -331,14 +332,17 @@ private fun Prediction(content: RunContent.Ready) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SectionTitle(stringResource(R.string.run_prediction_title))
             Text(predictionProse(content.prediction, content.arms), style = MaterialTheme.typography.bodyLarge)
+            // las notas, en el color de la tarjeta: el gris de la superficie no se lee encima (G638)
+            val onCard = MaterialTheme.colorScheme.onSecondaryContainer
             Note(
                 stringResource(
                     R.string.run_prediction_metric,
                     stringResource(reportMetricLabel(content.prediction.metric)),
                 ),
+                onCard,
             )
             Text(stringResource(verdictText(content.predicted.verdict)), style = MaterialTheme.typography.bodyLarge)
-            Note(stringResource(R.string.run_verdict_and_dispersion))
+            Note(stringResource(R.string.run_verdict_and_dispersion), onCard)
         }
     }
 }
@@ -717,13 +721,19 @@ private fun Figure(
     }
 }
 
-/** Una línea de letra pequeña: el denominador, lo que queda fuera, los avisos. */
+/**
+ * Una línea de letra pequeña: el denominador, lo que queda fuera, los avisos. [color] cambia solo dentro de una
+ * tarjeta con fondo propio, donde el gris de la superficie no se lee.
+ */
 @Composable
-private fun Note(text: String) {
+private fun Note(
+    text: String,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = color,
     )
 }
 

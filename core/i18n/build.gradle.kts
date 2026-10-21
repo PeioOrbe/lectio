@@ -20,7 +20,7 @@ dependencies {
 // de esta tarea, así que un commit que solo cambiara cadenas de otro módulo saldría de la caché sin
 // volver a comprobarlas, también en el CI, que restaura la caché de Gradle. Se declaran a mano.
 val stringResourceFiles = fileTree(rootDir) {
-    include("**/src/main/res/values*/strings.xml")
+    include("**/src/main/res/values*/strings*.xml")
     // El corpus curado también: viaja en el APK y lo lee el usuario, así que la regla 5 vale para
     // él. Si no se declarara, un texto nuevo del corpus no volvería a pasar por ForbiddenClaimsTest.
     include("docs/corpus/**/*.json")

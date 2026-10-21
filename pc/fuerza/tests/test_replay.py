@@ -1,4 +1,4 @@
-"""El modo de prueba: el PC de pega que reproduce un guion (contrato de la capa D, §2; `protocol.md` §3.4; G757).
+"""El modo de prueba: el PC de pega que reproduce un guion (contrato de la capa D, §2; `protocol.md` §3.4; G814).
 
 Casi todo, contra el servicio de verdad con un guion, como los demás tests del directo. Con un ack por registro
 (`ack_interval = 0`), lo que el PC manda por un fotograma llega antes de su ack: `Tablet.frame` devuelve justo eso, y

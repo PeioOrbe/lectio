@@ -28,7 +28,7 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
- * La cámara frontal de CameraX con **su propio `LifecycleOwner`** (fase 12, contrato de la capa B, §4.1, G743): en
+ * La cámara frontal de CameraX con **su propio `LifecycleOwner`** (fase 12, contrato de la capa B, §4.1, G800): en
  * `STARTED` mientras haya encuadre o captura y en `CREATED` el resto del tiempo, sin pasar nunca por `DESTROYED`,
  * porque vive lo que el proceso. Si la cámara se enlazara al de una pantalla, navegar a la de grabación la cerraría.
  *
@@ -112,7 +112,7 @@ internal fun viewfinderPreview(request: VideoRequest): Preview = Preview.Builder
     .build()
 
 /**
- * La lectura del color de un disco (capa E, G769): a 16:9 como el encuadre —así ven lo mismo y su recuadro central es
+ * La lectura del color de un disco (capa E, G826): a 16:9 como el encuadre —así ven lo mismo y su recuadro central es
  * el que pinta la pantalla (`ColorSampleBox`)—, pequeña, en `YUV_420_888` y con solo el último fotograma, que para una
  * media de unos miles de píxeles no hace falta más. Solo se enlaza mientras se lee, junto al encuadre.
  */

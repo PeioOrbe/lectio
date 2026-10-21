@@ -288,6 +288,63 @@ class HeadingCleanerTest : StringSpec({
         cleaner.id shouldBe CleanerIds.HEADINGS
     }
 
+    /**
+     * B1 y B3 de la revisión de la capa B: en un EPUB los títulos vienen marcados, y adivinarlos por el patrón
+     * hacía capítulos que el libro no tiene y duplicaba el título que el índice ya había puesto. El mismo
+     * documento sin la marca de estructura sí los promueve: así se ve que la fila no pasa por nada.
+     */
+    "con estructura propia (un EPUB) no se adivina ningún título: los marcados se quedan y nada más" {
+        val lines = Docs.plain(
+            "Capítulo 3" to LineBreak.PARAGRAPH,
+            "1. El problema" to LineBreak.PARAGRAPH,
+            "Texto del primer apartado, con su punto final." to LineBreak.PARAGRAPH,
+            "2. La hipótesis" to LineBreak.PARAGRAPH,
+            "Texto del segundo apartado." to LineBreak.PARAGRAPH,
+            "IV. La fijación ocular" to LineBreak.PARAGRAPH,
+            "Capítulo aparte merece su madre." to LineBreak.PARAGRAPH,
+            "Bibliografía" to LineBreak.PARAGRAPH,
+            REFERENCES.first() to LineBreak.PARAGRAPH,
+        ).mapPages { p ->
+            // el título que el índice reclamó ya llega como tal, como lo deja el extractor del EPUB
+            p.copy(lines = listOf(p.lines[0].copy(role = LineRole.HEADING, headingLevel = 1)) + p.lines.drop(1))
+        }
+        val structured = lines.copy(meta = lines.meta.copy(structured = true))
+
+        val result = cleaner.clean(structured)
+
+        result.doc shouldBe structured
+        result.removed.shouldBeEmpty()
+        result.affected shouldBe 0
+        DocumentComposer.compose(result.doc).headings shouldContainExactly listOf(Heading("Capítulo 3", 1, 0))
+        // sin la marca, la detección de §3.7 sigue como estaba
+        headings(cleaner.clean(lines).doc) shouldContainExactly listOf(
+            "Capítulo 3" to 1,
+            "1. El problema" to 1,
+            "2. La hipótesis" to 1,
+            "IV. La fijación ocular" to 1,
+            "Capítulo aparte merece su madre." to 1,
+            "Bibliografía" to 1,
+        )
+    }
+
+    /** B1: el título de un capítulo escrito en un `<p>`, detrás de la etiqueta del índice, no da «X · X». */
+    "con estructura propia, el párrafo que repite el título del índice no se vuelve otro título" {
+        val doc = Docs.plain(
+            "Capítulo 1" to LineBreak.PARAGRAPH,
+            "Capítulo 1" to LineBreak.PARAGRAPH,
+            "Era de noche y nadie hablaba en la casa." to LineBreak.PARAGRAPH,
+        ).let { d ->
+            d.copy(meta = d.meta.copy(structured = true)).mapPages { p ->
+                p.copy(lines = listOf(p.lines[0].copy(role = LineRole.HEADING, headingLevel = 1)) + p.lines.drop(1))
+            }
+        }
+
+        val composed = DocumentComposer.compose(cleaner.clean(doc).doc)
+
+        composed.headings shouldContainExactly listOf(Heading("Capítulo 1", 1, 0))
+        composed.body shouldBe "Capítulo 1\nEra de noche y nadie hablaba en la casa."
+    }
+
     "la configuración rechaza valores sin sentido" {
         runCatching { HeadingConfig(maxWords = 0) }.isFailure shouldBe true
         runCatching { HeadingConfig(minSizeRatio = 0.9f) }.isFailure shouldBe true

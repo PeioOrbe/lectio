@@ -17,14 +17,14 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * «Sesión terminada» (G750; maqueta «Al parar»), en oscuro y en la tableta: el PC la tiene entera por el directo o por
+ * «Sesión terminada» (G807; maqueta «Al parar»), en oscuro y en la tableta: el PC la tiene entera por el directo o por
  * la subida; falta subirla y se está subiendo, con su barra; falta y el PC no responde; falta, paró la batería y la
  * última subida no cuadró; espera a que suba otra; perdida tras cerrarse mal; y una que no se pudo leer.
  *
  * En todas esas, sin análisis en vivo: «sin analizar» junto a la duración, que no lo hubo, y que la grabación se queda
  * en la tableta (contrato §4.3).
  *
- * **Con análisis en vivo** (capa D, G760): provisional, con preguntas del final y poco fiable, subiéndose (maqueta «Al
+ * **Con análisis en vivo** (capa D, G817): provisional, con preguntas del final y poco fiable, subiéndose (maqueta «Al
  * parar»); definitivo; del modo de prueba; una pregunta del final, contestándose; y con la letra al 200 %.
  *
  * Y lo de la revisión de la fase: una sin ningún fotograma (L2-8), una pendiente con el PC en modo de prueba (L4-2) y

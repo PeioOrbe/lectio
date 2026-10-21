@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.map
 
 /**
  * Las sesiones de fuerza de la capa B sobre `strength.db` (fase 12, contrato de la capa B, §4.6; docs/03 §7), con los
- * traductores de `StrengthMappers`, que son los únicos (G718).
+ * traductores de `StrengthMappers`, que son los únicos (G775).
  *
  * **Escrituras puntuales y nunca la fila entera**: la grabación —los cortes del directo, el cierre— y la subida —su
  * estado y sus intentos— corren a la vez sobre la misma sesión, y cada una escribe sus columnas con su `UPDATE`

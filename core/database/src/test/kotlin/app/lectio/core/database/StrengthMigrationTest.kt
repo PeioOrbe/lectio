@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
  * Las migraciones de `strength.db` (docs/03 §4 y §7), con su propio [MigrationTestHelper], como `timing.db` lleva el
  * suyo en `MigrationTest`: las versiones de cada base avanzan por separado.
  *
- * **En su propia clase, y no como un caso más de `MigrationTest`, a propósito** (docs/09 G706): la fase 11 añade ahí
+ * **En su propia clase, y no como un caso más de `MigrationTest`, a propósito** (docs/09 G763): la fase 11 añade ahí
  * el de la v12 de `lectio.db` en su rama, y un fichero que las dos fases tocan a la vez es un conflicto en la
  * integración. Aquí no entra nada de la lectura.
  *
@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
  * migrar nada; y la guarda de la regla 3 —cada salto de versión tiene su `Migration`—, que hoy pasa con la lista
  * vacía y se pone en rojo en cuanto alguien suba [StrengthDatabase.VERSION] sin escribir la suya. **Cada versión
  * nueva añade aquí su caso con filas dentro, aunque no haya llegado a la de publicación**: Lectio dev graba con esta
- * base sesiones reales del usuario (G701, G705).
+ * base sesiones reales del usuario (G758, G762).
  *
  * El helper va con `AndroidSQLiteDriver`, como el de `MigrationTest`: el de `SupportSQLiteOpenHelper` falla en
  * Windows antes de abrir nada.

@@ -60,7 +60,7 @@ import app.lectio.domain.strength.LiveLinkState
 import kotlinx.coroutines.launch
 
 /**
- * La pantalla de grabación, sin estado (fase 12, G750 y G760; maquetas «Grabando sin PC», «En serie, B», «Entre
+ * La pantalla de grabación, sin estado (fase 12, G807 y G817; maquetas «Grabando sin PC», «En serie, B», «Entre
  * series, A» y «La duda»), **en oscuro** con el tema del lector: se mira desde el rack, a un par de metros, y una
  * pantalla clara deslumbra y gasta más.
  *
@@ -69,7 +69,7 @@ import kotlinx.coroutines.launch
  *
  * - **Sin recuento**, el tiempo grabado en grande, y por qué no hay recuento: sin PC, o con un PC que todavía no ha
  *   mandado ningún análisis.
- * - **En serie**, el recuento enorme —en curso, no un resultado (G726)—, con el ejercicio y la carga provisionales y de
+ * - **En serie**, el recuento enorme —en curso, no un resultado (G783)—, con el ejercicio y la carga provisionales y de
  *   dónde sale la carga; el tiempo pasa a la cabecera.
  * - **En el descanso**, la serie cerrada arriba, con su origen y «sin confirmar» en lo dudoso, y el descanso corriendo
  *   debajo, con la pausa congelada que la cerró; o, si hay una duda de esa serie, la duda, con el descanso en la

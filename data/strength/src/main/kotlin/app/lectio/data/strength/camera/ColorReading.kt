@@ -9,7 +9,7 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.CompletableDeferred
 
 /**
- * Una lectura del color en curso (fase 12, capa E, G769): el `ImageAnalysis` que `StrengthCameraController.sampleColor`
+ * Una lectura del color en curso (fase 12, capa E, G826): el `ImageAnalysis` que `StrengthCameraController.sampleColor`
  * enlaza junto al encuadre **solo mientras lee**, con su analizador y su hilo. **Sin test, a propósito**, como el resto
  * del pegamento con CameraX: lo que decide qué color sale —[colorBox], [ColorFrames] y [jfifToArgb]— es puro y lo
  * tiene.

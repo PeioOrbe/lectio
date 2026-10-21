@@ -30,7 +30,7 @@ data class ExerciseVerdict(
 object ExerciseVerdicts {
     /**
      * El veredicto de una serie con [reps], contra el umbral del ejercicio congelado en la sesión
-     * (`exerciseDoubtThreshold`, G720). Decide la tableta y no el PC, que solo da su confianza rep a rep (G723).
+     * (`exerciseDoubtThreshold`, G777). Decide la tableta y no el PC, que solo da su confianza rep a rep (G780).
      *
      * La confianza se compara en doble precisión: en la frontera exacta, el redondeo de la suma puede dejarla un ulp
      * por debajo del umbral, y entonces se pregunta. Preguntar de más cuesta un toque; dar por buena una duda,

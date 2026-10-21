@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 /**
- * El JSON de formato de `LFZ1` (G741; contrato de la capa B, §2.1 y §11; `pc/fuerza/protocol.md` §1.2): el escritor de
+ * El JSON de formato de `LFZ1` (G798; contrato de la capa B, §2.1 y §11; `pc/fuerza/protocol.md` §1.2): el escritor de
  * Kotlin da **exactamente** los bytes del ejemplo del contrato, que son los que escribe el de Python; al leer, una
  * clave que falte es un error y una que no se conoce se ignora; y lo que el lector del PC rechazaría no se construye
  * aquí.

@@ -4,7 +4,7 @@ import androidx.room.Embedded
 import androidx.room.Relation
 
 /*
- * Lo que leen juntos el registro y el panel de la fuerza (fase 12, capa E, G769): una sesión con sus series y las reps
+ * Lo que leen juntos el registro y el panel de la fuerza (fase 12, capa E, G826): una sesión con sus series y las reps
  * de esas series —y, para su registro, con sus dudas—. **No son tablas** ni cambian el esquema: son la forma de una
  * lectura de `StrengthDao`, que Room hace en una sola transacción (`@Transaction` con `@Relation`), de modo que unas
  * series nunca llegan con las reps de otras aunque `StrengthDao.replaceSets` las sustituya mientras se lee.

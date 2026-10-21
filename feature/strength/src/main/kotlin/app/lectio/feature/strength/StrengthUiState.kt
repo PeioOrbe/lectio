@@ -13,14 +13,14 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /*
- * La sección de la fuerza antes de grabar (fase 12, G750; contrato de la capa B §6.1; maquetas «La sección» y «Sin
+ * La sección de la fuerza antes de grabar (fase 12, G807; contrato de la capa B §6.1; maquetas «La sección» y «Sin
  * PC»): el encuadre, el PC, la batería, «Grabar» y las últimas sesiones, en valores de presentación. Lo que decide cada
  * cosa es de `:domain` —`PcStatus`, `StrengthPreflight`, `UploadPendingRecording`—; aquí solo se traduce.
  *
  * **Nada de lo que se enseña es un resultado**: de cada sesión se dicen su fecha, lo que duró el vídeo, cómo está su
- * registro —definitivo, provisional o «sin analizar» si no hubo análisis (capa D, G760)— y dónde está la grabación
+ * registro —definitivo, provisional o «sin analizar» si no hubo análisis (capa D, G817)— y dónde está la grabación
  * (CLAUDE.md regla 2, docs/00 P1). Ni series, ni reps, ni cargas: eso es del registro de cada sesión, que se abre
- * tocando su fila (capa E, G768).
+ * tocando su fila (capa E, G825).
  */
 
 /** El permiso de la cámara, como lo sabe la pantalla (lo pide al entrar, §6.1). */

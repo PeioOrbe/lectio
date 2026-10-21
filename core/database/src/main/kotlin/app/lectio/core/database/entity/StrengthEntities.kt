@@ -24,14 +24,14 @@ import java.time.Instant
  * `StrengthRecords.kt`, con los mismos campos, los mismos nombres, los mismos tipos y los mismos nulos. **Lo que
  * significa cada campo está escrito una vez, en su registro**; aquí solo lo que es de la tabla —claves, índices y
  * su porqué—, para que dos descripciones de lo mismo no se separen (G309). Los traductores de un lado a otro son
- * los de `:data:strength`, los únicos del proyecto (G718).
+ * los de `:data:strength`, los únicos del proyecto (G775).
  *
  * Los enums se guardan por su nombre, como todos (G433): un valor nuevo va al final y ninguno se renombra. Los
  * instantes de pared, en milisegundos (`Converters`). Los `…Micros`, tal cual: son tiempo del vídeo en
- * microsegundos —instantes desde su primer fotograma, PTS − PTS₀ (G719), o lo que dura—, no horas, y ninguna
+ * microsegundos —instantes desde su primer fotograma, PTS − PTS₀ (G776), o lo que dura—, no horas, y ninguna
  * consulta los mezcla con las de pared.
  *
- * Ninguna tabla de aquí nombra una de `lectio.db` (docs/09 G701): ni un texto, ni una sesión de lectura, ni un
+ * Ninguna tabla de aquí nombra una de `lectio.db` (docs/09 G758): ni un texto, ni una sesión de lectura, ni un
  * trozo.
  */
 
@@ -45,7 +45,7 @@ import java.time.Instant
  *
  * El índice de [startedAt] es el de sus dos lecturas en orden: la lista de sesiones y la exportación.
  *
- * **Lo que no está, a propósito** (G713): los descansos, el tempo, cuántas reps fueron completas y el tonelaje.
+ * **Lo que no está, a propósito** (G770): los descansos, el tempo, cuántas reps fueron completas y el tonelaje.
  * Se derivan de las series y de las reps; guardarlos sería guardar dos veces lo mismo.
  */
 @Entity(tableName = "strength_session", indices = [Index("startedAt")])
@@ -78,7 +78,7 @@ data class StrengthSessionEntity(
  * sin ella.
  *
  * **La pasada que da el registro la sustituye entera** —las series de la sesión con sus reps—, en una transacción
- * (`StrengthDao.replaceSets`, G714). Por eso nada de lo que el usuario contestó cuelga de aquí: las dudas nombran
+ * (`StrengthDao.replaceSets`, G771). Por eso nada de lo que el usuario contestó cuelga de aquí: las dudas nombran
  * su serie sin clave ajena ([StrengthDoubtEntity]).
  *
  * **Un solo índice, y único**, sobre (`sessionId`, `orderIndex`): hace verdad que una sesión no tiene dos series en
@@ -156,12 +156,12 @@ data class StrengthRepEntity(
 /**
  * Una pregunta sobre una serie (`StrengthDoubtRecord`): la que hizo el detector en un descanso o al terminar, o la
  * que abrió el usuario. **Toda intervención del usuario deja su fila**, también confirmar lo que se le enseñó
- * (G714): es la materia del criterio de la fase (encargo §5).
+ * (G771): es la materia del criterio de la fase (encargo §5).
  *
  * Cuelga de su **sesión** con `CASCADE`; el índice de [sessionId] es el de esa clave y el de
  * `StrengthDao.doubtsOf`.
  *
- * [setId] y [reaskOf] **no son claves ajenas, a propósito** (G714):
+ * [setId] y [reaskOf] **no son claves ajenas, a propósito** (G771):
  * - La pasada que da el registro sustituye las series (`StrengthDao.replaceSets`). Con una clave ajena a la serie,
  *   `CASCADE` se llevaría lo que el usuario contestó, `SET NULL` borraría a qué serie se preguntó y `RESTRICT`
  *   impediría la sustitución. Sin ella, la duda se queda con el id de una serie que puede ya no existir, y se
@@ -201,7 +201,7 @@ data class StrengthDoubtEntity(
 
 /**
  * El peso corporal, apuntado a mano (`BodyWeightRecord`, encargo §2). No cuelga de ninguna sesión: vale para las
- * que empiezan a menos de `bodyWeightValidityDays` de él, antes o después (G716), así que se busca por fecha, y de
+ * que empiezan a menos de `bodyWeightValidityDays` de él, antes o después (G773), así que se busca por fecha, y de
  * ahí el índice de [recordedAt].
  */
 @Entity(tableName = "body_weight", indices = [Index("recordedAt")])

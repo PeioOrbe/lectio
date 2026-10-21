@@ -3,7 +3,7 @@ package app.lectio.domain
 import java.time.Instant
 
 /**
- * La actividad de varias bases como una sola (fase 12, docs/09 G712): el instante más reciente de todas, o null si
+ * La actividad de varias bases como una sola (fase 12, docs/09 G769): el instante más reciente de todas, o null si
  * ninguna tiene nada.
  *
  * Existe porque «hubo actividad» decide si hoy se escribe la copia diaria (docs/10 §24c), y hasta la fase 12 solo se

@@ -15,13 +15,13 @@ import java.time.Instant
  * se cierra como `INTERRUPTED_PROCESS`, con `endedAt` ahora —es cuándo se descubrió, no cuándo dejó de grabarse—, la
  * duración del último fotograma entero del fichero (null si no tiene ninguno) y la subida:
  *
- * - `PENDING` si el fichero tiene algún fotograma entero: lo grabado se lee hasta el último registro bueno (G741), y el
+ * - `PENDING` si el fichero tiene algún fotograma entero: lo grabado se lee hasta el último registro bueno (G798), y el
  *   PC no tiene una copia que se sepa exacta.
  * - `LOST` si no hay fichero o el que hay no se puede leer —su cabecera está rota—: lo que se grabara, si se grabó
  *   algo, ya no se puede subir.
  * - `NOT_NEEDED` si el fichero se lee y no tiene ningún fotograma —una cabecera sola—: no se grabó nada, así que no
  *   hay nada que subir ni nada perdido. Es lo mismo que al parar en orden sin ningún fotograma (`StopStrengthSession`,
- *   G746).
+ *   G803).
  *
  * **Las dudas pendientes** de las sesiones que cierra, y de cualquier otra ya terminada que no sea la que todavía
  * pregunta —la sesión en vivo de la última parada, [StrengthRecorder.lastStopped]—, pasan a `UNANSWERED`: nadie las va
@@ -32,7 +32,7 @@ import java.time.Instant
  *
  * **Las cerradas pendientes de subir cuyo fichero no está pasan a `LOST`** (L5-3), sin PC ni emparejamiento: desde
  * esta tableta no se podrán subir nunca, y saberlo solo pide mirar el disco. Es lo normal tras restaurar una copia en
- * otra tableta —la copia lleva la fila y no la grabación, ni el token (G748)—, y sin esto la sesión seguiría diciendo
+ * otra tableta —la copia lleva la fila y no la grabación, ni el token (G805)—, y sin esto la sesión seguiría diciendo
  * «Pendiente de subir» hasta emparejar un PC, que es lo único que le hacía mirar ([UploadPendingRecording]). Igual que
  * allí: los intentos como estaban, `no_file` y la hora de ahora. Solo las cerradas: el fichero de una abierta es de la
  * grabación.

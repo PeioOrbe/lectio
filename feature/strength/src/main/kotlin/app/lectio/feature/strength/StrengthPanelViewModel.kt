@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * El panel de la fuerza (fase 12, capa E, G768): el de las últimas [StrengthPanel.DEFAULT_WEEKS] semanas, al día
+ * El panel de la fuerza (fase 12, capa E, G825): el de las últimas [StrengthPanel.DEFAULT_WEEKS] semanas, al día
  * (`ObserveStrengthPanel` vuelve a calcularlo cuando cambia lo que lee: una serie corregida, un peso apuntado), y la
  * pestaña que se mira. **No calcula nada**: el panel entero es del motor.
  */

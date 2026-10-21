@@ -6,7 +6,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
- * Entrada de navegación del panel de la fuerza (destino `StrengthPanel`; fase 12, capa E, G768). Cuelga de Fuerza, y
+ * Entrada de navegación del panel de la fuerza (destino `StrengthPanel`; fase 12, capa E, G825). Cuelga de Fuerza, y
  * atrás ([onBack]) vuelve a ella.
  */
 @Composable

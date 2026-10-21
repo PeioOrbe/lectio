@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Lo que se puede tocar en la sección (G750; contrato de la capa B §6.1): sin PC, el botón dice «Grabar sin PC» y
+ * Lo que se puede tocar en la sección (G807; contrato de la capa B §6.1): sin PC, el botón dice «Grabar sin PC» y
  * graba igual; sin permiso de cámara no se puede grabar y se ofrece pedirlo; y mientras se empieza, no se puede volver
  * a tocar.
  */

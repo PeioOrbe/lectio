@@ -3,7 +3,7 @@ package app.lectio.engine.strength
 import kotlin.math.abs
 
 /**
- * Vuelve a casar las series provisionales con las de la pasada definitiva (G714, encargo §3). Si el directo tuvo
+ * Vuelve a casar las series provisionales con las de la pasada definitiva (G771, encargo §3). Si el directo tuvo
  * huecos, la tableta sube la grabación entera y esa pasada **sustituye** a la provisional; lo que el usuario confirmó
  * en los descansos se conserva si su serie vuelve a encontrarse en el mismo instante del vídeo, con una tolerancia
  * (`reconciliationToleranceMillis`, 2 s 🟦 de fábrica), y si no, se vuelve a preguntar al terminar.
@@ -14,7 +14,7 @@ import kotlin.math.abs
  * candidato. Lo que sí garantiza siempre es que no deja sin casar a dos series que se podían casar.
  *
  * Empareja **series**, cada una con su inicio, y no dudas: una duda se casa a través de la serie por la que pregunta,
- * y la que se queda sin serie se vuelve a preguntar enlazando la anterior (`reaskOf`, G714).
+ * y la que se queda sin serie se vuelve a preguntar enlazando la anterior (`reaskOf`, G771).
  *
  * Lo que **no** hace: no compara nada más que el inicio —ni el ejercicio ni las reps, que son justo lo que la pasada
  * definitiva puede haber corregido— y no decide qué se hace con una duda sin casar.

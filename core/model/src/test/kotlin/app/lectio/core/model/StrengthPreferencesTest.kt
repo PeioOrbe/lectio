@@ -16,7 +16,7 @@ import io.kotest.property.arbitrary.string
 import io.kotest.property.checkAll
 
 /**
- * Los ajustes de la fuerza (G702): lo que hace [StrengthPreferences.coherent] —acotar sin inventar— y que el
+ * Los ajustes de la fuerza (G759): lo que hace [StrengthPreferences.coherent] —acotar sin inventar— y que el
  * congelado de una sesión sale de los ajustes ya coherentes.
  */
 class StrengthPreferencesTest : StringSpec({

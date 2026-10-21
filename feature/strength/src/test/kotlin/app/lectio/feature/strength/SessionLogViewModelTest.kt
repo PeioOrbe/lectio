@@ -28,7 +28,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /**
- * El registro de una sesión (capa E, G768) con los casos de uso de verdad ([StrengthWorld]), en lo que no se ve en una
+ * El registro de una sesión (capa E, G825) con los casos de uso de verdad ([StrengthWorld]), en lo que no se ve en una
  * captura: «Ver clip» de uno en uno y **el clip borrado de la tableta** al cerrarlo y al salir con él abierto —los
  * clips viven en el PC—, cada resultado por lo que es, y «Corregir esta serie», que escribe la corrección y el registro
  * la enseña al volver a emitir. Y, desde la capa C, las preguntas que quedan, que se contestan aquí.

@@ -4,7 +4,7 @@ import java.io.File
 import kotlinx.coroutines.flow.first
 
 /**
- * «Ver clip» (fase 12, capa E, G767; encargo §3): el clip de una serie, pedido al PC, que es donde viven los clips —ni
+ * «Ver clip» (fase 12, capa E, G824; encargo §3): el clip de una serie, pedido al PC, que es donde viven los clips —ni
  * en la tableta, ni en el respaldo, ni en la exportación—. La tableta solo guarda su nombre y su SHA-256, y con ese
  * SHA-256 se comprueba lo que llega ([StrengthPcLink.downloadClip]).
  *

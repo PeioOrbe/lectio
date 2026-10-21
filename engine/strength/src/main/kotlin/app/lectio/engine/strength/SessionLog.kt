@@ -15,7 +15,7 @@ import app.lectio.core.model.StrengthSessionRecord
 import app.lectio.core.model.StrengthSetRecord
 
 /**
- * El registro de una sesión, para su pantalla (docs/07 §11, G766), y **sin texto**: las series en orden, agrupadas por
+ * El registro de una sesión, para su pantalla (docs/07 §11, G823), y **sin texto**: las series en orden, agrupadas por
  * ejercicio consecutivo, cada una con sus valores y de dónde salen, cómo se contestó lo que se preguntó de ella, el
  * tempo de cada rep, lo que se resume de sus reps y el descanso que la sigue. Las frases las pone la pantalla. No se
  * guarda nada: todo se deriva de la sesión, de sus dudas y de los pesos apuntados.
@@ -25,7 +25,7 @@ import app.lectio.core.model.StrengthSetRecord
  *   días que congeló): la carga de sus dominadas, con la fecha en que se apuntó; null sin ninguno en plazo.
  * @property groups las series, en su orden y partidas por ejercicio consecutivo.
  * @property otherAnswers las dudas de la sesión que no son de ninguna de sus series —la serie por la que preguntaban ya
- *   no está, o no la dicen—, en el orden en que llegan: lo que se contestó no se pierde aunque su serie sí (G714).
+ *   no está, o no la dicen—, en el orden en que llegan: lo que se contestó no se pierde aunque su serie sí (G771).
  * @property loadAudit la cuenta del criterio 1 de la fase en esta sesión ([LoadAudit]): cuántas cargas dio el detector
  *   por seguras, cuántas revisó el usuario y cuántas no eran la que dio. El registro es su dueño: la enseña en una
  *   línea, y la exportación escribe la misma cuenta sobre los CSV.
@@ -173,7 +173,7 @@ sealed interface LoggedLoad {
         val origin: LoadOrigin,
     ) : LoggedLoad
 
-    /** Las dominadas, con el peso corporal vigente de la sesión, que es su carga (G716). */
+    /** Las dominadas, con el peso corporal vigente de la sesión, que es su carga (G773). */
     data class BodyWeight(val entry: BodyWeightRecord) : LoggedLoad
 
     /** Las dominadas sin ningún peso corporal en plazo: «sin introducir». */
@@ -189,7 +189,7 @@ sealed interface LoggedLoad {
 
 /**
  * Lo que se puede decir de una carga sin medir **desde los discos leídos** (`discsRead`), y nada más: las razones de la
- * duda ([LoadDoubt]) no se guardan, así que de la tarjeta o de la confianza no se dice nada (G766). Una razón que no se
+ * duda ([LoadDoubt]) no se guardan, así que de la tarjeta o de la confianza no se dice nada (G823). Una razón que no se
  * guarda, dicha después, sería una inventada.
  */
 sealed interface DiscsNote {

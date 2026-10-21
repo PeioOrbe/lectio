@@ -25,7 +25,7 @@ import java.time.Clock
 import kotlinx.coroutines.CancellationException
 
 /**
- * Lo que una sesión en vivo escribe de su sesión (fase 12, contrato de la capa D, §4.1; G759): apuntar su analizador,
+ * Lo que una sesión en vivo escribe de su sesión (fase 12, contrato de la capa D, §4.1; G816): apuntar su analizador,
  * cerrar una serie, contestar, corregir, enseñar una duda y cerrar las que quedan. **La misma regla en el descanso, al
  * terminar y sin la sesión en vivo**: la usan el actor ([LiveMachine]) y, cuando el proceso murió o ya se salió de
  * «Sesión terminada», [AnswerStrengthDoubt] con un [ledger] leído de la base y sin lecturas ([live] a false).
@@ -70,7 +70,7 @@ internal class LiveCore(
     /**
      * El analizador de la sesión, **en cuanto llega** (L2-9): se apunta en su fila aunque todavía no haya ninguna
      * serie, y solo si no tiene ninguno. Cuál es el de la sesión lo decide [DetectionGate] —el primero—; esto solo lo
-     * escribe. Antes se escribía con la primera serie (G722), y una sesión analizada que no tuvo ninguna se quedaba
+     * escribe. Antes se escribía con la primera serie (G779), y una sesión analizada que no tuvo ninguna se quedaba
      * diciendo que no hubo análisis, o, si era del modo de prueba, sin que se supiera que lo era.
      */
     suspend fun adoptAnalyzer(analyzer: PcEvent.Analyzer) {
@@ -80,7 +80,7 @@ internal class LiveCore(
     /**
      * Cierra una serie de [reps]: la juzga `SetJudge` con todas las series de la sesión y todas las lecturas, y escribe
      * en **una transacción** la serie, sus reps —`repIndex` 0, 1…— y sus dudas, pendientes y del detector, con el
-     * analizador de la sesión si todavía no tiene ninguno (G722). Con [atStop], todas las dudas van al final.
+     * analizador de la sesión si todavía no tiene ninguno (G779). Con [atStop], todas las dudas van al final.
      */
     suspend fun closeSet(
         reps: List<RepObservation>,
@@ -153,7 +153,7 @@ internal class LiveCore(
      * «Las cargas de hoy» (capa C2a): «Están bien» sobre las series [setIds]. De cada una que tenga carga —detectada o
      * arrastrada, con número—, ninguna duda de la carga pendiente —esa se contesta, no se confirma por encima— y
      * ninguna confirmación suya ya hecha con esa misma carga —dos toques no dejan dos filas—, el usuario confirma la
-     * carga como en «Corregir esta serie» ([correct]): una duda **del usuario** `CONFIRMED` por serie (G714), que no
+     * carga como en «Corregir esta serie» ([correct]): una duda **del usuario** `CONFIRMED` por serie (G771), que no
      * ocupa puesto en el tope ni cuenta para «poco fiable». Una detectada pasa a confirmada; una arrastrada **sigue
      * arrastrada** (`AnswerRules`), y lo que dice que el usuario la miró es su duda. Las demás no hacen nada. Devuelve
      * lo que hizo cada confirmación, en el orden de [setIds].
@@ -221,7 +221,7 @@ internal class LiveCore(
      * las que abre volver a juzgar las de detrás, cada una con su serie y al final. La duda va antes que las series a
      * propósito: si el proceso muere entre las dos, queda la respuesta del usuario apuntada y la serie todavía «sin
      * confirmar», que no cuenta en ningún total, y su tramo «por confirmar», que es lo prudente; al revés quedaría una
-     * serie corregida sin la intervención que la corrigió (G714).
+     * serie corregida sin la intervención que la corrigió (G771).
      */
     private suspend fun apply(
         set: StrengthSetRecord,

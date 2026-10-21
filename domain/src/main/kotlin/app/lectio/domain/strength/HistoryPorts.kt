@@ -8,7 +8,7 @@ import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 /*
- * Los puertos de lo que queda de una sesión de fuerza (fase 12, capa E, G767): su registro, sus clips, el panel, el
+ * Los puertos de lo que queda de una sesión de fuerza (fase 12, capa E, G824): su registro, sus clips, el panel, el
  * peso corporal y el color de los discos. Los implementa `:data:strength`. Los del enlace con el PC (los clips y el
  * borrado de su grabación) están en `StrengthPcLink`, y el borrado de la de la tableta en `RecordingFiles`.
  */

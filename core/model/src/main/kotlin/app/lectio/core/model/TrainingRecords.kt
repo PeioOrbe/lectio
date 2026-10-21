@@ -78,9 +78,16 @@ data class UserProfileRecord(
     val maxWpmEverRecorded: Int,
     /** La mejor comprensión de esas mismas sesiones; null si no hay ninguna. */
     val bestComprehension: Double?,
-    /** Sesiones cerradas, completas o no. */
+    /**
+     * Sesiones cerradas que entrenan, completas o no: todas menos las del lector cómodo
+     * ([ReadingMode.COMFORT], G578), que se cierran sin sumar a ninguno de los tres totales
+     * (`SessionLifecycle.addsToTotals`). Por eso, con lecturas en páginas, no cuenta todas las sesiones
+     * cerradas de `sessions.csv`.
+     */
     val totalSessions: Int,
+    /** El tiempo activo de esas mismas sesiones; el leído en páginas no suma (G578). */
     val totalActiveMillis: Long,
+    /** Las palabras presentadas en esas mismas sesiones; las leídas en páginas no suman (G578). */
     val totalWordsProcessed: Long,
     /**
      * La palanca que el adaptativo mueve contra una meseta (docs/04 §6.5, punto 2). Nace con

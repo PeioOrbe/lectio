@@ -16,7 +16,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /**
- * La pantalla de grabación (G750; contrato de la capa B §6.1): mira la grabación del proceso, no es su dueña. El tiempo
+ * La pantalla de grabación (G807; contrato de la capa B §6.1): mira la grabación del proceso, no es su dueña. El tiempo
  * que corre sale del reloj monótono desde el primer fotograma; parar es mantener pulsado, y atrás no para; y acabe como
  * acabe —a mano, por la batería o por la cámara—, va a «Sesión terminada».
  */

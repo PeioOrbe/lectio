@@ -19,13 +19,13 @@ import kotlinx.coroutines.withContext
  *    conexión se cancela y se espera a que su flujo se acabe. Como mucho `EventRelay.DRAIN_WAIT_MILLIS`.
  * 5. **El final, al actor**, detrás de todo lo anterior: cierra la serie abierta con sus dudas al final, pasa al final
  *    las del descanso que nadie contestó y dice cómo acabó lo contado en vivo.
- * 6. Si hace falta subir la grabación (G746, [uploadStateAfterStop], sin cambios) y `finish` de la fila.
+ * 6. Si hace falta subir la grabación (G803, [uploadStateAfterStop], sin cambios) y `finish` de la fila.
  * 7. **`markDefinitive`** solo con todas las condiciones de [notDefinitive]; si no, el registro sigue `PROVISIONAL` y
  *    lo hará definitivo la pasada del fichero (capas C y E).
  * 8. La sesión en vivo sigue contestando las dudas del final ([StrengthRecorder.lastStopped]), y la grabación deja de
  *    ser la activa.
  *
- * **`NOT_NEEDED` solo si el PC tiene una copia exacta** (G746): una sola conexión, ningún hueco y el `ack` final a
+ * **`NOT_NEEDED` solo si el PC tiene una copia exacta** (G803): una sola conexión, ningún hueco y el `ack` final a
  * tiempo con un SHA-256 **igual** al del fichero de la tableta. Con las tres cosas, el `live-1.lfz` del PC es el
  * fichero de la tableta byte a byte (`protocol.md` §3.3), y subirlo otra vez sería gastar gigas. En cualquier otro
  * caso, `PENDING`: sin directo, con un corte, con un `ack` que no llegó o con un SHA-256 distinto. **Sin ningún
@@ -139,7 +139,7 @@ class StopStrengthSession(
          * guion y no una medida, y una sesión analizada por él no se hace definitiva nunca.
          *
          * Es **un alias** de [StrengthDefinitions.REPLAY_ANALYZER_PREFIX], que es donde vive desde la capa E porque lo
-         * miran la parada y el panel, y tienen que decir lo mismo (G309, G766). Queda para quien todavía lo nombra por
+         * miran la parada y el panel, y tienen que decir lo mismo (G309, G823). Queda para quien todavía lo nombra por
          * aquí —«Sesión terminada»—; lo nuevo nombra el de `:core:model`.
          */
         const val REPLAY_ANALYZER_PREFIX = StrengthDefinitions.REPLAY_ANALYZER_PREFIX
@@ -171,7 +171,7 @@ data class StoppedStrengthSession(
 )
 
 /**
- * La regla de G746, sola para poder probarla fila a fila: `NOT_NEEDED` con una sola conexión, ningún hueco y un `ack`
+ * La regla de G803, sola para poder probarla fila a fila: `NOT_NEEDED` con una sola conexión, ningún hueco y un `ack`
  * **final** con el SHA-256 del fichero de la tableta (en mayúsculas o minúsculas, que son el mismo); `PENDING` si falta
  * cualquiera de las tres. Y `NOT_NEEDED` también sin ningún fotograma escrito, porque entonces no hay nada que subir.
  */

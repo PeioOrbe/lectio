@@ -20,7 +20,8 @@ import java.time.Instant
  *
  * Por [finish] pasa cada cierre, y por eso es aquí donde el perfil suma sus totales (docs/03 §2.8,
  * fase 5): sesiones cerradas, completas o no, su tiempo activo y sus palabras, en la misma
- * transacción que cierra la sesión ([SessionRepository.close]).
+ * transacción que cierra la sesión ([SessionRepository.close]). **Menos las del lector cómodo**
+ * ([ReadingMode.COMFORT], G578): leer en páginas no es entrenar, y lo decide [finish] y no la base.
  *
  * Desde la fase 6 también las sesiones con plan (`FULL`, `SHORT`): las abre [StartTrainingSession] con
  * todos sus pasos, y se cierran por aquí igual —al terminar ([FinishTrainingSession]), al abandonarlas
@@ -102,6 +103,11 @@ class SessionLifecycle(
      * fila. Sin fila del perfil —una base sin sembrar— falla en vez de callar: los totales son lo
      * que el inicio enseña, y un silencio aquí los dejaría a cero para siempre.
      *
+     * **Una sesión del lector cómodo no suma** ([addsToTotals], G578): «Volumen» y el perfil dicen tiempo
+     * **entrenado** y palabras **procesadas** entrenando, y leer en páginas no es entrenar. Lo decide este
+     * cierre, junto a la regla que la deja fuera del análisis ([withExclusion]), y no la consulta que suma:
+     * con la regla en dos sitios, el día que una cambiara la otra no se enteraría.
+     *
      * [continuedToEnd] es el cierre de una **continuación** que llegó al final (fase 9): una sesión que
      * empezó en la palabra N > 0 de su trozo, siguiendo otra lectura —la de «Seguir leyendo» otro día,
      * la de G12 o la de un cambio de refresco (G18)—, y que vio todas las palabras desde ahí. Hereda
@@ -125,12 +131,22 @@ class SessionLifecycle(
         }
         val now = clock.instant()
         val closed = if (session.planKind == SessionPlanKind.READING) {
-            session.copy(endedAt = now, completed = completed, continuedToEnd = continuedToEnd).withExclusion()
+            val ended = session.copy(endedAt = now, completed = completed, continuedToEnd = continuedToEnd)
+            // la sexta causa (G676) se deduce de su espejo, que es su lectura
+            sessions.closedWithPagesReadBefore<SessionRecord>(
+                readings = listOf(SessionStepRecord.mirrorOf(ended)),
+                excluded = { it.excludedFromAnalysis },
+            ) { pages -> ended.withExclusion(readInPagesBefore = pages) }
         } else {
             val steps = sessions.stepsOf(session.id)
-            session.closedWithSteps(steps, now, completed || abandonedIn(steps).isEmpty())
+            val done = completed || abandonedIn(steps).isEmpty()
+            // la sexta causa (G676), de cualquiera de sus lecturas, como la mala extracción de sus textos
+            sessions.closedWithPagesReadBefore<SessionRecord>(
+                readings = steps,
+                excluded = { it.excludedFromAnalysis },
+            ) { pages -> session.closedWithSteps(steps, now, done, readInPagesBefore = pages) }
         }
-        sessions.close(closed)
+        sessions.close(closed, addToTotals = closed.addsToTotals)
         return closed
     }
 
@@ -207,6 +223,14 @@ class SessionLifecycle(
          */
         val SessionRecord.canResume: Boolean
             get() = planKind != SessionPlanKind.READING || mode.canResume
+
+        /**
+         * Si al cerrarla se suma a los totales del perfil (docs/03 §2.8): todas menos las del lector cómodo
+         * ([ReadingMode.COMFORT], G578), que no son entrenamiento. Una sesión con plan tiene el modo
+         * `ADAPTIVE` y suma siempre; ningún plan programa un paso en páginas.
+         */
+        val SessionRecord.addsToTotals: Boolean
+            get() = mode != ReadingMode.COMFORT
 
         /** Hasta la fase 5 no hay perfil de usuario (hueco G7). */
         const val LOCAL_PROFILE = "local"
@@ -326,8 +350,54 @@ internal data class SessionOpening(
 }
 
 /**
- * Fuera del análisis si no se completó, si el timing no fue válido, si el texto se extrajo mal o si el
- * ahorro de batería bajó el refresco (docs/10 §106d): la misma regla para la sesión y para cada paso.
+ * La sesión cerrada con su exclusión del análisis, por [isExcludedFromAnalysis]: la misma regla que cada
+ * paso de lectura al cerrarse (`closedIn`). En una de un texto el paso 0 la copia de la sesión (su espejo).
+ *
+ * [readInPagesBefore] es la sexta causa (G676), que no está en la fila y se deduce de la base
+ * (`closedWithPagesReadBefore`, en `PagesReadBefore.kt`). Sin valor por defecto, para que ningún cierre se
+ * quede sin decidirla.
  */
-internal fun SessionRecord.withExclusion(): SessionRecord =
-    copy(excludedFromAnalysis = !completed || !timingValid || extractionQualityLow || powerSaveActive)
+internal fun SessionRecord.withExclusion(readInPagesBefore: Boolean): SessionRecord = copy(
+    excludedFromAnalysis = isExcludedFromAnalysis(
+        completed = completed,
+        timingValid = timingValid,
+        extractionQualityLow = extractionQualityLow,
+        powerSaveActive = powerSaveActive,
+        mode = mode,
+        readInPagesBefore = readInPagesBefore,
+    ),
+)
+
+/**
+ * Fuera del análisis si no se completó, si el timing no fue válido, si el texto se extrajo mal, si el
+ * ahorro de batería bajó el refresco (docs/10 §106d), si es una lectura del lector cómodo
+ * ([ReadingMode.COMFORT], la quinta causa, G577) o si es una lectura medida de un trozo del que ya se
+ * habían leído palabras en páginas antes de empezarla ([readInPagesBefore], la sexta, G676). Es **la**
+ * regla, con un solo dueño: la usan la sesión ([withExclusion]) y cada paso de lectura (`closedIn`), y con
+ * dos copias una causa nueva podría llegar a una y no a la otra. Ningún plan programa hoy un paso en
+ * páginas, así que en los pasos la quinta no aparta nada todavía; está para que el día que alguno lo haga
+ * no entre en el análisis.
+ *
+ * La quinta no depende de cómo fue la lectura sino de qué es: una lectura en páginas completa, con el
+ * timing válido y el texto bien extraído **no es una medida** —no tiene WPM objetivo, ni marcapasos, ni
+ * preguntas, y la letra y los márgenes los elige quien lee—, así que entrar en el análisis la mezclaría
+ * con las lecturas que sí lo son.
+ *
+ * La sexta es la única que no está en la fila que se cierra: es un hecho de **otras** sesiones, los
+ * fragmentos en páginas del mismo trozo, y la deduce quien cierra (`readInPagesBefore`, en
+ * `PagesReadBefore.kt`). Lo que sí se guarda, como con las otras cinco, es la consecuencia.
+ */
+@Suppress("LongParameterList") // una causa por parámetro, cada una con su nombre
+internal fun isExcludedFromAnalysis(
+    completed: Boolean,
+    timingValid: Boolean,
+    extractionQualityLow: Boolean,
+    powerSaveActive: Boolean,
+    mode: ReadingMode,
+    readInPagesBefore: Boolean,
+): Boolean = !completed ||
+    !timingValid ||
+    extractionQualityLow ||
+    powerSaveActive ||
+    mode == ReadingMode.COMFORT ||
+    readInPagesBefore

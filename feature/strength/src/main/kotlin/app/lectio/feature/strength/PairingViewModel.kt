@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * «El PC» (fase 12, G750; contrato de la capa B §4.5): lo que hay escrito, probarlo y guardarlo, con `PairPc`.
+ * «El PC» (fase 12, G807; contrato de la capa B §4.5): lo que hay escrito, probarlo y guardarlo, con `PairPc`.
  *
  * - **Se rellena con lo guardado** al abrirse, si lo hay y no se ha empezado a escribir: la dirección en su forma única
  *   (`RemoteEndpoint.authority`, con el puerto) y el token.

@@ -12,7 +12,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 
 /**
- * Lo que de una grabación vive en el proceso (G750; contrato de la capa B §8.2): empezar pone los dos vigilantes una
+ * Lo que de una grabación vive en el proceso (G807; contrato de la capa B §8.2): empezar pone los dos vigilantes una
  * sola vez, cerrar las interrumpidas respeta la que se graba, y una parada que falla se dice y deja la sesión para el
  * cierre de las interrumpidas.
  */

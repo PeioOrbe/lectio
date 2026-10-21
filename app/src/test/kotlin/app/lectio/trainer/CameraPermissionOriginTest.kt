@@ -11,7 +11,7 @@ import io.kotest.matchers.string.shouldContain
 import org.junit.Test
 
 /**
- * **`CAMERA` llega al manifiesto fusionado solo desde `:data:strength`** (fase 12, contrato de la capa B §6.3; G743),
+ * **`CAMERA` llega al manifiesto fusionado solo desde `:data:strength`** (fase 12, contrato de la capa B §6.3; G800),
  * con la misma vigilancia de origen que `INTERNET` (`NetworkPermissionOriginTest`) y el mismo analizador del informe
  * del fusionado ([ManifestMergerReport]).
  *

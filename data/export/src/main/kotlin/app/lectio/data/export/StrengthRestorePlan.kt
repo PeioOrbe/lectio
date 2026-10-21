@@ -5,7 +5,7 @@ package app.lectio.data.export
  * (`StrengthBackup.write`), con `IGNORE` como todo lo demás: **una restauración no es una fusión**, y lo que ya
  * está se queda.
  *
- * **Todo lo de una sesión entra con ella, y solo con ella** (docs/09 G714, G724). Una sesión que ya está aquí
+ * **Todo lo de una sesión entra con ella, y solo con ella** (docs/09 G771, G781). Una sesión que ya está aquí
  * conserva **su** versión: sus series, sus reps y sus dudas. De la copia para esa sesión no se escribe **nada**,
  * tampoco lo que aquí falta. Las series y las reps no cabrían: cada pasada da ids de serie nuevos a la misma sesión,
  * así que la serie 0 de la copia chocaría con el índice único (`sessionId`, `orderIndex`) de la de aquí —`IGNORE` la

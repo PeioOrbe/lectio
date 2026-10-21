@@ -17,7 +17,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /**
- * «Sesión terminada» (G750; contrato de la capa B §4.3, §4.4 y §6.1): lee la sesión de la base, cierra como
+ * «Sesión terminada» (G807; contrato de la capa B §4.3, §4.4 y §6.1): lee la sesión de la base, cierra como
  * interrumpida la que se quedó abierta sin ser la que se graba, y sube la pendiente si el PC responde, con el mismo
  * progreso que ve Fuerza y una subida a la vez.
  */

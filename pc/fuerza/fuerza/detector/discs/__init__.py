@@ -4,7 +4,7 @@ Con la barra quieta en los soportes, el PC mide **el ancho del canto de cada pil
 los discos como regla, y lo compara con los grosores que el usuario midió una vez (`discs` de la cabecera, §1.2 de
 `protocol.md`). Manda un `load` con la carga más probable, su probabilidad, hasta tres alternativas y, aparte, su
 confianza en que los discos son los mismos que en su lectura anterior (`previous`). Qué hace la tableta con eso —leer,
-arrastrar o preguntar— lo decide ella (G723).
+arrastrar o preguntar— lo decide ella (G780).
 
 - `geometry.py`: el muestreo bilineal, el recorte rectificado, las escalas del canto y de la cara interior.
 - `configs.py`: las configuraciones de un lado, el modelo de anchos y el posterior.

@@ -74,12 +74,14 @@ include(":data:library")
 include(":data:sessions")
 include(":data:ingest-pdf")
 include(":data:ingest-text")
+// Fase 11: el EPUB (docs/05 §2.2, G598), el módulo 44 de docs/02 §3; el único con Jsoup.
+include(":data:ingest-epub")
 // Fase 3: el corpus curado empaquetado en assets (docs/02 §3, docs/06 §2).
 include(":data:corpus")
 include(":data:export")
-// Fase 12: el dueño de strength.db y de los ajustes de la fuerza; la cámara llega en la capa B (docs/09 G718).
+// Fase 12: el dueño de strength.db y de los ajustes de la fuerza; la cámara llega en la capa B (docs/09 G775).
 include(":data:strength")
-// Fase 12, capa B: el cliente del servicio del PC de la fuerza, el segundo módulo con INTERNET (docs/09 G745).
+// Fase 12, capa B: el cliente del servicio del PC de la fuerza, el segundo módulo con INTERNET (docs/09 G802).
 include(":data:strength-remote")
 
 include(":feature:home")
@@ -98,7 +100,9 @@ include(":feature:settings")
 include(":feature:drills")
 // Fase 8: el preregistro, el informe de un experimento y las pruebas de transferencia (docs/08 §2–§4).
 include(":feature:experiments")
-// Fase 12, capa B: las pantallas de la fuerza (docs/07 §11); hasta la capa G, solo en Lectio dev (docs/09 G704).
+// Fase 11: el lector cómodo, un libro propio leído en páginas fuera de la medida (G602–G613), el módulo 45.
+include(":feature:bookreader")
+// Fase 12, capa B: las pantallas de la fuerza (docs/07 §11); hasta la capa G, solo en Lectio dev (docs/09 G761).
 include(":feature:strength")
 
 // Fase 3: el validador del JSON del corpus curado (docs/02 §3, docs/06 §2.3). Aplicación de

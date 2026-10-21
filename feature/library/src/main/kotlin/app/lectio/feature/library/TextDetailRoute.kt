@@ -1,28 +1,35 @@
 package app.lectio.feature.library
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
- * Entrada de navegación de la ficha de un texto (docs/02 §3.1). Leer un trozo abre ese trozo con su
- * `segmentId` (docs/05 §5): el que se repite, uno de la lista o, en un texto curado, el que toca seguir.
- * Un texto de la fase 1 no tiene trozos todavía, así que el ViewModel lo trocea y el trozo llega en el
- * estado.
+ * Entrada de navegación de la ficha de un texto (docs/02 §3.1, capa E de la fase 11).
  *
- * En un texto propio, «Seguir leyendo» va **de corrido** (fase 9) con [onReadContinuously]: sin trozo,
- * porque el lector lo elige por el marcador —el trozo y la palabra por los que va la lectura— y al acabar
- * cada trozo empieza el siguiente. [onOpenBookQuiz] abre el cuestionario del libro desde su tarjeta. Los
- * dos no llevan valor por defecto: una ficha cableada sin ellos compilaría con dos botones que no hacen
- * nada.
+ * - **Un texto propio** (G652): «Seguir leyendo» abre las páginas en el marcador con [onReadInPages] y sin offset, y
+ *   «Entrenar», el RSVP de corrido con [onReadContinuously], en la misma palabra. Un capítulo o una marca abren las
+ *   páginas en su offset del cuerpo (G654, G655), sin mover el marcador.
+ * - **Medir** (G669): el trozo que se propone, con sus preguntas, con [onRead]; los tres modos con
+ *   [onReadConventional], [onReadPaced] y [onReadGuided], sobre el mismo trozo.
+ * - Un **curado** solo ofrece medir; uno **reservado**, nada que leer (G668).
+ * - Un texto de la fase 1 no tiene trozos: el ViewModel lo trocea y el primero llega en el estado.
+ * - **El autor y la serie** de la cabecera son enlaces (G661): [onShowAuthor] y [onShowSeries] abren la biblioteca en
+ *   ese autor o esa serie.
  *
- * El destino viene en el estado y no por un flujo de eventos: la biblioteca no bloquea la
- * orientación —solo el lector durante el bloque—, y girar el móvil mientras se trocea recrea la
- * actividad. Un evento emitido en esa ventana no lo recogería nadie y el usuario vería un botón
- * que no hace nada; el estado sigue ahí cuando la pantalla vuelve.
+ * [onOpenBookQuiz] abre el cuestionario del libro desde su tarjeta. Ninguno lleva valor por defecto: una ficha
+ * cableada sin ellos compilaría con botones que no hacen nada.
+ *
+ * A pantalla completa en una ventana ancha (la tableta, desde el inicio), la ficha no pasa de [FULL_SCREEN_MAX_WIDTH]
+ * y va centrada (G659): a 900 dp, las filas y los botones a todo lo ancho se leerían mal.
  */
 @Composable
 fun TextDetailRoute(
@@ -32,30 +39,55 @@ fun TextDetailRoute(
     onReadGuided: (textId: String, segmentId: String) -> Unit,
     onReadPaced: (textId: String, segmentId: String) -> Unit,
     onReadContinuously: (textId: String) -> Unit,
+    onReadInPages: (textId: String, bodyOffset: Int?) -> Unit,
     onOpenBookQuiz: (textId: String) -> Unit,
+    onShowAuthor: (author: String) -> Unit,
+    onShowSeries: (series: String) -> Unit,
     onBack: () -> Unit,
     viewModel: TextDetailViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val read by rememberUpdatedState(onRead)
-    LaunchedEffect(textId) { viewModel.open(textId) }
-    LaunchedEffect(state.openSegmentId) {
-        state.openSegmentId?.let { segmentId ->
-            read(textId, segmentId)
-            viewModel.onIntent(TextDetailIntent.ChunkOpened)
-        }
+    val actions = remember(
+        onRead,
+        onReadConventional,
+        onReadGuided,
+        onReadPaced,
+        onReadContinuously,
+        onReadInPages,
+        onOpenBookQuiz,
+        onShowAuthor,
+        onShowSeries,
+        onBack,
+    ) {
+        TextDetailActions(
+            onRead = onRead,
+            onReadConventional = onReadConventional,
+            onReadGuided = onReadGuided,
+            onReadPaced = onReadPaced,
+            onReadContinuously = onReadContinuously,
+            onReadInPages = onReadInPages,
+            onOpenBookQuiz = onOpenBookQuiz,
+            onShowAuthor = onShowAuthor,
+            onShowSeries = onShowSeries,
+            // a pantalla completa no hay elección que fijar: al quitarlo, la ficha dice qué pasó y vuelve
+            onRemoving = {},
+            onBack = onBack,
+        )
     }
-    TextDetailScreen(state) { intent ->
-        viewModel.onIntent(intent)
-        when (intent) {
-            is TextDetailIntent.OpenChunk -> onRead(textId, intent.segmentId)
-            is TextDetailIntent.ReadConventional -> onReadConventional(textId, intent.segmentId)
-            is TextDetailIntent.ReadGuided -> onReadGuided(textId, intent.segmentId)
-            is TextDetailIntent.ReadPaced -> onReadPaced(textId, intent.segmentId)
-            TextDetailIntent.ReadContinuously -> onReadContinuously(textId)
-            TextDetailIntent.OpenBookQuiz -> onOpenBookQuiz(textId)
-            TextDetailIntent.Back -> onBack()
-            else -> Unit
-        }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        TextDetailHost(
+            textId = textId,
+            actions = actions,
+            embedded = false,
+            viewModel = viewModel,
+            modifier = Modifier.widthIn(max = FULL_SCREEN_MAX_WIDTH),
+        )
     }
 }
+
+/** G659 🟦: el ancho máximo de la ficha a pantalla completa. */
+private val FULL_SCREEN_MAX_WIDTH = 720.dp

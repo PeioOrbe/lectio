@@ -21,7 +21,9 @@ data class ExistingKeys(
     val textIds: Set<String> = emptySet(),
     /**
      * El otro criterio que pide docs/03 §5: el **mismo contenido** importado dos veces. De cada
-     * `contentHash` que hay aquí, el identificador del texto que lo tiene.
+     * `contentHash` que hay aquí, el identificador del texto que lo tiene. Es también a dónde van las
+     * marcas del lector de un texto de la copia que no se puede enlazar: se anclan al cuerpo, y el mismo
+     * `contentHash` es el mismo cuerpo ([RestorePlan]).
      */
     val textIdsByContentHash: Map<String, String> = emptyMap(),
     /**
@@ -100,7 +102,17 @@ fun textSegmentKey(
  * que ya existe se queda como está y lo que falta se añade; nada se pisa.
  *
  * De eso se encarga la base, con `IGNORE` en cada inserción: una clave repetida no se escribe y no
- * es un error. Lo que la base **no** puede decidir sola es lo que hay aquí:
+ * es un error.
+ *
+ * **Y por lo mismo, lo que se borró aquí después de hacer la copia vuelve.** Ni la base ni el volcado
+ * guardan qué se borró —no hay lápidas—, así que para este plan «falta» y «se quitó» son lo mismo: una
+ * fila que la copia trae y la base no tiene se añade. Pasa con lo que el lector borra de verdad: un
+ * marcador o un subrayado quitado (`bookmark` y `highlight`, que se borran sin dejar rastro) y un texto
+ * sin sesiones borrado de la biblioteca. Restaurar una copia de antes los vuelve a poner, con su nota, y
+ * el informe los cuenta como escritos igual que a una fila que de verdad faltaba: no los distingue. Es un
+ * límite conocido y no un descuido; quitarlo pediría guardar cada borrado y llevarlo en el volcado.
+ *
+ * Lo que la base **no** puede decidir sola es lo que hay aquí:
  *
  *  1. **El mismo texto con otro identificador.** `contentHash` no es clave primaria, así que un
  *     `IGNORE` lo dejaría entrar y la biblioteca acabaría con dos veces el mismo texto. Ese texto no se
@@ -133,7 +145,8 @@ fun textSegmentKey(
  * El corte es **en cascada** y por eso va en un solo sitio: un texto que se cae arrastra sus
  * segmentos, sus sesiones, los pasos y fragmentos de esas sesiones, y las respuestas, sondas, partes
  * de fatiga y pruebas de transferencia que colgaban de ellas. Se cae solo el que tiene aquí el mismo
- * contenido con otro identificador y unos trozos que no coinciden ([RestoreNotice.DuplicateTexts]).
+ * contenido con otro identificador y unos trozos que no coinciden ([RestoreNotice.DuplicateTexts]), y con
+ * una excepción: sus marcas del lector no se caen, pasan al texto de aquí (abajo).
  *
  * **Las tres tablas de la v10 entran por esta misma regla, con una excepción que no es mecánica**
  * (docs/03 §5): `experiment_run` no cuelga de nada y entra entero, como el estado del adaptativo;
@@ -148,6 +161,24 @@ fun textSegmentKey(
  * ese texto; y `book_quiz_item` de **su cuestionario** —`quizId` es clave ajena con CASCADE—, así que un
  * texto que se cae arrastra los tres y se cuentan como huérfanos. Un cuestionario ya entregado aquí no se
  * vuelve a abrir con la copia vieja sin entregar: eso lo garantiza el `IGNORE`, como todo lo demás.
+ *
+ * **Las dos de la v12 también cuelgan de su texto** (fase 11, G594): `bookmark` y `highlight`, las marcas
+ * del lector cómodo, tienen `textId` como clave ajena con CASCADE, así que una marca cuyo texto no va a
+ * estar haría fallar la transacción entera; se queda fuera y se cuenta. Con un texto **enlazado** se
+ * reescribe su `textId` y nada más: sus offsets son del cuerpo entero, y enlazar exige el mismo contenido
+ * —el mismo `contentHash` y todos los trozos iguales—, así que apuntan al mismo sitio en el texto de aquí.
+ * El reenlace reescribe también el capítulo de un cuestionario de capítulo (`book_quiz.chapterSegmentId`,
+ * G595), que es un identificador de trozo de esta instalación como los demás.
+ *
+ * **Y con un texto que no se puede enlazar, también**: es la única excepción a la cascada. Lo que exige que
+ * todos los trozos coincidan es lo que nombra un trozo —una sesión, un paso, un conjunto, un cuestionario de
+ * capítulo—, porque un `segmentId` de la copia no significa nada en otro troceo. Una marca no nombra ningún
+ * trozo: su ancla es un offset del cuerpo entero, y `contentHash` es la huella del cuerpo, así que con el
+ * mismo `contentHash` el offset apunta al mismo sitio aquí, troceado como esté. Tirarla perdería notas que
+ * no se pueden rehacer (regla 3) con un ancla que seguía valiendo. Así que su `textId` pasa al texto de aquí
+ * con ese contenido aunque el resto de lo que colgaba se caiga. No se cuentan como huérfanas porque no lo
+ * son, y no hay recuento aparte: entran, y el informe las cuenta como escritas, o como saltadas si ya
+ * estaban con el mismo identificador.
  */
 object RestorePlan {
     /**
@@ -244,6 +275,12 @@ object RestorePlan {
             // sin su cuestionario haría fallar la inserción y con ella la transacción entera.
             bookQuizItems = source.bookQuizItems.filter { it.quizId in bookQuizIds },
             textSegments = source.textSegments.filter { it.textId in textIds },
+            // Las marcas del lector cómodo (v12), por su texto y solo por él: `textId` es clave ajena con
+            // CASCADE, y una marca sin su texto haría fallar la inserción y con ella la transacción entera.
+            // No cuelgan de ninguna sesión: un marcador dice «aquí» en el libro, no en una lectura. Las de
+            // un texto que no se pudo enlazar ya nombran aquí el de su contenido (`Links.applyTo`).
+            bookmarks = source.bookmarks.filter { it.textId in textIds },
+            highlights = source.highlights.filter { it.textId in textIds },
             adaptiveUpdates = source.adaptiveUpdates.filter { it.sessionId in sessionIds },
             // El estado del adaptativo, los niveles y el perfil no cuelgan de nada: son el estado del
             // lector. Entran enteros y la base ignora las claves que ya tenga.
@@ -296,7 +333,7 @@ object RestorePlan {
         val deduped = dedupedOf(backup, existing) + counted.strengthAlreadyPresent
         val orphans = orphansOf(backup, kept).mapValues { (tabla, fuera) -> fuera - (deduped[tabla] ?: 0) }
             .filterValues { it > 0 } + counted.strengthOrphans
-        // **Solo las sesiones de la lectura**, a propósito (docs/09 G737): este aviso acaba en una marca de
+        // **Solo las sesiones de la lectura**, a propósito (docs/09 G794): este aviso acaba en una marca de
         // discontinuidad de la lectura —el corte en sus series y la propuesta de remedir la línea base—, y unas
         // sesiones de fuerza de otro dispositivo no dicen nada de la pantalla ni del reloj con que se leyó. Cada sesión
         // de fuerza ya guarda su `deviceModel`.
@@ -366,6 +403,9 @@ object RestorePlan {
         "bookQuizzes" to (backup.bookQuizzes.size - kept.bookQuizzes.size),
         "bookQuizItems" to (backup.bookQuizItems.size - kept.bookQuizItems.size),
         "summaries" to (backup.summaries.size - kept.summaries.size),
+        // Las dos de la v12, con las mismas claves que los campos de [ExportData].
+        "bookmarks" to (backup.bookmarks.size - kept.bookmarks.size),
+        "highlights" to (backup.highlights.size - kept.highlights.size),
     ).filterValues { it > 0 }
 
     /**
@@ -375,7 +415,8 @@ object RestorePlan {
      * decir algo falso de la biblioteca —el caso más frecuente: restaurar dos veces—.
      *
      * Se enlaza si **todos** sus trozos de la copia encuentran aquí uno con la misma [textSegmentKey], y
-     * tiene al menos uno; si no, cuenta en [Links.unlinkable] y sigue el camino de la cascada.
+     * tiene al menos uno; si no, cuenta en [Links.unlinkable] y sigue el camino de la cascada, menos sus
+     * marcas, que van al texto de aquí con su contenido ([Links.unlinkableRemap]).
      */
     private fun linksOf(
         backup: ExportData,
@@ -384,7 +425,7 @@ object RestorePlan {
         val segmentsByText = backup.textSegments.groupBy { it.textId }
         val textRemap = mutableMapOf<String, String>()
         val segmentRemap = mutableMapOf<String, String>()
-        var unlinkable = 0
+        val unlinkableRemap = mutableMapOf<String, String>()
         backup.texts.forEach { text ->
             val here = existing.textIdsByContentHash[text.contentHash]
             if (here == null || here == text.id || text.id in existing.textIds) return@forEach
@@ -397,33 +438,49 @@ object RestorePlan {
                 textRemap[text.id] = here
                 segmentRemap += found
             } else {
-                unlinkable++
+                unlinkableRemap[text.id] = here
             }
         }
-        return Links(textRemap, segmentRemap, unlinkable)
+        return Links(textRemap, segmentRemap, unlinkableRemap)
     }
 
     /**
-     * Los textos enlazados (de la copia a aquí), sus trozos (ídem) y cuántos tenían el mismo contenido
-     * con otro identificador y no se pudieron enlazar.
+     * Los textos enlazados (de la copia a aquí), sus trozos (ídem) y los que tenían el mismo contenido con
+     * otro identificador y no se pudieron enlazar, con el identificador de aquí que tiene ese contenido.
+     *
+     * @property unlinkableRemap solo lo usan las marcas del lector: se anclan al cuerpo y no a los trozos
+     *  (ver el KDoc de [RestorePlan]). Todo lo demás de esos textos sigue la cascada con su id de la copia.
      */
     private data class Links(
         val textRemap: Map<String, String>,
         val segmentRemap: Map<String, String>,
-        val unlinkable: Int,
+        val unlinkableRemap: Map<String, String>,
     ) {
+        /** Cuántos tenían el mismo contenido con otro identificador y no se pudieron enlazar. */
+        val unlinkable: Int get() = unlinkableRemap.size
+
         private fun text(id: String): String = textRemap[id] ?: id
 
         private fun segment(id: String): String = segmentRemap[id] ?: id
+
+        /**
+         * El texto de aquí de una marca: el enlazado, o el que tiene su contenido aunque no se haya podido
+         * enlazar. Una marca no nombra ningún trozo, así que no le hace falta que coincidan.
+         */
+        private fun anchoredText(id: String): String = textRemap[id] ?: unlinkableRemap[id] ?: id
 
         /**
          * La copia con cada referencia a un texto enlazado o a sus trozos reescrita con los identificadores
          * de aquí, y **sin** el texto ni los trozos de la copia, que ya están aquí. Son todas las columnas
          * que nombran un texto o un trozo (`core/model`): las respuestas, las sondas, la fatiga, los
          * fragmentos y el registro del adaptativo no nombran ninguno.
+         *
+         * Las marcas son lo único que se reescribe también con un texto que **no** se pudo enlazar
+         * ([anchoredText]). Sus offsets no se tocan en ningún caso: son del cuerpo entero, y los dos caminos
+         * exigen el mismo contenido, así que el mismo offset es el mismo sitio aquí.
          */
         fun applyTo(backup: ExportData): ExportData {
-            if (textRemap.isEmpty()) return backup
+            if (textRemap.isEmpty() && unlinkableRemap.isEmpty()) return backup
             return backup.copy(
                 texts = backup.texts.filterNot { it.id in textRemap },
                 textSegments = backup.textSegments.filterNot { it.textId in textRemap },
@@ -456,13 +513,20 @@ object RestorePlan {
                         segmentId = row.segmentId?.let(this::segment),
                     )
                 },
-                bookQuizzes = backup.bookQuizzes.map { it.copy(textId = text(it.textId)) },
+                // El capítulo de uno de capítulo (v12) es un trozo de esta instalación como cualquier otro: sin
+                // reescribirlo, el cuestionario apuntaría a un capítulo que aquí no existe y no saldría nunca
+                // como el abierto de ese capítulo.
+                bookQuizzes = backup.bookQuizzes.map {
+                    it.copy(textId = text(it.textId), chapterSegmentId = it.chapterSegmentId?.let(this::segment))
+                },
                 bookQuizItems = backup.bookQuizItems.map {
                     it.copy(
                         chapterSegmentId = it.chapterSegmentId?.let(this::segment),
                         evidenceSegmentId = it.evidenceSegmentId?.let(this::segment),
                     )
                 },
+                bookmarks = backup.bookmarks.map { it.copy(textId = anchoredText(it.textId)) },
+                highlights = backup.highlights.map { it.copy(textId = anchoredText(it.textId)) },
             )
         }
     }

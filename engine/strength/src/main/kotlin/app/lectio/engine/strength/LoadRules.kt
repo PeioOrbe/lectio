@@ -36,7 +36,7 @@ import kotlin.math.roundToLong
  *   proponen al preguntar y la puerta del arrastre ([SetJudge]).
  * @property previous la confianza del PC en que los dos lados llevan los mismos discos que en su lectura anterior de
  *   la sesión, que nombra por su instante; null si no comparó (la primera de su tubería, tras un hueco o una
- *   reconexión). Es una observación del PC: arrastrar lo decide la tableta ([LoadCarry], G723).
+ *   reconexión). Es una observación del PC: arrastrar lo decide la tableta ([LoadCarry], G780).
  */
 data class LoadReading(
     val atMicros: Long,
@@ -221,7 +221,7 @@ sealed interface LoadVerdict {
 
 /**
  * La carga de una serie desde los discos leídos (docs/04 §9, encargo §2 y §3): `barra + 2 × suma de un lado`, con
- * los dos lados de la misma suma. La calcula la tableta y no el PC, que solo lee los discos (G723). Una lectura se da
+ * los dos lados de la misma suma. La calcula la tableta y no el PC, que solo lee los discos (G780). Una lectura se da
  * por buena solo si no falla **ninguna** regla: la tarjeta a la vista en la lectura por color, la confianza en el
  * umbral, los dos lados leídos y de la misma suma, y en cada lado cada peso del inventario, no más de `count / 2` de
  * cada uno —la carga es simétrica—, no más discos de los que da todo el inventario por lado, y cargados de mayor a
@@ -237,12 +237,12 @@ sealed interface LoadVerdict {
  *
  * Lo que **no** hace: no lee los discos —eso es del detector del PC— ni elige la lectura de la serie ([LoadForSet]),
  * no arrastra la carga de la serie anterior ([LoadCarry], [SetJudge]) y no sabe de dominadas, cuya carga es el peso
- * corporal vigente y no se lee (G716): qué camino lleva la carga de una serie lo decide [SetJudge].
+ * corporal vigente y no se lee (G773): qué camino lleva la carga de una serie lo decide [SetJudge].
  */
 object LoadRules {
     /**
      * El veredicto de [reading] con el inventario, la barra y el umbral de la carga congelados en la sesión
-     * (`StrengthConfigSnapshot.discs`, `barWeightKg` y `loadDoubtThreshold`, G720). Sin lectura, dudosa por
+     * (`StrengthConfigSnapshot.discs`, `barWeightKg` y `loadDoubtThreshold`, G777). Sin lectura, dudosa por
      * [LoadDoubt.NO_READING] y sin nada que proponer. [LoadDoubt.CONTRADICTS_PREVIOUS] no sale de aquí: es de
      * [SetJudge], que sabe cuál es la serie anterior.
      *

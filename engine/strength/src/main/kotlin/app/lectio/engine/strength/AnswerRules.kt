@@ -36,13 +36,13 @@ data class AnswerOutcome(
 )
 
 /**
- * Lo que hace una respuesta del usuario con su serie (G758): **la misma regla** en el descanso, al terminar y en
+ * Lo que hace una respuesta del usuario con su serie (G815): **la misma regla** en el descanso, al terminar y en
  * «Corregir esta serie», para que una serie no valga distinto según dónde se contestó.
  *
  * El origen del campo y el resultado de la duda salen de la misma comparación de cadenas, las dos en su forma
- * canónica (G715): la respuesta igual a lo detectado es una confirmación, y distinta, una corrección. Dos respuestas
+ * canónica (G772): la respuesta igual a lo detectado es una confirmación, y distinta, una corrección. Dos respuestas
  * dicen del campo algo que la comparación no dice: «no lo sé» deja la carga «sin medir», y «no era una serie» deja el
- * ejercicio corregido aunque se confirmara, porque es lo que la distingue de una serie sin clasificar (G734).
+ * ejercicio corregido aunque se confirmara, porque es lo que la distingue de una serie sin clasificar (G791).
  *
  * **Una respuesta solo cambia su serie y, la de carga, las que juzgó el detector con ella** (capa C2a): las series de
  * barra que la siguen mientras lleven sus mismos discos ([LoadOrigin.CARRIED], [LoadRuns.followers]) toman la carga
@@ -50,7 +50,7 @@ data class AnswerOutcome(
  * Con las lecturas en memoria, además, la serie de barra siguiente y las que dependen de ella se **vuelven a juzgar**
  * como en [SetJudge.judge] mientras las haya decidido el detector —leídas o arrastradas— y cambien: una que se juzgó
  * con esta por confirmar no buscó la contradicción ni pasó la puerta, y una arrastrada no puede tomar una carga que
- * su propia lectura descarta. Así una serie vale lo mismo contestada al cerrarla que al final (G758). Una respuesta
+ * su propia lectura descarta. Así una serie vale lo mismo contestada al cerrarla que al final (G815). Una respuesta
  * del ejercicio que cambia si la serie es de barra —de barra a dominadas o a «no era una serie», o de dominadas a
  * barra— vuelve a juzgar el tramo, en orden, con la serie de barra anterior que le queda: su carga venía de una raíz
  * que ya no lo es, o de una cadena que ahora pasa por otra serie de barra.

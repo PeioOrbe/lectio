@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * **Atrás en «Sesión terminada» deshace primero lo abierto** (G750; capa C2a): con el selector de cargas de «Las cargas
+ * **Atrás en «Sesión terminada» deshace primero lo abierto** (G807; capa C2a): con el selector de cargas de «Las cargas
  * de hoy» abierto, el atrás del sistema lo cierra como su «Volver», y no sale. Salir dejaría las preguntas que quedan
  * «sin confirmar» para siempre, y eso no puede pasar por un gesto de más. La ruta, con el ViewModel de verdad sobre una
  * sesión parada con una pregunta del final.

@@ -5,7 +5,7 @@
 #
 # Para rehacerlo: crear el .venv, `pip install aiohttp==… av==… pytest==… pytest-aiohttp==… pytest-asyncio==…` y
 # `pip freeze`. colorama solo lo pide pytest en Windows: con la marca, el CI de Linux no lo instala. PyAV (av) corta
-# los clips de la capa E (G765) y trae su propio FFmpeg dentro, sin más dependencias.
+# los clips de la capa E (G822) y trae su propio FFmpeg dentro, sin más dependencias.
 # numpy, desde la capa C1: es lo que da PyAV al convertir un fotograma en imagen (`detector/frames.py`), y los tests
 # del detector lo miran. El resto del detector va en requirements-detector.txt, que el CI no instala; numpy, con la
 # misma versión en los dos.

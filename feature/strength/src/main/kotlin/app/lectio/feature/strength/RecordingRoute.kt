@@ -11,7 +11,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
- * Entrada de navegación de la grabación (destino `StrengthRecording(sessionId)`; fase 12, G750; contrato de la capa B
+ * Entrada de navegación de la grabación (destino `StrengthRecording(sessionId)`; fase 12, G807; contrato de la capa B
  * §6.1). [sessionId] llega de la ruta como argumento, no por el `SavedStateHandle`: así renombrarlo no compila en vez
  * de dejar la pantalla sin saber qué sesión mirar.
  *

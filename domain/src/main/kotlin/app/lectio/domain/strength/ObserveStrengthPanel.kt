@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
 /**
- * El panel de la fuerza de las últimas semanas (fase 12, capa E, G767; docs/07 §11): lo calcula el motor
+ * El panel de la fuerza de las últimas semanas (fase 12, capa E, G824; docs/07 §11): lo calcula el motor
  * ([StrengthPanel.of]) con las sesiones del periodo y **todos** los pesos corporales apuntados, porque el de una sesión
  * puede ser uno de días antes o después del periodo. No se guarda nada: se vuelve a calcular cada vez que cambia lo que
  * lee —corregir una serie, apuntar un peso—.

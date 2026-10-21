@@ -8,7 +8,8 @@ import androidx.compose.ui.unit.Density
 
 /**
  * Dentro de la presentación de un ejercicio la letra no sigue la escala del sistema (docs/07 §10), igual
- * que en el lector (`ReaderDensity`, de `:feature:reader`, que un `:feature:*` no puede importar): el
+ * que en el lector (`ReaderDensity`, que desde la fase 11 vive en `:core:ui` y comparten el modo 1 y el lector
+ * cómodo; este es su gemelo de los ejercicios, con su propia comprobación): el
  * tamaño de los estímulos cambia lo que se percibe en una exposición breve, y en el campo visual entra en
  * la geometría congelada. Fuera —la introducción, el resumen, la lista— la app respeta la escala.
  *

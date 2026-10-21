@@ -144,7 +144,7 @@ class LectioApplication :
             // El trabajo de la copia diaria, que WorkManager conserva entre arranques.
             DailyExportWorker.enqueue(WorkManager.getInstance(this@LectioApplication))
         }
-        // Provisional y fuera de las cinco del KDoc: el acceso directo «Fuerza» de Lectio dev hasta la capa G (G704).
+        // Provisional y fuera de las cinco del KDoc: el acceso directo «Fuerza» de Lectio dev hasta la capa G (G761).
         appScope.launch { StrengthShortcut.sync(this@LectioApplication) }
         appScope.launch {
             // En su propia corrutina: **esta no termina**. Se queda mirando los ajustes, de modo que apagar

@@ -1,6 +1,7 @@
 package app.lectio.feature.drills.run
 
 import app.lectio.core.model.DrillResultRecord
+import app.lectio.core.model.DrillType
 import app.lectio.domain.DrillProgress
 import app.lectio.engine.drills.DrillConfig
 import app.lectio.engine.drills.DrillPassResult
@@ -8,6 +9,7 @@ import app.lectio.engine.drills.DrillTrialRecord
 import app.lectio.engine.drills.StopReason
 import app.lectio.engine.drills.field.Side
 import app.lectio.engine.drills.levels.DrillLevels
+import app.lectio.engine.drills.stimulus.AgreementAnswer
 import app.lectio.engine.drills.trial.TrialFlag
 import app.lectio.feature.drills.ThresholdView
 import kotlin.math.roundToInt
@@ -53,6 +55,18 @@ internal object SummaryMapping {
             },
             level = levelNews(pass, history),
             inSession = inSession,
+            agreement = if (type == DrillType.AGREEMENT) agreementSplit(counted) else null,
+        )
+    }
+
+    /** Los aciertos de [counted] en las frases que concuerdan y en las que no (docs/04 §8.2). */
+    fun agreementSplit(counted: List<DrillTrialRecord>): AgreementSplit {
+        val (agreeing, disagreeing) = counted.partition { it.expected == AgreementAnswer.YES }
+        return AgreementSplit(
+            agreeingCorrect = agreeing.count { it.isCorrect },
+            agreeingCounted = agreeing.size,
+            disagreeingCorrect = disagreeing.count { it.isCorrect },
+            disagreeingCounted = disagreeing.size,
         )
     }
 

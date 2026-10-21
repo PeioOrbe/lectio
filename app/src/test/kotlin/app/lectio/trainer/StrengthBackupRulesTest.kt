@@ -9,7 +9,7 @@ import org.junit.Test
 import org.w3c.dom.Element
 
 /**
- * **La fuerza viaja entera a otro dispositivo** (fase 12, docs/03 §7, docs/09 G701): `strength.db`, con sus ficheros
+ * **La fuerza viaja entera a otro dispositivo** (fase 12, docs/03 §7, docs/09 G758): `strength.db`, con sus ficheros
  * auxiliares de SQLite, y `strength_settings.pb`, en los tres destinos de las dos reglas de respaldo. Es pequeña —unas
  * filas por serie— y no hay otra copia de ella, al revés que `timing.db`, que se queda fuera de la nube por volumen.
  *
@@ -17,11 +17,11 @@ import org.w3c.dom.Element
  * existe para que mañana una exclusión demasiado ancha —`databases/` entera, o un `datastore/` que se lleve también
  * los ajustes de la fuerza— no deje la fuerza fuera sin que nada falle.
  *
- * **Es una clase aparte de `BackupRulesTest` a propósito** (G706): la fase 11 amplía aquella con sus tablas, y esta
+ * **Es una clase aparte de `BackupRulesTest` a propósito** (G763): la fase 11 amplía aquella con sus tablas, y esta
  * evita el conflicto. La lógica que lee el efecto de las reglas es la misma —una ruta viaja si ninguna exclusión la
  * cubre y, con `include`, alguno la incluye—, y la capa G de la fase 12 puede juntarlas.
  *
- * **Lo que no cubre**: la grabación de la capa B, que vive en `noBackupFilesDir/strength/` (G725), fuera de los
+ * **Lo que no cubre**: la grabación de la capa B, que vive en `noBackupFilesDir/strength/` (G782), fuera de los
  * dominios de estas reglas: es Android quien deja fuera `no_backup/`, no estos ficheros.
  */
 class StrengthBackupRulesTest {
@@ -35,7 +35,7 @@ class StrengthBackupRulesTest {
         val missing = destinos.flatMap { (name, rules) ->
             MUST_TRAVEL.filterNot { rules.backsUp(it) }.map { "$it no viaja en $name" }
         }
-        withClue("la fuerza tiene que viajar entera (G701):\n${missing.joinToString("\n")}") {
+        withClue("la fuerza tiene que viajar entera (G758):\n${missing.joinToString("\n")}") {
             missing.shouldBeEmpty()
         }
     }

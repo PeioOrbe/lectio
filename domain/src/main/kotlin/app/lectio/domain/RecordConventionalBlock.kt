@@ -211,7 +211,7 @@ class RecordConventionalStep(
             timingValid = block.timingValid,
             timingJitterP95Nanos = block.timingJitterP95Nanos,
         )
-        val after = read.closedIn(session, texts, completed = completed, at = now)
+        val after = read.closedIn(session, texts, sessions, completed = completed, at = now)
         val updated = session.accumulating(step, after, interactions = emptyList())
         sessions.saveStepBlock(after, block, fragment.segments, fragment.samples, fragment.events, session = updated)
         return RecordedStepBlock(updated, after, block)

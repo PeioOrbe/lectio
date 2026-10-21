@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * La pantalla de grabación (G750 y G760), en oscuro y en la tableta.
+ * La pantalla de grabación (G807 y G817), en oscuro y en la tableta.
  *
  * **Sin recuento** (maqueta «Grabando sin PC»): enviando a un PC que no analiza, sin enlace con el aviso de atrás, con
  * cortes, sin espacio en el PC pasada la hora, con un fallo de la cámara, parando, antes del primer fotograma y con la

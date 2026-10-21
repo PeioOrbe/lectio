@@ -6,7 +6,7 @@ import app.lectio.domain.strength.CutClip
 import kotlinx.serialization.Serializable
 
 /*
- * Los clips y el borrado de la grabación en el PC (`pc/fuerza/protocol.md` §2.4, capa E, G765 y G769): el cuerpo de
+ * Los clips y el borrado de la grabación en el PC (`pc/fuerza/protocol.md` §2.4, capa E, G822 y G826): el cuerpo de
  * `POST …/clips` y lo que significa cada respuesta de esa ruta y de `DELETE …/recording`. Como en `PcReplies.kt`, una
  * respuesta que no trae el cuerpo que el protocolo dice para su estado no es del protocolo, y nunca cuenta como un
  * éxito: un clip que no se entiende no se guarda en ninguna serie, y una grabación que no se sabe borrada no lo está.

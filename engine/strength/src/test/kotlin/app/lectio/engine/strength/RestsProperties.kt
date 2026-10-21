@@ -10,7 +10,7 @@ import io.kotest.property.arbitrary.arbitrary
 import io.kotest.property.checkAll
 
 /**
- * Los descansos, derivados de dos series consecutivas y nunca guardados (docs/04 §9, G713): `n` series dan `n − 1`
+ * Los descansos, derivados de dos series consecutivas y nunca guardados (docs/04 §9, G770): `n` series dan `n − 1`
  * descansos, y las series más los descansos cubren la sesión de la primera rep a la última, sin hueco ni solape.
  */
 class RestsProperties : StringSpec({

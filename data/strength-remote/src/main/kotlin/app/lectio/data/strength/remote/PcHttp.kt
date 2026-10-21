@@ -18,7 +18,7 @@ import okhttp3.Request
 import okhttp3.Response
 
 /*
- * Lo que comparten el directo y las peticiones del enlace con el PC (fase 12, contrato de la capa B, §4.2; G745): el
+ * Lo que comparten el directo y las peticiones del enlace con el PC (fase 12, contrato de la capa B, §4.2; G802): el
  * cliente de OkHttp, la puerta de la regla 7 antes de cada URL, la autorización y la llamada que se puede cancelar.
  */
 
@@ -35,7 +35,7 @@ internal const val READ_TIMEOUT_SECONDS = 15L
 internal const val COMPLETE_READ_TIMEOUT_SECONDS = 300L
 
 /**
- * Leer la respuesta de `POST …/clips` 🟦 (capa E, G769), como la de `complete`: el PC lee la grabación entera y escribe
+ * Leer la respuesta de `POST …/clips` 🟦 (capa E, G826), como la de `complete`: el PC lee la grabación entera y escribe
  * un MP4 por serie antes de contestar (`protocol.md` §2.4). Aparte del de `complete`, porque uno puede cambiar sin el
  * otro.
  */
@@ -107,7 +107,7 @@ internal fun strengthHttpClient(): OkHttpClient = OkHttpClient.Builder()
 
 /**
  * La URL de [segments] (y [query], si la hay) en esta dirección, **o null si no se debe abrir**: si no es `http` de la
- * red local ([RemoteEndpoint.isLanHttp], G745), o si no forma una URL —un host o un puerto de una dirección escrita a
+ * red local ([RemoteEndpoint.isLanHttp], G802), o si no forma una URL —un host o un puerto de una dirección escrita a
  * mano que [RemoteEndpoint.parse] no habría dado—. Es la puerta de la regla 7, y la cruza **cada** petición y cada
  * conexión, aunque los casos de uso ya la hayan mirado: el texto en claro vale para toda la app, y esto no puede
  * depender de quién llama.

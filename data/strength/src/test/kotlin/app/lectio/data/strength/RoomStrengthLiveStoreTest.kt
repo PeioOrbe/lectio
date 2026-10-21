@@ -40,9 +40,9 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Lo que escribe la sesión en vivo sobre una `strength.db` de verdad (capa D, G759), por los traductores de
+ * Lo que escribe la sesión en vivo sobre una `strength.db` de verdad (capa D, G816), por los traductores de
  * `StrengthMappers`: una serie cerrada vuelve igual con sus reps y sus dudas, y pone el analizador de la sesión solo la
- * primera vez (G722); una que falla no deja nada a medias; las dudas pendientes se leen, se contestan y se cierran sin
+ * primera vez (G779); una que falla no deja nada a medias; las dudas pendientes se leen, se contestan y se cierran sin
  * contestar; «poco fiable» y el registro definitivo tocan su columna y nada más, sin pisar el analizador que había. Y
  * los pesos corporales, todos. De la revisión de la fase: una respuesta no borra el clip de su serie (L1-1), y el
  * analizador se apunta en cuanto llega, sin series (L2-9). Las consultas en sí las prueba `StrengthDaoTest`, en
@@ -84,7 +84,7 @@ class RoomStrengthLiveStoreTest {
         live.closeSet(second, reps(second, 3), emptyList(), "replay/16592c4a17e2", "replay")
 
         live.setsOf("s1") shouldContainExactly listOf(first, second)
-        withClue("el analizador de la primera se queda: es el de todas las series que hay (G722)") {
+        withClue("el analizador de la primera se queda: es el de todas las series que hay (G779)") {
             sessions.session("s1") shouldBe open.copy(analyzerId = ANALYZER, analyzerThresholdsHash = THRESHOLDS)
         }
     }
@@ -220,7 +220,7 @@ class RoomStrengthLiveStoreTest {
 
     /**
      * El analizador se apunta en cuanto llega, sin ninguna serie (L2-9); el primero se queda, y la primera serie con
-     * otro no lo cambia (G722, G762). Una sesión que no está no cambia nada ni lanza.
+     * otro no lo cambia (G779, G819). Una sesión que no está no cambia nada ni lanza.
      */
     @Test
     fun elAnalizadorSeApuntaAunqueNoHayaSeriesYElPrimeroSeQueda() = runTest {

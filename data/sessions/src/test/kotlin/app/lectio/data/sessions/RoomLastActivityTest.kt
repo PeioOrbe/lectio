@@ -7,7 +7,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
 import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookmarkRecord
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.HighlightColor
+import app.lectio.core.model.HighlightRecord
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
@@ -136,6 +140,71 @@ class RoomLastActivityTest {
 
         activity.lastActivityAt() shouldBe respondida
     }
+
+    @Test
+    fun unDiaEnQueSoloSePusoUnMarcadorTambienEsActividad() = runTest {
+        // Poner un marcador no abre ninguna sesión: sin mirar `bookmark`, ese día no se copiaba (G594).
+        db.textDao().insert(texto("t1", curated = false, importedAt = instalacion))
+
+        RoomBookmarkRepository(db.bookmarkDao()).add(
+            BookmarkRecord(id = "m1", textId = "t1", bodyOffset = 120, quote = "—¿Y la marea?", createdAt = lectura),
+        )
+
+        activity.lastActivityAt() shouldBe lectura
+    }
+
+    @Test
+    fun cambiarLaNotaDeUnSubrayadoDiasDespuesEsActividadDeEseDia() = runTest {
+        // Es lo que guarda `updatedAt`: la fila es de antes, y lo nuevo de hoy es la nota.
+        db.textDao().insert(texto("t1", curated = false, importedAt = instalacion))
+        val subrayados = RoomHighlightRepository(db.highlightDao())
+        subrayados.add(
+            HighlightRecord(
+                id = "s1", textId = "t1", startOffset = 100, endOffset = 160, quote = "«la marea no vuelve»",
+                color = HighlightColor.YELLOW, note = null, createdAt = lectura, updatedAt = lectura,
+            ),
+        )
+        val nota = lectura.plusSeconds(2 * 86_400)
+
+        subrayados.update("s1", HighlightColor.GREEN, note = "Vuelve en el capítulo 7.", at = nota)
+
+        activity.lastActivityAt() shouldBe nota
+    }
+
+    @Test
+    fun entregarElCuestionarioDelLibroEsActividadAunqueNoAbraNingunaSesion() = runTest {
+        // El cuestionario del libro no escribe ninguna sesión, a propósito (no es una medida), y desde la
+        // fase 9 un día en que solo se respondía no tenía «actividad».
+        db.sessionDao().insert(sesion.toEntity())
+        val cuestionarios = RoomBookQuizRepository(db.bookQuizDao())
+        cuestionarios.create(cuestionario(creado = lectura.plusSeconds(3_600)), emptyList())
+        val entregado = lectura.plusSeconds(86_400)
+
+        cuestionarios.complete("bq1", emptyList(), entregado) shouldBe true
+
+        activity.lastActivityAt() shouldBe entregado
+        withClue("y uno creado sin entregar cuenta por su createdAt, aunque su completedAt sea nulo") {
+            val otro = lectura.plusSeconds(3 * 86_400)
+            cuestionarios.create(cuestionario(id = "bq2", creado = otro), emptyList())
+            activity.lastActivityAt() shouldBe otro
+        }
+    }
+
+    private fun cuestionario(
+        id: String = "bq1",
+        creado: Instant,
+    ) = BookQuizRecord(
+        id = id,
+        textId = "t1",
+        seed = 7L,
+        selectionId = "book_quiz_v1",
+        createdAt = creado,
+        completedAt = null,
+        bookFinished = false,
+        chunksRead = 1,
+        chunkCount = 2,
+        chunksPending = 0,
+    )
 
     private fun sonda(completada: Boolean) = RetentionProbeRecord(
         id = "p1",

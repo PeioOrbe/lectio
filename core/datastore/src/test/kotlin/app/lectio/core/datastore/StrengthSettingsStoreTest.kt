@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 
 /**
- * Los ajustes de la fuerza sobre un DataStore de verdad, con su fichero (docs/09 G702, docs/03 §5.1), montado con lo
+ * Los ajustes de la fuerza sobre un DataStore de verdad, con su fichero (docs/09 G759, docs/03 §5.1), montado con lo
  * mismo que monta `DataStoreStrengthSettings.create`: el serializador y el manejador de fichero roto. Solo falta el
  * `Context`, que este módulo no tiene sin Robolectric.
  *

@@ -35,12 +35,12 @@ import app.lectio.domain.strength.PcState
 import app.lectio.domain.strength.UploadErrors
 
 /**
- * «Sesión terminada», sin estado (fase 12, G750 y G760; maqueta «Al parar»), en oscuro como la de grabación, que es la
+ * «Sesión terminada», sin estado (fase 12, G807 y G817; maqueta «Al parar»), en oscuro como la de grabación, que es la
  * que sustituye: lo que duró el vídeo con lo que se contó en vivo —«41 min · 9 series · sentadilla, banca y
  * dominadas»— o «sin analizar» si no hubo análisis; por qué paró si no fue a mano; «poco fiable» si lo es; las
  * preguntas que quedan, con «Contestarlas ahora», que las pregunta una a una con los mismos botones que el descanso; si
  * el registro quedó definitivo o es provisional y por qué, con la subida si falta; y hasta cuándo se queda la grabación
- * en la tableta: hasta que el registro sea definitivo y el PC tenga el clip de cada serie (capa E, G768), que es cuando
+ * en la tableta: hasta que el registro sea definitivo y el PC tenga el clip de cada serie (capa E, G825), que es cuando
  * `TidyDefinitiveSessions` la borra. Una definitiva sin ninguna serie no se ordena nunca (L1-3), y lo dice; y una sin
  * ningún fotograma no tiene grabación de la que hablar (L2-8).
  *

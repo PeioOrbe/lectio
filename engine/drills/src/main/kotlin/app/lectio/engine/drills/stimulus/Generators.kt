@@ -4,10 +4,14 @@ import app.lectio.core.model.DrillType
 import app.lectio.engine.drills.SeededDraws
 import app.lectio.engine.drills.field.FieldGeometry
 import app.lectio.engine.drills.field.Side
+import app.lectio.engine.drills.levels.AgreementLevel
+import app.lectio.engine.drills.levels.AgreementStructure
 import app.lectio.engine.drills.levels.ColumnLevel
 import app.lectio.engine.drills.levels.CountingLevel
 import app.lectio.engine.drills.levels.LevelParams
 import app.lectio.engine.drills.levels.OddOneOutLevel
+import app.lectio.engine.drills.levels.ScatteredItem
+import app.lectio.engine.drills.levels.ScatteredSeriesLevel
 import app.lectio.engine.drills.levels.SymbolFlashLevel
 import app.lectio.engine.drills.levels.TargetDetectionLevel
 import app.lectio.engine.drills.levels.VisualFieldLevel
@@ -31,12 +35,17 @@ data class GeneratedTrial(
  * unidades del parámetro —fotogramas, cifras, grados…— y los sorteos del ensayo, y no guarda estado:
  * el mismo valor con la misma semilla da el mismo ensayo.
  */
-fun interface StimulusGenerator {
-    /** Un ensayo con el parámetro en [parameter]; [side] solo lo usa el campo visual. */
+interface StimulusGenerator {
+    /**
+     * Un ensayo con el parámetro en [parameter]; [side] solo lo usa el campo visual, y [agrees] solo la
+     * concordancia: si el ensayo tiene que concordar, que lo decide la pasada para equilibrar cada
+     * tanda (docs/04 §8.2). Con [agrees] null, la concordancia lo sortea.
+     */
     fun generate(
         parameter: Double,
         side: Side?,
         draws: SeededDraws,
+        agrees: Boolean? = null,
     ): GeneratedTrial
 
     companion object {
@@ -74,7 +83,18 @@ fun interface StimulusGenerator {
                 requireNotNull(geometry) { "el campo visual necesita la geometría de la pantalla" },
             )
             DrillType.COLUMN_SWITCH -> ColumnGenerator(level as ColumnLevel, words, geometry)
+            DrillType.AGREEMENT -> AgreementGenerator(level as AgreementLevel)
+            DrillType.SCATTERED_SERIES -> ScatteredSeriesGenerator(level as ScatteredSeriesLevel, words)
         }
+
+        /**
+         * De qué lista salen las palabras de [type] (`drill_result.wordPoolId`): la de [words], salvo la
+         * concordancia, que tiene su propio léxico ([AgreementLexicon]).
+         */
+        fun poolIdOf(
+            type: DrillType,
+            words: WordPool,
+        ): String = if (type == DrillType.AGREEMENT) AgreementLexicon.ID else words.id
 
         /** Las cifras del flash de números. */
         const val DIGITS = "0123456789"
@@ -121,6 +141,7 @@ internal class OddOneOutGenerator(
         parameter: Double,
         side: Side?,
         draws: SeededDraws,
+        agrees: Boolean?,
     ): GeneratedTrial {
         val base = draws.pick(candidates)
         val at = draws.pick(base.indices.filter { base[it] in StimulusGenerator.SWAPPABLE })
@@ -158,6 +179,7 @@ internal class TargetDetectionGenerator(
         parameter: Double,
         side: Side?,
         draws: SeededDraws,
+        agrees: Boolean?,
     ): GeneratedTrial {
         val target = draws.pick(candidates)
         // distractoras de longitud parecida: que la objetivo no salte por ser la más larga
@@ -185,6 +207,7 @@ internal class SymbolFlashGenerator(
         parameter: Double,
         side: Side?,
         draws: SeededDraws,
+        agrees: Boolean?,
     ): GeneratedTrial {
         val count = parameter.toInt()
         require(count >= 1) { "un flash sin símbolos" }
@@ -217,7 +240,7 @@ internal class SymbolFlashGenerator(
  */
 internal class CountingGenerator(
     private val level: CountingLevel,
-    words: WordPool,
+    private val words: WordPool,
     frameNanos: Long,
 ) : StimulusGenerator {
     private val candidates = words.ofLength(level.minWordLength..level.maxWordLength)
@@ -234,8 +257,10 @@ internal class CountingGenerator(
         parameter: Double,
         side: Side?,
         draws: SeededDraws,
+        agrees: Boolean?,
     ): GeneratedTrial {
         val length = parameter.toInt()
+        if (level.asksAbsent) return absent(length, draws)
         require(length >= minLength) { "una serie de $length no cabe: hacen falta $minLength" }
         val others = OPTION_OTHERS
         val counts = IntArray(others)
@@ -266,6 +291,27 @@ internal class CountingGenerator(
         )
     }
 
+    /**
+     * «¿Cuál no salió?» (docs/04 §8.3): [length] palabras distintas, una vez cada una —sin repetir no
+     * hay dos iguales seguidas—, y entre las opciones tres de ellas y una que no salió, de la longitud
+     * de una de las vistas.
+     */
+    private fun absent(
+        length: Int,
+        draws: SeededDraws,
+    ): GeneratedTrial {
+        require(length >= OPTION_OTHERS) { "una serie de $length no da $OPTION_OTHERS opciones que salieron" }
+        require(candidates.size > length) { "no hay palabras para una serie de $length" }
+        val series = draws.sample(candidates, length)
+        val shownOptions = draws.sample(series, OPTION_OTHERS)
+        val missing = similarWords(draws.pick(shownOptions), series.toSet(), words, 1, draws).single()
+        return GeneratedTrial(
+            stimulus = WordSeriesStimulus(series, asksAbsent = true),
+            answer = choiceAnswer(missing, shownOptions, draws),
+            stimulusFrames = List(series.size) { frames },
+        )
+    }
+
     private companion object {
         const val OPTION_OTHERS = StimulusGenerator.OPTION_COUNT - 1
     }
@@ -287,6 +333,7 @@ internal class WordGroupGenerator(
         parameter: Double,
         side: Side?,
         draws: SeededDraws,
+        agrees: Boolean?,
     ): GeneratedTrial {
         val count = parameter.toInt()
         require(count >= 1 && candidates.size >= 2 * count) { "no hay ${2 * count} palabras para un grupo de $count" }
@@ -318,6 +365,7 @@ internal class VisualFieldGenerator(
         parameter: Double,
         side: Side?,
         draws: SeededDraws,
+        agrees: Boolean?,
     ): GeneratedTrial {
         val where = side ?: Side.RIGHT
         require(where != Side.CENTER) { "la sonda del campo visual va a un lado" }
@@ -354,6 +402,7 @@ internal class ColumnGenerator(
         parameter: Double,
         side: Side?,
         draws: SeededDraws,
+        agrees: Boolean?,
     ): GeneratedTrial {
         val slots = 2 * level.rows
         val shown = draws.sample(candidates, slots)
@@ -367,6 +416,169 @@ internal class ColumnGenerator(
             answer = choiceAnswer(probe, foils, draws),
             stimulusFrames = List(slots) { parameter.toInt() },
         )
+    }
+}
+
+/**
+ * La concordancia (docs/04 §8.2): una frase con la estructura del nivel, que concuerda o no según
+ * diga la pasada (`agrees`), que equilibra cada tanda. La discordante se hace cambiando **una**
+ * palabra de una frase que concuerda por su forma con **un** rasgo distinto, y la etiqueta la
+ * comprueba [AgreementLexicon.agree]: si la frase no es la pedida, el generador falla.
+ *
+ * Se responde «sí» o «no» ([AgreementAnswer]), siempre en ese orden: con dos opciones fijas, sortear su
+ * sitio solo añadiría errores de mano.
+ */
+internal class AgreementGenerator(private val level: AgreementLevel) : StimulusGenerator {
+    private val lengths = level.minWordLength..level.maxWordLength
+    private val articles = AgreementLexicon.of(WordClass.ARTICLE)
+    private val nouns = AgreementLexicon.of(WordClass.NOUN).filter { it.text.length in lengths }
+    private val adjectives = AgreementLexicon.of(WordClass.ADJECTIVE).filter { it.text.length in lengths }
+
+    init {
+        require(nouns.isNotEmpty() && adjectives.isNotEmpty()) { "no hay palabras de $lengths letras" }
+    }
+
+    override fun generate(
+        parameter: Double,
+        side: Side?,
+        draws: SeededDraws,
+        agrees: Boolean?,
+    ): GeneratedTrial {
+        val concordant = agrees ?: (draws.nextInt(2) == 0)
+        val phrase = agreeingPhrase(draws)
+        val change = if (concordant) null else discordant(phrase, draws)
+        val shown = change?.phrase ?: phrase
+        check(AgreementLexicon.agree(shown) == concordant) { "la frase ${shown.map { it.text }} no es la pedida" }
+        return GeneratedTrial(
+            stimulus = AgreementStimulus(shown.map { it.text }, concordant, change?.index, change?.feature),
+            answer = AnswerSpec(
+                AnswerFormat.CHOICE,
+                if (concordant) AgreementAnswer.YES else AgreementAnswer.NO,
+                listOf(AgreementAnswer.YES, AgreementAnswer.NO),
+            ),
+            stimulusFrames = listOf(parameter.toInt()),
+        )
+    }
+
+    /** Una frase que concuerda: el sustantivo manda, y el artículo y el adjetivo se buscan de sus rasgos. */
+    private fun agreeingPhrase(draws: SeededDraws): List<AgreementForm> {
+        val noun = draws.pick(nouns)
+        val article = draws.pick(articles.filter { it.gender == noun.gender && it.number == noun.number })
+        val adjective = draws.pick(
+            adjectives.filter {
+                it.number == noun.number && (it.gender == Gender.COMMON || it.gender == noun.gender)
+            },
+        )
+        return when (level.structure) {
+            AgreementStructure.ARTICLE_NOUN -> listOf(article, noun)
+            AgreementStructure.NOUN_ADJECTIVE -> listOf(noun, adjective)
+            AgreementStructure.ARTICLE_NOUN_ADJECTIVE -> listOf(article, noun, adjective)
+        }
+    }
+
+    /** Una frase discordante: cuál palabra se cambió y en qué rasgo. */
+    private class Change(
+        val phrase: List<AgreementForm>,
+        val index: Int,
+        val feature: AgreementFeature,
+    )
+
+    /**
+     * [phrase] con una palabra cambiada en un rasgo: se sortea entre los cambios que existen y que
+     * dejan el sustantivo y el adjetivo dentro de las longitudes del nivel (`señoras` → `señora` se
+     * sale del nivel 4).
+     */
+    private fun discordant(
+        phrase: List<AgreementForm>,
+        draws: SeededDraws,
+    ): Change {
+        val changes = phrase.indices.flatMap { index ->
+            AgreementFeature.entries.mapNotNull { feature ->
+                AgreementLexicon.flipped(phrase[index], feature)?.takeIf(::fits)?.let { form ->
+                    Change(phrase.toMutableList().apply { set(index, form) }, index, feature)
+                }
+            }
+        }
+        return draws.pick(changes)
+    }
+
+    private fun fits(form: AgreementForm): Boolean = form.wordClass == WordClass.ARTICLE || form.text.length in lengths
+}
+
+/**
+ * La serie dispersa (docs/04 §8.3): [ScatteredSeriesLevel.items] elementos en casillas sorteadas de
+ * su rejilla, cada una distinta de la del anterior, para que cada elemento pida llevar la vista a otro
+ * sitio. Un valor sale dos veces, nunca seguidas, y los demás una; «¿cuál salió dos veces?» con 4
+ * opciones: el repetido y tres de los que salieron una vez. En los pares, el repetido es una palabra
+ * que sale en dos pares distintos, y las opciones son palabras sueltas.
+ */
+internal class ScatteredSeriesGenerator(
+    private val level: ScatteredSeriesLevel,
+    words: WordPool,
+) : StimulusGenerator {
+    private val perItem = if (level.item == ScatteredItem.WORD_PAIR) 2 else 1
+    private val values: List<String> = if (level.item == ScatteredItem.DIGIT) {
+        StimulusGenerator.DIGITS.map(Char::toString)
+    } else {
+        words.ofLength(level.minWordLength..level.maxWordLength)
+    }
+
+    init {
+        // un repetido y los demás distintos: items·perItem − 1 valores distintos
+        require(values.size >= level.items * perItem - 1) { "no hay valores para ${level.items} elementos" }
+        require(level.items * perItem - 1 >= StimulusGenerator.OPTION_COUNT) { "no salen cuatro opciones" }
+        require(level.columns * level.rows >= 2) { "una rejilla de una casilla no pide mover la vista" }
+    }
+
+    override fun generate(
+        parameter: Double,
+        side: Side?,
+        draws: SeededDraws,
+        agrees: Boolean?,
+    ): GeneratedTrial {
+        val slots = level.items * perItem
+        val distinct = draws.sample(values, slots - 1)
+        val repeated = distinct[0]
+        val multiplicity = LinkedHashMap<String, Int>().apply {
+            put(repeated, 2)
+            for (i in 1 until distinct.size) put(distinct[i], 1)
+        }
+        val sequence = apart(arrangeWithoutRepeats(multiplicity, draws), repeated)
+        val items = sequence.chunked(perItem).map { it.joinToString(PAIR_GAP) }
+        val cells = ArrayList<Int>(items.size)
+        repeat(items.size) {
+            val previous = cells.lastOrNull()
+            cells += draws.pick((0 until level.columns * level.rows).filter { it != previous })
+        }
+        val foils = draws.sample(distinct.drop(1), StimulusGenerator.OPTION_COUNT - 1)
+        return GeneratedTrial(
+            stimulus = ScatteredSeriesStimulus(items, cells, level.columns, level.rows),
+            answer = choiceAnswer(repeated, foils, draws),
+            stimulusFrames = List(items.size) { parameter.toInt() },
+        )
+    }
+
+    /**
+     * En los pares, que las dos veces del repetido no caigan en el mismo par: si caen, la segunda se
+     * cambia con la primera palabra de otro par. Sin pares la deja como está.
+     */
+    private fun apart(
+        sequence: List<String>,
+        repeated: String,
+    ): List<String> {
+        val out = sequence.toMutableList()
+        val first = out.indexOf(repeated)
+        val second = out.lastIndexOf(repeated)
+        if (perItem > 1 && first / perItem == second / perItem) {
+            val swap = out.indices.first { it / perItem != first / perItem }
+            out[second] = out[swap].also { out[swap] = out[second] }
+        }
+        return out
+    }
+
+    private companion object {
+        /** Lo que separa las dos palabras de un par: dos espacios, como en el original. */
+        const val PAIR_GAP = "  "
     }
 }
 

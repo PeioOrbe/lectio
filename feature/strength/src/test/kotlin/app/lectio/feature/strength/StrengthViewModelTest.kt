@@ -20,7 +20,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /**
- * La sección de la fuerza (G750; contrato de la capa B §4.3, §4.4 y §6.1), con los casos de uso de verdad
+ * La sección de la fuerza (G807; contrato de la capa B §4.3, §4.4 y §6.1), con los casos de uso de verdad
  * ([StrengthWorld]): lo que hace al pasar a primer plano —cerrar las interrumpidas, preguntar al PC, mirar la batería y
  * subir lo pendiente—, «Grabar» y el encuadre.
  */

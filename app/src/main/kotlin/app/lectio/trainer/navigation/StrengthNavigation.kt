@@ -18,13 +18,13 @@ import app.lectio.feature.strength.StrengthPanelRoute
 import app.lectio.feature.strength.StrengthRoute
 
 /**
- * Los destinos de la fuerza (fase 12: los cuatro de la capa B, contrato de la capa B §6.2, G750, y los cuatro de la
- * capa E, G768), en un fichero propio al que `lectioGraph` llama: lo de la fuerza no se mezcla con LectioNavHost.kt,
- * que la fase 11 también toca (G706).
+ * Los destinos de la fuerza (fase 12: los cuatro de la capa B, contrato de la capa B §6.2, G807, y los cuatro de la
+ * capa E, G825), en un fichero propio al que `lectioGraph` llama: lo de la fuerza no se mezcla con LectioNavHost.kt,
+ * que la fase 11 también toca (G763).
  *
- * - **Fuerza** se abre por su enlace profundo [STRENGTH_DEEP_LINK] **solo si [debuggable]** (G704). Sin la bandera el
+ * - **Fuerza** se abre por su enlace profundo [STRENGTH_DEEP_LINK] **solo si [debuggable]** (G761). Sin la bandera el
  *   destino queda registrado y sin camino, que no importa: la de publicación no sale de esta rama antes de la capa G
- *   (G705), que quita esto y pone la entrada del inicio. `deepLinks` va el **primer** argumento de
+ *   (G762), que quita esto y pone la entrada del inicio. `deepLinks` va el **primer** argumento de
  *   `composable<Strength>`, que es lo que `ReachableDestinationsTest` lee para darlo por alcanzable.
  * - **Grabando** va encima de Fuerza, una sola aunque «Grabar» llegue dos veces ([showRecording]); al acabar,
  *   **Sesión terminada la sustituye** ([recordingToStopped]): atrás no vuelve a una grabación que ya no graba.
@@ -137,12 +137,12 @@ internal fun NavController.backToStrength() {
     }
 }
 
-/** Si esta compilación es depurable: Lectio dev sí, la de publicación no (G704, docs/02 §7.3). */
+/** Si esta compilación es depurable: Lectio dev sí, la de publicación no (G761, docs/02 §7.3). */
 internal val Context.isDebuggable: Boolean
     get() = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
 /**
- * El enlace profundo de la sección, provisional (G704). Lo nombran el destino y el acceso directo
+ * El enlace profundo de la sección, provisional (G761). Lo nombran el destino y el acceso directo
  * (`StrengthShortcut`), los dos de este paquete; el manifiesto no lo declara, porque el acceso directo apunta a la
  * propia actividad y `adb` la nombra.
  */

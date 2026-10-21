@@ -28,7 +28,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 /**
- * El formato `LFZ1` (G741; contrato de la capa B, §2; `pc/fuerza/protocol.md` §1): la cabecera y los registros
+ * El formato `LFZ1` (G798; contrato de la capa B, §2; `pc/fuerza/protocol.md` §1): la cabecera y los registros
  * byte a byte, lo que se lee de un fichero entero, cortado o con basura al final, y lo que hace inválida una cabecera.
  * Los bytes esperados de los registros del ejemplo (sus CRC-32 y sus prefijos) están calculados aparte, con `zlib` de
  * Python, y son los de la tabla de `protocol.md` §5.1: no salen de este código.

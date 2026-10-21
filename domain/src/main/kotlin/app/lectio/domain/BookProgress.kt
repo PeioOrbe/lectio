@@ -188,13 +188,18 @@ object BookProgresses {
  * no se queda atrás. [ObserveTextOverview] no cambia de firma, y los planes, que no necesitan la palabra,
  * siguen leyendo de él.
  *
- * Lo usan el inicio, la ficha y el lector; null si el texto no existe.
+ * Lo usan el inicio, la ficha, el lector y la lista de la biblioteca; null si el texto no existe. La lista
+ * lo pide con `countApart` false (G644): no enseña las notas ni la bibliografía, y así no las lee del disco
+ * ([ObserveTextOverview]).
  */
 class ObserveBookProgress(
     private val overview: ObserveTextOverview,
     private val sessions: SessionRepository,
 ) {
-    operator fun invoke(textId: String): Flow<BookProgress?> = overview(textId).map { o ->
+    operator fun invoke(
+        textId: String,
+        countApart: Boolean = true,
+    ): Flow<BookProgress?> = overview(textId, countApart).map { o ->
         o?.let { BookProgresses.of(it, lastWordOf(it)) }
     }
 

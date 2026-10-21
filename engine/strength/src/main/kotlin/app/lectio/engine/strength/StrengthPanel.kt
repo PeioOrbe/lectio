@@ -13,15 +13,15 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * El panel de la fuerza de un periodo (encargo §3, docs/07 §11, G766): por ejercicio, la mejor serie de cada día, el
+ * El panel de la fuerza de un periodo (encargo §3, docs/07 §11, G823): por ejercicio, la mejor serie de cada día, el
  * tonelaje de cada sesión, el descanso medio, la duración media y el 1RM estimado. **No se guarda**: se deriva de las
- * sesiones cada vez, como los totales de los que sale ([StrengthTotals], G713).
+ * sesiones cada vez, como los totales de los que sale ([StrengthTotals], G770).
  *
  * Qué entra, y por qué:
  * - **Nunca una sesión del PC de pega** (`analyzerId` con [StrengthDefinitions.REPLAY_ANALYZER_PREFIX]): lo que dio es
- *   un guion y no una medida (G757), aunque alguna llegara a ser definitiva.
+ *   un guion y no una medida (G814), aunque alguna llegara a ser definitiva.
  * - **La mejor serie, el 1RM, el descanso y la duración, solo de las definitivas**: el registro de una provisional
- *   todavía puede cambiar entero con la pasada del fichero (G714).
+ *   todavía puede cambiar entero con la pasada del fichero (G771).
  * - **El tonelaje, de todas**, con su respuesta de [StrengthTotals.tonnage]: una provisional da «incompleto», nunca un
  *   número menor (docs/00 P1).
  * - Una sesión **sale** en un ejercicio si tiene alguna serie de ese ejercicio **con el ejercicio sabido** —seguro,
@@ -33,7 +33,7 @@ import java.time.ZoneId
  *   a nadie, porque no se sabe de qué ejercicio es; y una que no era una serie no tiene ejercicio. En la que no sale no
  *   hay tonelaje de ese ejercicio, tampoco «incompleto»: no estaba.
  * - **Las dominadas, con el peso corporal vigente de cada sesión**: [BodyWeights.validFor] sobre todos los pesos
- *   apuntados y con los días que congeló la sesión, porque la validez llega días antes y después del periodo (G716).
+ *   apuntados y con los días que congeló la sesión, porque la validez llega días antes y después del periodo (G773).
  *   Sin peso vigente, esa serie no tiene carga.
  *
  * @property from el principio del periodo: [until] menos las semanas pedidas. Una sesión que empieza justo ahí entra.
@@ -152,7 +152,7 @@ data class SessionTonnage(
 /**
  * El 1RM estimado de un ejercicio en el periodo ([OneRepMax]), con la fórmula que congeló la sesión de la mejor serie
  * ([formulaId]) y desde esa serie ([from]), que la pantalla enseña con él: es una estimación 🟦 y nunca una medida
- * (G717). [kg] es null si la fórmula no estima con esas reps —fuera de 1–12 con Epley— o si el motor no la conoce, y
+ * (G774). [kg] es null si la fórmula no estima con esas reps —fuera de 1–12 con Epley— o si el motor no la conoce, y
  * entonces no se busca otra serie: ya no sería el de la mejor.
  */
 data class OneRepMaxEstimate(

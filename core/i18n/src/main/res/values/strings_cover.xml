@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  La portada de un libro (fase 11, G640) y el nombre del tramo sin título (G654). Viven aquí y no en un módulo de
+  pantalla porque la portada es de :core:ui y la pintan la biblioteca, la ficha, el inicio y el índice del lector
+  cómodo, y el tramo lo nombran el índice del lector y la pestaña «Capítulos» de la ficha (G639, G667). Sus pares en
+  inglés, en values-en/strings_cover.xml (G624).
+
+  «Leído» es la banda de un libro con todos sus trozos leídos: no dice cómo ni a qué velocidad. Ninguna hace las
+  afirmaciones de docs/00 §4.
+-->
+<resources>
+    <!-- la descripción de una portada para TalkBack, donde no la dice ya la fila -->
+    <string name="cover_description">Portada de «%1$s»</string>
+    <!-- la banda de abajo de la portada de un libro terminado -->
+    <string name="cover_finished">Leído</string>
+    <!-- lo que va antes del primer título de un libro con capítulos -->
+    <string name="book_untitled_start">Antes del primer título</string>
+</resources>

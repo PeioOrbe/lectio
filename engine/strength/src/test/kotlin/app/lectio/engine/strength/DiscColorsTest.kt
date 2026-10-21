@@ -17,7 +17,7 @@ import io.kotest.property.checkAll
 import kotlin.math.atan2
 
 /**
- * Si los colores de los discos se distinguen (G766): ΔE2000 con la luz de la foto y con poca luz, con los colores de la
+ * Si los colores de los discos se distinguen (G823): ΔE2000 con la luz de la foto y con poca luz, con los colores de la
  * maqueta y con parejas que se confunden en una luz o en las dos, simétrico siempre; y CIEDE2000 contra los pares
  * publicados con la fórmula (Sharma, Wu y Dalal, 2005).
  */

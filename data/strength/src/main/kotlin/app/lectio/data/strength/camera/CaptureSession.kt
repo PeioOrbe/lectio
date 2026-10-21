@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /*
- * Una captura de la frontal, de preparar a parar (fase 12, contrato de la capa B, §4.1, G743): lo que se enlaza en
+ * Una captura de la frontal, de preparar a parar (fase 12, contrato de la capa B, §4.1, G800): lo que se enlaza en
  * CameraX, el códec y la tubería que escribe. Es el pegamento entre las piezas, y **no tiene test**: Robolectric no
  * tiene cámara ni códec. Se prueba en la tableta; la tubería, que es lo que decide qué se escribe, sí tiene test.
  */

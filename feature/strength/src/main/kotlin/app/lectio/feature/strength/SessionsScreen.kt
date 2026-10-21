@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import app.lectio.core.i18n.R as I18nR
 
 /**
- * «Todas las sesiones», sin estado (fase 12, capa E, G768): la lista entera con las filas de Fuerza, y cada una lleva a
+ * «Todas las sesiones», sin estado (fase 12, capa E, G825): la lista entera con las filas de Fuerza, y cada una lleva a
  * su registro. Encima, una línea que dice qué hay al abrir una: lo que no está en la fila, porque no es de la grabación
  * sino de su registro.
  */

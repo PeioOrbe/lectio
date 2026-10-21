@@ -40,8 +40,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.delay
 
 /**
- * Los casos de uso de la fuerza de las capas B a E (fase 12, contrato de la capa B §6.2 y §8.2, G751; de la capa D
- * §4, G759; de la capa E §3, G767; de la capa C1 §3), construidos como los de [DomainModule]: Kotlin puro sin
+ * Los casos de uso de la fuerza de las capas B a E (fase 12, contrato de la capa B §6.2 y §8.2, G808; de la capa D
+ * §4, G816; de la capa E §3, G824; de la capa C1 §3), construidos como los de [DomainModule]: Kotlin puro sin
  * anotaciones, con sus puertos ya resueltos. Los puertos los ponen en el grafo `:data:strength` —la cámara, los
  * ficheros, el
  * emparejamiento, la base, lo que escribe la sesión en vivo, lo que queda de las sesiones, los pesos corporales y el
@@ -73,7 +73,7 @@ import kotlinx.coroutines.delay
 @InstallIn(SingletonComponent::class)
 @Suppress("TooManyFunctions") // un @Provides por caso de uso de la fuerza: partirlo separaría lo que se lee junto
 object StrengthModule {
-    /** El reloj monótono de la grabación: `System.nanoTime`, nunca la hora de pared (regla 4, G719). */
+    /** El reloj monótono de la grabación: `System.nanoTime`, nunca la hora de pared (regla 4, G776). */
     @Provides
     fun monotonicClock(): MonotonicClock = MonotonicClock(System::nanoTime)
 

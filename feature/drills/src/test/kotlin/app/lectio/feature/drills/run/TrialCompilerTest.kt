@@ -7,7 +7,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.model.DrillType
+import app.lectio.engine.drills.stimulus.AgreementStimulus
 import app.lectio.engine.drills.stimulus.ColumnStimulus
+import app.lectio.engine.drills.stimulus.ScatteredSeriesStimulus
 import app.lectio.engine.drills.stimulus.WordGroupStimulus
 import app.lectio.engine.drills.stimulus.WordRowStimulus
 import app.lectio.feature.drills.Screenshots
@@ -86,6 +88,51 @@ class TrialCompilerTest {
                 guide.right shouldBeLessThanOrEqual text.left
                 guide.width shouldBe (layout.guideSizePx plusOrMinus TOLERANCE)
                 guide.center.y shouldBe (area.center.y plusOrMinus TOLERANCE)
+            }
+        }
+    }
+
+    /**
+     * La serie dispersa (docs/04 §8.3): cada elemento en el centro de su casilla, entre los márgenes, y la
+     * máscara sobre todas las casillas con el tamaño del más ancho.
+     */
+    @Test
+    fun laSerieDispersaPoneCadaElementoEnSuCasilla() {
+        val (compiler, layout, density) = compiler()
+        (1..4).forEach { level ->
+            val trial = Screenshots.firstTrial(DrillType.SCATTERED_SERIES, level, density.density)
+            val stimulus = trial.stimulus as ScatteredSeriesStimulus
+            val compiled = compiler.compile(trial)
+            val cellWidth = (layout.widthPx - 2 * layout.marginPx) / stimulus.columns
+            val cellHeight = (layout.heightPx - 2 * layout.marginPx) / stimulus.rows
+            compiled.stimuli shouldHaveSize stimulus.items.size
+            compiled.mask shouldHaveSize stimulus.columns * stimulus.rows
+            compiled.stimuli.forEachIndexed { i, frame ->
+                val text = frame.texts.single().bounds
+                val cell = stimulus.cells[i]
+                withClue("nivel $level, elemento $i en la casilla $cell: $text") {
+                    text.center.x shouldBe
+                        (layout.marginPx + (cell % stimulus.columns + 0.5f) * cellWidth plusOrMinus TOLERANCE)
+                    text.center.y shouldBe
+                        (layout.marginPx + (cell / stimulus.columns + 0.5f) * cellHeight plusOrMinus TOLERANCE)
+                    text.left shouldBeGreaterThanOrEqual layout.marginPx
+                    text.right shouldBeLessThanOrEqual layout.widthPx - layout.marginPx
+                    val area = compiled.mask[cell]
+                    (area.contains(text.topLeft) && area.contains(text.bottomRight)).shouldBeTrue()
+                }
+            }
+        }
+    }
+
+    /** La frase de la concordancia se coloca como una fila, en un renglón (docs/04 §8.2). */
+    @Test
+    fun laFraseDeLaConcordanciaVaEnUnRenglon() {
+        val (compiler, _, density) = compiler()
+        (1..4).forEach { level ->
+            val trial = Screenshots.firstTrial(DrillType.AGREEMENT, level, density.density)
+            val compiled = compiler.compile(trial)
+            withClue("nivel $level: renglones ${compiled.rowSizes}") {
+                compiled.rowSizes shouldBe listOf((trial.stimulus as AgreementStimulus).words.size)
             }
         }
     }

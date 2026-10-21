@@ -14,7 +14,7 @@ import io.kotest.property.arbitrary.int
 import io.kotest.property.checkAll
 
 /**
- * El 1RM estimado de Epley (G717) 🟦: monótono en la carga y en las reps dentro de 1..12, nunca por debajo de la
+ * El 1RM estimado de Epley (G774) 🟦: monótono en la carga y en las reps dentro de 1..12, nunca por debajo de la
  * carga, la carga misma con una rep, y sin estimar fuera de ese rango ni con una fórmula que el motor no conoce.
  */
 class OneRepMaxProperties : StringSpec({

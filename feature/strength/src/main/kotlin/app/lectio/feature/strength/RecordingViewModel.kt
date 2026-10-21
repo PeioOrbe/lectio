@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * La pantalla de grabación de la sesión [bind] (fase 12, G750 y G760; contratos de la capa B §6.1 y de la capa D §6).
+ * La pantalla de grabación de la sesión [bind] (fase 12, G807 y G817; contratos de la capa B §6.1 y de la capa D §6).
  * **No es dueña de la grabación**: la grabación es del proceso (`StrengthRecorder.active`) y sus vigilantes y sus
  * pitidos también ([StrengthRecordingHost]); esta pantalla la mira, pide pararla y, cuando acaba —la pare quien la
  * pare: el usuario, la batería o la cámara—, dice que hay que ir a «Sesión terminada» ([ended]).

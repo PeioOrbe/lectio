@@ -25,9 +25,9 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * **El camino provisional a la fuerza depende de que la app sea depurable** (fase 12, G704; contrato de la capa B
+ * **El camino provisional a la fuerza depende de que la app sea depurable** (fase 12, G761; contrato de la capa B
  * §6.3): en Lectio dev, la sección se abre por `lectio://strength` y por el acceso directo «Fuerza»; en la de
- * publicación, por ninguno de los dos. La entrada del inicio es de la capa G (G707), y hasta entonces lo único que
+ * publicación, por ninguno de los dos. La entrada del inicio es de la capa G (G764), y hasta entonces lo único que
  * separa las dos compilaciones es `ApplicationInfo.FLAG_DEBUGGABLE`, sin `src/debug` (docs/02 §7.8).
  *
  * Dos mitades, las dos probadas con y sin la bandera:
@@ -63,7 +63,7 @@ class StrengthEntryTest {
     @Test
     fun sinLaBanderaElEnlaceDeLaFuerzaNoAbreNada() {
         val nav = navigation(debuggable = false)
-        withClue("en la de publicación ningún destino del grafo casa con $STRENGTH_URI (G704)") {
+        withClue("en la de publicación ningún destino del grafo casa con $STRENGTH_URI (G761)") {
             nav.graph.hasDeepLink(STRENGTH_URI.toUri()) shouldBe false
         }
         shouldThrow<IllegalArgumentException> { nav.navigate(STRENGTH_URI.toUri()) }

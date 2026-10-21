@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Los discos y el peso corporal (capa E, G768, y capa C2a; maqueta «Discos»), en la tableta: los de la maqueta, medidos
+ * Los discos y el peso corporal (capa E, G825, y capa C2a; maqueta «Discos»), en la tableta: los de la maqueta, medidos
  * con el mismo diámetro, con las cargas que su ancho no separa; unos medidos cuyo ancho separa todas; sin ninguna
  * medida, con lo que falta; uno abierto para editarlo, con una medida fuera de rango y «El mismo en todos»; el peso
  * corporal que ya no vale y uno fuera de rango; uno apuntado a la 1:00; y con la letra al 200 %. El peso dice entre qué

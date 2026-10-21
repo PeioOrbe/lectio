@@ -35,7 +35,7 @@ import okhttp3.WebSocket
  * que contesta con los mensajes de `pc/fuerza/protocol/examples`: lo que sale —la cabecera y cada registro, cada uno
  * en su mensaje binario y byte a byte; `gap` y `stop` con los campos exactos—, lo que se entiende —los `ack`, los
  * `error`, lo que se ignora— y los estados del canal, también cuando el PC cierra, cuando no contesta y cuando la
- * tableta cancela. Desde la capa D (G759), los eventos del detector por `events`: en orden, sin perder ninguno aunque
+ * tableta cancela. Desde la capa D (G816), los eventos del detector por `events`: en orden, sin perder ninguno aunque
  * nadie lea, con el ack final detrás de todo y ya dentro cuando `stop` lo devuelve, y acabados con la conexión.
  *
  * **Lo que no cubre**: qué se manda y cuándo, que es de `LiveSender` y `LiveRecording` (`:domain`, con sus pruebas), ni
@@ -134,7 +134,7 @@ class OkHttpLiveChannelTest : StringSpec({
         }
     }
 
-    "lo que cuenta el PC llega a events en orden y entero aunque nadie lo lea, y events se acaba al cerrar (G759)" {
+    "lo que cuenta el PC llega a events en orden y entero aunque nadie lo lea, y events se acaba al cerrar (G816)" {
         withLivePc { live ->
             val channel = live.open()
             channel.awaitOpen()
@@ -176,7 +176,7 @@ class OkHttpLiveChannelTest : StringSpec({
         }
     }
 
-    "el ack final entra en events detrás de lo anterior, y ya está ahí cuando stop lo devuelve (G759)" {
+    "el ack final entra en events detrás de lo anterior, y ya está ahí cuando stop lo devuelve (G816)" {
         val analyzesAndStops = { pc: WebSocket, text: String ->
             if (typeOf(text) == "stop") {
                 // Lo que tenía a medio analizar y el progress final, antes del ack final (protocol.md §3.3).

@@ -126,7 +126,7 @@ object LoadAudit {
 
 /**
  * Si la duda es de [set]: por su `setId`, o, si no lo tiene, por el inicio de su serie, que es con lo que se vuelve a
- * casar (G714).
+ * casar (G771).
  */
 internal fun StrengthDoubtRecord.isOf(set: StrengthSetRecord): Boolean =
     if (setId != null) setId == set.id else setStartMicros == set.startMicros && sessionId == set.sessionId

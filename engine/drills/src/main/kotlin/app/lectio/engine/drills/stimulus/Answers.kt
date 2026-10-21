@@ -90,3 +90,12 @@ data class AnswerSpec(
         }
     }
 }
+
+/**
+ * Las dos respuestas de la concordancia (docs/04 §8.2), como se guardan (`drill_trial.expected`,
+ * `drill_trial.given`): independientes del idioma, que la pantalla traduce a «Sí» y «No».
+ */
+object AgreementAnswer {
+    const val YES = "yes"
+    const val NO = "no"
+}

@@ -5,7 +5,7 @@ import kotlinx.serialization.Required
 import kotlinx.serialization.Serializable
 
 /**
- * El JSON de formato de una grabación de fuerza en `LFZ1` (fase 12, G741; `pc/fuerza/protocol.md` §1.2): lo que va
+ * El JSON de formato de una grabación de fuerza en `LFZ1` (fase 12, G798; `pc/fuerza/protocol.md` §1.2): lo que va
  * detrás de los 4 bytes `LFZ1` y de su longitud, **los mismos bytes** en el fichero de la tableta, en el primer
  * mensaje del directo y en el fichero del PC. Lo codifica y lo lee `Lfz1`, en `:domain`; vive aquí porque `:domain` no
  * aplica el plugin de serialización y este módulo sí.
@@ -38,7 +38,7 @@ data class Lfz1Header(
     val sessionId: String,
     /** [CODEC_H264] en la v1: H.264 en Annex B, tal como lo da `MediaCodec`. */
     val codec: String,
-    /** El ancho del fotograma **codificado**; el congelado de la sesión guarda el de pie (G721). */
+    /** El ancho del fotograma **codificado**; el congelado de la sesión guarda el de pie (G778). */
     val widthPx: Int,
     val heightPx: Int,
     /** Lo que hay que girar el fotograma para verlo de pie: 0, 90, 180 o 270. */

@@ -3,7 +3,7 @@
 
     <!--
       El SEGUNDO y último módulo del proyecto que puede traer INTERNET (CLAUDE.md, regla 7), detrás de
-      :qgen:remote. Lo pide el enlace con el servicio de la fuerza del PC del usuario (fase 12, G745;
+      :qgen:remote. Lo pide el enlace con el servicio de la fuerza del PC del usuario (fase 12, G802;
       pc/fuerza/protocol.md): el directo de la sesión que se graba y la subida de la grabación entera.
 
       usesCleartextTraffic: el servicio del PC solo habla http, en casa (http://192.168.1.20:11435), y Android

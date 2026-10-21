@@ -27,6 +27,7 @@
     <string name="experiments_mode_rsvp_orp">RSVP with ORP (mode 3)</string>
     <string name="experiments_mode_chunked">word groups (mode 4)</string>
     <string name="experiments_mode_guided">guided fixations (mode 5)</string>
+    <string name="experiments_mode_comfort">page reading (not measured)</string>
     <string name="experiments_mode_unknown">a mode this version does not know (%1$s)</string>
 
     <string name="experiments_needs">It needs %1$d curated chunks of quality A, never read and of the same genre: %2$d sessions per condition, two conditions.</string>

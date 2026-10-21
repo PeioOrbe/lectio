@@ -4,7 +4,7 @@ import app.lectio.core.model.DoubtKind
 
 /**
  * Contestar una duda de una sesión de fuerza, o corregir una de sus series sin que se pregunte (fase 12, contrato de la
- * capa D, §4.1 y §4.3; G759): en el descanso, al terminar o después. **La misma regla en los tres sitios**
+ * capa D, §4.1 y §4.3; G816): en el descanso, al terminar o después. **La misma regla en los tres sitios**
  * (`AnswerRules`), para que una serie no valga distinto según dónde se contestó.
  *
  * - **Con la sesión en vivo**, la de la grabación en curso ([StrengthRecorder.active]) o la de la última parada que
@@ -34,7 +34,7 @@ class AnswerStrengthDoubt(private val recorder: StrengthRecorder) {
 
     /**
      * «Corregir esta serie»: [answer] para el campo [kind] de la serie [setId]. Si tiene una duda pendiente de ese
-     * campo, la contesta; si no, abre una del usuario y la contesta en el acto, que queda como su intervención (G714).
+     * campo, la contesta; si no, abre una del usuario y la contesta en el acto, que queda como su intervención (G771).
      */
     suspend fun correct(
         sessionId: String,

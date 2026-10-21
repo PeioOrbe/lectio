@@ -20,7 +20,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * El formato de las grabaciones de la fuerza, `LFZ1` (fase 12, G741; `pc/fuerza/protocol.md` §1): la **única**
+ * El formato de las grabaciones de la fuerza, `LFZ1` (fase 12, G798; `pc/fuerza/protocol.md` §1): la **única**
  * definición en Kotlin, y la del PC está en `pc/fuerza/fuerza/records.py`. Las dos leen y escriben los mismos bytes, y
  * lo comprueban sus tests contra `pc/fuerza/protocol/examples/sample.lfz` y `truncated.lfz`.
  *
@@ -28,7 +28,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * `stop()`, y las sesiones interrumpidas son un caso de esta fase. Con registros que se añaden uno detrás de otro, todo
  * lo escrito hasta el último registro bueno se lee. Y **el mismo registro son los mismos bytes** en el fichero de la
  * tableta, en el WebSocket y en el fichero del PC, la cabecera también: con una sola conexión y ningún hueco, el PC
- * tiene una copia exacta y el SHA-256 lo demuestra (G746).
+ * tiene una copia exacta y el SHA-256 lo demuestra (G803).
  *
  * - **Cabecera**: `LFZ1` en ASCII, un `u32` big-endian con la longitud *n* del JSON de formato (de 1 a 64 KiB) y esos
  *   *n* bytes en UTF-8 ([Lfz1Header]).
@@ -47,7 +47,7 @@ object Lfz1 {
     /** La configuración del códec: SPS y PPS, con `ptsMicros` 0. */
     const val KIND_CONFIG = 1
 
-    /** Un fotograma, con su `presentationTimeUs − PTS₀` (G719). */
+    /** Un fotograma, con su `presentationTimeUs − PTS₀` (G776). */
     const val KIND_FRAME = 2
 
     /** El bit 0 de `flags`: fotograma clave. Desde uno se puede empezar a decodificar. */

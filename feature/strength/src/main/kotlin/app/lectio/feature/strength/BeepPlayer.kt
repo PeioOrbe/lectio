@@ -8,7 +8,7 @@ import javax.inject.Singleton
 import kotlin.math.abs
 
 /**
- * Los pitidos de una sesión de fuerza (fase 12, contrato de la capa D, §6; G760): uno corto por cada rep que cuenta el
+ * Los pitidos de una sesión de fuerza (fase 12, contrato de la capa D, §6; G817): uno corto por cada rep que cuenta el
  * PC y otro distinto al cerrarse una serie por su pausa, para quien entrena a dos metros de la tableta y no la mira.
  *
  * Detrás de una interfaz para probar sin altavoz quién los toca y cuándo. Los toca **el anfitrión del proceso**

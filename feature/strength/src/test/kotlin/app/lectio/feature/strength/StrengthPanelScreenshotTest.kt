@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * El panel de la fuerza (capa E, G768; maqueta «Panel A»), en la tableta: la sentadilla de la maqueta, con su tonelaje
+ * El panel de la fuerza (capa E, G825; maqueta «Panel A»), en la tableta: la sentadilla de la maqueta, con su tonelaje
  * incompleto rayado y el 1RM estimado en el color de 🟦; las dominadas, con un día sin carga y una mejor serie con la
  * que Epley no estima; **lo que hay hoy**, sin ninguna sesión definitiva y con tres provisionales, que solo dan
  * «incompleto»; sin ninguna sesión; y con la letra al 200 %.

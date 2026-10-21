@@ -1,4 +1,4 @@
-"""El formato `LFZ1`: leerlo y escribirlo (G741; `protocol.md` §1).
+"""El formato `LFZ1`: leerlo y escribirlo (G798; `protocol.md` §1).
 
 Es la definición de Python del formato; la de Kotlin vive en `:domain` (`Lfz1`). Las dos leen
 `protocol/examples/sample.lfz` y `truncated.lfz` en sus tests, que es lo que impide que se separen.

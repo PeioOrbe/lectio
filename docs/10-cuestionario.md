@@ -29,8 +29,10 @@
 > **Auditoría posterior a la fase 9 (02-10-2026).** No añade ninguna función: arregla defectos sobre lo que ya había, en seis oleadas, y por eso **no decide nada nuevo** salvo lo que hacía falta para arreglar. Aquí, las líneas ✅ de las preguntas a las que llega: **§25** (hecha una parte de la d: la marca del cambio de móvil tras Auto Backup; lo que falta, dicho), **§30** (hecha la b: el registro local de fallos), **§103** (la ventana de 30 minutos también al retomar y tras matar el proceso), **§104** (la pausa es por perder el foco, no solo por el segundo plano), **§119** (el texto en dos columnas fuera de la serie de transferencia) y **§147** (el consentimiento por esquema y `host:puerto`, y las filas retenidas). Cinco decisiones de producto que la auditoría tomó **en su forma mínima** —la relectura de un paso del modo 1 fuera de la medida, el tope del editor de la revisión, el PDF mixto, el menú de la barra del inicio con la letra grande y la frase del tamaño del trozo— y lo que dejó abierto, en doc. 08 §8; las cifras nuevas, en doc. 01 §2.17.
 >
 > **Instalación en el móvil (07-10-2026; instalada en tu móvil el 09-10-2026).** No sale de ninguna pregunta ni es una fase: pediste poder usar la app en tu móvil y actualizarla, y aprobaste con «hazlo» la propuesta. Cinco decisiones que este documento no tenía: la compilación de publicación se firma con **una clave propia**, que se crea una sola vez con `scripts/movil/crear-clave.sh` y vive fuera del repositorio, con su huella en git; el **`versionCode` sube con cada versión que va al móvil**, desde el 2 —el 1 lo llevan todas las compilaciones hasta ese día—, y cada número sale de un solo commit, con su etiqueta `movil-vN`; al móvil se llega con **`scripts/movil/instalar.sh`**, que compila, comprueba la clave y la versión e instala con `adb install -r`; ese script **nunca desinstala ni baja de versión**, y se para antes de tocar el móvil si algo no cuadra; y la compilación de depuración pasa a **otro paquete, `app.lectio.trainer.debug`**, para que conviva con la del móvil sin poder borrarla; en el lanzador se llama «Lectio dev» y deja su copia diaria en `Documents/Lectio-dev`. Aquí, las líneas ✅ de **§2** (la clave de firma es tan irreversible como el paquete), **§14** (tu móvil es el dispositivo de referencia, con su verificación de timing pendiente) y **§163** (decía «d al publicar» y es la c). El procedimiento, en doc. 02 §7; lo que queda por hacer, que es tuyo, en doc. 08 §8; las decisiones que tomó el código, **G543–G570** y, de la primera instalación de verdad el 09-10-2026, **G573–G575**, en doc. 09 §18, las doce últimas de la revisión adversarial que vino después, que no cambia ninguna de las cinco: las aprieta —un commit que no contenga lo último instalado no se instala, ni uno con ficheros sin seguimiento en lo que se compila— y corrige cuatro decisiones del código. Si en tu móvil siguiera la Lectio de depuración de la fase 1, no habría camino escrito que pase sus sesiones a la de publicación: el script copia sus datos al PC y se para, y qué hacer con ella lo decides tú (G564). El 09-10-2026 **no estaba**: no había ninguna Lectio en el móvil, así que la primera instalación fue limpia.
+>
+> **Decisiones de la fase 11 (16 y 17-10-2026): el lector cómodo, el EPUB, la biblioteca, la ficha y la tableta.** Las tomaste al encargar la fase y al aprobar las maquetas: una lectura en páginas es una sesión propia **fuera de la medida** (**§172 → c**); vuelve el **EPUB** con el analizador propio (**§66**, otra vez la d); la interfaz se adapta a la tableta **solo en la biblioteca y el lector cómodo** (**§10 → c** ahí); **todo en la tableta**, que pasa a ser donde se entrena (**§14**, **§25**); solo vertical también en ella (**§8**, sin cambios); **sepia** de fábrica en el lector cómodo y **Literata** solo en él (**§108**, **§109**); un **solo marcador** para las páginas y el RSVP (**§70**); y el 17-10-2026, la paleta de las maquetas **sin Material You** (**§113 → c**). Siete que este documento no tiene: el lector cómodo es solo para los libros que entrenas; la biblioteca va en lista en el móvil; una página cuenta como leída solo si estuvo a la vista un tiempo mínimo, a 1.000 palabras por minuto como mucho; las sondas releídas en páginas salen de la tarjeta de retención; la tarjeta del inicio hace lo mismo que la ficha; «Medir» propone un trozo sin empezar; y una lectura medida de un trozo ya empezado en páginas queda fuera del análisis, la sexta causa. Las preguntas que tocan llevan su línea ✅, y también §23, §24, §57, §67, §72 y §114, a las que la fase llega; las decisiones que tomó el código, **G576–G756** en doc. 09 §19; las cifras, en doc. 01 §2.18.
 
-> **Decisiones de la fase 12 (16-10-2026): el registro de fuerza con cámara.** Lectio deja de ser solo lectura y pasa a ser tu cuaderno de entrenamiento, con dos instrumentos —la lectura y la fuerza— y un método; el nombre se queda. Lo decidiste en una sesión de preguntas antes de encargar la fase (`docs/encargos/fase-12-fuerza.md`, su §2), y ninguna de estas decisiones tenía pregunta aquí: van como preguntas nuevas, **de la §200 en adelante** (§27, abajo), con su ✅. Ese mismo día cambiaste el orden —de detrás de la 11 a **en paralelo con ella**, con el botón del inicio en el último paso (§201)— y elegiste las maquetas (§216). Lo que se sigue de ahí, **G700** en adelante en doc. 09 §20; el criterio de aceptación, en doc. 08 §8. Las líneas ✅ de las preguntas viejas a las que llega la fase: **§15** (los módulos de la fuerza), **§25** (la fuerza no marca cortes en la lectura), **§28** (el vídeo, como el PDF original, no se guarda) y **§115** (la cámara frontal llega con la fuerza, antes que con la mirada). La numeración de la fase —la sección §27 y sus preguntas— es provisional hasta su capa G, que trae la fase 11 (G703).
+> **Decisiones de la fase 12 (16-10-2026): el registro de fuerza con cámara.** Lectio deja de ser solo lectura y pasa a ser tu cuaderno de entrenamiento, con dos instrumentos —la lectura y la fuerza— y un método; el nombre se queda. Lo decidiste en una sesión de preguntas antes de encargar la fase (`docs/encargos/fase-12-fuerza.md`, su §2), y ninguna de estas decisiones tenía pregunta aquí: van como preguntas nuevas, **de la §200 en adelante** (§27, abajo), con su ✅. Ese mismo día cambiaste el orden —de detrás de la 11 a **en paralelo con ella**, con el botón del inicio en el último paso (§201)— y elegiste las maquetas (§216). Lo que se sigue de ahí, **G757** en adelante en doc. 09 §20; el criterio de aceptación, en doc. 08 §8. Las líneas ✅ de las preguntas viejas a las que llega la fase: **§15** (los módulos de la fuerza), **§25** (la fuerza no marca cortes en la lectura), **§28** (el vídeo, como el PDF original, no se guarda) y **§115** (la cámara frontal llega con la fuerza, antes que con la mirada). La numeración de la fase —la sección §27 y sus preguntas— es provisional hasta su capa G, que trae la fase 11 (G760).
 
 ---
 
@@ -124,6 +126,8 @@
 
 ✅ **Decidido: a** (17-09-2026).
 
+✅ **Sin cambios en la fase 11** (16-10-2026, decisión tuya): solo vertical también en la tableta. La biblioteca, la ficha y el lector cómodo se diseñan solo en vertical —el horizontal y las dos páginas quedan fuera de la fase—, y el manifiesto y `targetSdk` (36) no cambian (doc. 09 G618).
+
 **9. Si el usuario gira la pantalla a mitad de bloque**
 - a) Se bloquea la orientación mientras dura el bloque
 - b) Se pausa, se recalcula y se reanuda con cuenta atrás de 3
@@ -143,6 +147,8 @@
 → *Recomiendo **b** para la v1. La tablet es donde mejor funciona la lectura por grupos, pero no antes de la fase 4.*
 
 ✅ **Decidido: b** (17-09-2026).
+
+✅ **De b a c, solo en la biblioteca y el lector cómodo** (16-10-2026, decisión tuya, al encargar la fase 11). Desde 700 dp de ancho, la biblioteca va en dos paneles —la rejilla de portadas y la ficha al lado— y el lector cómodo limita el renglón a unos 65 caracteres; el resto de la app sigue escalado, que es la b. Sin dependencia nueva: el ancho sale de `screenWidthDp` (doc. 09 G618, G659). La tableta, medida, da 900 dp de ancho; el umbral de 700 es 🟦 (doc. 01 §2.18).
 
 **11. Plegables** *(hueco H3)*
 - a) No se tratan
@@ -186,6 +192,8 @@
 
 ✅ **Al instalar en el móvil** (07-10-2026): ese dispositivo es **tu móvil**, con la compilación de publicación que pone `scripts/movil/instalar.sh`. **Su verificación de timing está pendiente** (doc. 08 §7). La del 19-09-2026 se hizo en tu móvil con una compilación de depuración —hasta el 07-10-2026 la de publicación no se firmaba y no se podía instalar— y sus valores no se registraron (`docs/timing-verification.md`); y la de depuración es ahora otra app, depurable y más lenta en Compose, que no mide lo mismo que la que va a medir (doc. 09 G550). Se hace la primera vez, antes de medir nada, con un bloque de prueba antes y el ahorro de batería apagado; el script lo recuerda al terminar la primera instalación (G552). La que se hizo en el emulador el 07-10-2026, con el APK de antes de la revisión adversarial (doc. 09 G552), no dice nada de tu móvil.
 
+✅ **En la fase 11** (16-10-2026, decisión tuya): **todo en la tableta**, la Samsung Galaxy Tab S10 FE (SM-X620, Android 16). Ahí se entrena y se lee, y el móvil se queda como está, sin abrir desde el 09-10-2026. La a no cambia: un solo dispositivo, y ese dispositivo es ahora la tableta. **Su verificación de timing está pendiente y es tuya**, igual que instalar en ella con `scripts/movil/instalar.sh`, que desde esta fase dice «la tableta» cuando es lo que hay conectado (doc. 08 §7 y §8).
+
 ---
 
 ## §3 · Arquitectura y código
@@ -200,7 +208,7 @@
 
 ✅ **Decidido: a** (17-09-2026).
 
-✅ **La fase 12 suma dos módulos en su capa A** (16-10-2026): `:engine:strength`, Kotlin puro con las reglas de una sesión de fuerza, y `:data:strength`, el único dueño de `strength.db`; en la capa B, `:data:strength-remote` y `:feature:strength`. Se numeran del **46** en adelante, detrás de los dos que estrena la 11, y la numeración es provisional hasta la capa G (doc. 09 G703).
+✅ **La fase 12 suma dos módulos en su capa A** (16-10-2026): `:engine:strength`, Kotlin puro con las reglas de una sesión de fuerza, y `:data:strength`, el único dueño de `strength.db`; en la capa B, `:data:strength-remote` y `:feature:strength`. Se numeran del **46** en adelante, detrás de los dos que estrena la 11, y la numeración es provisional hasta la capa G (doc. 09 G760).
 
 **16. 🔴 Inyección de dependencias**
 - a) **Hilt** — estándar, verificación en compilación, algo de ceremonia
@@ -285,6 +293,8 @@
 
 ✅ **Decidido: b + d** (17-09-2026).
 
+✅ **Lo que añade la fase 11** (v12). Los marcadores y los subrayados viven en `lectio.db` y viajan con ella, también en el volcado completo. Las portadas, en `files/covers/`, van en Auto Backup y cuentan en sus 25 MB, con 40 KB cada una como mucho. Los estilos de un texto van con su cuerpo, fuera de la nube, y reimportar el libro los repone. Y el permiso de la carpeta vigilada no viaja: tras restaurar, la biblioteca dice que ya no puede leerla y ofrece elegirla otra vez (doc. 09 G591, G593, G615, G679).
+
 **24. Frecuencia de la copia automática**
 - a) Cada sesión
 - b) Cada 5 sesiones
@@ -294,6 +304,8 @@
 → *Recomiendo **c**.*
 
 ✅ **Decidido: c** (17-09-2026).
+
+✅ **En la fase 11**: un día con solo marcas, o con un cuestionario del libro respondido, también es actividad y deja su copia. Borrar una marca no lo es: la última escritura no ve los borrados (doc. 09 G594, G684).
 
 **25. 🟠 Cambio de dispositivo** *(hueco H5)*
 - a) Importar el JSON y seguir como si nada
@@ -307,7 +319,8 @@
 
 ✅ **Hecha una parte en la auditoría del 02-10-2026, y dicho qué parte falta.** La marca se escribe ahora **también cuando no entra ninguna sesión**, que es justo el caso del cambio de móvil: con Auto Backup las sesiones del volcado ya están en la base, así que la regla anterior —marcar solo si se escribió alguna— no marcaba nunca precisamente cuando sí había corte. No se marca dos veces el mismo cambio: si de la restauración no entra ninguna sesión y la última marca ya apunta a este móvil, no se escribe otra, y restaurar dos veces el mismo fichero deja una sola fila y lo dice (`RestoreNotice.DiscontinuityNotMarked`). Y **restaurar en el mismo móvil ya no marca un corte falso**: el importador comparaba `Build.MODEL` a secas contra el «fabricante espacio modelo» que guardan las sesiones, así que cualquier restauración parecía venir de otro móvil; ahora el formato sale de un solo sitio (`DeviceModel.of`) y lo vigila una guarda en `:app` (`DeviceModelOriginTest`). **Lo que sigue sin hacer de la d**, que es lo que esta decisión promete: nadie marca el cambio **al arrancar** —cambiar de móvil por Auto Backup o por transferencia, sin restaurar un volcado a mano, no deja ninguna marca—, ninguna serie del panel se corta por una marca —`DiscontinuityDao.observeAll` existe y ninguna pantalla la lee, y su KDoc lo dice en condicional— y nada propone remedir la línea base. Anotado como pendiente en doc. 08 §8.
 
-✅ **La fuerza no marca cortes en la lectura** (16-10-2026, fase 12). Una restauración que trae sesiones de fuerza de otro dispositivo no escribe ninguna marca: la marca corta las series de la **lectura** y propone remedir su línea base, y la cámara con que se grabó el gimnasio no dice nada de la pantalla ni del reloj con que se leyó. Cada sesión de fuerza guarda su `deviceModel`, y el panel de la fuerza podrá cortar sus propias series por él (doc. 09 G701).
+✅ **En la fase 11** (16-10-2026): pasar a la tableta **no pide restaurar nada ni marcar ningún corte**. El móvil no tiene datos de entrenamiento —la app no se llegó a abrir allí—, así que las series empiezan en la tableta, y la línea base se hará allí cuando A5 la desbloquee. Lo que sigue sin hacer de la d es lo de la línea de arriba.
+✅ **La fuerza no marca cortes en la lectura** (16-10-2026, fase 12). Una restauración que trae sesiones de fuerza de otro dispositivo no escribe ninguna marca: la marca corta las series de la **lectura** y propone remedir su línea base, y la cámara con que se grabó el gimnasio no dice nada de la pantalla ni del reloj con que se leyó. Cada sesión de fuerza guarda su `deviceModel`, y el panel de la fuerza podrá cortar sus propias series por él (doc. 09 G758).
 
 **26. Cifrado de la base de datos**
 - a) Sin cifrar
@@ -339,7 +352,7 @@
 
 ✅ **Decidido: a** (17-09-2026).
 
-✅ **Lo que arrastra en la fase 12** (16-10-2026): el vídeo de una sesión de fuerza tampoco se guarda en la tableta más de lo necesario. **El entero se borra** cuando el registro es definitivo y su subida al PC, si hizo falta, está confirmada; los **clips de cada serie se quedan en el PC**, en una carpeta tuya, y la tableta guarda su nombre y su huella (§212). Mientras tanto, la grabación vive en `noBackupFilesDir/strength/`, fuera de Auto Backup: son GB, y pasar del límite de 25 MB tumbaría el respaldo entero (doc. 09 G725).
+✅ **Lo que arrastra en la fase 12** (16-10-2026): el vídeo de una sesión de fuerza tampoco se guarda en la tableta más de lo necesario. **El entero se borra** cuando el registro es definitivo y su subida al PC, si hizo falta, está confirmada; los **clips de cada serie se quedan en el PC**, en una carpeta tuya, y la tableta guarda su nombre y su huella (§212). Mientras tanto, la grabación vive en `noBackupFilesDir/strength/`, fuera de Auto Backup: son GB, y pasar del límite de 25 MB tumbaría el respaldo entero (doc. 09 G782).
 
 ✅ **Lo que arrastra en la fase 9** (30-09-2026): el mapa de páginas de un PDF —en qué página del original cae cada palabra— **solo se puede calcular al importar**, porque después no hay original contra el que alinear. Un PDF importado desde la v11 lo tiene; uno anterior se queda sin páginas para siempre (`pageMap = 'UNKNOWN'`, doc. 03 §2.1, doc. 09 G456), y el lector y la ficha dicen su capítulo y su porcentaje, pero no su página. La decisión no cambia: guardar el original seguiría duplicando el almacenamiento por un dato de orientación.
 
@@ -651,6 +664,8 @@
 
 ✅ **Decidido: b** (20-09-2026, al abrir la fase 4, sin preguntar (§180c)). *Estado (21-09-2026): páginas sin animación en los modos 1 y 5, con la misma maquetación; en el 1 se pasan deslizando (G83).*
 
+✅ **El lector cómodo de la fase 11 pagina con animación, y se puede quitar** (16-10-2026): un deslizamiento corto, o la página de golpe si se apaga en «Aa», y la sesión congela cuál (doc. 09 G588). Ese lector no mide nada, así que la animación no estorba a ninguna medida; los modos 1 y 5 siguen en la **b**, sin animación y con su maquetación de siempre (G602).
+
 **58. ¿Se registra dónde está mirando el usuario en el modo convencional?**
 - a) No se puede sin eye tracking
 - b) Se estima por la página visible
@@ -747,6 +762,8 @@
 
 ✅ **Revisado al abrir la fase 9** (30-09-2026): el EPUB **sale del plan** por decisión tuya. El analizador propio queda descrito en doc. 05 §2.2 y sin hacer; si algún día hace falta, esta decisión sigue valiendo.
 
+✅ **Vuelve la d en la fase 11** (16-10-2026, decisión tuya): EPUB sin DRM con el analizador propio —ZIP, `XmlPullParser` y Jsoup, que solo lee cadenas y nunca abre una conexión (regla 7)—, en `:data:ingest-epub`, el módulo 44. Readium no ha hecho falta. Del EPUB salen los capítulos, la cursiva, la negrita, las citas, los cambios de escena, la serie y la portada; uno con DRM no se lee, y la importación lo dice. Las reglas y sus límites, en doc. 05 §2.2; las decisiones, doc. 09 G598–G601 y G688–G703.
+
 **67. ¿Compartir texto desde otras apps?** (`ACTION_SEND` / `PROCESS_TEXT`)
 - a) No
 - b) **Sí, desde la fase 1**
@@ -756,6 +773,8 @@
 → *Recomiendo **b**. Veinte líneas y es la vía de entrada que más se acaba usando.*
 
 ✅ **Decidido: b** (19-09-2026, por recomendación), aunque llega en la fase 2: la fase 1 no lo incluyó.
+
+✅ **En la fase 11**: «compartir con Lectio» admite también un EPUB (`application/epub+zip`, doc. 09 G601).
 
 ---
 
@@ -793,6 +812,8 @@
 
 ✅ **Precisado en la fase 9** (30-09-2026), al leer libros de corrido. «Dónde te quedaste» es ahora **una palabra**, no solo un trozo: la siguiente a la última que se vio de ese trozo, sacada de los fragmentos ya guardados y no de una columna nueva (doc. 09 G450). Y **releer a medias un trozo que ya estaba leído no mueve el marcador**: no es dónde te quedaste en el libro, y se sigue por el primer trozo sin leer tras el último leído (G451). «Repetir el trozo anterior» sigue a un toque en la ficha, trozo a trozo y con sus preguntas.
 
+✅ **En la fase 11** (16-10-2026, decisión tuya): **un solo marcador** para las páginas del lector cómodo y el RSVP de corrido. Leer en páginas lo mueve; «Entrenar desde aquí» empieza en la primera palabra de la página; y al parar el RSVP vuelves a la página de la palabra donde llegaste. Reabrir el libro vuelve al marcador del libro y no a la última página releída, como en la fase 9 (doc. 09 G582, G605, G627). «Repetir» sigue en la ficha, en la pestaña «Medir».
+
 **71. Etiquetado de género**
 - a) Automático siempre
 - b) **Automático con confirmación del usuario al importar**
@@ -812,6 +833,8 @@
 → *Recomiendo **a** en la v1 y **d** cuando haya más de treinta textos.*
 
 ✅ **Decidido: a en la fase 2, d con más de treinta textos** (19-09-2026). Cuando llegue la búsqueda en el texto completo será con FTS4: Room solo genera tablas FTS3 y FTS4, y el SQLite del sistema no garantiza FTS5 (corrige doc. 05 §6).
+
+✅ **En la fase 11**: la biblioteca nueva sigue buscando por título y autor, con los filtros de género y dificultad en una hoja (doc. 09 G662). Buscar **dentro de un libro**, en el lector cómodo, es otra cosa: recorre su texto sin mayúsculas ni tildes, sin FTS (G611).
 
 ---
 
@@ -1205,6 +1228,8 @@
 
 ✅ **Decidido: c** (17-09-2026, por recomendación).
 
+✅ **En la fase 11** (16-10-2026, decisión tuya): el lector cómodo abre en **sepia** (`#EDE4D3` / `#3A3226`), y en «Aa» se elige cualquiera de los cuatro temas del lector; la sesión congela el suyo. El lector de entrenamiento sigue en oscuro, y fuera de los lectores sigue el tema del sistema, ahora con la paleta de las maquetas (§113).
+
 **109. Fuente por defecto**
 - a) **Atkinson Hyperlegible**
 - b) Inter
@@ -1214,6 +1239,8 @@
 → *Recomiendo **a**: diseñada para legibilidad, licencia libre, buenos diacríticos.*
 
 ✅ **Decidido: a** (18-09-2026), en su versión **Atkinson Hyperlegible Next**, para toda la app y para el lector. Va empaquetada en el APK desde el 19-09-2026 (OFL 1.1). La del sistema queda como opción y es la de las sesiones anteriores (doc. 07 §1.2).
+
+✅ **En la fase 11** (16-10-2026, decisión tuya): **Literata** —OFL 1.1, redonda y cursiva, recortada al latín— va empaquetada **solo para el lector cómodo**, y es su letra de fábrica. No entra en la lista del lector de entrenamiento: sería otra condición. En el lector cómodo se puede elegir también Atkinson Hyperlegible Next, cuya cursiva sale sintética porque no tiene una propia, y lo dice, o la del sistema (doc. 09 G590).
 
 **110. ¿Se incluye una monoespaciada?**
 - a) No
@@ -1251,6 +1278,10 @@
 
 → *Recomiendo **b**. Dentro del lector el color es una variable experimental, no una preferencia estética.*
 
+✅ **Aplicada la b** hasta la fase 11, por recomendación (§180c): color dinámico fuera del lector, nunca dentro.
+
+✅ **De b a c** (17-10-2026, decisión tuya, antes de la capa E de la fase 11): **sin color dinámico** en ninguna parte. Fuera de los lectores manda la paleta de las maquetas —papel `#F4F2ED`, tinta `#1A1A1E`, teja `#C0432A`—, con su variante oscura y un esquema propio para el alto contraste, blanco sobre negro con la teja `#E06C4A`. Con Material You, la tableta habría enseñado los colores del fondo de pantalla y nunca los aprobados; y sin el tercer esquema, «Alto contraste» habría salido igual que «Oscuro». Los lectores no cambian: tienen sus temas (doc. 09 G638).
+
 **114. Animaciones**
 - a) Ninguna en toda la app
 - b) **Ninguna en el lector, discretas fuera**
@@ -1258,6 +1289,8 @@
 - d) Configurables
 
 → *Recomiendo **b**.*
+
+✅ **En la fase 11**: el lector cómodo **sí anima** el paso de página, y se apaga en «Aa» (§57). «Ninguna en el lector» sigue valiendo para el lector de entrenamiento, que es el que mide (doc. 09 G613).
 
 ---
 
@@ -1899,6 +1932,8 @@ ya no puede cambiar cómo se leyó.
 
 → *Recomiendo **b/c**. Habrá días en que solo quieras leer, y esas sesiones no deben entrar en tus series.*
 
+✅ **Decidido: c** (16-10-2026, decisión tuya, al encargar la fase 11). Leer en páginas en el lector cómodo es **una sesión propia, fuera de la medida**: modo `COMFORT`, una por trozo, con sus fragmentos y su configuración congelada, para que el marcador del libro avance y el RSVP siga en tu palabra. No entra en el análisis —es la quinta causa de exclusión—, ni en el adaptativo, ni en las estadísticas, ni en el calendario de transferencia, ni en los totales del perfil; sí cuenta para el marcador, para lo leído de «Seguir», para la biblioteca y para la cola del PC, y va entera a la exportación (P4). La ficha dice el tiempo leído en páginas, sin WPM. Es solo para los libros propios que entrenas: un curado no se abre en páginas, y para leer sin entrenar está ReadEra. Toca la medida en dos sitios, los dos decididos por ti: una sonda de retención releída en páginas sale de su tarjeta, y una lectura medida de un trozo ya empezado en páginas queda fuera del análisis (doc. 09 G577–G581, G596, G676).
+
 **173. ¿Exportación a formato de análisis estadístico?**
 - a) Solo CSV
 - b) **CSV + JSON + paquete con diccionario de variables**
@@ -1997,7 +2032,7 @@ La cabecera de este documento dice que lo no respondido se implementa con la rec
 
 ## §27 · Fuerza (fase 12)
 
-> Las decisiones que tomaste al encargar la fase 12, el 16-10-2026, en una sesión de preguntas (`docs/encargos/fase-12-fuerza.md`, §2). Ninguna tenía pregunta en este cuestionario, así que van aquí como preguntas nuevas, ya respondidas, con lo que se preguntó y lo que decidiste; no se vuelven a preguntar. Empiezan en la §200 para no chocar con las que pueda añadir la fase 11, que va en paralelo (doc. 09 G703), y la numeración es provisional hasta la capa G. Lo que se sigue de cada una, en doc. 09 §20 (G700 en adelante). La §217 es posterior: la decidiste el 21-10-2026, con la capa C2a.
+> Las decisiones que tomaste al encargar la fase 12, el 16-10-2026, en una sesión de preguntas (`docs/encargos/fase-12-fuerza.md`, §2). Ninguna tenía pregunta en este cuestionario, así que van aquí como preguntas nuevas, ya respondidas, con lo que se preguntó y lo que decidiste; no se vuelven a preguntar. Empiezan en la §200 para no chocar con las que pueda añadir la fase 11, que va en paralelo (doc. 09 G760), y la numeración es provisional hasta la capa G. Lo que se sigue de cada una, en doc. 09 §20 (G757 en adelante). La §217 es posterior: la decidiste el 21-10-2026, con la capa C2a.
 
 **200. Dónde vive el registro de fuerza**
 Si el registro del gimnasio es una función de Lectio o una app aparte.
@@ -2007,7 +2042,7 @@ Si el registro del gimnasio es una función de Lectio o una app aparte.
 **201. Orden respecto a la fase 11**
 Si la fase 12 espera a que la 11 —el lector cómodo y la tableta— esté hecha y fusionada, o va a la vez.
 
-✅ **Decidido: en paralelo con la 11** (16-10-2026). Primero la pusiste detrás —«el lector cómodo en la tableta va primero»— y el mismo día lo cambiaste: «pero esta fase es idependiente a la 11, por lo que ya podrias empezarlo no? solo que en el ultimo paso habria que poner un boton para acceder a la seccion de entreno de gimansio». La fase sale de `main` sin esperar a la 11, y su único punto de contacto con ella, la entrada «Fuerza» del inicio y su ruta, va en su última capa (doc. 09 G700, G707).
+✅ **Decidido: en paralelo con la 11** (16-10-2026). Primero la pusiste detrás —«el lector cómodo en la tableta va primero»— y el mismo día lo cambiaste: «pero esta fase es idependiente a la 11, por lo que ya podrias empezarlo no? solo que en el ultimo paso habria que poner un boton para acceder a la seccion de entreno de gimansio». La fase sale de `main` sin esperar a la 11, y su único punto de contacto con ella, la entrada «Fuerza» del inicio y su ruta, va en su última capa (doc. 09 G757, G764).
 
 **202. Qué se registra**
 Hasta dónde llega la primera versión: solo series y repeticiones, o también descansos, técnica y vídeo.
@@ -2054,7 +2089,7 @@ Qué pasa con lo que el detector no da por seguro.
 **210. Dónde van los datos**
 En qué aparato se guarda el registro.
 
-✅ **Decidido: solo en la tableta** (16-10-2026). El Pixel 7 no sabe nada del gimnasio, y el PC no guarda ningún registro: solo los clips. Al escribir el encargo decía «en `lectio.db`»; con la fase en paralelo va en una base propia, `strength.db` (doc. 09 G701).
+✅ **Decidido: solo en la tableta** (16-10-2026). El Pixel 7 no sabe nada del gimnasio, y el PC no guarda ningún registro: solo los clips. Al escribir el encargo decía «en `lectio.db`»; con la fase en paralelo va en una base propia, `strength.db` (doc. 09 G758).
 
 **211. Qué es una rep, una serie y un descanso**
 Las definiciones con que se cuenta.
@@ -2089,7 +2124,7 @@ Cuál de las variantes de cada pantalla se construye (lienzo «Lectio · fuerza�
 **217. La carga sin colores**
 Si la carga se puede leer sin pegar papel de color en los discos.
 
-✅ **Decidido: por el grosor, sin papel ni tarjeta** (21-10-2026). Lo pediste así: «lo de poner colores a los discos me da pereza», «los discos, si los pongo uno encima del otro, son iguales; lo único que cambia es el grosor» y «haz de la mejor forma posible para que detecte el peso de los discos». Así que todos tus discos tienen **el mismo diámetro** —no distintos, como decía la §205— y la carga se lee **por el ancho del canto de cada pila**, con ese diámetro como regla. Lo que te pide: **medir una vez el diámetro y el grosor de cada disco**, en «Discos y peso corporal». Sin calibrar casi nunca estará seguro de una carga nueva, y la preguntará; de que los discos no han cambiado desde la serie anterior se espera, por geometría y sin ninguna sesión real que lo confirme 🟦, que lo esté a menudo, y entonces la arrastra sin preguntar. Lo que se sigue, en doc. 09 G796–G828.
+✅ **Decidido: por el grosor, sin papel ni tarjeta** (21-10-2026). Lo pediste así: «lo de poner colores a los discos me da pereza», «los discos, si los pongo uno encima del otro, son iguales; lo único que cambia es el grosor» y «haz de la mejor forma posible para que detecte el peso de los discos». Así que todos tus discos tienen **el mismo diámetro** —no distintos, como decía la §205— y la carga se lee **por el ancho del canto de cada pila**, con ese diámetro como regla. Lo que te pide: **medir una vez el diámetro y el grosor de cada disco**, en «Discos y peso corporal». Sin calibrar casi nunca estará seguro de una carga nueva, y la preguntará; de que los discos no han cambiado desde la serie anterior se espera, por geometría y sin ninguna sesión real que lo confirme 🟦, que lo esté a menudo, y entonces la arrastra sin preguntar. Lo que se sigue, en doc. 09 G853–G885.
 
 ---
 

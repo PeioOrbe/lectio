@@ -28,7 +28,7 @@ import kotlinx.coroutines.test.runTest
 
 /**
  * «Grabar» (contrato de la capa B, §8.2 y §4.3): la fila con los ajustes coherentes y lo que dio la cámara de verdad
- * (G721, regla 6), el móvil y la versión de la pantalla, `LIVE` solo con el directo abierto al empezar, `PROVISIONAL` y
+ * (G778, regla 6), el móvil y la versión de la pantalla, `LIVE` solo con el directo abierto al empezar, `PROVISIONAL` y
  * `PENDING` hasta saber; la fila antes que el fichero; y nada colgando si algo falla.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

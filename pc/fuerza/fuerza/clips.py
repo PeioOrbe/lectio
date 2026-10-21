@@ -1,4 +1,4 @@
-"""Los clips de cada serie (capa E, G765; `protocol.md` §2.4).
+"""Los clips de cada serie (capa E, G822; `protocol.md` §2.4).
 
 El PC corta un clip por serie de su propia copia de la grabación y lo deja en `<datos>/clips/<sesión>/`; la tableta
 guarda su nombre y su SHA-256, y se lo pide para verlo. Aquí está el corte; las rutas, el cerrojo de la sesión y su
@@ -17,7 +17,7 @@ aiohttp, y el directo de otra sesión sigue contestando sus ping mientras se cor
 - **Los huecos de un `live-<k>.lfz`.** Tras tirar registros, la tableta sigue con la configuración y un fotograma clave
   (`protocol.md` §3.2), así que una configuración después de algún fotograma es un hueco —o un cambio del códec, que
   desde aquí no se distingue— y un clip que la cruce no sale de ese fichero. Ante la duda, `missing`: la grabación de
-  la tableta sigue siendo la buena, y la tableta la sube entera (G765). En `upload.lfz` no hay huecos: una
+  la tableta sigue siendo la buena, y la tableta la sube entera (G822). En `upload.lfz` no hay huecos: una
   configuración nueva va dentro del paquete siguiente.
 - **Dónde acaba lo leído.** El final de `upload.lfz` es el de la grabación si el lector llega a él. Si se para antes
   en un registro malo (`Lfz1Reader.stop_reason`) con algún clip a medio cortar, hay dos casos que el lector no
@@ -568,7 +568,7 @@ class _Mp4Writer:
         packet.stream = self._stream
         packet.time_base = TIME_BASE
         packet.pts = at
-        packet.dts = at  # sin fotogramas B (contrato de la capa B, G743): se decodifica en el orden en que se muestra
+        packet.dts = at  # sin fotogramas B (contrato de la capa B, G800): se decodifica en el orden en que se muestra
         packet.duration = self._frame_micros
         packet.is_keyframe = key
         self._container.mux(packet)

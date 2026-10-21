@@ -21,7 +21,7 @@ import java.time.Instant
 import kotlinx.serialization.json.Json
 
 /**
- * Los tipos de la fuerza que no son solo datos: la forma canónica de los valores de una duda (G715), que es lo que
+ * Los tipos de la fuerza que no son solo datos: la forma canónica de los valores de una duda (G772), que es lo que
  * deja comparar lo detectado con lo respondido con un `==`; la de los discos leídos, que vuelve letra a letra; y que
  * un registro viaja entero por el volcado.
  */

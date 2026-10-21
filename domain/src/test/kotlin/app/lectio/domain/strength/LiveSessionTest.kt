@@ -35,7 +35,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 /**
- * La sesión en vivo (contrato de la capa D, §4.1 y §4.2; G759): un actor por sesión que lee, en orden, lo que manda
+ * La sesión en vivo (contrato de la capa D, §4.1 y §4.2; G816): un actor por sesión que lee, en orden, lo que manda
  * el PC por cada conexión adoptada y lo que hace el usuario, y es el único que escribe series, reps y dudas. Todo pasa
  * por la grabación de verdad (`StartStrengthSession`), con el canal de pega del directo y el almacén en memoria: lo
  * que se mira es lo que queda escrito, lo que enseña la vista y lo que suena. Aquí, el guion, cuándo se cierra una
@@ -348,7 +348,7 @@ class LiveSessionTest : StringSpec({
             rig.pc(PcEvent.Analyzer("fuerza-0.3+pose-y", "h-umbrales-2"))
             runCurrent()
             rig.view.detectorChanged.shouldBeTrue()
-            withClue("el primero se queda (G762)") { rig.row().analyzerId shouldBe ANALYZER.id }
+            withClue("el primero se queda (G819)") { rig.row().analyzerId shouldBe ANALYZER.id }
             val stopped = rig.world.stop(rig.recording)
             stopped.sets.shouldBeEmpty()
             stopped.analyzed.shouldBeTrue()

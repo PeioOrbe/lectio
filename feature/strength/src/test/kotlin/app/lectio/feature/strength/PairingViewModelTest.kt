@@ -15,7 +15,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /**
- * «El PC» (G750; contrato de la capa B §4.5): se rellena con lo guardado, «Probar conexión» dice las frases de §4.5,
+ * «El PC» (G807; contrato de la capa B §4.5): se rellena con lo guardado, «Probar conexión» dice las frases de §4.5,
  * «Guardar» solo guarda una dirección `http` de la red local con su token, y editar borra lo que se dijo.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

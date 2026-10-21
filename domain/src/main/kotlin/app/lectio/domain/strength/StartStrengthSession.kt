@@ -32,7 +32,7 @@ import kotlinx.coroutines.withContext
  *    intentando y llegue a abrirlo a mitad.
  * 4. Escribe la fila: id nuevo, `startedAt`, el móvil y la versión del [DeviceContext] que pasa la pantalla,
  *    `PROVISIONAL` —lo hace definitivo, si puede, la parada—, `PENDING` hasta saber si hace falta subir, el nombre del
- *    fichero y **el congelado con lo que dio la cámara** y no con lo pedido (G721, regla 6).
+ *    fichero y **el congelado con lo que dio la cámara** y no con lo pedido (G778, regla 6).
  * 5. `camera.begin`, con la grabación como oyente, y su cabecera sale la primera por el directo.
  *
  * **La fila va antes que el fichero**: si el proceso muere entre los dos, queda una sesión sin fichero, que se cierra

@@ -9,7 +9,7 @@ import java.time.Instant
 import kotlin.math.abs
 
 /**
- * Lo que dio de verdad la cámara al preparar una grabación (fase 12, contrato de la capa B, §4.1; G721 y G741): el
+ * Lo que dio de verdad la cámara al preparar una grabación (fase 12, contrato de la capa B, §4.1; G778 y G798): el
  * fotograma **codificado** —el del sensor, tal como lo pide `SurfaceRequest.resolution`—, cuánto hay que girarlo para
  * verlo de pie, si está en espejo, y los fotogramas por segundo y la tasa que se le pidieron al códec, ya ajustados a
  * lo que admiten la cámara y el códec. De aquí salen las dos cosas que se congelan: la cabecera del fichero ([header])
@@ -26,7 +26,7 @@ internal data class PreparedFormat(
     val bitrateBps: Int,
 ) {
     /**
-     * El formato que congela la sesión (G721): el fotograma **de pie**, como lo recibe el detector —con un giro de
+     * El formato que congela la sesión (G778): el fotograma **de pie**, como lo recibe el detector —con un giro de
      * 90 o 270 grados, el ancho y el alto se cruzan—, y la cámara frontal.
      */
     fun captureFormat(): CaptureFormat {
@@ -41,7 +41,7 @@ internal data class PreparedFormat(
     }
 
     /**
-     * La cabecera `LFZ1` de la sesión (G741): el fotograma codificado, su giro y su espejo, como los da el códec; y,
+     * La cabecera `LFZ1` de la sesión (G798): el fotograma codificado, su giro y su espejo, como los da el códec; y,
      * desde la capa C (contrato de la capa C1 §1), la barra y los discos **del congelado** de la sesión, [rig],
      * siempre: son los que el PC puede encontrar en la barra de esta sesión, aunque los ajustes cambien después.
      */
@@ -71,7 +71,7 @@ internal data class PreparedFormat(
 
 /**
  * El rango de fotogramas por segundo que se le pide a la cámara para [requestedFps] (contrato §4.1): fijo, para que la
- * exposición automática de la frontal no baje a ~15 fps con poca luz y el congelado no diga un deseo (G721).
+ * exposición automática de la frontal no baje a ~15 fps con poca luz y el congelado no diga un deseo (G778).
  *
  * - Si la cámara admite exactamente `[fps, fps]`, ese.
  * - Si no, el rango **fijo** que admita más cerca de lo pedido —a igual distancia, el más bajo, que el códec aguanta
@@ -95,7 +95,7 @@ internal fun targetFrameRate(
 
 /**
  * Si lo codificado está en espejo, con la cámara frontal, a partir de `SurfaceRequest.TransformationInfo.isMirroring`
- * (G741: el detector lee izquierda y derecha, y los discos de cada lado).
+ * (G798: el detector lee izquierda y derecha, y los discos de cada lado).
  *
  * `isMirroring` **no** dice si el búfer está en espejo, sino si quien lo pinta tiene que voltearlo para enseñar lo que
  * el `Preview` quiere enseñar de la frontal, que es un espejo (su modo de fábrica, `MIRROR_MODE_ON_FRONT_ONLY`). Así

@@ -5,9 +5,9 @@ import app.lectio.core.model.StrengthExercise
 /**
  * Una rep tal como la da el detector del PC, antes de ser una fila (docs/04 §9, encargo §3): sus tres instantes en
  * **micros del vídeo** —el `presentationTimeUs` del fotograma menos el del primero de la grabación (PTS − PTS₀,
- * G719), nunca la hora de llegada por la red, que depende de la Wi-Fi y no de lo que se hizo— y lo que se midió de
+ * G776), nunca la hora de llegada por la red, que depende de la Wi-Fi y no de lo que se hizo— y lo que se midió de
  * ella. El PC solo detecta; lo que se decide con esto —la serie, el ejercicio, si se pregunta— lo decide la tableta
- * (G723). Es la entrada de [LiveSegmenter] y [SetSegmentation], que las juntan en series, y de [SetJudge], que juzga
+ * (G780). Es la entrada de [LiveSegmenter] y [SetSegmentation], que las juntan en series, y de [SetJudge], que juzga
  * cada serie con [ExerciseVerdicts] y [RepCountVerdicts]; la fila que se guarda es `StrengthRepRecord`, que lleva
  * además su serie y su índice.
  *

@@ -21,7 +21,7 @@ import org.junit.After
 import org.junit.Test
 
 /**
- * El emparejamiento con el PC (contrato de la capa B, §4.5; G748) con un cifrado de mentira: Robolectric no tiene
+ * El emparejamiento con el PC (contrato de la capa B, §4.5; G805) con un cifrado de mentira: Robolectric no tiene
  * `AndroidKeyStore`, y el cifrado de verdad ([KeystoreTokenCipher]) se prueba en la tableta. Lo que fija es lo del
  * almacén: la ida y vuelta, que el token no queda en claro, que **lo que no se lee o no se descifra es «sin
  * emparejar»** y no un fallo, que guardar es todo o nada, y olvidar.

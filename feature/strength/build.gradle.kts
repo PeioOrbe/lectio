@@ -1,8 +1,8 @@
-// La sección de la fuerza (fase 12, capa B; contrato de la capa B §6.1, G750): el módulo 49 (provisional, G703).
+// La sección de la fuerza (fase 12, capa B; contrato de la capa B §6.1, G807): el módulo 49 (provisional, G760).
 // Cuatro pantallas —Fuerza, Grabando, Sesión terminada y El PC— sobre los casos de uso de `:domain` y, en el proceso,
 // lo que de una grabación no puede vivir en una pantalla (`StrengthRecordingHost`).
 //
-// Desde la capa D (G760), «Grabando» pinta lo que cuenta en vivo la sesión de `:domain` —el recuento, el descanso y lo
+// Desde la capa D (G817), «Grabando» pinta lo que cuenta en vivo la sesión de `:domain` —el recuento, el descanso y lo
 // dudoso, con sus preguntas— y «Sesión terminada», lo contado y las preguntas que quedan; los pitidos los toca el
 // anfitrión del proceso (`StrengthRecordingHost`, con `ToneBeepPlayer`).
 //

@@ -14,7 +14,7 @@ llegan la cabecera, cada registro escrito, los `gap` y el `stop`, y que manda su
   empiece antes de lo que prometió la anterior (`protocol.md` §3.4).
 - **Al `stop`**, el hilo acaba lo que tiene —el decodificador y la rep que había vuelto— y manda lo que quede; después,
   el `progress` final con el último fotograma recibido en la sesión. Se le espera `STOP_DRAIN_SECONDS` 🟦, porque la
-  tableta espera el ack final 10 s (G746): si no acaba a tiempo, o se había quedado atrás, el `progress` final dice
+  tableta espera el ack final 10 s (G803): si no acaba a tiempo, o se había quedado atrás, el `progress` final dice
   **hasta dónde llegó** y no el final del vídeo, y la tableta deja la sesión provisional para la pasada del fichero.
 - Mientras analiza, la pasada del fichero espera (`Detector.live_idle`): la gráfica es una.
 """

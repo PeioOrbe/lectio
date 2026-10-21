@@ -23,7 +23,7 @@ import io.kotest.property.checkAll
 import java.io.ByteArrayOutputStream
 
 /**
- * La traducción de `strength_settings.pb` (docs/09 G702). Lo que se vigila, y lo que rompería si estuviera mal:
+ * La traducción de `strength_settings.pb` (docs/09 G759). Lo que se vigila, y lo que rompería si estuviera mal:
  * - **Que lo que `update` guarda vuelva igual.** Solo llegan al fichero ajustes coherentes, y para ellos la ida y la
  *   vuelta tienen que ser exactas: si no, el congelado de una sesión saldría de algo distinto de lo que se eligió.
  * - **Que ausente no sea 0.** El has-bit separa «no está» de «vale 0», y en un disco eso es la diferencia entre

@@ -22,7 +22,7 @@ import mockwebserver3.SocketEffect
 import okio.Buffer
 
 /**
- * Los clips y el borrado de la grabación contra el PC de mentira (`protocol.md` §2.4; capa E, G765 y G769), con los
+ * Los clips y el borrado de la grabación contra el PC de mentira (`protocol.md` §2.4; capa E, G822 y G826), con los
  * cuerpos de los ejemplos del protocolo: qué lleva el corte y cómo se entiende su respuesta —`no_recording` solo con su
  * cuerpo, y nada que no sea del protocolo como un éxito—, que va con su cliente sin reintentos, que un clip se guarda
  * en flujo y comprobado, y que lo que no es el clip no deja ningún fichero. La regla 7 de estas rutas, con las demás,

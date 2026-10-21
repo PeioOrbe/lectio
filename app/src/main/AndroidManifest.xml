@@ -6,7 +6,7 @@
       Sin android.permission.INTERNET ni android:usesCleartextTraffic, a propósito (CLAUDE.md, regla 7).
       Los dos viven solo en los manifiestos de los dos módulos de red —:qgen:remote, el cliente del modelo
       que corre en el PC del usuario con Ollama (docs/10 §145–§148), y :data:strength-remote, el enlace con
-      el servicio de la fuerza del PC (fase 12, G745)— y llegan al fusionado porque :app depende de los dos
+      el servicio de la fuerza del PC (fase 12, G802)— y llegan al fusionado porque :app depende de los dos
       (app/build.gradle.kts); el INTERNET llega además por okhttp-android, la biblioteca de red del segundo.
       Si alguna vez aparecen en este fichero, es un error, y NetworkPermissionOriginTest (src/test) lo dice:
       ese test lee el informe del fusionado de manifiestos y falla si el permiso o el atributo llegan de
@@ -30,14 +30,14 @@
           de red del segundo. :qgen:remote lo usa para enviar al PC del usuario los trozos ya leídos de sus
           textos, y solo con la función encendida y el aviso de §147b confirmado para esa dirección;
           :data:strength-remote, para mandarle en directo la sesión de fuerza que se graba y subirle la
-          grabación entera (G745). Con él llega android:usesCleartextTraffic="true" a <application>, desde
+          grabación entera (G802). Con él llega android:usesCleartextTraffic="true" a <application>, desde
           los dos módulos, que vale para toda la app porque un network_security_config no sabe nombrar
           rangos de direcciones; la barrera frente al http en claro fuera de la red local es RemoteEndpoint
           (:core:model), que se comprueba antes de cada conexión —la fuerza, además, solo habla http y solo
           dentro de la red local (RemoteEndpoint.isLanHttp)—, y la guarda de fuentes del mismo test vigila
           que nadie más abra conexiones.
         · CAMERA — solo desde :data:strength: la cámara frontal de la tableta graba la sesión de fuerza
-          (fase 12, G743). Lo pide la sección de la fuerza (:feature:strength) al entrar en ella, y
+          (fase 12, G800). Lo pide la sección de la fuerza (:feature:strength) al entrar en ella, y
           CameraPermissionOriginTest vigila que no llegue de ningún otro sitio.
         · WAKE_LOCK, ACCESS_NETWORK_STATE, RECEIVE_BOOT_COMPLETED y FOREGROUND_SERVICE — de WorkManager
           (androidx.work:work-runtime), que los declara él para programar y ejecutar los trabajos: las
@@ -113,7 +113,7 @@
 
             <!--
               Compartir con Lectio (docs/05 §2.4, docs/10 §67b): un texto seleccionado en otra app
-              va a pegar texto; un PDF, un TXT o un Markdown compartidos como fichero, a la
+              va a pegar texto; un PDF, un EPUB (G601), un TXT o un Markdown compartidos como fichero, a la
               importación con su revisión. Lo interpreta SharedContent. El fichero no se copia: se
               extrae mientras dura el permiso de lectura que da el sistema (docs/10 §28a).
             -->
@@ -124,6 +124,7 @@
                 <data android:mimeType="text/markdown" />
                 <data android:mimeType="text/x-markdown" />
                 <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/epub+zip" />
             </intent-filter>
             <!-- El menú de la selección de texto del sistema. -->
             <intent-filter>

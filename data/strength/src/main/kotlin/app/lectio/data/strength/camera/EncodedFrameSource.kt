@@ -2,7 +2,7 @@ package app.lectio.data.strength.camera
 
 /**
  * Lo que saca un codificador de vídeo, ya copiado a la memoria del proceso (fase 12, contrato de la capa B, §4.1,
- * G743). La implementa el pegamento con `MediaCodec` ([CodecFrameSource]) y, en los tests, una fuente falsa: la
+ * G800). La implementa el pegamento con `MediaCodec` ([CodecFrameSource]) y, en los tests, una fuente falsa: la
  * tubería que escribe la grabación ([RecordingPipeline]) no sabe de dónde vienen los fotogramas, y por eso se puede
  * probar sin cámara ni códec, que Robolectric no tiene.
  */

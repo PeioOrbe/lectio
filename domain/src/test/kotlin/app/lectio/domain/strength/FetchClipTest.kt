@@ -9,7 +9,7 @@ import io.kotest.matchers.shouldBe
 import java.io.File
 
 /**
- * «Ver clip» (contrato de la capa E, §3.2; G767): cada respuesta del PC con su resultado —«el PC no responde» nunca es
+ * «Ver clip» (contrato de la capa E, §3.2; G824): cada respuesta del PC con su resultado —«el PC no responde» nunca es
  * «no hay clip»—, el clip pedido por el nombre y el SHA-256 guardados, y sin preguntarle a nadie cuando la serie no
  * tiene clip o no hay PC en la red local.
  */

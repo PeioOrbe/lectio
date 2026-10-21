@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * Las cinco tablas de la fuerza, en `strength.db` ([app.lectio.core.database.StrengthDatabase], docs/03 §7). Quien
- * las usa es `:data:strength`, el único dueño de la base (G718); el volcado y la restauración llegan a ellas por su
+ * las usa es `:data:strength`, el único dueño de la base (G775); el volcado y la restauración llegan a ellas por su
  * puerto, `StrengthBackup`.
  *
  * **Nada de aquí quita un registro.** Lo único que borra es [deleteSetsOf], y solo dentro de [replaceSets], que
@@ -57,19 +57,19 @@ interface StrengthDao {
     suspend fun insertBodyWeight(entry: BodyWeightEntity)
 
     /**
-     * Las series de una sesión, con sus reps, **sustituidas enteras o nada** (G714): borra las que había —sus reps
+     * Las series de una sesión, con sus reps, **sustituidas enteras o nada** (G771): borra las que había —sus reps
      * caen en cascada— y escribe [sets] y [reps]. Es lo que hará la pasada del fichero (capa C): sus series no se
      * casan una a una con las del directo, las sustituyen. **El directo no la usa**: escribe serie a serie, cada una
      * al cerrarse, con [closeSet].
      *
      * **Quien observa la sesión ve las de antes o las de después, nunca unas series con las reps de otras** (capa E,
-     * G769): todo va en esta transacción, y cada emisión de [observeSessionsSince] y [observeSessionDetail] sale de
+     * G826): todo va en esta transacción, y cada emisión de [observeSessionsSince] y [observeSessionDetail] sale de
      * una sola lectura, en la suya. Leer las series y las reps con dos flujos separados podría juntar las nuevas con
      * las viejas, y el motor las rechaza (`SessionRecords`).
      *
      * **Las dudas no se tocan.** No cuelgan de la serie, así que lo que el usuario contestó sigue ahí aunque la
      * serie por la que se le preguntó ya no exista (`StrengthDoubtEntity`). Tampoco el analizador de la sesión: el de
-     * las series nuevas lo escribe quien las trae (G722). Ni los clips: las series nuevas traen los suyos, o ninguno,
+     * las series nuevas lo escribe quien las trae (G779). Ni los clips: las series nuevas traen los suyos, o ninguno,
      * y los del PC siguen allí con su nombre.
      *
      * Las series tienen que ser de [sessionId] y las reps, de esas series: lo contrario se rechaza antes de
@@ -123,7 +123,7 @@ interface StrengthDao {
     @Query("SELECT * FROM strength_session ORDER BY startedAt DESC, id DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<StrengthSessionEntity>>
 
-    /** Los cortes del directo, que la grabación guarda según los cuenta (G751). */
+    /** Los cortes del directo, que la grabación guarda según los cuenta (G808). */
     @Query("UPDATE strength_session SET liveGapCount = :count WHERE id = :id")
     suspend fun setLiveGapCount(
         id: String,
@@ -181,7 +181,7 @@ interface StrengthDao {
     )
     suspend fun closedPendingUploads(): List<StrengthSessionEntity>
 
-    // --- la sesión en vivo (fase 12, capa D, G759) ---
+    // --- la sesión en vivo (fase 12, capa D, G816) ---
     // Lo que escribe la sesión en vivo mientras se graba, al parar y al contestar después: el analizador en cuanto
     // llega; cada serie al cerrarse, con sus reps y sus dudas; las respuestas, solo lo que cambian; y el final. De la
     // sesión, como en la capa B, solo sus columnas —el analizador, `unreliable`, el registro—, porque la subida escribe
@@ -191,13 +191,13 @@ interface StrengthDao {
 
     /**
      * Una serie cerrada, sus reps y sus dudas, **enteras o nada**; y, si la sesión todavía no tiene analizador, el de
-     * esta serie, que es el que dio todas las que tiene (G722). Normalmente ya lo tiene —la sesión en vivo lo apunta en
+     * esta serie, que es el que dio todas las que tiene (G779). Normalmente ya lo tiene —la sesión en vivo lo apunta en
      * cuanto llega ([setAnalyzerIfNone])—, y esto queda por si aquella escritura no se pudo hacer. Con uno ya puesto no
      * lo cambia aunque [analyzerId] sea otro: qué hacer con una conexión de otro analizador lo decide `:domain`, que no
      * escribe sus series.
      *
      * Las reps tienen que ser de la serie, y las dudas, de la serie y de su sesión, con el inicio de la serie con que
-     * se vuelven a casar (`setStartMicros`, G714): lo contrario se rechaza antes de escribir. **ABORT** en las tres
+     * se vuelven a casar (`setStartMicros`, G771): lo contrario se rechaza antes de escribir. **ABORT** en las tres
      * inserciones: una serie cuyo id o cuyo puesto ya están, una rep repetida o una duda con un id que ya está hacen
      * fallar la transacción entera, y de esta serie no queda nada.
      */
@@ -220,15 +220,15 @@ interface StrengthDao {
     }
 
     /**
-     * El analizador de una sesión que todavía no tiene ninguno (G722); con uno puesto, nada. Las dos columnas van
+     * El analizador de una sesión que todavía no tiene ninguno (G779); con uno puesto, nada. Las dos columnas van
      * juntas. Devuelve las filas cambiadas: 1, o 0 si la sesión no está o ya tenía analizador.
      *
      * **Lo escribe la sesión en vivo en cuanto llega el primero** (L2-9), aunque todavía no haya ninguna serie: así una
      * sesión analizada sin series no se toma por una sin analizar, y una del modo de prueba sin series se sabe que lo
-     * es. Antes solo se escribía con la primera serie o al hacer definitivo el registro (G722, «nulo solo mientras no
+     * es. Antes solo se escribía con la primera serie o al hacer definitivo el registro (G779, «nulo solo mientras no
      * hay ninguna»), y una sesión sin series se quedaba sin decir qué análisis dijo que no había ninguna. [closeSet] y
      * [markDefinitive] lo siguen poniendo si falta —si aquella escritura falló—, y por eso «solo si no hay ninguno»
-     * está escrito aquí, una vez: el primero que se escribe se queda, y uno en conflicto (G762) no cambia nada.
+     * está escrito aquí, una vez: el primero que se escribe se queda, y uno en conflicto (G819) no cambia nada.
      */
     @Query(
         """
@@ -311,7 +311,7 @@ interface StrengthDao {
 
     /**
      * Las pendientes de una sesión, cerradas como `UNANSWERED` —ya no se pueden contestar, y lo que preguntaban queda
-     * «sin confirmar» (G759)— y sin hora de respuesta. Las demás no se tocan. Devuelve cuántas cerró.
+     * «sin confirmar» (G816)— y sin hora de respuesta. Las demás no se tocan. Devuelve cuántas cerró.
      */
     @Query(
         """
@@ -342,7 +342,7 @@ interface StrengthDao {
      * El registro, definitivo desde [at], y el analizador si la sesión no tenía ninguno —una sesión definitiva sin
      * series también dice qué análisis dijo que no había ninguna; normalmente ya lo tiene desde que llegó
      * ([setAnalyzerIfNone]), y esto queda por si aquella escritura falló—, en una transacción. El que ya había no se
-     * pisa: es el de las series que hay (G722). Devuelve las filas cambiadas: 1, o 0 si la sesión no existe.
+     * pisa: es el de las series que hay (G779). Devuelve las filas cambiadas: 1, o 0 si la sesión no existe.
      */
     @Transaction
     suspend fun markDefinitive(
@@ -383,7 +383,7 @@ interface StrengthDao {
      * La pasada del fichero de [sessionId], **entera o nada**: sus series y sus reps sustituidas ([replaceSets]); las
      * dudas [supersededDoubtIds] que **siguen pendientes**, a `MOOT` —una que alguien contestó mientras tanto no se
      * toca—; las dudas nuevas, [newDoubts]; el analizador de las series nuevas, **este aunque hubiera otro**
-     * ([setAnalyzer]): es el que dio las series que quedan (G722); «poco fiable» si [unreliable], sin quitarlo nunca; y
+     * ([setAnalyzer]): es el que dio las series que quedan (G779); «poco fiable» si [unreliable], sin quitarlo nunca; y
      * el registro definitivo desde [definitiveAt], si no es null.
      *
      * Las dudas nuevas tienen que ser de la sesión y de sus series nuevas, con el inicio de su serie: lo contrario se
@@ -446,7 +446,7 @@ interface StrengthDao {
         analyzerThresholdsHash: String,
     ): Int
 
-    // --- lo que queda de una sesión (fase 12, capa E, G769) ---
+    // --- lo que queda de una sesión (fase 12, capa E, G826) ---
     // Lo que leen el registro y el panel, y lo que escriben los clips y el borrado del vídeo. **Cada lectura de una
     // sesión con lo suyo es una sola consulta en una transacción** (`@Transaction` con `@Relation`,
     // `StrengthRelations.kt`): la sesión, sus series y las reps de esas series se leen juntas, y un flujo vuelve a
@@ -537,12 +537,12 @@ interface StrengthDao {
 
     /**
      * El instante del último dato que la fuerza escribió, o null si no hay ninguno: la parte de la fuerza de «hubo
-     * actividad» (docs/10 §24c), para que un día solo de gimnasio también se copie (G712).
+     * actividad» (docs/10 §24c), para que un día solo de gimnasio también se copie (G769).
      *
      * **Qué cuenta es una decisión**, y son cinco fechas de pared: empezar y cerrar una sesión (`startedAt`,
      * `endedAt`); que su registro se haga definitivo (`definitiveAt`, que puede llegar días después, con la pasada
      * del fichero); contestar una duda (`answeredAt`, también al terminar o más tarde); y apuntar un peso
-     * (`recordedAt`). Las series y las reps no tienen hora de pared —sus instantes son del vídeo (G719)— y se
+     * (`recordedAt`). Las series y las reps no tienen hora de pared —sus instantes son del vídeo (G776)— y se
      * escriben en el directo o en la pasada definitiva, que ya se miran.
      *
      * **Fuera, a propósito:** los intentos de subida y el borrado del vídeo (`uploadLastAttemptAt`,
@@ -592,7 +592,7 @@ interface StrengthDao {
      * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que vuelve de una
      * copia no es más reciente que la que hay, es más vieja, y los datos del usuario son meses de entrenamiento
      * irreemplazables (CLAUDE.md, regla 3). Lo que ya está se queda, **aunque la copia traiga la sesión definitiva
-     * y aquí sea provisional** (G724): el informe de la restauración lo cuenta.
+     * y aquí sea provisional** (G781): el informe de la restauración lo cuenta.
      *
      * Devuelve el `rowId` de cada fila escrita y **-1 por cada una que ya estaba**, que es de donde sale el recuento
      * de saltadas sin tener que leer la tabla antes.

@@ -13,11 +13,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Las grabaciones de la fuerza en la tableta (fase 12, contrato de la capa B, §4.1; G725): `<id>.lfz` en
+ * Las grabaciones de la fuerza en la tableta (fase 12, contrato de la capa B, §4.1; G782): `<id>.lfz` en
  * [directory], que en la app es `noBackupFilesDir/strength/`. Fuera de Auto Backup **a propósito** —son gigas, y pasar
  * de 25 MB tumba el respaldo entero (docs/03 §5.1)— y fuera de lo que el sistema purga como caché. Las escribe
  * `StrengthCameraController`; las leen el cierre de las interrumpidas y la subida al PC. **Solo [delete] borra**, y
- * solo una grabación: la de una sesión definitiva cuyas series ya tienen sus clips en el PC (capa E, G769), cuando lo
+ * solo una grabación: la de una sesión definitiva cuyas series ya tienen sus clips en el PC (capa E, G826), cuando lo
  * decide `TidyDefinitiveSessions`. En la misma carpeta vive el emparejamiento (`pc.bin`).
  *
  * - **Lo que lee el disco va en [io]**, fuera del hilo principal: el SHA-256 de una sesión de 3 GB son segundos.
@@ -64,7 +64,7 @@ class FileRecordingFiles(
     }
 
     /**
-     * Borra la grabación [fileName] (capa E, G769): true si ya no está —también si no estaba, como en una sesión
+     * Borra la grabación [fileName] (capa E, G826): true si ya no está —también si no estaba, como en una sesión
      * restaurada en otra tableta—; false si no se pudo, y entonces sigue ahí. **Solo un `<id>.lfz`**, como los de
      * [fileNameFor]: cualquier otro nombre —`pc.bin`, el emparejamiento, que vive en la misma carpeta; uno con una
      * barra; `.lfz` a secas— da false sin tocar nada, y una carpeta que se llamara así, también.
@@ -89,10 +89,10 @@ class FileRecordingFiles(
         fileOf(fileName)?.takeIf { fileName.length > EXTENSION.length && fileName.endsWith(EXTENSION) }
 
     companion object {
-        /** La carpeta de las grabaciones dentro de `noBackupFilesDir` (G725). */
+        /** La carpeta de las grabaciones dentro de `noBackupFilesDir` (G782). */
         const val DIRECTORY = "strength"
 
-        /** `LFZ1`, el formato de las grabaciones (G741). */
+        /** `LFZ1`, el formato de las grabaciones (G798). */
         const val EXTENSION = ".lfz"
 
         private const val READ_ONLY = "r"

@@ -11,7 +11,7 @@ import kotlinx.serialization.json.Json
  * instantes de pared los convierte [Converters], como en las otras dos bases.
  *
  * Va en una clase propia y no en [Converters] porque solo la registra [StrengthDatabase]: así ningún fichero de
- * `lectio.db` cambia por la fuerza (docs/09 G706).
+ * `lectio.db` cambia por la fuerza (docs/09 G763).
  *
  * **Estricto, a propósito** (docs/00 P1): una clave que no conoce, un campo que falta, un nulo donde no cabe o un
  * valor de otro tipo hacen fallar la lectura con una `SerializationException`, en vez de dar un disco con un

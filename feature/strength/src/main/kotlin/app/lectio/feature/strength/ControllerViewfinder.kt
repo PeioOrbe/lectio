@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
  * aquí, se nombra la cámara de `:data:strength`**, como `AndroidSettingsData` en Ajustes: el resto del módulo habla de
  * [StrengthViewfinder], y los ViewModels se prueban sin cámara.
  *
- * **Uno por pantalla, y cada uno es un dueño del encuadre** (capa E, G769): sin `@Singleton`, cada ViewModel que lo
+ * **Uno por pantalla, y cada uno es un dueño del encuadre** (capa E, G826): sin `@Singleton`, cada ViewModel que lo
  * recibe tiene el suyo, y el controlador lo abre y lo cierra **en su nombre** (`openViewfinder(owner)`). El encuadre
  * sigue mientras alguna pantalla lo quiera. Con uno solo para todas, el `close` tardío de Fuerza —que se pausa cuando
  * se abre encima la de los discos— dejaba en negro a la que lo acababa de pedir. Y [request] es **solo de la última

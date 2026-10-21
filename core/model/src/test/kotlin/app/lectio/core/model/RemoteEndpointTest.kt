@@ -25,7 +25,7 @@ import io.kotest.property.checkAll
  * que lo que se prueba sobre todo es lo que **no** debe pasar.
  *
  * Desde la fase 12, también el puerto por defecto que pasa quien llama —la fuerza, el suyo— sin cambiar nada de
- * las llamadas de la fase 9, y [RemoteEndpoint.isLanHttp], la regla más estricta del servicio de la fuerza (G745).
+ * las llamadas de la fase 9, y [RemoteEndpoint.isLanHttp], la regla más estricta del servicio de la fuerza (G802).
  */
 class RemoteEndpointTest : StringSpec({
     "una IP sin esquema ni puerto es http al puerto de Ollama" {
@@ -247,7 +247,7 @@ class RemoteEndpointTest : StringSpec({
         }
     }
 
-    // --- fase 12: el puerto por defecto de quien llama y la red local en claro de la fuerza (G745) ---
+    // --- fase 12: el puerto por defecto de quien llama y la red local en claro de la fuerza (G802) ---
 
     "la fuerza pasa su puerto: sin puerto, http va al 11435; con él, el escrito; https sigue en el 443" {
         val pc = StrengthDefinitions.PC_PORT

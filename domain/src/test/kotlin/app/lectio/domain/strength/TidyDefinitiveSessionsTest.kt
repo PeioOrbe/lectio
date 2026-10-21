@@ -18,7 +18,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 /**
- * Ordenar lo de una sesión definitiva (contrato de la capa E, §3.3; G767), paso a paso: los clips —también los de las
+ * Ordenar lo de una sesión definitiva (contrato de la capa E, §3.3; G824), paso a paso: los clips —también los de las
  * que no eran una serie—, el borrado en el PC solo con todos, el de la tableta solo después; con `NoRecording` o algún
  * `missing`, nada borrado y la sesión a `PENDING`; nada mientras se graba, ni al empezar ni a mitad; «Grabar» la
  * cancela; y un fallo a mitad no deshace nada. Y lo que no se ordena nunca (revisión de la fase): una definitiva sin

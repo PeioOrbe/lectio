@@ -28,7 +28,7 @@ esta tubería**, nunca de otra. Nada de esto se guarda ni dura más que la tuber
 del azar: el mismo fichero da los mismos `load` en el directo de una conexión sin huecos y en la pasada del fichero
 (criterio 2). **No crea ningún fichero.**
 
-Un `previous` no es una decisión: es lo que el PC vio. Arrastrar una carga lo decide la tableta (G723).
+Un `previous` no es una decisión: es lo que el PC vio. Arrastrar una carga lo decide la tableta (G780).
 """
 
 from __future__ import annotations

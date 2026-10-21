@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Cadenas de la sección de la fuerza (fase 12, capas B, D y E; contratos de la capa B §6.1, G750, de la capa D §6,
-  G760, y de la capa E §5, G768). Las mismas claves están en values-en (TranslationsTest) y ninguna hace las
+  Cadenas de la sección de la fuerza (fase 12, capas B, D y E; contratos de la capa B §6.1, G807, de la capa D §6,
+  G817, y de la capa E §5, G825). Las mismas claves están en values-en (TranslationsTest) y ninguna hace las
   afirmaciones de docs/00 §4 (ForbiddenClaimsTest).
 
   Tres reglas mandan sobre todo lo de aquí:
@@ -143,7 +143,7 @@
     <string name="strength_live_link_down_final">Sin enlace con el PC no llega nada que contar.</string>
     <string name="strength_live_detector_changed">El PC empezó a mandar otro análisis: desde entonces no se cuenta nada en vivo, y lo contado hasta ahí se queda como estaba.</string>
 
-    <!-- En serie: el recuento es «en curso» y no un resultado (G726); el ejercicio y la carga, provisionales. -->
+    <!-- En serie: el recuento es «en curso» y no un resultado (G783); el ejercicio y la carga, provisionales. -->
     <string name="strength_set_number">Serie %1$d</string>
     <string name="strength_set_label">Serie %1$d · %2$s</string>
     <string name="strength_set_exercise_to_confirm">Serie %1$d · ejercicio por confirmar</string>
@@ -318,7 +318,7 @@
     <string name="strength_review_ok">Están bien</string>
     <string name="strength_review_fix">Corregir</string>
     <string name="strength_review_set">Poner la carga</string>
-    <!-- Capa E (G768): la borra TidyDefinitiveSessions, y solo con el registro definitivo y todos los clips. -->
+    <!-- Capa E (G825): la borra TidyDefinitiveSessions, y solo con el registro definitivo y todos los clips. -->
     <string name="strength_stopped_kept">La grabación se queda en la tableta hasta que el registro sea definitivo y el PC tenga el clip de cada serie; entonces se borra de la tableta.</string>
     <string name="strength_stopped_kept_replay">La grabación se queda en la tableta: una sesión del modo de prueba no se hace definitiva, así que no se borra.</string>
     <!-- Una definitiva sin ninguna serie no se ordena (TidyDefinitiveSessions, L1-3); la dicen «Sesión terminada» y el registro. -->
@@ -327,7 +327,7 @@
     <string name="strength_back_to_strength">Volver a Fuerza</string>
 
     <!-- ===================================================================================
-         Lo que queda de una sesión (capa E, G768): todas las sesiones, el registro de cada una con sus clips,
+         Lo que queda de una sesión (capa E, G825): todas las sesiones, el registro de cada una con sus clips,
          el panel, y los discos con el peso corporal. Las mismas tres reglas de arriba, y tres más:
           - **Cada serie dice de dónde sale**, y lo que no entra en el panel se dice y se atenúa.
           - **El 1RM es siempre «estimado»**, con su fórmula y la serie de la que sale, y «no es una medida»;
@@ -407,7 +407,7 @@
     <string name="strength_log_value_no_count">sin contar</string>
     <string name="strength_log_value_no_reading">sin lectura guardada</string>
     <string name="strength_log_value_unrecognised">sin reconocer</string>
-    <!-- De una carga sin medir, lo que dicen los discos leídos y nada más: su razón no se guarda (G766). Sin
+    <!-- De una carga sin medir, lo que dicen los discos leídos y nada más: su razón no se guarda (G823). Sin
          `discsRead` no se dice que no la hubo: las lecturas viven en memoria, y corregida después de grabar puede que
          la hubiera y no se guardara (L2-3). -->
     <string name="strength_log_discs_no_reading">No hay ninguna lectura de los discos guardada para esta serie.</string>
@@ -431,7 +431,7 @@
     <string name="strength_log_note_clips_pending">Esta sesión todavía no tiene clips: se le piden al PC la próxima vez que responda con Fuerza abierta.</string>
     <string name="strength_log_note_clips_definitive">Esta sesión no tiene clips: se le piden al PC cuando su registro es definitivo.</string>
     <string name="strength_log_note_clips_replay">Las sesiones del modo de prueba no tienen clips: nunca se hacen definitivas.</string>
-    <!-- Definitiva, sin clips y con la subida perdida: el PC no tenía de dónde cortarlos (G773). -->
+    <!-- Definitiva, sin clips y con la subida perdida: el PC no tenía de dónde cortarlos (G830). -->
     <string name="strength_log_note_clips_uncalibrated">Esta sesión no tiene clips: la analizó un detector todavía sin calibrar, y no se hace definitiva.</string>
     <string name="strength_log_note_clips_lost">Esta sesión no tiene clips, y ya no se le pueden pedir: su grabación no está en la tableta, y el PC no tenía de dónde cortarlos.</string>
     <!-- «Ver clip»: cada resultado por lo que es; sin PC, «el PC no responde», nunca «no hay clip». -->
@@ -527,7 +527,7 @@
     <string name="strength_discs_save_failed">No se pudo guardar.</string>
 
     <!-- El peso corporal: vale para las sesiones que empiezan entre dos instantes, su hora menos y más tantos días de
-         24 h (G716). Se dicen esos dos instantes, que son los que compara el motor, y no días de calendario (L2-10). -->
+         24 h (G773). Se dicen esos dos instantes, que son los que compara el motor, y no días de calendario (L2-10). -->
     <string name="strength_weight_title">Peso corporal: %1$s</string>
     <string name="strength_weight_title_none">Peso corporal sin introducir</string>
     <string name="strength_weight_title_stale">Peso corporal: ninguno vale para una sesión que empiece ahora</string>
@@ -577,7 +577,7 @@
     <string name="strength_pairing_where_ip">La IP: en una consola de Windows, «ipconfig» la da como «Dirección IPv4» de la conexión de casa.</string>
     <string name="strength_pairing_where_token">El token: la consola del servicio de Lectio lo enseña la primera vez que arranca, y «python -m fuerza token» lo vuelve a enseñar.</string>
 
-    <!-- El acceso directo de Lectio dev (G704): lo publica StrengthShortcut, en :app, solo si la app es depurable. -->
+    <!-- El acceso directo de Lectio dev (G761): lo publica StrengthShortcut, en :app, solo si la app es depurable. -->
     <string name="strength_shortcut_short">Fuerza</string>
     <string name="strength_shortcut_long">Fuerza: grabar una sesión</string>
 </resources>

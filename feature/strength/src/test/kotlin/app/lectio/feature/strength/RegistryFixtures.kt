@@ -35,7 +35,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 
 /*
- * Lo que retratan las pantallas de la capa E (G768): el registro de la maqueta «Registro» —nueve series de sentadilla,
+ * Lo que retratan las pantallas de la capa E (G825): el registro de la maqueta «Registro» —nueve series de sentadilla,
  * banca y dominadas, armado por el motor con `SessionLog.of`, como en la app—, un panel como el de la maqueta «Panel A»
  * y los discos de la maqueta «Discos». Los datos son los de los `<script>` de las maquetas.
  */

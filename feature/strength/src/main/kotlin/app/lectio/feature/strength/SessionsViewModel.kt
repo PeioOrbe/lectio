@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * «Todas las sesiones» (fase 12, capa E, G768): todas, al día, con la subida en curso y la grabación activa, como las
+ * «Todas las sesiones» (fase 12, capa E, G825): todas, al día, con la subida en curso y la grabación activa, como las
  * últimas de Fuerza ([StrengthMapping.recent]). **Solo lee**: no sube nada —eso lo hace Fuerza, que sigue debajo en la
  * pila— ni cierra ninguna interrumpida.
  */

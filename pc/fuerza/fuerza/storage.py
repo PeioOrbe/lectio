@@ -1,4 +1,4 @@
-"""Dónde guarda el servicio lo que recibe (contrato §5.4) y los clips que corta (capa E, G765).
+"""Dónde guarda el servicio lo que recibe (contrato §5.4) y los clips que corta (capa E, G822).
 
     <carpeta de datos>/
         token.txt                    el token (auth.py)

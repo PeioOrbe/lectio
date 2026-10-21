@@ -11,7 +11,7 @@ import kotlin.math.max
 import kotlin.math.pow
 
 /*
- * El panel de la fuerza (fase 12, capa E, G768; contrato de la capa E §5; maqueta «Panel A»): por ejercicio, la mejor
+ * El panel de la fuerza (fase 12, capa E, G825; contrato de la capa E §5; maqueta «Panel A»): por ejercicio, la mejor
  * serie de cada día, el tonelaje de cada sesión, el descanso y la duración medios y el 1RM estimado. **Lo calcula el
  * motor** (`StrengthPanel`), que decide qué entra —solo las definitivas en la mejor serie, el 1RM, el descanso y la
  * duración; las provisionales solo en el tonelaje, como «incompleto»; nunca las del modo de prueba—; aquí se elige la

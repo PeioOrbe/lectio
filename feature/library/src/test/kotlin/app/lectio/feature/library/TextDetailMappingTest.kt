@@ -1,6 +1,7 @@
 package app.lectio.feature.library
 
 import app.lectio.core.model.AssignedBy
+import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
@@ -9,9 +10,12 @@ import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.domain.BookProgresses
 import app.lectio.domain.ChapterEntry
+import app.lectio.domain.MeasureChoice
+import app.lectio.domain.ReadingReservation
 import app.lectio.domain.ReadingSuggestion
 import app.lectio.domain.Removal
 import app.lectio.domain.SessionLifecycle
@@ -28,155 +32,259 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * El mapeo de la ficha (docs/05 §6): seguir o repetir (docs/10 §70d), los capítulos con sus trozos
- * (§65b), el aviso de calidad de la extracción (docs/05 §7), qué se dice al quitar un texto
- * (docs/03 §2.1), sus lecturas con su comprensión (fase 6) y, en un texto propio, seguir de corrido con
- * el lugar en el libro (fase 9).
+ * El mapeo de la ficha (docs/05 §6, capa E de la fase 11): los capítulos con su estado (G654), la línea de progreso
+ * en sus casos (G643), el trozo que «Medir» propone y si el del marcador está empezado (G669), las pestañas de un
+ * texto propio y su ausencia en un curado o un reservado (G653, G668), la cabecera (G640, G675), el aviso de
+ * calidad de la extracción (docs/05 §7), qué se dice al quitar un texto (docs/03 §2.1) y sus lecturas con su
+ * comprensión (fase 6).
  */
 class TextDetailMappingTest : StringSpec({
 
-    "un texto con capítulos sale con sus trozos numerados sobre el texto entero" {
+    "cada capítulo dice si está leído o si es por donde se va, y el tramo sin título va con la etiqueta vacía" {
+        val marker = Fixtures.chunk("s3", 2)
+        val second = Fixtures.segment("c2", SegmentKind.CHAPTER, label = "Capítulo II", orderIndex = 3)
         val overview = Fixtures.overview(
             chapters = listOf(
-                Fixtures.chapter("c1", "1. Primero", listOf(Fixtures.chunk("s1", 0, read = true))),
-                Fixtures.chapter("c2", "2. Segundo", listOf(Fixtures.chunk("s2", 1), Fixtures.chunk("s3", 2))),
+                Fixtures.chapter("c0", "", listOf(Fixtures.chunk("s1", 0, read = true))),
+                Fixtures.chapter("c1", "Capítulo I", listOf(Fixtures.chunk("s2", 1, read = true), marker)),
+                ChapterEntry(second, listOf(Fixtures.chunk("s4", 3))),
             ),
-            chunksRead = 1,
+            chunksRead = 2,
+            continueWith = marker,
         )
 
-        val content = overview.toContent(expanded = null)
+        val content = overview.toContent()
 
-        content.chapters.map { it.label } shouldBe listOf("1. Primero", "2. Segundo")
-        content.chapters[1].chunks.map { it.number } shouldBe listOf(2, 3)
-        content.chapters[0].chunks.single().read shouldBe true
-        content.needsSegments shouldBe false
+        content.chapters.map { it.label } shouldBe listOf("", "Capítulo I", "Capítulo II")
+        content.chapters.map { it.state } shouldBe listOf(ChapterState.READ, ChapterState.HERE, ChapterState.NONE)
+        withClue("se abre en el comienzo del capítulo, en offsets del cuerpo") {
+            content.chapters.last().bodyStart shouldBe second.charStart
+        }
+        withClue("«18 capítulos» cuenta los que tienen título") { content.header.chapterCount shouldBe 2 }
+    }
+
+    "un texto sin capítulos con título no tiene filas de capítulos" {
+        val overview = Fixtures.overview(
+            chapters = listOf(Fixtures.chapter(null, "", listOf(Fixtures.chunk("s1", 0), Fixtures.chunk("s2", 1)))),
+        )
+
+        val content = overview.toContent()
+
+        content.chapters.shouldBeEmpty()
+        content.header.chapterCount shouldBe 0
+    }
+
+    "el trozo que se mide y el que se repite llevan su número en el libro y dentro de su capítulo" {
+        val chapter = "Capítulo VII"
+        val chunks = listOf(
+            Fixtures.chunk("s1", 0, read = true),
+            Fixtures.chunk("s2", 1, read = true),
+            Fixtures.chunk("s3", 2),
+            Fixtures.chunk("s4", 3),
+        )
+        val overview = Fixtures.overview(
+            chapters = listOf(
+                Fixtures.chapter("c6", "Capítulo VI", chunks.take(1)),
+                Fixtures.chapter("c7", chapter, chunks.drop(1)),
+            ),
+            chunksRead = 2,
+            continueWith = chunks[2],
+            repeat = chunks[1],
+        )
+
+        val content = overview.toContent(MeasureChoice(fresh = chunks[3], startedMarker = null))
+
+        content.measure shouldBe ChunkTarget(
+            "s4",
+            number = 4,
+            total = 4,
+            chapterLabel = chapter,
+            numberInChapter = 3,
+            chunksInChapter = 3,
+        )
+        content.repeat shouldBe ChunkTarget(
+            "s2",
+            number = 2,
+            total = 4,
+            chapterLabel = chapter,
+            numberInChapter = 1,
+            chunksInChapter = 3,
+        )
+    }
+
+    "G669: «Medir» propone el trozo sin empezar y dice el número del del marcador si ya tiene palabras leídas" {
+        val chunks = listOf(Fixtures.chunk("s1", 0), Fixtures.chunk("s2", 1), Fixtures.chunk("s3", 2))
+        val overview = Fixtures.overview(
+            chapters = listOf(Fixtures.chapter(null, "", chunks)),
+            continueWith = chunks[0],
+        )
+
+        val started = overview.toContent(MeasureChoice(fresh = chunks[1], startedMarker = chunks[0]))
+        started.measure?.segmentId shouldBe "s2"
+        started.startedMarker shouldBe 1
+        started.measureUnknown shouldBe false
+
+        val none = overview.toContent(MeasureChoice(fresh = null, startedMarker = chunks[0]))
+        none.measure.shouldBeNull()
+        none.startedMarker shouldBe 1
+
+        withClue("si no se pudo mirar, no se afirma que no quede ninguno: se dice que no se pudo") {
+            val unknown = overview.toContent(measure = null)
+            unknown.measure.shouldBeNull()
+            unknown.measureUnknown shouldBe true
+        }
+    }
+
+    "un texto propio troceado tiene las cuatro pestañas; un curado y uno sin trozos, ninguna" {
+        val chunks = listOf(Fixtures.chunk("s1", 0))
+        fun contentOf(text: TextRecord) =
+            Fixtures.overview(text = text, chapters = listOf(Fixtures.chapter(null, "", chunks))).toContent()
+
+        contentOf(Fixtures.text(isCurated = false)).tabs shouldBe DetailTab.entries
+        val curated = contentOf(Fixtures.text(isCurated = true).copy(reservedFor = ImportProvenance.NO_RESERVATION))
+        curated.tabs.shouldBeEmpty()
+        curated.continuous shouldBe false
+        curated.reservation.shouldBeNull()
+        Fixtures.overview(chapters = emptyList()).toContent().tabs.shouldBeEmpty()
+    }
+
+    "G668: un reservado no ofrece nada que leer: ni el trozo que se mide, ni repetir, ni pestañas" {
+        val chunk = Fixtures.chunk("s1", 0, read = true)
+        fun contentOf(reservedFor: String) = Fixtures.overview(
+            text = Fixtures.text(isCurated = true).copy(reservedFor = reservedFor),
+            chapters = listOf(Fixtures.chapter(null, "", listOf(chunk))),
+            chunksRead = 1,
+            repeat = chunk,
+        ).toContent(MeasureChoice(fresh = chunk, startedMarker = chunk))
+
+        listOf(
+            CorpusReservation.BASELINE.name to ReadingReservation.BASELINE,
+            CorpusReservation.TRANSFER.name to ReadingReservation.TRANSFER,
+            ImportProvenance.UNKNOWN to ReadingReservation.UNKNOWN,
+        ).forEach { (reservedFor, reservation) ->
+            withClue(reservedFor) {
+                val content = contentOf(reservedFor)
+                content.reservation shouldBe reservation
+                content.measure.shouldBeNull()
+                content.startedMarker.shouldBeNull()
+                content.repeat.shouldBeNull()
+                content.tabs.shouldBeEmpty()
+                withClue("no es que no se pudiera mirar: no se mira") { content.measureUnknown shouldBe false }
+            }
+        }
+    }
+
+    "un texto propio nunca está reservado, aunque lleve el UNKNOWN con que se importa" {
+        val content = Fixtures.overview(
+            text = Fixtures.text(isCurated = false).copy(reservedFor = ImportProvenance.UNKNOWN),
+            chapters = listOf(Fixtures.chapter(null, "", listOf(Fixtures.chunk("s1", 0)))),
+        ).toContent()
+
+        content.reservation.shouldBeNull()
+        content.tabs shouldBe DetailTab.entries
+    }
+
+    "la línea de progreso: el lugar del marcador, «Terminado» o, con trozos leídos detrás, lo leído en trozos" {
+        val place = BookPlaceLabel("Capítulo VII", page = null, pageCount = null, percent = 38, finished = false)
+        val chunks = listOf(Fixtures.chunk("s1", 0, read = true), Fixtures.chunk("s2", 1), Fixtures.chunk("s3", 2))
+        val reading = Fixtures.overview(
+            chapters = listOf(Fixtures.chapter(null, "", chunks)),
+            chunksRead = 1,
+            continueWith = chunks[1],
+        )
+        reading.toContent(place = place).progress shouldBe DetailProgress.At(place)
+
+        val done = chunks.map { it.copy(read = true) }
+        Fixtures.overview(chapters = listOf(Fixtures.chapter(null, "", done)), chunksRead = 3)
+            .toContent(place = place.copy(percent = 100, finished = true))
+            .progress shouldBe DetailProgress.Finished
+
+        // se leyeron el 2 y el 3 saltando; seguir vuelve al 1, que está al 0 % del libro
+        val skipped = listOf(chunks[0].copy(read = false), chunks[1].copy(read = true), chunks[2].copy(read = true))
+        val jumped = Fixtures.overview(
+            chapters = listOf(Fixtures.chapter(null, "", skipped)),
+            chunksRead = 2,
+            continueWith = skipped[0],
+        )
+        withClue("P1: «Vas por el 0 %» con dos de tres trozos leídos se leería como avance") {
+            jumped.toContent(place = place.copy(percent = 0)).progress shouldBe DetailProgress.Chunks(read = 2, of = 3)
+        }
+    }
+
+    "sin ninguna lectura, en un curado o sin trozos no hay línea de progreso" {
+        val chunks = listOf(Fixtures.chunk("s1", 0), Fixtures.chunk("s2", 1))
+        val place = BookPlaceLabel("", page = null, pageCount = null, percent = 0, finished = false)
+        val fresh = Fixtures.overview(chapters = listOf(Fixtures.chapter(null, "", chunks)), continueWith = chunks[0])
+
+        fresh.toContent(place = place).progress.shouldBeNull()
+        withClue("la primera lectura de un curado es una medida y no un avance") {
+            val curated = fresh.copy(text = Fixtures.text(isCurated = true), chunksRead = 1)
+            curated.toContent(place = place).progress.shouldBeNull()
+        }
+        Fixtures.overview(chapters = emptyList()).toContent(place = place).progress.shouldBeNull()
+    }
+
+    "un texto leído entero antes de los trozos lo dice en la línea de progreso, y no cuenta como terminado" {
+        val overview = Fixtures.overview(
+            chapters = listOf(Fixtures.chapter("c1", "1. Primero", listOf(Fixtures.chunk("s1", 0)))),
+            readWholeBeforeChunks = true,
+        )
+
+        val content = overview.toContent(place = BookPlaceLabel("1. Primero", null, null, 0, finished = false))
+
+        content.progress shouldBe DetailProgress.ReadBeforeChunks
+        content.header.readWholeBeforeChunks shouldBe true
         content.finished shouldBe false
     }
 
-    "sin haber tocado nada, se despliega el capítulo del trozo por el que toca seguir" {
-        val next = Fixtures.chunk("s2", 1, label = "2. Segundo")
-        val overview = Fixtures.overview(
-            chapters = listOf(
-                Fixtures.chapter("c1", "1. Primero", listOf(Fixtures.chunk("s1", 0, read = true))),
-                Fixtures.chapter("c2", "2. Segundo", listOf(next)),
+    "el lugar sale del marcador: capítulo, página del PDF y porcentaje por palabras en la palabra siguiente" {
+        // dos trozos de 500 palabras en un capítulo; se leyó el primero y 200 palabras del segundo
+        val chapter = Fixtures.segment("c1", SegmentKind.CHAPTER, label = "2. Lo que se sabe").copy(charEnd = 5_000)
+        val first = Fixtures.chunk("s1", 0, read = true)
+        val second = Fixtures.chunk("s2", 1)
+        fun progressOf(text: TextRecord) = BookProgresses.of(
+            TextOverview(
+                text = text,
+                chapters = listOf(ChapterEntry(chapter, listOf(first, second))),
+                chunkCount = 2,
+                chunksRead = 1,
+                suggestion = ReadingSuggestion(continueWith = second, repeat = first),
+                lastSession = null,
+                noteCount = 0,
             ),
-            chunksRead = 1,
-            continueWith = next,
+            lastWord = 199,
         )
+        // cuatro páginas del PDF, cada una 300 palabras después de la anterior
+        val pdf = Fixtures.text(source = TextSource.PDF)
+            .copy(pageMap = "pm1:0,0;1,300;2,600;3,900", sourcePageCount = 4)
 
-        val content = overview.toContent(expanded = null)
-
-        content.chapters.single { it.id == "c2" }.expanded shouldBe true
-        content.chapters.single { it.id == "c1" }.expanded shouldBe false
+        withClue("la palabra 700 de 1.000 está en la tercera página, que empieza en la 600") {
+            progressOf(pdf).toContent().progress shouldBe DetailProgress.At(
+                BookPlaceLabel("2. Lo que se sabe", page = 3, pageCount = 4, percent = 70, finished = false),
+            )
+        }
     }
 
-    "lo que el usuario despliega manda sobre lo que la ficha abrió sola" {
-        val next = Fixtures.chunk("s2", 1, label = "2. Segundo")
-        val overview = Fixtures.overview(
-            chapters = listOf(
-                Fixtures.chapter("c1", "1. Primero", listOf(Fixtures.chunk("s1", 0, read = true))),
-                Fixtures.chapter("c2", "2. Segundo", listOf(next)),
-            ),
-            continueWith = next,
-        )
+    "la cabecera: la portada con el pie «autor · serie», la serie con su número y de dónde salió el texto" {
+        val text = Fixtures.text(source = TextSource.EPUB, genreAssignedBy = AssignedBy.HEURISTIC)
+            .copy(series = "Episodios nacionales", seriesIndex = 1.0)
+        val header = Fixtures.overview(text = text, chapters = emptyList())
+            .toContent(coverPath = "covers/t1.jpg")
+            .header
 
-        val content = overview.toContent(expanded = setOf("c1"))
+        header.cover.caption shouldBe "Ana Beltrán · Episodios nacionales"
+        header.cover.imagePath shouldBe "covers/t1.jpg"
+        header.series shouldBe SeriesLabel("Episodios nacionales", 1.0)
+        header.source shouldBe R.string.library_source_epub
+        header.genreByUser shouldBe false
 
-        content.chapters.single { it.id == "c1" }.expanded shouldBe true
-        content.chapters.single { it.id == "c2" }.expanded shouldBe false
-    }
-
-    "un texto sin títulos enseña sus trozos sin nada que plegar" {
-        val overview = Fixtures.overview(
-            chapters = listOf(
-                Fixtures.chapter(null, "", listOf(Fixtures.chunk("s1", 0), Fixtures.chunk("s2", 1))),
-            ),
-        )
-
-        val section = overview.toContent(expanded = emptySet()).chapters.single()
-
-        section.id shouldBe ""
-        section.label shouldBe ""
-        section.collapsible shouldBe false
-        section.expanded shouldBe true
-    }
-
-    // Lo que va antes del primer título es «un capítulo sin etiqueta» (SegmentPlanner): el prólogo
-    // o la dedicatoria de casi cualquier libro con capítulos. Tiene segmento, así que no es «un
-    // texto sin títulos», pero tampoco tiene cabecera que tocar: si sus trozos salieran plegados,
-    // no habría manera de abrirlos.
-    "el capítulo anterior al primer título enseña sus trozos aunque nadie lo haya desplegado" {
-        val overview = Fixtures.overview(
-            chapters = listOf(
-                Fixtures.chapter("c0", "", listOf(Fixtures.chunk("s1", 0), Fixtures.chunk("s2", 1))),
-                Fixtures.chapter("c1", "1. Primero", listOf(Fixtures.chunk("s3", 2))),
-            ),
-        )
-
-        val content = overview.toContent(expanded = emptySet())
-        val prologue = content.chapters.single { it.id == "c0" }
-
-        prologue.label shouldBe ""
-        prologue.collapsible shouldBe false
-        prologue.expanded shouldBe true
-        prologue.chunks.map { it.number } shouldBe listOf(1, 2)
-        content.chapters.single { it.id == "c1" }.collapsible shouldBe true
-    }
-
-    "un capítulo con título se pliega, y empieza plegado si nadie lo ha abierto" {
-        val overview = Fixtures.overview(
-            chapters = listOf(Fixtures.chapter("c1", "1. Primero", listOf(Fixtures.chunk("s1", 0)))),
-        )
-
-        val section = overview.toContent(expanded = emptySet()).chapters.single()
-
-        section.collapsible shouldBe true
-        section.expanded shouldBe false
-    }
-
-    "seguir y repetir llevan el número del trozo, su total y la etiqueta de su capítulo" {
-        val chapter = "2. Lo que se sabe"
-        val chunks = listOf(
-            Fixtures.chunk("s1", 0, read = true, label = chapter),
-            Fixtures.chunk("s2", 1, read = true, label = chapter),
-            Fixtures.chunk("s3", 2, read = true, label = chapter),
-            Fixtures.chunk("s4", 3, label = chapter),
-        )
-        val overview = Fixtures.overview(
-            chapters = listOf(Fixtures.chapter("c1", chapter, chunks)),
-            chunksRead = 3,
-            continueWith = chunks[3],
-            repeat = chunks[2],
-        )
-
-        val content = overview.toContent(expanded = null)
-
-        content.continueWith shouldBe ChunkTarget("s4", number = 4, total = 4, chapterLabel = chapter)
-        content.repeat shouldBe ChunkTarget("s3", number = 3, total = 4, chapterLabel = chapter)
-    }
-
-    "leídos todos los trozos, la ficha está terminada y no propone seguir" {
-        val overview = Fixtures.overview(
-            chapters = listOf(
-                Fixtures.chapter(
-                    null,
-                    "",
-                    listOf(Fixtures.chunk("s1", 0, read = true), Fixtures.chunk("s2", 1, read = true)),
-                ),
-            ),
-            chunksRead = 2,
-            repeat = Fixtures.chunk("s2", 1, read = true),
-        )
-
-        val content = overview.toContent(expanded = null)
-
-        content.finished shouldBe true
-        content.continueWith.shouldBeNull()
-        content.repeat?.number shouldBe 2
+        val bare = Fixtures.overview(text = Fixtures.text(author = null), chapters = emptyList()).toContent().header
+        withClue("sin autor ni serie, la portada no lleva pie") { bare.cover.caption.shouldBeNull() }
+        bare.series.shouldBeNull()
     }
 
     "un texto de la fase 1 no tiene trozos: hay que trocearlo antes de leer" {
-        val content = Fixtures.overview(chapters = emptyList()).toContent(expanded = null)
+        val content = Fixtures.overview(chapters = emptyList()).toContent()
 
         content.needsSegments shouldBe true
         content.chapters.shouldBeEmpty()
@@ -184,14 +292,10 @@ class TextDetailMappingTest : StringSpec({
     }
 
     "la calidad de la extracción solo se dice cuando baja del umbral (docs/05 §7)" {
-        val avisa = Fixtures.overview(
-            text = Fixtures.text(extractionQuality = 0.61),
-            chapters = emptyList(),
-        ).toContent(expanded = null)
-        val calla = Fixtures.overview(
-            text = Fixtures.text(extractionQuality = 0.93),
-            chapters = emptyList(),
-        ).toContent(expanded = null)
+        fun contentOf(quality: Double) =
+            Fixtures.overview(text = Fixtures.text(extractionQuality = quality), chapters = emptyList()).toContent()
+        val avisa = contentOf(0.61)
+        val calla = contentOf(0.93)
 
         avisa.header.lowQualityPercent shouldBe 61
         calla.header.lowQualityPercent.shouldBeNull()
@@ -211,60 +315,24 @@ class TextDetailMappingTest : StringSpec({
         val content = Fixtures.overview(
             text = Fixtures.text(extractionQuality = 0.93),
             chapters = emptyList(),
-        ).toContent(expanded = null, presentation = LibraryPresentation(qualityWarnBelow = 0.95))
+        ).toContent(presentation = LibraryPresentation(qualityWarnBelow = 0.95))
 
         content.header.lowQualityPercent shouldBe 93
-    }
-
-    "la cabecera dice de dónde salió el texto y quién puso el género" {
-        val propuesto = Fixtures.overview(
-            text = Fixtures.text(source = TextSource.MARKDOWN, genreAssignedBy = AssignedBy.HEURISTIC),
-            chapters = emptyList(),
-        ).toContent(expanded = null).header
-        val elegido = Fixtures.overview(
-            text = Fixtures.text(source = TextSource.PASTED, genreAssignedBy = AssignedBy.USER),
-            chapters = emptyList(),
-        ).toContent(expanded = null).header
-
-        propuesto.source shouldBe R.string.library_source_markdown
-        propuesto.genreByUser shouldBe false
-        elegido.source shouldBe R.string.library_source_pasted
-        elegido.genreByUser shouldBe true
     }
 
     "un texto del corpus curado no se quita de la biblioteca" {
         val curado = Fixtures.overview(text = Fixtures.text(isCurated = true), chapters = emptyList())
         val propio = Fixtures.overview(text = Fixtures.text(isCurated = false), chapters = emptyList())
 
-        curado.toContent(expanded = null).header.removable shouldBe false
-        propio.toContent(expanded = null).header.removable shouldBe true
+        curado.toContent().header.removable shouldBe false
+        propio.toContent().header.removable shouldBe true
     }
 
-    "las notas al pie se cuentan, no se leen (docs/10 §63b)" {
-        Fixtures.overview(chapters = emptyList(), noteCount = 7).toContent(expanded = null).noteCount shouldBe 7
-    }
+    "las notas al pie y la bibliografía apartadas se cuentan, no se leen (docs/10 §63b, §64b)" {
+        val content = Fixtures.overview(chapters = emptyList(), noteCount = 7, bibliographyCount = 34).toContent()
 
-    "la bibliografía apartada se cuenta como las notas (docs/10 §64b)" {
-        // El dominio la guarda entrada por entrada: la ficha la enseña en su hoja, y ya no hace
-        // falta apagar el limpiador para leerla.
-        val content = Fixtures.overview(chapters = emptyList(), bibliographyCount = 34).toContent(expanded = null)
-
+        content.noteCount shouldBe 7
         content.bibliographyCount shouldBe 34
-    }
-
-    "un texto leído entero antes de los trozos lo dice, y no cuenta como terminado" {
-        val overview = Fixtures.overview(
-            chapters = listOf(Fixtures.chapter("c1", "1. Primero", listOf(Fixtures.chunk("s1", 0)))),
-            readWholeBeforeChunks = true,
-        )
-
-        val content = overview.toContent(expanded = null)
-
-        content.header.readWholeBeforeChunks shouldBe true
-        // Ningún trozo está leído —no se inventan—, así que sigue sin terminar y el filtro «sin
-        // terminar» lo enseña: lo que cambia es lo que se dice de él (`LibraryEntry`).
-        content.header.chunksRead shouldBe 0
-        content.finished shouldBe false
     }
 
     "quitar un texto con sesiones y borrar uno sin ellas no se dicen igual" {
@@ -284,7 +352,7 @@ class TextDetailMappingTest : StringSpec({
             reading("l", 0, "s1", SessionPlanKind.READING, 1, ReadingMode.RSVP, completed = false),
         )
 
-        val rows = overview.toContent(expanded = null, readings = readings, zone = ZoneId.of("Europe/Madrid")).readings
+        val rows = overview.toContent(readings = readings, zone = ZoneId.of("Europe/Madrid")).readings
 
         rows.map { it.key } shouldBe listOf("f#5", "l#0")
         rows[0].apply {
@@ -312,7 +380,6 @@ class TextDetailMappingTest : StringSpec({
     "un trozo que ya no está entre los del texto, o el texto entero de la fase 1, sale sin número" {
         val overview = Fixtures.overview(chapters = listOf(Fixtures.chapter(null, "", listOf(Fixtures.chunk("s1", 0)))))
         val rows = overview.toContent(
-            expanded = null,
             readings = listOf(
                 reading("a", 0, "otro", SessionPlanKind.READING, 1, ReadingMode.RSVP),
                 reading("b", 0, null, SessionPlanKind.READING, 1, ReadingMode.RSVP),
@@ -324,7 +391,7 @@ class TextDetailMappingTest : StringSpec({
     "la comprensión: «sin medir» sin ella, porcentaje bruto con una medida y recuento con menos de cuatro ítems" {
         val overview = Fixtures.overview(chapters = listOf(Fixtures.chapter(null, "", listOf(Fixtures.chunk("s1", 0)))))
         fun scoreOf(reading: TextReading) =
-            overview.toContent(expanded = null, readings = listOf(reading)).readings.single().comprehension
+            overview.toContent(readings = listOf(reading)).readings.single().comprehension
 
         val base = reading("a", 0, "s1", SessionPlanKind.READING, 1, ReadingMode.RSVP)
         scoreOf(base) shouldBe ReadingScore.NotMeasured
@@ -345,60 +412,7 @@ class TextDetailMappingTest : StringSpec({
         val continued = reading("c", 0, "s1", SessionPlanKind.READING, 1, ReadingMode.RSVP, completed = false)
             .let { it.copy(step = it.step.copy(continuedToEnd = true)) }
 
-        overview.toContent(expanded = null, readings = listOf(continued)).readings.single().finished shouldBe true
-    }
-
-    "un texto propio va de corrido y lleva su lugar en el libro; uno curado sigue trozo a trozo, sin lugar" {
-        val chunks = listOf(Fixtures.chunk("s1", 0, read = true), Fixtures.chunk("s2", 1))
-        val place = BookPlaceLabel("2. Lo que se sabe", page = 132, pageCount = 300, percent = 44, finished = false)
-        fun contentOf(curated: Boolean) = Fixtures.overview(
-            text = Fixtures.text(isCurated = curated),
-            chapters = listOf(Fixtures.chapter("c1", "2. Lo que se sabe", chunks)),
-            chunksRead = 1,
-            continueWith = chunks[1],
-        ).toContent(expanded = null, place = place)
-
-        val own = contentOf(curated = false)
-        own.continuous shouldBe true
-        own.place shouldBe place
-
-        val curated = contentOf(curated = true)
-        curated.continuous shouldBe false
-        curated.place.shouldBeNull()
-        withClue("el curado sigue abriendo el trozo, con su número") {
-            curated.continueWith shouldBe ChunkTarget("s2", number = 2, total = 2, chapterLabel = "")
-        }
-    }
-
-    "con trozos leídos detrás del de seguir no hay lugar: su porcentaje sería una posición y no lo leído" {
-        // se leyeron el 2 y el 3 desde la lista; seguir vuelve al 1, que está al 0 % del libro
-        val chunks = listOf(
-            Fixtures.chunk("s1", 0),
-            Fixtures.chunk("s2", 1, read = true),
-            Fixtures.chunk("s3", 2, read = true),
-        )
-        val content = Fixtures.overview(
-            chapters = listOf(Fixtures.chapter(null, "", chunks)),
-            chunksRead = 2,
-            continueWith = chunks[0],
-            repeat = chunks[2],
-        ).toContent(expanded = null, place = BookPlaceLabel("", null, null, percent = 0, finished = false))
-
-        content.continuous shouldBe true
-        content.continueWith?.segmentId shouldBe "s1"
-        withClue("«Vas por el 0 %» con dos de tres trozos leídos se leería como avance") {
-            content.place.shouldBeNull()
-        }
-    }
-
-    "terminado no hay lugar bajo «Seguir leyendo»: no hay por dónde seguir y lo dice «Terminado»" {
-        val done = listOf(Fixtures.chunk("s1", 0, read = true))
-        val content = Fixtures.overview(chapters = listOf(Fixtures.chapter(null, "", done)), chunksRead = 1)
-            .toContent(expanded = null, place = BookPlaceLabel("", null, null, percent = 100, finished = true))
-
-        content.continuous shouldBe true
-        content.finished shouldBe true
-        content.place.shouldBeNull()
+        overview.toContent(readings = listOf(continued)).readings.single().finished shouldBe true
     }
 
     "sin ninguna lectura se empieza a leer; con un trozo leído o una lectura empezada, se sigue" {
@@ -406,42 +420,10 @@ class TextDetailMappingTest : StringSpec({
         val fresh = Fixtures.overview(chapters = listOf(Fixtures.chapter(null, "", chunks)), continueWith = chunks[0])
         val started = reading("a", 0, "s1", SessionPlanKind.READING, 1, ReadingMode.RSVP, completed = false)
 
-        fresh.toContent(expanded = null).anyReading shouldBe false
-        fresh.toContent(expanded = null, readings = listOf(started)).anyReading shouldBe true
+        fresh.toContent().anyReading shouldBe false
+        fresh.toContent(readings = listOf(started)).anyReading shouldBe true
         withClue("con las lecturas sin poder leerse, el trozo leído basta") {
-            fresh.copy(chunksRead = 1).toContent(expanded = null).anyReading shouldBe true
-        }
-    }
-
-    "el lugar sale del marcador: capítulo, página del PDF y porcentaje por palabras en la palabra siguiente" {
-        // dos trozos de 500 palabras en un capítulo; se leyó el primero y 200 palabras del segundo
-        val chapter = Fixtures.segment("c1", SegmentKind.CHAPTER, label = "2. Lo que se sabe").copy(charEnd = 5_000)
-        val first = Fixtures.chunk("s1", 0, read = true)
-        val second = Fixtures.chunk("s2", 1)
-        fun progressOf(text: TextRecord) = BookProgresses.of(
-            TextOverview(
-                text = text,
-                chapters = listOf(ChapterEntry(chapter, listOf(first, second))),
-                chunkCount = 2,
-                chunksRead = 1,
-                suggestion = ReadingSuggestion(continueWith = second, repeat = first),
-                lastSession = null,
-                noteCount = 0,
-            ),
-            lastWord = 199,
-        )
-        // cuatro páginas del PDF, cada una 300 palabras después de la anterior
-        val pdf = Fixtures.text(source = TextSource.PDF)
-            .copy(pageMap = "pm1:0,0;1,300;2,600;3,900", sourcePageCount = 4)
-        val pasted = Fixtures.text(source = TextSource.PASTED)
-
-        withClue("la palabra 700 de 1.000 está en la tercera página, que empieza en la 600") {
-            progressOf(pdf).toContent(expanded = null).place shouldBe
-                BookPlaceLabel("2. Lo que se sabe", page = 3, pageCount = 4, percent = 70, finished = false)
-        }
-        withClue("sin mapa de páginas, el capítulo y el porcentaje") {
-            progressOf(pasted).toContent(expanded = null).place shouldBe
-                BookPlaceLabel("2. Lo que se sabe", page = null, pageCount = null, percent = 70, finished = false)
+            fresh.copy(chunksRead = 1).toContent().anyReading shouldBe true
         }
     }
 })

@@ -17,7 +17,7 @@ import io.kotest.property.arbitrary.choice
 import io.kotest.property.checkAll
 
 /**
- * Las series del directo, rep a rep (G758). Con la promesa del PC cumplida —reps en orden de inicio no decreciente, y
+ * Las series del directo, rep a rep (G815). Con la promesa del PC cumplida —reps en orden de inicio no decreciente, y
  * ningún `progress` por encima del inicio de una rep posterior—, salen **exactamente** las de [SetSegmentation] con
  * todas las reps, y cada una en cuanto se puede saber cerrada. Con cualquier secuencia, las aceptadas y las rechazadas
  * son todas, se rechazan justo las que rompen la promesa, cada aceptada sale en una sola serie y una serie que salió no

@@ -3,9 +3,6 @@ package app.lectio.feature.library
 import androidx.annotation.StringRes
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.TextSource
-import app.lectio.core.ui.text.difficultyLabel
-import app.lectio.core.ui.text.genreLabel
-import app.lectio.domain.LibraryEntry
 import app.lectio.domain.LibraryFilter
 import app.lectio.engine.ingest.QualityConfig
 import java.time.Instant
@@ -118,30 +115,10 @@ internal fun lastReadOf(
 /** El día de [LastRead.OnDate] como fecha, para que la pantalla lo formatee con su idioma. */
 internal fun LastRead.OnDate.date(): LocalDate = LocalDate.ofEpochDay(epochDay)
 
-/** Un texto de la biblioteca traducido a lo que la lista pinta. */
-internal fun LibraryEntry.toItem(
-    now: Instant,
-    zone: ZoneId,
-    presentation: LibraryPresentation = LibraryPresentation.DEFAULT,
-): LibraryItem = LibraryItem(
-    id = text.id,
-    title = text.title,
-    author = text.author?.takeIf { it.isNotBlank() },
-    genre = genreLabel(text.genre),
-    difficulty = text.difficultyScore.toFloat().coerceIn(0f, 1f),
-    difficultyLabel = difficultyLabel(text.difficultyScore),
-    chunksRead = chunksRead,
-    chunkCount = chunkCount,
-    finished = finished,
-    readWholeBeforeChunks = readWholeBeforeChunks,
-    lastRead = lastReadOf(lastReadAt, now, zone, presentation),
-)
-
 /** Lo que la pantalla ha elegido, traducido a lo que entiende el dominio (docs/05 §6). */
 internal fun LibraryFilters.toDomain(presentation: LibraryPresentation = LibraryPresentation.DEFAULT): LibraryFilter =
     LibraryFilter(
         query = query.trim(),
         genres = genres,
         difficulty = difficulty?.range(presentation),
-        unfinishedOnly = unfinishedOnly,
     )

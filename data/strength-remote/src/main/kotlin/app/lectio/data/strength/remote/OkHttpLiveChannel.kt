@@ -49,7 +49,7 @@ private const val ACK_BUFFER = 16
 
 /**
  * Una conexión del directo de una sesión sobre el WebSocket de OkHttp (`pc/fuerza/protocol.md` §3; contrato de la
- * capa B, §3.1 y §4.2; G742 y G745). **No decide nada** (`LiveChannel`): manda lo que le dan si el canal está abierto
+ * capa B, §3.1 y §4.2; G799 y G802). **No decide nada** (`LiveChannel`): manda lo que le dan si el canal está abierto
  * y cabe, dice cuánto tiene sin enviar y en qué estado está. Qué es un hueco, cuándo se reconecta y si el PC tiene la
  * grabación entera lo deciden `LiveSender`, `LiveRecording` y `StopStrengthSession`.
  *
@@ -74,7 +74,7 @@ private const val ACK_BUFFER = 16
  * final, además, por lo que espera [stop], que así no se lo puede perder. Un `type` desconocido se ignora; un mensaje
  * binario del PC no existe en la v1 y también se ignora. [acks] no se acaba cuando el canal se acaba.
  *
- * **Los eventos del detector** (capa D, G759) son otra cosa, porque cada uno cuenta y ninguno resume a los anteriores:
+ * **Los eventos del detector** (capa D, G816) son otra cosa, porque cada uno cuenta y ninguno resume a los anteriores:
  * salen por [events], un canal **sin tope** que los guarda desde que nace el canal, en el orden en que OkHttp los
  * entrega —uno detrás de otro, desde su hilo—, y que no pierde ninguno aunque nadie lo lea todavía. Un solo lector: la
  * sesión que adopta la conexión. Uno de los cuatro que no se entiende llega como [PcEvent.Malformed] ([pcEventOf]). El
@@ -239,7 +239,7 @@ internal class OkHttpLiveChannel(connect: (WebSocketListener) -> WebSocket) : Li
 }
 
 /**
- * El directo que no se abre porque la dirección no es `http` de la red local (G745): nace en [LiveState.Failed] y no
+ * El directo que no se abre porque la dirección no es `http` de la red local (G802): nace en [LiveState.Failed] y no
  * abre nada, ni lo intenta. Así [OkHttpStrengthPcLink.openLive] no lanza nunca, como pide el puerto. Sus [events] están
  * vacíos y acabados desde el principio, como los de un canal que se acabó sin que el PC dijera nada.
  */

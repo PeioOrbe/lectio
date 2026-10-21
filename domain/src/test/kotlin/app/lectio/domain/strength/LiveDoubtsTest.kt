@@ -28,7 +28,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 /**
- * Las dudas de la sesión en vivo (contrato de la capa D, §4.1 y §4.2; G759): dónde se pregunta cada una —en el
+ * Las dudas de la sesión en vivo (contrato de la capa D, §4.1 y §4.2; G816): dónde se pregunta cada una —en el
  * descanso mientras quepan en el tope, y al final las demás—, «poco fiable», enseñar y contestar —también a la vez que
  * llega la serie siguiente—, «no era una serie», corregir una serie y lo que queda al salir de «Sesión terminada». Como
  * en [LiveSessionTest], todo pasa por la grabación de verdad, con el canal de pega del directo y el almacén en memoria.

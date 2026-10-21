@@ -8,7 +8,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Lo que manda el PC, de cada conexión adoptada a la sesión en vivo (fase 12, contrato de la capa D, §4.1; G759): una
+ * Lo que manda el PC, de cada conexión adoptada a la sesión en vivo (fase 12, contrato de la capa D, §4.1; G816): una
  * corrutina por conexión pasa sus `events` al actor marcados con el número de la conexión —1 la del principio, y una
  * más por reconexión— y, al acabarse el flujo, su fin. Solo se leen los del canal adoptado: uno que se cancela sin
  * adoptar no se lee nunca.

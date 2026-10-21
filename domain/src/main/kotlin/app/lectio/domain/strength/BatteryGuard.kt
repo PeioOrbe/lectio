@@ -40,7 +40,7 @@ class BatteryGuard(
         const val CRITICAL_PERCENT = 2
 
         /**
-         * Cada cuánto se mira 🟦 (G751): a unos minutos por punto de batería, medio minuto no deja pasar el 2 % y no
+         * Cada cuánto se mira 🟦 (G808): a unos minutos por punto de batería, medio minuto no deja pasar el 2 % y no
          * despierta a nadie de más.
          */
         const val CHECK_EVERY_MILLIS = 30_000L

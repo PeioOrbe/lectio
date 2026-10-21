@@ -72,7 +72,7 @@ interface DailyExportMark {
 /**
  * De dónde sale «hubo actividad» (docs/10 §24c): el histórico —`lectio.db` y, desde la fase 12, `strength.db`—.
  * Cada base tiene su fuente, y [LatestActivity] las junta: un día solo de gimnasio también tiene su copia diaria
- * (docs/09 G712).
+ * (docs/09 G769).
  */
 interface LastActivitySource {
     /**

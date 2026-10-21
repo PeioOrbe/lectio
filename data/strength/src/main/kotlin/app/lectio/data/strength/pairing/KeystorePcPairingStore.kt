@@ -21,7 +21,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * El PC emparejado (fase 12, contrato de la capa B, §4.5; G748), en [file] —en la app,
+ * El PC emparejado (fase 12, contrato de la capa B, §4.5; G805), en [file] —en la app,
  * `noBackupFilesDir/strength/pc.bin`—: la **dirección en claro** y el **token cifrado** con [cipher], que en la app es
  * AES-GCM con una clave del Android Keystore ([KeystoreTokenCipher]). El encargo decía «el token, en Proto», y no va
  * ahí: ningún número nuevo en `strength_settings.pb` y ningún XML de respaldo tocado.

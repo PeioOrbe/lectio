@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * **La sección de la fuerza con la actividad ya viva** (fase 12, G704; L6-2 y L6-3), en lo que `MainActivity` decide
+ * **La sección de la fuerza con la actividad ya viva** (fase 12, G761; L6-2 y L6-3), en lo que `MainActivity` decide
  * con un `Intent` que no la crea. La actividad no se arranca aquí —es de Hilt, y `:app` no lo tiene en los tests—: se
  * prueban las tres decisiones que le pasa a la navegación, y que la actividad solo encadena.
  *

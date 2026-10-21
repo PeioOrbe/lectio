@@ -7,7 +7,7 @@ import java.security.MessageDigest
 /*
  * El SHA-256 de las grabaciones, en la forma de `pc/fuerza/protocol.md`: 64 dígitos hexadecimales en minúscula. Lo
  * calculan el fichero según se escribe ([RecordingWriter]) y la lectura de uno entero (`FileRecordingFiles.sha256`),
- * y los dos tienen que dar la misma cadena para que el `ack` final del PC y la subida se puedan comparar (G746, G747).
+ * y los dos tienen que dar la misma cadena para que el `ack` final del PC y la subida se puedan comparar (G803, G804).
  */
 
 /** Los bytes en hexadecimal y minúscula, dos dígitos por byte. */

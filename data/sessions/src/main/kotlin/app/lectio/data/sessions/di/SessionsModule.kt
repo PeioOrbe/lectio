@@ -185,7 +185,7 @@ object SessionsModule {
         strength: StrengthBackup,
     ): LastActivitySource = LatestActivity(
         RoomLastActivity(lectio),
-        // La fuerza (fase 12, G712): un día solo de gimnasio también es un día con actividad, y sin esto no tendría
+        // La fuerza (fase 12, G769): un día solo de gimnasio también es un día con actividad, y sin esto no tendría
         // su copia diaria. Sale del puerto de `:data:strength`, que ya está en el grafo para el exportador.
         object : LastActivitySource {
             override suspend fun lastActivityAt(): Instant? = strength.latestActivityAt()

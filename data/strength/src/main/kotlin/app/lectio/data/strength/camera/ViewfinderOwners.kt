@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /*
- * El encuadre con dueños (fase 12, capa E, G769): quién lo quiere y a quién va. Lo usa `StrengthCameraController`, y
+ * El encuadre con dueños (fase 12, capa E, G826): quién lo quiere y a quién va. Lo usa `StrengthCameraController`, y
  * se prueba sin CameraX (`ViewfinderOwnersTest`). Hacen falta los dos porque hay dos pantallas que lo abren —Fuerza y
  * la de los discos— y se pisaban de dos maneras: el `close` tardío de una cerraba la cámara que la otra acababa de
  * pedir, y un mismo `SurfaceRequest`, que solo se cumple una vez, se lo podía llevar la que se iba.

@@ -10,7 +10,7 @@ import java.time.Instant
 /**
  * Todo lo de la fuerza que va a una exportación (fase 12): las cinco tablas de `strength.db` (docs/03 §7), ya
  * leídas. Va en [ExportData.strength] y no como cinco listas sueltas porque es **otra base**, con su propia versión
- * de esquema, y el volcado la lleva en su propia sección (docs/09 G710).
+ * de esquema, y el volcado la lleva en su propia sección (docs/09 G767).
  *
  * Al escribir, la sección va **siempre**, también vacía: una sección vacía dice «no hubo ningún entrenamiento de
  * fuerza», que es verdad cuando no lo hubo. Lo que distingue un volcado de antes de la fase —que no la traía— es
@@ -82,11 +82,11 @@ fun strengthRepKey(
 ): String = "$setId|$repIndex"
 
 /**
- * Lo que la exportación y la restauración le piden a `strength.db`, que es de `:data:strength` (docs/09 G718): el
+ * Lo que la exportación y la restauración le piden a `strength.db`, que es de `:data:strength` (docs/09 G775): el
  * único que abre esa base. Va en este módulo y no en `:domain` porque habla en [StrengthExport], que es una forma de
  * la exportación; y en este sentido —`:data:strength` depende de aquí, no al revés— para que no haya ciclo.
  *
- * El importador lo usa así (G711): [withinTransaction] envuelve la escritura de la fuerza **y** la transacción de
+ * El importador lo usa así (G768): [withinTransaction] envuelve la escritura de la fuerza **y** la transacción de
  * `lectio.db`, con la fuerza primero y la lectura la última. Si la de la lectura lanza, la de la fuerza se deshace;
  * si la de la fuerza lanza, la de la lectura no llega a empezar.
  */
@@ -109,7 +109,7 @@ interface StrengthBackup {
 
     /**
      * El último instante en que el entrenamiento de fuerza escribió algo, o null si nunca. Es lo que hace que un día
-     * solo de gimnasio también tenga su copia diaria (G712).
+     * solo de gimnasio también tenga su copia diaria (G769).
      */
     suspend fun latestActivityAt(): Instant?
 

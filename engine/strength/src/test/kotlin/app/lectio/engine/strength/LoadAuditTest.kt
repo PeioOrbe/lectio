@@ -126,7 +126,7 @@ class LoadAuditTest : StringSpec({
         val notASet = set(1, exercise = null, exerciseOrigin = FieldOrigin.CORRECTED, loadKg = 80.0)
         val read = set(2, loadKg = 80.0)
         audit(pullUps, notASet, read).safe shouldBe 1
-        // Una duda que perdió su serie (setId null) se casa con ella por su inicio, como en la pasada (G714).
+        // Una duda que perdió su serie (setId null) se casa con ella por su inicio, como en la pasada (G771).
         val orphan = byDetector(read.id, DoubtOutcome.PENDING).copy(setId = null, setStartMicros = read.startMicros)
         audit(read, doubts = listOf(orphan)).safe shouldBe 0
     }

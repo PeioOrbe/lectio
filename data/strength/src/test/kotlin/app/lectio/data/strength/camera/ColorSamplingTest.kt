@@ -7,7 +7,7 @@ import java.nio.ByteBuffer
 import org.junit.Test
 
 /**
- * El color de un disco sin CameraX (capa E, G769): dónde cae el recuadro —centrado, una fracción del lado corto, y
+ * El color de un disco sin CameraX (capa E, G826): dónde cae el recuadro —centrado, una fracción del lado corto, y
  * nunca mayor que lo que enseña el encuadre—, su media sobre los planos YUV tal como los da una cámara —con relleno al
  * final de las filas, y con el croma aparte o entrelazado— y qué fotogramas cuentan. El pegamento —enlazar la lectura
  * y darle sus fotogramas— no se ve aquí: se prueba en la tableta.

@@ -3,7 +3,7 @@ package app.lectio.domain.strength
 import app.lectio.domain.strength.lfz.Lfz1
 
 /**
- * Las reglas de los huecos del directo (G751; contrato de la capa B, §8.2 y §3.1): la parte de [LiveRecording] que no
+ * Las reglas de los huecos del directo (G808; contrato de la capa B, §8.2 y §3.1): la parte de [LiveRecording] que no
  * espera nada. La llaman a la vez el hilo de vaciado del códec ([offer]) y las corrutinas del enlace ([attach],
  * [channelEnded], [adopt], [close]), así que todo va bajo un cerrojo; y nada de lo de dentro bloquea, porque mandar a
  * OkHttp es encolar.

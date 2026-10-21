@@ -11,7 +11,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * La sección de la fuerza antes de grabar (G750; maquetas «La sección» y «Sin PC»), en la tableta: con el PC
+ * La sección de la fuerza antes de grabar (G807; maquetas «La sección» y «Sin PC»), en la tableta: con el PC
  * respondiendo y las cinco formas de estar una grabación —recibida, subiéndose, pendiente e interrumpida, perdida y,
  * desde la capa E, borrada de la tableta con sus clips en el PC—, con «Panel», «Ver todas» y la entrada a los discos;
  * sin PC, con poca batería y poco espacio; sin emparejar; sin permiso de cámara y con Android sin preguntar ya; con la

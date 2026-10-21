@@ -32,7 +32,7 @@ import mockwebserver3.SocketEffect
 /**
  * El enlace contra un PC de mentira (MockWebServer) que contesta lo que contestaría el de verdad, con los cuerpos
  * copiados de los ejemplos del protocolo (`pc/fuerza/protocol/examples`; `protocol.md` §2): cómo se entiende cada
- * respuesta, qué lleva cada petición y la regla 7 antes de cada una (G745). El directo, en [OkHttpLiveChannelTest].
+ * respuesta, qué lleva cada petición y la regla 7 antes de cada una (G802). El directo, en [OkHttpLiveChannelTest].
  *
  * **Lo que no cubre**: el PC de verdad. Que los dos lados digan lo mismo lo sostienen los ejemplos, que el lado de
  * Python compara con su servicio (`pc/fuerza/tests/test_examples.py`); un viaje entre la tableta y el servicio
@@ -163,7 +163,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         }
     }
 
-    "una dirección que no es http de la red local no abre nada, ni con el PC escuchando al lado (G745)" {
+    "una dirección que no es http de la red local no abre nada, ni con el PC escuchando al lado (G802)" {
         withPc { pc ->
             val https = RemoteEndpoint(RemoteEndpoint.HTTPS, LOOPBACK, pc.port)
             val pairing = PcPairing(https, TOKEN)
@@ -176,7 +176,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
             val refused = link.openLive(pairing, SAMPLE_ID)
             refused.state.value shouldBe LiveState.Failed("not_local", storageFull = false)
             withClue("sus eventos, ninguno, y acabados") { refused.events.toList().shouldBeEmpty() }
-            withClue("los clips y el borrado de la grabación (capa E, G769), tampoco") {
+            withClue("los clips y el borrado de la grabación (capa E, G826), tampoco") {
                 link.cutClips(pairing, SAMPLE_ID, emptyList()) shouldBe ClipsResult.Failed("not_local")
                 link.downloadClip(pairing, SAMPLE_ID, "20261016_200000-serie-01.mp4", SAMPLE_SHA256) shouldBe
                     ClipDownload.Unreachable

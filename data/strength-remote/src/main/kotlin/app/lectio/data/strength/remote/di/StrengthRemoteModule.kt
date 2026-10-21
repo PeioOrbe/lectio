@@ -13,7 +13,7 @@ import javax.inject.Qualifier
 import javax.inject.Singleton
 
 /**
- * El enlace con el PC de la fuerza en el grafo (fase 12, contrato de la capa B, §4.2; G745), y desde la capa E (G769)
+ * El enlace con el PC de la fuerza en el grafo (fase 12, contrato de la capa B, §4.2; G802), y desde la capa E (G826)
  * la carpeta donde descarga los clips. Los casos de uso que lo usan, y que deciden qué se manda y cuándo, son de
  * `:domain` y se montan en `:app` (`StrengthModule`).
  *
@@ -29,7 +29,7 @@ object StrengthRemoteModule {
     fun strengthPcLink(@StrengthClipCache clipsDirectory: File): StrengthPcLink = OkHttpStrengthPcLink(clipsDirectory)
 
     /**
-     * `cacheDir/strength-clips/` (capa E, G769): donde se descarga un clip para verlo. **En la caché, a propósito**:
+     * `cacheDir/strength-clips/` (capa E, G826): donde se descarga un clip para verlo. **En la caché, a propósito**:
      * los clips viven en el PC (encargo §3), así que la tableta no guarda ninguno —quien lo pide lo borra al salir—, y
      * lo que quede de una app que murió viendo uno lo puede purgar el sistema; tampoco entra en Auto Backup. Se crea al
      * bajar el primero.

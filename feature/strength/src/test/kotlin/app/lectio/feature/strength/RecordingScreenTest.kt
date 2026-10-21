@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * **Parar es mantener pulsado, y atrás no para** (G750; contrato de la capa B §6.1). Un toque suelto no corta una
+ * **Parar es mantener pulsado, y atrás no para** (G807; contrato de la capa B §6.1). Un toque suelto no corta una
  * sesión de 45 minutos; un segundo pulsado sí. Y la ruta, con el ViewModel de verdad sobre la grabación del proceso:
  * atrás deja la grabación como estaba y dice cómo se para, y la pantalla se queda encendida mientras se mira.
  *

@@ -81,7 +81,7 @@ class FrameDecoder:
         packet = self._av.Packet(self._prefix + payload)
         self._prefix = b""
         packet.pts = pts_micros
-        packet.dts = pts_micros  # sin fotogramas B (G743): se decodifica en el orden en que se muestra
+        packet.dts = pts_micros  # sin fotogramas B (G800): se decodifica en el orden en que se muestra
         packet.time_base = TIME_BASE
         return self._decode(packet)
 

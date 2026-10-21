@@ -8,8 +8,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /*
- * Los mensajes de texto del protocolo de la fuerza (`pc/fuerza/protocol.md` §2.3 y §3, G742), los que salen y los que
- * se entienden; desde la capa D, también los cuatro eventos del detector (§3.4, G756), que se leen en `PcEvents.kt`.
+ * Los mensajes de texto del protocolo de la fuerza (`pc/fuerza/protocol.md` §2.3 y §3, G799), los que salen y los que
+ * se entienden; desde la capa D, también los cuatro eventos del detector (§3.4, G813), que se leen en `PcEvents.kt`.
  * Los nombres de los campos son **exactamente** los de protocol.md: las pruebas comparan lo que sale de aquí con los
  * ejemplos de `pc/fuerza/protocol/examples`, que el lado del PC compara con lo suyo, y así los dos lados no se pueden
  * separar sin que falle un test.
@@ -66,7 +66,7 @@ internal fun pcMessageOf(text: String): PcMessage? {
 }
 
 /**
- * Uno de los cuatro eventos del detector —`analyzer`, `rep`, `load` y `progress` (`protocol.md` §3.4, G756)— en los
+ * Uno de los cuatro eventos del detector —`analyzer`, `rep`, `load` y `progress` (`protocol.md` §3.4, G813)— en los
  * tipos del motor, o null si [text] no es ninguno de ellos: un `ack` o un `error` ([pcMessageOf]), otro `type`, o algo
  * que no es un objeto JSON con `type`. El ack final llega a `LiveChannel.events` por otro sitio: lo pone el canal
  * ([OkHttpLiveChannel]), que es quien sabe cuál es el final.

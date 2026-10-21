@@ -1,9 +1,9 @@
 # El protocolo de la fuerza, v1
 
 El contrato entre la tableta (Lectio dev, `:domain` y `:data:strength-remote`) y el servicio del PC
-(`pc/fuerza/fuerza/`). Es la versión escrita de G741 (el formato `LFZ1`) y G742 (el protocolo), del contrato de la
-capa B de la fase 12, §2, §3 y §11; de G756 (los eventos del detector) y G757 (el modo de prueba), del de la capa
-D, §1 y §2; de G765 (los clips y el borrado de la grabación), del de la capa E, §1; del contrato de la capa C1 (el
+(`pc/fuerza/fuerza/`). Es la versión escrita de G798 (el formato `LFZ1`) y G799 (el protocolo), del contrato de la
+capa B de la fase 12, §2, §3 y §11; de G813 (los eventos del detector) y G814 (el modo de prueba), del de la capa
+D, §1 y §2; de G822 (los clips y el borrado de la grabación), del de la capa E, §1; del contrato de la capa C1 (el
 detector sin calibrar: los discos en la cabecera, §1.2, y la pasada del fichero, §2.5); y del de la capa C2a (la carga
 por el grosor de los discos: los tres campos nuevos de `load`, su emisión y sus ejemplos, §3.4 y §5.4). **Si este fichero y el código
 de un lado no dicen lo mismo, el defecto es del código**; y si este fichero está mal, se arregla aquí y en los dos
@@ -28,7 +28,7 @@ minúscula**. Las cifras marcadas 🟦 son hipótesis de esta capa, no medidas.
 
 ---
 
-## 1. El formato `LFZ1` (G741)
+## 1. El formato `LFZ1` (G798)
 
 Un fichero propio de registros, no un MP4: un MP4 de `MediaMuxer` es ilegible si el proceso muere antes de `stop()`,
 y con registros que se añaden todo lo escrito hasta el último registro bueno se lee. **El mismo registro son los mismos
@@ -92,7 +92,7 @@ cambiaron (`previous`). La misma regla, letra por letra, en `DiscWidths.check` d
 
 «Entero» es un número JSON sin parte decimal ni exponente (`1920`, no `1920.0` ni `1.92e3`) que cabe en 32 bits con
 signo, como un `Int` de Kotlin (de −2.147.483.648 a 2.147.483.647); un booleano no es un entero. «Número» es un número
-JSON finito, con decimales o sin ellos (`20.0` o `20`). El congelado de la sesión guarda el tamaño de pie (G721); la
+JSON finito, con decimales o sin ellos (`20.0` o `20`). El congelado de la sesión guarda el tamaño de pie (G778); la
 cabecera, el codificado.
 
 **Quien escribe** pone el JSON **compacto** (sin espacios ni saltos de línea), con las claves **en el orden de las
@@ -119,7 +119,7 @@ Un registro ocupa `18 + length` bytes.
 **Quien escribe**:
 - La configuración: `kind = 1`, `flags = 0`, `ptsMicros = 0`.
 - Un fotograma: `kind = 2`, el bit 0 de `flags` si es clave, y `ptsMicros = presentationTimeUs − PTS₀`, con PTS₀ el
-  del **primer fotograma escrito** (G719): el primero vale 0 y el último es la duración grabada.
+  del **primer fotograma escrito** (G776): el primero vale 0 y el último es la duración grabada.
 - No escribe registros vacíos.
 
 ### 1.4 Cómo se lee
@@ -145,12 +145,12 @@ válido. Lo que el vídeo diga de sí mismo es cosa del detector (capa C).
 
 ---
 
-## 2. HTTP (G742)
+## 2. HTTP (G799)
 
 ### 2.1 Lo común
 
 - **HTTP/1.1 en claro**, puerto **11435** 🟦, **solo en la red local**. La tableta solo conecta a una dirección
-  `http://` que `RemoteEndpoint.isLanHttp` acepte (G745), y lo comprueba antes de **cada** petición y conexión.
+  `http://` que `RemoteEndpoint.isLanHttp` acepte (G802), y lo comprueba antes de **cada** petición y conexión.
 - **La red, primero.** El PC solo atiende a direcciones de sus redes admitidas: `192.168.0.0/16` y el propio PC
   (`127.0.0.0/8`, `::1`), más las que se le añadan con `LECTIO_FUERZA_ALLOW` (ver `README.md`). A cualquier otra le
   contesta `403 {"error": "forbidden"}` y cierra la conexión **sin mirar nada más** de la petición: ni el token ni la
@@ -210,13 +210,13 @@ válido. Lo que el vídeo diga de sí mismo es cosa del detector (capa C).
   no es de tu red local», que es lo que decide ella sola sin abrir nada: este se arregla en el PC
   (`LECTIO_FUERZA_ALLOW`, `README.md` §5), y aquel, en la dirección que se escribió.
 - `protocol` cambia cuando un cambio rompe a uno de los dos lados. Añadir un campo o un `type` no lo cambia: lo que
-  no se conoce se ignora (§1.2, §3.2, §3.4). Así entraron los eventos del detector (G756) y `replay`, con `protocol`
+  no se conoce se ignora (§1.2, §3.2, §3.4). Así entraron los eventos del detector (G813) y `replay`, con `protocol`
   en 1.
 
 ### 2.3 La subida de la grabación entera
 
-La tableta sube **su fichero `LFZ1` entero**, tal cual, cuando el directo no dejó en el PC una copia exacta (G746,
-G747). El PC lo guarda en `upload.lfz` de la sesión. **Una petición a la vez por sesión** entre las de subida (`PUT`
+La tableta sube **su fichero `LFZ1` entero**, tal cual, cuando el directo no dejó en el PC una copia exacta (G803,
+G804). El PC lo guarda en `upload.lfz` de la sesión. **Una petición a la vez por sesión** entre las de subida (`PUT`
 y `complete`) y las de §2.4 que tocan la grabación (`clips` y el borrado): un cerrojo por sesión, y la segunda espera
 a que acabe la primera.
 
@@ -249,11 +249,11 @@ a que acabe la primera.
   en el disco antes de contestar y después de `upload.lfz`—: desde ahí, los clips salen de `upload.lfz` (§2.4).
   Repetirlo da lo mismo, así que un `complete` cuya respuesta se perdió se puede volver a mandar.
 - Si alguno no cuadra: el PC quita `upload.ok`, **trunca `upload.lfz` a 0 bytes** y contesta `422 {"error":
-  "mismatch", "received": 0}`. La siguiente subida empieza de cero (G747).
+  "mismatch", "received": 0}`. La siguiente subida empieza de cero (G804).
 - `400 {"error": "bad_request"}` si el cuerpo no es un objeto JSON con `bytes` entero ≥ 0 y `sha256` de 64 dígitos
   hexadecimales.
 
-### 2.4 Los clips y el borrado de la grabación (capa E, G765)
+### 2.4 Los clips y el borrado de la grabación (capa E, G822)
 
 El PC corta **un clip por serie** de su propia copia de la grabación y lo guarda; la tableta guarda su nombre y su
 SHA-256, y se lo pide para verlo. Los clips viven en `<datos>/clips/<id>/`, fuera de `sessions/` (`README.md` §7), y
@@ -331,7 +331,7 @@ quede.
 
 Tras un `complete` que cuadra (§2.3), el PC **analiza `upload.lfz` entero** con el mismo detector que el directo (§3.4)
 y los mismos fotogramas, **en segundo plano** y de una sesión en una (la gráfica es una, y mientras haya un directo
-analizando, espera). La tableta pregunta cómo va y, cuando está, **lo pone en lugar de lo que vio en vivo** (G758). El
+analizando, espera). La tableta pregunta cómo va y, cuando está, **lo pone en lugar de lo que vio en vivo** (G815). El
 modo de prueba no la hace: nunca recibe subidas (§2.2).
 
 - El resultado queda en la carpeta de la sesión: `analysis.jsonl`, los eventos de §3.4 uno por línea —el `analyzer` el
@@ -377,7 +377,7 @@ el id fallan, el PC contesta con su error de §2.1 **y no abre**. **Sin compresi
    ni más ni menos.
 2. **Después, un mensaje binario por registro** (§1.3), en orden: cada uno con exactamente `18 + length` bytes.
 3. **Mensajes de texto**, en cualquier momento, un objeto JSON con su `type`:
-   - `{"type": "gap", "afterPtsMicros": P}` cuando la tableta tira registros porque el enlace no da abasto (G751):
+   - `{"type": "gap", "afterPtsMicros": P}` cuando la tableta tira registros porque el enlace no da abasto (G808):
      `P` es el `ptsMicros` del último registro que mandó antes del hueco; lo que falta va de después de `P` hasta el
      siguiente fotograma clave, que llega precedido de un registro de configuración.
    - `{"type": "stop", "recordedDurationMicros": N, "records": R, "bytes": B}` al parar: la duración grabada (`null` si
@@ -397,10 +397,10 @@ el id fallan, el PC contesta con su error de §2.1 **y no abre**. **Sin compresi
   escribe, y el fichero queda como un `LFZ1` válido con todo lo anterior.
 - **El PC escribe exactamente los bytes que recibe**, sin añadir nada. Por eso, con **una sola conexión y ningún
   hueco**, `live-1.lfz` es el fichero de la tableta byte a byte y el `sha256` del ack final es el del fichero de la
-  tableta: es lo que mira la tableta para decidir que no hace falta subir (G746).
+  tableta: es lo que mira la tableta para decidir que no hace falta subir (G803).
 - `gap`: lo apunta en el registro de la sesión. No contesta. Un PC que analiza no manda nunca nada de lo que caiga en
   el hueco (§3.4).
-- `stop`: lleva el fichero al disco (`fsync`: con el ack final la tableta puede no subir su grabación, G746) y lo
+- `stop`: lleva el fichero al disco (`fsync`: con el ack final la tableta puede no subir su grabación, G803) y lo
   cierra; si la conexión analiza —mandó su `analyzer` (§3.4)—, manda lo que tenga a medio analizar y el **`progress`
   final**, con el `ptsMicros` del último fotograma que recibió en la sesión, aunque no suba (sin ningún fotograma en
   la sesión no hay instante que prometer ni `progress` final; si el análisis se quedó atrás, el `progress` final dice
@@ -455,10 +455,10 @@ demás, una conexión que se cae es una conexión que se cae (§3.5); un `bad_he
 son un defecto de quien escribe, y el registro del PC dice cuál. **Un `type` desconocido se ignora** en la tableta
 igual que en el PC: así han entrado los eventos del detector, que vienen a continuación.
 
-**Los eventos del detector** (G756). Un PC que analiza el vídeo —el detector de la capa C1, si tiene los modelos y la
+**Los eventos del detector** (G813). Un PC que analiza el vídeo —el detector de la capa C1, si tiene los modelos y la
 gráfica, y el modo de prueba (`README.md` §8)— manda además estos cuatro mensajes. Un PC que no analiza no manda
 ninguno, y la tableta se porta como sin ellos. Ninguno es una conclusión sobre la sesión: el PC dice lo que vio, y la
-serie, el ejercicio de cada serie y la carga los decide la tableta (G723). El detector manda `analyzer`, `rep`,
+serie, el ejercicio de cada serie y la carga los decide la tableta (G780). El detector manda `analyzer`, `rep`,
 `progress` y, desde la capa C2a, `load` de la lectura por el grosor; sus `rep` llevan los cuatro atributos de la técnica
 a `null`: no mide la técnica.
 
@@ -569,7 +569,7 @@ Y lo que significan:
   redondean: redondear podría subir un 0,94996 a 0,95 y hacer «segura» una lectura que el PC no dio por tal. Los kg, los
   del inventario de la cabecera.
 - `previous` es lo que el PC vio («la pila no cambió»), no una decisión: arrastrar una carga a la serie siguiente lo
-  decide la tableta (G723).
+  decide la tableta (G780).
 
 **Cuándo manda un `load` el PC** (capa C2a): solo en una posición de la barra en los soportes que ha visto **sostenida
 sin manos** o **sacada hacia arriba**, (E1) al completar un periodo quieto de la pila; (E2) como mucho cada 2 s 🟦
@@ -639,9 +639,9 @@ de los discos**, con el diámetro común de los discos como regla (los `load`), 
 fichero (§2.5). Falta, para la capa C2 y sobre las primeras sesiones reales: **calibrar todas sus cifras** —también la
 precisión absoluta del ancho de las pilas—, la escala en cm (la velocidad y el recorrido), la profundidad, la barbilla y
 los brazos extendidos. Los clips y el borrado de la
-grabación entraron con la capa E (§2.4, G765). Siguen fuera: listar sesiones o clips, borrar un clip, retomar una
+grabación entraron con la capa E (§2.4, G822). Siguen fuera: listar sesiones o clips, borrar un clip, retomar una
 subida a medias de otra forma que con `offset`, y cualquier cosa fuera de la red local. Ningún mensaje del PC lleva
-conclusiones sobre la sesión: dice lo que recibió y lo que detectó, y lo demás lo decide la tableta (G723).
+conclusiones sobre la sesión: dice lo que recibió y lo que detectó, y lo demás lo decide la tableta (G780).
 
 ---
 
@@ -703,7 +703,7 @@ Todos con los números de `sample.lfz`: es lo que se cruzarían la tableta y el 
 El campo `version` de los tres `hello` es el del servicio cuando se generaron: los tests del PC lo comparan con
 `fuerza.__version__`, no con el fichero.
 
-### 5.4 Los eventos del detector y los guiones del modo de prueba (G756, G757)
+### 5.4 Los eventos del detector y los guiones del modo de prueba (G813, G814)
 
 | Fichero | Qué es |
 |---|---|
@@ -733,7 +733,7 @@ un `load` de §3.4, con las claves en el orden de los ejemplos y LF al final de 
 | `guion-dominadas.jsonl` | `e35e700891f1dada73379350946ac226b09f17f37c28e1727050965723bcb57d` | `replay/e35e700891f1` |
 | `guion-grosor.jsonl` | `88c73ce77edb517748a2291554c05162d576a0856be1e8a06bdd5be6038b7be5` | `replay/88c73ce77edb` |
 
-### 5.5 Los clips (G765)
+### 5.5 Los clips (G822)
 
 | Fichero | Qué es |
 |---|---|

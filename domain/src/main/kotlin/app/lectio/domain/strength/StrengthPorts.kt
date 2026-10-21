@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /*
- * Los puertos de la capa B de la fuerza (fase 12, G751; contrato de la capa B, §8.1): grabar con la cámara frontal,
+ * Los puertos de la capa B de la fuerza (fase 12, G808; contrato de la capa B, §8.1): grabar con la cámara frontal,
  * guardar la grabación en `LFZ1`, emparejar con el PC, transmitirle la sesión en directo y subírsela entera. Los
  * implementan `:data:strength` (la cámara, los ficheros, el emparejamiento, la base y el estado del dispositivo) y
  * `:data:strength-remote` (el enlace con el PC). **Las decisiones son de `:domain`**: qué es un hueco del directo,
@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * El reloj monótono, en nanosegundos; en la app, `System.nanoTime` (regla 4: nunca la hora de pared). Con él se
- * cuenta el tiempo grabado que enseña la pantalla, desde el primer fotograma (G719).
+ * cuenta el tiempo grabado que enseña la pantalla, desde el primer fotograma (G776).
  */
 fun interface MonotonicClock {
     fun nanoTime(): Long
@@ -33,7 +33,7 @@ fun interface MonotonicClock {
 
 /**
  * Esperar un plazo que no es de la presentación —reintentar el directo cada 10 s, darle un tope a su apertura, mirar
- * la batería—, en tiempo de corrutina (G751). Es un puerto para que `:domain` no escriba ningún `delay` (regla 4, por
+ * la batería—, en tiempo de corrutina (G808). Es un puerto para que `:domain` no escriba ningún `delay` (regla 4, por
  * analogía) y los tests corran los plazos en el tiempo virtual de `kotlinx.coroutines.test`; en la app es `delay`.
  * Tiene que ser cancelable: cancelar a quien espera corta la espera.
  */
@@ -48,7 +48,7 @@ interface DeviceStatus {
 
     fun isCharging(): Boolean
 
-    /** El espacio libre donde van las grabaciones (`noBackupFilesDir/strength/`, G725), en bytes. */
+    /** El espacio libre donde van las grabaciones (`noBackupFilesDir/strength/`, G782), en bytes. */
     fun freeBytesForRecordings(): Long
 }
 
@@ -105,7 +105,7 @@ interface StrengthSessionRepository {
 
 /**
  * Lo que se le **pide** al vídeo, de los ajustes (`StrengthPreferences`): sus dos lados, sin orientación, sus
- * fotogramas por segundo y su tasa. Lo que la cámara da de verdad vuelve en un `CaptureFormat` (G721).
+ * fotogramas por segundo y su tasa. Lo que la cámara da de verdad vuelve en un `CaptureFormat` (G778).
  */
 data class VideoRequest(
     val longSidePx: Int,
@@ -115,7 +115,7 @@ data class VideoRequest(
 )
 
 /**
- * Lo que el códec saca, ya en `LFZ1`: los bytes exactos del registro, para el fichero y para el WebSocket (G741).
+ * Lo que el códec saca, ya en `LFZ1`: los bytes exactos del registro, para el fichero y para el WebSocket (G798).
  * La cámara lo llama desde su hilo de vaciado **después** de escribir el registro en el fichero, nunca antes, y
  * **no puede bloquear**: quien lo implementa no espera a la red ([LiveRecording]).
  */
@@ -131,7 +131,7 @@ fun interface RecordListener {
  * Cómo acabó de escribirse una grabación (§4.1): [recordedDurationMicros] es el `ptsMicros` del último fotograma
  * escrito —null sin ninguno—; [records], los registros escritos (configuración y fotogramas, sin la cabecera); [bytes],
  * todo lo escrito, cabecera incluida; y [sha256], el de todo el fichero, en 64 dígitos hexadecimales. Son las mismas
- * cuentas que el `ack` del PC, para que el final de las dos se pueda comparar (G746).
+ * cuentas que el `ack` del PC, para que el final de las dos se pueda comparar (G803).
  */
 data class RecordingOutcome(
     val recordedDurationMicros: Long?,
@@ -228,7 +228,7 @@ data class BarRig(
 
 /**
  * Lo que dice un fichero `LFZ1` sin cargar sus fotogramas (`Lfz1.scan`): su cabecera —null si no es válida—, cuántos
- * fotogramas tiene enteros, el `ptsMicros` del último y cuántos bytes del final no se pudieron leer (G741).
+ * fotogramas tiene enteros, el `ptsMicros` del último y cuántos bytes del final no se pudieron leer (G798).
  */
 data class LfzScan(
     val header: Lfz1Header?,
@@ -237,7 +237,7 @@ data class LfzScan(
     val tailBytesIgnored: Long,
 )
 
-/** Las grabaciones de la tableta, en `noBackupFilesDir/strength/` (G725). */
+/** Las grabaciones de la tableta, en `noBackupFilesDir/strength/` (G782). */
 interface RecordingFiles {
     /** `"<id>.lfz"`. */
     fun fileNameFor(sessionId: String): String
@@ -262,7 +262,7 @@ interface RecordingFiles {
     ): ByteArray
 
     /**
-     * Borra la grabación [fileName] de la tableta (capa E, G767): solo la de una sesión definitiva cuyas series tienen
+     * Borra la grabación [fileName] de la tableta (capa E, G824): solo la de una sesión definitiva cuyas series tienen
      * ya todos sus clips en el PC (`TidyDefinitiveSessions`). true si ya no está —también si no estaba: una sesión
      * restaurada en otra tableta no la tiene—; false si no se pudo. **Solo nombres de grabación** (los de
      * [fileNameFor], `<id>.lfz`): cualquier otro se rechaza con false sin tocar nada, porque en la misma carpeta vive
@@ -281,7 +281,7 @@ data class PcPairing(
 }
 
 /**
- * Dónde se guarda el emparejamiento: `noBackupFilesDir/strength/pc.bin`, con el token cifrado (§4.5, G748). Un
+ * Dónde se guarda el emparejamiento: `noBackupFilesDir/strength/pc.bin`, con el token cifrado (§4.5, G805). Un
  * fichero que no se descifra —tras restaurar en otra tableta, por ejemplo— es «sin emparejar»: [read] da null.
  */
 interface PcPairingStore {
@@ -297,7 +297,7 @@ sealed interface PcHello {
     /**
      * El servicio de Lectio: su versión del protocolo, la suya, y si el token que se mandó vale.
      *
-     * @property replay es el modo de prueba (`serve --replay`, G757): lo que cuenta sale de un guion y no mide nada.
+     * @property replay es el modo de prueba (`serve --replay`, G814): lo que cuenta sale de un guion y no mide nada.
      *   El de verdad no lo dice, o dice `false` (L4-2); un campo nuevo no cambia `protocol` (`protocol.md` §2.2). Con
      *   él se graba con directo, que es para lo que existe, pero no se le sube ni se le ordena nada.
      */
@@ -364,7 +364,7 @@ interface LiveChannel {
     val acks: Flow<LiveAck>
 
     /**
-     * Lo que el PC manda por esta conexión (capa D, G759), **en orden y sin perder nada** aunque nadie lo lea todavía:
+     * Lo que el PC manda por esta conexión (capa D, G816), **en orden y sin perder nada** aunque nadie lo lea todavía:
      * se guarda desde que se abre, y el `ack` final va también aquí, como [PcEvent.FinalAck], detrás de todo lo
      * anterior. **Un solo lector**, que es la sesión que adopta la conexión. Se acaba cuando se acaba la conexión, con
      * lo que quedara dentro ya entregado.
@@ -458,7 +458,7 @@ interface StrengthPcLink {
     ): CompleteResult
 
     /**
-     * `POST …/clips` (capa E, G765): que el PC corte de su copia de la grabación un clip por cada [requests] y diga su
+     * `POST …/clips` (capa E, G822): que el PC corte de su copia de la grabación un clip por cada [requests] y diga su
      * nombre y su SHA-256. Puede tardar —lee gigas y escribe MP4—, así que va con su propio plazo largo y sin
      * reintentos.
      */

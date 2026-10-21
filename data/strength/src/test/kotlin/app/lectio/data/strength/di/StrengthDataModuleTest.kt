@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * **Los ajustes de la fuerza que monta la app llevan su manejador de fichero roto** (fase 12, docs/09 G702).
+ * **Los ajustes de la fuerza que monta la app llevan su manejador de fichero roto** (fase 12, docs/09 G759).
  * `StrengthSettingsStoreTest`, en `:core:datastore`, prueba el almacén sobre un fichero temporal; esto prueba que el
  * proveedor de Hilt lo monta así y sobre **el** fichero de la app, que es lo que ningún otro test ve: sin el manejador,
  * un `strength_settings.pb` ilegible —uno que vuelve truncado de Auto Backup— lanzaría al leerlo, y la sección de la

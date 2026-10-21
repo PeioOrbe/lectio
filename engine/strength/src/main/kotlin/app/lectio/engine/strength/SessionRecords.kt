@@ -5,7 +5,7 @@ import app.lectio.core.model.StrengthSessionRecord
 import app.lectio.core.model.StrengthSetRecord
 
 /**
- * Una sesión de fuerza con lo suyo (G766): sus series y las reps de esas series, tal como las guarda `strength.db`. Es
+ * Una sesión de fuerza con lo suyo (G823): sus series y las reps de esas series, tal como las guarda `strength.db`. Es
  * la entrada del panel ([StrengthPanel]) y del registro de una sesión ([SessionLog]).
  *
  * El constructor rechaza una serie de otra sesión y una rep de una serie que no está, como el resto del motor: lo de

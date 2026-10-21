@@ -6,7 +6,7 @@ import app.lectio.core.model.StrengthPreferences
 /**
  * Traducción entre `strength_settings.pb` ([StrengthSettings]) y [StrengthPreferences], como [PreferencesMapper]
  * con los ajustes de la lectura. Un campo ausente toma el valor de `StrengthPreferences()`, que es la única fuente
- * de los valores de fábrica (docs/09 G702): aquí no se escribe ninguno.
+ * de los valores de fábrica (docs/09 G759): aquí no se escribe ninguno.
  *
  * **Traduce, no acota.** Un número fuera de `StrengthLimits` va y vuelve tal cual, y dos lados del vídeo cruzados
  * también; dejarlos dentro y en su orden es de `StrengthPreferences.coherent()`, que aplica [DataStoreStrengthSettings]

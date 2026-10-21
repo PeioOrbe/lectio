@@ -12,7 +12,7 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * El peso corporal vigente de una sesión (G716): el apuntado más cerca de su inicio, antes o después, a
+ * El peso corporal vigente de una sesión (G773): el apuntado más cerca de su inicio, antes o después, a
  * `validityDays` días o menos; a igual distancia, el anterior. Apuntarlo al terminar de entrenar cuenta.
  */
 class BodyWeightsTest : StringSpec({

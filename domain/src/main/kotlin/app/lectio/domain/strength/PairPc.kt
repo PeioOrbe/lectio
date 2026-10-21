@@ -4,11 +4,11 @@ import app.lectio.core.model.RemoteEndpoint
 import app.lectio.core.model.StrengthDefinitions
 
 /**
- * «El PC» (fase 12, contrato de la capa B, §4.5; G748): la dirección del servicio de la fuerza y su token, probados y
+ * «El PC» (fase 12, contrato de la capa B, §4.5; G805): la dirección del servicio de la fuerza y su token, probados y
  * guardados.
  *
  * La dirección se entiende con [RemoteEndpoint.parse] y el puerto del servicio, `StrengthDefinitions.PC_PORT`, si no
- * lleva ninguno, y **solo vale `http` de la red local** ([RemoteEndpoint.isLanHttp], G745). El token se guarda sin los
+ * lleva ninguno, y **solo vale `http` de la red local** ([RemoteEndpoint.isLanHttp], G802). El token se guarda sin los
  * espacios de los extremos, que deja el copiar y pegar, y no puede quedar vacío. Dónde y cómo se guarda —cifrado, fuera
  * del respaldo— es del almacén ([PcPairingStore]).
  *

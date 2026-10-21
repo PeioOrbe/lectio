@@ -22,7 +22,7 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Una sesión de fuerza mientras se graba (fase 12, contrato de la capa B, §8.2, y de la capa D, §4.3): **el dueño de
  * los huecos** del directo y de lo que la pantalla de grabación enseña. La cámara la llama con cada registro ya escrito
- * en el fichero ([onRecord]), y ella decide qué sale por el directo ([LiveSender], G751). La crea
+ * en el fichero ([onRecord]), y ella decide qué sale por el directo ([LiveSender], G808). La crea
  * [StartStrengthSession] y la cierra [StopStrengthSession]; mientras tanto es la [StrengthRecorder.active].
  *
  * - **Los huecos se guardan en el acto** (`setLiveGapCount`): si el proceso muere a mitad, la sesión que se cierre al
@@ -34,9 +34,9 @@ import kotlinx.coroutines.sync.withLock
  *   token bueno no se le abre el directo, y se reintenta al mismo ritmo, como con el PC apagado.
  * - **Sin PC al empezar** (`OFFLINE`), también lo intenta cada [RECONNECT_INTERVAL_MILLIS] si hay un emparejamiento
  *   con una dirección `http` de la red local (capa D, §4.3): si el PC vuelve a responder mientras se graba, el recuento
- *   sigue desde ahí. La sesión sigue siendo `OFFLINE` en la base, y su subida sale pendiente por la regla de G746: el
+ *   sigue desde ahí. La sesión sigue siendo `OFFLINE` en la base, y su subida sale pendiente por la regla de G803: el
  *   PC no tiene el principio.
- * - **El tiempo grabado** sale del reloj monótono, desde que llegó el primer fotograma (G719): nunca de la hora de
+ * - **El tiempo grabado** sale del reloj monótono, desde que llegó el primer fotograma (G776): nunca de la hora de
  *   pared ni de la red.
  * - **La sesión en vivo** ([live]) es suya, para **toda** sesión: lo que manda el PC por cada conexión que adopta le
  *   llega por [relay], en orden y sin perder nada, y es ella quien cuenta, cierra las series y pregunta.
@@ -236,7 +236,7 @@ class LiveRecording internal constructor(
 /** Lo que la pantalla de grabación enseña de una sesión (contrato §8.2). */
 data class RecordingStatus(
     val link: LiveLinkState,
-    /** Las veces que se cortó el directo, contadas por transición (G751). */
+    /** Las veces que se cortó el directo, contadas por transición (G808). */
     val liveGapCount: Int,
     /** `MonotonicClock.nanoTime()` al llegar el primer fotograma: el 0 del tiempo que corre; null antes. */
     val anchorNanos: Long?,

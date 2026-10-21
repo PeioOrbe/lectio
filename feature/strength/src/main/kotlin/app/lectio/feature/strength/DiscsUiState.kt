@@ -14,7 +14,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /*
- * Los discos y el peso corporal (fase 12, capa E, G768, y capa C2a; maqueta «Discos»): cada disco con cuántos hay, su
+ * Los discos y el peso corporal (fase 12, capa E, G825, y capa C2a; maqueta «Discos»): cada disco con cuántos hay, su
  * diámetro y su grosor; la barra; lo que el ancho de los discos no separa con esas medidas; y el peso corporal, con
  * «Apuntar».
  *

@@ -16,7 +16,7 @@ import java.io.File
  *   `ACTION_BATTERY_CHANGED`, que el sistema guarda pegajoso: se lee sin registrar ningún receptor. «Cargando» es que
  *   la batería sube (o está llena), no que haya un cable: un cargador flojo con la cámara encendida la deja bajar, y
  *   entonces `BatteryGuard` tiene que poder parar igual.
- * - **El espacio**, el disponible para la app en el volumen de [recordings], que es donde van las grabaciones (G725).
+ * - **El espacio**, el disponible para la app en el volumen de [recordings], que es donde van las grabaciones (G782).
  *
  * **Lo que no cubre**: no sabe cuánto ocupará la sesión ni cuánto le queda a la batería en minutos.
  */

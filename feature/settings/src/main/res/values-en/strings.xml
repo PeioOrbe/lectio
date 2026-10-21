@@ -79,7 +79,7 @@
     <string name="settings_data_restored_written">Written, by table: %1$s</string>
     <string name="settings_data_restored_skipped">Already there, by table: %1$s</string>
     <string name="settings_data_restored_nothing_left_out">Nothing was left out.</string>
-    <string name="settings_data_notice_duplicate_texts">%1$s text(s) do not go in: they were already here under another identifier with the same content, but their chunks do not match the ones here, so they cannot be linked and your library is not duplicated. Whatever hung from them stays out too.</string>
+    <string name="settings_data_notice_duplicate_texts">%1$s text(s) do not go in: they were already here under another identifier with the same content, but their chunks do not match the ones here, so they cannot be linked and your library is not duplicated. Whatever hung from them stays out too, except their bookmarks and highlights, which are anchored to the content and move to the one here.</string>
     <string name="settings_data_notice_orphans">Left out because what they hang from will not be there: %1$s. A row pointing at a text or a session that is missing can be neither opened nor analysed.</string>
     <string name="settings_data_notice_already_present">Already in the database and untouched: %1$s. This is not an error: it is the proof that restoring overwrites nothing.</string>
     <string name="settings_data_notice_different_device">The backup comes from another device (%1$s; now, %2$s): the timing and the screen are not the same, so what came before and what comes after are not one series. Measuring the baseline again is worth it, and this version does not replace it: the reference is written only once, and the reserved texts are spent as you read them.</string>

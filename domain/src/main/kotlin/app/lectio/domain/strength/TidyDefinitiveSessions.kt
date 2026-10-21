@@ -21,7 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Ordenar lo que queda de las sesiones definitivas (fase 12, capa E, G767; contrato de la capa E, §3.3): sus clips en
+ * Ordenar lo que queda de las sesiones definitivas (fase 12, capa E, G824; contrato de la capa E, §3.3): sus clips en
  * el PC y el borrado de la grabación entera, en el PC y en la tableta. Para cada sesión `DEFINITIVE` con alguna serie,
  * la grabación sin borrar (`videoDeletedAt` nulo) y la subida `NOT_NEEDED` o `DONE`, con el PC de verdad respondiendo
  * y sin grabar:

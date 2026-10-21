@@ -22,7 +22,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 /**
- * Subir la grabación entera (contrato de la capa B, §4.4; G747; `pc/fuerza/protocol.md` §2.3): reanudar desde lo que
+ * Subir la grabación entera (contrato de la capa B, §4.4; G804; `pc/fuerza/protocol.md` §2.3): reanudar desde lo que
  * tiene el PC, en trozos con su `offset`; el `409` que se resuelve y el que persiste; el `422`, que deja el PC a 0 y la
  * subida para empezar de nuevo; `DONE` con el `200`; los intentos contados; una subida a la vez con un solo progreso.
  *
