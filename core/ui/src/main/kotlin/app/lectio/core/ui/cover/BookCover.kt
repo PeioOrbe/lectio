@@ -82,7 +82,8 @@ fun BookCover(
             .aspectRatio(COVER_RATIO)
             .clearAndSetSemantics { if (description != null) contentDescription = description },
     ) {
-        val metrics = coverMetricsOf(if (constraints.hasBoundedWidth) maxWidth else FALLBACK_WIDTH, headline)
+        val width = if (constraints.hasBoundedWidth) maxWidth else FALLBACK_WIDTH
+        val metrics = coverMetricsOf(width, headline)
         val shape = RoundedCornerShape(metrics.radius)
         Box(
             Modifier
@@ -99,7 +100,11 @@ fun BookCover(
                     contentScale = ContentScale.Crop,
                 )
             } else {
-                GeneratedFace(cover, metrics, finished)
+                if (width < THUMBNAIL_MAX_WIDTH) {
+                    InitialFace(cover, width)
+                } else {
+                    GeneratedFace(cover, metrics, finished)
+                }
             }
             if (format != null) FormatBadge(format, metrics, Modifier.align(Alignment.TopEnd))
             if (finished) {
@@ -108,6 +113,24 @@ fun BookCover(
                 ProgressBar(progress, metrics, Modifier.align(Alignment.BottomCenter))
             }
         }
+    }
+}
+
+/**
+ * La cara de una miniatura (la barra compacta de la ficha): solo la inicial del título. En unos 40 dp no cabe ni una
+ * palabra larga del título, y Android la partiría por la mitad («Trafalg / ar»).
+ */
+@Composable
+private fun InitialFace(
+    cover: CoverUi,
+    width: Dp,
+) {
+    Box(Modifier.fillMaxSize().padding(width * INITIAL_INSET), contentAlignment = Alignment.TopStart) {
+        Text(
+            CoverArt.initialOf(cover.title),
+            style = coverText(LiterataFontFamily, FontWeight.Bold, width * INITIAL_SHARE, CoverArt.PAPER, 1.em),
+            maxLines = 1,
+        )
     }
 }
 
@@ -288,6 +311,13 @@ private const val COVER_RATIO = 2f / 3f
 private val FALLBACK_WIDTH = 64.dp
 
 private const val TITLE_MAX_LINES = 5
+
+/** Por debajo de este ancho la portada generada lleva solo la inicial ([InitialFace]). 🟦 */
+private val THUMBNAIL_MAX_WIDTH = 56.dp
+
+/** El tamaño de la inicial de una miniatura y su margen, en fracción del ancho. 🟦 */
+private const val INITIAL_SHARE = 0.5f
+private const val INITIAL_INSET = 0.14f
 private const val CAPTION_MAX_LINES = 2
 
 private val TITLE = Linear(4.5f, 0.087f)
