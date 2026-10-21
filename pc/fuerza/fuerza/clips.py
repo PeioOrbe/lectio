@@ -19,6 +19,14 @@ aiohttp, y el directo de otra sesión sigue contestando sus ping mientras se cor
   desde aquí no se distingue— y un clip que la cruce no sale de ese fichero. Ante la duda, `missing`: la grabación de
   la tableta sigue siendo la buena, y la tableta la sube entera (G765). En `upload.lfz` no hay huecos: una
   configuración nueva va dentro del paquete siguiente.
+- **Dónde acaba lo leído.** El final de `upload.lfz` es el de la grabación si el lector llega a él. Si se para antes
+  en un registro malo (`Lfz1Reader.stop_reason`) con algún clip a medio cortar, hay dos casos que el lector no
+  distingue: la cola rota del propio fichero de la tableta, que la sube tal cual (un corte de luz deja un registro a
+  medias, `protocol.md` §1.4), y una copia que cambió después de su `complete` (un PC que se apagó de golpe deja ceros
+  donde no llegó a escribir). Los distingue el SHA-256: se vuelve a calcular —se lee el fichero entero otra vez, y
+  solo en este caso— y se compara con el de `upload.ok`. Si cuadra, la grabación acaba ahí y el clip está entero; si
+  no, `missing`, como en el directo, y la tableta la vuelve a subir. Sin esto, la cola de la tableta daría `missing`
+  cada vez: la tableta la volvería a subir, el `complete` volvería a cuadrar y el clip no saldría nunca.
 - **Una sola pasada por fichero**: todos los clips que puedan salir de él se cortan mientras se lee, una vez y de
   principio a fin (o hasta que ya no le sirve a ninguno). Lo único que se relee es el GOP en curso cuando un clip
   empieza, que se acaba de leer.
@@ -26,8 +34,12 @@ aiohttp, y el directo de otra sesión sigue contestando sus ping mientras se cor
   paquete, de donde saca el MP4 su `avcC`. **La rotación de la cabecera** va en la matriz del `tkhd`, que PyAV no
   escribe en un flujo sin códec (y el FFmpeg de hoy ya no lee el metadato `rotate`): se parchea al cerrar, antes de dar
   el fichero por bueno, con la matriz que escribe Android para esa rotación. Sin espejo.
-- **Atómico**: cada clip se escribe en `<nombre>.part`, `fsync` y `os.replace`. Un nombre que ya existe no se vuelve a
-  cortar: se devuelve el que hay.
+- **Atómico**: cada clip se escribe en `<nombre>.part`, `fsync` y `os.replace`, y su nombre nuevo se lleva también al
+  disco antes de contestar: la tableta guarda ese nombre y no lo vuelve a pedir.
+- **Lo ya cortado, primero.** El clip de una serie se busca en `clips/<id>/` por su número (`…-serie-<NN>.mp4`), sin la
+  fecha del nombre, que sale de la grabación: si ya está, se devuelve el que hay, sin cortar y sin buscar de dónde. Así
+  se pueden volver a pedir los clips de una sesión cuya grabación ya se borró —una tableta que restaura una copia de
+  antes de guardar sus nombres—, y `NoRecording` solo sale si queda alguno por cortar.
 
 PyAV se importa al cortar, no al cargar el módulo: un servicio sin él arranca igual y solo los clips fallan
 (`ClipsUnavailable`).
@@ -49,7 +61,7 @@ from typing import Any, BinaryIO, NamedTuple
 
 from .config import CLIP_MARGIN_MICROS
 from .records import I64_MAX, I64_MIN, INT32_MAX, KIND_CONFIG, HeaderError, Lfz1Header, Lfz1Reader, read_header
-from .storage import LOG_FILE, Storage
+from .storage import CLIP_NAME, LOG_FILE, Storage
 
 # Los instantes del MP4: los micros de la grabación, tal cual.
 TIME_BASE = Fraction(1, 1_000_000)
@@ -61,7 +73,8 @@ _I32_MIN = -(2**31)
 
 
 class NoRecording(Exception):
-    """La sesión no tiene ninguna grabación de la que cortar: ni `upload.lfz` que cuadrara ni ningún `live-<k>.lfz`."""
+    """Queda algún clip por cortar y la sesión no tiene ninguna grabación de la que cortarlo: ni `upload.lfz` que
+    cuadrara ni ningún `live-<k>.lfz`."""
 
 
 class ClipsUnavailable(Exception):
@@ -119,7 +132,8 @@ class ClipOutcome:
 class CutReport:
     """Lo que hizo `cut_clips`, para la respuesta y para `log.jsonl`."""
 
-    live: bool  # de los live-<k>.lfz; si no, de upload.lfz
+    # De los live-<k>.lfz; False, de upload.lfz; None si no hizo falta buscar de dónde cortar: ya estaban todos.
+    live: bool | None
     files: tuple[str, ...]  # los que se leyeron, en orden: ninguno si no hizo falta cortar
     recording_end: int | None  # con los del directo, el final de la grabación según el `stop`; None si no se sabe
     outcomes: tuple[ClipOutcome, ...]  # uno por petición, en su orden
@@ -129,7 +143,7 @@ class CutReport:
 
     def to_log(self) -> dict[str, object]:
         return {
-            "source": "live" if self.live else "upload",
+            "source": None if self.live is None else "live" if self.live else "upload",
             "files": list(self.files),
             "recordingEndMicros": self.recording_end,
             "clips": [outcome.to_log() for outcome in self.outcomes],
@@ -180,7 +194,12 @@ def _integer(value: object, low: int, high: int, name: str) -> int:
 
 def clip_name(prefix: str, order_index: int) -> str:
     """`<AAAAMMDD>_<HHMMSS>-serie-<NN>.mp4`, con `NN = orderIndex + 1` y dos cifras como poco (`protocol.md` §2.4)."""
-    return f"{prefix}-serie-{order_index + 1:02d}.mp4"
+    return f"{prefix}-serie-{_serial(order_index)}.mp4"
+
+
+def _serial(order_index: int) -> str:
+    """El `NN` del nombre: el número de la serie, `orderIndex + 1`, con dos cifras como poco."""
+    return f"{order_index + 1:02d}"
 
 
 def name_prefix(started_at: str | None, fallback: Callable[[], float], tz: dt.tzinfo | None = None) -> str:
@@ -225,26 +244,35 @@ def cut_clips(
 ) -> CutReport:
     """Corta los clips de `requests` que no estén ya en el PC (`protocol.md` §2.4). Corre en otro hilo.
 
-    Lanza `NoRecording` si la sesión no tiene grabación de la que cortar; `ClipsUnavailable` si hay algo que cortar y
-    no está PyAV; y `OSError` si el disco falla, sin dejar ningún `.part` ni ningún clip a medias.
+    Lo ya cortado va primero, y sin la grabación: el clip de cada serie se busca por su número (`_already_cut`). Solo
+    si queda alguno por cortar se busca de dónde, y entonces lanza `NoRecording` si la sesión no tiene grabación de la
+    que cortarlo. Lanza también `ClipsUnavailable` si hay algo que cortar y no está PyAV, y `OSError` si el disco
+    falla, sin dejar ningún `.part` ni ningún clip a medias.
     """
-    live, files = _sources(storage, session_id)
-    prefix = name_prefix(_started_at(files), lambda: _first_file_time(storage, session_id), tz)
     directory = storage.clips_dir(session_id)
+    already = _already_cut(directory)
+    found: dict[int, ClipOutcome] = {}  # por la posición de la petición
+    for index, request in enumerate(requests):
+        name = already.get(_serial(request.order_index))
+        existing = _existing(directory / name) if name is not None else None
+        if existing is not None:
+            found[index] = ClipOutcome(request, existing.name, existing, "existed", None)
+    if len(found) == len(requests):
+        # Nada que cortar: ni hace falta grabación, ni se mira si la hay.
+        return CutReport(live=None, files=(), recording_end=None, outcomes=tuple(found[i] for i in range(len(found))))
+    live, files, certified = _sources(storage, session_id)
+    prefix = name_prefix(_started_at(files), lambda: _first_file_time(storage, session_id), tz)
     recording_end = _recording_end(storage.session_dir(session_id) / LOG_FILE) if live else None
     slots: list[ClipOutcome | _Job] = []
-    for request in requests:
-        name = clip_name(prefix, request.order_index)
-        final = directory / name
-        existing = _existing(final)
-        if existing is not None:
-            slots.append(ClipOutcome(request, name, existing, "existed", None))
+    for index, request in enumerate(requests):
+        if index in found:
+            slots.append(found[index])
             continue
         start = max(0, request.start_micros - margin)
         end = request.end_micros + margin
         if recording_end is not None:
             end = min(end, recording_end)
-        slots.append(_Job(request, final, start, end))
+        slots.append(_Job(request, directory / clip_name(prefix, request.order_index), start, end))
     jobs = [slot for slot in slots if isinstance(slot, _Job) and slot.start <= slot.end]
     read: list[str] = []
     if jobs:
@@ -254,7 +282,7 @@ def cut_clips(
             if not pending:
                 break
             read.append(path.name)
-            _cut_file(av, path, live, pending)
+            _cut_file(av, path, live, pending, certified)
     outcomes = tuple(slot if isinstance(slot, ClipOutcome) else slot.outcome() for slot in slots)
     return CutReport(live=live, files=tuple(read), recording_end=recording_end, outcomes=outcomes)
 
@@ -268,15 +296,16 @@ def _import_av() -> Any:
     return av
 
 
-def _sources(storage: Storage, session_id: str) -> tuple[bool, list[Path]]:
-    """Si los ficheros son del directo, y cuáles: `upload.lfz` si cuadró; si no, los `live-<k>.lfz`, por orden."""
+def _sources(storage: Storage, session_id: str) -> tuple[bool, list[Path], str | None]:
+    """Si los ficheros son del directo, cuáles y, de `upload.lfz`, el SHA-256 que cuadró en su `complete`: `upload.lfz`
+    si cuadró; si no, los `live-<k>.lfz`, por orden, y sin SHA-256."""
     upload = storage.verified_upload(session_id)
     if upload is not None:
-        return False, [upload]
+        return False, [upload.path], upload.sha256
     lives = storage.live_files(session_id)
     if not lives:
         raise NoRecording(session_id)
-    return True, lives
+    return True, lives, None
 
 
 def _started_at(files: Sequence[Path]) -> str | None:
@@ -327,6 +356,26 @@ def _recording_end(log: Path) -> int | None:
     return ends.pop() if len(ends) == 1 else None
 
 
+def _already_cut(directory: Path) -> dict[str, str]:
+    """Los clips que ya están en `clips/<id>/`, por el número de su serie (el `NN` del nombre); ninguno sin carpeta.
+
+    Por el número y no por el nombre entero, porque la fecha del nombre sale de la grabación, que puede no estar ya, y
+    en la hora local del PC, que puede haber cambiado. Dos del mismo número solo los dejaría un cambio de la hora del
+    PC entre dos cortes de antes de esto: se da el primero por orden de nombre, siempre el mismo. Un `.part` no es un
+    clip.
+    """
+    try:
+        names = sorted(path.name for path in directory.iterdir())
+    except FileNotFoundError:
+        return {}
+    clips: dict[str, str] = {}
+    for name in names:
+        match = CLIP_NAME.fullmatch(name)
+        if match is not None:
+            clips.setdefault(match.group(1), name)
+    return clips
+
+
 def _existing(path: Path) -> Clip | None:
     """El clip que ya está con ese nombre, con su tamaño y su SHA-256; None si no está."""
     try:
@@ -347,9 +396,10 @@ class _Entry(NamedTuple):
     key: bool
 
 
-def _cut_file(av: Any, path: Path, live: bool, jobs: list[_Job]) -> None:
+def _cut_file(av: Any, path: Path, live: bool, jobs: list[_Job], certified: str | None = None) -> None:
     """Una pasada por `path`: corta de él los clips de `jobs` (ordenados por su principio) que salgan enteros. Los
-    demás se quedan sin clip, para el fichero siguiente o como `missing`."""
+    demás se quedan sin clip, para el fichero siguiente o como `missing`. `certified` es, en `upload.lfz`, el SHA-256
+    que cuadró en su `complete` (`upload.ok`)."""
     waiting = list(jobs)
     running: list[_Job] = []
     try:
@@ -408,17 +458,31 @@ def _cut_file(av: Any, path: Path, live: bool, jobs: list[_Job]) -> None:
                     if pts >= job.end:
                         running.remove(job)
                         job.finish(path.name)
-            # El final del fichero. En upload.lfz es el de la grabación, y un clip que llega hasta aquí está entero:
-            # su final queda acotado a ella. En un live-<k>.lfz no se sabe lo que faltó.
-            while running:
-                job = running.pop()
-                if live:
-                    job.abandon()
-                else:
-                    job.finish(path.name)
+            # El final de lo leído. En un live-<k>.lfz no se sabe lo que faltó: lo abierto no sale entero. En upload.lfz
+            # es el de la grabación si el lector llegó al final del fichero, y un clip que llega hasta aquí está entero:
+            # su final queda acotado a ella. Si el lector se paró antes en un registro malo, también, pero solo si el
+            # fichero sigue siendo el que cuadró: entonces esa cola rota es la del fichero de la tableta. Mirarlo es
+            # leerlo entero otra vez, así que se mira solo aquí, con algún clip abierto.
+            if running:
+                whole = not live and (reader.stop_reason is None or _still_certified(fetch, certified))
+                while running:
+                    job = running.pop()
+                    if whole:
+                        job.finish(path.name)
+                    else:
+                        job.abandon()
     finally:
         for job in running:
             job.abandon()
+
+
+def _still_certified(file: BinaryIO, certified: str | None) -> bool:
+    """Si `upload.lfz` sigue siendo, byte a byte, el fichero que cuadró en su `complete`: su SHA-256 es el de
+    `upload.ok`. Lo lee entero otra vez —con gigas, segundos—, y por eso solo se llama en el caso que lo necesita."""
+    if certified is None:
+        return False
+    file.seek(0)
+    return hashlib.file_digest(file, "sha256").hexdigest() == certified
 
 
 class _Job:
@@ -511,7 +575,9 @@ class _Mp4Writer:
         self._last = at
 
     def finish(self) -> tuple[int, str]:
-        """Cierra el MP4, le pone la rotación, lo lleva al disco y le da su nombre: su tamaño y su SHA-256."""
+        """Cierra el MP4, le pone la rotación, lo lleva al disco y le da su nombre, que también lleva al disco: su
+        tamaño y su SHA-256."""
+        named = False
         try:
             if self._container is None:
                 raise ValueError("un clip sin ningún fotograma")
@@ -526,8 +592,15 @@ class _Mp4Writer:
                 digest = hashlib.file_digest(file, "sha256").hexdigest()
                 size = file.tell()
             os.replace(self._part, self._final)
+            named = True
+            _sync_name(self._final)
         except BaseException:
             self.abort()
+            if named:
+                # Del que falla no queda nada (protocol.md §2.4): tampoco con su nombre, si no llegó al disco. Solo se
+                # corta lo que no estaba, así que este nombre no era de ningún clip de antes.
+                with contextlib.suppress(OSError):
+                    self._final.unlink(missing_ok=True)
             raise
         return size, digest
 
@@ -546,6 +619,24 @@ class _Mp4Writer:
         self._stream = self._container.add_mux_stream(
             "h264", rate=header.fps, width=header.width_px, height=header.height_px, time_base=TIME_BASE
         )
+
+
+def _sync_name(path: Path) -> None:
+    """Lleva al disco el nombre que `os.replace` acaba de darle a `path`, antes de que la tableta lo guarde y deje de
+    pedirlo. Sin esto, un PC que se apaga de golpe puede volver con el clip todavía como `.part`.
+
+    Un `fsync` del fichero ya con su nombre: en Windows es `FlushFileBuffers`, que vacía también el registro de NTFS,
+    donde está el cambio de nombre. En los demás sistemas el nombre vive en la carpeta, que se lleva al disco aparte
+    (en Windows una carpeta no se puede abrir así).
+    """
+    with open(path, "r+b") as file:
+        os.fsync(file.fileno())
+    if os.name != "nt":
+        folder = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
 
 
 # --------------------------------------------------------------------------------------------- la rotación

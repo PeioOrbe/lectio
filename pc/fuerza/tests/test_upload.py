@@ -8,6 +8,7 @@ import errno
 import hashlib
 import io
 import json
+import os
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -253,6 +254,32 @@ async def test_a_complete_that_matches_leaves_upload_ok_and_a_put_or_a_mismatch_
     assert ok.exists()
     assert (await put(client, len(sample), b"z")).status == 200
     assert not ok.exists()
+
+
+async def test_complete_takes_upload_lfz_to_disk_before_upload_ok(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Lo que upload.ok certifica tiene que estar en el disco antes que ella, y no solo en la caché del sistema: si no,
+    # un PC que se apaga de golpe tras el 200 vuelve con upload.lfz de su tamaño y ceros al final, upload.ok lo da por
+    # bueno y los clips salen de ahí.
+    await upload_sample(client)
+    steps: list[tuple[str, os.stat_result | None]] = []
+    fsync, mark = os.fsync, Storage.mark_upload_ok
+
+    def recorded_fsync(descriptor: int) -> None:
+        steps.append(("fsync", os.fstat(descriptor)))
+        fsync(descriptor)
+
+    def recorded_mark(self: Storage, session_id: str, size: int, sha256: str) -> None:
+        steps.append(("upload.ok", None))
+        mark(self, session_id, size, sha256)
+
+    monkeypatch.setattr(os, "fsync", recorded_fsync)
+    monkeypatch.setattr(Storage, "mark_upload_ok", recorded_mark)
+    response = await client.post(COMPLETE, json=example_json("complete.json"), headers=AUTH)
+    assert response.status == 200
+    before = steps[: steps.index(("upload.ok", None))]
+    assert any(stat is not None and os.path.samestat(stat, os.stat(upload_file(home))) for _, stat in before)
 
 
 async def test_complete_without_anything_uploaded_is_a_mismatch(client: TestClient) -> None:

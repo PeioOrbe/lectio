@@ -173,14 +173,18 @@ Ctrl+C). Hay dos maneras de que la tableta llegue al PC:
   ni Norton, ni la VPN entran en juego: nada viene de la red.
 - **Por la wifi**, lanzando el lanzador con `-Wifi` (`abrir.ps1 -Wifi` en la carpeta del servicio, o añadiéndolo al
   acceso directo). El servicio escucha en todas las interfaces y **el puerto 11435 solo está abierto mientras escucha**:
-  lo vigila la tarea de abrir, que apaga la regla en cuanto el servicio deja de escuchar —también si la ventana se
-  cierra de golpe o el servicio se cae—, y la otra la vuelve a apagar al entrar en Windows. Antes hay que dejar entrar
-  esa conexión en lo que la bloquee: «Bloquear todas las conexiones entrantes» de la red privada de Windows, el
-  cortafuegos de Norton y, con una VPN con *kill switch*, su opción de permitir la red local (§3).
+  lo vigila la tarea de abrir, que enciende la regla cuando ve escuchar al servicio —y solo a él: el Python con el que
+  se instaló, con `-m fuerza serve`; con cualquier otro programa escuchando en el puerto no la enciende— y la apaga en
+  cuanto deja de escuchar —también si la ventana se cierra de golpe o el servicio se cae—, y la otra la vuelve a apagar
+  al entrar en Windows. Antes hay que dejar entrar esa conexión en lo que la bloquee: «Bloquear todas las conexiones
+  entrantes» de la red privada de Windows, el cortafuegos de Norton y, con una VPN con *kill switch*, su opción de
+  permitir la red local (§3).
 
 - **Por qué tareas programadas**: encender una regla del cortafuegos pide administrador. Con las tareas, eso se
   concede una vez, aquí, y el servicio corre siempre como tu usuario, sin privilegios. Lo que hacen va **dentro** de
-  cada tarea y no en un fichero de tu carpeta, que podría cambiar cualquier programa tuyo.
+  cada tarea y no en un fichero de tu carpeta, que podría cambiar cualquier programa tuyo. Por lo mismo, la de abrir
+  guarda dentro el Python con el que se instaló el servicio: **si cambias de Python** (otra versión u otra carpeta),
+  vuelve a ejecutar `instalar-acceso.ps1`, o la tarea no reconocerá el servicio y el puerto no se abrirá.
 - **Quitarlo todo** (las tareas, la regla y los accesos directos; el servicio y tus datos se quedan), como
   administrador: `powershell -ExecutionPolicy Bypass -File pc\fuerza\instalar-acceso.ps1 -Quitar`.
 
@@ -262,8 +266,12 @@ cd pc\fuerza
 
 La consola dice que es un modo de prueba. Está aislado del servicio de verdad, que puede seguir arrancado a la vez:
 
-- Escucha **solo en 127.0.0.1**, en el puerto **11436** (`--port` lo cambia; `--host` no se admite): una tableta de
-  verdad no llega, a propósito, y no hace falta tocar el cortafuegos.
+- Escucha **solo en 127.0.0.1**, en el puerto **11436** (`--port` lo cambia; `--host` no se admite): por la wifi no
+  llega ninguna tableta, a propósito, y no hace falta tocar el cortafuegos. **Por el cable sí llega**, si le montas el
+  túnel tú (`adb reverse tcp:11436 tcp:11436`, y en la tableta `127.0.0.1:11436` con el token del modo de prueba): es
+  como se ve el recuento en vivo en la tableta de verdad. Para eso su `hello` dice que es el modo de prueba
+  (`"replay": true`, `protocol.md` §2.2), y con él la tableta graba con directo pero **no le sube ninguna grabación,
+  no le pide clips ni le borra nada**: tus sesiones de verdad no acaban en su carpeta.
 - Guarda en su propia carpeta, `%LOCALAPPDATA%\LectioFuerza\replay` (o la de `LECTIO_FUERZA_REPLAY_HOME`), y tiene
   **su propio token**: la primera vez lo
   enseña la consola, como en §2, y después:
@@ -291,8 +299,9 @@ desde el primer fotograma de la grabación; las `rep`, en orden de fin y sin que
 anterior. Se comprueba al arrancar: si una línea no vale, no arranca y dice cuál.
 
 **Su carpeta es solo suya**: el modo de prueba no mira nunca `LECTIO_FUERZA_HOME`, la variable de tus datos de verdad
-(§7), así que no puede guardar entre ellos ni usar su token aunque la hayas puesto con `setx`. Si se le piden clips,
-los corta igual, de lo que recibió, y en su carpeta. Su carpeta se cambia con su propia variable:
+(§7), así que no puede guardar entre ellos ni usar su token aunque la hayas puesto con `setx`. La tableta no le pide
+clips; si alguien se los pide, los corta igual, de lo que recibió, y en su carpeta. Su carpeta se cambia con su propia
+variable:
 
 ```powershell
 $env:LECTIO_FUERZA_REPLAY_HOME = "$env:TEMP\fuerza-replay"
@@ -331,3 +340,6 @@ pc/fuerza/.venv/Scripts/python -m pytest pc/fuerza -q
   `clips_unavailable` (`protocol.md` §2.4).
 - Los tests de los clips cortan de un H.264 de verdad, `tests/fixtures/escena-emulador.h264`: tres segundos de la
   escena sintética del emulador, no vídeo tuyo.
+- Los de los scripts (`tests/test_scripts.py`) ejecutan de verdad lo que hace la tarea de abrir el puerto, con el
+  PowerShell que haya (`powershell` o `pwsh`; sin ninguno, se saltan) y con el cortafuegos, la red, los procesos y el
+  reloj sustituidos por dobles: no piden administrador ni tocan nada del sistema.

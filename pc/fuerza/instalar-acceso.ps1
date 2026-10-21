@@ -11,9 +11,14 @@
 #   - La regla del cortafuegos "Lectio fuerza (TCP 11435)", APAGADA: entrada, TCP 11435, perfil privado y solo desde
 #     la subred local (LocalSubnet). Si ya habia una con ese nombre, la sustituye.
 #   - Dos tareas programadas en \Lectio\, con privilegios de administrador, que el acceso directo lanza sin pedir
-#     confirmacion. "abrir el puerto" enciende la regla y la vigila: en cuanto el servicio deja de escuchar en el
-#     11435 (o si en 60 s no ha empezado), la apaga. "cerrar el puerto" la apaga; corre tambien al entrar en Windows,
-#     por si el PC se apago con el puerto abierto.
+#     confirmacion. "abrir el puerto" espera (hasta 60 s) a que el servicio escuche en el 11435, enciende la regla
+#     mientras escuche -la vuelve a encender en cada vuelta- y la apaga en cuanto deja de hacerlo; si se lanza otra
+#     vez mientras vigila, para la vigilancia vieja y empieza otra. "cerrar el puerto" la apaga; corre tambien al
+#     entrar en Windows, por si el PC se apago con el puerto abierto.
+#   - "El servicio" es el Python con el que esta instalado (el "home" del pyvenv.cfg de su .venv, que es el que escucha:
+#     el python.exe del .venv solo lo relanza) con "-m fuerza serve". La linea de ordenes la imita cualquier programa;
+#     por eso tambien se mira el ejecutable, y la regla no se enciende con cualquier otro proceso escuchando en el
+#     puerto. Si cambias el Python del servicio, vuelve a ejecutar este script: la tarea guarda el de ahora.
 #   - El acceso directo "Lectio fuerza", en el menu Inicio y en el escritorio: abre el puerto y arranca el servicio en
 #     su ventana; al cerrarla, el puerto se cierra solo.
 #   - Quita el acceso de la carpeta Inicio que pone instalar-inicio.ps1, que lo arrancaba siempre al entrar en Windows.
@@ -82,6 +87,70 @@ function Get-ServiceProcessIds {
     return $Found
 }
 
+# El Python que escucha cuando corre el servicio instalado: el "home" del pyvenv.cfg de su .venv, mas python.exe. El
+# python.exe del .venv no es el: solo lo relanza con el entorno del .venv. $null si no se encuentra.
+function Get-ServicePython([string]$Venv) {
+    $Config = Join-Path $Venv 'pyvenv.cfg'
+    foreach ($Line in @(Get-Content -LiteralPath $Config -Encoding UTF8 -ErrorAction SilentlyContinue)) {
+        if ($Line -match '^\s*home\s*=\s*(.+?)\s*$') {
+            $Python = Join-Path $Matches[1] 'python.exe'
+            if (Test-Path -LiteralPath $Python -PathType Leaf) { return $Python }
+        }
+    }
+    return $null
+}
+
+# Lo que ejecuta la tarea de abrir, con el Python del servicio escrito dentro: va en la propia tarea, no en un fichero.
+# La regla se enciende solo si todo lo que escucha en el puerto es el servicio -ese Python con "-m fuerza serve"-, y
+# se vuelve a encender en cada vuelta: si la ventana se cierra y se abre otra enseguida, la tarea de cerrar de la vieja
+# puede apagarla cuando ya escucha el servicio nuevo, y entonces esta la vuelve a encender (New-TaskSettings dice por
+# que la nueva sustituye a la vieja).
+function New-WatchScript([string]$ServicePython) {
+    $Watch = @'
+$ErrorActionPreference = 'SilentlyContinue'
+$Rule = 'Lectio fuerza (TCP 11435)'
+$Python = '__SERVICE_PYTHON__'
+function Test-Listening {
+    $Ids = @(Get-NetTCPConnection -LocalPort 11435 -State Listen | ForEach-Object { $_.OwningProcess } | Sort-Object -Unique)
+    $Service = $false
+    foreach ($Id in $Ids) {
+        $Process = Get-CimInstance Win32_Process -Filter "ProcessId=$Id"
+        if (-not $Process) { continue }
+        if ($Process.ExecutablePath -ne $Python -or $Process.CommandLine -notlike '*-m fuerza serve*') { return $false }
+        $Service = $true
+    }
+    return $Service
+}
+$Deadline = (Get-Date).AddSeconds(60)
+while (-not (Test-Listening) -and (Get-Date) -lt $Deadline) { Start-Sleep -Seconds 1 }
+while (Test-Listening) {
+    Enable-NetFirewallRule -DisplayName $Rule
+    Start-Sleep -Seconds 5
+}
+Disable-NetFirewallRule -DisplayName $Rule
+'@
+    return $Watch.Replace("'__SERVICE_PYTHON__'", "'" + $ServicePython.Replace("'", "''") + "'")
+}
+
+# Los ajustes de una tarea: sin tope de tiempo (una sesion larga no debe dejar de vigilarse) y tambien con el portatil
+# a bateria. Una segunda vez mientras corre la primera se ignora (IgnoreNew), menos en la de abrir (-StopExisting): ahi
+# para la vieja y empieza otra. Si la ventana se cierra y se abre enseguida, la vigilancia vieja puede mirar justo en el
+# hueco entre los dos servicios y acabar apagando la regla; con IgnoreNew la nueva ya se habria ignorado, y el puerto
+# quedaria cerrado toda la sesion. StopExisting no esta en el enumerado de New-ScheduledTaskSettingsSet de PowerShell
+# 5.1 (solo Parallel, Queue e IgnoreNew: con el nombre, el script se pararia), pero el Programador de tareas lo admite:
+# es el 3, TASK_INSTANCES_STOP_EXISTING, y se pone en la propiedad del objeto.
+function New-TaskSettings([switch]$StopExisting) {
+    $TaskSettings = @{
+        AllowStartIfOnBatteries    = $true
+        DontStopIfGoingOnBatteries = $true
+        ExecutionTimeLimit         = [TimeSpan]::Zero
+        MultipleInstances          = 'IgnoreNew'
+    }
+    $Settings = New-ScheduledTaskSettingsSet @TaskSettings
+    if ($StopExisting) { $Settings.CimInstanceProperties.Item('MultipleInstances').Value = 3 }
+    return $Settings
+}
+
 try {
     if (-not $env:LOCALAPPDATA) { Fail 'no esta definida la variable LOCALAPPDATA.' }
     $Dest = Join-Path $env:LOCALAPPDATA 'LectioFuerza\servicio'
@@ -131,6 +200,10 @@ try {
     Write-Host 'Pongo al dia el servicio instalado...'
     & (Join-Path $PSScriptRoot 'instalar.ps1') -SinPistas
     if ($LASTEXITCODE -ne 0) { Fail 'no se pudo poner al dia el servicio: el motivo esta justo arriba.' }
+    # Despues de instalar.ps1, que rehace el .venv si su Python ya no arranca: el de ahora es el que escuchara.
+    $ServicePython = Get-ServicePython (Join-Path $Dest '.venv')
+    if (-not $ServicePython) { Fail "no encuentro el Python del servicio en el home de $Dest\.venv\pyvenv.cfg." }
+    Write-Host "El servicio corre con $ServicePython"
 
     # La regla, apagada: solo la enciende la tarea de abrir, mientras el servicio escucha.
     Get-NetFirewallRule -DisplayName $RuleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
@@ -149,23 +222,7 @@ try {
     Write-Host "Regla del cortafuegos: $RuleName (apagada; solo red privada y subred local)"
 
     # Lo que hacen las dos tareas, como texto: va codificado dentro de cada una (-EncodedCommand), no en un fichero.
-    $Watch = @'
-$ErrorActionPreference = 'SilentlyContinue'
-$Rule = 'Lectio fuerza (TCP 11435)'
-function Test-Listening {
-    $Ids = @(Get-NetTCPConnection -LocalPort 11435 -State Listen | ForEach-Object { $_.OwningProcess } | Sort-Object -Unique)
-    foreach ($Id in $Ids) {
-        $Process = Get-CimInstance Win32_Process -Filter "ProcessId=$Id"
-        if ($Process -and $Process.CommandLine -like '*-m fuerza serve*') { return $true }
-    }
-    return $false
-}
-Enable-NetFirewallRule -DisplayName $Rule
-$Deadline = (Get-Date).AddSeconds(60)
-while (-not (Test-Listening) -and (Get-Date) -lt $Deadline) { Start-Sleep -Seconds 1 }
-while (Test-Listening) { Start-Sleep -Seconds 5 }
-Disable-NetFirewallRule -DisplayName $Rule
-'@
+    $Watch = New-WatchScript $ServicePython
     $Close = @'
 Disable-NetFirewallRule -DisplayName 'Lectio fuerza (TCP 11435)' -ErrorAction SilentlyContinue
 '@
@@ -178,20 +235,12 @@ Disable-NetFirewallRule -DisplayName 'Lectio fuerza (TCP 11435)' -ErrorAction Si
 
     $User = "$env:USERDOMAIN\$env:USERNAME"
     $Principal = New-ScheduledTaskPrincipal -UserId $User -LogonType Interactive -RunLevel Highest
-    # Sin tope de tiempo (una sesion larga no debe dejar de vigilarse) y tambien con el portatil a bateria.
-    $TaskSettings = @{
-        AllowStartIfOnBatteries    = $true
-        DontStopIfGoingOnBatteries = $true
-        ExecutionTimeLimit         = [TimeSpan]::Zero
-        MultipleInstances          = 'IgnoreNew'
-    }
-    $Settings = New-ScheduledTaskSettingsSet @TaskSettings
     $Open = @{
         TaskPath    = $TaskPath
         TaskName    = $OpenTask
         Action      = (New-HiddenAction $Watch)
         Principal   = $Principal
-        Settings    = $Settings
+        Settings    = (New-TaskSettings -StopExisting)
         Description = 'Lectio fuerza: abre el puerto 11435 mientras el servicio escucha, y lo cierra cuando deja de hacerlo.'
         Force       = $true
     }
@@ -202,7 +251,7 @@ Disable-NetFirewallRule -DisplayName 'Lectio fuerza (TCP 11435)' -ErrorAction Si
         Action      = (New-HiddenAction $Close)
         Trigger     = (New-ScheduledTaskTrigger -AtLogOn -User $User)
         Principal   = $Principal
-        Settings    = $Settings
+        Settings    = (New-TaskSettings)
         Description = 'Lectio fuerza: cierra el puerto 11435. Tambien al entrar en Windows.'
         Force       = $true
     }

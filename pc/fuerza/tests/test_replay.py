@@ -44,6 +44,7 @@ from support import (
 )
 
 from fuerza import __main__ as cli
+from fuerza import __version__
 from fuerza.config import DEFAULT_HOST, DEFAULT_PORT, REPLAY_HOST, REPLAY_PORT
 from fuerza.records import RecordInfo, encode_record
 from fuerza.replay import Replay, ReplayConnection, Script, ScriptError
@@ -165,6 +166,25 @@ def replay_client(aiohttp_client: Any, home: Path) -> MakeReplay:
 
 def replay_log(home: Path, event: str) -> list[dict[str, Any]]:
     return [entry for entry in read_log(home) if entry["event"] == event]
+
+
+# --------------------------------------------------------------------------------------------- el hello
+
+
+async def test_hello_says_it_is_the_replay_and_the_real_one_does_not(
+    replay_client: MakeReplay, make_client: Any
+) -> None:
+    # Por el cable la tableta llega al 127.0.0.1 del PC, y se empareja con el PC de pega a propósito: su hello es lo
+    # único que lo distingue del de verdad, y con él la tableta no le sube ni le ordena nada (protocol.md §2.2).
+    replay = await replay_client()
+    response = await replay.get("/v1/hello", headers=AUTH)
+    assert response.status == 200
+    assert await response.json() == {**example_json("hello-replay.json"), "version": __version__}
+    # Sin el token también lo dice: hello es público, y que es de pega no es ningún secreto.
+    assert (await (await replay.get("/v1/hello")).json())["replay"] is True
+    # El de verdad no lo lleva, y la tableta toma false si falta: así entró sin cambiar protocol.
+    real = await make_client()
+    assert "replay" not in await (await real.get("/v1/hello", headers=AUTH)).json()
 
 
 # --------------------------------------------------------------------------------------------- el analyzer
@@ -791,10 +811,13 @@ def test_serve_replay_sends_the_analyzer_of_its_script(tmp_path: Path) -> None:
                 assert time.monotonic() < deadline, "el servicio no contestó en 30 s"
                 time.sleep(0.1)
         token = (tmp_path / "token.txt").read_text(encoding="utf-8").strip()
+        hello = get_json(f"http://127.0.0.1:{port}/v1/hello", token)
         received = asyncio.run(first_messages(port, token))
     finally:
         process.terminate()
         out, _ = process.communicate(timeout=30)
+    # El hello dice que es el modo de prueba, y con el token del modo de prueba vale (protocol.md §2.2).
+    assert hello == {**example_json("hello-replay.json"), "version": __version__}
     assert received[0] == ANALYZER
     assert [message["type"] for message in received] == ["analyzer", "ack"]
     console = out.decode("utf-8", "replace")

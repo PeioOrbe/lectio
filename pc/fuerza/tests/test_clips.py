@@ -12,6 +12,7 @@ import datetime as dt
 import errno
 import hashlib
 import io
+import os
 import struct
 import subprocess
 import sys
@@ -211,6 +212,139 @@ async def test_the_margins_stop_at_the_recording_and_a_clip_that_is_there_is_not
     again = await ask(client, (0, 1.0, 2.0), (6, 18.0, 19.5))
     assert again.status == 200
     assert (await again.json())["clips"] == [first, last]
+
+
+async def test_the_clips_already_cut_are_given_after_the_recording_is_deleted(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Una tableta que restaura una copia de antes de guardar los nombres los vuelve a pedir cuando la grabación ya se
+    # borró en el PC: los clips están, y los da. No hace falta grabación, ni PyAV: no se corta nada.
+    await upload(client, recording(range(300)))
+    response = await ask(client, (0, 1.0, 2.0), (1, 5.0, 6.0))
+    assert response.status == 200
+    first, second = (await response.json())["clips"]
+    assert (await client.delete(f"{BASE}/recording", headers=AUTH)).status == 200
+    monkeypatch.setitem(sys.modules, "av", None)
+    again = await ask(client, (1, 5.0, 6.0), (0, 1.0, 2.0))
+    assert again.status == 200
+    assert (await again.json())["clips"] == [second, first]
+    logged = [entry for entry in read_log(home, SESSION) if entry["event"] == "clips"][-1]
+    assert (logged["source"], logged["files"]) == (None, [])
+    assert [entry["origin"] for entry in logged["clips"]] == ["existed", "existed"]
+    # Con alguno por cortar sí hace falta la grabación, y sin ella es no_recording.
+    response = await ask(client, (0, 1.0, 2.0), (2, 8.0, 9.0))
+    assert response.status == 404
+    assert await response.json() == {"error": "no_recording"}
+
+
+def test_a_clip_already_cut_is_found_by_its_number_whatever_the_date_in_its_name(home: Path) -> None:
+    # La fecha del nombre es la hora local del PC: si cambia entre dos cortes, el clip de la serie ya está y no se corta
+    # otro con otro nombre.
+    storage = Storage(home)
+    data = recording(range(120))
+    sessions = home / "sessions" / SESSION
+    sessions.mkdir(parents=True)
+    (sessions / "upload.lfz").write_bytes(data)
+    storage.mark_upload_ok(SESSION, len(data), hashlib.sha256(data).hexdigest())
+    request = clips.ClipRequest("s0", 0, 1_000_000, 2_000_000)
+    first = clips.cut_clips(storage, SESSION, [request], tz=dt.timezone(dt.timedelta(hours=2)))
+    assert (first.outcomes[0].name, first.outcomes[0].origin) == ("20261017_091233-serie-01.mp4", "upload.lfz")
+    again = clips.cut_clips(storage, SESSION, [request], tz=dt.UTC)
+    assert (again.outcomes[0].clip, again.outcomes[0].origin) == (first.outcomes[0].clip, "existed")
+    assert [path.name for path in clips_dir(home).iterdir()] == ["20261017_091233-serie-01.mp4"]
+
+
+async def test_a_clip_that_reaches_a_broken_end_of_the_upload_is_missing(client: TestClient, home: Path) -> None:
+    # upload.lfz con su tamaño y ceros desde las 17 s, que es lo que deja un PC que se apaga de golpe con la cola
+    # todavía en la caché. upload.ok sigue valiendo, porque el tamaño cuadra, y el lector se para en el primer registro
+    # de ceros. Su SHA-256 ya no es el que cuadró: lo que se estaba cortando no sale entero —missing, y la tableta la
+    # vuelve a subir—, y lo de antes sí.
+    data = recording(range(600))
+    await upload(client, data)
+    broken = len(recording(range(510)))  # donde empieza el fotograma de las 17 s
+    (home / "sessions" / SESSION / "upload.lfz").write_bytes(data[:broken] + bytes(len(data) - broken))
+    response = await ask(client, (0, 1.0, 2.0), (5, 15.0, 16.0))
+    assert response.status == 200
+    whole, short = (await response.json())["clips"]
+    assert [p.pts for p in packets(clips_dir(home) / whole["name"])] == [pts(i) for i in range(0, 151)]
+    # De 12 a 19 s: el lector se para a las 17.
+    assert short == {"setId": "s5", "missing": True}
+    assert not list(clips_dir(home).glob("*.part"))
+
+
+async def test_a_broken_end_that_is_the_tablets_own_ends_the_recording_and_the_clip_is_whole(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # La tableta sube su fichero tal cual, y el suyo puede acabar en un registro a medias: es lo que deja un corte de
+    # luz, y no es un error (protocol.md §1.4). Su complete cuadra, y un clip que llega hasta ahí sale entero a la
+    # primera. Si saliera missing, la tableta lo volvería a subir, el complete volvería a cuadrar y el clip no saldría
+    # nunca.
+    await upload(client, recording(range(600))[:-7])  # el último fotograma, cortado: la grabación acaba en el 598
+    digested: list[str] = []
+    file_digest = hashlib.file_digest
+
+    def counted(file: Any, digest: Any, /, **options: Any) -> Any:
+        digested.append(Path(file.name).name)
+        return file_digest(file, digest, **options)
+
+    monkeypatch.setattr(hashlib, "file_digest", counted)
+    # Uno que acaba antes de la cola: upload.lfz no se lee otra vez.
+    assert (await ask(client, (0, 1.0, 2.0))).status == 200
+    assert "upload.lfz" not in digested
+    response = await ask(client, (6, 17.0, 18.5))
+    assert response.status == 200
+    (cut,) = (await response.json())["clips"]
+    # De las 14 s al último fotograma entero, el de las 19,933 s.
+    assert [p.pts for p in packets(clips_dir(home) / cut["name"])] == [pts(i) - pts(420) for i in range(420, 599)]
+    # Para saber que esa cola es la de la tableta, upload.lfz se lee entero otra vez: una vez, y solo en este caso.
+    assert digested.count("upload.lfz") == 1
+
+
+async def test_a_clip_and_its_name_are_on_disk_before_the_answer(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # La tableta guarda el nombre y no lo vuelve a pedir: el clip ya renombrado se lleva al disco antes de contestar,
+    # para que un PC que se apaga de golpe no vuelva con él todavía como .part.
+    await upload(client, recording(range(120)))
+    steps: list[tuple[str, Any]] = []
+    fsync, replace = os.fsync, os.replace
+
+    def recorded_fsync(descriptor: int) -> None:
+        steps.append(("fsync", os.fstat(descriptor)))
+        fsync(descriptor)
+
+    def recorded_replace(source: Any, target: Any) -> None:
+        replace(source, target)
+        steps.append(("replace", Path(target)))
+
+    monkeypatch.setattr(os, "fsync", recorded_fsync)
+    monkeypatch.setattr(os, "replace", recorded_replace)
+    assert (await ask(client, (0, 1.0, 2.0))).status == 200
+    final = clips_dir(home) / local_name(0)
+    after = [stat for kind, stat in steps[steps.index(("replace", final)) + 1 :] if kind == "fsync"]
+    assert any(os.path.samestat(stat, os.stat(final)) for stat in after)
+    if os.name != "nt":  # fuera de Windows, el nombre vive en la carpeta
+        assert any(os.path.samestat(stat, os.stat(final.parent)) for stat in after)
+
+
+async def test_a_name_that_cannot_be_taken_to_disk_leaves_nothing(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Del clip que falla no queda nada, tampoco ya renombrado: la tableta no lo guarda, y la próxima vez se vuelve a
+    # cortar.
+    await upload(client, recording(range(120)))
+
+    def no_disk(path: Path) -> None:
+        raise OSError(errno.EIO, "Error de entrada/salida")
+
+    monkeypatch.setattr(clips, "_sync_name", no_disk)
+    response = await ask(client, (0, 1.0, 2.0))
+    assert response.status == 500
+    assert (await response.json())["error"] == "storage"
+    assert not list(clips_dir(home).iterdir())
+    monkeypatch.undo()
+    assert (await ask(client, (0, 1.0, 2.0))).status == 200
+    assert [path.name for path in clips_dir(home).iterdir()] == [local_name(0)]
 
 
 @pytest.mark.parametrize("stop", [True, False], ids=["con el stop apuntado", "sin stop"])

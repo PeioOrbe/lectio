@@ -93,6 +93,17 @@ def test_hello_examples_carry_the_service_version() -> None:
     # Si sube la versión del servicio, hay que rehacer los ejemplos (SERVICE_VERSION en generar.py).
     assert example_json("hello.json")["version"] == __version__
     assert example_json("hello-unauthorized.json")["version"] == __version__
+    assert example_json("hello-replay.json")["version"] == __version__
+
+
+def test_the_hello_of_the_replay_is_the_real_one_and_replay() -> None:
+    # Un campo más y nada más: con él la tableta sabe que es el PC de pega, y protocol sigue en 1 (protocol.md §2.2).
+    # El de verdad no lo lleva.
+    replay = example_json("hello-replay.json")
+    assert replay == {**example_json("hello.json"), "replay": True}
+    assert list(replay)[-1] == "replay"
+    assert "replay" not in example_json("hello.json")
+    assert "replay" not in example_json("hello-unauthorized.json")
 
 
 # --------------------------------------------------------------------------------------------- los eventos del detector

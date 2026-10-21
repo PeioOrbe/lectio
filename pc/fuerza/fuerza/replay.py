@@ -8,7 +8,8 @@ la tableta y el emulador sin detector, que es de la capa C y se escribirá sobre
 **No mide nada.** No mira el vídeo: lo único que toma de él es su reloj. Un evento sale en cuanto llega un fotograma
 (`kind = 2`) cuyo `ptsMicros` alcanza su instante, que es el `endMicros` de una `rep` y el `atMicros` de una `load`;
 a igual instante, la `load` primero. Su analizador es `replay/<los 12 primeros dígitos del SHA-256 del guion>`, y una
-sesión analizada por él no se hace definitiva nunca en la tableta.
+sesión analizada por él no se hace definitiva nunca en la tableta. Y el `hello` del servicio lo dice (`"replay":
+true`, `protocol.md` §2.2): con él delante, la tableta graba con directo pero no le sube ni le ordena ninguna sesión.
 
 Las reglas son las de un detector de verdad que cumple el protocolo:
 - **Un cursor por sesión**, no por conexión: una reconexión, o la conexión que sustituye a otra (`replaced`), sigue

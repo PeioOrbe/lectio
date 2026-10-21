@@ -143,7 +143,7 @@ válido. Lo que el vídeo diga de sí mismo es cosa del detector (capa C).
 | 401 | `{"error": "unauthorized"}` | sin token o con otro |
 | 403 | `{"error": "forbidden"}` | la dirección de la tableta no es de una red admitida |
 | 404 | `{"error": "not_found"}` | la ruta no existe, o el clip pedido no está (§2.4) |
-| 404 | `{"error": "no_recording"}` | `clips` de una sesión sin ninguna grabación de la que cortar (§2.4) |
+| 404 | `{"error": "no_recording"}` | `clips` con algún clip por cortar y ninguna grabación de la que cortarlo (§2.4) |
 | 405 | `{"error": "method_not_allowed"}` | la ruta existe, el método no |
 | 408 | `{"error": "body_timeout", "received": R}` | el cuerpo de un `PUT` dejó de llegar 30 s 🟦 |
 | 409 | `{"received": R}` | el `offset` de un `PUT` no es lo que tiene el PC |
@@ -161,14 +161,22 @@ válido. Lo que el vídeo diga de sí mismo es cosa del detector (capa C).
 
 - `authorized` es `true` solo con `Authorization: Bearer <el token del PC>`; sin cabecera, con otro esquema o con
   otro token, `false`, y el estado sigue siendo 200.
+- `replay`, `true`, solo en el **modo de prueba** (`serve --replay`, `README.md` §8), con token o sin él: es el PC de
+  pega que reproduce un guion y no mide nada (§3.4). El de verdad **no lo lleva**, y quien lee toma `false` cuando
+  falta. Es lo único que los distingue: por el cable (`adb reverse`) la tableta llega al `127.0.0.1` del PC, y se
+  empareja con el de pega a propósito, para probarse. Con él delante la tableta **graba con directo**, que es para lo
+  que existe, pero **no le sube ninguna grabación, no le pide clips ni le borra nada** (§2.3, §2.4): lo que guarda no
+  es de las sesiones del usuario. Entró como campo nuevo, con `protocol` en 1 (abajo).
 - Un servicio que no contesta 200 con `service = "lectio-fuerza"` **no es el de Lectio** (Ollama, por ejemplo, está
   en el 11434). Con otro `protocol`, es **otra versión** del protocolo: la tableta no le habla. `version` es la del
   servicio y solo informa.
 - Un `403 {"error": "forbidden"}` **sí** puede ser este servicio: es que la red de la tableta no está entre las que
-  admite (§2.1). Para quien lo enseña, se parece más a «esa dirección no es de tu red local» que a «no es el servicio
-  de Lectio», y se arregla en el PC (`LECTIO_FUERZA_ALLOW`, `README.md` §5).
+  admite (§2.1). La tableta lo dice como lo que es, «el PC no admite la red de la tableta», y no como «esa dirección
+  no es de tu red local», que es lo que decide ella sola sin abrir nada: este se arregla en el PC
+  (`LECTIO_FUERZA_ALLOW`, `README.md` §5), y aquel, en la dirección que se escribió.
 - `protocol` cambia cuando un cambio rompe a uno de los dos lados. Añadir un campo o un `type` no lo cambia: lo que
-  no se conoce se ignora (§1.2, §3.2, §3.4). Así entraron los eventos del detector, con `protocol` en 1 (G756).
+  no se conoce se ignora (§1.2, §3.2, §3.4). Así entraron los eventos del detector (G756) y `replay`, con `protocol`
+  en 1.
 
 ### 2.3 La subida de la grabación entera
 
@@ -200,9 +208,11 @@ a que acabe la primera.
 **`POST /v1/sessions/{id}/upload/complete`**, con `{"bytes": N, "sha256": "…"}`:
 - El PC compara `N` con el tamaño de `upload.lfz` y `sha256` con el SHA-256 de ese fichero, que calcula leyéndolo
   entero (con gigas, segundos: la tableta espera hasta 300 s 🟦). `sha256` se acepta en mayúscula o minúscula.
+- Antes de compararlo, el PC lleva `upload.lfz` **al disco** (`fsync`): lo que certifica un `200` tiene que estar en
+  el disco y no solo en la caché del sistema, como en el ack final del directo (§3.3).
 - Si los dos cuadran: `200 {"ok": true}`, y el PC lo apunta en **`upload.ok`** de la sesión —`{"bytes":N,"sha256":"…"}`,
-  en el disco antes de contestar—: desde ahí, los clips salen de `upload.lfz` (§2.4). Repetirlo da lo mismo, así que
-  un `complete` cuya respuesta se perdió se puede volver a mandar.
+  en el disco antes de contestar y después de `upload.lfz`—: desde ahí, los clips salen de `upload.lfz` (§2.4).
+  Repetirlo da lo mismo, así que un `complete` cuya respuesta se perdió se puede volver a mandar.
 - Si alguno no cuadra: el PC quita `upload.ok`, **trunca `upload.lfz` a 0 bytes** y contesta `422 {"error":
   "mismatch", "received": 0}`. La siguiente subida empieza de cero (G747).
 - `400 {"error": "bad_request"}` si el cuerpo no es un objeto JSON con `bytes` entero ≥ 0 y `sha256` de 64 dígitos
@@ -241,7 +251,12 @@ el cuerpo de `no_recording`.
   a byte. Si no, de los `live-<k>.lfz`: cada clip, del primero que cubra su intervalo **entero**, sin juntar dos
   conexiones. En un `live-<k>.lfz`, un registro de configuración después de algún fotograma es un hueco —así sigue la
   tableta tras un `gap`, §3.2— o un cambio del códec, que no se distinguen: un clip que lo cruce no sale de ese
-  fichero. Ante la duda, `missing`. Cada fichero se lee una sola vez por petición.
+  fichero. El final de `upload.lfz` es el de la grabación si el lector llega a él. Si se para antes en un registro
+  malo (§1.4) con algún clip a medio cortar, el PC vuelve a calcular el SHA-256 de `upload.lfz` y lo compara con el
+  de `upload.ok`: si cuadra, esa cola rota es la del propio fichero de la tableta, que se sube tal cual, la grabación
+  acaba ahí y el clip está entero; si no, el fichero cambió después de su `complete`, y lo que se estaba cortando sale
+  `missing`, como en un `live-<k>.lfz`. Ese cálculo lee el fichero entero otra vez, y **solo se hace en ese caso**.
+  Ante la duda, `missing`. Fuera de ahí, cada fichero se lee una sola vez por petición.
 - **Cómo es**: un **MP4** con el H.264 **copiado, sin recodificar**, y sus instantes los de la grabación, desde 0 en el
   fotograma clave del que empieza. **La rotación** de la cabecera (`rotationDegrees`, §1.2) va en la matriz del
   `tkhd`, para que cualquier reproductor lo enseñe de pie: la que escribe `MediaMuxer.setOrientationHint` de Android
@@ -249,13 +264,17 @@ el cuerpo de `no_recording`.
 - **El nombre**: `<AAAAMMDD>_<HHMMSS>-serie-<NN>.mp4`, con la fecha y la hora **locales del PC** del `startedAt` de la
   cabecera (si no se lee como fecha, las del primer fichero de la grabación en el PC) y `NN = orderIndex + 1`, con dos
   cifras como poco.
-- **Idempotente y atómico**: si el nombre ya existe, no se vuelve a cortar y se contesta con el tamaño y el SHA-256
-  del fichero que hay. Un clip aparece **entero o no aparece**: se escribe en `<nombre>.part`, se lleva al disco y se
-  renombra.
-- Puede tardar —lee la grabación entera— y la tableta espera hasta 300 s 🟦. Mientras corta, las otras peticiones de
-  esa sesión de §2.3 y §2.4 esperan; el directo y las demás sesiones, no.
-- Errores: `404 {"error": "no_recording"}` si la sesión no tiene ninguna grabación de la que cortar —ni `upload.lfz`
-  que cuadrara ni ningún `live-<k>.lfz`—, **con ese cuerpo exacto**: un 404 sin él no es eso. `500 {"error":
+- **Idempotente y atómico**: si ya hay un clip de esa serie —un `…-serie-<NN>.mp4` con su `NN` en `clips/<id>/`, sea
+  cual sea su fecha—, no se vuelve a cortar y se contesta con su nombre, su tamaño y su SHA-256. Lo ya cortado se da
+  **antes** de buscar de dónde cortar, así que no necesita grabación: los clips de una sesión se pueden volver a pedir
+  después de borrarla (una tableta que restaura una copia de antes de guardar sus nombres). Un clip aparece **entero
+  o no aparece**: se escribe en `<nombre>.part`, se lleva al disco y se renombra, y el nombre también se lleva al
+  disco antes de contestar, porque la tableta lo guarda y ya no lo vuelve a pedir.
+- Puede tardar —lee la grabación entera, y en el caso de la cola rota dos veces— y la tableta espera hasta 300 s 🟦.
+  Mientras corta, las otras peticiones de esa sesión de §2.3 y §2.4 esperan; el directo y las demás sesiones, no.
+- Errores: `404 {"error": "no_recording"}` si **queda alguno por cortar** y la sesión no tiene ninguna grabación de la
+  que cortarlo —ni `upload.lfz` que cuadrara ni ningún `live-<k>.lfz`—, **con ese cuerpo exacto**: un 404 sin él no es
+  eso. Con todos los pedidos ya cortados es un `200`, aunque la grabación ya no esté. `500 {"error":
   "clips_unavailable", "message": "…"}` si el PC no tiene PyAV: el resto del servicio funciona. `500 {"error":
   "storage", "message": "…"}` si no pudo leer o escribir su disco: los clips que acabó se quedan, y del que fallaba no
   queda nada.
@@ -310,10 +329,11 @@ el id fallan, el PC contesta con su error de §2.1 **y no abre**. **Sin compresi
   tableta: es lo que mira la tableta para decidir que no hace falta subir (G746).
 - `gap`: lo apunta en el registro de la sesión. No contesta. Un PC que analiza no manda nunca nada de lo que caiga en
   el hueco (§3.4).
-- `stop`: cierra el fichero; si la conexión analiza —mandó su `analyzer` (§3.4)—, manda lo que tenga a medio analizar
-  y el **`progress` final**, con el `ptsMicros` del último fotograma que recibió en la sesión, aunque no suba (sin
-  ningún fotograma en la sesión no hay instante que prometer ni `progress` final); después, el **ack final** (§3.4), y
-  cierra el WebSocket con **1000**. Lo que llegue después no se lee. Si `stop` llega antes de la cabecera, ni
+- `stop`: lleva el fichero al disco (`fsync`: con el ack final la tableta puede no subir su grabación, G746) y lo
+  cierra; si la conexión analiza —mandó su `analyzer` (§3.4)—, manda lo que tenga a medio analizar y el **`progress`
+  final**, con el `ptsMicros` del último fotograma que recibió en la sesión, aunque no suba (sin ningún fotograma en
+  la sesión no hay instante que prometer ni `progress` final); después, el **ack final** (§3.4), y cierra el
+  WebSocket con **1000**. Lo que llegue después no se lee. Si `stop` llega antes de la cabecera, ni
   `analyzer` ni `progress`: el ack final dice 0 registros, 0 bytes y el SHA-256 de cero bytes, y no hay fichero.
 
 ### 3.4 Del PC a la tableta
@@ -503,6 +523,7 @@ Todos con los números de `sample.lfz`: es lo que se cruzarían la tableta y el 
 |---|---|
 | `hello.json` | `GET /v1/hello` con el token bueno |
 | `hello-unauthorized.json` | `GET /v1/hello` sin token o con otro |
+| `hello-replay.json` | `GET /v1/hello` del modo de prueba con su token: `hello.json` con `"replay": true` al final (§2.2) |
 | `ack.json` | el ack periódico tras los tres primeros registros |
 | `ack-final.json` | el ack final tras los cuatro y `stop`: su `sha256` es el de `sample.lfz` |
 | `gap.json` | la tableta tiró registros después del de `ptsMicros = 33333` |
@@ -516,7 +537,7 @@ Todos con los números de `sample.lfz`: es lo que se cruzarían la tableta y el 
 | `unauthorized.json` | la respuesta 401 |
 | `forbidden.json` | la respuesta 403 |
 
-El campo `version` de `hello.json` es el del servicio cuando se generaron: los tests del PC lo comparan con
+El campo `version` de los tres `hello` es el del servicio cuando se generaron: los tests del PC lo comparan con
 `fuerza.__version__`, no con el fichero.
 
 ### 5.4 Los eventos del detector y los guiones del modo de prueba (G756, G757)

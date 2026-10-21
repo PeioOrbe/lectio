@@ -29,7 +29,7 @@ import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, NamedTuple
 
 ENV_HOME = "LECTIO_FUERZA_HOME"
 # La del modo de prueba, aparte: con una sola variable, quien la pusiera para sus datos de verdad (README §7)
@@ -43,11 +43,19 @@ LOG_FILE = "log.jsonl"
 SESSION_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 LIVE_FILE = re.compile(r"live-([0-9]+)\.lfz")
 # El nombre de un clip (protocol.md §2.4). [0-9] y no \d, que en Python acepta también los dígitos de otros alfabetos.
-CLIP_NAME = re.compile(r"[0-9]{8}_[0-9]{6}-serie-[0-9]{2,}\.mp4")
+# El grupo es el número de la serie (`NN`): con él se encuentra el clip ya cortado de una serie sin saber la fecha.
+CLIP_NAME = re.compile(r"[0-9]{8}_[0-9]{6}-serie-([0-9]{2,})\.mp4")
 # Un SHA-256 como lo escribe hashlib, en minúscula (protocol.md, convenciones).
 SHA256_DIGEST = re.compile(r"[0-9a-f]{64}")
 
 logger = logging.getLogger("fuerza.storage")
+
+
+class VerifiedUpload(NamedTuple):
+    """`upload.lfz` cuando su `complete` cuadró: dónde está y el SHA-256 que cuadró, el del fichero de la tableta."""
+
+    path: Path
+    sha256: str
 
 
 def default_home(
@@ -145,8 +153,9 @@ class Storage:
 
     def mark_upload_ok(self, session_id: str, size: int, sha256: str) -> None:
         """Apunta que `upload.lfz` es la grabación entera: su `complete` cuadró (`protocol.md` §2.3). Va al disco de
-        verdad antes del 200, porque desde ahí los clips salen de `upload.lfz`. No hace falta escribirlo aparte y
-        renombrarlo: uno a medias no es un JSON con los dos campos, y no se lee como bueno."""
+        verdad antes del 200, porque desde ahí los clips salen de `upload.lfz`; y después de `upload.lfz`, que
+        `complete` lleva al disco antes de compararlo: la marca no puede llegar sin lo que certifica. No hace falta
+        escribirla aparte y renombrarla: una a medias no es un JSON con los dos campos, y no se lee como buena."""
         data = json.dumps({"bytes": size, "sha256": sha256}, separators=(",", ":")).encode("ascii")
         with open(self.ensure_session_dir(session_id) / UPLOAD_OK_FILE, "wb") as file:
             file.write(data)
@@ -157,12 +166,14 @@ class Storage:
         """`upload.lfz` va a cambiar, o no cuadró: deja de contar como la grabación entera."""
         self.upload_ok_path(session_id).unlink(missing_ok=True)
 
-    def verified_upload(self, session_id: str) -> Path | None:
-        """`upload.lfz` si su `complete` cuadró y no ha cambiado de tamaño desde entonces; si no, None.
+    def verified_upload(self, session_id: str) -> VerifiedUpload | None:
+        """`upload.lfz` si su `complete` cuadró y no ha cambiado de tamaño desde entonces, con el SHA-256 que cuadró;
+        si no, None.
 
-        El SHA-256 no se vuelve a calcular: leer gigas otra vez es justo lo que no se quiere al cortar (clips.py), y
-        mientras `upload.ok` exista nada ha escrito en `upload.lfz` (lo quitan el `PUT` y el `complete` que no cuadra,
-        con el cerrojo de la sesión).
+        El SHA-256 no se vuelve a calcular aquí: leer gigas otra vez es justo lo que no se quiere al cortar (clips.py),
+        y mientras `upload.ok` exista nada ha escrito en `upload.lfz` (lo quitan el `PUT` y el `complete` que no
+        cuadra, con el cerrojo de la sesión). El corte lo recalcula en un solo caso, y para eso lo devuelve: cuando el
+        lector se para en un registro malo con un clip a medio cortar.
         """
         try:
             mark = json.loads(self.upload_ok_path(session_id).read_bytes())
@@ -174,7 +185,7 @@ class Storage:
         digest = mark.get("sha256")
         if not isinstance(digest, str) or SHA256_DIGEST.fullmatch(digest) is None:
             return None
-        return self.upload_path(session_id)
+        return VerifiedUpload(self.upload_path(session_id), digest)
 
     # ------------------------------------------------------------------------- la grabación entera y los clips
 

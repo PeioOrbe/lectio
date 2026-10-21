@@ -70,7 +70,7 @@ RECORDS = [
 # truncated.lfz es sample.lfz sin sus 7 últimos bytes: el registro 4 queda cortado.
 TRUNCATED_BY = 7
 
-# La versión del servicio que enseñan hello.json y hello-unauthorized.json (la de `fuerza.__version__`).
+# La versión del servicio que enseñan hello.json, hello-unauthorized.json y hello-replay.json (`fuerza.__version__`).
 SERVICE_VERSION = "0.1.0"
 # En upload-status.json el PC tiene los primeros 64 MiB: el tamaño de un trozo de la subida (contrato §4.4).
 UPLOAD_STATUS_RECEIVED = 64 * 1024 * 1024
@@ -229,6 +229,11 @@ def examples() -> dict[str, bytes]:
         ),
         "hello-unauthorized.json": json_file(
             {"service": "lectio-fuerza", "protocol": 1, "version": SERVICE_VERSION, "authorized": False}
+        ),
+        # El modo de prueba con su token (protocol.md §2.2): lo mismo que hello.json y `replay`, que el de verdad no
+        # lleva. Un campo nuevo: `protocol` sigue en 1.
+        "hello-replay.json": json_file(
+            {"service": "lectio-fuerza", "protocol": 1, "version": SERVICE_VERSION, "authorized": True, "replay": True}
         ),
         "ack.json": json_file({"type": "ack", "records": 3, "bytes": after_three, "lastPtsMicros": 33333}),
         "ack-final.json": json_file(

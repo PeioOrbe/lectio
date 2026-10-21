@@ -9,8 +9,9 @@ Lo que las opciones de fábrica de aiohttp romperían, y por eso se cambian (con
 - `compress=False`: el H.264 no se comprime, y desinflarlo solo gastaría CPU en los dos lados.
 - Los `PUT` se leen en flujo de `request.content` a disco y nunca con `request.read()`, que con el
   `client_max_size` de fábrica (1 MiB) daría 413 y además metería en memoria trozos de 64 MiB.
-- El SHA-256 de `complete` se calcula en otro hilo (`asyncio.to_thread`): leer gigas no puede parar el bucle. El
-  corte de los clips, también (`clips.py`): el directo de otra sesión sigue contestando sus ping mientras tanto.
+- El `fsync` y el SHA-256 de `complete` van en otro hilo (`asyncio.to_thread`): llevar al disco y leer gigas no puede
+  parar el bucle. El corte de los clips, también (`clips.py`): el directo de otra sesión sigue contestando sus ping
+  mientras tanto.
 
 Las escrituras al disco del directo y de la subida, en cambio, se hacen en el propio bucle: son de un registro
 (≤ 8 MiB) o de lo que aiohttp tenga en su búfer (decenas de KiB), van a la caché del sistema y tardan poco
@@ -23,7 +24,8 @@ tres ve a medias lo que hace otro.
 Lo que **no** hace: detectar (capa C) ni juntar los `live-<k>.lfz` de una sesión; y no borra nada que la tableta no
 pida, ni nunca un clip. Con `serve --replay`, el modo de prueba (`replay.py`) se engancha al directo en cuatro sitios
 —la cabecera aceptada, cada registro escrito, el `gap` y el `stop`— y manda a la tableta los eventos de un guion; sin
-él, ninguno de esos enganches hace nada y el directo es el de siempre. Los clips los corta igual, de lo que recibió.
+él, ninguno de esos enganches hace nada y el directo es el de siempre. Su `hello` lo dice (`"replay": true`), para
+que la tableta no le suba ni le ordene nada; si se le piden clips, los corta igual, de lo que recibió.
 """
 
 from __future__ import annotations
@@ -191,12 +193,23 @@ def _storage_error(state: ServiceState, session_id: str, action: str, exc: OSErr
 
 
 async def _hello(request: web.Request) -> web.Response:
-    """Público: dice si es el servicio de Lectio, de qué protocolo, y si el token que trae vale (§2.2)."""
-    token = request.app[STATE].config.token
-    authorized = check_bearer(request.headers.get(hdrs.AUTHORIZATION), token)
-    return web.json_response(
-        {"service": SERVICE, "protocol": PROTOCOL, "version": __version__, "authorized": authorized}
-    )
+    """Público: dice si es el servicio de Lectio, de qué protocolo, si el token que trae vale y, con `--replay`, que
+    es el modo de prueba (§2.2).
+
+    `"replay": true` es lo único que distingue el PC de pega del de verdad: por la red y por el token no basta, porque
+    por el cable (`adb reverse`) la tableta llega a su `127.0.0.1` y se empareja con él a propósito, para probar. Con
+    él la tableta graba con directo, pero no le sube ni le pide clips ni le borra nada: lo que guarda no es de las
+    sesiones del usuario. El de verdad no lo lleva, y quien lo lee toma `false` si falta: así entró sin cambiar
+    `protocol`.
+    """
+    state = request.app[STATE]
+    authorized = check_bearer(request.headers.get(hdrs.AUTHORIZATION), state.config.token)
+    body: dict[str, object] = {
+        "service": SERVICE, "protocol": PROTOCOL, "version": __version__, "authorized": authorized
+    }
+    if state.replay is not None:
+        body["replay"] = True
+    return web.json_response(body)
 
 
 async def _on_shutdown(app: web.Application) -> None:
@@ -343,10 +356,19 @@ async def _complete_body(request: web.Request) -> tuple[int, str]:
     return size, digest.lower()
 
 
-def _size_and_sha256(path: Path) -> tuple[int, str]:
-    """El tamaño y el SHA-256 de un fichero; los de cero bytes si no existe. Corre en otro hilo."""
+def _synced_size_and_sha256(path: Path) -> tuple[int, str]:
+    """Lleva `upload.lfz` al disco de verdad y da su tamaño y su SHA-256; los de cero bytes si no existe. Corre en otro
+    hilo.
+
+    El `fsync` va antes que nada: lo que `complete` certifica —y con él `upload.ok`, del que salen los clips, y el
+    `DONE` de la tableta, que deja borrar su copia— tiene que estar en el disco y no solo en la caché del sistema,
+    como el ack final del directo (`_finish_file`). Sin él, un PC que se apaga de golpe tras el 200 puede volver con
+    `upload.lfz` de su tamaño y con ceros al final. Se abre para escribir porque en Windows `fsync`
+    (`FlushFileBuffers`) lo pide; no se escribe nada.
+    """
     try:
-        with open(path, "rb") as file:
+        with open(path, "r+b") as file:
+            os.fsync(file.fileno())
             size = os.fstat(file.fileno()).st_size
             return size, hashlib.file_digest(file, "sha256").hexdigest()
     except FileNotFoundError:
@@ -363,7 +385,8 @@ def _truncate(path: Path) -> None:
 
 async def _upload_complete(request: web.Request) -> web.Response:
     """`POST …/upload/complete`: 200 si tamaño y SHA-256 cuadran, y lo apunta en `upload.ok`; si no, quita `upload.ok`,
-    trunca a 0 y 422 (§2.3, G747). Con `upload.ok`, los clips salen de `upload.lfz` (§2.4)."""
+    trunca a 0 y 422 (§2.3, G747). Con `upload.ok`, los clips salen de `upload.lfz` (§2.4). `upload.lfz` va al disco
+    antes de calcular nada, y `upload.ok` después: lo que dice la marca está en el disco antes que ella."""
     session_id = _session_id(request)
     expected_size, expected_sha = await _complete_body(request)
     state = request.app[STATE]
@@ -371,7 +394,7 @@ async def _upload_complete(request: web.Request) -> web.Response:
     async with state.session_lock(session_id):
         path = storage.upload_path(session_id)
         try:
-            size, digest = await asyncio.to_thread(_size_and_sha256, path)
+            size, digest = await asyncio.to_thread(_synced_size_and_sha256, path)
         except OSError as exc:
             return _storage_error(state, session_id, "leer upload.lfz", exc)
         if size == expected_size and digest == expected_sha:
