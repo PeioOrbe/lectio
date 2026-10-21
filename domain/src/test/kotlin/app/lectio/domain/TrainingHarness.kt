@@ -53,7 +53,7 @@ class TrainingHarness(
     val baseline =
         PlanBaselineSession(texts, sessions, settings, profiles, curated, clock, SpanishProfile(), seeds)
     private val ids = CountingIds("s")
-    val lifecycle = SessionLifecycle(sessions, clock, ids)
+    val lifecycle = SessionLifecycle(sessions, clock, ids, installedVersionCode = 1)
     val start = StartTrainingSession(sessions, clock, ids)
     val next = NextStep(sessions)
     val warmup = CompleteWarmup(sessions, clock)

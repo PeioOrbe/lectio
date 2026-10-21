@@ -321,6 +321,9 @@ internal class MemorySessions(
     override suspend fun openBefore(before: Instant): List<SessionRecord> = sessions.value.values
         .filter { it.isOpen && activityOf(it).isBefore(before) }
 
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> = sessions.value.values
+        .filter { it.isOpen && it.appVersionCode != appVersionCode }
+
     /** La última actividad guardada (docs/10 §103): el comienzo, el cierre de un fragmento o el final de un paso. */
     private fun activityOf(session: SessionRecord): Instant {
         val fragments = blocks.filter { it.sessionId == session.id }.map { it.endedAt }

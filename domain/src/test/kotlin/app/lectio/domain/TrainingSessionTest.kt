@@ -481,6 +481,26 @@ class TrainingSessionTest : StringSpec({
         }
     }
 
+    "tras actualizar la app, empezar el mismo plan no reaprovecha la sesión que abrió la versión anterior" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 12)
+            val plan = h.ready(SessionPlanKind.FULL)
+            val before = h.start(plan, h.device)
+            // entre los dos toques se instaló la versión siguiente: el segundo llega con ella
+            val updated = h.device.copy(appVersionCode = h.device.appVersionCode + 1)
+            val after = h.start(plan, updated)
+            after shouldNotBe before
+            h.sessions.get(after)!!.appVersionCode shouldBe updated.appVersionCode
+            withClue("la de antes la cierra el anfitrión antes de dejar hacer nada en ella; la nueva sigue") {
+                SessionLifecycle(h.sessions, h.clock, CountingIds("v"), updated.appVersionCode).closeExpired()
+                h.sessions.get(before)!!.isOpen.shouldBeFalse()
+                h.sessions.get(after)!!.isOpen.shouldBeTrue()
+                h.next(before) shouldBe NextStepResult.Closed
+            }
+        }
+    }
+
     "la fila lleva el papel del paso del nivel: si es un sondeo, la sesión no cuenta para el nivel" {
         runTest {
             val h = TrainingHarness()

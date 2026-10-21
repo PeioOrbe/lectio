@@ -135,6 +135,9 @@ class RoomSessionRepository(
         it.toRecord()
     }
 
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> =
+        sessions.openWithOtherVersion(appVersionCode).map { it.toRecord() }
+
     override fun observeAll(): Flow<List<SessionRecord>> = sessions.observeAll().map { list ->
         list.map { it.toRecord() }
     }

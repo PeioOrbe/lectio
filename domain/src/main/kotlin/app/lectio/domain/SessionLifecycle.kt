@@ -27,11 +27,21 @@ import java.time.Instant
  * todos sus pasos, y se cierran por aquí igual —al terminar ([FinishTrainingSession]), al abandonarlas
  * ([AbandonTrainingSession]) o al caducar ([closeExpired])—, con su fila sacada de sus pasos
  * ([closedWithSteps]).
+ *
+ * Una sesión abierta con **otra versión de la app** tampoco se retoma, aunque esté dentro de la ventana
+ * ([closeExpired], 07-10-2026): su `appVersionCode` es el de cuando se abrió, y ni sus pasos ni sus
+ * fragmentos guardan el suyo (docs/02 §7.2, docs/03 §2.3), así que lo leído al retomarla con el código nuevo
+ * contaría como del viejo.
+ *
+ * @param installedVersionCode el `versionCode` de la app que corre ahora: el mismo que `deviceContext` da
+ *   a cada sesión que se abre, y no puede cambiar sin matar el proceso, que es lo que hace Android al
+ *   actualizarla.
  */
 class SessionLifecycle(
     private val sessions: SessionRepository,
     private val clock: Clock,
     private val ids: IdSource,
+    private val installedVersionCode: Int,
 ) {
     /**
      * Crea una sesión sobre [material] y la guarda abierta, con los agregados a cero.
@@ -155,6 +165,9 @@ class SessionLifecycle(
      * cambió, la fila de docs/03 §2.3 ya no la describe: se cierra como incompleta y devuelve null
      * para que el lector abra otra en la misma palabra, como con G12. Si no, el ahorro de batería
      * activo ahora la marca igual que la habría marcado al empezar.
+     *
+     * La versión de la app no se mira aquí: una sesión de otra versión no llega, porque quien retoma la
+     * lee después de [closeExpired], que ya la ha cerrado, y se trata como una caducada.
      */
     suspend fun resume(
         session: SessionRecord,
@@ -178,9 +191,17 @@ class SessionLifecycle(
      * quien retoma sin pasar por el inicio —una pantalla restaurada encima de él, un paso de una sesión
      * con plan—, **antes** de leer la sesión: pasados los 30 minutos, una sesión no se retoma por ningún
      * camino. Con plan, [finish] la cierra completa si ningún paso quedó abandonado (regla D1a).
+     *
+     * Cierra igual, y por los mismos caminos, las abiertas con otra versión de la app que la instalada
+     * ([installedVersionCode]), tengan la actividad que tengan (07-10-2026). Actualizar mata el proceso, así
+     * que la sesión que se dejó a medias solo se puede retomar desde una pantalla nueva o restaurada, y todas
+     * pasan por aquí antes de leerla: lo que lean después es otra sesión, con la versión de ahora. Retomarla
+     * dejaría los pasos y los fragmentos que se leyeran con el código nuevo bajo el `appVersionCode` de la
+     * fila, que es el de cuando se abrió (docs/02 §7.2).
      */
     suspend fun closeExpired() {
         sessions.openBefore(clock.instant().minus(RESUME_WINDOW)).forEach { finish(it, completed = false) }
+        sessions.openWithOtherVersion(installedVersionCode).forEach { finish(it, completed = false) }
     }
 
     /**
@@ -188,7 +209,7 @@ class SessionLifecycle(
      * [RESUME_WINDOW] —su comienzo, el cierre de un fragmento o el final de un paso, no solo
      * `startedAt` (docs/10 §103, precisado al abrir la fase 6)—. Las que llevan más sin actividad se
      * cierran aquí como incompletas (§103b+d) con [closeExpired], que pasa por [finish] y cierra con
-     * ellas su paso 0.
+     * ellas su paso 0; y con ellas, las que se abrieron con otra versión de la app.
      *
      * Una del modo 1 no se ofrece nunca, con o sin marcapasos: lo que mide es el tiempo de un tirón
      * hasta «he terminado», y ese cronómetro no se puede retomar. Si quedó abierta —la app murió a

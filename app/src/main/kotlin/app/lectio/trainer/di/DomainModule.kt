@@ -1,5 +1,7 @@
 package app.lectio.trainer.di
 
+import android.content.Context
+import app.lectio.core.ui.presentation.installedVersionCode
 import app.lectio.domain.IdSource
 import app.lectio.domain.ImportPastedText
 import app.lectio.domain.NanoTimeSeedSource
@@ -20,6 +22,7 @@ import app.lectio.tracking.api.NoOpGazeSource
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.time.Clock
 import javax.inject.Singleton
@@ -81,10 +84,12 @@ object DomainModule {
         clock: Clock,
     ): RecordConventionalBlock = RecordConventionalBlock(sessions, ids, clock)
 
+    /** Con la versión instalada, que cierra al retomar las sesiones abiertas con otra (docs/02 §7.2). */
     @Provides
     fun sessionLifecycle(
         sessions: SessionRepository,
         clock: Clock,
         ids: IdSource,
-    ): SessionLifecycle = SessionLifecycle(sessions, clock, ids)
+        @ApplicationContext context: Context,
+    ): SessionLifecycle = SessionLifecycle(sessions, clock, ids, installedVersionCode(context))
 }

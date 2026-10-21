@@ -14,8 +14,9 @@
 #    la del APK.
 #  - Lo instalado es un commit: exige los ficheros versionados sin cambios y sin ficheros nuevos sin seguimiento
 #    en lo que se compila, y deja la etiqueta movil-v<N> en el commit compilado. Cada sesión guarda ese N
-#    (appVersionCode), y es lo que dice después con qué código se abrió; por eso un N ya instalado no se vuelve
-#    a usar para otro commit, y no se instala un commit que no contenga lo último instalado.
+#    (appVersionCode), y es lo que dice después con qué código se leyó: la app no retoma con otro N una sesión
+#    que se dejó a medias, la cierra. Por eso un N ya instalado no se vuelve a usar para otro commit, y no se
+#    instala un commit que no contenga lo último instalado.
 #  - Antes de actualizar, copia al PC lo que hay en Documents/Lectio del móvil, donde la app deja su copia
 #    diaria, y guarda cada APK instalado, para poder reinstalar exactamente esa versión.
 #
@@ -458,12 +459,7 @@ Instalada Lectio 0.$TARGET en $MODEL.
   El APK, por si hay que reinstalar exactamente esta: $COPIAS/apk/lectio-0.$TARGET-${HEAD_SHA:0:9}.apk
   Sube el commit y la etiqueta para no perderlos:  git push origin HEAD $PREFIX$TARGET
 EOF
-if [[ "$INSTALLED_CODE" -gt 0 ]]; then
-  cat << EOF
-  Una sesión que dejaste a medias antes de actualizar se puede retomar, pero guarda la versión con que se abrió:
-  lo leído en ella desde ahora contará como de la $INSTALLED_CODE.
-EOF
-else
+if [[ "$INSTALLED_CODE" -eq 0 ]]; then
   cat << EOF
 
 Primera vez en $EL_D:

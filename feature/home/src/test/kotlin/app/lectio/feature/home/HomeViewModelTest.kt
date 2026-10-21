@@ -120,7 +120,8 @@ class HomeViewModelTest {
         viewModel(sessions).onResumed()
         advanceUntilIdle()
 
-        sessions.calls shouldContainExactly listOf("openBefore", "latestOpenSince", "closedWithoutOutcome")
+        sessions.calls shouldContainExactly
+            listOf("openBefore", "openWithOtherVersion", "latestOpenSince", "closedWithoutOutcome")
     }
 
     @Test
@@ -342,7 +343,7 @@ internal fun homeViewModel(
         observeBookProgress = ObserveBookProgress(ObserveTextOverview(texts, sessions), sessions),
         profiles = profiles,
         levelTable = LevelTable(),
-        lifecycle = SessionLifecycle(sessions, clock, ids),
+        lifecycle = SessionLifecycle(sessions, clock, ids, installedVersionCode = 1),
         nextStep = NextStep(sessions),
         applyPending = ApplyPendingOutcomes(sessions, apply),
         covers = covers,
@@ -412,6 +413,11 @@ internal class HomeSessions(
         calls += "openBefore"
         openBeforeFailure?.let { throw it }
         return expired
+    }
+
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> {
+        calls += "openWithOtherVersion"
+        return listOfNotNull(open?.takeIf { it.isOpen && it.appVersionCode != appVersionCode })
     }
 
     override suspend fun close(

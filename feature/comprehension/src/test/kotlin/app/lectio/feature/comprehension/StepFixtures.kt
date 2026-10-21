@@ -254,7 +254,12 @@ internal fun stepViewModel(
         prepareStep = PrepareStepQuestions(sessions, texts, questions, prepare, clock),
         scoreStep = ScoreStepQuestions(sessions, questions, settings, clock),
         scheduleRetention = ScheduleRetention(probes, probes, probes.ids),
-        lifecycle = SessionLifecycle(sessions, clock, IdSource { error("cerrar una sesión no abre ninguna") }),
+        lifecycle = SessionLifecycle(
+            sessions,
+            clock,
+            IdSource { error("cerrar una sesión no abre ninguna") },
+            installedVersionCode = 1,
+        ),
         clock = clock,
     )
 }
@@ -290,6 +295,9 @@ internal class StepSessions(
 
     override suspend fun openBefore(before: Instant): List<SessionRecord> =
         listOfNotNull(session).filter { it.isOpen && activityOf(it) < before }
+
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> =
+        listOfNotNull(session).filter { it.isOpen && it.appVersionCode != appVersionCode }
 
     override suspend fun close(
         closed: SessionRecord,
