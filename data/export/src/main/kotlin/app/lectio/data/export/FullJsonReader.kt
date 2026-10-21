@@ -47,7 +47,7 @@ data class ParsedBackup(
     val appVersionCode: Int,
     /**
      * La versión de `lectio.db` **que declara el fichero**, también cuando se ha subido: un volcado de la
-     * v10 dice 10 aquí aunque [data] ya venga en los registros de la v12. Es lo que el fichero es; lo que
+     * v10 dice 10 aquí aunque [data] ya venga en los registros de la v13. Es lo que el fichero es; lo que
      * se hizo con él lo dice [FullJsonReader].
      */
     val lectioSchemaVersion: Int,
@@ -79,8 +79,8 @@ sealed interface BackupRefusal {
      * medida—. Migrar un fichero de copia de seguridad es un trabajo aparte, y hasta que exista es
      * más honesto no restaurar que restaurar mal.
      *
-     * **Ese trabajo existe para dos versiones: la v10 (fase 9) y la v11 (fase 11).** Un volcado de una de
-     * ellas se lee y se sube, salto a salto, con los mismos valores que escribe la migración de la base
+     * **Ese trabajo existe para tres versiones: la v10 (fase 9), la v11 (fase 11) y la v12.** Un volcado de
+     * una de ellas se lee y se sube, salto a salto, con los mismos valores que escribe la migración de la base
      * —ver [FullJsonReader]—, porque cada columna nueva tiene un valor que **no se deduce** sino que es el
      * hecho de la versión de antes, o su centinela. Cualquier otra versión sigue saliendo por aquí.
      */
@@ -110,11 +110,11 @@ sealed interface BackupParse {
  * fichero sea un volcado de Lectio, que su esquema sea el que esta versión entiende, y que cada
  * tabla se pueda leer con los registros actuales.
  *
- * **Un volcado de la v10 o de la v11 se acepta y se sube** (fase 9, H14; fase 11). Sin esto, cada
+ * **Un volcado de la v10, de la v11 o de la v12 se acepta y se sube** (fase 9, H14; fase 11; v13). Sin esto, cada
  * `lectio-full.json` escrito antes de actualizar —la copia diaria incluida— habría dejado de restaurarse
  * el día de la actualización, y la única salida habría sido pedir una exportación nueva nada más instalar.
  * Cada subida es **explícita y es la misma que la migración de la base**, columna a columna, y se
- * encadenan: uno de la v10 pasa por las dos.
+ * encadenan: uno de la v10 pasa por las tres.
  *
  * La de la v10 a la v11 (`MIGRATION_10_11`):
  *
@@ -140,11 +140,18 @@ sealed interface BackupParse {
  *    lector estricto no podría ni construir el registro;
  *  - `bookmarks` y `highlights` llegan vacías: no se podía marcar ni subrayar antes de la v12.
  *
+ * La de la v12 a la v13 (`MIGRATION_12_13`):
+ *
+ *  - en la configuración congelada de cada sesión **y de cada paso**, `continuousScroll` es nulo: «no se
+ *    registró» si el lector cómodo desplazó el texto. Se escribe en el JSON antes de leerlo, por lo mismo
+ *    que los cuatro de la v12, y no hay nada más que subir: ninguna tabla nueva, ninguna otra columna.
+ *
  * Y cada versión se lee **con sus reglas**, igual de estricto que las demás: un volcado que dice ser de la
  * v11 y trae una columna o una tabla que la v11 no tenía —también una de las cuatro de dentro de la
  * configuración congelada— no es de la v11, y se rechaza por esa tabla ([BackupRefusal.BrokenTable]) en
- * vez de pisar lo que trae con los valores de la subida. Lo mismo uno de la v10 con algo de la v11 o de la
- * v12. Cualquier otra versión sigue saliendo por [BackupRefusal.WrongSchema].
+ * vez de pisar lo que trae con los valores de la subida. Lo mismo uno de la v10 con algo de la v11, de la
+ * v12 o de la v13, y uno de la v12 que ya trae `continuousScroll`. Cualquier otra versión sigue saliendo
+ * por [BackupRefusal.WrongSchema].
  */
 object FullJsonReader {
     /**
@@ -170,7 +177,14 @@ object FullJsonReader {
     )
 
     /**
-     * Las subidas que hay escritas, una por salto de versión: la de la v10 a la v11 y la de la v11 a la v12.
+     * Lo que `MIGRATION_12_13` escribe en el campo nuevo de la configuración congelada (`cfg_continuousScroll
+     * INTEGER`, sin valor): nulo, «no se registró». Va antes de [UPGRADES] por lo mismo que [CONFIG_V12].
+     */
+    private val CONFIG_V13: Map<String, JsonElement> = mapOf("continuousScroll" to JsonNull)
+
+    /**
+     * Las subidas que hay escritas, una por salto de versión: de la v10 a la v11, de la v11 a la v12 y de la
+     * v12 a la v13.
      *
      * Son **las mismas que las migraciones de la base**, y no por casualidad: un volcado de la versión N
      * es la base de la versión N en otro formato, así que lo que la migración escribe en cada fila es lo
@@ -223,6 +237,17 @@ object FullJsonReader {
                 highlights = emptyList(),
             )
         },
+        SchemaUpgrade(
+            from = 12,
+            newColumns = emptyMap(),
+            newTables = emptySet(),
+            // El único campo nuevo va dentro de la configuración congelada de cada sesión y de cada paso, y se
+            // inyecta antes de leer con el nulo de la migración; leído así, no queda nada que transformar.
+            newNestedColumns = listOf(
+                NestedColumns(table = "sessions", field = "config", values = CONFIG_V13),
+                NestedColumns(table = "steps", field = "config", values = CONFIG_V13),
+            ),
+        ) { data -> data },
     )
 
     /**

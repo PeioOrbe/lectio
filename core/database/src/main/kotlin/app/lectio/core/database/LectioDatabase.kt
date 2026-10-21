@@ -110,6 +110,10 @@ import java.time.Clock
  * la configuración congelada, el interlineado, el justificado, los guiones y la animación de página, en
  * `session` y en `session_step`— y dos tablas que nacen vacías: `bookmark` y `highlight`, los marcadores
  * y subrayados de un libro. Otra vez **una** migración para toda la fase.
+ *
+ * Versión 13 (el lector cómodo, después de la fase 11): un campo más de la configuración congelada, si el
+ * lector cómodo desplazó el texto en vez de pasar página (`cfg_continuousScroll`), en `session` y en
+ * `session_step`, con [MIGRATION_12_13]. Ninguna tabla nueva.
  */
 @Database(
     entities = [
@@ -227,7 +231,7 @@ abstract class LectioDatabase : RoomDatabase() {
     abstract fun dashboardDao(): DashboardDao
 
     companion object {
-        const val VERSION = 12
+        const val VERSION = 13
         const val NAME = "lectio.db"
 
         /** El perfil que todas las sesiones llevan desde la v1 (hueco G7): `SessionLifecycle.LOCAL_PROFILE`. */
@@ -582,6 +586,23 @@ abstract class LectioDatabase : RoomDatabase() {
         }
 
         /**
+         * La v13: si el lector cómodo **desplazó el texto** en vez de pasar página, el campo
+         * `continuousScroll` de la configuración congelada, en `session` y en `session_step` (CLAUDE.md,
+         * regla 6). Llega **nulo** a todas las filas que ya había, y es un centinela, «no se registró», como
+         * los tres booleanos de la v12: las sesiones cómodas de antes pasaban página, porque no había otra
+         * forma, y las demás no desplazan nada, pero un false sería deducirlo y escribir una medida que nadie
+         * tomó. Lo que sí se sabe lo dice el modo de la fila.
+         *
+         * Solo `ALTER TABLE … ADD COLUMN` sin `DEFAULT`, que el SQLite de la API 26 admite, sin `UPDATE` y sin
+         * recrear ninguna tabla: de `session` cuelgan en CASCADE sus pasos y sus fragmentos.
+         */
+        val MIGRATION_12_13: Migration = object : Migration(12, 13) {
+            override fun migrate(connection: SQLiteConnection) {
+                ALTER_V13.forEach(connection::execSQL)
+            }
+        }
+
+        /**
          * Todas las migraciones, en orden, una por salto de versión, con la v5 → v6 sobre [clock].
          * Es la **única** lista: [build] registra esta y [MIGRATIONS] es esta con el reloj del
          * sistema. Hubo dos copias a mano y la guarda de la regla 3 (`cadaSaltoDeVersionTieneSuMigracion`)
@@ -600,6 +621,7 @@ abstract class LectioDatabase : RoomDatabase() {
             MIGRATION_9_10,
             MIGRATION_10_11,
             MIGRATION_11_12,
+            MIGRATION_12_13,
         )
 
         /** [migrations] con el reloj del sistema: lo que corre en el móvil. */
@@ -1207,6 +1229,15 @@ private val ALTER_V12: List<String> = listOf(
         "ALTER TABLE `$table` ADD COLUMN `cfg_hyphenated` INTEGER",
         "ALTER TABLE `$table` ADD COLUMN `cfg_pageTurnAnimated` INTEGER",
     )
+}
+
+/**
+ * La columna de la v13 (el porqué de su valor, en el KDoc de `MIGRATION_12_13`): un booleano que admite nulo,
+ * así que se añade sin `DEFAULT` y nace nulo en las filas que ya había. Igual en `session` y en `session_step`,
+ * que llevan la misma configuración congelada con el mismo prefijo. Ningún índice: nada filtra por ella.
+ */
+private val ALTER_V13: List<String> = listOf("session", "session_step").map { table ->
+    "ALTER TABLE `$table` ADD COLUMN `cfg_continuousScroll` INTEGER"
 }
 
 private val INDEX_V7 = listOf(

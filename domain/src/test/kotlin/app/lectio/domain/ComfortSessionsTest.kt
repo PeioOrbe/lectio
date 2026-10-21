@@ -3,6 +3,7 @@ package app.lectio.domain
 import app.lectio.core.model.ComfortMargins
 import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.FontFamilyId
+import app.lectio.core.model.PageTurnMode
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionConfigSnapshot
@@ -319,12 +320,19 @@ class ComfortSessionsTest : StringSpec({
             "justificado" to base.copy(comfort = base.comfort.copy(justified = false)),
             "guiones" to base.copy(comfort = base.comfort.copy(hyphenated = false)),
             "animación" to base.copy(comfort = base.comfort.copy(pageAnimation = false)),
+            "desplazamiento continuo" to base.copy(comfort = base.comfort.copy(pageTurn = PageTurnMode.SCROLL)),
             "margen resuelto" to base.copy(marginDp = 40),
         ).forEach { (what, other) ->
             withClue(what) {
                 base.differsFrom(other) shouldBe true
                 other.differsFrom(base) shouldBe true
             }
+        }
+        withClue("en desplazamiento continuo no hay paso de página: el interruptor de la animación no reabre nada") {
+            val scrolling = base.copy(comfort = base.comfort.copy(pageTurn = PageTurnMode.SCROLL))
+            val withoutAnimation = scrolling.copy(comfort = scrolling.comfort.copy(pageAnimation = false))
+            scrolling.differsFrom(withoutAnimation) shouldBe false
+            withoutAnimation.differsFrom(scrolling) shouldBe false
         }
     }
 })

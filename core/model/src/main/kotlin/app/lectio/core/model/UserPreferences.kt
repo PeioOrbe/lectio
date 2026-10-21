@@ -280,9 +280,9 @@ object FontFamilyId {
  * se cambian en el panel «Aa» del propio lector.
  *
  * Todo lo que pinta la página se congela en la sesión cómoda con [asComfort] (CLAUDE.md, regla 6): el
- * tema, la letra, el tamaño, el interlineado, los márgenes ya resueltos, el justificado, los guiones y la
- * animación del paso de página. **Las teclas de volumen no**: no cambian lo que se ve, solo cómo se pasa
- * la página, y el lector cómodo no tiene ritmo que medir (G586).
+ * tema, la letra, el tamaño, el interlineado, los márgenes ya resueltos, el justificado, los guiones, si se
+ * pasa página o se desplaza el texto y la animación del paso de página. **Las teclas de volumen no**: no
+ * cambian lo que se ve, solo cómo se pasa la página, y el lector cómodo no tiene ritmo que medir (G586).
  *
  * [coherent] acota el tamaño al intervalo de [ComfortLimits], lleva el interlineado al ofrecido más
  * cercano y devuelve una letra que el lector cómodo no ofrece a [FontFamilyId.LITERATA].
@@ -302,11 +302,42 @@ data class ComfortPreferences(
     val justified: Boolean = true,
     /** Partición de palabras con guion al final del renglón, con el idioma del texto (G604). */
     val hyphenated: Boolean = true,
-    /** Si el paso de página se anima; sin animación, la página cambia de golpe. */
+    /**
+     * Cómo se avanza por el texto: pasando página, que es lo de fábrica y lo que hacía el lector cómodo
+     * hasta la v13, o en desplazamiento continuo. Se congela en la sesión (`continuousScroll`).
+     */
+    val pageTurn: PageTurnMode = PageTurnMode.PAGES,
+    /**
+     * Si el paso de página se anima; sin animación, la página cambia de golpe. Solo dice algo cuando se
+     * pasa página: en desplazamiento continuo no hay paso que animar, y lo que se congela entonces es false
+     * ([animatesPageTurns]).
+     */
     val pageAnimation: Boolean = true,
     /** Si las teclas de volumen pasan página. No va a la sesión: no cambia lo que se ve. */
     val volumeKeys: Boolean = false,
-)
+) {
+    /**
+     * Si de verdad se anima algún paso de página: con [pageAnimation] encendido **y** pasando página. Es lo que
+     * congela [asComfort] en `pageTurnAnimated`, porque lo congelado es lo pintado: en desplazamiento continuo
+     * no se pasa ninguna página, y decir que se animó sería afirmar lo que no ocurrió.
+     */
+    val animatesPageTurns: Boolean
+        get() = pageAnimation && pageTurn == PageTurnMode.PAGES
+}
+
+/**
+ * Cómo avanza el lector cómodo por el texto (v13). Se guarda en el Proto con una correspondencia **explícita**
+ * de cada valor, nunca por su ordinal (G433), como [ComfortMargins], y en la sesión como un booleano
+ * (`SessionConfigSnapshot.continuousScroll`): el RSVP y la página de los modos 1 y 5 no son ninguno de los
+ * dos, y un booleano sí puede decir de ellos lo que hacen, que es no desplazar el texto.
+ */
+enum class PageTurnMode {
+    /** Una página entera cada vez, con el gesto o las zonas de toque: lo de fábrica. */
+    PAGES,
+
+    /** El texto corre hacia arriba y hacia abajo bajo el dedo, sin páginas, como una web. */
+    SCROLL,
+}
 
 /**
  * Los tres márgenes laterales del lector cómodo, con su anchura en dp. El valor que se congela en la

@@ -28,6 +28,12 @@ import app.lectio.core.model.SessionConfigSnapshot
  *  - la apariencia —letra, tema, colores, márgenes, guía central—, que es un confusor longitudinal y
  *    no una condición, y que el diccionario manda buscar en `lectio-full.json`.
  *
+ * **El desplazamiento continuo entra** (v13), aunque venga del lector cómodo y se parezca a la apariencia:
+ * `cfg_continuous_scroll` no dice cómo se ve el texto sino **cómo se recorre**, como `cfg_column_count`
+ * dice cómo se reparte. Dos filas `COMFORT` con el mismo `nominal_wpm` —el 0 de una lectura sin velocidad
+ * pedida—, una pasando página y otra desplazando, son lecturas distintas, y nada más en el paquete lo dice.
+ * Por eso va justo detrás de `cfg_column_count`: las dos son la maqueta de la página.
+ *
  * La excepción son las **dos de la agrupación**, `cfg_chunk_timing_id` y su
  * `cfg_chunk_fixed_cost_millis`, que parecen parámetros y no lo son: el reparto del tiempo de un
  * bloque agrupado no se guarda en ninguna tabla **porque se recalcula desde el snapshot**
@@ -36,7 +42,7 @@ import app.lectio.core.model.SessionConfigSnapshot
  * la app, que es para lo que existe el paquete.
  *
  * Lo que queda fuera **no se pierde**: el snapshot entero viaja en `lectio-full.json`, y el `README`
- * del paquete lo dice con esas palabras. Esto son once columnas para no tener que abrir el volcado
+ * del paquete lo dice con esas palabras. Esto son doce columnas para no tener que abrir el volcado
  * cada vez que hay que saber qué condición fue una fila.
  *
  * **Van al final de las dos cabeceras y en el mismo orden en las dos** (docs/03 §5): un script que
@@ -47,6 +53,7 @@ object ConfigCsv {
     val HEADER = listOf(
         "cfg_timing_mode",
         "cfg_column_count",
+        "cfg_continuous_scroll",
         "cfg_words_per_fixation",
         "cfg_fixations_per_line",
         "cfg_guide_level",
@@ -62,11 +69,14 @@ object ConfigCsv {
      * Las celdas de [config], en el orden de [HEADER].
      *
      * `cfg_orp_proportion` queda **vacía** cuando la estrategia no es proporcional, que es lo que
-     * dice [CsvRow.number] de un nulo: no hay proporción que mirar, no es una proporción de 0.
+     * dice [CsvRow.number] de un nulo: no hay proporción que mirar, no es una proporción de 0. Y
+     * `cfg_continuous_scroll`, vacía en una fila anterior a la v13, que no lo registró: «no se sabe», que
+     * no es el `0` de una lectura que pasó página.
      */
     fun cells(config: SessionConfigSnapshot): List<String> = CsvRow()
         .text(config.timingMode.name)
         .int(config.columnCount)
+        .flag(config.continuousScroll)
         .int(config.wordsPerFixation)
         .int(config.fixationsPerLine)
         .int(config.guideLevel)

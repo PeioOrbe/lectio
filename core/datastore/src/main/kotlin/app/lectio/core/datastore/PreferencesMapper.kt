@@ -3,6 +3,7 @@ package app.lectio.core.datastore
 import app.lectio.core.model.AppThemeMode
 import app.lectio.core.model.ComfortMargins
 import app.lectio.core.model.ComfortPreferences
+import app.lectio.core.model.PageTurnMode
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionPlanKind
@@ -228,7 +229,7 @@ internal object PreferencesMapper {
         p.deferredRetentionAutoDisabledAt?.let { deferredRetentionAutoDisabledAtMillis = it.toEpochMilli() }
         p.deferredRetentionSkipsCountedFrom?.let { deferredRetentionSkipsCountedFromMillis = it.toEpochMilli() }
         // el lector cómodo, todos y siempre: no hay null que omitir. El tema va por la misma correspondencia
-        // que el del lector; los márgenes, por la suya, escrita a mano (G433)
+        // que el del lector; los márgenes y el modo de pasar página, por la suya, escrita a mano (G433)
         comfortTheme = readerThemeProtoOf(p.comfort.theme)
         comfortFont = p.comfort.font
         comfortFontSizeSp = p.comfort.fontSizeSp
@@ -236,6 +237,7 @@ internal object PreferencesMapper {
         comfortMargins = comfortMarginsProtoOf(p.comfort.margins)
         comfortJustified = p.comfort.justified
         comfortHyphenated = p.comfort.hyphenated
+        comfortPageTurn = comfortPageTurnProtoOf(p.comfort.pageTurn)
         comfortPageAnimation = p.comfort.pageAnimation
         comfortVolumeKeys = p.comfort.volumeKeys
         watchedFolderUri = p.watchedFolderUri
@@ -255,6 +257,7 @@ internal object PreferencesMapper {
         margins = comfortMarginsOf(s.comfortMargins.takeIf { s.hasComfortMargins() }) ?: d.margins,
         justified = if (s.hasComfortJustified()) s.comfortJustified else d.justified,
         hyphenated = if (s.hasComfortHyphenated()) s.comfortHyphenated else d.hyphenated,
+        pageTurn = pageTurnModeOf(s.comfortPageTurn.takeIf { s.hasComfortPageTurn() }) ?: d.pageTurn,
         pageAnimation = if (s.hasComfortPageAnimation()) s.comfortPageAnimation else d.pageAnimation,
         volumeKeys = if (s.hasComfortVolumeKeys()) s.comfortVolumeKeys else d.volumeKeys,
     )
@@ -337,4 +340,21 @@ private fun comfortMarginsProtoOf(margins: ComfortMargins): ComfortMarginsProto 
     ComfortMargins.NARROW -> ComfortMarginsProto.COMFORT_MARGINS_NARROW
     ComfortMargins.MEDIUM -> ComfortMarginsProto.COMFORT_MARGINS_MEDIUM
     ComfortMargins.WIDE -> ComfortMarginsProto.COMFORT_MARGINS_WIDE
+}
+
+/**
+ * Cómo avanza el lector cómodo (v13), valor a valor y escrito a mano en las dos direcciones, como los
+ * márgenes (G433). null para el sin especificar y para un número que no conoce, que se leen como el de
+ * fábrica: pasar página.
+ */
+private fun pageTurnModeOf(proto: ComfortPageTurnProto?): PageTurnMode? = when (proto) {
+    ComfortPageTurnProto.COMFORT_PAGE_TURN_PAGES -> PageTurnMode.PAGES
+    ComfortPageTurnProto.COMFORT_PAGE_TURN_SCROLL -> PageTurnMode.SCROLL
+    else -> null
+}
+
+/** La vuelta de [pageTurnModeOf], también escrita a mano. */
+private fun comfortPageTurnProtoOf(mode: PageTurnMode): ComfortPageTurnProto = when (mode) {
+    PageTurnMode.PAGES -> ComfortPageTurnProto.COMFORT_PAGE_TURN_PAGES
+    PageTurnMode.SCROLL -> ComfortPageTurnProto.COMFORT_PAGE_TURN_SCROLL
 }

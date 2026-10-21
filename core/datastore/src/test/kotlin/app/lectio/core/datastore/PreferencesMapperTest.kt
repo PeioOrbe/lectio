@@ -6,6 +6,7 @@ import app.lectio.core.model.ComfortMargins
 import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.EyeDistanceLimits
 import app.lectio.core.model.FontFamilyId
+import app.lectio.core.model.PageTurnMode
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionPlanKind
@@ -356,10 +357,11 @@ class PreferencesMapperTest : StringSpec({
             Arb.float(-10f..80f, includeNaNs = false),
             Arb.float(0f..4f, includeNaNs = false),
             Arb.enum<ComfortMargins>(),
+            Arb.enum<PageTurnMode>(),
             Arb.boolean(),
             Arb.string(0..80, "content:/%ABCabcñ0123456789.-_"),
             documentIds,
-        ) { theme, font, size, lineHeight, margins, flag, uri, seen ->
+        ) { theme, font, size, lineHeight, margins, turn, flag, uri, seen ->
             val prefs = UserPreferences(
                 comfort = ComfortPreferences(
                     theme = theme,
@@ -369,6 +371,7 @@ class PreferencesMapperTest : StringSpec({
                     margins = margins,
                     justified = flag,
                     hyphenated = !flag,
+                    pageTurn = turn,
                     pageAnimation = flag,
                     volumeKeys = !flag,
                 ),
@@ -400,6 +403,35 @@ class PreferencesMapperTest : StringSpec({
             ).comfort.margins shouldBe ComfortMargins.MEDIUM
             PreferencesMapper.toPreferences(userSettings { comfortMarginsValue = 99 }).comfort.margins shouldBe
                 ComfortMargins.MEDIUM
+        }
+    }
+
+    // Como los márgenes (G433), y por lo mismo: cada modo de pasar página tiene su valor del proto, nombrado y
+    // no deducido del orden, y lo que el proto no sabe decir se lee como pasar página, lo de fábrica (v13).
+    "cada modo de pasar página del lector cómodo se guarda con su valor del proto y vuelve como el mismo" {
+        val expected = mapOf(
+            PageTurnMode.PAGES to (ComfortPageTurnProto.COMFORT_PAGE_TURN_PAGES to 1),
+            PageTurnMode.SCROLL to (ComfortPageTurnProto.COMFORT_PAGE_TURN_SCROLL to 2),
+        )
+        withClue("un modo nuevo necesita su fila aquí, con el número que le dé el proto") {
+            expected.keys shouldBe PageTurnMode.entries.toSet()
+        }
+        expected.forEach { (mode, stored) ->
+            val (value, number) = stored
+            withClue(mode) {
+                val proto = PreferencesMapper.toProto(UserPreferences(comfort = ComfortPreferences(pageTurn = mode)))
+                proto.comfortPageTurn shouldBe value
+                proto.comfortPageTurnValue shouldBe number
+                val back = PreferencesMapper.toPreferences(userSettings { comfortPageTurnValue = number })
+                back.comfort.pageTurn shouldBe mode
+            }
+        }
+        withClue("el sin especificar y un número que no conoce dan pasar página, no un modo inventado") {
+            PreferencesMapper.toPreferences(
+                userSettings { comfortPageTurn = ComfortPageTurnProto.COMFORT_PAGE_TURN_UNSPECIFIED },
+            ).comfort.pageTurn shouldBe PageTurnMode.PAGES
+            PreferencesMapper.toPreferences(userSettings { comfortPageTurnValue = 99 }).comfort.pageTurn shouldBe
+                PageTurnMode.PAGES
         }
     }
 
@@ -459,6 +491,7 @@ class PreferencesMapperTest : StringSpec({
                     margins = ComfortMargins.WIDE,
                     justified = false,
                     hyphenated = false,
+                    pageTurn = PageTurnMode.SCROLL,
                     pageAnimation = false,
                     volumeKeys = true,
                 ),
@@ -474,6 +507,7 @@ class PreferencesMapperTest : StringSpec({
             .clearComfortMargins()
             .clearComfortJustified()
             .clearComfortHyphenated()
+            .clearComfortPageTurn()
             .clearComfortPageAnimation()
             .clearComfortVolumeKeys()
             .clearWatchedFolderUri()
@@ -481,6 +515,7 @@ class PreferencesMapperTest : StringSpec({
             .build()
         old.hasComfortTheme().shouldBeFalse()
         old.hasComfortMargins().shouldBeFalse()
+        old.hasComfortPageTurn().shouldBeFalse()
         old.hasWatchedFolderUri().shouldBeFalse()
         old.watchedFolderSeenCount shouldBe 0
         val prefs = PreferencesMapper.toPreferences(old)

@@ -15,7 +15,8 @@ import kotlinx.serialization.Serializable
  * [confidenceRatingEnabled] (auditor-datos, 19-09-2026). De la fase 3: [questionsPerBlock] y
  * [optionCount], que son lo que hace falta para volver a calcular una comprensión corregida. De la
  * fase 11 (v12, G588): [lineHeightEm], [justified], [hyphenated] y [pageTurnAnimated], que el lector
- * cómodo deja elegir y que hasta entonces eran constantes del código sin guardar. Sin valor por defecto,
+ * cómodo deja elegir y que hasta entonces eran constantes del código sin guardar. Y de la v13:
+ * [continuousScroll], si el lector cómodo desplazó el texto en vez de pasar página. Sin valor por defecto,
  * como los demás: quien construye un snapshot dice lo que se pintó, y las filas anteriores llevan su
  * centinela ([LINE_HEIGHT_NOT_RECORDED] y null).
  */
@@ -115,6 +116,15 @@ data class SessionConfigSnapshot(
      * 5 guardan false, que es lo que hacen. **null = no se registró** (filas anteriores a la v12).
      */
     val pageTurnAnimated: Boolean?,
+    // --- cómo se avanza por el texto (v13) ---
+    /**
+     * Si el texto corrió en **desplazamiento continuo** en vez de pasar página: solo puede hacerlo el lector
+     * cómodo, con [ComfortPreferences.pageTurn] en [PageTurnMode.SCROLL]. El RSVP y la página de los modos 1
+     * y 5 guardan false, que es lo que hacen: no desplazan nada. **null = no se registró**: las filas
+     * anteriores a la v13. Las cómodas de entonces pasaban página, porque no había otra forma, pero eso es
+     * deducirlo, y el centinela no deduce (mismo argumento que [lineHeightEm]).
+     */
+    val continuousScroll: Boolean?,
 ) {
     companion object {
         /**
@@ -185,11 +195,12 @@ data class SessionConfigSnapshot(
             questionsPerBlock = prefs.questionsPerBlock,
             optionCount = prefs.optionCount,
             // lo que pinta el RSVP, que no son ajustes sino constantes del código: una palabra sola no
-            // se justifica, no se parte y no pasa página
+            // se justifica, no se parte, no pasa página y no se desplaza
             lineHeightEm = RsvpText.LINE_HEIGHT_EM,
             justified = false,
             hyphenated = false,
             pageTurnAnimated = false,
+            continuousScroll = false,
         )
 
         /** El centinela de [lineHeightEm] en las filas anteriores a la v12: no se registró. */

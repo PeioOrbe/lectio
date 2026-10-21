@@ -89,6 +89,14 @@ class SessionDaoTest {
         db.sessionDao().insertReading(paged)
         db.sessionDao().get("s2")!!.config shouldBe page
         db.sessionDao().step("s2", 0)!!.config shouldBe page
+
+        // y el de la v13, el desplazamiento continuo, con sus tres valores: true, false y «no se registró»
+        listOf(true, false, null).forEachIndexed { i, scroll ->
+            val scrolled = page.copy(continuousScroll = scroll)
+            db.sessionDao().insertReading(sessionEntity(id = "s3-$i").copy(config = scrolled))
+            db.sessionDao().get("s3-$i")!!.config shouldBe scrolled
+            db.sessionDao().step("s3-$i", 0)!!.config shouldBe scrolled
+        }
     }
 
     @Test
