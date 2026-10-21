@@ -316,7 +316,7 @@ if [[ "$INSTALLED_CODE" -gt 0 ]]; then
     die "La Lectio $DEL_D está firmada con otra clave (${INSTALLED_DIGEST:-sin firma legible})." \
       "Ninguna versión firmada con la de Lectio puede entrar encima: Android exige la misma clave." \
       "NO la desinstales para «arreglarlo»: desinstalar borra sus datos. Antes, lee docs/02 §7.6: si tiene" \
-      "Ajustes → Datos, «Exportar el volcado (.json)» guarda lo que esta versión puede restaurar (volcados v10 y v11)."
+      "Ajustes → Datos, «Exportar el volcado (.json)» guarda lo que esta versión puede restaurar (volcados v10, v11 y v12)."
   fi
   echo "Firma de la instalada: la de Lectio."
 fi

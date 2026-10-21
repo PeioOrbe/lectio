@@ -257,6 +257,7 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Correcciones
 
+- **feature/reader:** el aviso de parar la lectura de corrido ya no habla de la lista de trozos (91165049)
 - **feature/library, feature/reader:** lo que vio el recorrido en el emulador (5457fd76)
 - lo que encontraron el barrido de honestidad, el auditor de datos y la revisión de cierre de la fase 11 (cd1dc210)
 - **data/export, data/library:** read_in_pages_before delante del bloque cfg_*, y el estilo de la carpeta vigilada (c93b486f)
@@ -553,6 +554,7 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Tests
 
+- **data/sessions:** la relectura en páginas del paquete deja palabras leídas (c41db5c8)
 - **feature/stats:** la etiqueta del objetivo en horizontal (9b7865b8)
 - las capturas de la ficha nueva, el inicio y el índice con portada (d2a266b2)
 - las capturas con la paleta nueva (5a01fd68)
@@ -617,6 +619,10 @@ Se regenera al cerrar cada fase y al etiquetar una versión.
 
 ### Documentación
 
+- el modelo de datos, la ingesta y los módulos de la fase 11 (4a012df1)
+- el recuento final del CI y «no es una medida» en la cabecera de la fase 11 (d6988c9e)
+- las decisiones y las conjeturas de la fase 11 (8ca15d45)
+- las pantallas, el criterio y el estado de la fase 11 (89188f75)
 - **feature/bookreader:** la página de una palabra se pide por su offset de aterrizaje (2243a3f1)
 - el texto de los guiones en español y el lector cómodo puede animar (2c3a705e)
 - **app:** reponer la portada al reimportar depende de que la importación la traiga (A19) (d4f01fc4)
