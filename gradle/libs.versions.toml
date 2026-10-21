@@ -79,7 +79,7 @@ commonmark = "0.30.0"
 # porque es la que fija G600. Solo la usa :data:ingest-epub, y solo para analizar bytes del ZIP: sabe abrir
 # conexiones, y la guarda de NetworkPermissionOriginTest vigila que nadie lo haga (regla 7). Su única
 # dependencia, jspecify, es `provided`: no viaja en el APK.
-jsoup = "1.21.1"
+jsoup = "1.23.2"
 
 # ── Gráficos (fase 7, comprobada en Maven Central el 25-09-2026) ─────────────────────
 # **SIN USAR desde el 26-09-2026, y ningún módulo la declara.** Entró el 25-09-2026 para el
