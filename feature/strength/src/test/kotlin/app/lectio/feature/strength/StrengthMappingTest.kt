@@ -1,5 +1,6 @@
 package app.lectio.feature.strength
 
+import app.lectio.core.model.DiscSpec
 import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthLinkMode
 import app.lectio.core.model.StrengthRegistryState
@@ -17,6 +18,7 @@ import app.lectio.domain.strength.UploadErrors
 import app.lectio.domain.strength.UploadOutcome
 import app.lectio.domain.strength.UploadProgress
 import app.lectio.domain.strength.UploadSkip
+import app.lectio.engine.strength.DiscWidths
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -72,6 +74,32 @@ class StrengthMappingTest : StringSpec({
             PcState.NetworkRejected,
         ).forEach {
             withClue(it) { StrengthUiState(pc = it).withoutPc.shouldBeTrue() }
+        }
+    }
+
+    "el aviso de los discos dice lo que pasa: falta una medida o, con todas puestas, los diámetros no son iguales" {
+        fun disc(
+            kg: Double,
+            diameterMm: Int?,
+            thicknessMm: Int?,
+        ) = DiscSpec(
+            weightKg = kg,
+            count = 2,
+            colorName = "",
+            colorArgb = null,
+            diameterMm = diameterMm,
+            thicknessMm = thicknessMm,
+        )
+
+        fun warning(vararg discs: DiscSpec) = StrengthMapping.discsWarning(DiscWidths.check(20.0, discs.toList()))
+
+        warning(disc(20.0, 450, 35), disc(10.0, 450, 25)).shouldBeNull()
+        withClue("todas las medidas puestas y el de 10 kg con 400 mm: no falta ninguna, y no se dice que falte") {
+            warning(disc(20.0, 450, 35), disc(10.0, 400, 25)) shouldBe DiscsWarning.DIAMETERS_DIFFER
+        }
+        warning(disc(20.0, 450, 35), disc(10.0, 450, null)) shouldBe DiscsWarning.MISSING
+        withClue("con una medida vacía se dice eso, aunque los diámetros puestos difieran: es lo que falta") {
+            warning(disc(20.0, 450, null), disc(10.0, 400, 25)) shouldBe DiscsWarning.MISSING
         }
     }
 

@@ -19,6 +19,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -243,8 +244,8 @@ class SetJudgeTest : StringSpec({
     }
 
     // La tabla de la carga con «los mismos discos» (capa C2a, docs/04 §9.9), con el umbral de 0,95. La serie 0, de
-    // barra, va de los 10 a los 30 s y se leyó a los 5 s (R0, 80 kg seguros); la serie 1 empieza al minuto, y su
-    // lectura, a los 45 s, dice cuánto confía el PC en que la pila no cambió desde R0.
+    // barra, va de los 10 a los 30 s y se leyó a los 5 s (R0, 80 kg seguros, con 0,97); la serie 1 empieza al
+    // minuto, y su lectura, a los 45 s, dice cuánto confía el PC en que la pila no cambió desde R0.
     val carryConfig = config(loadThreshold = 0.95)
     val r0 = thickness(listOf(20.0, 10.0), atMicros = 5 * SECOND, confidence = 0.97)
 
@@ -253,6 +254,7 @@ class SetJudgeTest : StringSpec({
         loadOrigin: LoadOrigin = LoadOrigin.DETECTED,
     ): StrengthSetRecord =
         set(0, loadKg = loadKg, loadOrigin = loadOrigin, startMicros = 10 * SECOND, endMicros = 30 * SECOND)
+            .copy(loadConfidence = r0.confidence)
 
     fun carry(
         reading: LoadReading,
@@ -320,8 +322,8 @@ class SetJudgeTest : StringSpec({
         judged.set.loadOrigin shouldBe LoadOrigin.CARRIED
         judged.set.loadKg shouldBe 80.0
         judged.set.detectedLoadKg shouldBe 80.0
-        withClue("la confianza es la del camino, «son los discos de la anterior», y no la de la lectura") {
-            judged.set.loadConfidence shouldBe 0.99
+        withClue("la confianza es la del arrastre —la de la carga de la anterior por el camino—, no la de la lectura") {
+            judged.set.loadConfidence.shouldNotBeNull() shouldBe (0.97 * 0.99 plusOrMinus 1e-9)
         }
         judged.set.discsRead shouldBe "20+10|20+10"
         withClue("con la anterior por confirmar, también arrastrada, y sin número hasta que se conteste") {
@@ -375,6 +377,55 @@ class SetJudgeTest : StringSpec({
         judged.doubts.single().detected shouldBe "60"
         judged.doubts.single().loadHints shouldBe
             LoadHints(alternativesKg = listOf(50.0, 70.0), previousSetKg = 80.0, previousSetNumber = 1)
+    }
+
+    "una racha de arrastradas cuenta todos sus saltos y la confianza de la raíz: al bajar del umbral, se pregunta" {
+        // Un 5×5 con los mismos discos: la 0 leída con 0,96, y cada una de las demás dudosa, con «los mismos discos»
+        // de 0,99 con la anterior. Cada salto suelto llega al umbral; la racha entera, no.
+        val readings = List(5) { k ->
+            thickness(
+                side = listOf(20.0, 10.0),
+                atMicros = (60L * k + 5) * SECOND,
+                confidence = if (k == 0) 0.96 else 0.5,
+                previous = if (k == 0) null else PreviousReading((60L * (k - 1) + 5) * SECOND, 0.99),
+            )
+        }
+
+        fun session(root: (StrengthSetRecord) -> StrengthSetRecord): List<StrengthSetRecord> {
+            val sets = ArrayList<StrengthSetRecord>()
+            repeat(5) { k ->
+                val reps = List(5) { r -> rep((60L * k + 10) * SECOND + r * 3 * SECOND) }
+                val judged = SetJudge.judge("s1-$k", "s1", k, reps, sets, readings, carryConfig).set
+                sets += if (k == 0) root(judged) else judged
+            }
+            return sets
+        }
+
+        val read = session { it }
+        read.map { it.loadOrigin } shouldBe listOf(
+            LoadOrigin.DETECTED,
+            LoadOrigin.CARRIED,
+            LoadOrigin.UNMEASURED,
+            LoadOrigin.CARRIED,
+            LoadOrigin.CARRIED,
+        )
+        withClue("la 1: 0,96 × 0,99, en el umbral") {
+            read[1].loadKg shouldBe 80.0
+            read[1].loadConfidence.shouldNotBeNull() shouldBe (0.96 * 0.99 plusOrMinus 1e-9)
+        }
+        withClue("la 2: 0,96 × 0,99², por debajo, así que su lectura dudosa se pregunta, como siempre") {
+            read[2].loadKg.shouldBeNull()
+            read[2].detectedLoadKg shouldBe 80.0
+        }
+        withClue("y las que siguen arrastran de la 2, que está por confirmar: sin número hasta que se conteste") {
+            read.drop(3).map { it.loadKg } shouldBe listOf(null, null)
+        }
+        withClue("con la raíz confirmada por el usuario, la suya vale 1: el 0,99⁴ de la 4 aún llega") {
+            val confirmed = session { it.copy(loadOrigin = LoadOrigin.CONFIRMED) }
+            confirmed.drop(1).map { it.loadOrigin }.distinct() shouldBe listOf(LoadOrigin.CARRIED)
+            confirmed.drop(1).map { it.loadKg }.distinct() shouldBe listOf(80.0)
+            confirmed[4].loadConfidence.shouldNotBeNull() shouldBe (0.99 * 0.99 * 0.99 * 0.99 plusOrMinus 1e-9)
+        }
     }
 
     "unas dominadas o lo que no era una serie en medio se saltan: la anterior de barra es la de antes" {

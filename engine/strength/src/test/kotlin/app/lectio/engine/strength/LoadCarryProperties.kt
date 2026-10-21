@@ -49,9 +49,16 @@ class LoadCarryProperties : StringSpec({
         val threshold = 0.95
         var carried = 0
         checkAll(chains) { chain ->
-            // La anterior, de barra y con 80 kg, empieza en el límite; la serie, después de la última lectura, que es
-            // dudosa y propone esos mismos 80 kg: la puerta pasa, y lo único que decide es el camino.
-            val previous = set(0, loadKg = 80.0, startMicros = chain.before, endMicros = chain.before)
+            // La anterior, de barra y con 80 kg que confirmó el usuario —su carga vale 1—, empieza en el límite; la
+            // serie, después de la última lectura, que es dudosa y propone esos mismos 80 kg: la puerta pasa, y lo
+            // único que decide es el camino.
+            val previous = set(
+                0,
+                loadKg = 80.0,
+                loadOrigin = LoadOrigin.CONFIRMED,
+                startMicros = chain.before,
+                endMicros = chain.before,
+            )
             val start = chain.last.atMicros + SECOND
             val judged = SetJudge.judge(
                 id = "s1-1",

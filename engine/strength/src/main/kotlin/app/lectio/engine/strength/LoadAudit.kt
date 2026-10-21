@@ -48,9 +48,14 @@ data class LoadAuditResult(
  *   ninguna carga, y no cuenta: «Poner la carga» en ella no es un error del detector.
  * - **Revisada**: segura, con alguna duda de la carga del usuario `CONFIRMED` o `CORRECTED`, y con su `loadKg` final.
  *   Quien contesta «sin medir» al revisarla dice que no lo sabe, y eso no la revisa.
- * - **Mal**: revisada, y su `loadKg` de ahora —también el que le llegó de la corrección de su raíz— no es, en gramos,
- *   lo que afirmó el detector. «Están bien» y después «Corregir» la cuentan mal: la primera confirma, pero la carga
- *   final no es la afirmada.
+ * - **Mal**: revisada, y su `loadKg` de ahora no es, en gramos, lo que afirmó el detector. «Están bien» y después
+ *   «Corregir» la misma serie la cuentan mal: la primera confirma, pero la carga final no es la afirmada.
+ * - **Una que sigue arrastrada** ([LoadOrigin.CARRIED]) al final: lo que el detector afirmó de ella es «los discos de
+ *   su raíz» ([LoadRuns.rootOf]), así que su carga se compara con la de la raíz, no con la que llevaba cuando el
+ *   usuario la miró. Lo que le llega de corregir la raíz después no es un error suyo —si la raíz era segura y estaba
+ *   mal, el error se cuenta en la raíz, una vez—, y la carga que una raíz contestada por el usuario le pasó no es una
+ *   lectura del detector. Así la cuenta no depende del orden de los toques. Una que el usuario sacó del tramo
+ *   corrigiéndola ya no es arrastrada, y se compara con lo que afirmaba cuando la miró.
  *
  * Una duda es de una serie por su `setId`, o por su `setStartMicros` si no lo tiene. Qué sesiones entran en el
  * criterio —las de la lectura por el grosor, sin el modo de prueba y con su umbral congelado— no es de aquí.
@@ -60,7 +65,7 @@ object LoadAudit {
         sets: List<StrengthSetRecord>,
         doubts: List<StrengthDoubtRecord>,
     ): LoadAuditResult {
-        val safe = sets.filter(LoadRuns::isBarSet).sortedBy { it.orderIndex }.mapNotNull { auditOf(it, doubts) }
+        val safe = sets.filter(LoadRuns::isBarSet).sortedBy { it.orderIndex }.mapNotNull { auditOf(it, sets, doubts) }
         val wrong = safe.filter { it.wrong }.map { it.setId }
         return LoadAuditResult(
             safe = safe.size,
@@ -70,9 +75,10 @@ object LoadAudit {
         )
     }
 
-    /** Cómo sale [set] en la cuenta; null si no es segura. */
+    /** Cómo sale [set], una de [sets], en la cuenta; null si no es segura. */
     private fun auditOf(
         set: StrengthSetRecord,
+        sets: List<StrengthSetRecord>,
         doubts: List<StrengthDoubtRecord>,
     ): Audited? {
         val loadDoubts = doubts.filter { it.kind == DoubtKind.LOAD && it.isOf(set) }
@@ -85,10 +91,12 @@ object LoadAudit {
         return if (doubtedByDetector || claim == null) {
             null
         } else {
+            // En una que sigue arrastrada, lo que afirmó es «la de su raíz»: con esa se compara, sea cual sea el orden.
+            val expected = LoadRuns.rootOf(set, sets)?.loadKg ?: claim
             Audited(
                 setId = set.id,
                 reviewed = byUser.isNotEmpty() && finalKg != null,
-                wrong = byUser.isNotEmpty() && finalKg != null && !sameLoad(finalKg, claim),
+                wrong = byUser.isNotEmpty() && finalKg != null && !sameLoad(finalKg, expected),
             )
         }
     }

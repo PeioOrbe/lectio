@@ -10,6 +10,7 @@ import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthSetRecord
 import app.lectio.engine.strength.StrengthArbs.judgeCases
 import app.lectio.engine.strength.StrengthFixtures.SECOND
+import app.lectio.engine.strength.StrengthFixtures.alternative
 import app.lectio.engine.strength.StrengthFixtures.config
 import app.lectio.engine.strength.StrengthFixtures.reading
 import app.lectio.engine.strength.StrengthFixtures.rep
@@ -325,6 +326,28 @@ class AnswerRulesTest : StringSpec({
         }
     }
 
+    "corregida o «sin medir», una arrastrada sale del tramo sin la confianza del arrastre, y lo que leyó se queda" {
+        // La confianza de una arrastrada es la de «los discos de la raíz», no la de su lectura, que no se guarda: fuera
+        // del tramo, junto a lo que propuso su lectura, diría que esa lectura era segura.
+        val sets = session(set(0, loadKg = 80.0), carried = 80.0).map {
+            if (it.loadOrigin == LoadOrigin.CARRIED) it.copy(loadConfidence = 0.99, detectedLoadKg = 60.0) else it
+        }
+        val corrected = answerIn(sets, 1, DoubtKind.LOAD, "80", "70").set
+        corrected.loadOrigin shouldBe LoadOrigin.CORRECTED
+        corrected.loadConfidence.shouldBeNull()
+        corrected.detectedLoadKg shouldBe 60.0
+        val unknown = answerIn(sets, 1, DoubtKind.LOAD, "80", StrengthDoubtValues.UNMEASURED).set
+        unknown.loadOrigin shouldBe LoadOrigin.UNMEASURED
+        unknown.loadConfidence.shouldBeNull()
+        unknown.detectedLoadKg shouldBe 60.0
+        withClue("confirmada sigue en el tramo, con la suya") {
+            answerIn(sets, 1, DoubtKind.LOAD, "80", "80").set.loadConfidence shouldBe 0.99
+        }
+        withClue("una leída corregida conserva la de su lectura: es lo que mide cuánto se equivocó") {
+            answerIn(sets, 0, DoubtKind.LOAD, "80", "90").set.loadConfidence shouldBe sets[0].loadConfidence
+        }
+    }
+
     "«Están bien» y después «Corregir» la raíz: la corrección llega al tramo entero" {
         val sets = session(set(0, loadKg = 80.0), carried = 80.0).toMutableList()
         sets[1] = answerIn(sets, 1, DoubtKind.LOAD, "80", "80").set
@@ -336,14 +359,15 @@ class AnswerRulesTest : StringSpec({
 
     // Una sesión con lecturas por el grosor: la A (barra, 80 kg seguros, leída a los 5 s), la raíz (barra, 80 kg
     // seguros, leída a los 30 s) y la que arrastra de ella (leída a los 60 s, dudosa, con los mismos discos que en la
-    // raíz). Cada «los mismos discos», con 0,99.
+    // raíz). Cada «los mismos discos», con 0,99; cada leída, con la confianza de su lectura, 0,97.
     val ra = thickness(listOf(20.0, 10.0), atMicros = 5 * SECOND, confidence = 0.97)
     val rRoot = thickness(listOf(20.0, 10.0), 30 * SECOND, 0.97, PreviousReading(5 * SECOND, 0.99))
     val rCarried = thickness(listOf(20.0, 10.0), 60 * SECOND, 0.5, PreviousReading(30 * SECOND, 0.99))
     val chained = listOf(
-        set(0, loadKg = 80.0, startMicros = 10 * SECOND, endMicros = 20 * SECOND),
-        set(1, loadKg = 80.0, startMicros = 40 * SECOND, endMicros = 50 * SECOND),
-        set(2, loadKg = 80.0, loadOrigin = LoadOrigin.CARRIED, startMicros = 70 * SECOND, endMicros = 80 * SECOND),
+        set(0, loadKg = 80.0, startMicros = 10 * SECOND, endMicros = 20 * SECOND).copy(loadConfidence = 0.97),
+        set(1, loadKg = 80.0, startMicros = 40 * SECOND, endMicros = 50 * SECOND).copy(loadConfidence = 0.97),
+        set(2, loadKg = 80.0, loadOrigin = LoadOrigin.CARRIED, startMicros = 70 * SECOND, endMicros = 80 * SECOND)
+            .copy(loadConfidence = 0.97 * 0.99, discsRead = "20+10|20+10"),
     )
 
     "una respuesta del ejercicio que saca la raíz de la cadena vuelve a juzgar su tramo con la anterior nueva" {
@@ -352,10 +376,10 @@ class AnswerRulesTest : StringSpec({
                 val all = listOf(ra, rRoot, rCarried)
                 val withReadings = answerIn(chained, 1, DoubtKind.EXERCISE, "SQUAT", exercise, all)
                 val follower = withReadings.followers.single()
-                withClue("con las lecturas, arrastrada de la A: 0,99 × 0,99") {
+                withClue("con las lecturas, arrastrada de la A: su 0,97 × 0,99 × 0,99") {
                     follower.loadOrigin shouldBe LoadOrigin.CARRIED
                     follower.loadKg shouldBe 80.0
-                    follower.loadConfidence.shouldNotBeNull() shouldBe (0.99 * 0.99 plusOrMinus 1e-9)
+                    follower.loadConfidence.shouldNotBeNull() shouldBe (0.97 * (0.99 * 0.99) plusOrMinus 1e-9)
                 }
                 withReadings.followerDrafts shouldBe emptyMap()
                 val withoutReadings = answerIn(chained, 1, DoubtKind.EXERCISE, "SQUAT", exercise)
@@ -372,21 +396,127 @@ class AnswerRulesTest : StringSpec({
         }
     }
 
+    "sin las lecturas, volver a juzgar el tramo no borra lo que leyó el PC: lo deja en la fila y lo propone" {
+        val outcome = answerIn(chained, 1, DoubtKind.EXERCISE, "SQUAT", StrengthDoubtValues.NONE)
+        val follower = outcome.followers.single()
+        follower.loadOrigin shouldBe LoadOrigin.UNMEASURED
+        follower.loadKg.shouldBeNull()
+        withClue("lo que leyó el PC de ella no dependía del arrastre") {
+            follower.discsRead shouldBe "20+10|20+10"
+            follower.detectedLoadKg shouldBe 80.0
+        }
+        withClue("la confianza del arrastre ya no vale, y la de su lectura no se guardó") {
+            follower.loadConfidence.shouldBeNull()
+        }
+        outcome.followerDrafts.getValue(follower.id) shouldBe listOf(
+            DoubtDraft(
+                kind = DoubtKind.LOAD,
+                confidence = null,
+                detected = "80",
+                loadReasons = setOf(LoadDoubt.NO_READING),
+                loadHints = LoadHints(alternativesKg = emptyList(), previousSetKg = 80.0, previousSetNumber = 1),
+            ),
+        )
+    }
+
     "pasar unas dominadas de en medio a barra vuelve a juzgar las que la siguen, ahora con ella de anterior" {
         val pulled = chained.toMutableList()
         pulled[1] = pullUps.copy(id = chained[1].id, orderIndex = 1, startMicros = 40 * SECOND, endMicros = 50 * SECOND)
-        // La 2 arrastraba de la A, saltándose las dominadas: dos pasos de 0,99.
-        pulled[2] = pulled[2].copy(loadConfidence = 0.99 * 0.99)
+        // La 2 arrastraba de la A, saltándose las dominadas: la A, con 0,97, y dos pasos de 0,99.
+        pulled[2] = pulled[2].copy(loadConfidence = 0.97 * 0.99 * 0.99)
         val readings = listOf(ra, rRoot.copy(confidence = 0.5), rCarried)
         val outcome = answerIn(pulled, 1, DoubtKind.EXERCISE, "PULL_UP", "SQUAT", readings)
         outcome.set.loadOrigin shouldBe LoadOrigin.CARRIED
         val follower = outcome.followers.single()
         follower.loadOrigin shouldBe LoadOrigin.CARRIED
-        withClue("de la que eran dominadas: un solo paso") { follower.loadConfidence shouldBe 0.99 }
+        withClue("de la que eran dominadas, que arrastra de la A: la misma raíz, el mismo camino") {
+            follower.loadConfidence.shouldNotBeNull() shouldBe (0.97 * (0.99 * 0.99) plusOrMinus 1e-9)
+        }
+    }
+
+    // La 0, dudosa (0,6) y por confirmar, leída a los 5 s; la 1, con «los mismos discos» de 0,99 desde esa lectura,
+    // juzgada con la 0 por confirmar: lo que pasa en el directo si nadie la contesta en su descanso.
+    val loose = config(loadThreshold = 0.95)
+    val rLoose = thickness(listOf(20.0, 10.0), 5 * SECOND, 0.6)
+
+    fun pendingRoot(second: LoadReading): List<StrengthSetRecord> {
+        val readings = listOf(rLoose, second)
+        val root = SetJudge.judge("s1-0", "s1", 0, listOf(rep(10 * SECOND)), emptyList(), readings, loose).set
+        val next = SetJudge.judge("s1-1", "s1", 1, listOf(rep(60 * SECOND)), listOf(root), readings, loose).set
+        return listOf(root, next)
+    }
+
+    fun answerRoot(
+        sets: List<StrengthSetRecord>,
+        second: LoadReading,
+        answer: String,
+        readings: List<LoadReading> = listOf(rLoose, second),
+    ): AnswerOutcome = AnswerRules.apply(sets[0], DoubtKind.LOAD, "80", answer, readings, sets, loose)
+
+    // La 1 juzgada con la 0 ya contestada con [answer]: lo que da la pasada, que aplica lo contestado al cerrarla.
+    fun judgedAfter(
+        sets: List<StrengthSetRecord>,
+        second: LoadReading,
+        answer: String,
+    ): SetJudgement {
+        val root = answerRoot(listOf(sets[0]), second, answer).set
+        return SetJudge.judge("s1-1", "s1", 1, listOf(rep(60 * SECOND)), listOf(root), listOf(rLoose, second), loose)
+    }
+
+    "contestar la raíz después vuelve a juzgar una leída de detrás: si ahora la contradice, se pregunta" {
+        val sure = thickness(listOf(20.0, 10.0), 45 * SECOND, 0.97, PreviousReading(5 * SECOND, 0.99))
+        val sets = pendingRoot(sure)
+        withClue("con la raíz por confirmar, su lectura manda y sale leída") {
+            sets[1].loadOrigin shouldBe LoadOrigin.DETECTED
+        }
+        val other = answerRoot(sets, sure, "70")
+        val again = other.followers.single()
+        again.loadOrigin shouldBe LoadOrigin.UNMEASURED
+        other.followerDrafts.getValue(again.id).single().loadReasons shouldBe setOf(LoadDoubt.CONTRADICTS_PREVIOUS)
+        withClue("lo mismo que si se hubiera contestado antes de juzgarla") {
+            val before = judgedAfter(sets, sure, "70")
+            again shouldBe before.set
+            other.followerDrafts.getValue(again.id) shouldBe before.doubts
+        }
+        withClue("contestada con lo que lee, nada cambia") { answerRoot(sets, sure, "80").followers.shouldBeEmpty() }
+    }
+
+    "contestar la raíz después vuelve a pasar la puerta: una arrastrada no toma una carga que su lectura descarta" {
+        // Dudosa, 80 kg con 90 de alternativa: 70 no es ninguna de las dos.
+        val doubtful = thickness(
+            side = listOf(20.0, 10.0),
+            atMicros = 45 * SECOND,
+            confidence = 0.7,
+            previous = PreviousReading(5 * SECOND, 0.99),
+            alternatives = listOf(alternative(listOf(20.0, 15.0), 0.2)),
+        )
+        val sets = pendingRoot(doubtful)
+        withClue("con la raíz por confirmar, la puerta no tiene con qué cerrarse") {
+            sets[1].loadOrigin shouldBe LoadOrigin.CARRIED
+            sets[1].loadKg.shouldBeNull()
+        }
+        val refused = answerRoot(sets, doubtful, "70")
+        val again = refused.followers.single()
+        again.loadOrigin shouldBe LoadOrigin.UNMEASURED
+        again.loadKg.shouldBeNull()
+        refused.followerDrafts.getValue(again.id).single().loadReasons shouldBe
+            setOf(LoadDoubt.LOW_CONFIDENCE, LoadDoubt.CONTRADICTS_PREVIOUS)
+        withClue("lo mismo que si se hubiera contestado antes de juzgarla") {
+            again shouldBe judgedAfter(sets, doubtful, "70").set
+        }
+        withClue("con una carga que su lectura ve posible, sigue arrastrada, con ella") {
+            val possible = answerRoot(sets, doubtful, "90").followers.single()
+            possible.loadOrigin shouldBe LoadOrigin.CARRIED
+            possible.loadKg shouldBe 90.0
+        }
+        withClue("sin las lecturas —en el registro— no hay con qué volver a juzgarla: la respuesta pasa al tramo") {
+            answerRoot(sets, doubtful, "70", readings = emptyList()).followers shouldBe
+                listOf(sets[1].copy(loadKg = 70.0))
+        }
     }
 
     "contestar al cerrar cada serie, como la pasada, o al final, como el directo, da las mismas cargas finales" {
-        // En lo que el arrastre decide igual en los dos órdenes (ver CarryScenario).
+        // Con todo lo que una respuesta vuelve a juzgar; lo que se deja fuera, en CarryScenario.
         val seen = mutableMapOf<String, Int>()
         checkAll(carryScenarios) { scenario ->
             val atClose = scenario.answeredAtClose()
@@ -524,14 +654,14 @@ class AnswerRulesTest : StringSpec({
 /**
  * Una sesión de series de barra con sus lecturas por el grosor y lo que se contesta de cada duda de la carga, para
  * comparar contestar al cerrar cada serie (la pasada del fichero) con contestar al final (el directo). Cada serie
- * lee 80 kg; su «los mismos discos» con la anterior es de 0,99, de 0,40 o no está; y se contesta 80, 70 —su
- * alternativa— o «sin medir».
+ * lee 80 kg, segura o dudosa; su «los mismos discos» con la anterior es de 0,99, de 0,40 o no está; y se contesta 80,
+ * 70 —su alternativa—, 60 —que la puerta no deja pasar— o «sin medir». Contestar al final vuelve a juzgar las series
+ * de detrás ([AnswerRules]), y lo que eso pregunta se contesta al llegar a su serie, como lo demás.
  *
- * **Lo que la generación deja fuera, a propósito**: una lectura segura con «los mismos discos» en el umbral. Con ella,
- * lo que se juzga depende de si la raíz ya se contestó: en el directo, con la raíz por confirmar, la lectura propia
- * manda y sale detectada; en la pasada, con la raíz contestada con otra carga, chocan y se pregunta. Contestar la raíz
- * después no vuelve a juzgar una detectada: solo pasa al tramo arrastrado. Y por lo mismo las respuestas se quedan en
- * lo leído y su alternativa, que la puerta deja pasar en los dos órdenes.
+ * **Lo que la generación deja fuera, a propósito**: sesiones de más de cuatro series. En el directo, una leída que se
+ * juzgó con su raíz por confirmar arrastra con la confianza de su lectura (0,97), y a los tres saltos (0,97 × 0,99³)
+ * no llega al umbral y se pregunta; si después el usuario la contesta, en la pasada vale 1, y a los mismos tres saltos
+ * sí llega. El directo pregunta una de más, que es lo prudente, y contestar después no deshace una pregunta ya hecha.
  */
 private data class CarryScenario(
     val links: List<Double?>,
@@ -574,7 +704,10 @@ private data class CarryScenario(
         return sets.map { it.loadOrigin to it.loadKg }
     }
 
-    /** Como el directo: todas se juzgan sin contestar nada, y después se contestan en orden, con su tramo. */
+    /**
+     * Como el directo: todas se juzgan sin contestar nada, y después se contestan en orden, con lo que cada respuesta
+     * vuelve a juzgar; lo que eso pregunta se contesta al llegar a su serie.
+     */
     fun answeredAtEnd(): List<Pair<LoadOrigin, Double?>> {
         val sets = ArrayList<StrengthSetRecord>()
         val doubts = HashMap<Int, DoubtDraft>()
@@ -589,21 +722,23 @@ private data class CarryScenario(
                 val outcome = AnswerRules.apply(set, DoubtKind.LOAD, doubt.detected, answer, readings, sets, config)
                 sets[index] = outcome.set
                 outcome.followers.forEach { sets[it.orderIndex] = it }
+                outcome.followerDrafts.forEach { (id, drafts) ->
+                    doubts[sets.single { it.id == id }.orderIndex] = drafts.single { it.kind == DoubtKind.LOAD }
+                }
             }
         }
         return sets.map { it.loadOrigin to it.loadKg }
     }
 }
 
-/** Sesiones de dos a cinco series de barra, como dice [CarryScenario]. */
+/** Sesiones de dos a cuatro series de barra, como dice [CarryScenario]. */
 private val carryScenarios = arbitrary { rs ->
-    val size = rs.random.nextInt(2, 6)
+    val size = rs.random.nextInt(2, 5)
     val links = List(size) { index -> if (index == 0) null else listOf(0.99, 0.40, null).random(rs.random) }
     CarryScenario(
         links = links,
-        // Una segura solo donde no se puede arrastrar: ver arriba.
-        sure = links.map { it != 0.99 && rs.random.nextBoolean() },
-        answers = List(size) { listOf("80", "70", StrengthDoubtValues.UNMEASURED).random(rs.random) },
+        sure = List(size) { rs.random.nextBoolean() },
+        answers = List(size) { listOf("80", "70", "60", StrengthDoubtValues.UNMEASURED).random(rs.random) },
     )
 }
 

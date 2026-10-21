@@ -71,7 +71,7 @@ internal val SAMPLE_LOAD = LoadReading(
  * a 10 + 5, el mismo ancho— y 70 como alternativas, y un toque desde la lectura de los 22 s.
  */
 internal val SAMPLE_THICKNESS_LOAD = LoadReading(
-    atMicros = 40_000_000,
+    atMicros = 55_000_000,
     leftKg = listOf(20.0),
     rightKg = listOf(20.0),
     confidence = 0.55,

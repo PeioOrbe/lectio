@@ -33,7 +33,7 @@ class PcEventsTest : StringSpec({
         withClue("el guion de la carga por el grosor se lee entero: tres lecturas y quince reps, en su orden") {
             val events = exampleText("guion-grosor.jsonl").lines().filter { it.isNotBlank() }.map(::pcEventOf)
             events.filterIsInstance<PcEvent.Load>().map { it.reading.atMicros } shouldBe
-                listOf(3_000_000L, 22_000_000L, 40_000_000L)
+                listOf(3_000_000L, 22_000_000L, 55_000_000L)
             events.filterIsInstance<PcEvent.Rep>().size shouldBe 15
             events.filterIsInstance<PcEvent.Load>().last() shouldBe PcEvent.Load(SAMPLE_THICKNESS_LOAD)
             events.filterIsInstance<PcEvent.Load>()[1].reading.previous shouldBe
@@ -191,7 +191,7 @@ private val THICKNESS_MALFORMED: List<Array<Pair<String, String?>>> = listOf(
     // 11: la confianza y las alternativas pasan de 1.
     arrayOf("confidence" to "0.6"),
     // 12: la lectura anterior no es de antes.
-    arrayOf("previous" to """{"atMicros":40000000,"sameConfidence":0.4}"""),
+    arrayOf("previous" to """{"atMicros":55000000,"sameConfidence":0.4}"""),
 )
 
 /** Los cuatro ejemplos del detector; cada uno se llama como su `type`. */

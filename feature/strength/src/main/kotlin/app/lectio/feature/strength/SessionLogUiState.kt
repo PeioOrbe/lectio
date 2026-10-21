@@ -278,7 +278,8 @@ enum class ClipProblem {
  *   terminada», porque una sesión grabada sin PC o con huecos recibe sus series después, cuando ya no hay «Sesión
  *   terminada»; null sin ninguna serie de barra.
  * @property audit la cuenta de esta sesión para el criterio 1 (`SessionLog.loadAudit`): cuántas cargas dio el detector
- *   por seguras, cuántas revisó el usuario y cuántas no eran; null si no dio ninguna por segura.
+ *   por seguras, cuántas revisó el usuario y cuántas no eran; null si no dio ninguna por segura o si la contó el modo
+ *   de prueba ([LoadReviews.audit]).
  * @property reviewSaving «Están bien» se está guardando; [reviewFailed], la última vez no se pudo.
  */
 data class SessionLogUiState(
@@ -514,10 +515,14 @@ internal object SessionLogMapping {
  * @property confirmable lo que confirma «Están bien»: las series con número que dio el detector o que arrastran su
  *   carga (`DETECTED` o `CARRIED`), sin ninguna duda de la carga pendiente —esas se contestan como pregunta— y que el
  *   usuario no haya confirmado ya. Vacía, no hay botón.
+ * @property replay la contó el modo de prueba del PC (`StrengthDefinitions.REPLAY_ANALYZER_PREFIX`): sus cargas salen
+ *   de un guion y no del detector, así que la tarjeta no pide revisarlas para comprobarlo, y el registro no enseña la
+ *   cuenta del criterio 1, que no cuenta esa sesión ([LoadReviews.audit]).
  */
 data class LoadReview(
     val rows: List<ReviewRow>,
     val confirmable: List<String>,
+    val replay: Boolean = false,
 )
 
 /**
@@ -569,8 +574,19 @@ internal object LoadReviews {
             val stillOpen = !pending && !row.confirmedByYou
             if (row.hasLoad && fromDetector && stillOpen) confirmable += set.id
         }
-        return LoadReview(rows, confirmable)
+        return LoadReview(rows, confirmable, replay = isReplay(log))
     }
+
+    /**
+     * La cuenta del criterio 1 de [log] como la enseña el registro: null si el detector no dio ninguna carga por
+     * segura, y también si la sesión la contó el modo de prueba del PC. Sus cargas «seguras» salen de un guion, no del
+     * detector, y el criterio no cuenta esa sesión, como la exportación: `LoadAudit` la cuenta igual, a propósito, y
+     * decidir qué sesiones entran no es suyo.
+     */
+    fun audit(log: SessionLog): LoadAuditResult? = log.loadAudit.takeIf { it.safe > 0 && !isReplay(log) }
+
+    private fun isReplay(log: SessionLog): Boolean =
+        log.session.analyzerId?.startsWith(StrengthDefinitions.REPLAY_ANALYZER_PREFIX) == true
 
     /** La carga de una serie de barra como la dice la tarjeta: la del registro, y sin número, por qué. */
     private fun loadOf(

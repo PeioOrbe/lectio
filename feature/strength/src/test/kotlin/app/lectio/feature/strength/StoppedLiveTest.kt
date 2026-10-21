@@ -100,6 +100,14 @@ class StoppedLiveTest : StringSpec({
  * su duda de las reps va al final. Con el PC sin responder, para que «Sesión terminada» no suba nada.
  */
 private suspend fun stoppedWithDoubt(): Pair<StrengthWorld, StoppedViewModel> {
+    val (world, sessionId) = stoppedWithDoubtSession()
+    val vm = world.stoppedViewModel()
+    vm.bind(sessionId)
+    return world to vm
+}
+
+/** La sesión de [stoppedWithDoubt], parada y sin pantalla que la enseñe todavía: la tableta y su id. */
+internal suspend fun stoppedWithDoubtSession(): Pair<StrengthWorld, String> {
     val world = StrengthWorld()
     val channel = world.liveChannel()
     val recording = world.host.start(DEVICE)
@@ -111,7 +119,5 @@ private suspend fun stoppedWithDoubt(): Pair<StrengthWorld, StoppedViewModel> {
     channel.emit(rep(7 * SECOND, confidence = 0.55))
     world.host.stop(recording)
     world.host.ending(recording.sessionId).awaitValue { it != null }
-    val vm = world.stoppedViewModel()
-    vm.bind(recording.sessionId)
-    return world to vm
+    return world to recording.sessionId
 }

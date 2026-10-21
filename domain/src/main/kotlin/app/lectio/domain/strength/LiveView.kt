@@ -117,6 +117,8 @@ data class LiveSet(
  *   fichero o con la sesión leída de la base—, y entonces la pregunta lleva los botones de siempre.
  * @property alsoForSetNumbers en una de la carga, los números en la sesión de las series arrastradas sin carga de su
  *   tramo (`LoadRuns.followers`), que toman lo que se conteste: «Series 2 y 3». Vacía en las demás.
+ * @property setNumber el número en la sesión de la serie de la duda, para rotularla aunque no sea la del descanso en
+ *   que se enseña (la raíz de un tramo que se vuelve a preguntar); null si la serie ya no está.
  */
 data class LiveDoubt(
     val doubt: StrengthDoubtRecord,
@@ -124,6 +126,7 @@ data class LiveDoubt(
     val restOrdinal: Int?,
     val loadHints: LoadHints? = null,
     val alsoForSetNumbers: List<Int> = emptyList(),
+    val setNumber: Int? = null,
 )
 
 /**

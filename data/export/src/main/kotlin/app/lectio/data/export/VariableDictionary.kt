@@ -415,10 +415,17 @@ object VariableDictionary {
         |  el PC dijo que la pila no había cambiado. Sigue siendo `CARRIED` aunque el usuario la confirme:
         |  eso lo dice su fila de `strength_doubts.csv`, una duda del usuario `CONFIRMED`. En esas filas,
         |  `detected_load_kg` es lo que propuso la lectura propia de esa serie, y `load_confidence` **no
-        |  es la de esa lectura sino la del camino de «los mismos discos»**: el producto de las
-        |  confianzas del PC en que la pila no cambió entre cada dos lecturas, desde la de esta serie
-        |  hasta una de antes de la anterior. Sin `load_kg`, la serie de la que sale está por confirmar
-        |  o quedó sin medir.
+        |  es la de esa lectura sino la del camino de «los mismos discos»** hasta la serie de la que sale
+        |  todo su tramo —la primera de barra hacia atrás que no es `CARRIED`—, multiplicada por la de la
+        |  carga de aquella: el producto de las confianzas del PC en que la pila no cambió entre cada dos
+        |  lecturas, desde la de esta serie hasta una de antes de aquella, por la `load_confidence` que
+        |  tenía aquella cuando se juzgó esta si la leyó el detector (`DETECTED`), o por 1 si su carga era
+        |  del usuario o todavía no tenía. Es lo que el PC da por probabilidad de que la carga sea la
+        |  buena, y se compara con el mismo umbral que una lectura: una racha larga de series arrastradas
+        |  acaba preguntándose. Sin `load_kg`, la serie de la que sale está por confirmar o quedó sin
+        |  medir. Una que el usuario corrigió o dejó «sin medir» sale del tramo con `load_confidence` vacío
+        |  —la que tenía era la del arrastre, y la de su lectura no se guarda—, y su `detected_load_kg`
+        |  sigue siendo lo que propuso su lectura.
         |- **La carga de las dominadas no está en la serie** (`load_origin = BODY_WEIGHT`): es el peso
         |  corporal de `body_weights.csv` cuyo `recorded_at` está más cerca de `started_at`, antes o
         |  después, si está a `cfg_body_weight_validity_days` × 24 horas o menos; a igual distancia, el
@@ -498,9 +505,13 @@ object VariableDictionary {
         |- **Revisada**: segura, con alguna pregunta de la carga con `raised_by = USER` y `outcome`
         |  `CONFIRMED` o `CORRECTED`, y con `load_kg`: quien contestó «sin medir» al revisarla dijo que
         |  no lo sabía.
-        |- **Mal**: revisada, y su `load_kg` —el de ahora, también el que le llegó de corregir la serie
-        |  de la que arrastraba— no es lo que afirmó el detector, comparados en gramos
-        |  (`round(kg × 1000)`). Confirmar y después corregir la misma serie cuenta como mal.
+        |- **Mal**: revisada, y su `load_kg` de ahora no es lo que afirmó el detector, comparados en
+        |  gramos (`round(kg × 1000)`). Confirmar y después corregir la misma serie cuenta como mal.
+        |  **Una que acaba con `load_origin = CARRIED`** afirmaba «los discos de la serie de la que sale
+        |  su tramo» (la primera de barra hacia atrás que no es `CARRIED`): su `load_kg` se compara con el
+        |  de esa serie, no con el `detected` de su pregunta. Lo que le llegó de corregir aquella no la
+        |  cuenta como mal —si aquella era segura y estaba mal, el error se cuenta en ella, una vez—, y así
+        |  la cuenta no depende del orden en que se tocaron «Están bien» y «Corregir».
         |
         |El criterio pide **ninguna mal** entre las revisadas de las diez primeras sesiones que entran.
         |Las seguras sin revisar no dicen nada, ni a favor ni en contra.

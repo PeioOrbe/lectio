@@ -58,6 +58,7 @@
     <string name="strength_record_hint">One tap to start; to stop, press and hold. Nothing is entered before recording.</string>
     <string name="strength_record_no_camera">Without the camera permission it cannot record.</string>
     <string name="strength_start_discs_missing">Some plate measurements are missing: without them the PC reads no load and will ask every time you change plates.</string>
+    <string name="strength_start_discs_diameters_differ">The plate diameters are not the same: the PC reads no load and will ask every time you change plates.</string>
     <string name="strength_start_failed_camera">Could not start: the front camera did not respond.</string>
     <string name="strength_start_failed_storage">Could not start: the recording could not be written on the tablet.</string>
     <string name="strength_start_failed">Could not start recording.</string>
@@ -179,8 +180,8 @@
     <string name="strength_option_previous">as in set %1$d</string>
     <string name="strength_sets_label">Sets %1$s · %2$s</string>
     <plurals name="strength_carry_followers">
-        <item quantity="one">Set %1$s changes too: it had the same plates.</item>
-        <item quantity="other">Sets %1$s change too: they had the same plates.</item>
+        <item quantity="one">It also affects set %1$s, which had the same plates.</item>
+        <item quantity="other">It also affects sets %1$s, which had the same plates.</item>
     </plurals>
     <string name="strength_question_unanswered">If you do not answer before the next set, it is asked again at the end.</string>
     <string name="strength_question_ordinal">Question %1$d of %2$d in this session</string>
@@ -266,6 +267,7 @@
     <string name="strength_review_title">Today\'s loads</string>
     <string name="strength_review_title_log">This session\'s loads</string>
     <string name="strength_review_text">Only you know whether the PC got them right. If you review them, they stay confirmed by you; if not, they stay as the PC gave them. In your first ten sessions, always review them: they are how the detector is checked.</string>
+    <string name="strength_review_text_replay">Only you know whether the PC got them right. If you review them, they stay confirmed by you; if not, they stay as the PC gave them. This session was counted by the PC\'s test mode, which replays a script: reviewing it does not check the detector.</string>
     <string name="strength_review_confirmed">confirmed by you</string>
     <string name="strength_review_audit">Loads the detector gave as certain: %1$d. Reviewed by you: %2$d. Not the one it gave: %3$d.</string>
     <string name="strength_review_ok">They\'re right</string>

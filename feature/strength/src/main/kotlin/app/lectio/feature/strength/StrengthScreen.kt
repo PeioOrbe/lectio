@@ -351,10 +351,16 @@ private fun RecordBlock(
         if (state.viewfinder == ViewfinderState.PERMISSION_NEEDED || state.viewfinder == ViewfinderState.BLOCKED) {
             Text(stringResource(R.string.strength_record_no_camera), style = MaterialTheme.typography.bodyMedium)
         }
-        // avisa y no impide nada: sin las medidas de los discos, el PC no lee la carga y la pregunta (capa C2a)
-        if (state.discsMissing) {
+        // avisa y no impide nada: sin las medidas de los discos, o con diámetros distintos, el PC no lee la carga y la
+        // pregunta (capa C2a). Cada caso con su frase: con todas las medidas puestas no se dice que falta alguna
+        state.discsWarning?.let { warning ->
             Text(
-                stringResource(R.string.strength_start_discs_missing),
+                stringResource(
+                    when (warning) {
+                        DiscsWarning.MISSING -> R.string.strength_start_discs_missing
+                        DiscsWarning.DIAMETERS_DIFFER -> R.string.strength_start_discs_diameters_differ
+                    },
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.tertiary,
             )

@@ -12,6 +12,9 @@ import app.lectio.core.model.StrengthRegistryState
 import app.lectio.core.model.StrengthSessionRecord
 import app.lectio.core.model.StrengthSetRecord
 import app.lectio.core.model.StrengthUploadState
+import app.lectio.engine.strength.LoadAlternative
+import app.lectio.engine.strength.LoadReading
+import app.lectio.engine.strength.PreviousReading
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -230,6 +233,71 @@ class ApplyFilePassTest : StringSpec({
             second.loadKg shouldBe 80.0
             second.loadConfidence shouldBe 0.99
             world.liveStore.doubtsOfSession("s1").map { it.id } shouldContainExactly listOf("carga")
+        }
+    }
+
+    "«Están bien» y después «Corregir» la raíz se repiten en ese orden: la arrastrada sigue a su raíz (capa C2a)" {
+        val world = uploadedWorld()
+        // En vivo, la 1 leída con 80 y la 2 arrastrada de ella. Al terminar, «Están bien» confirmó las dos, y después
+        // el usuario corrigió la 1 a 70, que pasó a la 2: el directo las dejó así.
+        world.liveStore.seedSet(
+            liveSet(start = 4 * SECOND, detected = 3).copy(loadKg = 70.0, loadOrigin = LoadOrigin.CORRECTED),
+        )
+        world.liveStore.seedSet(
+            liveSet(start = 40 * SECOND, detected = 2)
+                .copy(id = "arrastrada", orderIndex = 1, loadKg = 70.0, loadOrigin = LoadOrigin.CARRIED),
+        )
+
+        fun byUser(
+            id: String,
+            setId: String,
+            answer: String,
+            second: Long,
+        ): StrengthDoubtRecord = answered(id, DoubtKind.LOAD, detected = "80", answer = answer).copy(
+            setId = setId,
+            raisedBy = DoubtRaisedBy.USER,
+            moment = DoubtMoment.END,
+            confidence = null,
+            askedAt = T0.plusSeconds(second),
+            answeredAt = T0.plusSeconds(second),
+        )
+        world.liveStore.seedDoubt(byUser("bien-1", "viva", "80", 60))
+        world.liveStore.seedDoubt(byUser("bien-2", "arrastrada", "80", 61))
+        world.liveStore.seedDoubt(byUser("corrige-1", "viva", "70", 62))
+        val thickness = LoadReading.METHOD_THICKNESS_V1
+        world.analyzed(
+            load(3 * SECOND, cardVisible = false, method = thickness),
+            rep(4 * SECOND),
+            rep(6_800_000),
+            rep(9_600_000),
+            PcEvent.Progress(30 * SECOND),
+            // Dudosa, con 70 de alternativa, y los mismos discos que en la 1.
+            load(
+                35 * SECOND,
+                confidence = 0.7,
+                cardVisible = false,
+                method = thickness,
+                alternatives = listOf(LoadAlternative(listOf(20.0, 5.0), listOf(20.0, 5.0), 0.25)),
+                previous = PreviousReading(atMicros = 3 * SECOND, sameConfidence = 0.99),
+            ),
+            rep(40 * SECOND),
+            rep(42_800_000),
+            END,
+        )
+
+        world.filePass() shouldBe FilePassOutcome.Ran(mapOf("s1" to SessionFilePass.DEFINITIVE))
+
+        val (first, second) = world.liveStore.setsOfSession("s1")
+        first.loadOrigin shouldBe LoadOrigin.CORRECTED
+        first.loadKg shouldBe 70.0
+        withClue("su «Están bien» era de antes de la corrección: sigue arrastrada, con los 70, como en el directo") {
+            second.id shouldBe "arrastrada"
+            second.loadOrigin shouldBe LoadOrigin.CARRIED
+            second.loadKg shouldBe 70.0
+        }
+        withClue("y no hay nada que preguntar") {
+            world.liveStore.doubtsOfSession("s1").map { it.id } shouldContainExactly
+                listOf("bien-1", "bien-2", "corrige-1")
         }
     }
 

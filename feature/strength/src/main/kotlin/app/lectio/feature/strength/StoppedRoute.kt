@@ -12,8 +12,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * la de grabación en la pila, así que atrás —el del sistema o «Volver a Fuerza», [onBackToStrength]— vuelve a Fuerza.
  * [sessionId] llega como argumento, como en `RecordingRoute`.
  *
- * Mientras se contestan las preguntas del final, atrás vuelve al resumen y no a Fuerza: salir de aquí deja lo que no se
- * contestó «sin confirmar» para siempre (`StoppedViewModel`), y eso no puede pasar por un gesto de más.
+ * **Atrás deshace primero lo abierto**: mientras se contestan las preguntas del final, vuelve al resumen, y con el
+ * selector de cargas de «Las cargas de hoy» abierto (capa C2a), lo cierra como su «Volver». Solo sin nada abierto
+ * vuelve a Fuerza: salir de aquí deja lo que no se contestó «sin confirmar» para siempre (`StoppedViewModel`), y eso
+ * no puede pasar por un gesto de más.
  */
 @Composable
 fun StoppedRoute(
@@ -23,7 +25,11 @@ fun StoppedRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(sessionId) { viewModel.bind(sessionId) }
-    BackHandler(enabled = state.question != null) { viewModel.onIntent(StoppedIntent.StopAnswering) }
+    BackHandler(enabled = state.question != null || state.correction != null) {
+        // con el selector de cargas abierto, lo mismo que su «Volver»: el ViewModel lo cierra (`fix`)
+        val back = if (state.question != null) StoppedIntent.StopAnswering else StoppedIntent.Ask(QuestionIntent.Back)
+        viewModel.onIntent(back)
+    }
     StoppedScreen(state) { intent ->
         viewModel.onIntent(intent)
         if (intent == StoppedIntent.BackToStrength) onBackToStrength()

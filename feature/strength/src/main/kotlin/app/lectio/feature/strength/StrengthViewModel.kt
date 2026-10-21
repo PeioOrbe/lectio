@@ -124,18 +124,18 @@ class StrengthViewModel internal constructor(
             StrengthMapping.recent(rows, progress, active?.sessionId, ZoneId.systemDefault())
         }.catch { emit(RecentSessions.Failed) }
 
-    /** Si a los discos de los ajustes les falta algo para que el PC lea la carga; sin ajustes, nada que avisar. */
-    private val discsMissing: Flow<Boolean> = settings.preferences
-        .map { StrengthMapping.discsMissing(DiscWidths.check(it.barWeightKg, it.discs)) }
-        .catch { emit(false) }
+    /** Qué les falta a los discos de los ajustes para que el PC lea la carga; sin ajustes, nada que avisar. */
+    private val discsWarning: Flow<DiscsWarning?> = settings.preferences
+        .map { StrengthMapping.discsWarning(DiscWidths.check(it.barWeightKg, it.discs)) }
+        .catch { emit(null) }
 
     val uiState: StateFlow<StrengthUiState> = combine(
         local,
         recent,
         viewfinder.request.map { it != null }.distinctUntilChanged(),
         viewfinder.failed,
-        discsMissing,
-    ) { now, rows, showing, failed, missing ->
+        discsWarning,
+    ) { now, rows, showing, failed, discs ->
         StrengthUiState(
             viewfinder = StrengthMapping.viewfinder(now.access, showing, failed),
             pc = now.pc,
@@ -144,7 +144,7 @@ class StrengthViewModel internal constructor(
             starting = now.starting,
             startFailure = now.startFailure,
             recent = rows,
-            discsMissing = missing,
+            discsWarning = discs,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, StrengthUiState())
 

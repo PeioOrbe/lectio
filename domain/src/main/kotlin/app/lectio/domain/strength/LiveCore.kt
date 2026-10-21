@@ -216,11 +216,12 @@ internal class LiveCore(
 
     /**
      * La respuesta, con `AnswerRules`, y en este orden: **la duda**, con su respuesta —o la que abre el usuario—; la
-     * serie y su tramo arrastrado, juntos en una escritura (`updateSets`); las que dejan de tener sentido, a `MOOT`;
-     * las que abre la respuesta; y las que abre volver a juzgar el tramo, cada una con su serie y al final. La duda va
-     * antes que las series a propósito: si el proceso muere entre las dos, queda la respuesta del usuario apuntada y la
-     * serie todavía «sin confirmar», que no cuenta en ningún total, y su tramo «por confirmar», que es lo prudente; al
-     * revés quedaría una serie corregida sin la intervención que la corrigió (G714).
+     * serie y las de detrás que cambian con ella —su tramo arrastrado, o lo que vuelve a juzgar con las lecturas—,
+     * juntas en una escritura (`updateSets`); las que dejan de tener sentido, a `MOOT`; las que abre la respuesta; y
+     * las que abre volver a juzgar las de detrás, cada una con su serie y al final. La duda va antes que las series a
+     * propósito: si el proceso muere entre las dos, queda la respuesta del usuario apuntada y la serie todavía «sin
+     * confirmar», que no cuenta en ningún total, y su tramo «por confirmar», que es lo prudente; al revés quedaría una
+     * serie corregida sin la intervención que la corrigió (G714).
      */
     private suspend fun apply(
         set: StrengthSetRecord,

@@ -368,6 +368,7 @@ internal object LiveViews {
             restOrdinal = ledger.ordinalOf(doubt.id)?.takeIf { doubt.moment == DoubtMoment.REST },
             loadHints = ledger.hintsOf(doubt.id),
             alsoForSetNumbers = waiting,
+            setNumber = set?.let { it.orderIndex + 1 },
         )
     }
 }

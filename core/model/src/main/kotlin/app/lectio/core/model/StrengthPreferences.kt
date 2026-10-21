@@ -23,8 +23,9 @@ data class StrengthPreferences(
     /**
      * El umbral de la carga 🟦 (capa C2a). La confianza del PC en la carga es una **probabilidad**: con 0,80, una de
      * cada cinco lecturas «seguras» justo en el umbral podría estar mal, y el criterio 1 de la fase pide cero cargas
-     * mal leídas entre las seguras en unas cien. El mismo umbral vale para el producto de «los mismos discos»
-     * (`LoadOrigin.CARRIED`): las dos son probabilidades del mismo detector de que la carga dada sea la buena. Se
+     * mal leídas entre las seguras en unas cien. El mismo umbral vale para arrastrar una carga (`LoadOrigin.CARRIED`):
+     * la de la raíz del tramo por el producto de «los mismos discos» hasta ella, que también es una probabilidad del
+     * mismo detector de que la carga dada sea la buena. Se
      * guarda en un campo nuevo de `strength_settings.pb` —el de antes era de la lectura por color, otra escala
      * (G720)—, así que toda tableta toma este en la sesión siguiente.
      */

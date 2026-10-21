@@ -24,6 +24,14 @@ object LoadRuns {
         sets: List<StrengthSetRecord>,
     ): StrengthSetRecord? = sets.filter { it.orderIndex < orderIndex && isBarSet(it) }.maxByOrNull { it.orderIndex }
 
+    /** La primera serie de barra de [sets] después de [set], de su misma sesión; null si no hay ninguna. */
+    fun nextBarSet(
+        set: StrengthSetRecord,
+        sets: List<StrengthSetRecord>,
+    ): StrengthSetRecord? = sets
+        .filter { it.sessionId == set.sessionId && it.orderIndex > set.orderIndex && isBarSet(it) }
+        .minByOrNull { it.orderIndex }
+
     /**
      * El tramo arrastrado tras [set]: las series de barra que la siguen, en su orden, **mientras sean
      * [LoadOrigin.CARRIED]**. La primera de barra que no lo es lo corta: lleva su propia carga. Vacío si no hay

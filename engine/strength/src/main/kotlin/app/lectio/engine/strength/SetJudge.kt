@@ -113,7 +113,7 @@ object SetJudge {
         val load = if (exercise.exercise == StrengthExercise.PULL_UP) {
             LoadJudgement.BODY_WEIGHT
         } else {
-            judgeBarLoad(startMicros, previousEnd, readings, config, previousBar = previousBar)
+            judgeBarLoad(startMicros, previousEnd, readings, config, previousBar = previousBar, sets = previousSets)
         }
         val set = StrengthSetRecord(
             id = id,
@@ -161,11 +161,17 @@ object SetJudge {
     /**
      * La carga de una serie con barra que empieza en [setStartMicros] (docs/04 §9.2 y §9.9): la lectura de su ventana
      * ([LoadForSet]), juzgada con la barra, el inventario y el umbral congelados ([LoadRules]), y con la serie de barra
-     * anterior, [previousBar] —la de [LoadRuns.previousBarSet]—, si el PC dijo que los discos no cambiaron desde ella.
+     * anterior, [previousBar] —la de [LoadRuns.previousBarSet] en [sets], que pueden ser todas las de la sesión—, si el
+     * PC dijo que los discos no cambiaron desde ella.
      *
-     * El camino de «los mismos discos» es el de [LoadCarry.chainConfidence] desde la lectura hasta antes del inicio de
-     * [previousBar], y **se puede arrastrar** si llega con un producto en el umbral de la carga: las dos son
-     * probabilidades del mismo detector de que la carga dada sea la buena. Con el veredicto de la lectura:
+     * **Se puede arrastrar** si la probabilidad de que la carga de [previousBar] sea la de esta serie llega al umbral
+     * de la carga: las dos son probabilidades del mismo detector de que la carga dada sea la buena. Esa probabilidad es
+     * la de la carga de la **raíz** del tramo —[previousBar], o su raíz ([LoadRuns.rootOf]) si ella misma es
+     * arrastrada— por el camino de «los mismos discos» ([LoadCarry.chainConfidence]) desde la lectura hasta antes del
+     * inicio de esa raíz, **con todos sus saltos**: cada serie arrastrada no vale más que la anterior, y una racha
+     * larga acaba preguntándose. La de la raíz ([rootConfidence]) es la de su lectura si la leyó el detector, y 1 si la
+     * carga es del usuario o lo será —por confirmar o sin medir—, que no es del detector. Con el veredicto de la
+     * lectura:
      *
      * | Lectura | ¿Se puede arrastrar? | Resultado |
      * |---|---|---|
@@ -182,24 +188,26 @@ object SetJudge {
      * que su propia medida descarta. Sin esa condición, la puerta pasa.
      *
      * Leída, detectada con su confianza; arrastrada, con la carga de la anterior —null si está por confirmar o quedó
-     * sin medir—, lo que propuso la lectura propia como detectado y **la confianza del camino**: «son los discos de la
-     * anterior», no la de la lectura. Dudosa, «sin medir», con lo que se propone —si es un número: una suma que no cabe
-     * en un `Double` no es una carga que proponer—, la confianza de la lectura, null sin ella, y una duda con sus
-     * pistas ([LoadHints]). Los discos, los de la lectura, si la hubo.
+     * sin medir—, lo que propuso la lectura propia como detectado y **esa probabilidad** como confianza: «son los
+     * discos de la raíz, y su carga es la buena», no la de la lectura. Dudosa, «sin medir», con lo que se propone —si
+     * es un número: una suma que no cabe en un `Double` no es una carga que proponer—, la confianza de la lectura, null
+     * sin ella, y una duda con sus pistas ([LoadHints]). Los discos, los de la lectura, si la hubo.
      */
+    @Suppress("LongParameterList") // la ventana, las lecturas, el congelado y las series de las que se arrastra
     internal fun judgeBarLoad(
         setStartMicros: Long,
         previousSetEndMicros: Long?,
         readings: List<LoadReading>,
         config: StrengthConfigSnapshot,
         previousBar: StrengthSetRecord?,
+        sets: List<StrengthSetRecord>,
     ): LoadJudgement {
         val reading = LoadForSet.readingFor(readings, setStartMicros, previousSetEndMicros)
         val discsRead = reading?.let { StrengthDoubtValues.encodeDiscs(it.leftKg, it.rightKg) }
         val verdict = LoadRules.verdict(reading, config.discs, config.barWeightKg, config.loadDoubtThreshold)
         val previousKg = previousBar?.let(LoadRuns::knownLoadKg)
         val chain = if (previousBar != null && reading != null) {
-            LoadCarry.chainConfidence(reading, readings, previousBar.startMicros)
+            carryConfidence(reading, readings, previousBar, sets)
         } else {
             null
         }
@@ -234,6 +242,35 @@ object SetJudge {
                 }
             }
         }
+    }
+
+    /**
+     * La probabilidad de que la carga de [previousBar] sea la buena para la serie de [reading]: la de la carga de la
+     * raíz de su tramo por el camino de «los mismos discos» desde [reading] hasta antes del inicio de esa raíz, que
+     * pasa por todas las series del tramo. null si el camino se corta o no hay raíz con la que contar.
+     */
+    private fun carryConfidence(
+        reading: LoadReading,
+        readings: List<LoadReading>,
+        previousBar: StrengthSetRecord,
+        sets: List<StrengthSetRecord>,
+    ): Double? {
+        val root = if (previousBar.loadOrigin == LoadOrigin.CARRIED) LoadRuns.rootOf(previousBar, sets) else previousBar
+        val ofRoot = root?.let { rootConfidence(it) }
+        val path = root?.let { LoadCarry.chainConfidence(reading, readings, it.startMicros) }
+        return if (ofRoot != null && path != null) ofRoot * path else null
+    }
+
+    /**
+     * La probabilidad de que la carga de la raíz de un tramo sea la buena: la confianza de su lectura si la leyó el
+     * detector —null si no la tiene, y entonces no se arrastra—; 1 si es del usuario, que la confirmó o la corrigió, o
+     * si todavía no tiene —por confirmar o sin medir—: la que tome será la que diga él. Una arrastrada o unas dominadas
+     * no son raíz de nada.
+     */
+    private fun rootConfidence(root: StrengthSetRecord): Double? = when (root.loadOrigin) {
+        LoadOrigin.DETECTED -> root.loadConfidence
+        LoadOrigin.CONFIRMED, LoadOrigin.CORRECTED, LoadOrigin.UNMEASURED -> 1.0
+        LoadOrigin.CARRIED, LoadOrigin.BODY_WEIGHT -> null
     }
 
     /**
@@ -317,8 +354,8 @@ object SetJudge {
 
 /**
  * La carga de una serie tal como la juzga [SetJudge]: los cinco campos de la carga en la fila y, si es dudosa, su
- * duda. La usan [SetJudge] al cerrar la serie y [AnswerRules] cuando un cambio de ejercicio obliga a leerla o a volver
- * a juzgar el tramo arrastrado que la sigue.
+ * duda. La usan [SetJudge] al cerrar la serie y [AnswerRules] cuando un cambio de ejercicio obliga a leerla, o una
+ * respuesta a volver a juzgar las series de barra que la siguen.
  */
 internal class LoadJudgement(
     val loadKg: Double?,

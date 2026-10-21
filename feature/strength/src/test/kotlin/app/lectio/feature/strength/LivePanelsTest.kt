@@ -185,14 +185,15 @@ class LivePanelsTest : StringSpec({
         }
     }
 
-    "en el descanso, la duda de la raíz que se vuelve a preguntar: sin su número, con las series que cuelgan de ella" {
+    "en el descanso, la duda de la raíz que se vuelve a preguntar: con su número, y las series que cuelgan de ella" {
         val carried = setRecord(orderIndex = 2, loadKg = null, loadOrigin = LoadOrigin.CARRIED)
         val rootDoubt = liveDoubt(doubtRecord(DoubtKind.LOAD, "60", setId = "raiz"), alsoFor = listOf(3))
+            .copy(setNumber = 2)
 
         val question = (LivePanels.panel(liveView(rest(carried, doubt = rootDoubt)), null, null) as LivePanel.Rest)
             .question.shouldBeInstanceOf<Question.Doubt>()
-        withClue("la raíz no es la serie del descanso, y la vista en vivo no trae su número") {
-            question.number.shouldBeNull()
+        withClue("la raíz no es la serie del descanso: su número lo trae la duda, no el del descanso (3)") {
+            question.number shouldBe 2
         }
         question.exercise shouldBe ExerciseView(StrengthExercise.SQUAT, unconfirmed = false)
         question.alsoForSetNumbers shouldContainExactly listOf(3)

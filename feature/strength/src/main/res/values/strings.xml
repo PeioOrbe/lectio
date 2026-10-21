@@ -75,6 +75,7 @@
     <string name="strength_record_no_camera">Sin permiso de cámara no se puede grabar.</string>
     <!-- Avisa y no impide nada (capa C2a): sin las medidas, el PC no lee la carga (`DiscWidths.check`). -->
     <string name="strength_start_discs_missing">Faltan medidas de los discos: sin ellas, el PC no lee la carga y la preguntará cada vez que cambies los discos.</string>
+    <string name="strength_start_discs_diameters_differ">Los diámetros de los discos no son iguales: el PC no lee la carga y la preguntará cada vez que cambies los discos.</string>
     <string name="strength_start_failed_camera">No se pudo empezar: la cámara frontal no respondió.</string>
     <string name="strength_start_failed_storage">No se pudo empezar: la grabación no se pudo escribir en la tableta.</string>
     <string name="strength_start_failed">No se pudo empezar a grabar.</string>
@@ -215,8 +216,8 @@
     <!-- Una pregunta de la carga que vale para varias series: la suya y las que llevaban los mismos discos. -->
     <string name="strength_sets_label">Series %1$s · %2$s</string>
     <plurals name="strength_carry_followers">
-        <item quantity="one">También cambia la serie %1$s: llevaba los mismos discos.</item>
-        <item quantity="other">También cambian las series %1$s: llevaban los mismos discos.</item>
+        <item quantity="one">Afecta también a la serie %1$s, que llevaba los mismos discos.</item>
+        <item quantity="other">Afecta también a las series %1$s, que llevaban los mismos discos.</item>
     </plurals>
     <string name="strength_question_unanswered">Si no contestas antes de la serie siguiente, se vuelve a preguntar al terminar.</string>
     <string name="strength_question_ordinal">Pregunta %1$d de %2$d en esta sesión</string>
@@ -311,6 +312,7 @@
     <string name="strength_review_title">Las cargas de hoy</string>
     <string name="strength_review_title_log">Las cargas de esta sesión</string>
     <string name="strength_review_text">Solo tú sabes si el PC acertó. Si las revisas, quedan confirmadas por ti; si no, se quedan como las dio el PC. En las diez primeras sesiones, revísalas siempre: con ellas se comprueba el detector.</string>
+    <string name="strength_review_text_replay">Solo tú sabes si el PC acertó. Si las revisas, quedan confirmadas por ti; si no, se quedan como las dio el PC. Esta sesión la contó el modo de prueba, que reproduce un guion: revisarla no comprueba el detector.</string>
     <string name="strength_review_confirmed">confirmado por ti</string>
     <string name="strength_review_audit">Cargas que el detector dio por seguras: %1$d. Revisadas por ti: %2$d. No eran la que dio: %3$d.</string>
     <string name="strength_review_ok">Están bien</string>

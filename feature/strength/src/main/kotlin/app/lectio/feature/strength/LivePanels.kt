@@ -376,7 +376,7 @@ internal object LivePanels {
         val hints = live.loadHints?.takeIf { doubt.kind == DoubtKind.LOAD }
         return Question.Doubt(
             doubtId = doubt.id,
-            number = set?.let { it.orderIndex + 1 },
+            number = set?.let { it.orderIndex + 1 } ?: live.setNumber,
             exercise = if (doubt.kind == DoubtKind.EXERCISE) null else set?.let(::exerciseOf) ?: exerciseFallback,
             kind = doubt.kind,
             seen = seen,
@@ -444,8 +444,8 @@ internal object LivePanels {
     /**
      * La pregunta del descanso: la duda que toca o, sin ninguna, «Corregir esta serie» si está abierto. La duda puede
      * no ser de la serie del descanso: la de la raíz de su tramo, que se vuelve a preguntar mientras la serie del
-     * descanso arrastra sus discos sin carga (`LiveViews.rest`, capa C2a). Entonces su número no se tiene a mano —la
-     * vista en vivo no trae las demás series—, y el rótulo dice el de las series que cuelgan de ella.
+     * descanso arrastra sus discos sin carga (`LiveViews.rest`, capa C2a). Entonces su número lo trae la propia duda
+     * (`LiveDoubt.setNumber`), y el rótulo dice el suyo y el de las series que cuelgan de ella: «Series 1 y 2».
      */
     private fun restQuestion(
         view: LiveView,

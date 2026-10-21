@@ -104,7 +104,7 @@ class StrengthScreenshotTest {
     /** Sin las medidas de los discos (capa C2a): debajo de «Grabar», que el PC no leerá la carga. No impide nada. */
     @Test
     fun faltanMedidasDeLosDiscos() {
-        capture("strength_discs_missing", live().copy(discsMissing = true))
+        capture("strength_discs_missing", live().copy(discsWarning = DiscsWarning.MISSING))
     }
 
     @Test

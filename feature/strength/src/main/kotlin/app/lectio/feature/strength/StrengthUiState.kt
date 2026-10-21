@@ -74,6 +74,18 @@ enum class StartFailure {
     OTHER,
 }
 
+/**
+ * Por qué el PC no leerá la carga con los discos de los ajustes (`DiscWidths.check`, capa C2a), como lo dice Fuerza:
+ * cada caso con su frase, porque se arreglan en sitios distintos de «Discos y peso corporal».
+ */
+enum class DiscsWarning {
+    /** Falta el diámetro o el grosor de algún peso que se puede cargar: hay un campo vacío. */
+    MISSING,
+
+    /** Están todas las medidas, y los diámetros difieren más que `DiscWidths.DIAMETER_SPREAD_MM`. */
+    DIAMETERS_DIFFER,
+}
+
 /** Dónde está la grabación de una sesión, en el orden en que lo dice la lista. */
 sealed interface RowStatus {
     /** La que se graba ahora. */
@@ -154,9 +166,10 @@ sealed interface RecentSessions {
  * @property pc lo que respondió el PC la última vez que se le preguntó; null mientras se pregunta.
  * @property starting «Grabar» está preparando la cámara y abriendo el directo: no se puede volver a tocar, y atrás
  *   espera (`StrengthRoute`).
- * @property discsMissing a los discos de los ajustes les falta lo que el PC necesita para leer la carga —el diámetro,
- *   el grosor de algún peso, o un mismo diámetro para todos— (`DiscWidths.check`, capa C2a): un aviso, que no impide
- *   grabar.
+ * @property discsWarning a los discos de los ajustes les falta lo que el PC necesita para leer la carga —el diámetro o
+ *   el grosor de algún peso ([DiscsWarning.MISSING]), o un mismo diámetro para todos
+ *   ([DiscsWarning.DIAMETERS_DIFFER])— (`DiscWidths.check`, capa C2a): un aviso, que no impide grabar; null si no
+ *   falta nada.
  */
 data class StrengthUiState(
     val viewfinder: ViewfinderState = ViewfinderState.PERMISSION_NEEDED,
@@ -166,7 +179,7 @@ data class StrengthUiState(
     val starting: Boolean = false,
     val startFailure: StartFailure? = null,
     val recent: RecentSessions = RecentSessions.Loading,
-    val discsMissing: Boolean = false,
+    val discsWarning: DiscsWarning? = null,
 ) {
     /** Sin permiso de cámara no se graba (§6.1); con la cámara sin abrir, sí se intenta: lo dirá `prepare`. */
     val canRecord: Boolean
@@ -277,12 +290,16 @@ internal object StrengthMapping {
     }
 
     /**
-     * Si a los discos les falta algo para que el PC lea la carga (`DiscWidths.check`): el diámetro, el grosor de algún
-     * peso que se puede cargar, o un mismo diámetro para todos. Las parejas que el ancho no separa no cuentan: con
-     * ellas el PC lee, y lo que no separe lo pregunta.
+     * Qué les falta a los discos para que el PC lea la carga (`DiscWidths.check`): una medida —el diámetro o el grosor
+     * de algún peso que se puede cargar—, o, con todas puestas, un mismo diámetro para todos. Con una medida vacía
+     * se dice eso aunque los diámetros puestos difieran: es lo primero que hay que rellenar. Las parejas que el ancho
+     * no separa no cuentan: con ellas el PC lee, y lo que no separe lo pregunta.
      */
-    fun discsMissing(check: DiscWidthCheck): Boolean =
-        check.diameterMissing || check.diametersDiffer || check.thicknessMissingKg.isNotEmpty()
+    fun discsWarning(check: DiscWidthCheck): DiscsWarning? = when {
+        check.diameterMissing || check.thicknessMissingKg.isNotEmpty() -> DiscsWarning.MISSING
+        check.diametersDiffer -> DiscsWarning.DIAMETERS_DIFFER
+        else -> null
+    }
 
     /** La batería de [percent] con los avisos de `StrengthPreflight`, que deciden qué es «poca». */
     fun battery(

@@ -9,6 +9,7 @@ import app.lectio.core.model.DoubtMoment
 import app.lectio.core.model.DoubtOutcome
 import app.lectio.core.model.DoubtRaisedBy
 import app.lectio.core.model.FieldOrigin
+import app.lectio.core.model.StrengthDefinitions
 import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.domain.strength.ClipDownload
 import app.lectio.engine.strength.DoubtValue
@@ -128,6 +129,27 @@ class SessionLogViewModelTest : StringSpec({
         world.liveStore.setsNow(SESSION).first().repCountOrigin shouldBe FieldOrigin.CORRECTED
     }
 
+    "una sesión del modo de prueba no enseña la cuenta del criterio 1 ni pide revisar sus cargas para comprobar nada" {
+        withClue("con el detector de verdad, su carga leída es segura: la cuenta sale, y la tarjeta es la de siempre") {
+            val real = worldWithLog().sessionLogViewModel()
+            real.bind(SESSION)
+            val shown = real.uiState.awaitValue { it.content is LogContent.Ready }
+            shown.audit?.safe shouldBe 1
+            shown.review?.replay shouldBe false
+        }
+
+        val vm = worldWithLog(analyzerId = "${StrengthDefinitions.REPLAY_ANALYZER_PREFIX}guion").sessionLogViewModel()
+        vm.bind(SESSION)
+
+        val state = vm.uiState.awaitValue { it.content is LogContent.Ready }
+        withClue("sus cargas «seguras» salen de un guion, no del detector, y el criterio 1 no la cuenta") {
+            state.audit shouldBe null
+        }
+        withClue("la tarjeta sigue, para corregirlas, y dice que es del modo de prueba") {
+            state.review?.replay shouldBe true
+        }
+    }
+
     "las preguntas que quedan se contestan aquí, una a una, con lo que se enseña apuntado" {
         val world = worldWithLog()
         world.liveStore.insertDoubt(pendingReps())
@@ -178,10 +200,13 @@ private fun pendingReps(): StrengthDoubtRecord = StrengthDoubtRecord(
 private const val SESSION = "registro"
 private const val SET = "registro-0"
 
-/** Una tableta con la sesión definitiva [SESSION]: una serie de sentadilla con 100 kg × 5 y su clip en el PC. */
-private fun worldWithLog(): StrengthWorld {
+/**
+ * Una tableta con la sesión definitiva [SESSION]: una serie de sentadilla con 100 kg × 5 leídos y su clip en el PC.
+ * [analyzerId] es quién la contó.
+ */
+private fun worldWithLog(analyzerId: String = ANALYZER.id): StrengthWorld {
     val world = StrengthWorld()
-    world.sessions.put(logSession())
+    world.sessions.put(logSession(analyzerId = analyzerId))
     world.liveStore.seed(
         setRecord(id = SET, orderIndex = 0, loadKg = 100.0).copy(
             sessionId = SESSION,

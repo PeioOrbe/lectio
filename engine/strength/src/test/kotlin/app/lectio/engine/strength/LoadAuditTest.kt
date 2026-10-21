@@ -11,6 +11,7 @@ import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthSetRecord
 import app.lectio.engine.strength.StrengthFixtures.doubt
 import app.lectio.engine.strength.StrengthFixtures.set
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import java.time.Instant
@@ -95,13 +96,29 @@ class LoadAuditTest : StringSpec({
             LoadAuditResult(safe = 1, reviewed = 0, wrong = 0, wrongSetIds = emptyList())
     }
 
-    "la corrección de la raíz que llega a una arrastrada ya confirmada la cuenta como mal" {
-        // La 1 llevaba 80 de la 0 y el usuario la confirmó; después corrigió la 0 a 90, y la 1 tomó los 90.
+    "la corrección de la raíz que llega a una arrastrada ya confirmada cuenta en la raíz, no en la arrastrada" {
+        // La 1 llevaba 80 de la 0 y el usuario la confirmó; después corrigió la 0 a 90, y la 1 tomó los 90. El detector
+        // leyó mal la 0, que era segura, y eso es un error; de la 1 dijo «los discos de la 0», y era verdad.
         val root = set(0, loadKg = 90.0, loadOrigin = LoadOrigin.CORRECTED)
         val carried = set(1, loadKg = 90.0, loadOrigin = LoadOrigin.CARRIED)
         val doubts = listOf(byUser(carried.id, "80", "80"), byUser(root.id, "80", "90"))
         audit(root, carried, doubts = doubts) shouldBe
-            LoadAuditResult(safe = 2, reviewed = 2, wrong = 2, wrongSetIds = listOf(root.id, carried.id))
+            LoadAuditResult(safe = 2, reviewed = 2, wrong = 1, wrongSetIds = listOf(root.id))
+    }
+
+    "una arrastrada de una raíz contestada por el usuario cuenta igual en los dos órdenes de los toques" {
+        // La 0 era dudosa y el usuario dijo 80 en su descanso, y no lo era: eran 70. La 1 arrastró esos 80 sin duda.
+        // Al terminar, «Están bien» y «Corregir» la 0 a 70, en un orden o en el otro: lo mismo hecho, la misma cuenta.
+        val root = set(0, loadKg = 70.0, loadOrigin = LoadOrigin.CORRECTED)
+        val carried = set(1, loadKg = 70.0, loadOrigin = LoadOrigin.CARRIED)
+        val asked = byDetector(root.id, DoubtOutcome.CONFIRMED, "80")
+        val confirmFirst = listOf(asked, byUser(carried.id, "80", "80"), byUser(root.id, "80", "70"))
+        val correctFirst = listOf(asked, byUser(root.id, "80", "70"), byUser(carried.id, "70", "70"))
+        val expected = LoadAuditResult(safe = 1, reviewed = 1, wrong = 0, wrongSetIds = emptyList())
+        withClue("«Están bien» y después «Corregir»: los 80 eran del usuario, no una lectura del detector") {
+            audit(root, carried, doubts = confirmFirst) shouldBe expected
+        }
+        withClue("«Corregir» y después «Están bien»") { audit(root, carried, doubts = correctFirst) shouldBe expected }
     }
 
     "solo las de barra: unas dominadas y lo que no era una serie no cuentan; y una duda sin serie, por su inicio" {

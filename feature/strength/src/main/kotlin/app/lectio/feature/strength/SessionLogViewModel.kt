@@ -98,7 +98,7 @@ class SessionLogViewModel internal constructor(
             pending = pending.size,
             doubt = ready?.takeIf { ask.pending }?.let { pendingQuestion(it, pending.firstOrNull(), ask.other) },
             review = ready?.let(LoadReviews::of)?.takeIf { it.rows.isNotEmpty() },
-            audit = ready?.loadAudit?.takeIf { it.safe > 0 },
+            audit = ready?.let(LoadReviews::audit),
             reviewSaving = ask.confirming,
             reviewFailed = ask.confirmFailed,
         )

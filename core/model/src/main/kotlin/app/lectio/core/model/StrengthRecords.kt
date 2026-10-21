@@ -104,8 +104,10 @@ enum class LoadOrigin {
      * era segura, pero el PC dijo, con una confianza en el umbral, que la pila no había cambiado desde antes de esa
      * serie. `loadKg` es la carga de esa serie y **cambia con ella**: si se contesta o se corrige, la suya también. Es
      * null mientras esa serie está por confirmar o si quedó sin medir. `detectedLoadKg` es lo que propuso la lectura
-     * propia, y `loadConfidence`, la del camino de «los mismos discos» —el producto de sus `sameConfidence`—, no la de
-     * la lectura.
+     * propia, y `loadConfidence`, no la de la lectura sino la probabilidad de que esa carga sea la buena: la de la
+     * carga de la raíz del tramo —1 si es del usuario o todavía no tiene— por el camino de «los mismos discos» desde
+     * la lectura propia hasta antes de la raíz, el producto de sus `sameConfidence`. Corregida o «sin medir», sale del
+     * tramo sin confianza: la que tenía era la del arrastre, y la de su lectura no se guarda.
      *
      * **Sigue siendo [CARRIED] cuando el usuario la confirma**: que la miró lo dice su duda del usuario `CONFIRMED`, no
      * el origen. Si pasara a [CONFIRMED], el tramo de series arrastradas se cortaría ahí, y corregir después la serie
@@ -244,10 +246,10 @@ data class StrengthConfigSnapshot(
      * y no hay ninguna razón para que sus confianzas estén en la misma escala. Calibrarlas por separado con las
      * sesiones reales de la capa C no tiene que costar una migración.
      *
-     * El de la carga vale también para el producto de «los mismos discos» que arrastra la carga de una serie a la
-     * siguiente (capa C2a, `LoadOrigin.CARRIED`): las dos son probabilidades del mismo detector de que la carga dada
-     * sea la buena, y por eso no hay un cuarto umbral. Una sesión abierta antes de la C2a guarda el suyo, el de la
-     * lectura por color.
+     * El de la carga vale también para arrastrar la carga de una serie a la siguiente (capa C2a,
+     * `LoadOrigin.CARRIED`): la de la carga de la raíz del tramo por el producto de «los mismos discos» hasta ella. Las
+     * dos son probabilidades del mismo detector de que la carga dada sea la buena, y por eso no hay un cuarto umbral.
+     * Una sesión abierta antes de la C2a guarda el suyo, el de la lectura por color.
      */
     val exerciseDoubtThreshold: Double,
     val repDoubtThreshold: Double,

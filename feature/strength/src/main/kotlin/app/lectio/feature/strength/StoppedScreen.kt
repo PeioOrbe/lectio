@@ -158,10 +158,11 @@ private fun Fixing(
 
 /**
  * «Las cargas de hoy» (capa C2a; contrato §6.4), la misma tarjeta en «Sesión terminada» y, como «Las cargas de esta
- * sesión», en el registro: por qué revisarlas; una fila por serie de barra con su número, su ejercicio, su carga y de
- * dónde sale —«confirmado por ti» si lo está—, con «Corregir» o, sin número, «Poner la carga»; y «Están bien», que
- * confirma de un toque las que se pueden confirmar, y que no sale si no queda ninguna. Sus botones no aceptan toques
- * hasta un instante después de aparecer (L6-1), como «Contestarlas ahora», ni mientras se guarda ([enabled]).
+ * sesión», en el registro: por qué revisarlas —en una sesión del modo de prueba, que revisarlas no comprueba el
+ * detector—; una fila por serie de barra con su número, su ejercicio, su carga y de dónde sale —«confirmado por ti» si
+ * lo está—, con «Corregir» o, sin número, «Poner la carga»; y «Están bien», que confirma de un toque las que se pueden
+ * confirmar, y que no sale si no queda ninguna. Sus botones no aceptan toques hasta un instante después de aparecer
+ * (L6-1), como «Contestarlas ahora», ni mientras se guarda ([enabled]).
  */
 @Composable
 internal fun LoadReviewCard(
@@ -180,7 +181,9 @@ internal fun LoadReviewCard(
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.strength_review_text), style = MaterialTheme.typography.bodyMedium)
+            // del modo de prueba, sin pedir que se revisen para comprobar el detector: lo que dio fue un guion
+            val text = if (review.replay) R.string.strength_review_text_replay else R.string.strength_review_text
+            Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
             review.rows.forEachIndexed { index, row ->
                 if (index > 0) HorizontalDivider()
                 ReviewRowItem(row, enabled) { if (armed) onFix(row.setId) }

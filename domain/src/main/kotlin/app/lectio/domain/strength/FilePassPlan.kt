@@ -21,7 +21,6 @@ import app.lectio.engine.strength.LoadReading
 import app.lectio.engine.strength.Reconciliation
 import app.lectio.engine.strength.RepObservation
 import app.lectio.engine.strength.SetJudge
-import app.lectio.engine.strength.SetJudgement
 import java.time.Instant
 import kotlin.math.abs
 
@@ -53,11 +52,14 @@ internal class FilePassPlan(
  *    nueva que casa **hereda el id** de la de antes: así las dudas que preguntaban por ella —que no cuelgan de la serie
  *    por clave ajena, y no se reescriben (G714)— siguen siendo de su serie, y el registro las enseña con ella.
  * 3. **Lo contestado de una serie casada se conserva y se aplica a la nueva** con [AnswerRules], la misma regla del
- *    descanso, en el orden en que se contestó y justo al cerrarla, que es lo más pronto que el directo lo habría
- *    recibido. Se compara con lo que detectó **esta** pasada: un «5» contestado sobre un 5 detectado es una
- *    confirmación, y sobre un 6, una corrección. Lo que ya se contestó no se vuelve a preguntar. Como cada serie se
- *    juzga con las de antes ya contestadas, una que lleva los mismos discos que su anterior (`LoadOrigin.CARRIED`) sale
- *    ya con la carga contestada de su raíz, y el tramo de [AnswerRules] sale vacío: no hay series después.
+ *    descanso, **en el orden en que se contestó en toda la sesión**, cada respuesta en cuanto su serie está cerrada y
+ *    detrás de todo lo que se contestó antes, que es como lo recibió el directo. Desde la capa C2a importa: la
+ *    respuesta de la carga de una serie llega a las que la siguen ([AnswerRules]), y «Están bien» sobre una arrastrada
+ *    y después «Corregir» su raíz no es lo mismo al revés; aplicadas serie a serie, la confirmación vieja se volvería a
+ *    aplicar sobre la carga corregida y la deshacería. Se compara con lo que detectó **esta** pasada: un «5»
+ *    contestado sobre un 5 detectado es una confirmación, y sobre un 6, una corrección. Lo que ya se contestó no se
+ *    vuelve a preguntar. Lo que una respuesta vuelve a juzgar de las series ya cerradas sale igual que en el directo,
+ *    con sus dudas, que se preguntan al terminar.
  * 4. **Lo contestado de una serie que no casa se vuelve a preguntar al terminar** (`DoubtMoment.END`), enlazando la
  *    anterior (`reaskOf`): de la serie nueva sin pareja que se solapa con ella en el vídeo y empieza más cerca, que es
  *    la que ahora ocupa su sitio. Si ninguna se solapa, la pasada dice que allí no hubo serie, y no hay nada que
@@ -158,9 +160,11 @@ internal object FilePassPlanner {
     }
 
     /**
-     * Las series de la pasada, en su orden, juzgadas con `SetJudge` como en el directo y con lo contestado de la serie
-     * con que casan ya aplicado, una detrás de otra: la que viene después se juzga con las de antes ya contestadas,
-     * como en el directo, donde se contestan en el descanso que las separa.
+     * Las series de la pasada, en su orden, juzgadas con `SetJudge` como en el directo, con lo contestado de las series
+     * con que casan aplicado en el orden en que se contestó: después de cerrar cada serie, todo lo que ya se puede
+     * aplicar —lo de las series cerradas— hasta la primera respuesta de una serie que aún no lo está, que espera, y con
+     * ella todo lo que se contestó después. Así la serie que viene se juzga con lo que el directo ya sabía, y una
+     * respuesta que vuelve a juzgar las series ya cerradas las encuentra como el directo.
      */
     private fun judge(
         session: StrengthSessionRecord,
@@ -176,7 +180,9 @@ internal object FilePassPlanner {
             toleranceMicros = config.reconciliationToleranceMillis * MICROS_PER_MILLI,
         )
         val heirOf = matches.entries.associate { (previous, definitive) -> definitive to stored[previous] }
-        val answered = answeredBySet(detail.doubts)
+        val indexOf = heirOf.entries.associate { (index, previous) -> previous.id to index }
+        // Lo contestado de las que casan, en el orden de toda la sesión; lo de las que no, se vuelve a preguntar.
+        val queue = ArrayDeque(answeredInOrder(detail.doubts).filter { it.setId in indexOf })
         val judged = ArrayList<JudgedSet>()
         replay.sets.forEachIndexed { index, closed ->
             val previous = heirOf[index]
@@ -189,49 +195,64 @@ internal object FilePassPlanner {
                 readings = closed.readings,
                 config = config,
             )
-            val answers = previous?.let { answered[it.id] }.orEmpty()
-            val carried = carryAll(judgement, answers, closed, judged.map { it.set }, config)
-            judged += carried.copy(matched = previous != null)
+            judged += JudgedSet(
+                set = judgement.set,
+                raw = judgement.set,
+                reps = closed.reps.mapIndexed { repIndex, rep -> rep.toRecord(judgement.set.id, repIndex) },
+                pending = judgement.doubts.associateByTo(LinkedHashMap<DoubtKind, DoubtDraft>()) { it.kind },
+                matched = previous != null,
+                detectorDoubts = judgement.doubts.size,
+            )
+            while (queue.isNotEmpty() && indexOf.getValue(checkNotNull(queue.first().setId)) <= index) {
+                val answer = queue.removeFirst()
+                applyAnswer(judged, indexOf.getValue(checkNotNull(answer.setId)), answer, closed.readings, config)
+            }
         }
         return judged
     }
 
     /**
-     * La serie de [judgement] con [answers] —lo contestado de la serie con que casa— aplicado uno a uno, en su orden:
-     * lo que ya se contestó deja de estar pendiente, como lo que una respuesta vuelve inútil, y lo que abre una
-     * respuesta se pregunta.
+     * [answer] aplicado a la serie [at] de [judged], con todas las cerradas: lo que ya se contestó deja de estar
+     * pendiente, como lo que una respuesta vuelve inútil, y lo que abre una respuesta se pregunta; las series que la
+     * respuesta vuelve a juzgar se sustituyen, con las dudas que abren. Las que abre una respuesta son del detector,
+     * como en el directo, y cuentan para «poco fiable».
      */
-    private fun carryAll(
-        judgement: SetJudgement,
-        answers: List<StrengthDoubtRecord>,
-        closed: ClosedSet,
-        previousSets: List<StrengthSetRecord>,
+    private fun applyAnswer(
+        judged: MutableList<JudgedSet>,
+        at: Int,
+        answer: StrengthDoubtRecord,
+        readings: List<LoadReading>,
         config: StrengthConfigSnapshot,
-    ): JudgedSet {
-        val pending = judgement.doubts.associateByTo(LinkedHashMap<DoubtKind, DoubtDraft>()) { it.kind }
-        var set = judgement.set
-        var detectorDoubts = judgement.doubts.size
-        answers.forEach { answer ->
-            val outcome = carry(set, answer, pending, closed.readings, previousSets, config) ?: return@forEach
-            set = outcome.set
-            pending -= answer.kind
-            pending -= outcome.moot
-            outcome.newDoubts.forEach { pending[it.kind] = it }
-            detectorDoubts += outcome.newDoubts.size
-        }
-        return JudgedSet(
-            set = set,
-            raw = judgement.set,
-            reps = closed.reps.mapIndexed { repIndex, rep -> rep.toRecord(set.id, repIndex) },
+    ) {
+        val entry = judged[at]
+        val outcome = carry(entry.set, answer, entry.pending, readings, judged.map { it.set }, config) ?: return
+        val pending = LinkedHashMap(entry.pending)
+        pending -= answer.kind
+        pending -= outcome.moot
+        outcome.newDoubts.forEach { pending[it.kind] = it }
+        judged[at] = entry.copy(
+            set = outcome.set,
             pending = pending,
-            matched = false,
-            detectorDoubts = detectorDoubts,
+            detectorDoubts = entry.detectorDoubts + outcome.newDoubts.size,
         )
+        outcome.followers.forEach { follower ->
+            val index = judged.indexOfFirst { it.set.id == follower.id }
+            val before = judged[index]
+            val drafts = outcome.followerDrafts[follower.id].orEmpty()
+            val followerPending = LinkedHashMap(before.pending)
+            drafts.forEach { followerPending[it.kind] = it }
+            judged[index] = before.copy(
+                set = follower,
+                pending = followerPending,
+                detectorDoubts = before.detectorDoubts + drafts.size,
+            )
+        }
     }
 
     /**
      * [answer] aplicado a [set] con [AnswerRules], comparado con lo que detectó esta pasada; null si no se puede
      * aplicar —la carga de una serie que ahora es de dominadas, que es el peso corporal—, y entonces no se conserva.
+     * [sets] son todas las series cerradas, para lo que la respuesta vuelve a juzgar detrás de [set].
      */
     @Suppress("LongParameterList") // la serie, la respuesta, lo que propone la pasada y lo que juzga la carga
     private fun carry(
@@ -239,7 +260,7 @@ internal object FilePassPlanner {
         answer: StrengthDoubtRecord,
         pending: Map<DoubtKind, DoubtDraft>,
         readings: List<LoadReading>,
-        previousSets: List<StrengthSetRecord>,
+        sets: List<StrengthSetRecord>,
         config: StrengthConfigSnapshot,
     ): AnswerOutcome? {
         val text = answer.answer ?: return null
@@ -250,7 +271,7 @@ internal object FilePassPlanner {
                 detected = detectedOf(set, answer.kind, pending),
                 answer = text,
                 readings = readings,
-                previousSets = previousSets,
+                previousSets = sets,
                 config = config,
             )
         } catch (ignored: IllegalArgumentException) {
@@ -391,13 +412,16 @@ internal object FilePassPlanner {
     private fun repShape(rep: StrengthRepRecord): StrengthRepRecord = rep.copy(setId = "")
 
     /**
-     * Las dudas contestadas —confirmadas o corregidas— de cada serie, por su id, en el orden en que se contestaron: así
-     * se aplican, como se aplicaron.
+     * Las dudas contestadas —confirmadas o corregidas— de las series de la sesión, en el orden en que se contestaron en
+     * toda ella: así se aplican, como se aplicaron.
      */
-    private fun answeredBySet(doubts: List<StrengthDoubtRecord>): Map<String, List<StrengthDoubtRecord>> = doubts
+    private fun answeredInOrder(doubts: List<StrengthDoubtRecord>): List<StrengthDoubtRecord> = doubts
         .filter { it.setId != null && it.answer != null && it.outcome in ANSWERED }
         .sortedWith(compareBy<StrengthDoubtRecord, Instant?>(nullsLast()) { it.answeredAt }.thenBy { it.id })
-        .groupBy { checkNotNull(it.setId) }
+
+    /** Las de [answeredInOrder], por el id de su serie, cada lista en ese orden. */
+    private fun answeredBySet(doubts: List<StrengthDoubtRecord>): Map<String, List<StrengthDoubtRecord>> =
+        answeredInOrder(doubts).groupBy { checkNotNull(it.setId) }
 
     /**
      * Lo que detectó esta pasada en el campo [kind] de [set], en su forma canónica, para comparar con una respuesta:

@@ -127,6 +127,9 @@ class StrengthCsvTest : StringSpec({
             listOf("`raised_by = USER`", "`raised_by = DETECTOR`", "`answered_at`", "`set_start_micros`")
                 .forEach { columna -> readme shouldContain columna }
         }
+        withClue("una que acaba arrastrada se compara con la carga de su raíz, como en LoadAudit") {
+            readme shouldContain "**Una que acaba con `load_origin = CARRIED`**"
+        }
     }
 
     "el diccionario no deja pasar un guion por una medida, y cuenta los totales como el panel de la app" {

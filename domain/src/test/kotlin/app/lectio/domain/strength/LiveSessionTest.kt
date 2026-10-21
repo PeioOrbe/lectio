@@ -8,7 +8,6 @@ import app.lectio.core.model.DoubtRaisedBy
 import app.lectio.core.model.FieldOrigin
 import app.lectio.core.model.LoadOrigin
 import app.lectio.core.model.StrengthExercise
-import app.lectio.core.model.StrengthPreferences
 import app.lectio.core.model.StrengthRegistryState
 import app.lectio.engine.strength.LoadAlternative
 import app.lectio.engine.strength.LoadDoubt
@@ -149,11 +148,11 @@ class LiveSessionTest : StringSpec({
 
     "el guion de la carga por el grosor: leída, arrastrada sin preguntar y preguntada con sus pistas (capa C2a)" {
         runTest {
-            // Sus series están a 7,4 y 6,4 s unas de otras: con la pausa de fábrica (15 s) serían una sola, así que la
-            // sesión cierra las series a los 5 s, el mínimo que deja Ajustes.
-            val world = StrengthWorld(preferences = StrengthPreferences(setClosingPauseMillis = 5_000))
+            // Sus series están a 17,4 s unas de otras: con la pausa de fábrica (15 s) son tres, y la tercera se cierra
+            // a los 94,6 s (su última rep acaba a los 79,6).
+            val world = StrengthWorld()
             val (rig, pc) = scriptedRig(guion("guion-grosor.jsonl"), ANALYZER, world)
-            play(rig, pc, seconds = 70)
+            play(rig, pc, seconds = 100)
             val (first, second, third) = rig.sets()
 
             withClue("la 1: 80 kg leídos con 0,97, por encima del umbral de 0,95") {
@@ -165,7 +164,9 @@ class LiveSessionTest : StringSpec({
                 second.loadOrigin shouldBe LoadOrigin.CARRIED
                 second.loadKg shouldBe 80.0
                 second.detectedLoadKg shouldBe 80.0
-                second.loadConfidence shouldBe 0.99
+                withClue("la confianza del arrastre: la de la carga de la 1, leída con 0,97, por el camino") {
+                    second.loadConfidence.shouldNotBeNull() shouldBe (0.97 * 0.99 plusOrMinus 1e-9)
+                }
                 rig.doubts().none { it.setId == second.id }.shouldBeTrue()
             }
             withClue("la 3: un toque desde la anterior, así que no se arrastra; se pregunta, con lo que vio el PC") {
@@ -185,7 +186,7 @@ class LiveSessionTest : StringSpec({
 
     "load-grosor.json se lee con sus tres campos nuevos, como la lectura escrita a mano" {
         exampleEvent("load-grosor.json") shouldBe load(
-            at = 40_000_000,
+            at = 55_000_000,
             left = listOf(20.0),
             confidence = 0.55,
             cardVisible = false,
