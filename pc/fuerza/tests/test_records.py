@@ -9,11 +9,12 @@ import struct
 import zlib
 
 import pytest
-from support import CONTRACT_HEADER_JSON, SAMPLE_BOUNDS, example_bytes, sample_parts
+from support import CONTRACT_HEADER_JSON, REQUIRED_HEADER_FIELDS, SAMPLE_BOUNDS, example_bytes, sample_parts
 
 from fuerza import records
 from fuerza.records import (
     HeaderError,
+    Lfz1Disc,
     Lfz1Header,
     Lfz1Reader,
     RecordError,
@@ -33,6 +34,8 @@ SAMPLE_HEADER = Lfz1Header(
     fps=30,
     bitrate_bps=8000000,
     started_at="2026-10-16T18:00:00Z",
+    bar_weight_kg=20.0,
+    discs=(Lfz1Disc(weight_kg=20.0, count=2, color_argb=-13939045, diameter_mm=450, thickness_mm=50),),
 )
 START = bytes([0, 0, 0, 1])
 SAMPLE_RECORDS = [
@@ -187,10 +190,49 @@ def test_an_invalid_header_is_an_error(data: bytes) -> None:
         Lfz1Reader(io.BytesIO(data))
 
 
-@pytest.mark.parametrize("field", list(json.loads(CONTRACT_HEADER_JSON)))
+@pytest.mark.parametrize("field", REQUIRED_HEADER_FIELDS)
 def test_a_missing_field_makes_the_header_invalid(field: str) -> None:
     with pytest.raises(HeaderError):
         decode_header_message(header_with(**{field: None}))
+
+
+def test_the_bar_and_the_discs_are_optional_and_null_is_their_absence() -> None:
+    # Una grabación de antes de la capa C1 no los lleva (protocol.md §1.2), y un null se lee como si faltara.
+    old = dataclasses.replace(SAMPLE_HEADER, bar_weight_kg=None, discs=None)
+    assert decode_header_message(header_with(barWeightKg=None, discs=None)) == old
+    fields = json.loads(CONTRACT_HEADER_JSON) | {"barWeightKg": None, "discs": None}
+    data = json.dumps(fields, separators=(",", ":")).encode("utf-8")
+    assert decode_header_message(b"LFZ1" + struct.pack(">I", len(data)) + data) == old
+    # Al escribir, uno nulo no se escribe: los mismos bytes que Kotlin con `@EncodeDefault(NEVER)`.
+    assert encode_header(old).endswith(b',"startedAt":"2026-10-16T18:00:00Z"}')
+
+
+def test_a_disc_with_unknown_values_and_an_integer_weight_is_valid() -> None:
+    disc = {"weightKg": 25, "count": 0, "colorArgb": None, "diameterMm": None, "thicknessMm": None, "colorName": "rojo"}
+    header = decode_header_message(header_with(barWeightKg=15, discs=[disc]))
+    assert header.bar_weight_kg == 15.0
+    assert header.discs == (Lfz1Disc(25.0, 0, None, None, None),)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"barWeightKg": "20"},
+        {"barWeightKg": True},
+        {"discs": {"weightKg": 20.0}},
+        {"discs": [20.0]},
+        {"discs": [{"weightKg": 20.0, "count": 2, "colorArgb": None, "diameterMm": None}]},
+        {"discs": [{"weightKg": "20", "count": 2, "colorArgb": None, "diameterMm": None, "thicknessMm": None}]},
+        {"discs": [{"weightKg": 20.0, "count": 2.0, "colorArgb": None, "diameterMm": None, "thicknessMm": None}]},
+        {"discs": [{"weightKg": 20.0, "count": 2, "colorArgb": 2**31, "diameterMm": None, "thicknessMm": None}]},
+        {"discs": [{"weightKg": 20.0, "count": 2, "colorArgb": None, "diameterMm": True, "thicknessMm": None}]},
+    ],
+    ids=["barra texto", "barra booleana", "discos objeto", "disco número", "falta thicknessMm", "peso texto",
+         "count 2.0", "color > Int", "diámetro booleano"],
+)
+def test_a_bar_or_a_disc_with_the_wrong_type_makes_the_header_invalid(changes: dict[str, object]) -> None:
+    with pytest.raises(HeaderError):
+        decode_header_message(header_with(**changes))
 
 
 @pytest.mark.parametrize(

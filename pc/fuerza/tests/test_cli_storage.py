@@ -13,6 +13,7 @@ from support import ROOT, free_port, get_json
 
 from fuerza import PROTOCOL, SERVICE, __version__
 from fuerza.__main__ import main
+from fuerza.config import ENV_MODELS
 from fuerza.storage import ENV_HOME, Storage, default_home, is_valid_session_id
 
 # --------------------------------------------------------------------------------------------- la carpeta de datos
@@ -84,7 +85,9 @@ def test_serve_refuses_to_start_with_a_network_it_cannot_read(
 
 def test_serve_answers_hello_and_shows_the_new_token(tmp_path: Path) -> None:
     port = free_port()
-    env = {**os.environ, ENV_HOME: str(tmp_path), "PYTHONIOENCODING": "utf-8"}
+    # Sin modelos, aunque el .venv de quien lo ejecuta los tenga: arranca igual, no analiza y lo dice (capa C1).
+    env = {**os.environ, ENV_HOME: str(tmp_path), ENV_MODELS: str(tmp_path / "sin-modelos")}
+    env["PYTHONIOENCODING"] = "utf-8"
     env.pop("LECTIO_FUERZA_ALLOW", None)
     process = subprocess.Popen(
         [sys.executable, "-u", "-m", "fuerza", "serve", "--host", "127.0.0.1", "--port", str(port)],
@@ -113,6 +116,8 @@ def test_serve_answers_hello_and_shows_the_new_token(tmp_path: Path) -> None:
         process.terminate()
         out, _ = process.communicate(timeout=30)
     assert f"TOKEN NUEVO: {token}" in out.decode("utf-8", "replace")
+    assert "NO ANALIZA" in out.decode("utf-8", "replace")
     service_log = (tmp_path / "servicio.log").read_text(encoding="utf-8")
     assert "lectio-fuerza" in service_log
+    assert "NO ANALIZA" in service_log
     assert token not in service_log  # el token no va al registro: está en token.txt

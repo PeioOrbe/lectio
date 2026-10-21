@@ -20,6 +20,7 @@ from support import (
     EXAMPLES,
     ROOT,
     SAMPLE_BOUNDS,
+    SAMPLE_ID,
     compact,
     example_bytes,
     example_json,
@@ -27,8 +28,11 @@ from support import (
 
 from fuerza import __version__
 from fuerza.clips import Clip, ClipOutcome, CutReport, parse_requests
+from fuerza.detector import Detector
+from fuerza.detector.filepass import FilePasses, read_analysis
+from fuerza.detector.pose import FakePoseBackend
 from fuerza.replay import Script
-from fuerza.storage import CLIP_NAME
+from fuerza.storage import CLIP_NAME, Storage
 
 SCRIPTS = ("guion-dos-series.jsonl", "guion-dominadas.jsonl")
 
@@ -237,3 +241,49 @@ def test_protocol_md_carries_the_sha256_of_each_script() -> None:
     for name in SCRIPTS:
         digest = hashlib.sha256(example_bytes(name)).hexdigest()
         assert f"| `{name}` | `{digest}` | `replay/{digest[:12]}` |" in protocol, name
+
+
+# --------------------------------------------------------------------------------------------- la pasada del fichero
+
+
+def test_the_analysis_examples_are_what_the_service_answers(tmp_path: Path) -> None:
+    # protocol.md §2.5: lo terminado, tal como lo deja la pasada (analysis.jsonl y analysis.ok) y lo contesta el
+    # servicio, campo a campo y en su orden; y a medias, igual.
+    done = example_json("analysis-done.json")
+    storage = Storage(tmp_path)
+    folder = storage.ensure_session_dir(SAMPLE_ID)
+    lines = [{"type": "analyzer", **done["analyzer"]}, *done["events"]]
+    (folder / "analysis.jsonl").write_text("".join(compact(line) + "\n" for line in lines), encoding="utf-8")
+    (folder / "analysis.ok").write_text(json.dumps({"state": "done", "analyzer": done["analyzer"], "sha256": "s"}))
+    assert compact(read_analysis(storage, SAMPLE_ID, "s")) == compact(done)
+    passes = FilePasses(storage, Detector(backend=FakePoseBackend(lambda _: None), id="x", thresholds_hash="h"))
+    upload = storage.upload_path(SAMPLE_ID)
+    upload.write_bytes(b"")
+    storage.mark_upload_ok(SAMPLE_ID, 0, hashlib.sha256(b"").hexdigest())
+    running = example_json("analysis-running.json")
+    passes._running_key, passes._progress = Storage.key(SAMPLE_ID), running["analyzedUpToMicros"]
+    assert compact(passes.status(SAMPLE_ID)) == compact(running)
+
+
+def test_the_events_of_the_done_example_keep_the_promise_and_are_valid() -> None:
+    # Las rep, las del constructor del motor (las valida el modo de prueba); ningún load (la C1 no lee los discos); los
+    # progress, sin bajar y sin dejar atrás el inicio de una rep posterior; el último, el progress final.
+    events = example_json("analysis-done.json")["events"]
+    reps = [event for event in events if event["type"] == "rep"]
+    assert len(Script.parse("".join(compact(rep) + "\n" for rep in reps).encode()).events) == len(reps) == 10
+    assert {event["type"] for event in events} == {"rep", "progress"}
+    promised = 0
+    for event in events:
+        if event["type"] == "progress":
+            assert event["analyzedUpToMicros"] >= promised
+            promised = event["analyzedUpToMicros"]
+        else:
+            assert event["startMicros"] >= promised
+            assert [event[key] for key in ("bottomReached", "topReached", "meanConcentricVelocityCmPerS",
+                                           "rangeOfMotionCm")] == [None] * 4
+    assert events[-1]["type"] == "progress" and events[-1]["analyzedUpToMicros"] >= reps[-1]["endMicros"]
+    # El analizador, el de analyzer.json como lo manda el detector de la C1, sin calibrar (protocol.md §3.4).
+    analyzer = example_json("analyzer.json")
+    assert example_json("analysis-done.json")["analyzer"] == {
+        "id": "uncalibrated/" + analyzer["id"], "thresholdsHash": analyzer["thresholdsHash"]
+    }

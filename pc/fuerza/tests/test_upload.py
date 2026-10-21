@@ -228,7 +228,7 @@ async def test_complete_that_does_not_match_truncates_to_zero(
     assert upload_file(home).read_bytes() == b""
     assert await received(client) == 0
     mismatch = (await wait_for_event(home, "upload_mismatch"))[0]
-    assert mismatch["actual"]["bytes"] == 382
+    assert mismatch["actual"]["bytes"] == len(example_bytes("sample.lfz"))
     # La siguiente subida empieza de cero y acaba bien (G747).
     await upload_sample(client)
     response = await client.post(COMPLETE, json=example_json("complete.json"), headers=AUTH)
@@ -313,4 +313,4 @@ async def test_complete_with_a_bad_body_is_400(client: TestClient, home: Path, b
     assert response.status == 400
     assert await response.json() == {"error": "bad_request"}
     # Un cuerpo que no se entiende no toca lo subido.
-    assert upload_file(home).stat().st_size == 382
+    assert upload_file(home).stat().st_size == len(example_bytes("sample.lfz"))

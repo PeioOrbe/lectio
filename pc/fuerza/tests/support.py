@@ -25,15 +25,22 @@ AUTH = {"Authorization": f"Bearer {TOKEN}"}
 SAMPLE_ID = "sample-0001"
 
 # El JSON de la cabecera de sample.lfz tal como lo escribe el contrato (§11), copiado aquí y no leído de ningún
-# otro sitio: es contra lo que se comprueban el generador y el escritor.
+# otro sitio: es contra lo que se comprueban el generador y el escritor. Desde la capa C1 de la fase 12, con la barra y
+# los discos de la sesión al final (el ejemplo del contrato de la C1, §1).
 CONTRACT_HEADER_JSON = (
     '{"format":"LFZ1","sessionId":"sample-0001","codec":"h264","widthPx":1920,"heightPx":1080,'
     '"rotationDegrees":270,"mirrored":true,"fps":30,"bitrateBps":8000000,"lens":"FRONT",'
-    '"startedAt":"2026-10-16T18:00:00Z"}'
+    '"startedAt":"2026-10-16T18:00:00Z","barWeightKg":20.0,'
+    '"discs":[{"weightKg":20.0,"count":2,"colorArgb":-13939045,"diameterMm":450,"thicknessMm":50}]}'
+)
+# Los campos que tiene que llevar toda cabecera; los otros dos (la barra y los discos) son opcionales al leer.
+REQUIRED_HEADER_FIELDS = (
+    "format", "sessionId", "codec", "widthPx", "heightPx", "rotationDegrees", "mirrored", "fps", "bitrateBps", "lens",
+    "startedAt",
 )
 
 # Dónde empieza cada pieza de sample.lfz (protocol.md §5.1): la cabecera y los cuatro registros, y el final.
-SAMPLE_BOUNDS = (0, 215, 249, 304, 343, 382)
+SAMPLE_BOUNDS = (0, 328, 362, 417, 456, 495)
 
 # Los cuatro eventos del detector tal como los escribe el contrato de la capa D (§1), en compacto, copiados aquí y
 # no leídos de ningún otro sitio, como la cabecera: es contra lo que se comprueban el generador y los ejemplos.

@@ -5,10 +5,14 @@ Lectio: el vídeo en directo por la red de casa y, si el directo falló, la grab
 Lo guarda en el PC y le contesta a la tableta «recibido». Cuando la tableta se lo pide, corta de ahí **un clip de
 cada serie**, que se queda en tu PC para verlo (§7).
 
-**Lo que todavía no hace**: no detecta nada —ni el ejercicio, ni las repeticiones, ni las series, ni la carga—; eso
-llega con la capa C, escrita sobre tus primeras sesiones grabadas. Para probar la tableta sin él está el modo de
-prueba (§8), que no mide nada. **Lo que no hace nunca**: mandar nada fuera de tu red local, telemetría o tocar Ollama,
-que sigue en su puerto 11434 como lo dejó la fase 9. Escucha en el **11435**.
+**Desde la capa C1, analiza el vídeo con la gráfica**: reconoce el ejercicio por la postura (RTMPose) y cuenta las
+repeticiones, en directo mientras grabas y otra vez, entera, cada grabación que la tableta le sube. Es un detector
+**sin calibrar**: sus cifras son suposiciones hasta que se ajusten con tus primeras sesiones (capa C2). **Lo que
+todavía no hace**: leer la carga de los discos —la tableta te la pregunta en cada descanso—, medir la velocidad, la
+profundidad o la barbilla sobre la barra. Sin la gráfica o sin sus modelos, **no analiza** y lo dice al arrancar:
+graba, guarda y corta clips igual. Para probar la tableta sin él está el modo de prueba (§8), que no mide nada. **Lo
+que no hace nunca**: mandar nada fuera de tu red local, telemetría o tocar Ollama, que sigue en su puerto 11434 como
+lo dejó la fase 9. Escucha en el **11435**.
 
 El contrato con la tableta está en [`protocol.md`](protocol.md).
 
@@ -31,6 +35,12 @@ fijadas de `requirements.txt`: aiohttp y PyAV (`av`), que es lo que corta los cl
 primera vez son unos 30 MB de descarga). Al acabar comprueba que los dos se importan. El servicio no corre nunca desde
 el repositorio: una rama o un worktree se borran al fusionar, y el servicio se quedaría sin código.
 
+Después instala **lo del detector**, con las versiones fijadas de `requirements-detector.txt` —onnxruntime con CUDA y
+cuDNN para la gráfica NVIDIA, OpenCV y rtmlib: la primera vez, **unos 1,3 GB**—, y baja **una vez** sus dos modelos
+(unos 145 MB, los de OpenMMLab, fijados por URL y SHA-256) a `servicio\.venv\modelos`. Al acabar dice si este PC
+analizará y, si no, por qué. Si algo de esto falla, el servicio se instala igual y no analiza. El servicio no baja
+nada mientras analiza.
+
 **Para actualizarlo** tras un cambio en `pc/fuerza/`, para el servicio (§6) y vuelve a ejecutar `instalar.ps1`. Tus
 datos no se tocan: están en otra carpeta (§7).
 
@@ -50,6 +60,10 @@ Si no lo apuntaste, en otra consola:
 cd $env:LOCALAPPDATA\LectioFuerza\servicio
 .\.venv\Scripts\python.exe -m fuerza token
 ```
+
+Al arrancar dice también si analiza: `Analiza con la gráfica: fuerza-…` o `NO ANALIZA: …` con el motivo (faltan los
+modelos, no encuentra la gráfica…). Lo mismo queda en `servicio.log`. Para saberlo sin arrancarlo:
+`.\.venv\Scripts\python.exe -m fuerza models --check`.
 
 El servicio se para con **Ctrl+C**. Si Windows pregunta si deja a Python acceder a la red, lo correcto es marcar solo
 **redes privadas**; si cierras ese aviso o le das a Cancelar, Windows crea reglas de **bloqueo** que hay que borrar
@@ -223,22 +237,26 @@ Todo en `%LOCALAPPDATA%\LectioFuerza\datos\` (en el Explorador: Win+R → `%LOCA
 | `sessions\<id>\live-1.lfz`, `live-2.lfz`… | lo que llegó por cada conexión del directo de esa sesión (una por reconexión) |
 | `sessions\<id>\upload.lfz` | la grabación entera, si la tableta la subió |
 | `sessions\<id>\upload.ok` | que `upload.lfz` está entera: su tamaño y su SHA-256 cuadraron con los de la tableta |
+| `sessions\<id>\analysis.jsonl`, `analysis.ok` | lo que vio el detector en `upload.lfz` (las repeticiones, una por línea), y de qué subida es; la tableta lo recoge y lo pone en lugar de lo que vio en directo |
 | `sessions\<id>\log.jsonl` | una línea por cosa que pasó en esa sesión: conexiones, huecos, paradas, subidas, clips, borrados, errores |
 | `clips\<id>\20261017_191233-serie-01.mp4`… | el clip de cada serie: un MP4 con la fecha y la hora de la sesión (las de tu PC) y el número de la serie |
 
 Los `.lfz` no son MP4: son el formato de Lectio (`protocol.md` §1), que aguanta un corte de luz a mitad de sesión. No
-los abre un reproductor; los leerá el detector.
+los abre un reproductor; los lee el detector.
 
 **Los clips sí son MP4**, y se ven de pie con cualquier reproductor: abre la carpeta `clips` y la de la sesión. Cada
 uno va de 3 s 🟦 antes de la serie a 3 s después; es el vídeo tal como lo grabó la tableta, sin recodificar. La
 tableta los pide para enseñártelos, pero **no los guarda ni los borra nunca**: son tuyos, y solo se van si los borras
 tú.
 
-Ocupan: a 8 Mbps, unos **3,6 GB por hora** de sesión. **La grabación entera de una sesión** —sus `.lfz` y
-`upload.ok`— **se borra solo cuando la tableta lo pide**, y la tableta solo lo pide cuando el registro de esa sesión es
-definitivo **y** ya tiene todos sus clips; `log.jsonl` y los clips se quedan. Hasta que exista el detector (capa C)
-ninguna sesión es definitiva y no se borra ninguna; y esas grabaciones son el material con el que se escribirá: no las
-borres tú tampoco. Para guardar los datos en otro disco, antes de la primera sesión:
+Ocupan: a 8 Mbps, unos **3,6 GB por hora** de sesión. **La grabación entera de una sesión** —sus `.lfz`,
+`upload.ok` y su análisis— **se borra solo cuando la tableta lo pide**, y la tableta solo lo pide cuando el registro
+de esa sesión es definitivo **y** ya tiene todos sus clips; `log.jsonl` y los clips se quedan. **Con el detector de
+la capa C1 ninguna sesión llega a definitiva**, y no se borra ninguna grabación: sus cifras todavía no están calibradas,
+y su analizador lo dice (`uncalibrated/…`, `protocol.md` §3.4), así que la tableta trata lo que analiza como lo del
+modo de prueba. Esas grabaciones son el material con el que se calibrará el detector (capa C2), que las volverá a
+analizar: no las borres tú tampoco. Desde la C2, ya calibrado, las sesiones sí quedarán definitivas y sus grabaciones
+se borrarán al tener sus clips. Para guardar los datos en otro disco, antes de la primera sesión:
 
 ```powershell
 setx LECTIO_FUERZA_HOME "D:\LectioFuerza"
@@ -248,10 +266,11 @@ setx LECTIO_FUERZA_HOME "D:\LectioFuerza"
 
 ## 8. El modo de prueba: un PC de pega
 
-Para probar la tableta —o Lectio dev en el emulador— **sin el detector**, que llegará con la capa C: el servicio de
-siempre que, además, en cada sesión del directo le va mandando a la tableta las repeticiones y las lecturas de los
-discos de un **guion**, como si las detectara. Con él se ven el recuento en vivo, el cierre de cada serie y las dudas
-del descanso sin tener todavía detector.
+Para probar la tableta —o Lectio dev en el emulador— **sin el detector** y sin hacer ejercicio delante de la cámara:
+el servicio de siempre que, además, en cada sesión del directo le va mandando a la tableta las repeticiones y las
+lecturas de los discos de un **guion**, como si las detectara. Con él se ven el recuento en vivo, el cierre de cada
+serie y las dudas del descanso (también las de la carga, que el detector de la capa C1 todavía no lee) sin gráfica.
+El modo de prueba no analiza nunca el vídeo, aunque el PC tenga la gráfica y los modelos.
 
 **No mide nada.** No mira el vídeo: de él solo toma el reloj, y cada línea del guion sale en cuanto llega el
 fotograma de su instante. La tableta contará lo que diga el guion, hagas lo que hagas delante de la cámara. Por eso
@@ -319,6 +338,18 @@ pc/fuerza/.venv/Scripts/python -m pip install -r pc/fuerza/requirements.txt
 pc/fuerza/.venv/Scripts/python -m pytest pc/fuerza -q
 ```
 
+Para el detector de verdad (la gráfica), además —son unos 1,3 GB y no hacen falta para los tests, que usan un modelo
+de pega—:
+
+```bash
+pc/fuerza/.venv/Scripts/python -m pip install --no-deps -r pc/fuerza/requirements-detector.txt
+cd pc/fuerza && .venv/Scripts/python -m fuerza models && .venv/Scripts/python -m fuerza models --check
+```
+
+`--no-deps` porque `rtmlib` pide el onnxruntime de CPU, que choca con el de la gráfica: `requirements-detector.txt` lo
+fija todo, también lo transitivo. Los modelos van a `pc/fuerza/.venv/modelos`, que git no ve (o a la carpeta de
+`LECTIO_FUERZA_MODELS`).
+
 - El CI los pasa en el trabajo `pc-fuerza`, en Linux. Dependabot sube `requirements.txt` cada semana.
 - `requirements.txt` es el `pip freeze` del `.venv`, con lo transitivo fijado.
 - `protocol.md` es el contrato con la tableta. Los ejemplos de `protocol/examples/` los escribe
@@ -334,8 +365,18 @@ pc/fuerza/.venv/Scripts/python -m pytest pc/fuerza -q
 
 - El código: `fuerza/server.py` (las rutas y el directo), `records.py` (el formato), `storage.py` (dónde guarda),
   `clips.py` (el corte de los clips, con PyAV), `auth.py` (el token), `netcheck.py` (las redes admitidas),
-  `config.py` (las cifras), `replay.py` (el modo de prueba, §8) y `__main__.py` (las órdenes). Todo en `fuerza\*.py`,
-  sin subcarpetas: es lo que copia `instalar.ps1`.
+  `config.py` (las cifras, también las del detector y sus modelos), `replay.py` (el modo de prueba, §8),
+  `__main__.py` (las órdenes) y, en `fuerza/detector/`, el detector: `frames.py` (los fotogramas), `pose.py` (la
+  postura, RTMPose y el modelo de pega), `motion.py` (el ejercicio y las reps), `pipeline.py` (todo junto y la
+  promesa), `live.py` (el directo), `filepass.py` (la pasada del fichero) y `models.py` (los modelos). `instalar.ps1`
+  copia `fuerza\*.py` y `fuerza\detector\*.py`; una subcarpeta nueva hay que añadírsela, y `tests/test_scripts.py`
+  lo vigila.
+- Lo del detector (numpy, OpenCV, onnxruntime, rtmlib) se importa al cargarlo, no con el servicio: sin ello, sin los
+  modelos o sin la gráfica, el servicio arranca, no analiza y lo dice; `GET …/analysis` contesta `unavailable`
+  (`protocol.md` §2.5). Todas sus cifras son 🟦, con su porqué, en `config.DetectorSettings`.
+- Los tests del detector no usan vídeo tuyo: la tubería entera corre sobre la escena del emulador
+  (`tests/fixtures/escena-emulador.h264`), y las posturas las pone un modelo de pega con un cuerpo de palitos que hace
+  sentadillas, banca o dominadas (`tests/synthetic.py`).
 - PyAV se importa al cortar el primer clip, no al arrancar: un servicio sin él funciona igual, y los clips contestan
   `clips_unavailable` (`protocol.md` §2.4).
 - Los tests de los clips cortan de un H.264 de verdad, `tests/fixtures/escena-emulador.h264`: tres segundos de la

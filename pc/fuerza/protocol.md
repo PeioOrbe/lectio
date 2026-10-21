@@ -3,7 +3,8 @@
 El contrato entre la tableta (Lectio dev, `:domain` y `:data:strength-remote`) y el servicio del PC
 (`pc/fuerza/fuerza/`). Es la versión escrita de G741 (el formato `LFZ1`) y G742 (el protocolo), del contrato de la
 capa B de la fase 12, §2, §3 y §11; de G756 (los eventos del detector) y G757 (el modo de prueba), del de la capa
-D, §1 y §2; y de G765 (los clips y el borrado de la grabación), del de la capa E, §1. **Si este fichero y el código
+D, §1 y §2; de G765 (los clips y el borrado de la grabación), del de la capa E, §1; y del contrato de la capa C1 (el
+detector sin calibrar: los discos en la cabecera, §1.2, y la pasada del fichero, §2.5). **Si este fichero y el código
 de un lado no dicen lo mismo, el defecto es del código**; y si este fichero está mal, se arregla aquí y en los dos
 lados a la vez.
 
@@ -12,9 +13,12 @@ Los ejemplos de `protocol/examples/` (§5) son la parte que se comprueba: los do
 `protocol/examples/generar.py` y **no se editan a mano**.
 
 El servicio **recibe, guarda y responde «recibido»**, y desde la capa E corta un clip por serie de su copia de la
-grabación y la borra cuando la tableta se lo pide (§2.4). No detecta nada (capa C): los eventos del detector ya están
-en el protocolo (§3.4), y hoy solo los manda el **modo de prueba** (`serve --replay`, `README.md` §8), que reproduce un
-guion y no mide nada.
+grabación y la borra cuando la tableta se lo pide (§2.4). Desde la capa C1, **si el PC tiene los modelos y la gráfica,
+analiza el vídeo**: el directo según llega (§3.4) y cada grabación subida entera (§2.5), con el mismo detector. Es un
+detector **sin calibrar** —todas sus cifras son 🟦 hasta las primeras sesiones reales (capa C2)—, que cuenta reps y
+reconoce el ejercicio pero **no lee los discos** (no manda ningún `load`) ni mide la técnica. Un PC sin modelos o sin
+gráfica no analiza, y la tableta se porta como con el de la capa B. El **modo de prueba** (`serve --replay`,
+`README.md` §8) manda los mismos eventos reproduciendo un guion, y no mide nada.
 
 Convenciones: todos los enteros binarios van en **big-endian**; `u8`, `u32` sin signo, `i64` con signo en complemento a
 dos. 1 KiB = 1.024 bytes y 1 MiB = 1.048.576 bytes. «SHA-256» es siempre su forma en **64 dígitos hexadecimales en
@@ -42,8 +46,10 @@ La cabecera ocupa `8 + n` bytes.
 
 ### 1.2 El JSON de formato
 
-Un **objeto** JSON con estos once campos. Los campos que el lector no conoce **se ignoran**; uno de estos que falte,
-o que tenga otro tipo, hace la cabecera **inválida**.
+Un **objeto** JSON con estos trece campos. Los once primeros son obligatorios; los dos últimos, la barra y los discos
+congelados de la sesión, entraron en la capa C1 y son **opcionales al leer** —una grabación de antes no los tiene, y
+`null` vale lo mismo que si no estuvieran—, pero quien escribe los pone siempre. Los campos que el lector no conoce
+**se ignoran**; uno obligatorio que falte, o cualquiera que esté con otro tipo, hace la cabecera **inválida**.
 
 | Campo | Tipo | Qué es | Válido si |
 |---|---|---|---|
@@ -58,15 +64,38 @@ o que tenga otro tipo, hace la cabecera **inválida**.
 | `bitrateBps` | entero | la tasa pedida al códec, en bits por segundo | > 0 |
 | `lens` | texto | la cámara: `"FRONT"` en la v1 | no está vacío |
 | `startedAt` | texto | el instante de empezar, ISO-8601 en UTC (`Instant.toString()`) | es texto; el lector no lo interpreta |
+| `barWeightKg` | número o `null` | el peso de la barra congelada de la sesión, en kg (`20.0`) | opcional; si está, un número finito |
+| `discs` | lista o `null` | el inventario de discos congelado de la sesión, un objeto por disco, en su orden (abajo) | opcional; si está, una lista de discos válidos |
+
+Cada disco de `discs` es un objeto con **exactamente** estas cinco claves, en este orden al escribir (el nombre del
+color no viaja: al PC no le sirve):
+
+| Clave | Tipo | Qué es |
+|---|---|---|
+| `weightKg` | número | lo que pesa un disco, en kg |
+| `count` | entero | cuántos hay de ese disco |
+| `colorArgb` | entero o `null` | su color, como un `Int` de Kotlin: 32 bits **con signo** (`-13939045`); `null`, sin color |
+| `diameterMm` | entero o `null` | su diámetro, en mm; `null`, sin medir |
+| `thicknessMm` | entero o `null` | su grosor, en mm; `null`, sin medir |
+
+De los discos solo se comprueban **los tipos**, como al leer `Lfz1Disc` en Kotlin: un rango que un lado impusiera y el
+otro no haría que el PC rechazara en el directo (`bad_header`) una cabecera que la tableta da por buena. Una clave que
+falte o con otro tipo, un `count` o un entero que no quepa en 32 bits con signo, o un número que no sea finito, hacen
+la cabecera inválida. En la capa C1 el PC los lee y no los usa: la lectura de la carga por el color y el grosor es de
+la C2.
 
 «Entero» es un número JSON sin parte decimal ni exponente (`1920`, no `1920.0` ni `1.92e3`) que cabe en 32 bits con
-signo, como un `Int` de Kotlin (≤ 2.147.483.647); un booleano no es un entero. El congelado de la sesión guarda el
-tamaño de pie (G721); la cabecera, el codificado.
+signo, como un `Int` de Kotlin (de −2.147.483.648 a 2.147.483.647); un booleano no es un entero. «Número» es un número
+JSON finito, con decimales o sin ellos (`20.0` o `20`). El congelado de la sesión guarda el tamaño de pie (G721); la
+cabecera, el codificado.
 
-**Quien escribe** pone el JSON **compacto** (sin espacios ni saltos de línea), con las claves **en el orden de la
-tabla**, en UTF-8 y sin escapar lo que no es ASCII: en Kotlin, `Lfz1Header` con sus propiedades en ese orden y
-`Json { encodeDefaults = true }`; en Python, `json.dumps(campos, separators=(",", ":"), ensure_ascii=False)`. Así la
-misma cabecera son los mismos bytes en los dos lados (§5). **Quien lee** no depende ni del orden ni de los espacios.
+**Quien escribe** pone el JSON **compacto** (sin espacios ni saltos de línea), con las claves **en el orden de las
+tablas**, en UTF-8 y sin escapar lo que no es ASCII: los once de siempre y, detrás, la barra y los discos del
+congelado de la sesión, que la tableta escribe siempre; si alguno faltara, **no se escribe** (ni como `null`), que es
+lo que hace Kotlin con `@EncodeDefault(NEVER)`. En Kotlin, `Lfz1Header` y `Lfz1Disc` con sus propiedades en ese orden; en Python,
+`json.dumps(campos, separators=(",", ":"), ensure_ascii=False)`, con los kg siempre como `float` (`20.0`, no `20`).
+Así la misma cabecera son los mismos bytes en los dos lados (§5). **Quien lee** no depende ni del orden ni de los
+espacios.
 
 ### 1.3 Los registros
 
@@ -143,7 +172,7 @@ válido. Lo que el vídeo diga de sí mismo es cosa del detector (capa C).
 | 401 | `{"error": "unauthorized"}` | sin token o con otro |
 | 403 | `{"error": "forbidden"}` | la dirección de la tableta no es de una red admitida |
 | 404 | `{"error": "not_found"}` | la ruta no existe, o el clip pedido no está (§2.4) |
-| 404 | `{"error": "no_recording"}` | `clips` con algún clip por cortar y ninguna grabación de la que cortarlo (§2.4) |
+| 404 | `{"error": "no_recording"}` | `clips` con algún clip por cortar y ninguna grabación de la que cortarlo (§2.4), o `analysis` de una sesión sin una subida que cuadrara (§2.5) |
 | 405 | `{"error": "method_not_allowed"}` | la ruta existe, el método no |
 | 408 | `{"error": "body_timeout", "received": R}` | el cuerpo de un `PUT` dejó de llegar 30 s 🟦 |
 | 409 | `{"received": R}` | el `offset` de un `PUT` no es lo que tiene el PC |
@@ -284,11 +313,45 @@ el cuerpo de `no_recording`.
 `[0-9]{8}_[0-9]{6}-serie-[0-9]{2,}\.mp4`, y quedar dentro de `clips/<id>/`; si no, `400 {"error": "bad_request"}`.
 No espera al cerrojo de la sesión: un clip está entero o no está.
 
-**`DELETE /v1/sessions/{id}/recording`** → borra la grabación de la sesión —sus `live-<k>.lfz`, `upload.lfz` y
-`upload.ok`, este el primero— y deja los clips y `log.jsonl`: `200 {"deleted": n}`, los ficheros que borró (0 si no
-había nada). La tableta lo pide cuando el registro de la sesión es definitivo y ya tiene **todos** sus clips: hasta
-entonces, la grabación es la única copia de los que faltan. Si un fichero no se puede borrar, `500 {"error":
-"storage", …}`: lo borrado, borrado está, y repetirlo sigue con lo que quede.
+**`DELETE /v1/sessions/{id}/recording`** → borra la grabación de la sesión y su análisis —`analysis.ok` y
+`analysis.jsonl` (§2.5), que sin la grabación no son de nada; `upload.ok`, que va antes que `upload.lfz`; y los
+`live-<k>.lfz`— y deja los clips y `log.jsonl`: `200 {"deleted": n}`, los ficheros que borró (0 si no había nada).
+Antes, para la pasada del fichero de esa sesión si estaba en curso. La tableta lo pide cuando el registro de la sesión
+es definitivo y ya tiene **todos** sus clips: hasta entonces, la grabación es la única copia de los que faltan. Si un
+fichero no se puede borrar, `500 {"error": "storage", …}`: lo borrado, borrado está, y repetirlo sigue con lo que
+quede.
+
+### 2.5 La pasada del fichero: `GET /v1/sessions/{id}/analysis` (capa C1)
+
+Tras un `complete` que cuadra (§2.3), el PC **analiza `upload.lfz` entero** con el mismo detector que el directo (§3.4)
+y los mismos fotogramas, **en segundo plano** y de una sesión en una (la gráfica es una, y mientras haya un directo
+analizando, espera). La tableta pregunta cómo va y, cuando está, **lo pone en lugar de lo que vio en vivo** (G758). El
+modo de prueba no la hace: nunca recibe subidas (§2.2).
+
+- El resultado queda en la carpeta de la sesión: `analysis.jsonl`, los eventos de §3.4 uno por línea —el `analyzer` el
+  primero y el `progress` final el último—, y `analysis.ok`, que está entero y es de la subida con tal SHA-256. Se
+  escriben como los clips (`.part`, `fsync`, `os.replace`), `analysis.ok` el último. **Un análisis es de la subida
+  cuyo SHA-256 lleva**: otra subida encima lo deja sin valor, y el primer `PUT` que la empieza lo borra (§2.3).
+- Al arrancar, el PC retoma las sesiones que tienen `upload.ok` y no un `analysis.ok` de esa subida.
+- Los `progress` de la pasada son como los del directo, pero «uno por segundo como mucho» es por **segundo de vídeo**:
+  así un mismo fichero da siempre los mismos eventos. Las `rep`, en el mismo orden y con los mismos valores que habría
+  mandado el directo de una sola conexión sin huecos (criterio 2 de la fase).
+
+`GET /v1/sessions/{id}/analysis`, con el token como todas, contesta **siempre 200 salvo sin grabación**:
+
+| Estado | Cuerpo | Cuándo |
+|---|---|---|
+| 200 | `{"state": "unavailable"}` | este PC no analiza —sin modelos, sin gráfica, o el modo de prueba—; se contesta antes de mirar nada más |
+| 404 | `{"error": "no_recording"}` | no hay una subida que cuadrara (`upload.ok`): nunca la hubo, se borró, o otra está a medias |
+| 200 | `{"state": "queued"}` | está en la cola |
+| 200 | `{"state": "running", "analyzedUpToMicros": N}` | se está analizando; `N` es lo que lleva prometido (el último `progress` de la pasada), 0 al empezar |
+| 200 | `{"state": "done", "analyzer": {"id": …, "thresholdsHash": …}, "events": [ … ]}` | terminada: el analizador, y los eventos de §3.4 **en orden y sin el `analyzer`**, que va arriba; el último, el `progress` final con el último fotograma de la grabación (sin ningún fotograma, no hay `progress` final) |
+| 200 | `{"state": "failed", "reason": "…"}` | la pasada no pudo: la cabecera no vale, el códec no es H.264 o no se decodifica ningún fotograma. Se apunta y no se reintenta. Un fallo del detector (la gráfica) también sale así, pero no se apunta: se reintenta al reiniciar el servicio |
+
+`reason` es un texto en español para el registro, como el `message` de los errores: la tableta no lo interpreta. Un
+evento de `events` se lee con las mismas reglas que en el directo (§3.4): uno malformado no se usa y la sesión no
+puede ser definitiva. Las `rep` del detector de la C1 llevan los cuatro atributos de la técnica a `null`, y no hay
+ningún `load`: la tableta pregunta la carga de cada serie, como sin lectura.
 
 ---
 
@@ -312,7 +375,7 @@ el id fallan, el PC contesta con su error de §2.1 **y no abre**. **Sin compresi
    - `{"type": "stop", "recordedDurationMicros": N, "records": R, "bytes": B}` al parar: la duración grabada (`null` si
      no se escribió ningún fotograma) y los recuentos del **fichero de la tableta** (`RecordingOutcome`). Tras él, la
      tableta lee hasta el ack final: con un PC que analiza, antes llegan los últimos eventos y el `progress` final
-     (§3.3, §3.4).
+     (§3.3, §3.4). El PC espera a su análisis como mucho 5 s 🟦 antes del ack final, que la tableta espera 10 s.
    - Cualquier otro `type` **se ignora**, y también un texto que no sea un objeto JSON con `type`.
 
 ### 3.3 Lo que hace el PC con cada mensaje
@@ -332,7 +395,8 @@ el id fallan, el PC contesta con su error de §2.1 **y no abre**. **Sin compresi
 - `stop`: lleva el fichero al disco (`fsync`: con el ack final la tableta puede no subir su grabación, G746) y lo
   cierra; si la conexión analiza —mandó su `analyzer` (§3.4)—, manda lo que tenga a medio analizar y el **`progress`
   final**, con el `ptsMicros` del último fotograma que recibió en la sesión, aunque no suba (sin ningún fotograma en
-  la sesión no hay instante que prometer ni `progress` final); después, el **ack final** (§3.4), y cierra el
+  la sesión no hay instante que prometer ni `progress` final; si el análisis se quedó atrás, el `progress` final dice
+  hasta dónde llegó, §3.4); después, el **ack final** (§3.4), y cierra el
   WebSocket con **1000**. Lo que llegue después no se lee. Si `stop` llega antes de la cabecera, ni
   `analyzer` ni `progress`: el ack final dice 0 registros, 0 bytes y el SHA-256 de cero bytes, y no hay fichero.
 
@@ -344,7 +408,7 @@ Mensajes de **texto**, un objeto JSON cada uno.
 anterior (o desde la cabecera).
 
 ```json
-{"type": "ack", "records": 3, "bytes": 343, "lastPtsMicros": 33333}
+{"type": "ack", "records": 3, "bytes": 456, "lastPtsMicros": 33333}
 ```
 
 - `records`: los registros escritos **por esta conexión** (configuración y fotogramas), sin la cabecera.
@@ -357,8 +421,8 @@ anterior (o desde la cabecera).
 **El ack final**, tras `stop`: los mismos tres campos y además
 
 ```json
-{"type": "ack", "records": 4, "bytes": 382, "lastPtsMicros": 66667,
- "sha256": "1bed46b7322bab3964b60b6c64337f3bbc7f9b56bf556c29e8f21607bacb8261", "final": true}
+{"type": "ack", "records": 4, "bytes": 495, "lastPtsMicros": 66667,
+ "sha256": "539c70ebc6048b30d05b3bdc0990dbe7bef52280649c3ce5279c1975496b88a9", "final": true}
 ```
 
 con el SHA-256 de su `live-<k>.lfz` entero, cabecera incluida. Llega en cuanto se procesa `stop`: el PC lleva el
@@ -383,10 +447,12 @@ demás, una conexión que se cae es una conexión que se cae (§3.5); un `bad_he
 son un defecto de quien escribe, y el registro del PC dice cuál. **Un `type` desconocido se ignora** en la tableta
 igual que en el PC: así han entrado los eventos del detector, que vienen a continuación.
 
-**Los eventos del detector** (G756). Un PC que analiza el vídeo —el detector de la capa C, cuando exista, y hoy el
-modo de prueba (`README.md` §8)— manda además estos cuatro mensajes. Un PC que no analiza, como el servicio sin
-`--replay`, no manda ninguno, y la tableta se porta como sin ellos. Ninguno es una conclusión sobre la sesión: el PC
-dice lo que vio, y la serie, el ejercicio de cada serie y la carga los decide la tableta (G723).
+**Los eventos del detector** (G756). Un PC que analiza el vídeo —el detector de la capa C1, si tiene los modelos y la
+gráfica, y el modo de prueba (`README.md` §8)— manda además estos cuatro mensajes. Un PC que no analiza no manda
+ninguno, y la tableta se porta como sin ellos. Ninguno es una conclusión sobre la sesión: el PC dice lo que vio, y la
+serie, el ejercicio de cada serie y la carga los decide la tableta (G723). El detector de la C1 manda `analyzer`, `rep`
+y `progress`, **nunca `load`**, y sus `rep` llevan los cuatro atributos de la técnica a `null`: no lee los discos ni
+mide la técnica, y la tableta pregunta la carga de cada serie en el descanso.
 
 **`analyzer`**, **el primero** de cada conexión que analiza, en cuanto el PC acepta su cabecera: antes de cualquier
 `rep`, `load` o `progress`.
@@ -395,10 +461,18 @@ dice lo que vio, y la serie, el ejercicio de cada serie y la carga los decide la
 {"type": "analyzer", "id": "fuerza-0.2+pose-x", "thresholdsHash": "h-umbrales-1"}
 ```
 
-- `id`: qué detector y en qué versión; `thresholdsHash`: con qué umbrales. Los dos, texto no vacío.
+- `id`: qué detector y en qué versión; `thresholdsHash`: con qué umbrales. Los dos, texto no vacío. El del detector
+  de la capa C1 es `uncalibrated/fuerza-<versión del servicio>+rtmpose-<modelo>`
+  (`uncalibrated/fuerza-0.1.0+rtmpose-m-body7-256x192-e48f03d0`), en el directo y en la pasada del fichero (§2.5), y su
+  `thresholdsHash`, el SHA-256 de sus cifras y de los SHA-256 de sus modelos (`fuerza/config.py`): cambiar una cifra o
+  un modelo lo cambia.
 - Un `id` que empieza por **`replay/`** es el del modo de prueba: `replay/` y los 12 primeros dígitos del SHA-256 del
   guion, con `thresholdsHash` `"replay"`. Lo que manda es un guion y no una medida, y **la tableta no hace definitiva
   nunca** una sesión analizada por él.
+- Un `id` que empieza por **`uncalibrated/`** es el de un detector cuyas cifras todavía no se han calibrado sobre
+  sesiones reales: **la tableta no hace definitiva ninguna sesión que analice**, igual que con `replay/`. Así no se
+  borra ninguna grabación (§2.4) antes de calibrar, y la capa C2 las puede volver a analizar. Es el de la C1; la C2 lo
+  quita al calibrar.
 
 **`rep`**, una repetición, con los campos de `RepObservation` del motor (`:engine:strength`) y sus mismos nombres.
 **Se manda cuando el PC ha visto su `endMicros`**, y **las `rep` de una sesión salen en orden de `startMicros` no
@@ -450,6 +524,10 @@ decreciente**, también de una conexión a la siguiente: una persona no hace dos
 - **Al `stop`**, antes del ack final, el PC manda lo que tenga a medio analizar y un `progress` final con el
   `ptsMicros` del último fotograma que recibió (§3.3): así la tableta sabe que no falta nada. Lo que el vídeo no llegó
   a cubrir no se manda nunca.
+- **Si el análisis se quedó atrás** —el detector no llegó a todo lo que recibía, o no acabó a tiempo para el ack
+  final—, el `progress` final dice **hasta dónde llegó**, no el último fotograma: la promesa sigue siendo cierta, y la
+  tableta no da la sesión por completa con lo del directo. Lo hará la pasada del fichero (§2.5). El fichero del PC no
+  se resiente: se escribe antes que nada y en otro hilo que el análisis.
 
 **Los tipos.** Los instantes —`startMicros`, `turnMicros`, `endMicros`, `atMicros` y `analyzedUpToMicros`— son
 enteros como los de §1.2, pero de 64 bits (un `Long`); un número es un número JSON finito; un booleano no es un
@@ -474,12 +552,13 @@ y la sesión **no puede ser definitiva**. Los campos que no conoce, los ignora.
 
 ## 4. Lo que no está en la v1
 
-Los eventos del detector **ya están** (§3.4, G756), pero el detector de verdad no: es la capa C, que se escribirá
-sobre las primeras sesiones reales, y hasta entonces solo los manda el modo de prueba, que reproduce un guion
-(`README.md` §8). Los clips y el borrado de la grabación entraron con la capa E (§2.4, G765). Siguen fuera: listar
-sesiones o clips, borrar un clip, retomar una subida a medias de otra forma que con `offset`, y cualquier cosa fuera
-de la red local. Ningún mensaje del PC lleva conclusiones sobre la sesión: dice lo que recibió y lo que detectó, y lo
-demás lo decide la tableta (G723).
+El detector **está, sin calibrar** (capa C1): cuenta reps y reconoce el ejercicio, en el directo (§3.4) y en la pasada
+del fichero (§2.5). Falta, para la capa C2 y sobre las primeras sesiones reales: **leer la carga** por el color y el
+grosor de los discos con la tarjeta de referencia (los `load`), la escala en cm (la velocidad y el recorrido), la
+profundidad, la barbilla y los brazos extendidos, y **calibrar todas sus cifras**. Los clips y el borrado de la
+grabación entraron con la capa E (§2.4, G765). Siguen fuera: listar sesiones o clips, borrar un clip, retomar una
+subida a medias de otra forma que con `offset`, y cualquier cosa fuera de la red local. Ningún mensaje del PC lleva
+conclusiones sobre la sesión: dice lo que recibió y lo que detectó, y lo demás lo decide la tableta (G723).
 
 ---
 
@@ -489,31 +568,32 @@ Sintéticos: los payloads son bytes inventados con la forma de un H.264 en Annex
 con `pc/fuerza/.venv/Scripts/python pc/fuerza/protocol/examples/generar.py`, y `tests/test_examples.py` falla si lo
 que hay en git no es lo que sale de ahí.
 
-### 5.1 `sample.lfz` (382 bytes)
+### 5.1 `sample.lfz` (495 bytes)
 
-La cabecera, con este JSON **exacto** (207 bytes, compacto, en este orden de claves, UTF-8):
+La cabecera, con este JSON **exacto** (320 bytes, compacto, en este orden de claves, UTF-8). Desde la capa C1 lleva la
+barra y un par de discos de 20 kg, de 450 × 50 mm y con su color, que son los del ejemplo del contrato de la C1:
 
 ```
-{"format":"LFZ1","sessionId":"sample-0001","codec":"h264","widthPx":1920,"heightPx":1080,"rotationDegrees":270,"mirrored":true,"fps":30,"bitrateBps":8000000,"lens":"FRONT","startedAt":"2026-10-16T18:00:00Z"}
+{"format":"LFZ1","sessionId":"sample-0001","codec":"h264","widthPx":1920,"heightPx":1080,"rotationDegrees":270,"mirrored":true,"fps":30,"bitrateBps":8000000,"lens":"FRONT","startedAt":"2026-10-16T18:00:00Z","barWeightKg":20.0,"discs":[{"weightKg":20.0,"count":2,"colorArgb":-13939045,"diameterMm":450,"thicknessMm":50}]}
 ```
 
 y cuatro registros:
 
 | # | Desde | `kind` | `flags` | `ptsMicros` | `length` | `crc32` | Payload |
 |---:|---:|---:|---:|---:|---:|---|---|
-| — | 0 | | | | | | cabecera: `4C 46 5A 31 00 00 00 CF` y el JSON (215 bytes en total) |
-| 1 | 215 | 1 | 0 | 0 | 16 | `2E8D83B1` | `00 00 00 01 67 42 C0 1F 00 00 00 01 68 CE 3C 80` |
-| 2 | 249 | 2 | 1 | 0 | 37 | `F1018B77` | `00 00 00 01 65` y 32 bytes `11` |
-| 3 | 304 | 2 | 0 | 33333 | 21 | `A7232386` | `00 00 00 01 41` y 16 bytes `22` |
-| 4 | 343 | 2 | 0 | 66667 | 21 | `23515F8B` | `00 00 00 01 41` y 16 bytes `33` |
+| — | 0 | | | | | | cabecera: `4C 46 5A 31 00 00 01 40` y el JSON (328 bytes en total) |
+| 1 | 328 | 1 | 0 | 0 | 16 | `2E8D83B1` | `00 00 00 01 67 42 C0 1F 00 00 00 01 68 CE 3C 80` |
+| 2 | 362 | 2 | 1 | 0 | 37 | `F1018B77` | `00 00 00 01 65` y 32 bytes `11` |
+| 3 | 417 | 2 | 0 | 33333 | 21 | `A7232386` | `00 00 00 01 41` y 16 bytes `22` |
+| 4 | 456 | 2 | 0 | 66667 | 21 | `23515F8B` | `00 00 00 01 41` y 16 bytes `33` |
 
-SHA-256: `1bed46b7322bab3964b60b6c64337f3bbc7f9b56bf556c29e8f21607bacb8261`.
+SHA-256: `539c70ebc6048b30d05b3bdc0990dbe7bef52280649c3ce5279c1975496b88a9`.
 
-### 5.2 `truncated.lfz` (375 bytes)
+### 5.2 `truncated.lfz` (488 bytes)
 
 `sample.lfz` sin sus 7 últimos bytes: el registro 4 queda cortado. Se leen la cabecera y **3 registros**, y
 `tailBytesIgnored` es **32** (los 39 bytes del registro 4 menos los 7 que faltan). SHA-256:
-`59621bf35667d1c607c8785ee1a04f5f4743b6033e38d379463f95af5b2c7e4b`.
+`c7bbd1407cb8320f0374453df09698f1bcf6a1da32f9c87f39edec8c81d07810`.
 
 ### 5.3 Los mensajes
 
@@ -576,3 +656,14 @@ un `load` de §3.4, con las claves en el orden de los ejemplos y LF al final de 
 
 Los tests del PC cortan clips de un H.264 de verdad, que no es un ejemplo del protocolo:
 `tests/fixtures/escena-emulador.h264`, tres GOP de la escena sintética del emulador (no es vídeo del usuario).
+
+### 5.6 La pasada del fichero (capa C1)
+
+| Fichero | Qué es |
+|---|---|
+| `analysis-done.json` | `GET …/analysis` terminado: el analizador de `analyzer.json` con `uncalibrated/` delante, como el de la C1 (§3.4: la tableta no hace definitiva la sesión), y las dos series de `guion-dos-series.jsonl` como las daría el detector de la C1 —sin ningún `load` y con la técnica a `null`; la tercera rep de la segunda serie, dudosa (0,55)—, con dos `progress` entre medias (20 y 44 s: ninguno deja atrás el inicio de una rep posterior) y el `progress` final a los 61 s, el final de la grabación |
+| `analysis-running.json` | `GET …/analysis` a medias: lleva prometidos los primeros 20 s |
+
+`tests/test_examples.py` comprueba que el servicio contesta así, campo a campo y en su orden. Los tests del detector
+analizan la escena del emulador de arriba con un modelo de pega que pone la postura según el instante
+(`tests/synthetic.py`): las posturas son inventadas, nunca de vídeo del usuario.

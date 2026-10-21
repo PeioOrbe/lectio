@@ -5,7 +5,7 @@ Es la definición de Python del formato; la de Kotlin vive en `:domain` (`Lfz1`)
 
 Qué hace el servicio con esto en la capa B: comprobar la cabecera y cada registro que llega por el directo
 (`decode_header_message`, `decode_record_message`) antes de escribirlos tal cual. El lector de ficheros
-(`Lfz1Reader`, `scan`) es para los tests y para la capa C, que leerá lo guardado.
+(`Lfz1Reader`, `scan`) es para los tests y para la pasada del fichero del detector (capa C1), que lee lo guardado.
 
 Lo que **no** mira, a propósito (`protocol.md` §1.4): el orden y el signo de `ptsMicros`, el bit de clave en un
 registro de configuración y lo que hay dentro del H.264. Eso es del detector.
@@ -14,6 +14,7 @@ registro de configuración y lo que hay dentro del H.264. Eso es del detector.
 from __future__ import annotations
 
 import json
+import math
 import struct
 import zlib
 from collections.abc import Iterator
@@ -30,6 +31,7 @@ KIND_FRAME = 2
 FLAG_KEY_FRAME = 0x01
 ROTATIONS = (0, 90, 180, 270)
 # Los enteros del JSON de formato caben en un `Int` de Kotlin: lo que un lado acepta, el otro también.
+INT32_MIN = -(2**31)
 INT32_MAX = 2**31 - 1
 I64_MIN = -(2**63)
 I64_MAX = 2**63 - 1
@@ -46,12 +48,43 @@ class RecordError(ValueError):
 
 
 @dataclass(frozen=True)
+class Lfz1Disc:
+    """Un disco del inventario congelado de la sesión (`protocol.md` §1.2, desde la capa C1 de la fase 12).
+
+    `color_argb` es un entero de 32 bits con signo, como un `Int` de Kotlin; los tres últimos, `None` si no se saben.
+    El PC no usa el nombre del color: no viaja.
+    """
+
+    weight_kg: float
+    count: int
+    color_argb: int | None
+    diameter_mm: int | None
+    thickness_mm: int | None
+
+    def to_json(self) -> dict[str, object]:
+        # Las claves en este orden, como `Lfz1Disc` de Kotlin: la misma cabecera, los mismos bytes. El peso, siempre
+        # con decimales (`20.0`), como un `Double` de Kotlin.
+        return {
+            "weightKg": float(self.weight_kg),
+            "count": self.count,
+            "colorArgb": self.color_argb,
+            "diameterMm": self.diameter_mm,
+            "thicknessMm": self.thickness_mm,
+        }
+
+
+@dataclass(frozen=True)
 class Lfz1Header:
     """El JSON de formato (`protocol.md` §1.2).
 
     El orden de estos campos no es el de escritura (los que tienen valor de fábrica van al final, como pide Python);
     el de escritura es el de `to_json`. Los campos desconocidos se ignoran al leer y no se guardan aquí: el servicio
     escribe la cabecera recibida tal cual, así que no se pierden.
+
+    `bar_weight_kg` y `discs` (la barra y los discos congelados de la sesión) entraron en la capa C1 de la fase 12:
+    **opcionales al leer**, porque una grabación de antes no los tiene, y `None` entonces. Al escribir van siempre,
+    detrás de `startedAt`, y con `None` se escriben como `null`, que es lo que hace `Json { encodeDefaults = true }`
+    de Kotlin con un `Double?` y una `List?` nulos.
     """
 
     session_id: str
@@ -65,10 +98,13 @@ class Lfz1Header:
     codec: str = "h264"
     lens: str = "FRONT"
     format: str = "LFZ1"
+    bar_weight_kg: float | None = None
+    discs: tuple[Lfz1Disc, ...] | None = None
 
     def to_json(self) -> dict[str, object]:
-        # El orden de estas claves es parte del formato (contrato §11): la misma cabecera, los mismos bytes.
-        return {
+        # El orden de estas claves es parte del formato (contrato §11): la misma cabecera, los mismos bytes. La barra y
+        # los discos, solo si los hay, como los escribe Kotlin (`@EncodeDefault(NEVER)`): uno nulo no se escribe.
+        fields: dict[str, object] = {
             "format": self.format,
             "sessionId": self.session_id,
             "codec": self.codec,
@@ -81,6 +117,11 @@ class Lfz1Header:
             "lens": self.lens,
             "startedAt": self.started_at,
         }
+        if self.bar_weight_kg is not None:
+            fields["barWeightKg"] = float(self.bar_weight_kg)
+        if self.discs is not None:
+            fields["discs"] = [disc.to_json() for disc in self.discs]
+        return fields
 
 
 @dataclass(frozen=True)
@@ -223,6 +264,9 @@ def parse_header_json(data: bytes) -> Lfz1Header:
     mirrored = field("mirrored")
     if type(mirrored) is not bool:
         raise HeaderError("mirrored no es un booleano")
+    bar = value.get("barWeightKg")
+    if bar is not None and _finite_number(bar) is None:
+        raise HeaderError("barWeightKg no es un número")
     return Lfz1Header(
         format=fmt,
         session_id=non_empty("sessionId"),
@@ -235,7 +279,70 @@ def parse_header_json(data: bytes) -> Lfz1Header:
         bitrate_bps=positive("bitrateBps"),
         lens=non_empty("lens"),
         started_at=text_field("startedAt"),
+        bar_weight_kg=None if bar is None else float(bar),
+        discs=_discs(value.get("discs")),
     )
+
+
+def _discs(item: object) -> tuple[Lfz1Disc, ...] | None:
+    """`discs` del JSON de formato: opcional, y si está, una lista de discos con sus cinco claves (`protocol.md` §1.2).
+
+    Solo se comprueban los tipos, como hace el `Json` de Kotlin al leer `Lfz1Disc`: un rango que el lector de la
+    tableta no impusiera haría que el PC rechazara en el directo (`bad_header`) una cabecera que ella da por buena.
+    `null` vale lo que si no estuviera: es lo que escribe Kotlin para una lista nula.
+    """
+    if item is None:
+        return None
+    if not isinstance(item, list):
+        raise HeaderError("discs no es una lista")
+    discs = []
+    for index, disc in enumerate(item):
+        if not isinstance(disc, dict):
+            raise HeaderError(f"discs[{index}] no es un objeto")
+        for key in ("weightKg", "count", "colorArgb", "diameterMm", "thicknessMm"):
+            if key not in disc:
+                raise HeaderError(f"discs[{index}] no tiene {key}")
+        weight = _finite_number(disc["weightKg"])
+        if weight is None:
+            raise HeaderError(f"discs[{index}].weightKg no es un número")
+        count = disc["count"]
+        if not _is_int32(count):
+            raise HeaderError(f"discs[{index}].count no es un entero de 32 bits")
+        optional = {}
+        for key in ("colorArgb", "diameterMm", "thicknessMm"):
+            number = disc[key]
+            if number is not None and not _is_int32(number):
+                raise HeaderError(f"discs[{index}].{key} no es un entero de 32 bits ni null")
+            optional[key] = number
+        discs.append(
+            Lfz1Disc(
+                weight_kg=weight,
+                count=count,
+                color_argb=optional["colorArgb"],
+                diameter_mm=optional["diameterMm"],
+                thickness_mm=optional["thicknessMm"],
+            )
+        )
+    return tuple(discs)
+
+
+def _is_int32(item: object) -> bool:
+    # bool es un int en Python, y en JSON no lo es; 450.0 tampoco es un entero (§1.2).
+    return type(item) is int and INT32_MIN <= item <= INT32_MAX
+
+
+def _finite_number(item: object) -> float | None:
+    """El valor de un número JSON finito (entero o no); None si es otra cosa, un booleano incluido."""
+    if type(item) is int:
+        try:
+            number = float(item)
+        except OverflowError:
+            return None
+    elif type(item) is float:
+        number = item
+    else:
+        return None
+    return number if math.isfinite(number) else None
 
 
 def _check_prefix(prefix: bytes) -> int:

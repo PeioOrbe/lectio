@@ -1,8 +1,8 @@
 {
   "type": "ack",
   "records": 4,
-  "bytes": 382,
+  "bytes": 495,
   "lastPtsMicros": 66667,
-  "sha256": "1bed46b7322bab3964b60b6c64337f3bbc7f9b56bf556c29e8f21607bacb8261",
+  "sha256": "539c70ebc6048b30d05b3bdc0990dbe7bef52280649c3ce5279c1975496b88a9",
   "final": true
 }

@@ -21,11 +21,17 @@ puede dejar una escritura a medias en otro hilo con el cerrojo de la sesión ya 
 Un cerrojo por sesión lo comparten la subida, el corte de los clips y el borrado de la grabación: ninguno de los
 tres ve a medias lo que hace otro.
 
-Lo que **no** hace: detectar (capa C) ni juntar los `live-<k>.lfz` de una sesión; y no borra nada que la tableta no
-pida, ni nunca un clip. Con `serve --replay`, el modo de prueba (`replay.py`) se engancha al directo en cuatro sitios
-—la cabecera aceptada, cada registro escrito, el `gap` y el `stop`— y manda a la tableta los eventos de un guion; sin
-él, ninguno de esos enganches hace nada y el directo es el de siempre. Su `hello` lo dice (`"replay": true`), para
-que la tableta no le suba ni le ordene nada; si se le piden clips, los corta igual, de lo que recibió.
+**El análisis** (capa C1, `detector/`). Cada conexión del directo tiene su analizador, que se engancha en cinco
+sitios —la cabecera aceptada, cada registro escrito, el `gap`, el `stop` y el final de la conexión— y manda a la tableta
+los eventos de `protocol.md` §3.4. Es el del detector (`detector/live.py`) si este PC analiza, y con `serve --replay`,
+el del modo de prueba (`replay.py`), que reproduce un guion; la interfaz es la misma (`ConnectionAnalysis`). Sin ninguno
+de los dos —sin modelos o sin gráfica—, el directo es el de siempre y no manda eventos. Tras un `complete` que cuadra,
+la pasada del fichero (`detector/filepass.py`) analiza `upload.lfz` en segundo plano, y `GET …/analysis` dice cómo va
+(§2.5). El modo de prueba no hace pasada del fichero: nunca recibe subidas (G778), y contesta `unavailable`.
+
+Lo que **no** hace: juntar los `live-<k>.lfz` de una sesión; y no borra nada que la tableta no pida, ni nunca un clip.
+El `hello` del modo de prueba lo dice (`"replay": true`), para que la tableta no le suba ni le ordene nada; si se le
+piden clips, los corta igual, de lo que recibió.
 """
 
 from __future__ import annotations
@@ -39,7 +45,7 @@ import os
 import re
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, Protocol
 
 from aiohttp import WSCloseCode, WSMsgType, hdrs, web
 
@@ -48,8 +54,11 @@ from .auth import check_bearer
 from .clips import ClipRequest, ClipsUnavailable, NoRecording, cut_clips, parse_requests
 from .config import MAX_WS_MESSAGE, Config
 from .netcheck import is_allowed
-from .records import HeaderError, RecordError, decode_header_message, decode_record_message
-from .replay import Replay, ReplayConnection, Script
+from .detector import Detector
+from .detector.filepass import FilePasses
+from .detector.live import LiveAnalysis, LiveSession
+from .records import HeaderError, Lfz1Header, RecordError, RecordInfo, decode_header_message, decode_record_message
+from .replay import Replay, Script
 from .storage import UPLOAD_FILE, Storage, is_valid_session_id
 
 logger = logging.getLogger("fuerza.server")
@@ -69,12 +78,33 @@ CLOSE_REPLACED = WSCloseCode.GOING_AWAY  # 1001
 _connection_numbers = itertools.count(1)
 
 Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
+Send = Callable[[dict[str, object]], Awaitable[bool]]
+
+# 🟦 Lo que espera `DELETE …/recording` a que la pasada del fichero de esa sesión suelte `upload.lfz`: en Windows, un
+# fichero abierto no se puede borrar. Para entre fotograma y fotograma, así que basta con poco.
+CANCEL_WAIT_SECONDS = 10.0
+
+
+class ConnectionAnalysis(Protocol):
+    """El analizador de una conexión del directo: el del detector (`LiveAnalysis`) o el del modo de prueba
+    (`ReplayConnection`). Manda sus eventos con el `send` que se le dio al crearlo."""
+
+    async def on_header(self, header: Lfz1Header) -> None: ...
+
+    async def on_record(self, info: RecordInfo, data: bytes) -> None: ...
+
+    def on_gap(self, message: dict[str, object]) -> None: ...
+
+    async def on_stop(self) -> None: ...
+
+    def on_close(self) -> None: ...
 
 
 class ServiceState:
-    """Lo que vive mientras el servicio está arrancado: las conexiones del directo y los cerrojos de las sesiones."""
+    """Lo que vive mientras el servicio está arrancado: las conexiones del directo, los cerrojos de las sesiones y, si
+    este PC analiza, el detector y su pasada del fichero."""
 
-    def __init__(self, config: Config, script: Script | None = None) -> None:
+    def __init__(self, config: Config, script: Script | None = None, detector: Detector | None = None) -> None:
         self.config = config
         self.storage = Storage(config.home)
         self.live: dict[str, LiveConnection] = {}
@@ -82,6 +112,24 @@ class ServiceState:
         self._background: set[asyncio.Task[None]] = set()
         # El modo de prueba, con su cursor por sesión; sin guion, nada.
         self.replay = Replay(script, config.clock, config.progress_interval) if script is not None else None
+        # El detector: nunca con el modo de prueba, que no mide nada y no recibe subidas.
+        self.detector = detector if script is None else None
+        self.passes = FilePasses(self.storage, self.detector) if self.detector is not None else None
+        self._live_sessions: dict[str, LiveSession] = {}  # la promesa de cada sesión del directo, por `Storage.key`
+
+    def connection_analysis(
+        self, session_id: str, send: Send, log: Callable[..., None], is_current: Callable[[], bool]
+    ) -> ConnectionAnalysis | None:
+        """El analizador de una conexión del directo; None si este PC no analiza ni es el modo de prueba."""
+        key = self.storage.key(session_id)
+        if self.replay is not None:
+            return self.replay.connection(key, send=send, log=log, is_current=is_current)
+        if self.detector is None:
+            return None
+        session = self._live_sessions.get(key)
+        if session is None:
+            session = self._live_sessions[key] = LiveSession(self.config.progress_interval)
+        return LiveAnalysis(self.detector, session, send, log, is_current, self.config.clock)
 
     def session_lock(self, session_id: str) -> asyncio.Lock:
         """Un cerrojo por sesión, que comparten la subida, el corte de los clips y el borrado de la grabación: una
@@ -107,10 +155,11 @@ class ServiceState:
 STATE = web.AppKey("state", ServiceState)
 
 
-def create_app(config: Config, script: Script | None = None) -> web.Application:
-    """El servicio; con `script`, el modo de prueba que lo reproduce en cada sesión del directo (`replay.py`)."""
+def create_app(config: Config, script: Script | None = None, detector: Detector | None = None) -> web.Application:
+    """El servicio; con `script`, el modo de prueba que lo reproduce en cada sesión del directo (`replay.py`); con
+    `detector` (y sin `script`), el que analiza el directo y cada grabación subida (`detector/`)."""
     app = web.Application(middlewares=[_network_middleware, _auth_middleware, _json_errors_middleware])
-    app[STATE] = ServiceState(config, script)
+    app[STATE] = ServiceState(config, script, detector)
     app.router.add_get(HELLO_PATH, _hello)
     app.router.add_get("/v1/sessions/{id}/live", _live)
     app.router.add_get("/v1/sessions/{id}/upload", _upload_status)
@@ -119,7 +168,10 @@ def create_app(config: Config, script: Script | None = None) -> web.Application:
     app.router.add_post("/v1/sessions/{id}/clips", _clips_post)
     app.router.add_get("/v1/sessions/{id}/clips/{name}", _clip_get)
     app.router.add_delete("/v1/sessions/{id}/recording", _recording_delete)
+    app.router.add_get("/v1/sessions/{id}/analysis", _analysis_get)
+    app.on_startup.append(_on_startup)
     app.on_shutdown.append(_on_shutdown)
+    app.on_cleanup.append(_on_cleanup)
     return app
 
 
@@ -212,6 +264,21 @@ async def _hello(request: web.Request) -> web.Response:
     return web.json_response(body)
 
 
+async def _on_startup(app: web.Application) -> None:
+    """La pasada del fichero arranca con el servicio, y retoma las subidas que se quedaron sin analizar."""
+    passes = app[STATE].passes
+    if passes is not None:
+        passes.start()
+
+
+async def _on_cleanup(app: web.Application) -> None:
+    """La pasada del fichero para entre un fotograma y el siguiente: lo que tuviera a medias no se escribe."""
+    passes = app[STATE].passes
+    if passes is not None:
+        passes.stop()
+        await asyncio.to_thread(passes.join, CANCEL_WAIT_SECONDS)
+
+
 async def _on_shutdown(app: web.Application) -> None:
     """Al parar el servicio, cierra el directo con 1001: cada conexión cierra su fichero y lo apunta."""
     state = app[STATE]
@@ -261,10 +328,11 @@ async def _upload_put(request: web.Request) -> web.StreamResponse:
         if offset != received:
             state.storage.log(session_id, "upload_conflict", offset=offset, received=received)
             return web.json_response({"received": received}, status=409)
-        # upload.lfz va a cambiar: deja de ser la grabación entera que dijo el último `complete` (§2.3), y los clips ya
-        # no salen de ahí hasta otro `complete` que cuadre (§2.4).
+        # upload.lfz va a cambiar: deja de ser la grabación entera que dijo el último `complete` (§2.3), los clips ya
+        # no salen de ahí hasta otro `complete` que cuadre (§2.4), y su análisis ya no es de nada (§2.5).
         try:
             state.storage.clear_upload_ok(session_id)
+            _forget_analysis(state, session_id)
         except OSError as exc:
             return _storage_error(state, session_id, "quitar upload.ok", exc)
         return await _append_body(request, state, session_id, offset)
@@ -403,9 +471,12 @@ async def _upload_complete(request: web.Request) -> web.Response:
             except OSError as exc:
                 return _storage_error(state, session_id, "apuntar upload.ok", exc)
             storage.log(session_id, "upload_complete", bytes=size, sha256=digest)
+            if state.passes is not None:
+                state.passes.enqueue(session_id)  # la pasada del fichero, en segundo plano (§2.5)
             return web.json_response({"ok": True})
         try:
             storage.clear_upload_ok(session_id)
+            _forget_analysis(state, session_id)
             _truncate(path)
         except OSError as exc:
             return _storage_error(state, session_id, "truncar upload.lfz", exc)
@@ -483,6 +554,7 @@ async def _recording_delete(request: web.Request) -> web.Response:
     storage = state.storage
     deleted: list[str] = []
     async with state.session_lock(session_id):
+        await _stop_pass(state, session_id)
         try:
             for path in storage.recording_files(session_id):
                 try:
@@ -498,6 +570,49 @@ async def _recording_delete(request: web.Request) -> web.Response:
     if deleted:
         storage.log(session_id, "recording_deleted", files=deleted, complete=True)
     return web.json_response({"deleted": len(deleted)})
+
+
+# --------------------------------------------------------------------------------------------- el análisis (capa C1)
+
+
+async def _analysis_get(request: web.Request) -> web.Response:
+    """`GET …/analysis`: cómo va la pasada del fichero de la sesión (§2.5).
+
+    `unavailable` si este PC no analiza —sin modelos, sin gráfica, o el modo de prueba—, antes de mirar nada; si no,
+    `404 no_recording` sin `upload.ok`, y si no, `done` (con el analizador y los eventos), `running`, `queued` o
+    `failed`. Sin cerrojo: lo terminado aparece entero o no aparece, y leerlo no tiene que esperar a una subida.
+    """
+    session_id = _session_id(request)
+    state = request.app[STATE]
+    if state.passes is None:
+        return web.json_response({"state": "unavailable"})
+    try:
+        body = await asyncio.to_thread(state.passes.status, session_id)
+    except OSError as exc:
+        return _storage_error(state, session_id, "leer el análisis", exc)
+    if body is None:
+        return web.json_response({"error": "no_recording"}, status=404)
+    return web.json_response(body)
+
+
+def _forget_analysis(state: ServiceState, session_id: str) -> None:
+    """La subida de la sesión cambia: su análisis ya no vale, y la pasada que estuviera en curso sobre ella para."""
+    if state.passes is not None:
+        state.passes.cancel(session_id)
+    state.storage.clear_analysis(session_id)
+
+
+async def _stop_pass(state: ServiceState, session_id: str) -> None:
+    """Antes de borrar la grabación: la pasada del fichero de esta sesión, fuera de la cola y parada. En Windows no se
+    borra un fichero abierto, y la pasada tiene `upload.lfz` abierto mientras lo lee."""
+    passes = state.passes
+    if passes is None:
+        return
+    passes.cancel(session_id)
+    loop = asyncio.get_running_loop()  # el reloj del bucle, no el de los ack: los tests paran ese
+    deadline = loop.time() + CANCEL_WAIT_SECONDS
+    while passes.is_running(session_id) and loop.time() < deadline:
+        await asyncio.sleep(0.05)
 
 
 # --------------------------------------------------------------------------------------------- el directo
@@ -557,14 +672,13 @@ class LiveConnection:
         # Por qué acabó: stop, disconnect, replaced, bad_header, bad_record, storage, error, shutdown, internal_error.
         self.end: str | None = None
         self._closer: asyncio.Task[None] | None = None
-        # El modo de prueba en esta conexión. Lo mueve solo la conexión vigente de la sesión: la que otra sustituyó
-        # puede seguir leyendo lo que venía en camino, y por ella ya no se manda nada.
-        self._replay: ReplayConnection | None = None
-        if state.replay is not None:
-            key = state.storage.key(session_id)
-            self._replay = state.replay.connection(
-                key, send=self._send, log=self._log, is_current=lambda: state.live.get(key) is self
-            )
+        # El analizador de esta conexión: el del detector o el del modo de prueba; None si este PC no analiza. Manda
+        # solo por la conexión vigente de la sesión: la que otra sustituyó puede seguir leyendo lo que venía en camino,
+        # y por ella ya no se manda nada.
+        key = state.storage.key(session_id)
+        self._analysis = state.connection_analysis(
+            session_id, send=self._send, log=self._log, is_current=lambda: state.live.get(key) is self
+        )
 
     # ------------------------------------------------------------------------- el bucle
 
@@ -592,6 +706,8 @@ class LiveConnection:
             await self._close(WSCloseCode.INTERNAL_ERROR, "internal_error")
         finally:
             self._close_file()
+            if self._analysis is not None:
+                self._analysis.on_close()
             # Un ping sin respuesta o una conexión rota no siempre llegan como mensaje ERROR: a veces el bucle solo
             # ve que se cerró, y lo que pasó queda en `exception()`.
             failure = self.ws.exception()
@@ -638,8 +754,8 @@ class LiveConnection:
         self.records += 1
         if info.is_frame:
             self.last_pts = info.pts_micros
-        if self._replay is not None:
-            await self._replay.on_record(info)
+        if self._analysis is not None:
+            await self._analysis.on_record(info, data)
         now = self._config.clock()
         if now - self._last_ack_at >= self._config.ack_interval:
             self._last_ack_at = now
@@ -665,8 +781,8 @@ class LiveConnection:
             return False
         self._last_ack_at = self._config.clock()
         self._log("live_header", header=header.to_json(), headerBytes=len(data))
-        if self._replay is not None:
-            await self._replay.on_header()  # el analyzer, el primer mensaje de texto de la conexión
+        if self._analysis is not None:
+            await self._analysis.on_header(header)  # el analyzer, el primer mensaje de texto de la conexión
         return True
 
     async def _append(self, data: bytes) -> bool:
@@ -698,8 +814,8 @@ class LiveConnection:
         if kind == "gap":
             self.gaps += 1
             self._log("live_gap", afterPtsMicros=message.get("afterPtsMicros"))
-            if self._replay is not None:
-                self._replay.on_gap(message)
+            if self._analysis is not None:
+                self._analysis.on_gap(message)
             return False
         if kind == "stop":
             await self._stop(message)
@@ -716,7 +832,8 @@ class LiveConnection:
     async def _stop(self, message: dict[str, object]) -> None:
         """Cierra el fichero, manda el ack final con su SHA-256 y cierra con 1000 (§3.3, §3.4).
 
-        Con el modo de prueba, el progress final va delante del ack final: así la tableta sabe que no falta nada.
+        Con un analizador, lo que le quede y el progress final van delante del ack final: así la tableta sabe que no
+        falta nada (o, si el análisis se quedó atrás, hasta dónde llegó).
         """
         tablet = {key: message.get(key) for key in ("recordedDurationMicros", "records", "bytes")}
         self._log("live_stop", tablet=tablet, records=self.records, bytes=self.bytes, lastPtsMicros=self.last_pts)
@@ -726,8 +843,8 @@ class LiveConnection:
             await self._fail("storage", f"no se pudo cerrar {self.file_name}: {exc.strerror or exc}", CLOSE_STORAGE)
             return
         self.end = "stop"
-        if self._replay is not None:
-            await self._replay.on_stop()
+        if self._analysis is not None:
+            await self._analysis.on_stop()
         final = {**self._ack(), "sha256": self._sha.hexdigest(), "final": True}
         if await self._send(final):
             self._log(

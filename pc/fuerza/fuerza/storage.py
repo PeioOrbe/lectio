@@ -6,6 +6,8 @@
         sessions/<id>/live-1.lfz     lo que llegó por la primera conexión del directo; live-2.lfz, la segunda…
         sessions/<id>/upload.lfz     la grabación entera subida después
         sessions/<id>/upload.ok      que upload.lfz es la grabación entera: su `complete` cuadró (tamaño y SHA-256)
+        sessions/<id>/analysis.jsonl los eventos del detector sobre upload.lfz (la pasada del fichero, capa C1)
+        sessions/<id>/analysis.ok    que analysis.jsonl está entero, de qué subida y con qué analizador
         sessions/<id>/log.jsonl      una línea JSON por evento de esa sesión
         clips/<id>/<AAAAMMDD>_<HHMMSS>-serie-<NN>.mp4   el clip de cada serie (clips.py)
 
@@ -15,9 +17,10 @@ vídeos del usuario no entran en git. El modo de prueba (`replay.py`) tiene la s
 `%LOCALAPPDATA%\\LectioFuerza\\replay`, `~/.local/share/lectio-fuerza-replay` o la de `LECTIO_FUERZA_REPLAY_HOME`;
 **nunca** la de `LECTIO_FUERZA_HOME`, para que no pueda guardar entre los datos de verdad ni usar su token.
 
-Lo único que se borra es la grabación de una sesión —sus `live-<k>.lfz`, `upload.lfz` y `upload.ok`—, y solo cuando
-la tableta lo pide (`DELETE …/recording`, `protocol.md` §2.4), que es cuando el registro es definitivo y ya tiene
-todos sus clips. Los clips y `log.jsonl` no se borran nunca desde la tableta.
+Lo único que se borra es la grabación de una sesión —sus `live-<k>.lfz`, `upload.lfz` y `upload.ok`, y su análisis—,
+y solo cuando la tableta lo pide (`DELETE …/recording`, `protocol.md` §2.4), que es cuando el registro es definitivo y
+ya tiene todos sus clips. Los clips y `log.jsonl` no se borran nunca desde la tableta. El análisis se borra además
+cuando empieza otra subida de la sesión, que lo deja sin valor (`detector/filepass.py`).
 """
 
 from __future__ import annotations
@@ -27,9 +30,10 @@ import json
 import logging
 import os
 import re
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import BinaryIO, NamedTuple
+from typing import BinaryIO, NamedTuple, TypeVar
 
 ENV_HOME = "LECTIO_FUERZA_HOME"
 # La del modo de prueba, aparte: con una sola variable, quien la pusiera para sus datos de verdad (README §7)
@@ -39,6 +43,8 @@ SESSIONS_DIR = "sessions"
 CLIPS_DIR = "clips"
 UPLOAD_FILE = "upload.lfz"
 UPLOAD_OK_FILE = "upload.ok"
+ANALYSIS_FILE = "analysis.jsonl"
+ANALYSIS_OK_FILE = "analysis.ok"
 LOG_FILE = "log.jsonl"
 SESSION_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 LIVE_FILE = re.compile(r"live-([0-9]+)\.lfz")
@@ -166,6 +172,17 @@ class Storage:
         """`upload.lfz` va a cambiar, o no cuadró: deja de contar como la grabación entera."""
         self.upload_ok_path(session_id).unlink(missing_ok=True)
 
+    def clear_analysis(self, session_id: str) -> None:
+        """El análisis de `upload.lfz` ya no vale: otra subida empieza encima. `analysis.ok` primero: sin él, lo que
+        quede no se lee como un análisis."""
+        for path in self.analysis_files(session_id):
+            path.unlink(missing_ok=True)
+
+    def analysis_files(self, session_id: str) -> list[Path]:
+        """El análisis de la sesión que hay en el disco, en el orden en que se borra: `analysis.ok` primero."""
+        directory = self.session_dir(session_id)
+        return [path for path in (directory / ANALYSIS_OK_FILE, directory / ANALYSIS_FILE) if path.is_file()]
+
     def verified_upload(self, session_id: str) -> VerifiedUpload | None:
         """`upload.lfz` si su `complete` cuadró y no ha cambiado de tamaño desde entonces, con el SHA-256 que cuadró;
         si no, None.
@@ -199,12 +216,20 @@ class Storage:
         return [path for _, path in sorted(found) if path.is_file()]
 
     def recording_files(self, session_id: str) -> list[Path]:
-        """La grabación de la sesión en el orden en que se borra (`DELETE …/recording`): `upload.ok` primero —sin él,
-        `upload.lfz` ya no cuenta como entera, aunque borrar lo demás falle—, `upload.lfz` y los `live-<k>.lfz`. Ni
-        los clips ni `log.jsonl`."""
+        """La grabación de la sesión en el orden en que se borra (`DELETE …/recording`): su análisis primero, que sin
+        la grabación no es de nada; `upload.ok` —sin él, `upload.lfz` ya no cuenta como entera, aunque borrar lo demás
+        falle—, `upload.lfz` y los `live-<k>.lfz`. Ni los clips ni `log.jsonl`."""
         directory = self.session_dir(session_id)
         files = [path for path in (directory / UPLOAD_OK_FILE, directory / UPLOAD_FILE) if path.is_file()]
-        return files + self.live_files(session_id)
+        return self.analysis_files(session_id) + files + self.live_files(session_id)
+
+    def session_ids(self) -> list[str]:
+        """Las sesiones que tienen carpeta, por orden de nombre."""
+        try:
+            entries = sorted(self.sessions.iterdir())
+        except FileNotFoundError:
+            return []
+        return [entry.name for entry in entries if entry.is_dir() and is_valid_session_id(entry.name)]
 
     def clips_dir(self, session_id: str) -> Path:
         if not is_valid_session_id(session_id):
@@ -233,3 +258,53 @@ class Storage:
                 file.write(line + "\n")
         except (OSError, ValueError) as exc:
             logger.warning("no se pudo escribir el registro de la sesión %s: %s (%s)", session_id, exc, line)
+
+
+_T = TypeVar("_T")
+
+# Cuántas veces y cada cuánto se reintenta un fichero que Windows tiene ocupado 🟦: un lector y un `os.replace` sobre el
+# mismo nombre chocan durante unos milisegundos (`PermissionError`, violación de uso compartido), y medio segundo en
+# total los cubre con mucho margen sin que nadie espere de más.
+SHARING_RETRIES = 10
+SHARING_RETRY_SECONDS = 0.05
+
+
+def retry_sharing(action: Callable[[], _T]) -> _T:
+    """`action`, reintentada si Windows dice que el fichero está ocupado por otro (`PermissionError`): pasa al leer un
+    fichero en el instante en que otro hilo lo sustituye con `os.replace`, y al sustituirlo mientras alguien lo lee.
+    Fuera de Windows no pasa. Si sigue ocupado tras los reintentos, el error sale tal cual."""
+    for attempt in range(SHARING_RETRIES):
+        try:
+            return action()
+        except PermissionError:
+            if os.name != "nt" or attempt == SHARING_RETRIES - 1:
+                raise
+            time.sleep(SHARING_RETRY_SECONDS)
+    raise AssertionError("inalcanzable")
+
+
+def write_atomically(path: Path, data: bytes) -> None:
+    """Escribe `path` entero o nada, como los clips: `<nombre>.part`, `fsync`, `os.replace`, y el nombre nuevo también
+    al disco (en Windows, el `fsync` del fichero ya con su nombre vacía el registro de NTFS; en los demás, la
+    carpeta)."""
+    part = path.with_name(path.name + ".part")
+    try:
+        with open(part, "wb") as file:
+            file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
+        retry_sharing(lambda: os.replace(part, path))
+    finally:
+        part.unlink(missing_ok=True)
+
+    def sync() -> None:
+        with open(path, "r+b") as file:
+            os.fsync(file.fileno())
+
+    retry_sharing(sync)
+    if os.name != "nt":
+        folder = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)

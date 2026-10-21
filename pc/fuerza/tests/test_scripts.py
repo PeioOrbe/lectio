@@ -68,10 +68,31 @@ def test_installer_installs_pyav_and_checks_that_it_imports() -> None:
     assert '-c "import av;' in installer
     requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
     assert len([line for line in requirements if line.startswith("av==")]) == 1
-    # Copia fuerza\*.py y nada más: el código del servicio, el de los clips incluido, no puede ir en una subcarpeta.
+    # Copia fuerza\*.py y, aparte, cada subcarpeta del paquete: una que no nombrara no llegaría al PC del usuario, y el
+    # servicio no arrancaría allí. Hoy hay una, la del detector (capa C1).
     assert "'fuerza\\*.py'" in installer
-    assert not [path.name for path in (ROOT / "fuerza").iterdir() if path.is_dir() and path.name != "__pycache__"]
+    folders = [path.name for path in (ROOT / "fuerza").iterdir() if path.is_dir() and path.name != "__pycache__"]
+    assert folders == ["detector"]
+    for folder in folders:
+        assert f"'fuerza\\{folder}\\*.py'" in installer, folder
+        inner = [path for path in (ROOT / "fuerza" / folder).iterdir() if path.is_dir() and path.name != "__pycache__"]
+        assert not inner
     assert (ROOT / "fuerza" / "clips.py").is_file()
+
+
+def test_installer_installs_the_detector_without_deps_and_its_models() -> None:
+    # rtmlib pediría el onnxruntime de CPU, que choca con el de la gráfica: requirements-detector.txt lo fija todo y se
+    # instala con --no-deps (contrato de la capa C1, §2). Los modelos los baja `python -m fuerza models`, una vez.
+    installer = (ROOT / "instalar.ps1").read_text(encoding="ascii")
+    assert "--no-deps -r $DetectorRequirements" in installer
+    assert "'requirements-detector.txt'" in installer
+    assert "-m fuerza models" in installer
+    pins = [line for line in (ROOT / "requirements-detector.txt").read_text(encoding="utf-8").splitlines()
+            if line and not line.startswith("#")]
+    assert all("==" in line for line in pins), pins
+    names = {line.split("==")[0].lower() for line in pins}
+    assert {"onnxruntime-gpu", "rtmlib", "numpy", "opencv-python"} <= names
+    assert "onnxruntime" not in names  # el de CPU, nunca
 
 
 def test_the_launcher_goes_by_usb_unless_told_wifi() -> None:

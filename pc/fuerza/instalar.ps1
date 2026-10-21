@@ -1,8 +1,11 @@
 # Instala (o actualiza) el servicio de la fuerza de Lectio en este PC: pc/fuerza/README.md, seccion 1.
 #
 # Copia el codigo a %LOCALAPPDATA%\LectioFuerza\servicio y crea alli su propio .venv con las versiones fijadas de
-# requirements.txt: aiohttp y PyAV (av), que corta los clips de cada serie. El servicio no corre nunca desde el
-# repositorio ni desde un worktree, que se borra al fusionar.
+# requirements.txt: aiohttp y PyAV (av), que corta los clips de cada serie. Despues, lo del detector (capa C1): las
+# versiones fijadas de requirements-detector.txt (onnxruntime-gpu con CUDA y cuDNN, OpenCV, rtmlib; la primera vez,
+# unos 1,3 GB) y los dos modelos fijados por URL y SHA-256 (unos 145 MB), en .venv\modelos. Si eso falla, el servicio
+# se instala igual y no analiza: graba, guarda y corta clips como siempre, y lo dice al arrancar.
+# El servicio no corre nunca desde el repositorio ni desde un worktree, que se borra al fusionar.
 # Los datos (el token, las grabaciones y los registros) estan aparte, en %LOCALAPPDATA%\LectioFuerza\datos, y este
 # script no los toca.
 #
@@ -36,6 +39,7 @@ $Package = Join-Path $Dest 'fuerza'
 $Venv = Join-Path $Dest '.venv'
 $Python = Join-Path $Venv 'Scripts\python.exe'
 $Requirements = Join-Path $Dest 'requirements.txt'
+$DetectorRequirements = Join-Path $Dest 'requirements-detector.txt'
 
 if (-not (Test-Path (Join-Path $Source 'fuerza\__main__.py'))) {
     Fail "no encuentro el codigo del servicio en $Source\fuerza."
@@ -65,7 +69,11 @@ New-Item -ItemType Directory -Force -Path $Dest | Out-Null
 if (Test-Path $Package) { Remove-Item -Recurse -Force -LiteralPath $Package }
 New-Item -ItemType Directory -Force -Path $Package | Out-Null
 Copy-Item -Path (Join-Path $Source 'fuerza\*.py') -Destination $Package
+# El detector va en su subcarpeta: se copia aparte, y tests/test_scripts.py vigila que no haya otra que no se copie.
+New-Item -ItemType Directory -Force -Path (Join-Path $Package 'detector') | Out-Null
+Copy-Item -Path (Join-Path $Source 'fuerza\detector\*.py') -Destination (Join-Path $Package 'detector')
 Copy-Item -LiteralPath (Join-Path $Source 'requirements.txt') -Destination $Requirements -Force
+Copy-Item -LiteralPath (Join-Path $Source 'requirements-detector.txt') -Destination $DetectorRequirements -Force
 # El lanzador del acceso a demanda (instalar-acceso.ps1, README seccion 6) va con el servicio y no se lanza nunca
 # desde el repositorio; al actualizar se pone al dia con lo demas.
 Copy-Item -LiteralPath (Join-Path $Source 'abrir.ps1') -Destination (Join-Path $Dest 'abrir.ps1') -Force
@@ -97,6 +105,25 @@ try {
     # Sin PyAV el servicio arranca igual, pero no corta clips: mejor saberlo ahora que al pedir el primero.
     & $Python -c "import av; print('PyAV', av.__version__, '/ FFmpeg', av.ffmpeg_version_info)"
     if ($LASTEXITCODE -ne 0) { Fail 'PyAV (av) no se importa: el servicio no podria cortar los clips.' }
+
+    # El detector (capa C1). Con --no-deps: requirements-detector.txt lo fija todo, tambien lo transitivo, y rtmlib
+    # pediria el onnxruntime de CPU, que choca con el de la grafica. Nada de esto es imprescindible: si falla, el
+    # servicio funciona igual y no analiza.
+    Write-Host 'Instalando lo del detector (onnxruntime-gpu, OpenCV, rtmlib): la primera vez, unos 1,3 GB...'
+    & $Python -m pip install --disable-pip-version-check --quiet --no-deps -r $DetectorRequirements
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host 'Aviso: pip no pudo instalar lo del detector. El servicio funcionara, pero no analizara.' -ForegroundColor Yellow
+    } else {
+        # Los modelos, una vez: fijados por URL y SHA-256 (fuerza\config.py). El servicio no baja nada al analizar.
+        Write-Host 'Bajando los modelos del detector (unos 145 MB la primera vez)...'
+        & $Python -m fuerza models
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host 'Aviso: no se pudieron bajar los modelos. El servicio funcionara, pero no analizara.' -ForegroundColor Yellow
+        } else {
+            # Como al arrancar el servicio: si con esto no analiza, dice por que (sin grafica, por ejemplo).
+            & $Python -m fuerza models --check
+        }
+    }
 } finally {
     Pop-Location
 }

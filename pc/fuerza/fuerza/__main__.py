@@ -1,4 +1,4 @@
-"""`python -m fuerza serve` y `python -m fuerza token` (contrato §5.5 y §5.7).
+"""`python -m fuerza serve`, `python -m fuerza token` (contrato §5.5 y §5.7) y `python -m fuerza models` (capa C1).
 
 `serve` arranca el servicio; la primera vez crea el token y lo enseña en la consola. Con el acceso directo de Inicio
 corre con `pythonw.exe`, que no tiene consola: entonces `print` no hace nada y lo que pasa queda en `servicio.log`
@@ -7,6 +7,11 @@ de la carpeta de datos. El token **no** va a ese registro: está en `token.txt` 
 `serve --replay guion.jsonl` es el modo de prueba (`replay.py`; contrato de la capa D, §2): solo en 127.0.0.1, en el
 11436 si no se dice otro puerto, con su carpeta de datos y su token, que enseña `token --replay`. El guion se
 comprueba antes de nada: si no vale, no arranca (código 2) y dice la línea.
+
+`serve` sin `--replay` carga al arrancar el detector (`detector/`): los modelos fijados de la carpeta de los modelos, en
+la gráfica. Si no puede —faltan los modelos o las dependencias, o no hay gráfica—, arranca igual, **no analiza** y lo
+dice en la consola y en `servicio.log`; el `hello` es el mismo. `models` baja esos modelos una vez (lo llama
+`instalar.ps1`), y `models --check` dice, como `serve` al arrancar, si este PC analizará y si no, por qué.
 """
 
 from __future__ import annotations
@@ -22,7 +27,9 @@ from aiohttp import web
 
 from . import PROTOCOL, __version__
 from .auth import load_or_create_token, token_path
-from .config import DEFAULT_HOST, DEFAULT_PORT, REPLAY_HOST, REPLAY_PORT, load_config
+from .config import DEFAULT_HOST, DEFAULT_PORT, ENV_MODELS, REPLAY_HOST, REPLAY_PORT, load_config, models_dir
+from .detector import Detector, DetectorUnavailable, load_detector
+from .detector.models import ModelsError, ensure_models
 from .netcheck import ENV_ALLOW
 from .replay import Script, ScriptError
 from .server import create_app
@@ -40,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
         description="El servicio de la fuerza de Lectio: recibe y guarda lo que manda la tableta.",
     )
     parser.add_argument("--version", action="version", version=f"lectio-fuerza {__version__}")
-    commands = parser.add_subparsers(dest="command", required=True, metavar="{serve,token}")
+    commands = parser.add_subparsers(dest="command", required=True, metavar="{serve,token,models}")
     serve = commands.add_parser("serve", help="arranca el servicio")
     serve.add_argument("--host", help=f"dónde escucha (por defecto, {DEFAULT_HOST}; con --replay, solo {REPLAY_HOST})")
     serve.add_argument("--port", type=int, help=f"el puerto (por defecto, {DEFAULT_PORT}; con --replay, {REPLAY_PORT})")
@@ -52,9 +59,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     token = commands.add_parser("token", help="enseña el token que hay que escribir en la tableta")
     token.add_argument("--replay", action="store_true", help="el del modo de prueba")
+    models = commands.add_parser("models", help="baja los modelos del detector (una vez) y los comprueba")
+    models.add_argument(
+        "--dir", type=Path, help=f"dónde (por defecto, la carpeta modelos del .venv, o la de {ENV_MODELS})"
+    )
+    models.add_argument(
+        "--check", action="store_true", help="no baja nada: dice si este PC analizará, y si no, por qué"
+    )
     args = parser.parse_args(argv)
     if args.command == "token":
         return _token(args.replay)
+    if args.command == "models":
+        return _models(args.dir or models_dir(), args.check)
     if args.replay is None:
         host = DEFAULT_HOST if args.host is None else args.host
         return _serve(host, DEFAULT_PORT if args.port is None else args.port)
@@ -69,6 +85,25 @@ def _token(replay: bool = False) -> int:
     print(token)  # solo el token en la salida, para poder copiarlo o usarlo en un script
     if created:
         print(f"(Es nuevo: lo acabo de crear en {token_path(home)}.)", file=sys.stderr)
+    return 0
+
+
+def _models(directory: Path, check: bool) -> int:
+    """Baja los modelos que falten (o solo comprueba, con `check`, cargándolos como `serve`). 0 si quedan bien."""
+    if not check:
+        try:
+            ensure_models(directory)
+        except (ModelsError, OSError) as exc:
+            print(f"No se han bajado los modelos: {exc}", file=sys.stderr)
+            return 1
+        print(f"Modelos del detector, listos en {directory}")
+        return 0
+    try:
+        detector = load_detector(directory)
+    except DetectorUnavailable as exc:
+        print(f"Este PC NO ANALIZARÁ: {exc}")
+        return 1
+    print(f"Este PC analizará con la gráfica: {detector.id} (umbrales {detector.thresholds_hash[:12]}…)")
     return 0
 
 
@@ -110,6 +145,7 @@ def _serve(host: str, port: int, script_path: Path | None = None) -> int:
         print(f"Desde el emulador: http://{EMULATOR_HOST}:{config.port}")
     print(f"Guarda en {config.home}")
     print(f"Redes admitidas: {networks} (más, con {ENV_ALLOW})")
+    detector = _detector(log) if script is None else None
     if created:
         print()
         print(f"TOKEN NUEVO: {config.token}")
@@ -120,7 +156,7 @@ def _serve(host: str, port: int, script_path: Path | None = None) -> int:
         print(f"Token: el de {token_path(config.home)} ({token_command} lo enseña)")
 
     try:
-        web.run_app(create_app(config, script), host=config.host, port=config.port, print=None)
+        web.run_app(create_app(config, script, detector), host=config.host, port=config.port, print=None)
     except OSError as exc:
         log.error("no se pudo escuchar en %s:%s: %s", config.host, config.port, exc)
         print(f"No puedo escuchar en {config.host}:{config.port}: {exc}", file=sys.stderr)
@@ -129,6 +165,22 @@ def _serve(host: str, port: int, script_path: Path | None = None) -> int:
         return 1
     log.info("servicio parado")
     return 0
+
+
+def _detector(log: logging.Logger) -> Detector | None:
+    """El detector, si este PC puede analizar; si no, None, y lo dice en la consola y en el registro (contrato de la C1,
+    §2): el servicio graba, guarda y corta clips igual."""
+    directory = models_dir()
+    try:
+        detector = load_detector(directory)
+    except DetectorUnavailable as exc:
+        log.warning("NO ANALIZA: %s", exc)
+        print(f"NO ANALIZA: {exc}")
+        print("Graba, guarda y corta clips igual; la tableta deja sus sesiones provisionales.")
+        return None
+    log.info("analiza con la gráfica: %s, umbrales %s, modelos en %s", detector.id, detector.thresholds_hash, directory)
+    print(f"Analiza con la gráfica: {detector.id} (umbrales {detector.thresholds_hash[:12]}…)")
+    return detector
 
 
 def _setup_logging(home: Path) -> None:

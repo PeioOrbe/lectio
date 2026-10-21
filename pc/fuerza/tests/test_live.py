@@ -15,6 +15,7 @@ from aiohttp import WSMsgType
 from aiohttp.test_utils import TestClient
 from support import (
     AUTH,
+    SAMPLE_BOUNDS,
     SAMPLE_ID,
     events,
     example_bytes,
@@ -74,10 +75,10 @@ async def test_a_whole_session_ends_with_the_final_ack_and_a_copy_byte_for_byte(
     assert log["live_header"]["header"]["sessionId"] == SAMPLE_ID
     assert log["live_header"]["file"] == "live-1.lfz"
     assert log["live_gap"]["afterPtsMicros"] == 33333
-    assert log["live_stop"]["tablet"] == {"recordedDurationMicros": 66667, "records": 4, "bytes": 382}
+    assert log["live_stop"]["tablet"] == {"recordedDurationMicros": 66667, "records": 4, "bytes": SAMPLE_BOUNDS[-1]}
     assert log["live_final_ack"]["sha256"] == final["sha256"]
     closed = log["live_closed"]
-    assert (closed["reason"], closed["records"], closed["bytes"], closed["gaps"]) == ("stop", 4, 382, 1)
+    assert (closed["reason"], closed["records"], closed["bytes"], closed["gaps"]) == ("stop", 4, SAMPLE_BOUNDS[-1], 1)
 
 
 async def test_periodic_acks_count_records_bytes_and_the_last_frame(make_client: Any, home: Path) -> None:
@@ -91,7 +92,7 @@ async def test_periodic_acks_count_records_bytes_and_the_last_frame(make_client:
             acks.append(await receive_json(ws))
         assert acks[2] == example_json("ack.json")
         assert [ack["records"] for ack in acks] == [1, 2, 3, 4]
-        assert [ack["bytes"] for ack in acks] == [249, 304, 343, 382]
+        assert [ack["bytes"] for ack in acks] == list(SAMPLE_BOUNDS[2:])
         # El registro de configuración no es un fotograma: tras él, todavía no hay ninguno.
         assert [ack["lastPtsMicros"] for ack in acks] == [None, 0, 33333, 66667]
         assert all("final" not in ack and "sha256" not in ack for ack in acks)
@@ -157,7 +158,7 @@ async def test_a_plain_get_on_live_is_400(client: TestClient) -> None:
 
 
 def header_for(session_id: str) -> bytes:
-    data = example_bytes("sample.lfz")[8:215].replace(b"sample-0001", session_id.encode())
+    data = example_bytes("sample.lfz")[8 : SAMPLE_BOUNDS[1]].replace(b"sample-0001", session_id.encode())
     return b"LFZ1" + len(data).to_bytes(4, "big") + data
 
 

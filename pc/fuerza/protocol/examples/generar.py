@@ -19,6 +19,10 @@ comprueba que los dos guiones pasan su validación.
 
 Desde la capa E, los mensajes de los clips (`protocol.md` §2.4), con las dos series de `guion-dos-series.jsonl`. No
 importa `fuerza.clips`: `test_examples.py` comprueba que el servicio lee la petición y escribe la respuesta así.
+
+Desde la capa C1, la barra y los discos en la cabecera de `sample.lfz` (§1.2) y las respuestas de `GET …/analysis`
+(§2.5): las mismas dos series, como las daría el detector de la C1 —sin `load` y con la técnica a null—. No importa
+`fuerza.detector`: `test_examples.py` comprueba que el servicio contesta así.
 """
 
 from __future__ import annotations
@@ -35,7 +39,9 @@ MAGIC = b"LFZ1"
 # kind (u8), flags (u8), ptsMicros (i64), length (u32), crc32 (u32): 18 bytes, big-endian.
 RECORD_HEADER = struct.Struct(">BBqII")
 
-# El JSON de formato del ejemplo, con las claves en el orden del contrato (§11).
+# El JSON de formato del ejemplo, con las claves en el orden del contrato (§11). Desde la capa C1 de la fase 12 lleva
+# también la barra y los discos congelados de la sesión, detrás de `startedAt` (protocol.md §1.2): los del ejemplo del
+# contrato de la C1, un par de discos de 20 kg de 450 × 50 mm con su color.
 HEADER_FIELDS = {
     "format": "LFZ1",
     "sessionId": "sample-0001",
@@ -48,13 +54,16 @@ HEADER_FIELDS = {
     "bitrateBps": 8000000,
     "lens": "FRONT",
     "startedAt": "2026-10-16T18:00:00Z",
+    "barWeightKg": 20.0,
+    "discs": [{"weightKg": 20.0, "count": 2, "colorArgb": -13939045, "diameterMm": 450, "thicknessMm": 50}],
 }
 
 # El mismo JSON copiado del contrato tal cual: si `json.dumps` diera otra cosa, se para aquí y no en el otro lado.
 HEADER_JSON = (
     '{"format":"LFZ1","sessionId":"sample-0001","codec":"h264","widthPx":1920,"heightPx":1080,'
     '"rotationDegrees":270,"mirrored":true,"fps":30,"bitrateBps":8000000,"lens":"FRONT",'
-    '"startedAt":"2026-10-16T18:00:00Z"}'
+    '"startedAt":"2026-10-16T18:00:00Z","barWeightKg":20.0,'
+    '"discs":[{"weightKg":20.0,"count":2,"colorArgb":-13939045,"diameterMm":450,"thicknessMm":50}]}'
 )
 
 START_CODE = bytes([0x00, 0x00, 0x00, 0x01])
@@ -213,6 +222,26 @@ def pull_ups() -> list[dict[str, object]]:
     return lines
 
 
+def detected_two_sets() -> list[dict[str, object]]:
+    """Los eventos de `analysis-done.json` (protocol.md §2.5): las dos series de cinco sentadillas de
+    `guion-dos-series.jsonl` como las daría el detector de la capa C1, que no lee los discos (ningún `load`) ni mide la
+    técnica (los cuatro atributos a null), con la tercera rep de la segunda serie dudosa (0,55). Entre medias, los
+    `progress` que lo prometen —nunca más allá del inicio de una rep que está por llegar— y, el último, el final: la
+    grabación acaba a los 61 s."""
+    events: list[dict[str, object]] = []
+    for k in range(5):
+        start = 4_000_000 + 2_800_000 * k
+        events.append(rep(start, start + 1_200_000, start + 2_400_000, "SQUAT", 0.97, 0.95, None, None, None))
+    events.append({"type": "progress", "analyzedUpToMicros": 20_000_000})
+    events.append({"type": "progress", "analyzedUpToMicros": 44_000_000})
+    for k in range(5):
+        start = 45_000_000 + 2_800_000 * k
+        confidence = 0.55 if k == 2 else 0.95
+        events.append(rep(start, start + 1_200_000, start + 2_400_000, "SQUAT", 0.97, confidence, None, None, None))
+    events.append({"type": "progress", "analyzedUpToMicros": 61_000_000})
+    return events
+
+
 def examples() -> dict[str, bytes]:
     """Todos los ficheros de ejemplo, por nombre; los JSON salen de los mismos bytes que sample.lfz."""
     header = header_bytes()
@@ -300,6 +329,17 @@ def examples() -> dict[str, bytes]:
         ),
         "no-recording.json": json_file({"error": "no_recording"}),
         "recording-deleted.json": json_file({"deleted": 4}),
+        # La pasada del fichero (protocol.md §2.5, capa C1): terminada, con el analizador de analyzer.json y sus
+        # eventos; y a medias, con lo que lleva prometido.
+        "analysis-done.json": json_file(
+            {
+                "state": "done",
+                # El de analyzer.json, con el `uncalibrated/` del detector de la C1 delante (protocol.md §3.4).
+                "analyzer": {"id": "uncalibrated/fuerza-0.2+pose-x", "thresholdsHash": "h-umbrales-1"},
+                "events": detected_two_sets(),
+            }
+        ),
+        "analysis-running.json": json_file({"state": "running", "analyzedUpToMicros": 20_000_000}),
     }
 
 

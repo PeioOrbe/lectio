@@ -3,7 +3,8 @@
 `python -m fuerza serve --replay guion.jsonl` es el servicio de siempre —recibe, guarda y contesta «recibido» igual—
 que, además, en cada sesión del directo le va mandando a la tableta los eventos de un guion como si los detectara:
 una `rep` o una `load` de `protocol.md` §3.4 por línea. El `analyzer` y los `progress` los pone él. Sirve para probar
-la tableta y el emulador sin detector, que es de la capa C y se escribirá sobre las primeras sesiones reales.
+la tableta y el emulador sin detector ni gráfica, y sin hacer ejercicio delante de la cámara (el detector, desde la
+capa C1, está en `detector/`).
 
 **No mide nada.** No mira el vídeo: lo único que toma de él es su reloj. Un evento sale en cuanto llega un fotograma
 (`kind = 2`) cuyo `ptsMicros` alcanza su instante, que es el `endMicros` de una `rep` y el `atMicros` de una `load`;
@@ -38,7 +39,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from .records import I64_MAX, I64_MIN, RecordInfo
+from .records import I64_MAX, I64_MIN, Lfz1Header, RecordInfo
 
 ANALYZER_PREFIX = "replay/"
 THRESHOLDS_HASH = "replay"
@@ -335,7 +336,9 @@ class Replay:
 
 
 class ReplayConnection:
-    """Lo que el modo de prueba hace en una conexión del directo. `server.py` lo llama en cuatro sitios."""
+    """Lo que el modo de prueba hace en una conexión del directo. `server.py` lo llama en cinco sitios, los mismos que
+    al análisis del detector (`detector/live.py`): la cabecera, cada registro, el `gap`, el `stop` y el final. De la
+    cabecera y de los bytes del registro no le hace falta nada: no mira el vídeo."""
 
     def __init__(
         self, replay: Replay, cursor: _Cursor, send: Send, log: Log, is_current: Callable[[], bool]
@@ -348,7 +351,7 @@ class ReplayConnection:
         self._analyzing = False  # su cabecera se aceptó: desde ahí es una conexión que analiza
         self._first_frame = True  # todavía no ha llegado ningún fotograma por ella
 
-    async def on_header(self) -> None:
+    async def on_header(self, header: Lfz1Header | None = None) -> None:
         """La cabecera se aceptó: el `analyzer`, el primer mensaje de texto de la conexión (`protocol.md` §3.4)."""
         if not self._is_current():
             return
@@ -357,7 +360,7 @@ class ReplayConnection:
         self._log("replay_analyzer", id=analyzer["id"])
         await self._send(analyzer)
 
-    async def on_record(self, info: RecordInfo) -> None:
+    async def on_record(self, info: RecordInfo, data: bytes = b"") -> None:
         """Un registro escrito. Un fotograma manda lo que su instante alcanza y, si toca, un `progress`."""
         if not (self._analyzing and info.is_frame and self._is_current()):
             return
@@ -404,6 +407,9 @@ class ReplayConnection:
         # Aunque no suba, y fuera del intervalo: es el que dice que no falta nada. Nunca baja: es el mayor visto.
         cursor.progress, cursor.progress_at = final, self._replay.clock()
         await self._send({"type": "progress", "analyzedUpToMicros": final})
+
+    def on_close(self) -> None:
+        """La conexión acabó: el cursor es de la sesión y sigue, y aquí no hay nada que parar."""
 
     # ------------------------------------------------------------------------- piezas
 
