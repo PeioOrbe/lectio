@@ -87,8 +87,19 @@ class DetectorSettings:
     # Dominadas: los tobillos al menos esto por encima del suelo (sube el cuerpo entero). Sin suelo conocido no se sabe
     # y el fotograma no es de dominadas.
     pullup_feet_lift: float = 0.15
-    # El suelo es el tobillo más bajo de quien estaba de pie en esta ventana: la cámara no se mueve en una sesión.
+    # Hasta que se asienta (abajo), el suelo es el tobillo más bajo de quien estaba de pie en esta ventana.
     floor_memory_seconds: float = 120.0
+    # El suelo se asienta donde están los tobillos cuando alguien lleva este tiempo de pie, quieto de pies (el 80 % de
+    # los fotogramas a menos de `floor_settle_band` torsos de su mediana) y sin colgarse (las muñecas no más de
+    # `hang_wrists_above` torsos por encima de los hombros). Sin esto, el tobillo más bajo de dos minutos dejaba «en el
+    # aire» a quien da un paso atrás —al sacar la barra del rack, de frente, los pies suben en la imagen— o a quien un
+    # solo fotograma le pone el tobillo un poco más abajo, y no se contaba ninguna sentadilla en dos minutos: lo vieron
+    # 50 vídeos de sentadillas de frente (Mendeley kgbb3yn47p, 21-10-2026). Colgado de la barra, las muñecas quedan
+    # más de un torso por encima de los hombros, y arriba de una dominada no se está quieto dos segundos.
+    floor_settle_seconds: float = 2.0
+    floor_settle_band: float = 0.1
+    floor_settle_share: float = 0.8
+    hang_wrists_above: float = 0.5
     # El ejercicio en curso cambia cuando esta fracción de la última ventana de fotogramas dice otro: un fotograma mal
     # clasificado no corta una serie.
     label_window_seconds: float = 1.0

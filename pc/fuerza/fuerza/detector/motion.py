@@ -165,6 +165,8 @@ class MotionAnalyzer:
         self._settings = settings
         self._scale = _Window(settings.scale_window_seconds)
         self._floor = _Window(settings.floor_memory_seconds)
+        self._still = _Window(settings.floor_settle_seconds)  # los tobillos de quien está de pie sin colgarse, seguidos
+        self._settled: float | None = None  # el suelo asentado; None hasta la primera vez
         self._window: deque[Observation] = deque()  # el último segundo: de él sale el ejercicio en curso
         self._window_span = round(settings.label_window_seconds * MICROS)
         self._needed = math.ceil(settings.label_switch_share * settings.label_window_seconds * settings.analysis_fps)
@@ -243,9 +245,13 @@ class MotionAnalyzer:
             self._floor.add(pts, body.ankle[1])
         else:
             self._floor.trim(pts)
+        self._settle(pts, body, standing, scale)
         lying = abs(body.tilt - 90.0) <= settings.lying_max_tilt_deg
         # Colgado: los tobillos por encima del suelo. Sin suelo conocido, o sin tobillos, no se sabe y no lo está.
-        floor = max(value for _, value in self._floor.items) if self._floor.items else None
+        if self._settled is not None:
+            floor: float | None = self._settled
+        else:
+            floor = max(value for _, value in self._floor.items) if self._floor.items else None
         lifted = standing and floor is not None and body.ankle is not None and (
             body.ankle[1] < floor - settings.pullup_feet_lift * scale
         )
@@ -272,6 +278,24 @@ class MotionAnalyzer:
         return Observation(pts, label, pose.mean_score(BODY_POINTS), signals, scores)
 
     # ------------------------------------------------------------------------- piezas
+
+    def _settle(self, pts: int, body: _Body, standing: bool, scale: float) -> None:
+        """Asienta el suelo donde están los tobillos si alguien lleva `floor_settle_seconds` de pie, quieto de pies y
+        sin colgarse (`DetectorSettings` dice por qué). Un fotograma que no cumple empieza la cuenta otra vez."""
+        settings = self._settings
+        hanging = body.wrist is None or body.wrist[1] < body.shoulder[1] - settings.hang_wrists_above * scale
+        if not standing or body.ankle is None or hanging:
+            self._still.items.clear()
+            return
+        self._still.add(pts, body.ankle[1])
+        items = self._still.items
+        frame = MICROS / settings.analysis_fps
+        if pts - items[0][0] < settings.floor_settle_seconds * MICROS - frame:
+            return
+        middle = statistics.median(value for _, value in items)
+        near = sum(1 for _, value in items if abs(value - middle) <= settings.floor_settle_band * scale)
+        if near >= settings.floor_settle_share * len(items):
+            self._settled = middle
 
     def _switch(self) -> str | None | object:
         """El ejercicio que manda ahora el último segundo, si cambia; `_KEEP` si no."""

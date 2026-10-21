@@ -16,7 +16,7 @@ from support import compact
 
 from fuerza.config import DETECTOR, thresholds_hash
 from fuerza.detector.motion import MotionAnalyzer, Rep
-from fuerza.detector.pose import Pose
+from fuerza.detector.pose import KEYPOINTS, Pose
 from fuerza.replay import Script
 
 FPS = DETECTOR.analysis_fps
@@ -105,6 +105,47 @@ def test_a_change_of_exercise_closes_one_and_opens_the_other_in_order() -> None:
     reps, _ = run(script, jitter=0.01)
     assert [rep.exercise for rep in reps] == ["SQUAT"] * 3 + ["BENCH_PRESS"] * 2
     assert [rep.start for rep in reps] == sorted(rep.start for rep in reps)
+
+
+def _squats_at(script: synthetic.Script, count: int, lift: float) -> synthetic.Script:
+    script.hold(3.0, synthetic.standing(lift=lift))
+    for _ in range(count):
+        script.rep(2.4, lambda d: synthetic.standing(hip_drop=0.8 * d, lift=lift))
+    return script.hold(3.0, synthetic.standing(lift=lift))
+
+
+def test_squats_after_stepping_back_from_the_rack_are_squats() -> None:
+    # De frente, sacar la barra del rack y dar un paso atrás sube los pies en la imagen (0,3 torsos, el doble de lo
+    # que separa del suelo a quien cuelga). Con el tobillo más bajo de dos minutos como suelo, las sentadillas de
+    # después salían «en el aire», y con la barra a la espalda, por dominadas.
+    script = synthetic.Script().hold(4.0, synthetic.standing())
+    reps, _ = run(_squats_at(script, 5, lift=0.3), jitter=0.01)
+    assert [rep.exercise for rep in reps] == ["SQUAT"] * 5
+
+
+def test_one_frame_with_the_ankles_too_low_does_not_lift_anybody() -> None:
+    # Un solo fotograma con los tobillos medio torso más abajo (un punto mal puesto en el fondo de una sentadilla).
+    low = synthetic.standing()
+    points = list(low.points)
+    for name in ("left_ankle", "right_ankle"):
+        index = KEYPOINTS.index(name)
+        x, y, score = points[index]
+        points[index] = (x, y + 0.5 * synthetic.TORSO, score)
+    script = synthetic.Script().hold(3.0, synthetic.standing()).hold(1.0 / FPS, Pose(tuple(points)))
+    reps, _ = run(_squats_at(script, 5, lift=0.0), jitter=0.01)
+    assert [rep.exercise for rep in reps] == ["SQUAT"] * 5
+
+
+def test_a_long_dead_hang_before_the_pull_ups_does_not_move_the_floor() -> None:
+    # Colgado y quieto cinco segundos antes de la primera: las muñecas por encima de la cabeza no asientan el suelo.
+    bar_y = synthetic.FLOOR_Y - 4.5 * synthetic.TORSO
+    hang = synthetic.standing(hands="hang", lift=0.3, bar_y=bar_y)
+    script = synthetic.Script().hold(3.0, synthetic.standing(hands="down")).hold(5.0, hang)
+    for _ in range(4):
+        script.rep(2.6, lambda d: synthetic.standing(hands="hang", lift=0.3 + 1.0 * d, bar_y=bar_y))
+    script.hold(3.0, synthetic.standing(hands="down"))
+    reps, _ = run(script, jitter=0.01)
+    assert [rep.exercise for rep in reps] == ["PULL_UP"] * 4
 
 
 @pytest.mark.parametrize("seed", range(6))
