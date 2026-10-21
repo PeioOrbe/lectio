@@ -38,7 +38,8 @@ object PagedText {
  *
  * Desde la v12 (fase 11, G588) congela también el interlineado de la página y los tres de la página
  * rica a false: `pagedTextStyle` no justifica, no parte palabras y la página del modo 1 no anima su
- * paso, comprobado en el código al añadirlos. Si algún día lo hiciera, esto tiene que cambiar con él.
+ * paso, comprobado en el código al añadirlos. Si algún día lo hiciera, esto tiene que cambiar con él. Y
+ * desde la v13, el desplazamiento continuo, también a false: la página de los modos 1 y 5 pasa página.
  *
  * Que cambiar cualquiera de estos campos en Ajustes no reabra una lectura sobre página depende de que
  * se comparen los dos snapshots ya pasados por aquí (`ReaderPresentation.reopensAfterSettings`). El
@@ -56,4 +57,5 @@ fun SessionConfigSnapshot.asPaged(): SessionConfigSnapshot = copy(
     justified = false,
     hyphenated = false,
     pageTurnAnimated = false,
+    continuousScroll = false,
 )

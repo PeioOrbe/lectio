@@ -478,13 +478,14 @@ fun armConditionOf(
  *
  * **Lo que una de las dos no registró no se compara** (G588). Una fila anterior a la v12 —migrada o
  * subida de un volcado— lleva [SessionConfigSnapshot.LINE_HEIGHT_NOT_RECORDED] en el interlineado y null
- * en el justificado, los guiones y la animación del paso de página, y una de hoy lleva lo que pintó.
- * Comparadas tal cual, un experimento que atraviesa la actualización «cambiaría de condición» sin que
- * nadie tocara nada. Así que un campo sin registrar, en cualquiera de los dos lados, es compatible con
- * cualquier valor del otro; todos los demás, y esos cuatro cuando los dos los registraron, se comparan
- * como siempre. Lo que esto no puede decir es si aquellos cuatro eran iguales: no se sabe, y no se cuenta
- * ni como igual ni como distinto. Por eso la regla no es transitiva —una fila sin registrar es compatible
- * con dos de hoy que difieran entre sí— y no se debe usar para agrupar lecturas en clases.
+ * en el justificado, los guiones y la animación del paso de página, y una de hoy lleva lo que pintó. Lo
+ * mismo una anterior a la v13 con el desplazamiento continuo, en null. Comparadas tal cual, un experimento
+ * que atraviesa la actualización «cambiaría de condición» sin que nadie tocara nada. Así que un campo sin
+ * registrar, en cualquiera de los dos lados, es compatible con cualquier valor del otro; todos los demás, y
+ * esos cinco cuando los dos los registraron, se comparan como siempre. Lo que esto no puede decir es si
+ * aquellos cinco eran iguales: no se sabe, y no se cuenta ni como igual ni como distinto. Por eso la regla
+ * no es transitiva —una fila sin registrar es compatible con dos de hoy que difieran entre sí— y no se debe
+ * usar para agrupar lecturas en clases.
  *
  * Lo necesitan las dos mitades de G336 y por eso la regla es una sola: el aviso de antes de empezar
  * ([SettingsDrift]) y el recuento del informe, que dice cuántas lecturas del experimento divergen de la
@@ -495,7 +496,7 @@ fun SessionConfigSnapshot.sameConditionAs(other: SessionConfigSnapshot): Boolean
 
 /**
  * Esta configuración con lo que no entra en [sameConditionAs] igualado: sin la semilla del ORP y con el
- * centinela en cada campo de la v12 que [other] no registró. Aplicada a los dos lados, los deja con el
+ * centinela en cada campo de la v12 o de la v13 que [other] no registró. Aplicada a los dos lados, los deja con el
  * centinela en los mismos campos, y lo que queda distinto es lo que de verdad se sabe distinto.
  */
 private fun SessionConfigSnapshot.comparableWith(other: SessionConfigSnapshot): SessionConfigSnapshot = copy(
@@ -508,6 +509,7 @@ private fun SessionConfigSnapshot.comparableWith(other: SessionConfigSnapshot): 
     justified = justified.takeIf { other.justified != null },
     hyphenated = hyphenated.takeIf { other.hyphenated != null },
     pageTurnAnimated = pageTurnAnimated.takeIf { other.pageTurnAnimated != null },
+    continuousScroll = continuousScroll.takeIf { other.continuousScroll != null },
 )
 
 /**

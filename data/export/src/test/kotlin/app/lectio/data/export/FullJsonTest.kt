@@ -301,6 +301,9 @@ class FullJsonTest : StringSpec({
         listOf(datos.sessions.single().config, datos.steps.single().config).forEach { config ->
             config.lineHeightEm shouldBe RsvpText.LINE_HEIGHT_EM
             listOf(config.justified, config.hyphenated, config.pageTurnAnimated) shouldBe listOf(false, false, false)
+            withClue("y el de la v13: una sesión del RSVP no desplaza el texto") {
+                config.continuousScroll shouldBe false
+            }
         }
         withClue("y el centinela de una fila anterior a la v12 vuelve como centinela, con sus nulos") {
             val sinRegistrar = completo.sessions.single().let {
@@ -310,6 +313,7 @@ class FullJsonTest : StringSpec({
                         justified = null,
                         hyphenated = null,
                         pageTurnAnimated = null,
+                        continuousScroll = null,
                     ),
                 )
             }
@@ -320,6 +324,18 @@ class FullJsonTest : StringSpec({
             )
             otra.shouldBeInstanceOf<BackupParse.Ok>()
             otra.backup.data.sessions shouldContainExactly listOf(sinRegistrar)
+        }
+        withClue("y una sesión que desplazó el texto vuelve con su true, que no es ni el false ni el nulo") {
+            val desplazada = completo.sessions.single().let {
+                it.copy(config = it.config.copy(continuousScroll = true, pageTurnAnimated = false))
+            }
+            val otra = FullJsonReader.parse(
+                FullJson.dump(ExportData(sessions = listOf(desplazada)), context),
+                context.lectioSchemaVersion,
+                context.strengthSchemaVersion,
+            )
+            otra.shouldBeInstanceOf<BackupParse.Ok>()
+            otra.backup.data.sessions shouldContainExactly listOf(desplazada)
         }
     }
 

@@ -37,6 +37,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import java.time.Clock
@@ -722,6 +723,63 @@ class MigrationTest {
             db.bookQuizDao().itemsOf("q11").map { it.questionId } shouldContainExactly listOf("qs-tp-0#0")
             db.bookmarkDao().observeOf("tp").first().shouldBeEmpty()
             db.highlightDao().observeOf("tp").first().shouldBeEmpty()
+            db.close()
+        }
+    }
+
+    /**
+     * v12 → v13: el desplazamiento continuo del lector cómodo en la configuración congelada. La base de la v12
+     * lleva el pegado y el PDF, una sesión de un texto con su paso 0 y la página **registrada** —interlineado,
+     * justificado, guiones y animación, los cuatro de la v12 con valores de verdad—, y la sesión con plan con sus
+     * dos pasos y su fragmento. Lo que tiene que pasar:
+     *
+     * - `cfg_continuousScroll` nace **nulo** en cada sesión y en cada paso, «no se registró», y admite nulo;
+     * - ninguna otra columna cambia, tampoco los cuatro de la v12 que ya se registraban.
+     */
+    @Test
+    fun laVersion12MigraALa13ConElDesplazamientoContinuoSinRegistrarYLoDemasIntacto() = runTest {
+        val before = helper.createDatabase(12).use { v12 ->
+            listOf(V11_TEXT, V11_PDF_TEXT).forEach { v12.insert("text", it) }
+            v12.insert("session", V12_SESSION)
+            v12.insertStepZeroOf(V12_SESSION)
+            v12.insert("session", V12_PLAN_SESSION)
+            V10_PLAN_STEPS.forEach { v12.insertStepZeroOf(V12_PLAN_SESSION, it) }
+            v12.insert("session_block", V12_PLAN_BLOCK)
+            withClue("en la v12 la columna todavía no existe") {
+                v12.columns("session").map { it.first } shouldNotContain "cfg_continuousScroll"
+            }
+            HISTORY_TABLES.associateWith { v12.rowsOf(it) }
+        }
+
+        helper.runMigrationsAndValidate(13, listOf(LectioDatabase.MIGRATION_12_13)).use { v13 ->
+            // `runMigrationsAndValidate` ya compara el esquema resultante con el `13.json` que exporta
+            // Room: lo de aquí es lo que ese fichero no dice.
+            listOf("session", "session_step").forEach { table ->
+                withClue("$table: nulo en todas, «no se registró», y la columna admite nulo") {
+                    v13.count("SELECT COUNT(*) FROM `$table` WHERE cfg_continuousScroll IS NULL") shouldBe
+                        before.getValue(table).size.toLong()
+                    v13.columns(table) shouldContain ("cfg_continuousScroll" to false)
+                }
+            }
+            before.forEach { (table, rows) ->
+                withClue("ninguna otra columna de $table cambia") {
+                    val v12Columns = rows.first().keys
+                    v13.rowsOf(table).map { row -> row.filterKeys { it in v12Columns } } shouldBe rows
+                }
+            }
+        }
+
+        withClue("y Room abre la base migrada y la lee con las entidades de hoy") {
+            val db = openLectio()
+            val recorded = listOf<Any?>(1.8f, true, false, true)
+            db.sessionDao().get("s12")!!.config.let { config ->
+                config.continuousScroll.shouldBeNull()
+                config.newInV12() shouldBe recorded
+            }
+            db.sessionDao().stepsOf("s12").map { it.config.continuousScroll to it.config.newInV12() } shouldBe
+                listOf(null to recorded)
+            db.sessionDao().stepsOf("p12").map { it.config.continuousScroll } shouldBe listOf(null, null)
+            db.sessionDao().get("p12")!!.config.continuousScroll.shouldBeNull()
             db.close()
         }
     }
@@ -1569,6 +1627,33 @@ class MigrationTest {
             "selectedIndex" to null, "isCorrect" to null, "responseMillis" to null, "answeredAt" to null,
         )
 
+        /**
+         * Una sesión de un texto de la v12 leída en el lector cómodo, con la página **registrada**: los cuatro
+         * campos de la v12 con valores que no son sus centinelas, para ver que la v13 no los toca. Van escritos
+         * porque la tabla de la v12 se crea desde el `12.json`, sin los `DEFAULT` de la migración, y el
+         * interlineado no admite nulo.
+         */
+        val V12_SESSION: Map<String, Any?> = V11_SESSION + mapOf(
+            "id" to "s12",
+            "mode" to "COMFORT",
+            "cfg_lineHeightEm" to 1.8,
+            "cfg_justified" to true,
+            "cfg_hyphenated" to false,
+            "cfg_pageTurnAnimated" to true,
+        )
+
+        /** [V11_PLAN_SESSION] en la v12, con otro id y la página del RSVP registrada. */
+        val V12_PLAN_SESSION: Map<String, Any?> = V11_PLAN_SESSION + mapOf(
+            "id" to "p12",
+            "cfg_lineHeightEm" to 1.3,
+            "cfg_justified" to false,
+            "cfg_hyphenated" to false,
+            "cfg_pageTurnAnimated" to false,
+        )
+
+        /** [V11_PLAN_BLOCK], de [V12_PLAN_SESSION]. */
+        val V12_PLAN_BLOCK: Map<String, Any?> = V11_PLAN_BLOCK + mapOf("id" to "b12", "sessionId" to "p12")
+
         /** [V1_SESSION] leída por Room en la v2: igual, campo a campo. */
         val expectedSession = SessionEntity(
             id = "s1", profileId = "local", startedAt = Instant.ofEpochMilli(1_758_100_000_000),
@@ -1618,6 +1703,8 @@ class MigrationTest {
                 // centinelas de la v12: la página se pintó con algún interlineado, justificado o no, con o
                 // sin guiones, y no se guardó. Un 1,3 afirmaría lo que pintó una pantalla que nadie registró.
                 lineHeightEm = -1f, justified = null, hyphenated = null, pageTurnAnimated = null,
+                // y el de la v13: si se desplazó el texto, tampoco se guardó
+                continuousScroll = null,
             ),
         )
 

@@ -60,6 +60,26 @@ class ComfortTextTest : StringSpec({
         frozen.justified shouldBe true
         frozen.hyphenated shouldBe false
         frozen.pageTurnAnimated shouldBe true
+        withClue("pasando página, que es lo de fábrica: no hay desplazamiento continuo") {
+            frozen.continuousScroll shouldBe false
+        }
+    }
+
+    // v13: el desplazamiento continuo se congela, y con él no hay paso de página que animar. Lo congelado es
+    // lo pintado, así que la animación queda en false aunque el interruptor siga encendido.
+    "en desplazamiento continuo congela true, y ningún paso de página animado" {
+        val scrolling = ComfortPreferences(pageTurn = PageTurnMode.SCROLL, pageAnimation = true)
+        val frozen = rsvp.asComfort(scrolling, marginDp = 26)
+        frozen.continuousScroll shouldBe true
+        frozen.pageTurnAnimated shouldBe false
+        withClue("y el interruptor de la animación no cambia nada mientras no se pasa página") {
+            rsvp.asComfort(scrolling.copy(pageAnimation = false), marginDp = 26) shouldBe frozen
+        }
+        withClue("de vuelta a pasar página, la animación vuelve a ser la del interruptor") {
+            val pages = scrolling.copy(pageTurn = PageTurnMode.PAGES)
+            rsvp.asComfort(pages, marginDp = 26).pageTurnAnimated shouldBe true
+            rsvp.asComfort(pages.copy(pageAnimation = false), marginDp = 26).pageTurnAnimated shouldBe false
+        }
     }
 
     "lo que la página cómoda no tiene se congela apagado, no como lo traiga el RSVP" {
@@ -97,6 +117,7 @@ class ComfortTextTest : StringSpec({
             justified = comfort.justified,
             hyphenated = comfort.hyphenated,
             pageTurnAnimated = comfort.pageAnimation,
+            continuousScroll = false,
         )
         frozen.asComfort(comfort, marginDp = 26) shouldBe frozen
         withClue("la temporización y la semilla del ORP no se tocan: dicen lo que la sesión habría hecho") {
@@ -147,6 +168,7 @@ private fun SessionConfigSnapshot.appearance(): List<Any?> = listOf(
     justified,
     hyphenated,
     pageTurnAnimated,
+    continuousScroll,
 )
 
 private val RSVP_PREFS: Arb<UserPreferences> = arbitrary { rs ->
@@ -181,6 +203,7 @@ private val COMFORT: Arb<ComfortPreferences> = arbitrary { rs ->
         margins = ComfortMargins.entries.random(random),
         justified = random.nextBoolean(),
         hyphenated = random.nextBoolean(),
+        pageTurn = PageTurnMode.entries.random(random),
         pageAnimation = random.nextBoolean(),
         volumeKeys = random.nextBoolean(),
     )

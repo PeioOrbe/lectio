@@ -75,13 +75,17 @@ object TestRecords {
     )
 
     /**
-     * [config] como lo deja la subida a la v12 (G588) en una fila anterior, migrada o de un volcado de la
-     * v11: el interlineado con su centinela y el justificado, los guiones y la animación en null.
+     * [config] como lo dejan las subidas a la v12 (G588) y a la v13 en una fila anterior, migrada o de un
+     * volcado de la v11: el interlineado con su centinela y el justificado, los guiones, la animación y el
+     * desplazamiento continuo en null.
      */
-    fun recordedBeforeV12(config: SessionConfigSnapshot): SessionConfigSnapshot = config.copy(
+    fun recordedBeforeV12(config: SessionConfigSnapshot): SessionConfigSnapshot = recordedBeforeV13(config).copy(
         lineHeightEm = SessionConfigSnapshot.LINE_HEIGHT_NOT_RECORDED,
         justified = null,
         hyphenated = null,
         pageTurnAnimated = null,
     )
+
+    /** [config] como lo deja la subida a la v13 en una fila de la v12: el desplazamiento continuo en null. */
+    fun recordedBeforeV13(config: SessionConfigSnapshot): SessionConfigSnapshot = config.copy(continuousScroll = null)
 }

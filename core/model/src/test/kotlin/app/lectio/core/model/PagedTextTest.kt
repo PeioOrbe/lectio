@@ -1,5 +1,6 @@
 package app.lectio.core.model
 
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 
@@ -41,6 +42,9 @@ class PagedTextTest : StringSpec({
         paged.justified shouldBe false
         paged.hyphenated shouldBe false
         paged.pageTurnAnimated shouldBe false
+        withClue("y desde la v13, la página de los modos 1 y 5 pasa página: no desplaza el texto") {
+            paged.continuousScroll shouldBe false
+        }
     }
 
     "no toca nada más, y aplicarla dos veces da lo mismo" {
@@ -55,6 +59,7 @@ class PagedTextTest : StringSpec({
             justified = false,
             hyphenated = false,
             pageTurnAnimated = false,
+            continuousScroll = false,
         )
         paged.asPaged() shouldBe paged
     }
@@ -62,12 +67,18 @@ class PagedTextTest : StringSpec({
     // Una sesión cómoda que se congelara con asPaged encima perdería su letra: el orden importa, y la
     // de la página no hereda nada de la cómoda que no sea suyo.
     "una configuración cómoda pasada por la página vuelve a la letra y al interlineado de la página" {
-        val comfort = ComfortPreferences(lineHeightEm = 1.8f, justified = true, hyphenated = true)
+        val comfort = ComfortPreferences(
+            lineHeightEm = 1.8f,
+            justified = true,
+            hyphenated = true,
+            pageTurn = PageTurnMode.SCROLL,
+        )
         val paged = rsvp.asComfort(comfort, marginDp = 40).asPaged()
         paged.fontFamily shouldBe PagedText.FONT_FAMILY
         paged.lineHeightEm shouldBe PagedText.LINE_HEIGHT_EM.toFloat()
         paged.justified shouldBe false
         paged.hyphenated shouldBe false
         paged.pageTurnAnimated shouldBe false
+        paged.continuousScroll shouldBe false
     }
 })

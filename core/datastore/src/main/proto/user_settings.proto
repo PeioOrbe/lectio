@@ -12,7 +12,8 @@
 // a la pantalla y la sesión que «Entrenar» ofrece primero, en el grupo 90. De la fase 7: la retención
 // diferida, en el grupo 100. De la fase 9: el modelo del PC, en el grupo 110 (la fase 8 no añadió
 // ningún ajuste). De la fase 11: el lector cómodo, en el grupo 120, y la carpeta vigilada, en el 130,
-// porque los nueve del lector cómodo llenan casi toda su decena.
+// porque los nueve del lector cómodo llenan casi toda su decena; el décimo, pasar página o desplazar el
+// texto (lectio.db v13), ocupa el 129, el que quedaba libre en ella.
 //
 // Cómo se eligen los números, para que el siguiente no tenga que adivinarlo: **una decena por fase**
 // —80 la fase 2, 90 la fase 6, 100 la fase 7, 110 la fase 9, 120 y 130 la fase 11—, y los números que
@@ -186,11 +187,12 @@ message UserSettings {
   // lector cómodo (fase 11, G589): cómo se ve un libro leído en páginas, a gusto y fuera de la medida.
   // No son los ajustes del RSVP —el tema, la letra y el tamaño de arriba siguen siendo los de entrenar—
   // y no tienen sección en Ajustes: se cambian en el panel «Aa» del lector. La sesión cómoda los congela
-  // todos salvo las teclas de volumen (`asComfort`, regla 6). El 129 queda libre.
+  // todos salvo las teclas de volumen (`asComfort`, regla 6). Con el 129 la decena está llena.
   //
-  // El tema reutiliza ReaderThemeProto; los márgenes van en su propio enum con una correspondencia
-  // **explícita** en las dos direcciones (PreferencesMapper), nunca por ordinal (G433). Ausente es el valor
-  // de fábrica de UserPreferences, y recortar tamaño, interlineado y letra es de coherent(), no de aquí.
+  // El tema reutiliza ReaderThemeProto; los márgenes y el modo de pasar página van cada uno en su propio
+  // enum con una correspondencia **explícita** en las dos direcciones (PreferencesMapper), nunca por ordinal
+  // (G433). Ausente es el valor de fábrica de UserPreferences, y recortar tamaño, interlineado y letra es de
+  // coherent(), no de aquí.
   optional ReaderThemeProto comfort_theme = 120;     // SEPIA
   optional string comfort_font = 121;                // LITERATA
   optional float comfort_font_size_sp = 122;         // 19; 14–32
@@ -200,6 +202,7 @@ message UserSettings {
   optional bool comfort_hyphenated = 126;            // true
   optional bool comfort_page_animation = 127;        // true
   optional bool comfort_volume_keys = 128;           // false; no se congela: no cambia lo que se ve
+  optional ComfortPageTurnProto comfort_page_turn = 129; // PAGES; SCROLL = desplazamiento continuo (v13)
 
   // carpeta vigilada (fase 11, G615): no se congela. El URI del árbol tal cual lo dio el sistema, y los
   // `documentId` de los hijos ya importados o descartados. El permiso persistente lo guarda el sistema y no
@@ -216,4 +219,13 @@ enum ComfortMarginsProto {
   COMFORT_MARGINS_NARROW = 1;
   COMFORT_MARGINS_MEDIUM = 2;
   COMFORT_MARGINS_WIDE = 3;
+}
+
+// Cómo avanza el lector cómodo por el texto (app.lectio.core.model.PageTurnMode), con la correspondencia
+// escrita a mano en PreferencesMapper, como la de los márgenes. El sin especificar y un número que no se
+// conoce se leen como el de fábrica, pasar página.
+enum ComfortPageTurnProto {
+  COMFORT_PAGE_TURN_UNSPECIFIED = 0;
+  COMFORT_PAGE_TURN_PAGES = 1;
+  COMFORT_PAGE_TURN_SCROLL = 2;
 }
