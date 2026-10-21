@@ -171,6 +171,13 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
+**Hoy, 21-10-2026, al final: Lectio 0.3 está instalada en la tableta** (Samsung SM-X620, Android 16), la de
+publicación, con `instalar.sh --nueva-version` desde `main`: `versionCode` 3, sin `DEBUGGABLE`, etiqueta `movil-v3` en
+`5e741ac7` y el APK en `~/lectio-copias/apk/lectio-0.3-5e741ac7b.apk`. Fue su **primera instalación** allí —solo
+estaba Lectio dev, que sigue y no comparte datos con ella—. Lleva la lectura entera y la fuerza con su entrada en el
+inicio. Lo tuyo en la tableta, la primera vez: Lectio sin restricciones de batería y fuera de «Apps en suspensión»,
+la verificación de timing (Ajustes → Diagnóstico) y la hora del aviso. El móvil sigue en la 0.2.
+
 **Hoy, 21-10-2026: la fase 12 entra en `main`, sin cerrar.** Es el **registro de fuerza con cámara**: la tableta en
 un trípode, de frente, graba la banca, la sentadilla y las dominadas; el PC del usuario (`pc/fuerza`, Python) las
 analiza con RTMPose en la gráfica, y la tableta decide las series, las reps, la carga por el grosor de los discos y
