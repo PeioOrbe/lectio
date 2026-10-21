@@ -239,13 +239,11 @@ internal const val SELECTION_TOOLBAR_TAG = "bookreader.selectionToolbar"
  * antes a los botones de dentro: lo que ellos toman, lo siguen tomando.
  */
 private fun Modifier.keepGestures(): Modifier = pointerInput(Unit) {
-    awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false).consume()
-        do {
-            val event = awaitPointerEvent()
-            event.changes.forEach { it.consume() }
-        } while (event.changes.any { it.pressed })
-    }
+    // Solo la pulsación: el toque y la pulsación larga de la página esperan una sin consumir, así que no la ven.
+    // Los movimientos se dejan: un botón cancela su toque si le llega un movimiento consumido, y un dedo de
+    // verdad casi siempre se mueve un píxel; consumirlos dejaba los colores, el diccionario y «Buscar» sin
+    // responder la mitad de las veces (lo vio el usuario en su tableta el 21-10-2026).
+    awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() }
 }
 
 /** Una muestra de color: un círculo con el tono del subrayado, con anillo si es el del subrayado seleccionado. */

@@ -97,6 +97,27 @@ class SelectionToolbarTouchTest {
         )
     }
 
+    /**
+     * Un dedo de verdad casi siempre se mueve un píxel entre bajar y levantar. La tarjeta consumía ese movimiento y
+     * sus botones cancelaban el toque: los colores, el diccionario y «Buscar» fallaban la mitad de las veces.
+     */
+    @Test
+    fun unDedoQueSeMueveUnPixelTambienPulsaLosBotones() {
+        show()
+        val finger: TouchInjectionScope.() -> Unit = {
+            down(center)
+            moveBy(Offset(1f, 1f))
+            up()
+        }
+        compose.onNodeWithContentDescription("Subrayar en amarillo").performTouchInput(finger)
+        compose.onNodeWithText("Diccionario").performTouchInput(finger)
+        compose.waitForIdle()
+        actions() shouldContainExactly listOf(
+            BookReaderIntent.Highlight(HighlightColor.YELLOW),
+            BookReaderIntent.OpenSheet(ReaderSheet.Dictionary(SELECTED)),
+        )
+    }
+
     /** Pinta la pantalla del lector con «vellorí» seleccionado en su página; devuelve la selección. */
     private fun show(): TextSelection {
         val book = BookSamples.quijote()

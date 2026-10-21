@@ -37,6 +37,8 @@
     <string name="tools_dictionary_title">Buscar «%1$s» con</string>
     <string name="tools_dictionary_note">Las apps de este dispositivo que lo admiten. Lectio no se conecta a internet: Google lo abre tu navegador.</string>
     <string name="tools_dictionary_web">Buscar el significado en Google</string>
+    <string name="tools_dictionary_failed">Esa app no se ha dejado abrir con la palabra. Prueba otra, o Google.</string>
+    <string name="tools_web_failed">No hay ningún navegador para abrir Google.</string>
     <string name="tools_dictionary_empty">Ninguna app de tu móvil admite buscar un texto.</string>
     <string name="tools_dictionary_empty_hint">Si instalas un diccionario o un traductor que lo admita, saldrá aquí.</string>
 

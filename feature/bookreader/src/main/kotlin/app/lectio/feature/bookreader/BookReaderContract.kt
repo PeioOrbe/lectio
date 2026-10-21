@@ -221,6 +221,15 @@ sealed interface BookReaderIntent {
      */
     data class JumpToOffset(val bodyOffset: Int) : BookReaderIntent
 
+    /**
+     * Un resultado de la búsqueda (G611): aterriza en su página como [JumpToOffset], esconde las barras —la de
+     * abajo tapaba los últimos renglones— y deja seleccionadas las palabras encontradas, para que se vean.
+     */
+    data class JumpToHit(
+        val start: Int,
+        val end: Int,
+    ) : BookReaderIntent
+
     /** «Ir al primero sin leer» de «Fin» (G583), con el ancla exacta. */
     data object FirstUnread : BookReaderIntent
 
@@ -329,4 +338,11 @@ sealed interface BookReaderEvent {
         val textId: String,
         val chapterSegmentId: String?,
     ) : BookReaderEvent
+}
+
+/** Lo encontrado [hit], seleccionado, si cae entero en esta página del cuerpo; si no, null. */
+internal fun ShownPage?.selectionOf(hit: BookReaderIntent.JumpToHit): TextSelection? {
+    val page = (this as? ShownPage.Text)?.page ?: return null
+    val inside = hit.start < hit.end && hit.start >= page.startOffset && hit.end <= page.endOffset
+    return if (inside) TextSelection(hit.start, hit.end, null) else null
 }

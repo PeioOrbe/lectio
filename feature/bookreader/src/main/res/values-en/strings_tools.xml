@@ -30,6 +30,8 @@
     <string name="tools_dictionary_title">Look up “%1$s” with</string>
     <string name="tools_dictionary_note">The apps on this device that accept it. Lectio does not connect to the internet: your browser opens Google.</string>
     <string name="tools_dictionary_web">Look up the meaning on Google</string>
+    <string name="tools_dictionary_failed">That app would not open with the word. Try another one, or Google.</string>
+    <string name="tools_web_failed">There is no browser to open Google.</string>
     <string name="tools_dictionary_empty">No app on your phone accepts a text to look up.</string>
     <string name="tools_dictionary_empty_hint">If you install a dictionary or a translator that accepts it, it will show up here.</string>
 
