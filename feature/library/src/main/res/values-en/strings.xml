@@ -8,7 +8,6 @@
 
     <!-- Control glyphs are resources too, like the settings chevrons; their spoken label is separate. -->
     <string name="library_glyph_clear">×</string>
-    <string name="library_glyph_read">✓</string>
 
     <!-- list (docs/05 §6) -->
     <string name="library_search">Search by title or author</string>
@@ -31,7 +30,6 @@
       and not "0 of N chunks" or "Unfinished", is what the domain asks for (`readWholeBeforeChunks`).
     -->
     <string name="library_read_before_chunks">Read in full before chunks existed</string>
-    <string name="library_read_before_chunks_hint">It was read in one go, back when the app did not split texts into chunks. No chunk counts as read yet, so it still shows up among the unfinished ones.</string>
     <string name="library_last_read_today">Read today</string>
     <string name="library_last_read_date">Read on %1$s</string>
     <string name="library_never_read">Not read yet</string>
@@ -51,8 +49,6 @@
     <string name="library_detail_missing">That text is no longer in the library.</string>
     <string name="library_detail_failed">The entry for this text could not be opened.</string>
     <string name="library_detail_genre">Genre</string>
-    <string name="library_detail_genre_value">Genre: %1$s</string>
-    <string name="library_detail_source_value">Source: %1$s</string>
     <string name="library_detail_genre_change">Change the genre</string>
     <string name="library_detail_genre_suggested">The app proposed it from the text measurements. If you pick one, it is saved as yours.</string>
     <string name="library_source_pasted">Pasted</string>
@@ -67,24 +63,20 @@
       one copy per module the same docs/05 §7 warning had two English wordings and the figure came
       in two different units.
     -->
-    <string name="library_continue_in_chapter">Continue: %1$s · chunk %2$d of %3$d</string>
-    <string name="library_continue">Continue: chunk %1$d of %2$d</string>
     <string name="library_repeat">Repeat chunk %1$d</string>
     <string name="library_repeat_hint">Repeating a chunk does not count as a new one: your progress stays the same.</string>
-    <!-- Continuous reading (phase 9), own texts only: the reader picks the chunk from the bookmark. -->
+    <!--
+      The two buttons of an own text (layer E of phase 11, G652): "Continue reading" opens the pages and "Train" the
+      continuous RSVP, both at the bookmark; neither names a chunk. With the book finished, "Read in pages" remains,
+      opening at "End" (G663). Reading in pages is not a reading condition nor a measurement (G577): no WPM.
+    -->
     <string name="library_continue_reading">Continue reading</string>
     <string name="library_start_reading">Start reading</string>
-    <string name="library_continue_reading_hint">Continuously: when a chunk ends the next one starts, with no summary or questions in between. To measure comprehension, open a chunk from the list.</string>
-    <!-- Reading in pages (phase 11), own texts only: the comfort reader, at the same bookmark. Not a measurement. -->
+    <string name="library_detail_train">Train</string>
+    <string name="library_detail_buttons_note">“Continue reading” opens the book’s pages; “Train”, the continuous RSVP. Both pick up at the same word.</string>
     <string name="library_read_in_pages">Read in pages</string>
-    <string name="library_read_in_pages_hint">Page by page and at leisure, from where you are in the book. It is not a measurement: it does not count as training.</string>
     <string name="library_read">Read</string>
     <string name="library_chapters">Chapters</string>
-    <string name="library_chunks">Chunks</string>
-    <string name="library_chunk">Chunk %1$d</string>
-    <string name="library_chunk_read">Read</string>
-    <string name="library_expand">Expand “%1$s”</string>
-    <string name="library_collapse">Collapse “%1$s”</string>
     <string name="library_notes">Footnotes (%1$d)</string>
     <string name="library_notes_hint">They were set aside on import: you read them here, and they stay out of the session and out of the word count.</string>
     <string name="library_notes_empty">No footnotes were saved for this text.</string>
@@ -104,6 +96,77 @@
     <string name="library_back_to_library">Back to the library</string>
 
     <!--
+      The detail header (G652, G675): "EPUB · 48,300 words · 18 chapters" and "Fiction · Medium". The genre is the
+      link to the picker and the difficulty carries its 🟦 note underneath (difficulty_composite_note, :core:i18n).
+    -->
+    <string name="library_detail_more">More options</string>
+    <string name="library_detail_facts">%1$s · %2$s</string>
+    <string name="library_detail_facts_chapters">%1$s · %2$s · %3$s</string>
+    <plurals name="library_detail_chapter_count">
+        <item quantity="one">%d chapter</item>
+        <item quantity="other">%d chapters</item>
+    </plurals>
+    <string name="library_detail_series_index">%1$s · %2$s</string>
+    <string name="library_detail_difficulty_after">· %1$s</string>
+    <!--
+      The progress line under the header (G643): a place in the book, by words, not a result: no WPM. With chunks
+      read past the bookmark, what was read in chunks and not the place (P1).
+    -->
+    <string name="library_detail_place_page">Page %1$d of %2$d</string>
+    <string name="library_detail_percent">%1$d%%</string>
+    <plurals name="library_detail_chunks_read">
+        <item quantity="one">%1$d of %2$d chunk read</item>
+        <item quantity="other">%1$d of %2$d chunks read</item>
+    </plurals>
+
+    <!-- The tabs of an own chunked text (G653): always the four of them, in this order. -->
+    <string name="library_detail_tab_marks">Marks · %1$d</string>
+    <string name="library_detail_tab_marks_plain">Marks</string>
+    <string name="library_detail_tab_questions">Questions</string>
+    <string name="library_detail_tab_measure">Measure</string>
+
+    <!--
+      "Chapters" (G654): opening one is a jump in the pages, which counts nothing and does not move the bookmark.
+      Time read in pages (G656) is time, never words nor a speed (rule 2), rounded down, and zero is not shown.
+    -->
+    <string name="library_chapter_read">Read</string>
+    <string name="library_chapter_here">You are here</string>
+    <string name="library_chapter_open">Open in pages</string>
+    <string name="library_chapters_note">Opening a chapter does not move your bookmark: “Continue reading” goes back to the first unread chunk.</string>
+    <string name="library_chapters_none">This text has no titled chapters.</string>
+    <string name="library_pages_time">Read in pages: %1$s</string>
+    <string name="library_pages_time_note">Reading in pages measures nothing: it does not show up in your statistics or move your level.</string>
+    <string name="library_duration_under_minute">under 1 min</string>
+    <string name="library_duration_minutes">%1$d min</string>
+    <string name="library_duration_hours">%1$d h</string>
+    <string name="library_duration_hours_minutes">%1$d h %2$d min</string>
+
+    <!-- "Marks" (G655): the rows are the reader's; without the body, no places are made up. -->
+    <string name="library_marks_body_missing">The book’s text is missing from this phone: import it again to see where each mark is.</string>
+    <string name="library_marks_unreadable">The marks of this book could not be read.</string>
+
+    <!-- "Questions" (G670): the first sentence only with the offer read and no card to show. -->
+    <string name="library_questions_off">No questions about the book. The model on your PC writes them if you turn it on in Settings → Advanced / experimental.</string>
+    <string name="library_questions_unreadable">Whether there are questions about the book could not be read.</string>
+
+    <!--
+      "Measure" (G665, G669): what is measured is a chunk nobody has started; the bookmark's one, if it already has
+      words read, would count with a head start, and that is said. "Can move", not "moves".
+    -->
+    <string name="library_measure_intro">Measuring is reading a chunk you have not started yet and answering its questions: that reading does show up in your statistics and can move your training.</string>
+    <string name="library_measure_target">Chunk %1$d of %2$d</string>
+    <string name="library_measure_target_in_chapter">%1$s · chunk %2$d of %3$d</string>
+    <string name="library_measure_read">Read the chunk with questions</string>
+    <string name="library_measure_started">You already started chunk %1$d: measuring it now would count with a head start.</string>
+    <string name="library_measure_none">There is no chunk left that you have not started.</string>
+    <string name="library_measure_unknown">Which chunks are still unstarted could not be checked.</string>
+
+    <!-- A reserved text (G668) offers no reading: reading it once uses it up for its measurement. -->
+    <string name="library_reserved_baseline">Reserved for the baseline: it is read when you take it, from Profile. Opening it earlier would use it up for that measurement.</string>
+    <string name="library_reserved_transfer">Reserved for the transfer test: it is read when that test is due.</string>
+    <string name="library_reserved_unknown">Reserved for a measurement: it is not read from here.</string>
+
+    <!--
       What did not work out. A failed action says so and can be retried: with no notice, all the
       user sees is a button that does nothing.
     -->
@@ -112,11 +175,12 @@
     <string name="library_error_genre">The genre could not be saved.</string>
     <string name="library_error_notes">The footnotes could not be opened.</string>
     <string name="library_error_bibliography">The bibliography could not be opened.</string>
+    <string name="library_error_mark">The mark could not be removed.</string>
     <string name="library_read_conventional">Read at your own pace</string>
     <string name="library_read_conventional_hint">Plain text, timed. It is the control condition the other modes are compared against. Swipe to turn the page, and tap the screen whenever you have to reread something: the app notes it.</string>
     <string name="library_read_paced">Read with a pacer</string>
     <string name="library_read_paced_hint">Plain text with a highlight that moves along the lines at your starting speed; follow it or not. Whether it helps is something the app does not take for granted: it is stored as a separate condition, not as control reading.</string>
-    <string name="library_read_guided">Read with guided fixations</string>
+    <string name="library_read_guided">Guided fixations</string>
     <string name="library_read_guided_hint">Plain text with a zone that moves along each line, to fix your gaze on it. It is a proposal from the Campayo method: the app measures the comprehension you read it with.</string>
 
     <string name="library_readings">Readings</string>
@@ -127,10 +191,12 @@
     <string name="library_reading_plan_full">Full session</string>
     <string name="library_reading_plan_short">Short session</string>
     <string name="library_reading_plan_baseline">Baseline</string>
-    <string name="library_reading_percent">Comprehension: %1$d%%</string>
-    <string name="library_reading_count">Comprehension: %1$d of %2$d</string>
-    <string name="library_reading_not_measured">Comprehension: not measured</string>
     <string name="library_reading_unfinished">%1$s · unfinished</string>
+    <string name="library_reading_comprehension">Comprehension: %1$s</string>
+    <!-- A comprehension figure on its own (the detail and the corpus, G647): one reading, one way of saying it. -->
+    <string name="library_score_not_measured">not measured</string>
+    <string name="library_score_percent">%1$d%%</string>
+    <string name="library_score_count">%1$d of %2$d</string>
     <string name="library_mode_conventional">Conventional reading</string>
     <string name="library_mode_conventional_paced">Conventional with pacer</string>
     <string name="library_mode_rsvp">RSVP</string>

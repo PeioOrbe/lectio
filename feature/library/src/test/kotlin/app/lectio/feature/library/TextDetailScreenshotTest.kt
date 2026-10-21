@@ -1,5 +1,6 @@
 package app.lectio.feature.library
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -15,13 +16,16 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextRecord
+import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserPreferences
+import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.core.testing.LectioScreenshots
-import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.domain.RemoteModelAccess
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -36,17 +40,17 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Capturas de la ficha de un texto (docs/10 §156b): con capítulos, sin capítulos, terminada, con el
- * aviso de calidad de la extracción, con notas al pie, con bibliografía, leída entera antes de que
- * existieran los trozos, el diálogo de quitar y las hojas de notas y de bibliografía. Desde la fase 9,
- * también de corrido, con y sin páginas, y con la tarjeta de las preguntas del libro, las dos con la
- * letra al 200 %.
+ * Capturas de la ficha de un texto (docs/10 §156b), las de las maquetas aprobadas de la capa E: la pestaña
+ * «Capítulos» con el tiempo leído en páginas al pie, la pestaña «Medir» rodada hasta las pestañas con la barra
+ * compacta arriba (G657), «Marcas» con sus filtros, la ficha con la letra al 200 % —los dos botones uno encima del
+ * otro y las pestañas desplazables (G672)— y la hoja con treinta notas, que guarda un defecto ya arreglado.
  *
- * Son también las que enseñan las etiquetas de P2 (docs/00 §3): la ficha lleva la 🟦 en la
- * dificultad compuesta, en el género propuesto y en la calidad de la extracción.
+ * Son también las que enseñan las etiquetas de P2 (docs/00 §3): la ficha lleva la 🟦 en la dificultad compuesta y
+ * en el marcapasos, y la del método en las fijaciones guiadas. Las portadas son las generadas: una real se
+ * descodifica en otro hilo y la captura podría salir antes o después de que llegue.
  *
- * El diálogo y la hoja viven en su propia ventana, así que esas dos se capturan con
- * `captureScreenRoboImage`, que compone todas las ventanas de la pantalla.
+ * La hoja vive en su propia ventana, así que se captura con `captureScreenRoboImage`, que compone todas las ventanas
+ * de la pantalla.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -55,180 +59,52 @@ class TextDetailScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
+    /** La maqueta «Ficha del libro»: cabecera, lugar, los dos botones y «Capítulos». */
     @Test
     fun fichaConCapitulos() {
-        capture("detail_chapters", scrollTo = "Capítulos") {
-            TextDetailScreen(LibrarySamples.detailWithChapters(), onIntent = {})
+        capture("detail_chapters") { TextDetailScreen(DetailSamples.chapters(), onIntent = {}) }
+    }
+
+    /** La maqueta «Ficha pestaña Medir»: rodada hasta las pestañas, con la miniatura y el lugar en la barra. */
+    @Test
+    fun fichaEnMedir() {
+        capture("detail_measure") {
+            TextDetailScreen(DetailSamples.measure(), onIntent = {}, listState = rememberTabsState())
         }
     }
 
+    /** Los marcadores y los subrayados dentro de la ficha (G655): las filas del lector, sin editar la nota. */
     @Test
-    fun fichaSinCapitulos() {
-        capture("detail_no_chapters") { TextDetailScreen(LibrarySamples.detailWithoutChapters(), onIntent = {}) }
-    }
-
-    @Test
-    fun fichaTerminada() {
-        capture("detail_finished") { TextDetailScreen(LibrarySamples.detailFinished(), onIntent = {}) }
-    }
-
-    @Test
-    fun fichaConCalidadBaja() {
-        capture("detail_low_quality") { TextDetailScreen(LibrarySamples.detailLowQuality(), onIntent = {}) }
-    }
-
-    @Test
-    fun fichaConNotas() {
-        capture("detail_notes", scrollTo = "Notas al pie") {
-            TextDetailScreen(LibrarySamples.detailWithNotes(), onIntent = {})
+    fun fichaEnMarcas() {
+        capture("detail_marks") {
+            TextDetailScreen(DetailSamples.marks(), onIntent = {}, listState = rememberTabsState())
         }
     }
 
+    /** Con la letra al 200 % (docs/07 §10, G672): los botones bajan de renglón y las pestañas se desplazan. */
     @Test
-    fun fichaConBibliografia() {
-        capture("detail_bibliography", scrollTo = "Bibliografía (") {
-            TextDetailScreen(LibrarySamples.detailWithBibliography(), onIntent = {})
-        }
-    }
-
-    /** Leída entera antes de los trozos: lo dice con esas palabras, no «0 de 5 trozos». */
-    @Test
-    fun fichaLeidaAntesDeLosTrozos() {
-        capture("detail_read_before_chunks") {
-            TextDetailScreen(LibrarySamples.detailReadBeforeChunks(), onIntent = {})
+    fun fichaConLetraGrande() {
+        capture("detail_large_font", scrollTo = "Seguir leyendo", fontScale = LARGE_FONT_SCALE) {
+            TextDetailScreen(DetailSamples.chapters(), onIntent = {})
         }
     }
 
     /**
-     * Con prólogo: el capítulo anterior al primer título no tiene cabecera que desplegar, así que
-     * sus trozos tienen que verse. El título, largo, se lee entero en la cabecera y recortado en la
-     * barra.
-     */
-    @Test
-    fun fichaConPrologo() {
-        capture("detail_prologue") { TextDetailScreen(LibrarySamples.detailWithPrologue(), onIntent = {}) }
-    }
-
-    /**
-     * Sus lecturas (fase 6): las libres y los pasos de las sesiones con plan que lo leyeron, cada uno con
-     * su comprensión —en porcentaje, en recuento con pocos ítems, o «sin medir»— y ningún WPM.
-     */
-    @Test
-    fun fichaConSusLecturas() {
-        capture("detail_readings", scrollTo = "sin terminar") {
-            TextDetailScreen(LibrarySamples.detailWithReadings(), onIntent = {})
-        }
-    }
-
-    /** Las lecturas con la letra del sistema al 200 % (docs/07 §10): cada una crece y la ficha rueda. */
-    @Test
-    fun fichaConSusLecturasConLetraGrande() {
-        capture("detail_readings_large_font", scrollTo = "sin terminar", fontScale = LARGE_FONT_SCALE) {
-            TextDetailScreen(LibrarySamples.detailWithReadings(), onIntent = {})
-        }
-    }
-
-    @Test
-    fun fichaConUnFallo() {
-        capture("detail_error") { TextDetailScreen(LibrarySamples.detailWithError(), onIntent = {}) }
-    }
-
-    @Test
-    fun dialogoDeQuitar() {
-        captureWholeScreen("detail_remove_dialog") {
-            TextDetailScreen(LibrarySamples.detailRemoveAsked(), onIntent = {})
-        }
-    }
-
-    @Test
-    fun hojaDeNotas() {
-        captureWholeScreen("detail_notes_sheet") {
-            TextDetailScreen(LibrarySamples.detailNotes(), onIntent = {})
-        }
-    }
-
-    @Test
-    fun hojaDeBibliografia() {
-        captureWholeScreen("detail_bibliography_sheet") {
-            TextDetailScreen(LibrarySamples.detailBibliography(), onIntent = {})
-        }
-    }
-
-    /**
-     * La hoja con treinta notas: si dejara de rodar, esta captura lo enseñaría —las últimas notas y
-     * el botón de cerrar caerían fuera del borde inferior—.
+     * La hoja con treinta notas: si dejara de rodar, esta captura lo enseñaría —las últimas notas y el botón de
+     * cerrar caerían fuera del borde inferior—.
      */
     @Test
     fun hojaDeNotasLarga() {
         captureWholeScreen("detail_notes_sheet_long") {
-            TextDetailScreen(LibrarySamples.detailManyNotes(), onIntent = {})
+            TextDetailScreen(DetailSamples.manyNotes(), onIntent = {})
         }
     }
 
-    /**
-     * Un libro propio de un PDF a medias (fase 9): «Seguir leyendo» va de corrido, sin nombrar trozo, y
-     * debajo el lugar en el libro —capítulo, página del PDF y porcentaje— y qué quiere decir leer así.
-     * Repetir y los demás modos siguen trozo a trozo.
-     */
-    @Test
-    fun fichaDeCorridoDeUnPdf() {
-        capture("detail_continuous_pdf") {
-            TextDetailScreen(DetailStates.continuous(DetailStates.PDF_PLACE), onIntent = {})
-        }
-    }
+    /** La lista ya rodada hasta la barra de pestañas, como la maqueta «Medir». */
+    @Composable
+    private fun rememberTabsState() = rememberLazyListState(initialFirstVisibleItemIndex = detailTabsIndex(false))
 
-    /** El mismo libro sin mapa de páginas —pegado, o un PDF de antes de la v11—: capítulo y porcentaje. */
-    @Test
-    fun fichaDeCorridoSinPaginas() {
-        capture("detail_continuous_no_pages") {
-            TextDetailScreen(DetailStates.continuous(DetailStates.NO_PAGES_PLACE), onIntent = {})
-        }
-    }
-
-    /** De corrido con la letra al 200 % (docs/07 §10): el lugar y la nota crecen sin cortarse. */
-    @Test
-    fun fichaDeCorridoConLetraGrande() {
-        capture("detail_continuous_large_font", scrollTo = "Seguir leyendo", fontScale = LARGE_FONT_SCALE) {
-            TextDetailScreen(DetailStates.continuous(DetailStates.PDF_PLACE), onIntent = {})
-        }
-    }
-
-    /**
-     * La tarjeta «Preguntas del libro» con preguntas listas —más de las que caben en un cuestionario, con
-     * la nota de los topes—, lo que falta procesar en el PC, que la última vez no se pudo conectar y el
-     * último resultado en recuento. Ningún porcentaje ni ningún WPM.
-     */
-    @Test
-    fun tarjetaDeLasPreguntasDelLibro() {
-        capture("detail_book_quiz", scrollTo = "Responder las preguntas") {
-            TextDetailScreen(DetailStates.bookQuiz(DetailStates.WAITING_CARD), onIntent = {})
-        }
-    }
-
-    /**
-     * Encendida y sin poder enviar: lo que falta no espera al PC sino a Ajustes, y la tarjeta lo dice en
-     * lugar de contar trozos pendientes. Sin preguntas, el botón no lleva a ninguna parte.
-     */
-    @Test
-    fun tarjetaDeLasPreguntasDelLibroSinConfirmarElAviso() {
-        capture("detail_book_quiz_settings", scrollTo = "Responder las preguntas") {
-            TextDetailScreen(DetailStates.bookQuiz(DetailStates.SETTINGS_CARD), onIntent = {})
-        }
-    }
-
-    /** La tarjeta con la letra al 200 % (docs/07 §10). */
-    @Test
-    fun tarjetaDeLasPreguntasDelLibroConLetraGrande() {
-        capture("detail_book_quiz_large_font", scrollTo = "Preguntas del libro", fontScale = LARGE_FONT_SCALE) {
-            TextDetailScreen(DetailStates.bookQuiz(DetailStates.WAITING_CARD), onIntent = {})
-        }
-    }
-
-    /**
-     * [scrollTo] lleva a la vista la sección que la captura tiene que enseñar. Los botones de la fase 4
-     * empujaron las notas y la bibliografía fuera de los 891 dp, y esas dos capturas dejaron de vigilar
-     * lo que dicen sus nombres (revisión de la fase 4).
-     */
+    /** [scrollTo] lleva a la vista lo que la captura tiene que enseñar. */
     private fun capture(
         name: String,
         scrollTo: String? = null,
@@ -266,11 +142,10 @@ class TextDetailScreenshotTest {
 }
 
 /**
- * La ficha pintada por su ruta, con el ViewModel de verdad sobre puertos de mentira: a dónde lleva cada
- * botón nuevo de la fase 9. En un texto propio, «Seguir leyendo» —o «Empezar a leer»— va de corrido y no
- * nombra trozo; en uno curado, «Seguir» abre su trozo, como siempre; y el botón de la tarjeta del libro
- * abre el cuestionario. Y el de la fase 11: «Leer en páginas» abre el lector cómodo en un texto propio, y en
- * uno curado no sale.
+ * La ficha pintada por su ruta, con el ViewModel de verdad sobre puertos de mentira: a dónde lleva cada botón de la
+ * capa E (G652–G655, G663, G668). En un texto propio, «Seguir leyendo» abre las páginas en el marcador y
+ * «Entrenar», el RSVP de corrido; un capítulo abre las páginas en su comienzo; un curado no tiene ninguno de los
+ * dos y mide su trozo; y un reservado no lleva a ninguna lectura.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp")
@@ -279,83 +154,94 @@ class TextDetailRouteTest {
     val compose = createComposeRule()
 
     private val chunks = mutableListOf<Pair<String, String>>()
+    private val modes = mutableListOf<String>()
     private val continuous = mutableListOf<String>()
     private val quizzes = mutableListOf<String>()
-    private val pages = mutableListOf<String>()
+    private val pages = mutableListOf<Pair<String, Int?>>()
 
     @Test
-    fun enUnTextoPropioSeSigueDeCorridoSinTrozo() {
+    fun enUnTextoPropioSeguirLeyendoAbreLasPaginasYEntrenarElRsvpDeCorrido() {
+        show(Fixtures.text(isCurated = false), sessionsWithK1(completed = false))
+
+        compose.onNodeWithText(CONTINUE).performClick()
+        compose.onNodeWithText(TRAIN).performClick()
+        compose.waitForIdle()
+
+        pages shouldContainExactly listOf("t1" to null)
+        continuous shouldContainExactly listOf("t1")
+        chunks.shouldBeEmpty()
+    }
+
+    /** G654: un salto a su comienzo, en offsets del cuerpo, sin pasar por ningún trozo. */
+    @Test
+    fun unCapituloAbreLasPaginasEnSuComienzo() {
         show(
             Fixtures.text(isCurated = false),
-            FakeSessionRepository(listOf(readingOfK1(completed = false)), listOf(Fixtures.session("s1"))),
+            FakeSessionRepository(emptyList()),
+            segments = listOf(
+                Fixtures.segment("c1", SegmentKind.CHAPTER, label = "Capítulo I", orderIndex = 0),
+                Fixtures.segment("c2", SegmentKind.CHAPTER, label = "Capítulo II", orderIndex = 1),
+                Fixtures.segment("k1", orderIndex = 0),
+                Fixtures.segment("k2", orderIndex = 1),
+            ),
         )
 
-        compose.onNodeWithText("Seguir leyendo").performClick()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Capítulo II"))
+        compose.onNodeWithText("Capítulo II").performClick()
         compose.waitForIdle()
 
-        continuous shouldContainExactly listOf("t1")
+        // el capítulo II empieza donde empieza su segmento: 2.500 caracteres en `Fixtures.segment`
+        pages shouldContainExactly listOf("t1" to 2_500)
         chunks.shouldBeEmpty()
     }
 
+    /** G655: una marca abre las páginas en su sitio; la ruta lo resuelve igual que un capítulo. */
     @Test
-    fun enUnTextoPropioSinLecturasSeEmpiezaDeCorrido() {
-        show(Fixtures.text(isCurated = false), FakeSessionRepository(emptyList()))
+    fun unaMarcaAbreLasPaginasEnSuSitio() {
+        actions().dispatch("t1", TextDetailIntent.OpenMark(bodyOffset = 4_321))
 
-        compose.onNodeWithText("Empezar a leer").performClick()
-        compose.waitForIdle()
-
-        continuous shouldContainExactly listOf("t1")
-        chunks.shouldBeEmpty()
+        pages shouldContainExactly listOf("t1" to 4_321)
     }
 
+    /** G663: terminado, «Leer en páginas» (aterriza en «Fin», G630) y no «Entrenar»: de corrido no queda nada. */
     @Test
-    fun enUnTextoCuradoSeguirAbreSuTrozo() {
-        show(Fixtures.text(isCurated = true), FakeSessionRepository(emptyList()))
+    fun enUnTextoPropioTerminadoSoloSeLeeEnPaginas() {
+        show(Fixtures.text(isCurated = false), sessionsWithK1(completed = true))
 
-        compose.onNodeWithText("Seguir: trozo 1 de 1").performClick()
+        compose.onAllNodesWithText(TRAIN).assertCountEquals(0)
+        compose.onNodeWithText(READ_IN_PAGES).performClick()
+        compose.waitForIdle()
+
+        pages shouldContainExactly listOf("t1" to null)
+    }
+
+    /** Un curado no se abre en páginas por ningún camino (G579): mide su trozo, con sus preguntas. */
+    @Test
+    fun enUnTextoCuradoSeMideSuTrozoYNoHayPaginasNiEntrenar() {
+        show(curated(ImportProvenance.NO_RESERVATION), FakeSessionRepository(emptyList()))
+
+        listOf(CONTINUE, START, TRAIN, READ_IN_PAGES).forEach { compose.onAllNodesWithText(it).assertCountEquals(0) }
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(MEASURE))
+        compose.onNodeWithText(MEASURE).performClick()
         compose.waitForIdle()
 
         chunks shouldContainExactly listOf("t1" to "k1")
+        pages.shouldBeEmpty()
         continuous.shouldBeEmpty()
     }
 
+    /** G668: leer un reservado lo gastaría para su medida; la ficha lo dice y no lleva a ninguna lectura. */
     @Test
-    fun enUnTextoPropioLeerEnPaginasAbreElLectorComodo() {
-        show(
-            Fixtures.text(isCurated = false),
-            FakeSessionRepository(listOf(readingOfK1(completed = false)), listOf(Fixtures.session("s1"))),
-        )
+    fun unTextoReservadoNoOfreceNingunaLectura() {
+        show(curated(CorpusReservation.BASELINE.name), FakeSessionRepository(emptyList()))
 
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(READ_IN_PAGES))
-        compose.onNodeWithText(READ_IN_PAGES).performClick()
-        compose.waitForIdle()
+        compose.onNodeWithText(BASELINE_NOTICE, substring = true).assertExists()
+        listOf(CONTINUE, START, TRAIN, READ_IN_PAGES, MEASURE, CONVENTIONAL, PACED, GUIDED, "Repetir el trozo 1")
+            .forEach { compose.onAllNodesWithText(it).assertCountEquals(0) }
 
-        pages shouldContainExactly listOf("t1")
-        continuous.shouldBeEmpty()
         chunks.shouldBeEmpty()
-    }
-
-    /** Un libro propio terminado también se abre en páginas: aterriza en «Fin» (G630). */
-    @Test
-    fun enUnTextoPropioTerminadoTambienSeLeeEnPaginas() {
-        show(
-            Fixtures.text(isCurated = false),
-            FakeSessionRepository(listOf(readingOfK1(completed = true)), listOf(Fixtures.session("s1"))),
-        )
-
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(READ_IN_PAGES))
-        compose.onNodeWithText(READ_IN_PAGES).performClick()
-        compose.waitForIdle()
-
-        pages shouldContainExactly listOf("t1")
-    }
-
-    /** Un curado no se abre en páginas por ningún camino (G579), y la ficha no lo ofrece. */
-    @Test
-    fun enUnTextoCuradoNoSeOfreceLeerEnPaginas() {
-        show(Fixtures.text(isCurated = true), FakeSessionRepository(emptyList()))
-
-        compose.onAllNodesWithText(READ_IN_PAGES).assertCountEquals(0)
+        modes.shouldBeEmpty()
+        continuous.shouldBeEmpty()
         pages.shouldBeEmpty()
     }
 
@@ -363,10 +249,11 @@ class TextDetailRouteTest {
     fun elBotonDeLaTarjetaAbreElCuestionarioDelLibro() {
         show(
             Fixtures.text(isCurated = false),
-            FakeSessionRepository(listOf(readingOfK1(completed = true)), listOf(Fixtures.session("s1"))),
+            sessionsWithK1(completed = true),
             FakeBookQuizRepository(stored = listOf(chunkQuestion("q1", "k1"))),
         )
 
+        compose.onNodeWithText("Preguntas").performClick()
         val answer = "Responder las preguntas del libro"
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(answer))
         compose.onNodeWithText(answer).performClick()
@@ -376,30 +263,35 @@ class TextDetailRouteTest {
         chunks.shouldBeEmpty()
     }
 
-    /** La ficha de [text], de un solo trozo `k1`, con la función del modelo del PC encendida y lista. */
+    /**
+     * La ficha de [text], de un solo trozo `k1` salvo que [segments] diga otra cosa, con la función del modelo del
+     * PC encendida y lista.
+     */
     private fun show(
         text: TextRecord,
         sessions: FakeSessionRepository,
         bookQuizzes: FakeBookQuizRepository = FakeBookQuizRepository(),
+        segments: List<TextSegmentRecord> = listOf(Fixtures.segment("k1")),
     ) {
         val viewModel = textDetailViewModel(
-            texts = FakeTextRepository(record = text, segments = listOf(Fixtures.segment("k1"))),
+            texts = FakeTextRepository(record = text, segments = segments),
             sessions = sessions,
             quizzes = bookQuizzes,
             generation = generationOf(RemoteModelAccess.READY),
         )
+        val actions = actions()
         compose.setContent {
             LectioTheme(dynamicColor = false) {
                 TextDetailRoute(
                     textId = "t1",
-                    onRead = { textId, segmentId -> chunks += textId to segmentId },
-                    onReadConventional = { _, _ -> },
-                    onReadGuided = { _, _ -> },
-                    onReadPaced = { _, _ -> },
-                    onReadContinuously = { continuous += it },
-                    onReadInPages = { pages += it },
-                    onOpenBookQuiz = { quizzes += it },
-                    onBack = {},
+                    onRead = actions.onRead,
+                    onReadConventional = actions.onReadConventional,
+                    onReadGuided = actions.onReadGuided,
+                    onReadPaced = actions.onReadPaced,
+                    onReadContinuously = actions.onReadContinuously,
+                    onReadInPages = actions.onReadInPages,
+                    onOpenBookQuiz = actions.onOpenBookQuiz,
+                    onBack = actions.onBack,
                     viewModel = viewModel,
                 )
             }
@@ -407,91 +299,52 @@ class TextDetailRouteTest {
         compose.waitForIdle()
     }
 
-    /**
-     * Una lectura libre del trozo `k1`: entero de una vez si [completed] —el libro, de un trozo, queda
-     * terminado— o a medias, que es por donde sigue el marcador.
-     */
-    private fun readingOfK1(completed: Boolean) = SessionStepRecord(
-        sessionId = "s1",
-        stepIndex = 0,
-        kind = SessionStepRecord.kindFor(ReadingMode.RSVP),
-        mode = ReadingMode.RSVP,
-        textId = "t1",
-        segmentId = "k1",
-        config = SessionConfigSnapshot.of(UserPreferences(), "NONE", null),
-        startedAt = Instant.parse("2026-09-20T08:00:00Z"),
-        completed = completed,
+    /** A dónde lleva cada botón, apuntado en las listas de la prueba. */
+    private fun actions() = TextDetailActions(
+        onRead = { textId, segmentId -> chunks += textId to segmentId },
+        onReadConventional = { _, segmentId -> modes += "conventional:$segmentId" },
+        onReadGuided = { _, segmentId -> modes += "guided:$segmentId" },
+        onReadPaced = { _, segmentId -> modes += "paced:$segmentId" },
+        onReadContinuously = { continuous += it },
+        onReadInPages = { textId, bodyOffset -> pages += textId to bodyOffset },
+        onOpenBookQuiz = { quizzes += it },
+        onBack = {},
     )
 }
+
+/** Un curado de un solo trozo `k1`, con su reserva [reservedFor]. */
+private fun curated(reservedFor: String) = Fixtures.text(isCurated = true).copy(reservedFor = reservedFor)
+
+/** Las sesiones de un texto con una sola lectura, la de [readingOfK1], y su sesión. */
+private fun sessionsWithK1(completed: Boolean) =
+    FakeSessionRepository(listOf(readingOfK1(completed)), listOf(Fixtures.session("s1")))
 
 /**
- * Los estados de la fase 9 para las capturas, sobre la ficha de ejemplo con capítulos: el mismo libro
- * de un PDF, con tres de sus cinco trozos leídos, leído ahora de corrido.
+ * Una lectura libre del trozo `k1`: entero de una vez si [completed] —el libro, de un trozo, queda
+ * terminado— o a medias, que es por donde sigue el marcador.
  */
-private object DetailStates {
-    /** A mitad del trozo 4, en la página 201 de las 300 del PDF. */
-    val PDF_PLACE = BookPlaceLabel(
-        chapter = "2. Lo que se sabe de la velocidad",
-        page = 201,
-        pageCount = 300,
-        percent = 67,
-        finished = false,
-    )
-
-    /** El mismo sitio sin mapa de páginas. */
-    val NO_PAGES_PLACE = PDF_PLACE.copy(page = null, pageCount = null)
-
-    /**
-     * Encendida y lista: dieciocho preguntas —un cuestionario tendría quince—, tres trozos y un capítulo
-     * esperando al PC, que la última vez no contestó, y el último cuestionario, 11 de 15.
-     */
-    val WAITING_CARD = BookQuizCardUi(
-        ready = 18,
-        quizSize = 15,
-        chunksPending = 3,
-        chaptersPending = 1,
-        bookPending = false,
-        lastAttempt = R.string.library_book_quiz_unreachable,
-        serverIncompatible = false,
-        missingModel = null,
-        bodyMissing = false,
-        enabled = true,
-        settingsProblem = null,
-        emptyReason = null,
-        bookFinished = false,
-        resume = false,
-        last = BookQuizTallyUi(correct = 11, asked = 15),
-    )
-
-    /** Encendida con el aviso sin confirmar para la dirección del PC, y ninguna pregunta todavía. */
-    val SETTINGS_CARD = BookQuizCardUi(
-        ready = 0,
-        quizSize = 0,
-        chunksPending = 0,
-        chaptersPending = 0,
-        bookPending = false,
-        lastAttempt = null,
-        serverIncompatible = false,
-        missingModel = null,
-        bodyMissing = false,
-        enabled = true,
-        settingsProblem = R.string.library_book_quiz_not_confirmed,
-        emptyReason = null,
-        bookFinished = false,
-        resume = false,
-        last = null,
-    )
-
-    fun continuous(place: BookPlaceLabel): TextDetailUiState = LibrarySamples.detailWithChapters().let { state ->
-        val content = requireNotNull(state.content)
-        state.copy(content = content.copy(continuous = true, place = place, anyReading = true))
-    }
-
-    fun bookQuiz(card: BookQuizCardUi): TextDetailUiState = continuous(PDF_PLACE).copy(bookQuiz = card)
-}
+private fun readingOfK1(completed: Boolean) = SessionStepRecord(
+    sessionId = "s1",
+    stepIndex = 0,
+    kind = SessionStepRecord.kindFor(ReadingMode.RSVP),
+    mode = ReadingMode.RSVP,
+    textId = "t1",
+    segmentId = "k1",
+    config = SessionConfigSnapshot.of(UserPreferences(), "NONE", null),
+    startedAt = Instant.parse("2026-09-20T08:00:00Z"),
+    completed = completed,
+)
 
 /** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
 private const val LARGE_FONT_SCALE = 2f
 
-/** El botón del lector en páginas (fase 11): el texto de `library_read_in_pages`. */
+/** Los textos de los botones de la ficha, tal como los dice `strings.xml` en español. */
+private const val CONTINUE = "Seguir leyendo"
+private const val START = "Empezar a leer"
+private const val TRAIN = "Entrenar"
 private const val READ_IN_PAGES = "Leer en páginas"
+private const val MEASURE = "Leer el trozo con preguntas"
+private const val CONVENTIONAL = "Leer sin ritmo impuesto"
+private const val PACED = "Leer con marcapasos"
+private const val GUIDED = "Fijaciones guiadas"
+private const val BASELINE_NOTICE = "Reservado para la línea base"

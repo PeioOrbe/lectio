@@ -286,7 +286,7 @@ class TextDetailViewModelTest : StringSpec({
         }
     }
 
-    "la ficha sale del marcador: un texto propio sigue de corrido con su capítulo, su página y su porcentaje" {
+    "la ficha sale del marcador: el lugar con su capítulo, su página y su porcentaje, y «Medir» no propone su trozo" {
         runTest {
             val viewModel = viewModel(
                 texts = pdfBook(),
@@ -305,24 +305,24 @@ class TextDetailViewModelTest : StringSpec({
                 awaitItem()
                 viewModel.open(TEXT_ID)
 
-                val content = awaitUntil { it.content?.place != null }.content.shouldNotBeNull()
+                val content = awaitUntil { it.content?.progress != null }.content.shouldNotBeNull()
                 content.continuous shouldBe true
                 content.anyReading shouldBe true
-                content.continueWith?.segmentId shouldBe "k2"
-                content.place shouldBe BookPlaceLabel(
-                    "2. Lo que se sabe",
-                    page = 3,
-                    pageCount = 4,
-                    percent = 70,
-                    finished = false,
+                content.progress shouldBe DetailProgress.At(
+                    BookPlaceLabel("2. Lo que se sabe", page = 3, pageCount = 4, percent = 70, finished = false),
                 )
+                withClue("G669: el trozo 2 ya tiene 200 palabras leídas y detrás no queda otro sin empezar") {
+                    content.measure.shouldBeNull()
+                    content.startedMarker shouldBe 2
+                    content.measureUnknown shouldBe false
+                }
 
                 cancelAndIgnoreRemainingEvents()
             }
         }
     }
 
-    "«Seguir leyendo» de corrido y abrir el cuestionario los resuelve la navegación: el estado no cambia" {
+    "«Seguir leyendo», «Entrenar» y abrir el cuestionario los resuelve la navegación: el estado no cambia" {
         runTest {
             val viewModel = viewModel(
                 texts = readableText(),
@@ -333,10 +333,11 @@ class TextDetailViewModelTest : StringSpec({
             viewModel.uiState.test {
                 awaitItem()
                 viewModel.open(TEXT_ID)
-                awaitUntil { it.content != null && it.bookQuiz != null }
+                awaitUntil { it.content != null && it.quiz is QuizTab.Card }
                 testScheduler.advanceUntilIdle()
                 val before = viewModel.uiState.value
 
+                viewModel.onIntent(TextDetailIntent.ReadInPages)
                 viewModel.onIntent(TextDetailIntent.ReadContinuously)
                 viewModel.onIntent(TextDetailIntent.OpenBookQuiz)
                 testScheduler.advanceUntilIdle()
@@ -363,7 +364,7 @@ class TextDetailViewModelTest : StringSpec({
                 awaitItem()
                 viewModel.open(TEXT_ID)
 
-                val card = awaitUntil { it.bookQuiz != null }.bookQuiz.shouldNotBeNull()
+                val card = awaitUntil { it.quiz is QuizTab.Card }.quiz.cardOrNull().shouldNotBeNull()
                 card.ready shouldBe 1
                 card.canOpen shouldBe true
                 withClue("el único trozo está leído: el libro está terminado y se responde sobre él entero") {
@@ -393,19 +394,19 @@ class TextDetailViewModelTest : StringSpec({
                 awaitItem()
                 viewModel.open(TEXT_ID)
 
-                val card = awaitUntil { it.bookQuiz != null }.bookQuiz.shouldNotBeNull()
+                val card = awaitUntil { it.quiz is QuizTab.Card }.quiz.cardOrNull().shouldNotBeNull()
                 card.missingModel shouldBe "llama3.1:8b"
                 withClue("lo pendiente no se cuenta como espera a tu PC") { card.chunksPending shouldBe 0 }
 
                 settings.state.value = settings.state.value.copy(remoteLlmModel = "gemma4:latest")
-                awaitUntil { it.bookQuiz?.missingModel == "gemma4:latest" }
+                awaitUntil { it.quiz.cardOrNull()?.missingModel == "gemma4:latest" }
 
                 cancelAndIgnoreRemainingEvents()
             }
         }
     }
 
-    "si la oferta no se puede leer, la ficha carga igual, sin tarjeta" {
+    "si la oferta no se puede leer, la ficha carga igual y «Preguntas» dice que no se pudo leer (G670)" {
         runTest {
             val viewModel = viewModel(
                 texts = readableText(),
@@ -424,7 +425,9 @@ class TextDetailViewModelTest : StringSpec({
                 val state = viewModel.uiState.value
                 state.failed shouldBe false
                 state.content.shouldNotBeNull()
-                state.bookQuiz.shouldBeNull()
+                withClue("no es lo mismo que no haber preguntas: no se dice «Sin preguntas del libro»") {
+                    state.quiz shouldBe QuizTab.Unreadable
+                }
 
                 cancelAndIgnoreRemainingEvents()
             }
@@ -441,13 +444,41 @@ class TextDetailViewModelTest : StringSpec({
 
                 val state = awaitUntil { !it.loading }
                 state.failed shouldBe true
-                state.bookQuiz.shouldBeNull()
+                state.quiz shouldBe QuizTab.Loading
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    "cambiar de libro vuelve a la primera pestaña y cierra lo que estaba abierto (G653)" {
+        // en la tableta, la ficha al lado de la biblioteca es el mismo ViewModel con otro libro cada vez
+        runTest {
+            val viewModel = viewModel(texts = readableText(), sessions = FakeSessionRepository(emptyList()))
+
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.open(TEXT_ID)
+                awaitUntil { it.content != null }
+
+                viewModel.onIntent(TextDetailIntent.SelectTab(DetailTab.MARKS))
+                viewModel.onIntent(TextDetailIntent.OpenGenrePicker)
+                awaitUntil { it.tab == DetailTab.MARKS && it.genrePickerOpen }
+
+                viewModel.open("t2")
+
+                val other = awaitUntil { it.tab == DetailTab.CHAPTERS && !it.genrePickerOpen }
+                other.removeAsked shouldBe false
+                other.notes.shouldBeNull()
 
                 cancelAndIgnoreRemainingEvents()
             }
         }
     }
 })
+
+/** La tarjeta de la pestaña «Preguntas», o null si no la enseña. */
+private fun QuizTab.cardOrNull(): BookQuizCardUi? = (this as? QuizTab.Card)?.card
 
 private const val TEXT_ID = "t1"
 

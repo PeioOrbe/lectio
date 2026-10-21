@@ -4,15 +4,21 @@ import androidx.annotation.StringRes
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
+import app.lectio.core.ui.cover.CoverUi
+import app.lectio.core.ui.marks.MarkKey
 import app.lectio.core.ui.text.BookPlaceLabel
+import app.lectio.domain.ReadingReservation
+import java.time.Duration
 
 /**
- * La ficha de un texto (docs/05 §6): de dónde salió, cuánto se ha leído, qué toca ahora —seguir o
- * repetir (docs/10 §70d), de corrido si es propio (fase 9)—, sus capítulos con sus trozos, sus lecturas,
- * cada una con su comprensión, y la tarjeta de las preguntas del libro.
+ * La ficha de un texto (docs/05 §6, capa E de la fase 11): la cabecera con su portada, dónde va la lectura, «Seguir
+ * leyendo» (las páginas) y «Entrenar» (el RSVP de corrido) en un texto propio, y cuatro pestañas —sus capítulos, sus
+ * marcas, las preguntas del libro y lo que se puede medir con sus lecturas—. Un curado no tiene pestañas: enseña lo
+ * de «Medir» y sus lecturas (G653), y uno reservado no ofrece ninguna lectura (G668).
  *
- * Valores de presentación, no objetos del dominio (docs/02 §3.1). Sin WPM: la ficha no enseña ninguno
- * (docs/05 §6), y así ninguno puede quedarse sin su comprensión al lado (CLAUDE.md, regla 2).
+ * Valores de presentación, no objetos del dominio (docs/02 §3.1). Sin WPM: la ficha no enseña ninguno (docs/05 §6),
+ * y así ninguno puede quedarse sin su comprensión al lado (CLAUDE.md, regla 2). El tiempo leído en páginas es
+ * tiempo, nunca palabras ni una velocidad (G656).
  */
 data class TextDetailUiState(
     val loading: Boolean = true,
@@ -42,12 +48,17 @@ data class TextDetailUiState(
     val openSegmentId: String? = null,
     /** La última acción que falló, hasta que el usuario cierra el aviso. */
     val error: TextDetailError? = null,
+    /** La pestaña «Preguntas» (G670): la tarjeta del cuestionario del libro, o por qué no hay. */
+    val quiz: QuizTab = QuizTab.Loading,
+    /** La pestaña elegida; vuelve a la primera al cambiar de libro (G653). Sin pestañas, no se mira. */
+    val tab: DetailTab = DetailTab.CHAPTERS,
+    /** La pestaña «Marcas» (G655). */
+    val marks: DetailMarks = DetailMarks(),
     /**
-     * La tarjeta «Preguntas del libro» (fase 9, [BookQuizCard]); null si no sale —un texto del corpus o
-     * reservado, o la función apagada sin nada que enseñar— y también si la oferta no se pudo leer: eso
-     * no tumba la ficha, que sigue sirviendo para leer.
+     * El tiempo leído en páginas (G656), para la tarjeta del pie de «Capítulos». [Duration.ZERO] no se enseña: no es
+     * «no se ha leído así» (`ObserveTimeReadInPages`), y un fallo al leerlo también lo deja en cero.
      */
-    val bookQuiz: BookQuizCardUi? = null,
+    val timeInPages: Duration = Duration.ZERO,
 )
 
 /** Lo que pudo salir mal, con lo que se le dice al usuario. */
@@ -57,41 +68,76 @@ enum class TextDetailError(@get:StringRes val message: Int) {
     GENRE(R.string.library_error_genre),
     NOTES(R.string.library_error_notes),
     BIBLIOGRAPHY(R.string.library_error_bibliography),
+
+    /** Quitar una marca desde la pestaña «Marcas». */
+    MARK(R.string.library_error_mark),
+}
+
+/** Las pestañas de un texto propio troceado y sin reserva, siempre las cuatro y en este orden (G653). */
+enum class DetailTab { CHAPTERS, MARKS, QUESTIONS, MEASURE }
+
+/** Lo que enseña la pestaña «Preguntas» (G670). */
+sealed interface QuizTab {
+    /** La oferta aún no se ha leído: no se pinta nada. */
+    data object Loading : QuizTab
+
+    /** La tarjeta del cuestionario del libro, como hoy. */
+    data class Card(val card: BookQuizCardUi) : QuizTab
+
+    /** La oferta se leyó y la tarjeta no sale: la función está apagada y no hay nada que enseñar. */
+    data object Off : QuizTab
+
+    /** La oferta o los ajustes no se pudieron leer: no se sabe si hay preguntas, y se dice así. */
+    data object Unreadable : QuizTab
 }
 
 /** Lo que se sabe del texto, ya traducido a lo que se pinta. */
 data class TextDetailContent(
     val header: TextHeader,
-    /** Un elemento con etiqueta vacía = el texto no tiene títulos: van los trozos y nada más. */
-    val chapters: List<ChapterSection>,
-    val continueWith: ChunkTarget?,
+    /**
+     * Los capítulos del libro (G654), uno por segmento CHAPTER y en su orden; vacía si ninguno tiene título, y
+     * entonces la pestaña lo dice. El tramo anterior al primer título va con su etiqueta vacía.
+     */
+    val chapters: List<ChapterRow>,
+    /** G669: el trozo que «Medir» propone; null si no queda ninguno sin empezar, si está terminado o reservado. */
+    val measure: ChunkTarget?,
+    /** G669: el número del trozo de «Seguir leyendo» cuando ya tiene palabras leídas y no es [measure]. */
+    val startedMarker: Int?,
+    /** El último trozo leído, para «Repetir»; null en un reservado (G668). */
     val repeat: ChunkTarget?,
     val finished: Boolean,
     val noteCount: Int,
     /** Entradas de la bibliografía apartada al importar (docs/10 §64b), como [noteCount]. */
     val bibliographyCount: Int,
-    /** Sin trozos (un texto de la fase 1): antes de leer hay que trocearlo. */
+    /** Sin trozos (un texto de la fase 1): antes de leer hay que trocearlo, y solo hay «Leer». */
     val needsSegments: Boolean,
     /** Las lecturas del texto, la más reciente primero: las libres y los pasos de las sesiones con plan. */
     val readings: List<ReadingRow> = emptyList(),
     /**
-     * «Seguir leyendo» va **de corrido** (fase 9): al acabar un trozo empieza el siguiente, sin resumen ni
-     * preguntas por trozo. Solo en un texto propio: el primer uso de un texto curado gasta variantes que
-     * solo sirven como medida (docs/06 §2.5, regla 8), así que ese sigue trozo a trozo. Repetir, el modo
-     * 1, el marcapasos, el modo 5 y los trozos de la lista van siempre trozo a trozo, con sus preguntas.
+     * Un texto propio: lleva las pestañas y los dos botones, «Seguir leyendo» (las páginas) y «Entrenar» (el RSVP de
+     * corrido), los dos en el marcador. Un curado no se abre en páginas (G579) y su primera lectura es una medida
+     * (regla 8): enseña lo de «Medir» y nada más.
      */
     val continuous: Boolean = false,
+    /** G668: con ella, ninguna acción de lectura: ni «Medir», ni los modos, ni «Repetir». */
+    val reservation: ReadingReservation? = null,
+    /** La línea de progreso bajo la cabecera; null sin ninguna lectura, en un curado o sin trozos. */
+    val progress: DetailProgress? = null,
     /**
-     * Dónde va la lectura del libro —capítulo, página y porcentaje— en la palabra por la que sigue
-     * «Seguir leyendo». Solo de corrido y con algo que seguir: terminado, lo dice «Terminado».
-     */
-    val place: BookPlaceLabel? = null,
-    /**
-     * Hay alguna lectura del texto —un trozo leído o una lectura empezada—: el botón de corrido dice
-     * entonces «Seguir leyendo»; sin ninguna, «Empezar a leer».
+     * Hay alguna lectura del texto —un trozo leído o una lectura empezada—: el botón dice entonces «Seguir leyendo»;
+     * sin ninguna, «Empezar a leer».
      */
     val anyReading: Boolean = false,
-)
+    /**
+     * No se pudo mirar qué trozos están sin empezar (`FindFreshChunk` falló): [measure] es null y la pestaña lo dice,
+     * en lugar de afirmar que no queda ninguno.
+     */
+    val measureUnknown: Boolean = false,
+) {
+    /** G653: propio troceado y sin reserva, las cuatro; cualquier otro, ninguna (un curado pinta «Medir» sin barra). */
+    val tabs: List<DetailTab>
+        get() = if (continuous && !needsSegments && reservation == null) DetailTab.entries else emptyList()
+}
 
 /**
  * Una lectura del texto: un paso que lo leyó, sea el paso 0 de una lectura de un texto o un paso de una
@@ -137,6 +183,10 @@ sealed interface ReadingScore {
     ) : ReadingScore
 }
 
+/**
+ * La cabecera de la ficha (G652, G675): la portada con su pie «autor · serie» (G640), el título, el autor y la
+ * serie, «EPUB · 48.300 palabras · 18 capítulos» y «Narrativa · Media» con la nota 🟦 de la dificultad.
+ */
 data class TextHeader(
     val title: String,
     val author: String?,
@@ -145,63 +195,81 @@ data class TextHeader(
     val genreByUser: Boolean,
     @StringRes val source: Int,
     val wordCount: Int,
-    /** 0..1, ordinal y sin calibrar (docs/04 §5.3). */
-    val difficulty: Float,
+    /** La dificultad compuesta en su tramo, con su etiqueta 🟦 de P2 (G675). */
     @StringRes val difficultyLabel: Int,
     /** El porcentaje de calidad de la extracción, solo cuando hay que avisar (docs/05 §7). */
     val lowQualityPercent: Int?,
     val chunksRead: Int,
     val chunkCount: Int,
     /**
-     * Se leyó entero antes de que existieran los trozos (`LibraryEntry.readWholeBeforeChunks`). La
-     * ficha lo dice con esas palabras en lugar de «0 de N trozos», que de un texto leído no es
-     * verdad; releerlo por trozos sigue pendiente, así que no cuenta como terminado.
+     * Se leyó entero antes de que existieran los trozos (`LibraryEntry.readWholeBeforeChunks`): la línea de
+     * progreso lo dice con esas palabras en lugar de un lugar al 0 %, que de un texto leído no es verdad.
      */
     val readWholeBeforeChunks: Boolean,
     /** Los textos del corpus curado no se quitan de la biblioteca (`Removal.NOT_ALLOWED`). */
     val removable: Boolean,
+    /** La portada, con el pie largo, «autor · serie» (G640). */
+    val cover: CoverUi,
+    val series: SeriesLabel?,
+    /** Los capítulos con título, para «18 capítulos»; 0 no se escribe. */
+    val chapterCount: Int,
 ) {
     val finished: Boolean get() = chunkCount > 0 && chunksRead >= chunkCount
 }
 
-/**
- * Un capítulo con sus trozos; desplegable cuando tiene un título que tocar (docs/10 §65b).
- *
- * [collapsible] y [expanded] salen los dos del mapeo y no de la pantalla, porque si cada uno se
- * decidiera por su cuenta habría capítulos sin cabecera —nada que tocar— y con los trozos plegados.
- * Pasa de verdad: lo que va antes del primer título es un capítulo sin etiqueta (`SegmentPlanner`),
- * o sea el prólogo o la dedicatoria de casi cualquier libro.
- */
-data class ChapterSection(
-    val id: String,
-    /** Vacía si el texto no tiene títulos, o si es el tramo anterior al primero. */
-    val label: String,
-    val chunks: List<ChunkRow>,
-    /** Tiene cabecera que despliega y pliega; sin título no hay nada que tocar. */
-    val collapsible: Boolean,
-    /** Si no es [collapsible], siempre true: sus trozos no tendrían cómo salir. */
-    val expanded: Boolean,
+/** La serie de un libro y su número en ella, si lo tiene: «Episodios nacionales · 1», «· 2,5». */
+data class SeriesLabel(
+    val name: String,
+    val index: Double?,
 )
 
-data class ChunkRow(
+/** Una fila de «Capítulos» (G654): [label] vacía es «Antes del primer título»; [bodyStart] es su `charStart`. */
+data class ChapterRow(
+    val id: String,
+    val label: String,
+    val bodyStart: Int,
+    val state: ChapterState,
+)
+
+/** «Leído» (todos sus trozos), «Por aquí» (el del marcador) o nada. */
+enum class ChapterState { READ, HERE, NONE }
+
+/** La línea con barra bajo la cabecera. Sin ninguna lectura no sale. */
+sealed interface DetailProgress {
+    /** A la izquierda el capítulo (o la página del PDF si no hay capítulo), a la derecha el porcentaje. */
+    data class At(val place: BookPlaceLabel) : DetailProgress
+
+    /** «Terminado», al 100 %, con la barra llena. */
+    data object Finished : DetailProgress
+
+    /** Con trozos leídos detrás del marcador (`readPastSuggestion`): «9 de 10 trozos leídos», sin barra (G643). */
+    data class Chunks(
+        val read: Int,
+        val of: Int,
+    ) : DetailProgress
+
+    /**
+     * Leído entero antes de que existieran los trozos y sin ninguno leído después: lo dice con esas palabras, sin
+     * barra. El marcador está en la palabra 0 y su «0 %» se leería como lo leído (P1).
+     */
+    data object ReadBeforeChunks : DetailProgress
+}
+
+/** Un trozo al que lleva un botón: el que se mide o el que se repite. */
+data class ChunkTarget(
     val segmentId: String,
     /** Su número entre todos los trozos del texto, desde 1. */
     val number: Int,
-    val wordCount: Int,
-    val read: Boolean,
-)
-
-/** Un trozo al que lleva un botón: seguir, repetir o uno de la lista. */
-data class ChunkTarget(
-    val segmentId: String,
-    val number: Int,
     val total: Int,
-    /** La etiqueta de su capítulo; vacía si el texto no tiene títulos. */
+    /** La etiqueta de su capítulo; vacía si el texto no tiene títulos o es el tramo anterior al primero. */
     val chapterLabel: String,
+    /** Su número dentro de su capítulo, desde 1, de [chunksInChapter]: «Capítulo VII · trozo 3 de 5». */
+    val numberInChapter: Int,
+    val chunksInChapter: Int,
 )
 
 sealed interface TextDetailIntent {
-    /** Abrir un trozo: el de seguir, el de repetir o uno de la lista. */
+    /** Abrir un trozo con sus preguntas: el que «Medir» propone o el que se repite. */
     data class OpenChunk(val segmentId: String) : TextDetailIntent
 
     /**
@@ -228,15 +296,15 @@ sealed interface TextDetailIntent {
     data object ReadWholeText : TextDetailIntent
 
     /**
-     * «Seguir leyendo» de corrido (fase 9): el lector elige el trozo y la palabra por el marcador, así que
-     * no lleva trozo. Lo resuelve la navegación, como [OpenChunk].
+     * «Entrenar» (G652): el RSVP de corrido, que elige el trozo y la palabra por el marcador, así que no lleva trozo.
+     * Lo resuelve la navegación.
      */
     data object ReadContinuously : TextDetailIntent
 
     /**
-     * «Leer en páginas» (fase 11): el lector cómodo, a gusto y fuera de la medida, en el marcador del libro. Solo
-     * en un texto propio ([TextDetailContent.continuous]); un curado no se abre en páginas (G579). Lo resuelve la
-     * navegación, como [ReadContinuously].
+     * «Seguir leyendo» (G652), o «Leer en páginas» con el libro terminado (G663): el lector cómodo, a gusto y fuera
+     * de la medida, en el marcador del libro. Solo en un texto propio; un curado no se abre en páginas (G579). Lo
+     * resuelve la navegación, sin offset.
      */
     data object ReadInPages : TextDetailIntent
 
@@ -248,7 +316,20 @@ sealed interface TextDetailIntent {
 
     data object DismissError : TextDetailIntent
 
-    data class ToggleChapter(val chapterId: String) : TextDetailIntent
+    /** Elegir una pestaña (G653). */
+    data class SelectTab(val tab: DetailTab) : TextDetailIntent
+
+    /**
+     * Abrir las páginas en el comienzo de un capítulo (G654): un salto, que no cuenta nada y no mueve el marcador. Lo
+     * resuelve la navegación, con [bodyStart] como offset.
+     */
+    data class OpenChapter(val bodyStart: Int) : TextDetailIntent
+
+    /** Abrir las páginas en una marca (G655), con su offset del cuerpo. Lo resuelve la navegación. */
+    data class OpenMark(val bodyOffset: Int) : TextDetailIntent
+
+    /** Quitar una marca (G655); un subrayado con nota ya se confirmó en la pantalla. */
+    data class DeleteMark(val key: MarkKey) : TextDetailIntent
 
     data object OpenGenrePicker : TextDetailIntent
 

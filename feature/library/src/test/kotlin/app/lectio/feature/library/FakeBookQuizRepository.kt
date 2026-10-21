@@ -14,12 +14,18 @@ import app.lectio.domain.BookQuizRepository
 import app.lectio.domain.BookQuizSelection
 import app.lectio.domain.BookQuizSummary
 import app.lectio.domain.ChangeGenre
+import app.lectio.domain.CoverLookup
 import app.lectio.domain.EnsureSegments
+import app.lectio.domain.FindFreshChunk
 import app.lectio.domain.IdSource
+import app.lectio.domain.MarkActions
 import app.lectio.domain.ObserveBookProgress
 import app.lectio.domain.ObserveBookQuizOffer
+import app.lectio.domain.ObserveTextMarks
 import app.lectio.domain.ObserveTextOverview
 import app.lectio.domain.ObserveTextReadings
+import app.lectio.domain.ObserveTimeReadInPages
+import app.lectio.domain.OpenComfortBook
 import app.lectio.domain.QueueProblem
 import app.lectio.domain.RemoteModelAccess
 import app.lectio.domain.RemoveText
@@ -197,7 +203,8 @@ internal fun offer(generation: BookGeneration = BookGeneration.idle(RemoteModelA
 
 /**
  * La ficha con los puertos de mentira; los casos de uso son los de verdad. La usan la prueba del
- * ViewModel y la de la ruta, que la pinta entera.
+ * ViewModel y la de la ruta, que la pinta entera. Las marcas salen de [bookmarks] y [highlights]; la portada
+ * es siempre la generada, que es la que enseñan las capturas.
  */
 @Suppress("LongParameterList") // un puerto por parámetro; cada prueba cambia solo los suyos
 internal fun textDetailViewModel(
@@ -207,18 +214,27 @@ internal fun textDetailViewModel(
     quizzes: FakeBookQuizRepository = FakeBookQuizRepository(),
     generation: BookGenerationStatus = generationOf(RemoteModelAccess.OFF),
     settings: ModelSettings = ModelSettings(),
+    bookmarks: FakeBookmarkRepository = FakeBookmarkRepository(),
+    highlights: FakeHighlightRepository = FakeHighlightRepository(),
 ): TextDetailViewModel {
     val clock = Clock.fixed(Instant.parse("2026-09-20T09:00:00Z"), ZoneOffset.UTC)
     val overview = ObserveTextOverview(texts, sessions)
+    val ensureSegments = EnsureSegments(texts, FakeSettingsRepository(), SpanishProfile(), IdSource { "s1" })
     return TextDetailViewModel(
         observeProgress = ObserveBookProgress(overview, sessions),
         observeReadings = ObserveTextReadings(sessions, questions),
         observeBookQuizOffer = ObserveBookQuizOffer(overview, quizzes, generation),
-        ensureSegments = EnsureSegments(texts, FakeSettingsRepository(), SpanishProfile(), IdSource { "s1" }),
+        ensureSegments = ensureSegments,
         changeGenre = ChangeGenre(texts),
         removeText = RemoveText(texts, sessions, clock),
         texts = texts,
         settings = settings,
+        observeMarks = ObserveTextMarks(bookmarks, highlights),
+        markActions = MarkActions(bookmarks, highlights, IdSource { "m1" }, clock),
+        openComfortBook = OpenComfortBook(texts, unusedAssets(), ensureSegments, SpanishProfile()),
+        observeTimeReadInPages = ObserveTimeReadInPages(sessions),
+        findFreshChunk = FindFreshChunk(sessions),
+        covers = CoverLookup { null },
     )
 }
 

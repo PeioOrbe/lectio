@@ -1,0 +1,91 @@
+package app.lectio.feature.library
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+/**
+ * A dónde lleva cada botón de la ficha: los mismos callbacks que [TextDetailRoute], sin el id del texto, que pone
+ * [TextDetailHost]. Los usan la ruta del móvil y la ficha al lado de la biblioteca en la tableta (G659), que navegan
+ * igual: así no hay dos repartos de los mismos botones que se separen sin que nadie lo note.
+ *
+ * Ninguno lleva valor por defecto: una ficha cableada sin uno compilaría con un botón que no hace nada.
+ */
+// un callback por destino de la ficha, cada uno con su nombre: agruparlos los escondería
+@Suppress("LongParameterList")
+internal class TextDetailActions(
+    val onRead: (textId: String, segmentId: String) -> Unit,
+    val onReadConventional: (textId: String, segmentId: String) -> Unit,
+    val onReadGuided: (textId: String, segmentId: String) -> Unit,
+    val onReadPaced: (textId: String, segmentId: String) -> Unit,
+    val onReadContinuously: (textId: String) -> Unit,
+    val onReadInPages: (textId: String, bodyOffset: Int?) -> Unit,
+    val onOpenBookQuiz: (textId: String) -> Unit,
+    val onBack: () -> Unit,
+) {
+    /**
+     * Lo que [intent] pide a la navegación, si pide algo. «Seguir leyendo» y «Leer en páginas» abren las páginas en
+     * el marcador (sin offset); un capítulo o una marca, en su offset del cuerpo (G654, G655).
+     */
+    fun dispatch(
+        textId: String,
+        intent: TextDetailIntent,
+    ) {
+        when (intent) {
+            is TextDetailIntent.OpenChunk -> onRead(textId, intent.segmentId)
+            is TextDetailIntent.ReadConventional -> onReadConventional(textId, intent.segmentId)
+            is TextDetailIntent.ReadGuided -> onReadGuided(textId, intent.segmentId)
+            is TextDetailIntent.ReadPaced -> onReadPaced(textId, intent.segmentId)
+            TextDetailIntent.ReadContinuously -> onReadContinuously(textId)
+            TextDetailIntent.ReadInPages -> onReadInPages(textId, null)
+            is TextDetailIntent.OpenChapter -> onReadInPages(textId, intent.bodyStart)
+            is TextDetailIntent.OpenMark -> onReadInPages(textId, intent.bodyOffset)
+            TextDetailIntent.OpenBookQuiz -> onOpenBookQuiz(textId)
+            TextDetailIntent.Back -> onBack()
+            else -> Unit
+        }
+    }
+}
+
+/**
+ * La ficha de [textId] con su ViewModel: lo que hacen igual la ruta del móvil y el panel de la tableta. Dice al
+ * ViewModel qué texto mira, abre el trozo que deja trocear un texto de la fase 1 y reparte cada acción entre el
+ * ViewModel y la navegación ([TextDetailActions.dispatch]).
+ *
+ * [embedded]: la ficha va dentro de otra pantalla (la biblioteca en la tableta), sin barra propia ni «Atrás»; el
+ * menú ⋮ va arriba a la derecha de la cabecera.
+ *
+ * El destino de un texto troceado viene en el estado y no por un flujo de eventos: la biblioteca no bloquea la
+ * orientación —solo el lector durante el bloque—, y girar el móvil mientras se trocea recrea la actividad. Un evento
+ * emitido en esa ventana no lo recogería nadie; el estado sigue ahí cuando la pantalla vuelve.
+ */
+@Composable
+internal fun TextDetailHost(
+    textId: String,
+    actions: TextDetailActions,
+    embedded: Boolean,
+    viewModel: TextDetailViewModel,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val current by rememberUpdatedState(actions)
+    LaunchedEffect(viewModel, textId) { viewModel.open(textId) }
+    LaunchedEffect(state.openSegmentId) {
+        state.openSegmentId?.let { segmentId ->
+            current.onRead(textId, segmentId)
+            viewModel.onIntent(TextDetailIntent.ChunkOpened)
+        }
+    }
+    TextDetailScreen(
+        state = state,
+        onIntent = { intent ->
+            viewModel.onIntent(intent)
+            current.dispatch(textId, intent)
+        },
+        modifier = modifier,
+        embedded = embedded,
+    )
+}
