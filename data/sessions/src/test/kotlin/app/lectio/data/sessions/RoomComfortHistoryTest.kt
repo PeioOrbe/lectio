@@ -76,7 +76,7 @@ class RoomComfortHistoryTest {
         sessions.create(sessionOf("cerrada", "t1", "t1-k0", ReadingMode.COMFORT))
         read("cerrada", words = 100, seconds = 30)
         read("cerrada", words = 50, seconds = 20)
-        val lifecycle = SessionLifecycle(sessions, clock) { "nunca" }
+        val lifecycle = SessionLifecycle(sessions, clock, { "nunca" }, installedVersionCode = 1)
         lifecycle.finish(checkNotNull(sessions.get("cerrada")), completed = true)
         sessions.create(sessionOf("abierta", "t1", "t1-k1", ReadingMode.COMFORT))
         read("abierta", words = 80, seconds = 40)

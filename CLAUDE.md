@@ -191,7 +191,9 @@ grosor de cada disco en «Discos y peso corporal».
 **También el 21-10-2026: los dos arreglos del 07-10-2026 que se habían quedado fuera entran en `main`.** Una
 sesión abierta con otra versión de la app ya no se retoma: se cierra como incompleta, igual que una caducada
 (`fix-retomar-otra-version`, **G571–G572**, que tenían el hueco reservado en `docs/09` §18); y el bloque de
-calibración dice cómo cuenta una sesión que no deja (`fix-calibracion-sin-sesion`). Ninguno cambia el esquema.
+calibración dice cómo cuenta una sesión que no deja (`fix-calibracion-sin-sesion`). Ninguno cambia el esquema. Al traerlos, los
+tests de la fase 11 que construyen `SessionLifecycle` ganaron la versión instalada, y el doble del lector cómodo,
+la consulta nueva. CI entero en local: **620 suites y 6.199 tests**, 0 fallos.
 
 **El 21-10-2026, antes: la fase 11 está hecha.** Es el **lector cómodo, el EPUB y la tableta**, en la rama
 `fase-11-lector-comodo`, que sale de `main` con `movil-instalacion` dentro (PR #23) y trajo también el PR #24.

@@ -259,6 +259,9 @@ internal class RigSessions : SessionRepository by rigUnused<SessionRepository>()
     override suspend fun openBefore(before: Instant): List<SessionRecord> =
         sessions.value.values.filter { it.isOpen && activityOf(it).isBefore(before) }
 
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> =
+        sessions.value.values.filter { it.isOpen && it.appVersionCode != appVersionCode }
+
     private fun activityOf(session: SessionRecord): Instant =
         (blocks.filter { it.sessionId == session.id }.map { it.endedAt } + session.startedAt).max()
 }
@@ -380,7 +383,7 @@ internal class ComfortReaderRig(
     val profile = CountingProfile()
     private val textIds = RigIds("t")
     private val segmentIds = RigIds("k")
-    val lifecycle = SessionLifecycle(sessions, clock, RigIds("s"))
+    val lifecycle = SessionLifecycle(sessions, clock, RigIds("s"), installedVersionCode = 1)
     val prepare = PrepareReading(texts, settings, profile, SeedSource { SEED })
     private val overview = ObserveTextOverview(texts, sessions)
     val comfort = ComfortSessions(

@@ -53,7 +53,7 @@ class ComfortReadingGatesTest : StringSpec({
 
     "una lectura en páginas completa y válida queda fuera del análisis: es la quinta causa (G577)" {
         val sessions = FakeSessionRepository()
-        val lifecycle = SessionLifecycle(sessions, fixedClock(120_000), CountingIds())
+        val lifecycle = SessionLifecycle(sessions, fixedClock(120_000), CountingIds(), installedVersionCode = 1)
         val pages = openReading("pag", comfort = true).also { sessions.create(it) }
         val rsvp = openReading("rsvp", comfort = false).also { sessions.create(it) }
 
@@ -74,7 +74,7 @@ class ComfortReadingGatesTest : StringSpec({
     "cerrar una lectura en páginas no suma al perfil ni sesiones, ni tiempo, ni palabras entrenadas (G578)" {
         val profiles = FakeProfileRepository()
         val sessions = FakeSessionRepository(profiles = profiles)
-        val lifecycle = SessionLifecycle(sessions, fixedClock(120_000), CountingIds())
+        val lifecycle = SessionLifecycle(sessions, fixedClock(120_000), CountingIds(), installedVersionCode = 1)
         val pages = openReading("pag", comfort = true).also { sessions.create(it) }
         val rsvp = openReading("rsvp", comfort = false).also { sessions.create(it) }
 
@@ -101,7 +101,9 @@ class ComfortReadingGatesTest : StringSpec({
 
         // pasados los 30 minutos, el inicio la cierra al buscar qué retomar: sin sumar, así que sin perfil
         // no falla, como `SessionDao.closeWith` con `addToTotals` en false
-        SessionLifecycle(sessions, fixedClock(40 * 60_000L), CountingIds()).resumable().shouldBeNull()
+        SessionLifecycle(sessions, fixedClock(40 * 60_000L), CountingIds(), installedVersionCode = 1)
+            .resumable()
+            .shouldBeNull()
 
         sessions.get("pag").shouldNotBeNull().isOpen shouldBe false
         profiles.get(SessionLifecycle.LOCAL_PROFILE).shouldBeNull()
@@ -113,7 +115,9 @@ class ComfortReadingGatesTest : StringSpec({
         sessions.create(openReading("pag", comfort = true))
 
         // reciente: dentro de la ventana de retomar, y aun así no se ofrece, porque su lector no es el RSVP
-        SessionLifecycle(sessions, fixedClock(5 * 60_000L), CountingIds()).resumable().shouldBeNull()
+        SessionLifecycle(sessions, fixedClock(5 * 60_000L), CountingIds(), installedVersionCode = 1)
+            .resumable()
+            .shouldBeNull()
 
         sessions.get("pag").shouldNotBeNull().let {
             it.isOpen shouldBe false
@@ -171,7 +175,7 @@ class ComfortReadingGatesTest : StringSpec({
 
     "la ficha deja las lecturas en páginas fuera de su lista y da aparte su tiempo, sin WPM (G578)" {
         val sessions = FakeSessionRepository()
-        val lifecycle = SessionLifecycle(sessions, fixedClock(120_000), CountingIds())
+        val lifecycle = SessionLifecycle(sessions, fixedClock(120_000), CountingIds(), installedVersionCode = 1)
         val readings = ObserveTextReadings(sessions, FakeQuestionRepository())
         val inPages = ObserveTimeReadInPages(sessions)
         val pages = openReading("pag", comfort = true).also { sessions.create(it) }
