@@ -185,7 +185,7 @@ la rejilla y la ficha al lado desde 700 dp; y **G**, el cierre: el CI entero, el
 de datos, una revisión ligera y el recorrido en el emulador. Las decisiones, **G576–G676** en `docs/09` §19; las
 pantallas, en `docs/07` §2.9 y §8.6; la fase y su criterio, en `docs/08` §8. **Del criterio, cinco de ocho
 cumplidos** —los fixtures EPUB, las puertas de la medida, las marcas en el volcado y el paquete, la v12 y el CI
-entero en verde, **[SUITES] suites y [TESTS] tests**—, **el 2 con su límite**, **el 6 salvo un paso** y **el 8,
+entero en verde, **514 suites y 5.230 tests**—, **el 2 con su límite**, **el 6 salvo un paso** y **el 8,
 tuyo**. El recorrido entero, en un emulador de móvil y en uno de tableta, salió sin un cierre, menos abrir el
 cuestionario del capítulo con preguntas, porque Ollama no corría en el PC; la pestaña «Preguntas» sí se vio.
 

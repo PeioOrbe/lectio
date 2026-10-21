@@ -56,7 +56,7 @@
       así que leer otro trozo por otro camino —la lista, «Repetir», un paso de un entrenamiento— lo mueve (R6).
     -->
     <string name="reader_continuous_stop_title">¿Parar aquí?</string>
-    <string name="reader_continuous_stop_body">Se guarda la palabra por la que vas: «Seguir leyendo» te devuelve a ella, también otro día, mientras no leas otro trozo de este libro fuera de la lectura de corrido, como al abrirlo desde la lista. Leyendo de corrido no se mide la comprensión, así que parar no cambia ninguna medida.</string>
+    <string name="reader_continuous_stop_body">Se guarda la palabra por la que vas: «Seguir leyendo» (en páginas) y «Entrenar» (de corrido) vuelven a ella, también otro día, mientras no leas otro trozo de este libro de otra manera, como al medirlo desde su ficha. Leyendo de corrido no se mide la comprensión, así que parar no cambia ninguna medida.</string>
     <string name="reader_continuous_stop_confirm">Parar</string>
 
     <!-- el resumen de la tanda: el WPM real va siempre con «Comprensión: sin medir» al lado (regla 2) -->

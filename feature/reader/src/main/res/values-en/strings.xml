@@ -37,7 +37,7 @@
     <string name="reader_panel_speed_experiment">The experiment\'s preregistration set this block\'s speed: it can\'t be changed, and WPM isn\'t shown while the experiment is measuring.</string>
 
     <string name="reader_continuous_stop_title">Stop here?</string>
-    <string name="reader_continuous_stop_body">The word you\'re on is saved: “Continue reading” brings you back to it, even on another day, as long as you don\'t read another chunk of this book outside continuous reading, such as by opening it from the list. Continuous reading doesn\'t measure comprehension, so stopping doesn\'t change any measurement.</string>
+    <string name="reader_continuous_stop_body">The word you\'re on is saved: “Continue reading” (in pages) and “Train” (continuous) take you back to it, even on another day, as long as you don\'t read another chunk of this book some other way, such as measuring it from its detail screen. Continuous reading doesn\'t measure comprehension, so stopping doesn\'t change any measurement.</string>
     <string name="reader_continuous_stop_confirm">Stop</string>
 
     <string name="reader_sitting_title_stopped">You stopped here</string>
