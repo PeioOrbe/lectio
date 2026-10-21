@@ -285,7 +285,7 @@ object VariableDictionary {
         |
         |### `read_in_pages_before`: la medida de un trozo que ya habías empezado en páginas
         |
-        |La última columna de `sessions.csv` y de `steps.csv`, detrás de las `cfg_*`, desde la versión 12.
+        |La columna de `sessions.csv` y de `steps.csv` que va justo delante del bloque `cfg_*`, desde la versión 12.
         |Vale `1` en una lectura **medida** —de cualquier modo salvo `COMFORT`— de un trozo del que ya habías
         |leído alguna palabra en páginas antes de empezarla: algún fragmento `COMFORT` de ese mismo trozo, con
         |al menos una palabra (`blocks.csv`, `words_presented > 0`), terminó no más tarde de lo que empezó la

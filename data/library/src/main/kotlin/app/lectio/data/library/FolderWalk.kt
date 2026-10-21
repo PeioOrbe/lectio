@@ -17,10 +17,18 @@ package app.lectio.data.library
  */
 internal object FolderWalk {
     /** Un hijo de una carpeta, tal como lo da el proveedor. */
-    data class Child(val documentId: String, val name: String, val mimeType: String?, val isDirectory: Boolean)
+    data class Child(
+        val documentId: String,
+        val name: String,
+        val mimeType: String?,
+        val isDirectory: Boolean,
+    )
 
     /** Los ficheros mirados, en el orden del recorrido, y si quedó algo sin mirar por el tope de entradas. */
-    data class Walk(val files: List<Child>, val truncated: Boolean)
+    data class Walk(
+        val files: List<Child>,
+        val truncated: Boolean,
+    )
 
     /** 🟦 Niveles que se miran; lo de la carpeta elegida es el 1. */
     const val MAX_DEPTH = 3
@@ -40,7 +48,10 @@ internal object FolderWalk {
      * Recorre el árbol que empieza en [rootId]. [truncated][Walk.truncated] es true solo si de verdad quedaba una
      * entrada más: al llegar al tope se sigue mirando hasta encontrar la siguiente, sin guardarla.
      */
-    fun walk(rootId: String, children: (parentId: String) -> List<Child>): Walk {
+    fun walk(
+        rootId: String,
+        children: (parentId: String) -> List<Child>,
+    ): Walk {
         val files = mutableListOf<Child>()
         // cada carpeta pendiente con el nivel de sus hijos: una cola, así que lo de arriba sale primero
         val pending = ArrayDeque<Pair<String, Int>>()

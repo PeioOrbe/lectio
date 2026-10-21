@@ -35,7 +35,8 @@ import app.lectio.domain.readInPagesBeforeAmong
  * que terminó su trozo y la tanda de lectura de corrido—, y en el paso 0 de una sesión de un texto son
  * espejo de la sesión. Un trozo está leído si `completed` o `continued_to_end`.
  *
- * `read_in_pages_before` (v12, fase 11, G676) va detrás del bloque `cfg_*`, por lo mismo: `1` si el paso es una
+ * `read_in_pages_before` (v12, fase 11, G676) va, por lo mismo, detrás de `sitting_id` y delante del bloque
+ * `cfg_*`: `1` si el paso es una
  * lectura medida de un trozo del que ya se habían leído palabras en páginas antes de que empezara, la sexta causa
  * de `excluded_from_analysis`. No se guarda: se deduce de los pasos y los fragmentos con `readInPagesBeforeAmong`,
  * de `:domain`, y por eso [file] pide los fragmentos. Lo mismo que en `sessions.csv`, por paso.
@@ -87,7 +88,8 @@ object StepCsv {
         "accuracy",
         "continued_to_end",
         "sitting_id",
-    ) + ConfigCsv.HEADER + "read_in_pages_before"
+        "read_in_pages_before",
+    ) + ConfigCsv.HEADER
 
     /** [readInPagesBefore] es `read_in_pages_before`, y lo calcula quien tiene los fragmentos delante: ver [file]. */
     @Suppress("LongMethod")
@@ -141,7 +143,8 @@ object StepCsv {
         .number(step.accuracy)
         .flag(step.continuedToEnd)
         .text(step.sittingId)
-        .build() + ConfigCsv.cells(step.config) + CsvRow().flag(readInPagesBefore).build()
+        .flag(readInPagesBefore)
+        .build() + ConfigCsv.cells(step.config)
 
     /** El fichero entero, con los fragmentos de los que sale `read_in_pages_before`. */
     fun file(

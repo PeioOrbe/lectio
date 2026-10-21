@@ -58,6 +58,5 @@ object LibraryModule {
      */
     @Provides
     @Singleton
-    fun watchedFolderSource(@ApplicationContext context: Context): WatchedFolderSource =
-        SafWatchedFolderSource(context)
+    fun watchedFolderSource(@ApplicationContext context: Context): WatchedFolderSource = SafWatchedFolderSource(context)
 }

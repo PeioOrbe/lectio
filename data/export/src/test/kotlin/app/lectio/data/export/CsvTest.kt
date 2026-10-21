@@ -103,11 +103,11 @@ class CsvTest : StringSpec({
         }
     }
 
-    "sessions.csv y steps.csv acaban en read_in_pages_before, detrás del bloque cfg_* y de las dos de la v11" {
-        // Cada tanda de columnas nuevas va AL FINAL, detrás de la anterior: un script que lee por
-        // posición no se entera de ninguna. Así que lo que se fija es la secuencia del final entera,
-        // no solo la última tanda, y que lo de antes no se haya movido. La de la v12 (G676) es la última.
-        val cola = listOf("continued_to_end", "sitting_id") + ConfigCsv.HEADER + "read_in_pages_before"
+    "sessions.csv y steps.csv acaban en el bloque cfg_*, detrás de las dos de la v11 y de read_in_pages_before" {
+        // Las columnas nuevas entran delante del bloque cfg_*, que va siempre al final (ResearchBundleTest:
+        // el orden es contrato y se lee por posición). Se fija la secuencia del final entera, y que lo de antes
+        // no se haya movido. La de la v12 (G676) va detrás de las dos de la v11.
+        val cola = listOf("continued_to_end", "sitting_id", "read_in_pages_before") + ConfigCsv.HEADER
         SessionCsv.HEADER.takeLast(cola.size) shouldBe cola
         StepCsv.HEADER.takeLast(cola.size) shouldBe cola
         SessionCsv.HEADER.first() shouldBe "session_id"

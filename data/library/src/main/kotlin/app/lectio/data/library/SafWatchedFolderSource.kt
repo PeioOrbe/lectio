@@ -74,7 +74,10 @@ class SafWatchedFolderSource(
     private fun holdsRead(tree: Uri): Boolean =
         resolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission }
 
-    private fun listHeld(tree: Uri, checkActive: () -> Unit): FolderListing? {
+    private fun listHeld(
+        tree: Uri,
+        checkActive: () -> Unit,
+    ): FolderListing? {
         val rootId = DocumentsContract.getTreeDocumentId(tree)
         val folderName = displayNameOf(tree, rootId)
         val top = if (folderName == null) null else childrenOf(tree, rootId)
@@ -95,7 +98,10 @@ class SafWatchedFolderSource(
     }
 
     /** El nombre de la carpeta elegida; null si el proveedor ya no la tiene. */
-    private fun displayNameOf(tree: Uri, documentId: String): String? = resolver.query(
+    private fun displayNameOf(
+        tree: Uri,
+        documentId: String,
+    ): String? = resolver.query(
         DocumentsContract.buildDocumentUriUsingTree(tree, documentId),
         arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
         null,
@@ -104,7 +110,10 @@ class SafWatchedFolderSource(
     )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) ?: documentId else null }
 
     /** Los hijos de [parentId]; null si el proveedor no da cursor (la carpeta ya no está). */
-    private fun childrenOf(tree: Uri, parentId: String): List<FolderWalk.Child>? = resolver.query(
+    private fun childrenOf(
+        tree: Uri,
+        parentId: String,
+    ): List<FolderWalk.Child>? = resolver.query(
         DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId),
         CHILD_COLUMNS,
         null,
@@ -118,7 +127,10 @@ class SafWatchedFolderSource(
         }
     }
 
-    private fun subfolderChildren(tree: Uri, parentId: String): List<FolderWalk.Child> = try {
+    private fun subfolderChildren(
+        tree: Uri,
+        parentId: String,
+    ): List<FolderWalk.Child> = try {
         childrenOf(tree, parentId).orEmpty()
     } catch (ignored: SecurityException) {
         emptyList()

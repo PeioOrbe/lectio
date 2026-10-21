@@ -45,8 +45,8 @@ import app.lectio.domain.readInPagesBeforeAmong
  *    fichero no cuenta sesiones de entrenamiento: una tanda de cuarenta trozos son cuarenta filas y **una**
  *    sesión (docs/08 §4.1).
  *
- * `read_in_pages_before` (v12, fase 11, G676) va **detrás del bloque `cfg_*`**, al final de verdad, para no
- * mover ninguna de las columnas que ya leen los scripts: `1` si alguna lectura medida de la sesión —su paso 0
+ * `read_in_pages_before` (v12, fase 11, G676) va detrás de `sitting_id` y **delante del bloque `cfg_*`**, que
+ * sigue al final como en la v11: `1` si alguna lectura medida de la sesión —su paso 0
  * en una de un texto, cualquiera de sus pasos en una con plan— era de un trozo del que ya se habían leído
  * palabras en páginas antes de empezarla. Es la sexta causa de `excluded_from_analysis`, que la app aplica al
  * cerrar la lectura. **No se guarda en ninguna tabla**: se deduce de los pasos y los fragmentos con
@@ -97,7 +97,8 @@ object SessionCsv {
         "experiment_arm",
         "continued_to_end",
         "sitting_id",
-    ) + ConfigCsv.HEADER + "read_in_pages_before"
+        "read_in_pages_before",
+    ) + ConfigCsv.HEADER
 
     /** [readInPagesBefore] es `read_in_pages_before`, y lo calcula quien tiene los pasos delante: ver [file]. */
     fun row(
@@ -148,7 +149,8 @@ object SessionCsv {
         // Las dos de la v11, al final para no mover ninguna de las que ya leen los scripts. Ver el KDoc.
         .flag(session.continuedToEnd)
         .text(session.sittingId)
-        .build() + ConfigCsv.cells(session.config) + CsvRow().flag(readInPagesBefore).build()
+        .flag(readInPagesBefore)
+        .build() + ConfigCsv.cells(session.config)
 
     /**
      * El fichero entero. Pide los pasos y los fragmentos de todas las sesiones porque `read_in_pages_before` sale

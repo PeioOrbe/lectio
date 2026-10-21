@@ -64,11 +64,20 @@ private class Tree {
     private val children = mutableMapOf<String, MutableList<FolderWalk.Child>>()
     val asked = mutableListOf<String>()
 
-    fun dir(parent: String, name: String) = add(parent, FolderWalk.Child(name, name, DIRECTORY, isDirectory = true))
+    fun dir(
+        parent: String,
+        name: String,
+    ) = add(parent, FolderWalk.Child(name, name, DIRECTORY, isDirectory = true))
 
-    fun file(parent: String, name: String) = add(parent, FolderWalk.Child(name, name, EPUB, isDirectory = false))
+    fun file(
+        parent: String,
+        name: String,
+    ) = add(parent, FolderWalk.Child(name, name, EPUB, isDirectory = false))
 
-    fun files(parent: String, count: Int) = apply {
+    fun files(
+        parent: String,
+        count: Int,
+    ) = apply {
         repeat(count) { file(parent, "libro-${it.toString().padStart(NAME_DIGITS, '0')}.epub") }
     }
 
@@ -77,7 +86,10 @@ private class Tree {
         return children[parentId].orEmpty()
     }
 
-    private fun add(parent: String, child: FolderWalk.Child) = apply {
+    private fun add(
+        parent: String,
+        child: FolderWalk.Child,
+    ) = apply {
         children.getOrPut(parent) { mutableListOf() } += child
     }
 }

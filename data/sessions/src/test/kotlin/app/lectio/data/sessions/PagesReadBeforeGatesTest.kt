@@ -190,9 +190,10 @@ class PagesReadBeforeGatesTest {
         val out = ByteArrayOutputStream()
         RoomDataExporter(db, timingDb, clock, appVersionCode = 1).writeTo(out, ExportFormat.SESSIONS_CSV)
         val lines = String(out.toByteArray(), Charsets.UTF_8).lines().filter { it.isNotEmpty() }
-        lines.first().substringAfterLast(',') shouldBe SessionCsv.HEADER.last()
-        // la primera celda es el identificador y la última, la bandera: ninguna de las dos lleva comas
-        return lines.drop(1).associate { it.substringBefore(',') to it.substringAfterLast(',') }
+        val column = SessionCsv.HEADER.indexOf("read_in_pages_before")
+        lines.first().split(',')[column] shouldBe "read_in_pages_before"
+        // hasta esa columna ninguna celda lleva comas: el identificador, fechas, números, enums y banderas
+        return lines.drop(1).associate { it.substringBefore(',') to it.split(',')[column] }
     }
 
     /** El libro guardado: un texto propio pegado, bien extraído, de narrativa. */
