@@ -267,7 +267,10 @@ class PagesReadBeforeGatesTest {
     }
 }
 
-/** Sin fuerza: esta prueba lee `sessions.csv`, y el exportador pide de dónde sale la fuerza (fase 12) sin valor por defecto. */
+/**
+ * Sin fuerza: esta prueba lee `sessions.csv`, y el exportador pide de dónde sale la fuerza (fase 12) sin valor por
+ * defecto.
+ */
 private object NoStrength : StrengthBackup {
     override suspend fun read() = StrengthExport()
 

@@ -196,7 +196,9 @@ private fun chartColors(): ChartColors {
         label = scheme.onSurfaceVariant,
         grid = scheme.outlineVariant,
         axis = scheme.outline,
-        hatch = scheme.outline.copy(alpha = HATCH_ALPHA),
+        // Con el texto secundario y no con `outline`: desde la paleta de la fase 11, `outline` es el gris claro de los
+        // bordes, y la columna que dice «aquí falta un número» casi no se veía sobre el fondo (G890).
+        hatch = scheme.onSurfaceVariant.copy(alpha = HATCH_ALPHA),
     )
 }
 

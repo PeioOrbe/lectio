@@ -276,7 +276,8 @@ class RoomDataImporterTest {
         val completo = FullBackup.data()
         val json = comoV11(volcadoDe(completo))
 
-        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo).restore(json)
+        val informe =
+            RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo).restore(json)
 
         informe.written["texts"] shouldBe 1
         informe.written["sessions"] shouldBe 1

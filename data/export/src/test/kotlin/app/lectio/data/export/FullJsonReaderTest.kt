@@ -255,12 +255,12 @@ class FullJsonReaderTest : StringSpec({
         // interlineado pasaría, y la subida lo pisaría con el centinela, que sería adivinar.
         val completo = FullJson.dump(FullExport.data(), context)
 
-        val conColumnas = FullJsonReader.parse(comoV11(completo, quitarColumnas = false), expectedLectioSchema = 12, expectedStrengthSchema = 1)
+        val conColumnas = leerV12(comoV11(completo, quitarColumnas = false))
         conColumnas.rotaPor() shouldBe "texts"
 
         withClue("una tabla de la v12 dentro de un volcado de la v11, por esa tabla") {
             val conTabla = comoV11(FullJson.dump(ExportData(), context), quitarTablas = false)
-            FullJsonReader.parse(conTabla, expectedLectioSchema = 12, expectedStrengthSchema = 1).rotaPor() shouldBe "bookmarks"
+            leerV12(conTabla).rotaPor() shouldBe "bookmarks"
         }
         CONFIG_V12.forEach { clave ->
             listOf("sessions", "steps").forEach { tabla ->
@@ -272,7 +272,7 @@ class FullJsonReaderTest : StringSpec({
                         tablas = TABLAS_V12,
                         config = TODA_LA_CONFIG_V12 + (tabla to CONFIG_V12 - clave),
                     )
-                    FullJsonReader.parse(conClave, expectedLectioSchema = 12, expectedStrengthSchema = 1).rotaPor() shouldBe tabla
+                    leerV12(conClave).rotaPor() shouldBe tabla
                 }
             }
         }
@@ -346,7 +346,7 @@ class FullJsonReaderTest : StringSpec({
                 // `comoV10` ya quitó las cuatro; se devuelve una sola a los pasos.
                 ponerEnConfig = mapOf("steps" to mapOf("justified" to JsonPrimitive(false))),
             )
-            FullJsonReader.parse(conClave, expectedLectioSchema = 12, expectedStrengthSchema = 1).rotaPor() shouldBe "steps"
+            leerV12(conClave).rotaPor() shouldBe "steps"
         }
     }
 
@@ -519,3 +519,6 @@ private fun comoV10(
 
 private fun sinFuerza(json: String): String =
     Json.encodeToString(JsonObject.serializer(), JsonObject(Json.parseToJsonElement(json).jsonObject - "strength"))
+
+/** [json] leído por una app de la v12 con la fuerza en su v1, la de hoy. */
+private fun leerV12(json: String) = FullJsonReader.parse(json, expectedLectioSchema = 12, expectedStrengthSchema = 1)

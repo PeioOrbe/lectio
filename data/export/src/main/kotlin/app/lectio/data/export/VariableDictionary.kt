@@ -15,6 +15,7 @@ import app.lectio.core.model.StrengthDefinitions
  * no la vería nadie. Queda dicho para que quien lo edite lo sepa: las ocho frases de docs/00 §4
  * valen igual en este fichero.
  */
+@Suppress("LargeClass") // es texto: una sección por tema del paquete, y partirla separaría lo que se lee junto
 object VariableDictionary {
     /**
      * Lo que va en `README.md` dentro del `.zip`.
