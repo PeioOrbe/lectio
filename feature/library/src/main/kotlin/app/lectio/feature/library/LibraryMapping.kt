@@ -36,6 +36,11 @@ internal data class LibraryView(
     val shelf: ShelfChoice = ShelfChoice.Default,
     /** El grupo pedido; se enseña si existe en la pestaña que se ve. */
     val group: LibraryGroup? = null,
+    /**
+     * La elección explícita de la tableta (G659): manda aunque el libro ya no esté en lo que se ve —tras «Quitar», el
+     * panel enseña su aviso hasta «Volver a la biblioteca»—; null, el primero de lo que se ve.
+     */
+    val selectedId: String? = null,
     val searchOpen: Boolean = false,
     val filtersOpen: Boolean = false,
     val addOptionsOpen: Boolean = false,
@@ -125,7 +130,26 @@ internal object LibraryMapping {
             filtersOpen = view.filtersOpen,
             addOptionsOpen = view.addOptionsOpen,
             notice = view.notice,
+            selectedId = selectedOf(view, open != null, books, corpus),
         )
+    }
+
+    /**
+     * G659, la ficha al lado: en la tableta, lo elegido a propósito, esté o no en lo que se ve; si no, el primero de lo
+     * que se ve —un libro de «Libros» o del grupo abierto, o un texto del corpus—; en «Autores» y «Series» sin grupo,
+     * ninguno. En el móvil no hay panel.
+     */
+    private fun selectedOf(
+        view: LibraryView,
+        groupOpen: Boolean,
+        books: List<BookRow>,
+        corpus: List<CorpusRow>,
+    ): String? = when {
+        !view.wide -> null
+        view.selectedId != null -> view.selectedId
+        groupOpen || view.tab == LibraryTab.BOOKS -> books.firstOrNull()?.id
+        view.tab == LibraryTab.CORPUS -> corpus.firstOrNull()?.id
+        else -> null
     }
 
     /** G642: lo elegido manda; por defecto, en el móvil, «Leyendo» si hay alguno y no se busca; si no, todos. */

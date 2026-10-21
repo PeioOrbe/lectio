@@ -2,16 +2,23 @@ package app.lectio.feature.library
 
 import android.content.res.Configuration
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,6 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,7 +44,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -46,10 +57,15 @@ import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.ui.icons.LineIcons
 
 /**
- * La biblioteca en el móvil (docs/05 §6, capa E de la fase 11, la maqueta «Biblioteca en lista», al estilo ReadEra):
- * la barra con la búsqueda y «Filtrar», las cuatro pestañas —«Libros», «Autores», «Series» y «Corpus»— y «Añadir».
- * En «Libros», los estantes con su cuenta, el aviso de la carpeta vigilada y una fila por libro con su portada, su
- * lugar y cuándo se leyó; en «Corpus», los textos con los que se mide.
+ * La biblioteca (docs/05 §6, capa E de la fase 11, al estilo ReadEra): la barra con la búsqueda y «Filtrar», las
+ * cuatro pestañas —«Libros», «Autores», «Series» y «Corpus»— y «Añadir». En «Libros», los estantes, el aviso de la
+ * carpeta vigilada y los libros con su portada y su lugar; en «Corpus», los textos con los que se mide.
+ *
+ * - **En el móvil** (la maqueta «Biblioteca en lista»): una fila por libro, la búsqueda desplegada bajo la barra y
+ *   «Añadir» flotante.
+ * - **Con [wide]**, la tableta (G659, la maqueta «Tableta biblioteca y ficha»): el campo de búsqueda en la barra, la
+ *   rejilla de portadas a la izquierda y, a la derecha, [detailPane] con la ficha del libro elegido. Es una ranura
+ *   para poder capturarla con un estado de muestra; la pone la ruta.
  *
  * Sin estado (docs/02 §3.1): recibe el estado y devuelve intents. Ningún WPM (CLAUDE.md, regla 2): la lista dice
  * dónde va cada libro, un sitio y no un resultado, y el corpus da la comprensión de la primera lectura sin velocidad.
@@ -60,11 +76,13 @@ import app.lectio.core.ui.icons.LineIcons
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
+    wide: Boolean,
     onIntent: (LibraryIntent) -> Unit,
+    detailPane: (@Composable (Modifier) -> Unit)? = null,
 ) {
     Scaffold(
-        topBar = { LibraryTopBar(state, onIntent) },
-        floatingActionButton = { if (state.tab != LibraryTab.CORPUS) AddButton(onIntent) },
+        topBar = { if (wide) WideTopBar(state, onIntent) else LibraryTopBar(state, onIntent) },
+        floatingActionButton = { if (!wide && state.tab != LibraryTab.CORPUS) AddButton(onIntent) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         Column(
@@ -72,9 +90,11 @@ fun LibraryScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            if (state.searchOpen) SearchField(state.filters.query, onIntent)
+            if (state.searchOpen && !wide) SearchField(state.filters.query, onIntent)
             LibraryTabRow(state.tab, onIntent)
-            if (!state.loading) {
+            if (wide) {
+                WideLibraryBody(state, onIntent, detailPane)
+            } else if (!state.loading) {
                 // Una lista por pestaña y por grupo: cada una empieza arriba y no hereda lo rodado en otra.
                 key(state.tab, state.group?.key) {
                     LazyColumn(
@@ -105,15 +125,10 @@ private fun LibraryTopBar(
     state: LibraryUiState,
     onIntent: (LibraryIntent) -> Unit,
 ) {
-    val filtering = state.filters.genres.isNotEmpty() || state.filters.difficulty != null
     TopAppBar(
         // Una línea: la barra de Material 3 no crece, y con la letra grande un título de varias líneas se cortaría.
         title = { Text(stringResource(I18nR.string.nav_library), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = {
-            IconButton(onClick = { onIntent(LibraryIntent.Back) }) {
-                Icon(LineIcons.back, contentDescription = stringResource(I18nR.string.common_back))
-            }
-        },
+        navigationIcon = { BackButton(onIntent) },
         actions = {
             IconButton(onClick = { onIntent(LibraryIntent.ToggleSearch) }) {
                 if (state.searchOpen) {
@@ -122,21 +137,130 @@ private fun LibraryTopBar(
                     Icon(LineIcons.search, contentDescription = stringResource(R.string.library_search_open))
                 }
             }
-            IconButton(onClick = { onIntent(LibraryIntent.OpenFilters) }) {
-                Icon(
-                    LineIcons.filter,
-                    contentDescription = stringResource(
-                        if (filtering) R.string.library_filter_active else R.string.library_filter,
-                    ),
-                    tint = if (filtering) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            FilterButton(state.filters, onIntent)
         },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.background,
             scrolledContainerColor = MaterialTheme.colorScheme.background,
         ),
     )
+}
+
+/**
+ * La barra de la tableta (la maqueta): «Atrás», el título y, a la derecha, el campo de búsqueda siempre a la vista
+ * —en la tableta va dentro de la barra, no desplegado bajo ella (G662)— y «Filtrar», que la maqueta no dibuja y tiene
+ * que estar en algún sitio.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WideTopBar(
+    state: LibraryUiState,
+    onIntent: (LibraryIntent) -> Unit,
+) {
+    TopAppBar(
+        title = {
+            Text(
+                stringResource(I18nR.string.nav_library),
+                style = MaterialTheme.typography.headlineSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        navigationIcon = { BackButton(onIntent) },
+        actions = {
+            InlineSearchField(state.filters.query, onIntent)
+            FilterButton(state.filters, onIntent)
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.background,
+            scrolledContainerColor = MaterialTheme.colorScheme.background,
+        ),
+    )
+}
+
+@Composable
+private fun BackButton(onIntent: (LibraryIntent) -> Unit) {
+    IconButton(onClick = { onIntent(LibraryIntent.Back) }) {
+        Icon(LineIcons.back, contentDescription = stringResource(I18nR.string.common_back))
+    }
+}
+
+/** «Filtrar», en teja mientras hay un género o una dificultad elegidos. */
+@Composable
+private fun FilterButton(
+    filters: LibraryFilters,
+    onIntent: (LibraryIntent) -> Unit,
+) {
+    val filtering = filters.genres.isNotEmpty() || filters.difficulty != null
+    IconButton(onClick = { onIntent(LibraryIntent.OpenFilters) }) {
+        Icon(
+            LineIcons.filter,
+            contentDescription = stringResource(
+                if (filtering) R.string.library_filter_active else R.string.library_filter,
+            ),
+            tint = if (filtering) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/**
+ * El campo de búsqueda de la barra de la tableta (la maqueta): 320 dp, redondo, con la lupa delante y la equis que lo
+ * vacía cuando tiene algo. TalkBack lo nombra como el del móvil.
+ */
+@Composable
+private fun InlineSearchField(
+    query: String,
+    onIntent: (LibraryIntent) -> Unit,
+) {
+    val label = stringResource(R.string.library_search)
+    Surface(
+        shape = RoundedCornerShape(percent = 50),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier
+            .width(SEARCH_WIDTH)
+            .height(SEARCH_HEIGHT),
+    ) {
+        Row(
+            Modifier.padding(start = 14.dp, end = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                LineIcons.search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(SEARCH_ICON),
+            )
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                val style = MaterialTheme.typography.bodyLarge
+                if (query.isEmpty()) {
+                    Text(
+                        stringResource(R.string.library_search_short),
+                        style = style,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = { onIntent(LibraryIntent.QueryChanged(it)) },
+                    singleLine = true,
+                    textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = label },
+                )
+            }
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onIntent(LibraryIntent.QueryChanged("")) }) {
+                    Icon(LineIcons.close, contentDescription = stringResource(R.string.library_search_clear))
+                }
+            }
+        }
+    }
 }
 
 /** El campo de búsqueda bajo la barra, con el foco al abrirse; la equis lo vacía sin cerrarlo. */
@@ -204,9 +328,13 @@ internal fun tabLabel(tab: LibraryTab): Int = when (tab) {
 
 /** «Añadir» (la maqueta): importar un archivo, pegar un texto o vigilar una carpeta. */
 @Composable
-private fun AddButton(onIntent: (LibraryIntent) -> Unit) {
+internal fun AddButton(
+    onIntent: (LibraryIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     ExtendedFloatingActionButton(
         onClick = { onIntent(LibraryIntent.ShowAddOptions) },
+        modifier = modifier,
         icon = { Icon(LineIcons.plus, contentDescription = null) },
         text = { Text(stringResource(R.string.library_add), fontWeight = FontWeight.Bold) },
         containerColor = MaterialTheme.colorScheme.primary,
@@ -216,7 +344,7 @@ private fun AddButton(onIntent: (LibraryIntent) -> Unit) {
 
 /** Lo que salió mal al pedir algo, con su frase y «Cerrar». */
 @Composable
-private fun NoticeCard(
+internal fun NoticeCard(
     notice: LibraryNotice,
     onIntent: (LibraryIntent) -> Unit,
 ) {
@@ -265,8 +393,9 @@ internal fun LazyListScope.emptyItem(
     item(key = "empty") { EmptyMessage(empty, state, onIntent) }
 }
 
+/** El vacío de [emptyItem], también en la rejilla de la tableta. */
 @Composable
-private fun EmptyMessage(
+internal fun EmptyMessage(
     empty: LibraryEmpty,
     state: LibraryUiState,
     onIntent: (LibraryIntent) -> Unit,
@@ -334,12 +463,17 @@ internal val TOUCH_TARGET = 48.dp
 private val LIST_BOTTOM = 96.dp
 private val TAB_EDGE = 12.dp
 
+/** El campo de búsqueda de la tableta (la maqueta). */
+private val SEARCH_WIDTH = 320.dp
+private val SEARCH_HEIGHT = 48.dp
+private val SEARCH_ICON = 20.dp
+
 @Preview(name = "es", locale = "es", showBackground = true)
 @Preview(name = "en, oscuro", locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
 private fun LibraryScreenPreview() {
     LectioTheme(dynamicColor = false) {
-        LibraryScreen(state = LibrarySamples.books(), onIntent = {})
+        LibraryScreen(state = LibrarySamples.books(), wide = false, onIntent = {})
     }
 }
 
@@ -347,7 +481,7 @@ private fun LibraryScreenPreview() {
 @Composable
 private fun LibraryCorpusPreview() {
     LectioTheme(dynamicColor = false) {
-        LibraryScreen(state = LibrarySamples.corpus(), onIntent = {})
+        LibraryScreen(state = LibrarySamples.corpus(), wide = false, onIntent = {})
     }
 }
 
@@ -355,6 +489,16 @@ private fun LibraryCorpusPreview() {
 @Composable
 private fun LibraryEmptyPreview() {
     LectioTheme(dynamicColor = false) {
-        LibraryScreen(state = LibrarySamples.empty(), onIntent = {})
+        LibraryScreen(state = LibrarySamples.empty(), wide = false, onIntent = {})
+    }
+}
+
+@Preview(name = "tableta", locale = "es", widthDp = 900, heightDp = 1440, showBackground = true)
+@Composable
+private fun LibraryTabletPreview() {
+    LectioTheme(dynamicColor = false) {
+        LibraryScreen(state = LibrarySamples.tablet(), wide = true, onIntent = {}) { modifier ->
+            TextDetailScreen(DetailSamples.chapters(), onIntent = {}, modifier = modifier, embedded = true)
+        }
     }
 }

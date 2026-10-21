@@ -18,6 +18,8 @@
     <string name="library_search_open">Search</string>
     <string name="library_search_close">Close the search</string>
     <string name="library_search_clear">Clear the search</string>
+    <string name="library_search_short">Title or author</string>
+    <string name="library_pick_book">Choose a book</string>
     <!-- "Filter" (G662): genres and difficulty, no sorting; the shelves are the chips. -->
     <string name="library_filter">Filter</string>
     <string name="library_filter_active">Filter (filters are on)</string>
@@ -136,6 +138,8 @@
     <string name="library_detail_failed">The entry for this text could not be opened.</string>
     <string name="library_detail_genre">Genre</string>
     <string name="library_detail_genre_change">Change the genre</string>
+    <string name="library_detail_author_link">See their books in the library</string>
+    <string name="library_detail_series_link">See the series in the library</string>
     <string name="library_detail_genre_suggested">The app proposed it from the text measurements. If you pick one, it is saved as yours.</string>
     <string name="library_source_pasted">Pasted</string>
     <string name="library_source_txt">TXT</string>

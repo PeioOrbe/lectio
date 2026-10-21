@@ -1,5 +1,6 @@
 package app.lectio.feature.library
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,7 +74,13 @@ internal fun DetailHeader(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = if (embedded) 4.dp else 20.dp, top = 4.dp, bottom = 12.dp),
+                // en el panel no hay barra encima: el margen de arriba lo pone la cabecera (la maqueta de la tableta)
+                .padding(
+                    start = 20.dp,
+                    end = if (embedded) 4.dp else 20.dp,
+                    top = if (embedded) 20.dp else 4.dp,
+                    bottom = 12.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             BookCover(
@@ -81,27 +89,42 @@ internal fun DetailHeader(
                 describe = true,
                 headline = true,
             )
-            HeaderFacts(header, onIntent, Modifier.weight(1f))
+            HeaderFacts(header, links = content.continuous, onIntent, Modifier.weight(1f))
             if (embedded) DetailMenu(content, onIntent)
         }
         HeaderNotes(header, Modifier.padding(horizontal = 20.dp))
     }
 }
 
-/** Lo que se sabe del texto, al lado de la portada. El autor y la serie van en el color del enlace (E4 los enlaza). */
+/**
+ * Lo que se sabe del texto, al lado de la portada. Con [links] —un texto propio—, el autor y la serie son enlaces a la
+ * biblioteca en ese autor o esa serie (G661). Un curado no está en «Autores» ni en «Series», que son de los libros
+ * propios: su autor no lleva a ningún sitio y se escribe como texto.
+ */
 @Composable
 private fun HeaderFacts(
     header: TextHeader,
+    links: Boolean,
     onIntent: (TextDetailIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(header.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        header.author?.let {
-            Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+        header.author?.let { author ->
+            HeaderLink(
+                author,
+                MaterialTheme.typography.bodyLarge,
+                R.string.library_detail_author_link,
+                onClick = { onIntent(TextDetailIntent.ShowAuthor(author)) }.takeIf { links },
+            )
         }
-        header.series?.let {
-            Text(seriesText(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        header.series?.let { series ->
+            HeaderLink(
+                seriesText(series),
+                MaterialTheme.typography.bodyMedium,
+                R.string.library_detail_series_link,
+                onClick = { onIntent(TextDetailIntent.ShowSeries(series.name)) }.takeIf { links },
+            )
         }
         Text(
             factsText(header),
@@ -110,6 +133,31 @@ private fun HeaderFacts(
         )
         GenreLine(header, onIntent)
     }
+}
+
+/**
+ * El autor o la serie de la cabecera: con [onClick], un enlace del color de los enlaces, con su área de toque mínima
+ * (docs/07 §10) y lo que hace dicho a TalkBack ([action]); sin él, texto.
+ */
+@Composable
+private fun HeaderLink(
+    text: String,
+    style: TextStyle,
+    @StringRes action: Int,
+    onClick: (() -> Unit)?,
+) {
+    if (onClick == null) {
+        Text(text, style = style)
+        return
+    }
+    Text(
+        text,
+        style = style,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clickable(onClickLabel = stringResource(action), role = Role.Button, onClick = onClick),
+    )
 }
 
 /**

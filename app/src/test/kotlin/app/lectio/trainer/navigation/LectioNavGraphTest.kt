@@ -573,7 +573,8 @@ class LectioNavGraphTest {
 
     /**
      * Las dos guardas de arriba cazan las lambdas de antes del arreglo, en la ficha y en el «Medir» del lector. La
-     * del trozo era la del inicio hasta que su tarjeta dejó de leer trozo a trozo (G658); la de la ficha es la misma.
+     * del trozo era la del inicio hasta que su tarjeta dejó de leer trozo a trozo (G658); la de la ficha es la misma,
+     * y la de la ficha al lado de la biblioteca en la tableta (G659), escrita igual: la mutación cambia las dos.
      */
     @Test
     fun lasGuardasCazanUnaEntradaQueVuelveASuLambdaDeAntes() {
@@ -582,8 +583,8 @@ class LectioNavGraphTest {
             "onRead = navController::readChunk",
             "onRead = { t, s -> navController.navigate(Reader(t, s)) }",
         )
-        miswired(chunk) shouldBe listOf("TextDetail.onRead")
-        unguardedEntries(chunk).size shouldBe 1
+        miswired(chunk) shouldBe listOf("TextDetail.onRead", "Library.onRead")
+        unguardedEntries(chunk).size shouldBe 2
 
         val measure = source.mutated(
             "onMeasure = navController::readerToQuestions",
@@ -597,8 +598,9 @@ class LectioNavGraphTest {
      * Lo mismo con las conexiones del lector en páginas (fase 11), cada una escrita a mano como habría salido sin la
      * tabla. Las que entran al RSVP o a las páginas dejan además una entrada sin proteger; la de vuelta, que no
      * navega, deja el RSVP sin apuntar nada, y las páginas no sabrían dónde se paró; y la que lo retira (D15), que
-     * tampoco navega, deja en las páginas la parada de antes de «Seguir leyendo». La de las páginas está en la ficha
-     * y en la tarjeta del inicio (G658), escrita igual: la mutación cambia las dos y la guarda caza las dos.
+     * tampoco navega, deja en las páginas la parada de antes de «Seguir leyendo». La de las páginas está en la ficha,
+     * en la tarjeta del inicio (G658) y en la ficha al lado de la biblioteca (G659), escrita igual: la mutación cambia
+     * las tres y la guarda caza las tres.
      */
     @Test
     fun lasGuardasCazanLasConexionesDelLectorEnPáginasEscritasAMano() {
@@ -607,8 +609,8 @@ class LectioNavGraphTest {
             "onReadInPages = navController::readInPages",
             "onReadInPages = { navController.navigate(BookReader(it)) }",
         )
-        miswired(pages) shouldBe listOf("Home.onReadInPages", "TextDetail.onReadInPages")
-        unguardedEntries(pages).size shouldBe 2
+        miswired(pages) shouldBe listOf("Home.onReadInPages", "TextDetail.onReadInPages", "Library.onReadInPages")
+        unguardedEntries(pages).size shouldBe 3
 
         val train = source.mutated(
             "onTrainFromHere = navController::trainFromHere",
@@ -784,6 +786,19 @@ class LectioNavGraphTest {
             Wire("Reader", "onNewSitting", "withdrawPagesReturn"),
             // la biblioteca (capa E): un nuevo de la carpeta vigilada, una sola importación
             Wire("Library", "onImportWatched", "importWatched"),
+            // la ficha al lado de la biblioteca en la tableta (G659), con las mismas funciones que la ficha
+            Wire("Library", "onRead", "readChunk"),
+            Wire("Library", "onReadContinuously", "readContinuously"),
+            Wire("Library", "onReadGuided", "readGuided"),
+            Wire("Library", "onReadConventional", "readConventional", listOf("paced = false")),
+            Wire("Library", "onReadPaced", "readConventional", listOf("paced = true")),
+            Wire("Library", "onReadInPages", "readInPages"),
+            // el cuestionario del libro desde las dos fichas, uno solo aunque se toque dos veces (G660)
+            Wire("Library", "onOpenBookQuiz", "openBookQuiz"),
+            Wire("TextDetail", "onOpenBookQuiz", "openBookQuiz"),
+            // los enlaces de autor y serie de la cabecera (G661)
+            Wire("TextDetail", "onShowAuthor", "showInLibrary", listOf("author = ")),
+            Wire("TextDetail", "onShowSeries", "showInLibrary", listOf("series = ")),
         )
 
         /** Las únicas funciones que pueden navegar a esos cuatro destinos; `readPastedText` sustituye a pegar. */

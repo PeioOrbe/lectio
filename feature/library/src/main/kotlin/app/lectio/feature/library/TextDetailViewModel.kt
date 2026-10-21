@@ -164,6 +164,8 @@ class TextDetailViewModel @Inject constructor(
             TextDetailIntent.ReadContinuously,
             TextDetailIntent.ReadInPages,
             TextDetailIntent.OpenBookQuiz,
+            is TextDetailIntent.ShowAuthor,
+            is TextDetailIntent.ShowSeries,
             TextDetailIntent.Back,
             -> Unit
             // Lo demás solo abre o cierra algo, y va junto en [showOrHide]: son ocho ramas que no

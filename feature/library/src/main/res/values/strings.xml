@@ -26,6 +26,10 @@
     <string name="library_search_open">Buscar</string>
     <string name="library_search_close">Cerrar la búsqueda</string>
     <string name="library_search_clear">Borrar la búsqueda</string>
+    <!-- El campo de búsqueda de la tableta, en la barra (G662): la lupa ya dice que es una búsqueda. -->
+    <string name="library_search_short">Título o autor</string>
+    <!-- La ficha al lado, en la tableta, sin ningún libro elegido (G659). -->
+    <string name="library_pick_book">Elige un libro</string>
     <!-- «Filtrar» (G662): géneros y dificultad, sin orden; los estantes son los chips. -->
     <string name="library_filter">Filtrar</string>
     <string name="library_filter_active">Filtrar (hay filtros puestos)</string>
@@ -144,6 +148,9 @@
     <string name="library_detail_failed">No se pudo abrir la ficha de este texto.</string>
     <string name="library_detail_genre">Género</string>
     <string name="library_detail_genre_change">Cambiar el género</string>
+    <!-- Los enlaces de la cabecera (G661), dichos a TalkBack: llevan a la biblioteca en ese autor o esa serie. -->
+    <string name="library_detail_author_link">Ver sus libros en la biblioteca</string>
+    <string name="library_detail_series_link">Ver la serie en la biblioteca</string>
     <string name="library_detail_genre_suggested">Lo propuso la app a partir de las medidas del texto. Si eliges uno, se guarda como tuyo.</string>
     <string name="library_source_pasted">Pegado</string>
     <string name="library_source_txt">TXT</string>

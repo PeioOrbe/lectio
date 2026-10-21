@@ -124,8 +124,9 @@ class ReachableDestinationsTest {
      * comprobación de huérfanos pasaría— y no usable: para ver las preguntas de lo leído del libro habría que
      * llegar a su final. Es [elPanelSeAbreDesdeElInicioYNoSoloAlTerminarUnaSesión] con otro destino.
      *
-     * La de la ficha y la del resumen se escriben con el mismo nombre, `onOpenBookQuiz`, así que buscar solo el
-     * nombre no las distingue; se busca **dentro del bloque de la ficha** ([TEXT_DETAIL_TO_BOOK_QUIZ]), y
+     * La de la ficha y la del resumen se escriben con el mismo nombre, `onOpenBookQuiz`, y la de la ficha al lado de
+     * la biblioteca en la tableta también (G659), así que buscar solo el nombre no las distingue; se busca **dentro
+     * del bloque de la ficha** ([TEXT_DETAIL_TO_BOOK_QUIZ]), y
      * [sinLaEntradaDeLaFichaElCuestionarioSigueAlcanzablePeroEstoLoVe] comprueba que las otras no la tapan.
      */
     @Test
@@ -175,17 +176,18 @@ class ReachableDestinationsTest {
      * `launchSingleTop`; la del resumen de la tanda, no, y su `popUpTo<Reader>` no la protegía: el segundo toque
      * llega con el lector ya fuera de la pila y no encuentra nada que quitar.
      *
-     * Se mira **cada** `onOpenBookQuiz = {` de `:app`, no uno: las dos se llaman igual y una comprobación que se
-     * conformara con encontrar `launchSingleTop` en alguna pasaría con la del lector sin él, que es el defecto.
-     * Siguen siendo dos porque la tercera, la del lector en páginas, se pasa **por referencia**
-     * (`onOpenQuiz = navController::openQuizOverPages`), y la mira
+     * Se mira **cada** `onOpenBookQuiz = {` de `:app`, no uno: una comprobación que se conformara con encontrar
+     * `launchSingleTop` en alguna pasaría con la del lector sin él, que es el defecto. Queda una sola lambda, la del
+     * resumen: las dos fichas —la de pantalla completa y la de al lado de la biblioteca— pasan `openBookQuiz` **por
+     * referencia** (G660), y la del lector en páginas, `openQuizOverPages`; a esas funciones las miran
+     * [laEntradaDeLasFichasAlCuestionarioNoApilaDosAunqueSeToqueDosVeces] y
      * [elCuestionarioSobreLasPáginasNoApilaDosAunqueSeToqueDosVeces].
      */
     @Test
-    fun lasDosEntradasAlCuestionarioDelLibroNoApilanDosAunqueSeToqueDosVeces() {
+    fun laEntradaDelResumenAlCuestionarioDelLibroNoApilaDosAunqueSeToqueDosVeces() {
         val entries = bookQuizEntries(navigationSource())
-        withClue("se esperaban las dos lambdas, la de la ficha y la del resumen de la tanda: $entries") {
-            entries.size shouldBe 2
+        withClue("se esperaba una sola lambda, la del resumen de la tanda: $entries") {
+            entries.size shouldBe 1
             entries.count { READER_POP_UP in it } shouldBe 1
         }
         entries.forEach { entry ->
@@ -196,8 +198,8 @@ class ReachableDestinationsTest {
     }
 
     /**
-     * Y que la comprobación de arriba **ve** una entrada sin la protección: se le quita `launchSingleTop` solo a
-     * la del resumen de la tanda —la que no lo tenía— y tiene que quedar exactamente una protegida, la de la ficha.
+     * Y que la comprobación de arriba **ve** una entrada sin la protección: se le quita `launchSingleTop` a la del
+     * resumen de la tanda —la que no lo tenía— y tiene que salir desprotegida.
      */
     @Test
     fun laGuardaDelDobleToqueCazaLaEntradaDelLectorSinLaunchSingleTop() {
@@ -207,8 +209,33 @@ class ReachableDestinationsTest {
         withClue("no se encontró el launchSingleTop del lector que quitar: esto no estaría probando nada") {
             unprotected shouldNotBe source
         }
-        withClue("sin él, la del lector tiene que salir desprotegida y la de la ficha seguir protegida") {
-            bookQuizEntries(unprotected).map { SINGLE_TOP.containsMatchIn(it) } shouldBe listOf(true, false)
+        withClue("sin él, la del lector tiene que salir desprotegida") {
+            bookQuizEntries(unprotected).map { SINGLE_TOP.containsMatchIn(it) } shouldBe listOf(false)
+        }
+    }
+
+    /**
+     * **Las dos fichas abren el cuestionario por `openBookQuiz`** (G660), que lleva `launchSingleTop`: es lo único que
+     * impide que un doble toque en la tarjeta apile dos, porque desde la ficha no hay nada que quitar de debajo.
+     */
+    @Test
+    fun laEntradaDeLasFichasAlCuestionarioNoApilaDosAunqueSeToqueDosVeces() {
+        withClue("sin launchSingleTop, un doble toque en la tarjeta de la ficha apila dos cuestionarios del libro") {
+            isSingleTopQuiz(navigationSource(), FROM_DETAIL) shouldBe true
+        }
+    }
+
+    /** La comprobación de arriba **ve** la función sin la protección, que es como habría salido escrita a mano. */
+    @Test
+    fun laGuardaDelDobleToqueCazaElCuestionarioDeLasFichasSinLaunchSingleTop() {
+        val source = navigationSource()
+        val body = source.functionBody(FROM_DETAIL)
+        val unprotected = source.replace(body, SINGLE_TOP.replace(body, ""))
+        withClue("no se encontró el launchSingleTop de $FROM_DETAIL que quitar: esto no estaría probando nada") {
+            unprotected shouldNotBe source
+        }
+        withClue("sin él, la guarda tiene que dar la entrada por desprotegida") {
+            isSingleTopQuiz(unprotected, FROM_DETAIL) shouldBe false
         }
     }
 
@@ -221,7 +248,7 @@ class ReachableDestinationsTest {
     @Test
     fun elCuestionarioSobreLasPáginasNoApilaDosAunqueSeToqueDosVeces() {
         withClue("sin launchSingleTop, un doble toque en las preguntas desde las páginas apila dos cuestionarios") {
-            overPagesIsSingleTop(navigationSource()) shouldBe true
+            isSingleTopQuiz(navigationSource(), OVER_PAGES) shouldBe true
         }
     }
 
@@ -235,7 +262,7 @@ class ReachableDestinationsTest {
             unprotected shouldNotBe source
         }
         withClue("sin él, la guarda tiene que dar la entrada por desprotegida") {
-            overPagesIsSingleTop(unprotected) shouldBe false
+            isSingleTopQuiz(unprotected, OVER_PAGES) shouldBe false
         }
     }
 
@@ -278,10 +305,16 @@ class ReachableDestinationsTest {
         }
     }
 
-    /** El cuerpo de `openQuizOverPages` abre el cuestionario y lleva `launchSingleTop`. */
-    private fun overPagesIsSingleTop(source: String): Boolean {
-        val body = source.functionBody(OVER_PAGES)
-        return OVER_PAGES_NAVIGATE.containsMatchIn(body) && SINGLE_TOP.containsMatchIn(body)
+    /**
+     * El cuerpo de la función [name] —`openQuizOverPages` u `openBookQuiz`— abre el cuestionario y lleva
+     * `launchSingleTop`.
+     */
+    private fun isSingleTopQuiz(
+        source: String,
+        name: String,
+    ): Boolean {
+        val body = source.functionBody(name)
+        return BOOK_QUIZ_NAVIGATE.containsMatchIn(body) && SINGLE_TOP.containsMatchIn(body)
     }
 
     /** El cuerpo de `fun NavController.[name](…)`, de su primera llave a la que la cierra. */
@@ -398,21 +431,24 @@ class ReachableDestinationsTest {
         val HOME_TO_EXPERIMENTS = Regex("""onOpenExperiments\s*=\s*\{[^}]*navigate\s*\(\s*Experiments\s*\)""")
 
         /**
-         * La entrada al cuestionario del libro **desde la ficha**: `onOpenBookQuiz` con `navigate(BookQuiz(…))`
-         * dentro del bloque `composable<TextDetail>`, sin pasar al destino siguiente.
+         * La entrada al cuestionario del libro **desde la ficha**: `onOpenBookQuiz` dentro del bloque
+         * `composable<TextDetail>`, sin pasar al destino siguiente, por la referencia `navController::openBookQuiz`
+         * (G660) o desde una lambda que la llama.
          *
          * El nombre solo no basta: `composable<Reader>` escribe ese mismo parámetro para la oferta del final del
-         * libro, que existe solo al acabarlo. Lo que las distingue es **dónde están**, así que el recorrido desde
-         * `composable<TextDetail>` no puede cruzar otro `composable<`.
+         * libro, que existe solo al acabarlo, y `composable<Library>` para la ficha al lado de la tableta, que en el
+         * móvil no está. Lo que las distingue es **dónde están**, así que el recorrido desde `composable<TextDetail>`
+         * no puede cruzar otro `composable<`.
          */
-        val TEXT_DETAIL_TO_BOOK_QUIZ =
-            Regex("""$IN_TEXT_DETAIL$BOOK_QUIZ_ARGUMENT\{[^}]*navigate\s*\(\s*BookQuiz\s*\(""")
+        val TEXT_DETAIL_TO_BOOK_QUIZ = Regex(
+            """$IN_TEXT_DETAIL$BOOK_QUIZ_ARGUMENT(?:navController::$FROM_DETAIL\b|\{[^}]*\b$FROM_DETAIL\s*\()""",
+        )
 
         /**
-         * La entrada de la ficha, con lo que la precede en su bloque en el grupo 1: borrarla es sustituir todo por
-         * ese grupo. Solo la usa [sinLaEntradaDeLaFichaElCuestionarioSigueAlcanzablePeroEstoLoVe].
+         * La línea de la entrada de la ficha, con lo que la precede en su bloque en el grupo 1: borrarla es sustituir
+         * todo por ese grupo. Solo la usa [sinLaEntradaDeLaFichaElCuestionarioSigueAlcanzablePeroEstoLoVe].
          */
-        val DETAIL_BOOK_QUIZ_ENTRY = Regex("""($IN_TEXT_DETAIL)$BOOK_QUIZ_ARGUMENT\{[^}]*\},?""")
+        val DETAIL_BOOK_QUIZ_ENTRY = Regex("""($IN_TEXT_DETAIL)$BOOK_QUIZ_ARGUMENT[^\n]*\n""")
 
         /** Desde `composable<TextDetail>` hasta lo que siga, sin cruzar el `composable<` del destino siguiente. */
         const val IN_TEXT_DETAIL = """composable<TextDetail>(?:(?!composable<)[\s\S])*?"""
@@ -431,7 +467,10 @@ class ReachableDestinationsTest {
         /** La entrada al cuestionario desde el lector en páginas (fase 11), que lo abre encima. */
         const val OVER_PAGES = "openQuizOverPages"
 
-        val OVER_PAGES_NAVIGATE = Regex("""navigate\s*\(\s*BookQuiz\s*\(""")
+        /** La entrada al cuestionario desde las dos fichas (G660), que lo abre encima. */
+        const val FROM_DETAIL = "openBookQuiz"
+
+        val BOOK_QUIZ_NAVIGATE = Regex("""navigate\s*\(\s*BookQuiz\s*\(""")
 
         /**
          * «Leer en páginas» **desde la ficha**: `onReadInPages` llama a `readInPages` dentro del bloque

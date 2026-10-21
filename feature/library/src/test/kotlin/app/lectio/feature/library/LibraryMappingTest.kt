@@ -120,6 +120,24 @@ class LibraryMappingTest : StringSpec({
         tablet.chips.single { it.selected }.shelf shouldBe null
     }
 
+    "en la tableta, sin elección se ve el primero de lo que se ve, y lo elegido aguanta aunque se quite (G659)" {
+        val books = listOf(entry("r1", lastReadAt = daysAgo(1)), entry("p1"))
+        state(books).selectedId shouldBe null
+        state(books, view = LibraryView(wide = true)).selectedId shouldBe "r1"
+
+        val chosen = LibraryView(wide = true, selectedId = "p1")
+        state(books, view = chosen).selectedId shouldBe "p1"
+        withClue("tras «Quitar», el panel sigue con su aviso hasta «Volver a la biblioteca», y no salta al primero") {
+            state(listOf(books.first()), view = chosen).selectedId shouldBe "p1"
+        }
+        withClue("«Autores» sin grupo abierto no elige nada: el panel dice «Elige un libro»") {
+            state(books, view = LibraryView(wide = true, tab = LibraryTab.AUTHORS)).selectedId shouldBe null
+        }
+        val corpus = listOf(CorpusEntry(curated("c1"), CorpusState.UNREAD, first = null, reservation = null))
+        val inCorpus = LibraryView(wide = true, tab = LibraryTab.CORPUS)
+        state(books, corpus = corpus, view = inCorpus).selectedId shouldBe "c1"
+    }
+
     "cada estante dice lo suyo: capítulo y barra leyendo, «Por leer», y el mes de la última lectura" {
         val reading = entry("r1", source = TextSource.EPUB, chunkCount = 3, chunksRead = 1, lastReadAt = daysAgo(1))
         val toRead = entry("p1")

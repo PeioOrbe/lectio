@@ -134,6 +134,37 @@ class LibraryViewModel internal constructor(
         scanFolder(force = false)
     }
 
+    /**
+     * La ruta dice si la ventana es ancha (G642, G659): en la tableta, cuatro chips sin cuenta con «Todos» por
+     * defecto y la ficha al lado del libro elegido.
+     */
+    fun setWide(wide: Boolean) {
+        view.update { it.copy(wide = wide) }
+    }
+
+    /**
+     * La tableta elige [textId] para la ficha al lado (G659), sin navegar, y la elección se respeta aunque el libro
+     * deje de estar en lo que se ve: tras «Quitar», el panel sigue con su aviso. null vuelve al primero de lo que se
+     * ve, que es lo que hace «Volver a la biblioteca» desde ese aviso.
+     */
+    fun select(textId: String?) {
+        view.update { it.copy(selectedId = textId) }
+    }
+
+    /**
+     * Los enlaces de autor y serie de la ficha al lado, en la tableta (G661): la pestaña de ese autor o esa serie con
+     * su grupo abierto, sin navegar. El libro de la ficha queda elegido: sin eso, el panel saltaría al primero del
+     * grupo, que puede ser otro.
+     */
+    fun showGroup(
+        author: String?,
+        series: String?,
+    ) {
+        val target = initialView(author, series)
+        val shown = uiState.value.selectedId
+        view.update { it.copy(tab = target.tab, group = target.group, selectedId = it.selectedId ?: shown) }
+    }
+
     @Suppress("CyclomaticComplexMethod") // un caso por intent, sin lógica anidada
     fun onIntent(intent: LibraryIntent) {
         when (intent) {
@@ -179,7 +210,7 @@ class LibraryViewModel internal constructor(
                 view.update { it.copy(watchedOpen = false) }
                 markSeen((scan.value as? WatchedScan.Found)?.readable.orEmpty().map { it.documentId })
             }
-            // Los resuelve la navegación, no el estado.
+            // Los resuelve la ruta: la navegación en el móvil y, en la tableta, [select] (G659).
             is LibraryIntent.OpenText, LibraryIntent.Back -> Unit
         }
     }
@@ -247,20 +278,6 @@ class LibraryViewModel internal constructor(
             }
     }
 
-    /**
-     * [block], sin dejar que un fallo suba a `viewModelScope`: se registra con [what] y da null. La cancelación sí se
-     * relanza.
-     */
-    private suspend fun <T> attempt(
-        what: String,
-        block: suspend () -> T,
-    ): T? = runCatching { block() }
-        .onFailure { failure ->
-            if (failure is CancellationException) throw failure
-            warn(what, failure)
-        }
-        .getOrNull()
-
     internal companion object {
         /** Las claves de `Library(author, series)` en el `SavedStateHandle`: los nombres de sus campos en `:app`. */
         const val AUTHOR = "author"
@@ -287,6 +304,20 @@ class LibraryViewModel internal constructor(
             )
             else -> LibraryView()
         }
+
+        /**
+         * [block], sin dejar que un fallo suba a `viewModelScope`: se registra con [what] y da null. La cancelación sí
+         * se relanza.
+         */
+        private suspend fun <T> attempt(
+            what: String,
+            block: suspend () -> T,
+        ): T? = runCatching { block() }
+            .onFailure { failure ->
+                if (failure is CancellationException) throw failure
+                warn(what, failure)
+            }
+            .getOrNull()
 
         private fun warn(
             what: String,

@@ -17,11 +17,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Capturas de la biblioteca en el móvil (docs/10 §156b, §5 del diseño de la capa E): «Libros» como la maqueta
+ * Capturas de la biblioteca (docs/10 §156b, §5 del diseño de la capa E). En el móvil: «Libros» como la maqueta
  * «Biblioteca en lista», con el aviso de la carpeta; la misma con la letra al 200 % (G672); «Corpus» con dos
- * reservados; y el vacío dentro de «Libros», con las pestañas a la vista (G674). Los estados salen de
- * [LibrarySamples], los mismos que las previsualizaciones, y solo con portadas generadas: la real se descodifica en
- * otro hilo y la captura podría salir antes o después de que llegue.
+ * reservados; y el vacío dentro de «Libros», con las pestañas a la vista (G674). En la tableta, la rejilla con la ficha
+ * al lado (G659). Los estados salen de [LibrarySamples] y `DetailSamples`, los mismos que las previsualizaciones, y
+ * solo con portadas generadas: la real se descodifica en otro hilo y la captura podría salir antes o después de que
+ * llegue.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav")
@@ -32,7 +33,7 @@ class LibraryScreenshotTest {
 
     @Test
     fun bibliotecaEnLista() {
-        capture("library_books") { LibraryScreen(LibrarySamples.books(), onIntent = {}) }
+        capture("library_books") { LibraryScreen(LibrarySamples.books(), wide = false, onIntent = {}) }
     }
 
     /**
@@ -42,18 +43,33 @@ class LibraryScreenshotTest {
     @Test
     fun bibliotecaEnListaConLetraGrande() {
         capture("library_books_large_font", fontScale = LARGE_FONT_SCALE) {
-            LibraryScreen(LibrarySamples.books(), onIntent = {})
+            LibraryScreen(LibrarySamples.books(), wide = false, onIntent = {})
         }
     }
 
     @Test
     fun elCorpusAparte() {
-        capture("library_corpus") { LibraryScreen(LibrarySamples.corpus(), onIntent = {}) }
+        capture("library_corpus") { LibraryScreen(LibrarySamples.corpus(), wide = false, onIntent = {}) }
     }
 
     @Test
     fun bibliotecaVacia() {
-        capture("library_empty") { LibraryScreen(LibrarySamples.empty(), onIntent = {}) }
+        capture("library_empty") { LibraryScreen(LibrarySamples.empty(), wide = false, onIntent = {}) }
+    }
+
+    /**
+     * La maqueta «Tableta biblioteca y ficha» (G659): la barra con el campo de búsqueda, «Todos» elegido con los
+     * chips sin cuenta (G642), la rejilla con el libro elegido marcado, «Añadir» abajo a la derecha y la ficha al lado,
+     * con los enlaces de autor y serie. La tableta es la de las capturas del lector cómodo.
+     */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun tabletaConLaFichaAlLado() {
+        capture("library_tablet") {
+            LibraryScreen(LibrarySamples.tablet(), wide = true, onIntent = {}) { modifier ->
+                TextDetailScreen(DetailSamples.chapters(), onIntent = {}, modifier = modifier, embedded = true)
+            }
+        }
     }
 
     private fun capture(
@@ -81,3 +97,6 @@ class LibraryScreenshotTest {
 
 /** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
 private const val LARGE_FONT_SCALE = 2f
+
+/** La tableta en vertical, la de `RichPageScreenshotTest` de `:feature:bookreader` (§5 del diseño de la capa E). */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

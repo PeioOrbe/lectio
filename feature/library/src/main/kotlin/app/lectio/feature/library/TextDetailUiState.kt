@@ -345,6 +345,15 @@ sealed interface TextDetailIntent {
 
     data object CloseBibliography : TextDetailIntent
 
+    /**
+     * El enlace del autor en la cabecera (G661): la biblioteca en ese autor, con [author] tal como lo dice la ficha. Lo
+     * resuelve la navegación; en la tableta, la pestaña de al lado.
+     */
+    data class ShowAuthor(val author: String) : TextDetailIntent
+
+    /** El enlace de la serie en la cabecera (G661), como [ShowAuthor], con el nombre de la serie sin su número. */
+    data class ShowSeries(val series: String) : TextDetailIntent
+
     data object AskRemove : TextDetailIntent
 
     data object CancelRemove : TextDetailIntent

@@ -158,6 +158,7 @@ class TextDetailRouteTest {
     private val continuous = mutableListOf<String>()
     private val quizzes = mutableListOf<String>()
     private val pages = mutableListOf<Pair<String, Int?>>()
+    private val links = mutableListOf<String>()
 
     @Test
     fun enUnTextoPropioSeguirLeyendoAbreLasPaginasYEntrenarElRsvpDeCorrido() {
@@ -245,6 +246,19 @@ class TextDetailRouteTest {
         pages.shouldBeEmpty()
     }
 
+    /** G661: el autor y la serie de un texto propio llevan a la biblioteca en ese autor y en esa serie. */
+    @Test
+    fun elAutorYLaSerieAbrenLaBibliotecaEnEllos() {
+        val text = Fixtures.text(isCurated = false).copy(author = GALDOS, series = "Episodios nacionales")
+        show(text, FakeSessionRepository(emptyList()))
+
+        compose.onNodeWithText(GALDOS).performClick()
+        compose.onNodeWithText("Episodios nacionales").performClick()
+        compose.waitForIdle()
+
+        links shouldContainExactly listOf("author:$GALDOS", "series:Episodios nacionales")
+    }
+
     @Test
     fun elBotonDeLaTarjetaAbreElCuestionarioDelLibro() {
         show(
@@ -291,6 +305,8 @@ class TextDetailRouteTest {
                     onReadContinuously = actions.onReadContinuously,
                     onReadInPages = actions.onReadInPages,
                     onOpenBookQuiz = actions.onOpenBookQuiz,
+                    onShowAuthor = actions.onShowAuthor,
+                    onShowSeries = actions.onShowSeries,
                     onBack = actions.onBack,
                     viewModel = viewModel,
                 )
@@ -308,6 +324,9 @@ class TextDetailRouteTest {
         onReadContinuously = { continuous += it },
         onReadInPages = { textId, bodyOffset -> pages += textId to bodyOffset },
         onOpenBookQuiz = { quizzes += it },
+        onShowAuthor = { links += "author:$it" },
+        onShowSeries = { links += "series:$it" },
+        onRemoving = {},
         onBack = {},
     )
 }
@@ -348,3 +367,4 @@ private const val CONVENTIONAL = "Leer sin ritmo impuesto"
 private const val PACED = "Leer con marcapasos"
 private const val GUIDED = "Fijaciones guiadas"
 private const val BASELINE_NOTICE = "Reservado para la línea base"
+private const val GALDOS = "Benito Pérez Galdós"

@@ -28,13 +28,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -74,17 +77,21 @@ internal fun LazyListScope.bookItems(
     }
 }
 
-/** Los estantes (G642): el elegido en tinta, los demás con borde; tocar el elegido enseña todos. */
+/**
+ * Los estantes (G642): el elegido en tinta, los demás con borde; tocar el elegido enseña todos. [edge] es el margen de
+ * los lados: el de la lista del móvil, o el de la rejilla de la tableta (G659).
+ */
 @Composable
-private fun ShelfChips(
+internal fun ShelfChips(
     chips: List<ShelfChip>,
     onIntent: (LibraryIntent) -> Unit,
+    edge: Dp = LIST_EDGE,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            .padding(start = edge, end = edge, top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         chips.forEach { chip ->
@@ -127,12 +134,13 @@ internal fun shelfName(shelf: Shelf): Int = when (shelf) {
 
 /**
  * El aviso de la carpeta vigilada (§3.4), bajo los chips: los nuevos con «Ver», el tope del recorrido si se cortó
- * (G648), o que la carpeta ya no se puede leer con «Elegir».
+ * (G648), o que la carpeta ya no se puede leer con «Elegir». [edge], como en [ShelfChips].
  */
 @Composable
-private fun WatchedBannerCard(
+internal fun WatchedBannerCard(
     banner: WatchedBanner,
     onIntent: (LibraryIntent) -> Unit,
+    edge: Dp = LIST_EDGE,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -140,7 +148,7 @@ private fun WatchedBannerCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = edge, vertical = 8.dp),
     ) {
         Row(
             Modifier.padding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
@@ -283,17 +291,22 @@ private fun FormatBadge(format: String) {
 }
 
 /**
- * Dónde va el libro (G643). «Cap. 7 de 18» se lee entero en TalkBack («Capítulo 7 de 18»): la abreviatura es para la
- * vista.
+ * Dónde va el libro (G643), en la fila y en la rejilla de la tableta. «Cap. 7 de 18» se lee entero en TalkBack
+ * («Capítulo 7 de 18»): la abreviatura es para la vista.
  */
 @Composable
-private fun WhereText(where: BookWhere) {
+internal fun WhereText(
+    where: BookWhere,
+    style: TextStyle = MaterialTheme.typography.bodySmall,
+    color: Color = Color.Unspecified,
+) {
     val spoken = (where as? BookWhere.Chapter)?.let {
         stringResource(R.string.library_where_chapter_spoken, it.number, it.of)
     }
     Text(
         whereText(where),
-        style = MaterialTheme.typography.bodySmall,
+        style = style,
+        color = color,
         modifier = if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier,
     )
 }
@@ -340,6 +353,9 @@ private fun whenText(lastRead: LastRead): String = when (lastRead) {
 private fun appLocale(): Locale = LocalContext.current.resources.configuration.locales[0]
 
 private val ROW_COVER_WIDTH = 64.dp
+
+/** El margen de los lados de la lista del móvil. */
+private val LIST_EDGE = 16.dp
 private const val PERCENT = 100f
 private val BADGE_SPACING = 0.04.em
 

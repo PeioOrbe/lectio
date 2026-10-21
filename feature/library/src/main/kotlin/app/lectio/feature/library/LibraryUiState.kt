@@ -54,6 +54,11 @@ data class LibraryUiState(
     val addOptionsOpen: Boolean = false,
     /** Lo que salió mal en algo que se pidió (elegir la carpeta, descartar un nuevo), hasta que se cierra. */
     val notice: LibraryNotice? = null,
+    /**
+     * El texto de la ficha al lado, en la tableta (G659): el elegido, o el primero de lo que se ve; null sin nada que
+     * enseñar —el panel dice «Elige un libro»— y siempre en el móvil, que no tiene panel.
+     */
+    val selectedId: String? = null,
 )
 
 /** Las pestañas de la biblioteca, en este orden. */
@@ -318,7 +323,7 @@ sealed interface LibraryIntent {
 
     data object DismissNotice : LibraryIntent
 
-    /** La ficha del texto (la navegación). */
+    /** Móvil: la ficha del texto (la navegación). Tableta: lo elige para la ficha al lado, sin navegar (G659). */
     data class OpenText(val textId: String) : LibraryIntent
 
     /** El «Atrás» de la barra: cierra el grupo, después la búsqueda, y solo entonces sale (G662). */

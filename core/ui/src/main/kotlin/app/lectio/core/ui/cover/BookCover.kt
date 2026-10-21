@@ -1,3 +1,6 @@
+// El fichero se llama como el composable que lo justifica, BookCover, y no como su único tipo, CoverUi.
+@file:Suppress("MatchingDeclarationName")
+
 package app.lectio.core.ui.cover
 
 import androidx.compose.foundation.Image
@@ -103,7 +106,7 @@ fun BookCover(
                 if (width < THUMBNAIL_MAX_WIDTH) {
                     InitialFace(cover, width)
                 } else {
-                    GeneratedFace(cover, metrics, finished)
+                    GeneratedFace(cover, metrics, finished, clearOfBadge = format != null)
                 }
             }
             if (format != null) FormatBadge(format, metrics, Modifier.align(Alignment.TopEnd))
@@ -134,20 +137,30 @@ private fun InitialFace(
     }
 }
 
-/** La cara de la portada generada: el título arriba, que se corta con «…» si no cabe, y el pie abajo. */
+/**
+ * La cara de la portada generada: el título arriba, que se corta con «…» si no cabe, y el pie abajo. Con
+ * [clearOfBadge], el título empieza debajo de la insignia del formato: a su lado, un título de una palabra larga
+ * («La Regenta», «Los pazos de») pasaba por debajo de ella.
+ */
 @Composable
 private fun GeneratedFace(
     cover: CoverUi,
     metrics: CoverMetrics,
     finished: Boolean,
+    clearOfBadge: Boolean,
 ) {
+    val top = if (clearOfBadge) {
+        metrics.badgeOffset + metrics.badgeText * BADGE_LINE_FACTOR + BADGE_VERTICAL_PADDING * 2 + metrics.gap
+    } else {
+        metrics.top
+    }
     Column(
         Modifier
             .fillMaxSize()
             .padding(
                 start = metrics.side,
                 end = metrics.side,
-                top = metrics.top,
+                top = top,
                 bottom = if (finished) metrics.band + metrics.gap else metrics.bottom,
             ),
     ) {
@@ -340,6 +353,9 @@ private val ELEVATION = Linear(0f, 0.02f)
 private val TITLE_LINE_HEIGHT = 1.15.em
 private val CAPTION_LINE = 1.2.em
 private val BADGE_LINE = 1.2.em
+
+/** El alto de la línea de la insignia en veces su letra: [BADGE_LINE] en dp, para dejar el título debajo. */
+private const val BADGE_LINE_FACTOR = 1.2f
 private val BADGE_SPACING = 0.04.em
 private val BADGE_VERTICAL_PADDING = 1.dp
 

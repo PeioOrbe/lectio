@@ -15,6 +15,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * [TextDetailHost]. Los usan la ruta del móvil y la ficha al lado de la biblioteca en la tableta (G659), que navegan
  * igual: así no hay dos repartos de los mismos botones que se separen sin que nadie lo note.
  *
+ * - [onShowAuthor] y [onShowSeries], los enlaces de la cabecera (G661): la biblioteca en ese autor o esa serie; en la
+ *   tableta, la pestaña de al lado, sin navegar.
+ * - [onRemoving]: se va a quitar el texto. La tableta fija ahí la elección (G659), para que el aviso de quitado no
+ *   salte a otro libro en cuanto el quitado deja de estar en la lista; la ficha a pantalla completa no tiene nada que
+ *   fijar.
+ * - [onBack]: «Atrás», y «Volver a la biblioteca» tras quitarlo.
+ *
  * Ninguno lleva valor por defecto: una ficha cableada sin uno compilaría con un botón que no hace nada.
  */
 // un callback por destino de la ficha, cada uno con su nombre: agruparlos los escondería
@@ -27,6 +34,9 @@ internal class TextDetailActions(
     val onReadContinuously: (textId: String) -> Unit,
     val onReadInPages: (textId: String, bodyOffset: Int?) -> Unit,
     val onOpenBookQuiz: (textId: String) -> Unit,
+    val onShowAuthor: (author: String) -> Unit,
+    val onShowSeries: (series: String) -> Unit,
+    val onRemoving: (textId: String) -> Unit,
     val onBack: () -> Unit,
 ) {
     /**
@@ -38,16 +48,34 @@ internal class TextDetailActions(
         intent: TextDetailIntent,
     ) {
         when (intent) {
-            is TextDetailIntent.OpenChunk -> onRead(textId, intent.segmentId)
-            is TextDetailIntent.ReadConventional -> onReadConventional(textId, intent.segmentId)
-            is TextDetailIntent.ReadGuided -> onReadGuided(textId, intent.segmentId)
-            is TextDetailIntent.ReadPaced -> onReadPaced(textId, intent.segmentId)
+            is TextDetailIntent.OpenChunk,
+            is TextDetailIntent.ReadConventional,
+            is TextDetailIntent.ReadGuided,
+            is TextDetailIntent.ReadPaced,
+            -> readChunk(textId, intent)
             TextDetailIntent.ReadContinuously -> onReadContinuously(textId)
             TextDetailIntent.ReadInPages -> onReadInPages(textId, null)
             is TextDetailIntent.OpenChapter -> onReadInPages(textId, intent.bodyStart)
             is TextDetailIntent.OpenMark -> onReadInPages(textId, intent.bodyOffset)
             TextDetailIntent.OpenBookQuiz -> onOpenBookQuiz(textId)
+            is TextDetailIntent.ShowAuthor -> onShowAuthor(intent.author)
+            is TextDetailIntent.ShowSeries -> onShowSeries(intent.series)
+            TextDetailIntent.AskRemove, TextDetailIntent.ConfirmRemove -> onRemoving(textId)
             TextDetailIntent.Back -> onBack()
+            else -> Unit
+        }
+    }
+
+    /** Un trozo con sus preguntas («Medir», «Repetir») o en uno de los tres modos, sobre el mismo trozo (G669). */
+    private fun readChunk(
+        textId: String,
+        intent: TextDetailIntent,
+    ) {
+        when (intent) {
+            is TextDetailIntent.OpenChunk -> onRead(textId, intent.segmentId)
+            is TextDetailIntent.ReadConventional -> onReadConventional(textId, intent.segmentId)
+            is TextDetailIntent.ReadGuided -> onReadGuided(textId, intent.segmentId)
+            is TextDetailIntent.ReadPaced -> onReadPaced(textId, intent.segmentId)
             else -> Unit
         }
     }

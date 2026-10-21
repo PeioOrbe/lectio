@@ -49,9 +49,9 @@ internal fun LazyListScope.groupsTab(
     }
 }
 
-/** El grupo abierto: «‹ Autores» para volver a la lista y su nombre. */
+/** El grupo abierto: «‹ Autores» para volver a la lista y su nombre; también encima de la rejilla de la tableta. */
 @Composable
-private fun GroupHeader(
+internal fun GroupHeader(
     tab: LibraryTab,
     group: LibraryGroup,
     onIntent: (LibraryIntent) -> Unit,

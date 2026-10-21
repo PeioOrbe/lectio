@@ -160,6 +160,19 @@ internal fun NavGraphBuilder.lectioGraph(
             onImportWatched = navController::importWatched,
             onPasteText = { navController.navigate(Import()) },
             onBack = { navController.goBackFrom<Library>() },
+            // La ficha al lado, en la tableta (G659): sus botones navegan como los de la ficha a pantalla completa, por
+            // las mismas funciones, encima de la biblioteca; atrás vuelve a ella con el mismo libro elegido
+            onRead = navController::readChunk,
+            onReadContinuously = navController::readContinuously,
+            onReadInPages = navController::readInPages,
+            onOpenBookQuiz = navController::openBookQuiz,
+            onReadConventional = { textId, segmentId ->
+                navController.readConventional(textId, segmentId, paced = false)
+            },
+            onReadGuided = navController::readGuided,
+            onReadPaced = { textId, segmentId ->
+                navController.readConventional(textId, segmentId, paced = true)
+            },
         )
     }
     composable<TextDetail> { entry ->
@@ -174,9 +187,9 @@ internal fun NavGraphBuilder.lectioGraph(
             // La entrada al cuestionario del libro **cuando quieras** (fase 9): las otras, la del resumen de una
             // tanda de corrido y las del lector en páginas, solo salen al parar, en «Fin» o con un capítulo
             // leído entero. Encima de la ficha: atrás vuelve a ella. Lo que vigila que siga aquí es
-            // `ReachableDestinationsTest`, que la busca en este bloque por su nombre.
-            // Un solo cuestionario aunque se toque dos veces: `StartBookQuiz` no tiene cerrojo.
-            onOpenBookQuiz = { textId -> navController.navigate(BookQuiz(textId)) { launchSingleTop = true } },
+            // `ReachableDestinationsTest`, que la busca en este bloque por su nombre. Un solo cuestionario aunque se
+            // toque dos veces: `StartBookQuiz` no tiene cerrojo, y `openBookQuiz` lleva `launchSingleTop` (G660)
+            onOpenBookQuiz = navController::openBookQuiz,
             onReadConventional = { textId, segmentId ->
                 navController.readConventional(textId, segmentId, paced = false)
             },
@@ -184,6 +197,10 @@ internal fun NavGraphBuilder.lectioGraph(
             onReadPaced = { textId, segmentId ->
                 navController.readConventional(textId, segmentId, paced = true)
             },
+            // Los enlaces de autor y serie de la cabecera (G661): la biblioteca en ese autor o esa serie, en lugar de
+            // la que haya debajo, para que atrás no lleve a otra biblioteca
+            onShowAuthor = { navController.showInLibrary(author = it) },
+            onShowSeries = { navController.showInLibrary(series = it) },
             onBack = { navController.goBackFrom<TextDetail>() },
         )
     }
