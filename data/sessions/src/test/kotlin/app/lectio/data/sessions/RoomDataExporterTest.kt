@@ -253,7 +253,7 @@ class RoomDataExporterTest {
         // el paquete le pasara otros pasos —solo los cerrados, sin los COMFORT— o ningún fragmento, el CI
         // seguiría en verde y `probes.csv` diría 0 en todas, contra la tarjeta de retención. Aquí va el camino
         // entero: la base, `RoomDataExporter` y el escritor del paquete. La relectura está a medias a
-        // propósito: una que se quedó abierta también se leyó.
+        // propósito: una que se quedó abierta también se leyó, si dejó palabras leídas antes de responder.
         releidaEnElPaquete(ReadingMode.COMFORT) shouldBe "1"
     }
 
@@ -373,7 +373,17 @@ class RoomDataExporterTest {
         db.textDao().restoreTextSegments(completo.textSegments.map { it.toEntity() })
         db.sessionDao().restoreSessions(listOf(medida, relectura).map { it.toEntity() })
         db.sessionDao().restoreSteps((completo.steps + SessionStepRecord.mirrorOf(relectura)).map { it.toEntity() })
-        db.blockDao().restoreBlocks(completo.blocks.map { it.toEntity() })
+        // el fragmento de la relectura: sin palabras leídas antes de responder no sería una relectura
+        val fragmento = completo.blocks.first().copy(
+            id = "b-relectura",
+            sessionId = relectura.id,
+            orderIndex = 0,
+            mode = modo,
+            startedAt = relectura.startedAt,
+            endedAt = relectura.startedAt.plusSeconds(MINUTO),
+            wordsPresented = PALABRAS_RELEIDAS,
+        )
+        db.blockDao().restoreBlocks((completo.blocks + fragmento).map { it.toEntity() })
         db.retentionDao().restoreProbes(listOf(sonda.toEntity()))
         val salida = ByteArrayOutputStream()
 
@@ -396,5 +406,7 @@ class RoomDataExporterTest {
 
     private companion object {
         const val HORA = 3_600L
+        const val MINUTO = 60L
+        const val PALABRAS_RELEIDAS = 120
     }
 }
