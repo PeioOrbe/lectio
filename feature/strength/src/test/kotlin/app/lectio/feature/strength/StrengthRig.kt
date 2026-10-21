@@ -17,6 +17,8 @@ import app.lectio.core.model.StrengthUploadState
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.IdSource
 import app.lectio.domain.strength.AnswerStrengthDoubt
+import app.lectio.domain.strength.ApplyFilePass
+import app.lectio.domain.strength.BarRig
 import app.lectio.domain.strength.BatteryGuard
 import app.lectio.domain.strength.BodyWeightLog
 import app.lectio.domain.strength.BodyWeightSource
@@ -30,6 +32,8 @@ import app.lectio.domain.strength.CompleteResult
 import app.lectio.domain.strength.CutClip
 import app.lectio.domain.strength.DeviceStatus
 import app.lectio.domain.strength.FetchClip
+import app.lectio.domain.strength.FilePassResult
+import app.lectio.domain.strength.FilePassWrite
 import app.lectio.domain.strength.LfzScan
 import app.lectio.domain.strength.LiveAck
 import app.lectio.domain.strength.LiveChannel
@@ -239,6 +243,15 @@ class FakeSessions : StrengthSessionRepository {
     override fun observeRecent(limit: Int): Flow<List<StrengthSessionRecord>> =
         rows.map { all -> all.values.sortedByDescending { it.startedAt }.take(limit) }
 
+    /** Como `StrengthDao.awaitingFilePass`: las cerradas, `DONE` y `PROVISIONAL`, de la más antigua a la más nueva. */
+    override suspend fun awaitingFilePass(): List<StrengthSessionRecord> = rows.value.values
+        .filter {
+            it.endedAt != null &&
+                it.uploadState == StrengthUploadState.DONE &&
+                it.registryState == StrengthRegistryState.PROVISIONAL
+        }
+        .sortedWith(compareBy({ it.startedAt }, { it.id }))
+
     override suspend fun setLiveGapCount(
         id: String,
         count: Int,
@@ -437,6 +450,31 @@ class FakeLiveStore(
             session
         }
         analyzed.copy(registryState = StrengthRegistryState.DEFINITIVE, definitiveAt = at)
+    }
+
+    /**
+     * Como `StrengthDao.applyFilePass`, entera: las series y sus reps sustituidas, las pendientes que la pasada deja
+     * sin sentido a `MOOT` si siguen pendientes, las dudas nuevas, el analizador —este—, «poco fiable» sin quitarlo y
+     * el registro.
+     */
+    override suspend fun applyFilePass(pass: FilePassWrite) {
+        sets.value = sets.value.filterValues { it.sessionId != pass.sessionId } + pass.sets.associateBy { it.id }
+        pass.sets.forEach { set -> reps[set.id] = pass.reps.filter { it.setId == set.id }.sortedBy { it.repIndex } }
+        val superseded = pass.supersededDoubtIds.mapNotNull { doubts.value[it] }
+            .filter { it.outcome == DoubtOutcome.PENDING }
+            .associate { it.id to it.copy(outcome = DoubtOutcome.MOOT, answeredAt = null) }
+        doubts.value += superseded + pass.newDoubts.associateBy { it.id }
+        changed()
+        sessions.change(pass.sessionId) { session ->
+            val analyzed = session.copy(
+                analyzerId = pass.analyzerId,
+                analyzerThresholdsHash = pass.analyzerThresholdsHash,
+                unreliable = session.unreliable || pass.unreliable,
+            )
+            pass.definitiveAt?.let {
+                analyzed.copy(registryState = StrengthRegistryState.DEFINITIVE, definitiveAt = it)
+            } ?: analyzed
+        }
     }
 
     private fun changed() {
@@ -753,6 +791,14 @@ class FakeLink : StrengthPcLink {
         recordingDeletes += sessionId
         return reachable
     }
+
+    /** Lo que contesta `GET …/analysis` de cada sesión (capa C); sin nada, que todavía está en la cola. */
+    val analyses = mutableMapOf<String, FilePassResult>()
+
+    override suspend fun analysis(
+        pairing: PcPairing,
+        sessionId: String,
+    ): FilePassResult = if (reachable) analyses[sessionId] ?: FilePassResult.Queued else FilePassResult.Unreachable
 }
 
 /** La cámara: escribe lo que el test le pide en el fichero de la sesión y se lo da al oyente, como pide §4.1. */
@@ -788,6 +834,7 @@ class FakeCamera(
         sessionId: String,
         fileName: String,
         startedAt: Instant,
+        rig: BarRig,
         listener: RecordListener,
     ): ByteArray {
         val header = "LFZ1-$sessionId".toByteArray()
@@ -894,6 +941,7 @@ class StrengthWorld(
     val pcStatus = PcStatus(pairings, link)
     val pairPc = PairPc(pairings, link)
     val tidy = TidyDefinitiveSessions(history, files, pairings, recorder, clock)
+    val filePass = ApplyFilePass(history, pairings, recorder)
     val processScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     val host = StrengthRecordingHost(
         recorder = recorder,
@@ -910,7 +958,8 @@ class StrengthWorld(
     /** El canal que dará el próximo `openLive`. */
     fun liveChannel(): FakeChannel = FakeChannel(LiveState.Open).also { link.channels += it }
 
-    fun strengthViewModel(): StrengthViewModel = StrengthViewModel(host, recordings, pcStatus, device, tidy, viewfinder)
+    fun strengthViewModel(): StrengthViewModel =
+        StrengthViewModel(host, recordings, pcStatus, device, tidy, viewfinder, filePass)
 
     fun recordingViewModel(): RecordingViewModel = RecordingViewModel(host, timer, answers)
 

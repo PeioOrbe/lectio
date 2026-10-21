@@ -217,7 +217,7 @@
     <string name="strength_upload_error_mismatch">what was received did not match the recording, and the PC discarded it to start again</string>
     <string name="strength_upload_error_no_file">the recording was not on the tablet</string>
     <string name="strength_upload_error_other">the reason is not known</string>
-    <string name="strength_not_analyzed_note">Not analysed: there was no live analysis, and this version does not analyse the recording afterwards yet.</string>
+    <string name="strength_not_analyzed_note">Not analysed: there was no live analysis. If the whole recording is uploaded to the PC and its service analyses, the PC analyses it on receipt and that analysis gives its sets; until then there are none.</string>
     <plurals name="strength_stopped_sets">
         <item quantity="one">%d set</item>
         <item quantity="other">%d sets</item>
@@ -231,8 +231,9 @@
     <string name="strength_registry_provisional">Today\'s record is provisional</string>
     <string name="strength_registry_definitive_detail">The PC analysed it live from start to end, without gaps, and has an identical copy of the recording.</string>
     <string name="strength_registry_replay">It was counted by the PC\'s test mode, which replays a script: it is not a measurement.</string>
+    <string name="strength_registry_uncalibrated">It was analysed by a detector that is not calibrated yet: the record stays provisional and the recording is not deleted.</string>
     <string name="strength_registry_detector_changed">The PC changed analysis halfway through the session: from then on nothing was counted live.</string>
-    <string name="strength_registry_uploaded">The PC already has the whole recording, but this version does not analyse it afterwards yet: the record is still the one counted live.</string>
+    <string name="strength_registry_uploaded">The PC already has the whole recording. If its service analyses, it analyses it on receipt, and with Strength open and the PC responding, that analysis replaces what was counted live; until then the record is provisional.</string>
     <string name="strength_registry_incomplete">Something the PC sent live could not be used, or its analysis did not reach the end of the recording.</string>
     <plurals name="strength_questions_title">
         <item quantity="one">%d question to answer</item>
@@ -278,6 +279,7 @@
         <item quantity="other">%d to answer</item>
     </plurals>
     <string name="strength_log_replay">It was counted by the PC\'s test mode, which replays a script: it is not a measurement, and it does not go into the panel.</string>
+    <string name="strength_log_uncalibrated">It was analysed by a detector that is not calibrated yet: the record stays provisional and the recording is not deleted.</string>
     <string name="strength_log_unreliable">Unreliable session: there were more than %1$d doubts.</string>
     <string name="strength_log_video_deleted">The whole recording is no longer on the tablet: the clip of every set is on the PC.</string>
     <string name="strength_log_group_not_sets">What was not a set</string>
@@ -326,6 +328,8 @@
     <string name="strength_log_other_answers">Answers about sets that are no longer here</string>
     <string name="strength_log_show_clip">Watch clip</string>
     <string name="strength_log_correct">Correct</string>
+    <string name="strength_log_questions_which">There is no rest left to ask them in. They may come from the analysis of the whole recording, which the PC does after the session —what it found doubtful, and what you answered about a set it does not find at the same moment of the video—, or from a correction made here.</string>
+    <string name="strength_log_questions_back">Back to the record</string>
     <string name="strength_log_correct_note">What you correct is recorded as yours, with its time; what the PC detected is not erased.</string>
     <string name="strength_log_note_rest">The rest is the one that follows each set, up to the next one.</string>
     <string name="strength_log_note_front">Squat depth and the bar touching the chest in the bench press are not measured from the front: they do not appear.</string>
@@ -333,6 +337,7 @@
     <string name="strength_log_note_clips_pending">This session has no clips yet: they are requested from the PC the next time it responds with Strength open.</string>
     <string name="strength_log_note_clips_definitive">This session has no clips: they are requested from the PC when its record is definitive.</string>
     <string name="strength_log_note_clips_replay">Test-mode sessions have no clips: they never become definitive.</string>
+    <string name="strength_log_note_clips_uncalibrated">This session has no clips: it was analysed by a detector that is not calibrated yet, and it does not become definitive.</string>
     <string name="strength_log_note_clips_lost">This session has no clips, and they can no longer be requested: its recording is not on the tablet, and the PC had nothing to cut them from.</string>
     <string name="strength_clip_fetching">Asking the PC for the clip…</string>
     <string name="strength_clip_none">This set has no clip.</string>

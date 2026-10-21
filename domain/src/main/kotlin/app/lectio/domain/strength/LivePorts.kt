@@ -132,7 +132,38 @@ interface StrengthLiveStore {
         analyzerId: String,
         analyzerThresholdsHash: String,
     )
+
+    /**
+     * La pasada del fichero (capa C, [FilePassWrite]), **entera o nada**. La escribe `ApplyFilePass`, nunca con la
+     * sesión grabándose ni preguntando en vivo: entonces la sesión en vivo es la única que escribe la suya.
+     */
+    suspend fun applyFilePass(pass: FilePassWrite)
 }
+
+/**
+ * Lo que escribe la pasada del fichero de una sesión (capa C, contrato de la capa C1 §3.3; `ApplyFilePass`), **todo en
+ * una transacción**: las series y sus reps sustituidas enteras (`StrengthDao.replaceSets`), las dudas que quedaban
+ * pendientes de las series de antes cerradas como `MOOT` —solo si siguen pendientes: una respuesta que llegó mientras
+ * tanto no se pisa—, las dudas nuevas, el analizador que dio las series nuevas —este, aunque la sesión tuviera otro—,
+ * «poco fiable» si toca, y el registro definitivo si [definitiveAt] no es null.
+ *
+ * @property supersededDoubtIds las dudas pendientes de la sesión al leerla, que la pasada deja sin sentido: lo que
+ *   preguntaban es de unas series que ya no son las de la sesión, y lo que haya que preguntar de las nuevas son
+ *   [newDoubts]. No se reescriben de otra forma: lo que se contestó no se toca (G714).
+ * @property unreliable las dudas del detector de la pasada pasan del tope: «poco fiable». Si no, no se quita la marca
+ *   que pudiera tener: se dijo en vivo, y se dijo.
+ */
+data class FilePassWrite(
+    val sessionId: String,
+    val sets: List<StrengthSetRecord>,
+    val reps: List<StrengthRepRecord>,
+    val supersededDoubtIds: List<String>,
+    val newDoubts: List<StrengthDoubtRecord>,
+    val analyzerId: String,
+    val analyzerThresholdsHash: String,
+    val unreliable: Boolean,
+    val definitiveAt: Instant?,
+)
 
 /** Los pesos corporales apuntados (`body_weight`), para la carga de las dominadas (G716). */
 fun interface BodyWeightSource {

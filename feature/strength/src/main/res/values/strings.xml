@@ -10,10 +10,10 @@
      «leído en los discos»; lo dudoso que nadie contestó, «sin confirmar»; y lo que no se midió no se dice («N
      completas» solo cuando se midieron las dos marcas de cada rep). «Sin analizar» y «todavía no cuenta en vivo»,
      solo cuando no hubo análisis.
-   - **Ninguna promesa**: ni de fuerza, ni de técnica, ni de cargas, ni de lo que hará un análisis que esta versión
-     todavía no hace (la pasada de la grabación entera es de capas siguientes). Lo que se dice que «pasará» es lo que
-     el código hace: subir con la sección abierta y el PC respondiendo, parar al 2 % de batería sin cargar, volver a
-     preguntar al terminar lo que no se contestó en el descanso.
+   - **Ninguna promesa**: ni de fuerza, ni de técnica, ni de cargas, ni de un análisis que no depende de la tableta.
+     La pasada de la grabación entera (capa C) la hace el PC si su servicio analiza, y se dice en condicional. Lo que
+     se dice que «pasará» es lo que el código hace: subir con la sección abierta y el PC respondiendo, parar al 2 % de
+     batería sin cargar, volver a preguntar al terminar lo que no se contestó en el descanso.
    - **Las cifras no se copian**: los porcentajes de la batería, el espacio, el puerto, la pausa que cierra una serie
      y el tope de dudas llegan como argumentos desde `StrengthPreflight`, `BatteryGuard`, `StrengthDefinitions` y el
      congelado de la sesión.
@@ -253,7 +253,7 @@
     <string name="strength_upload_error_mismatch">lo recibido no coincidía con la grabación, y el PC lo descartó para empezar de cero</string>
     <string name="strength_upload_error_no_file">la grabación no estaba en la tableta</string>
     <string name="strength_upload_error_other">no se sabe por qué</string>
-    <string name="strength_not_analyzed_note">Sin analizar: no hubo análisis en vivo, y esta versión todavía no analiza la grabación después.</string>
+    <string name="strength_not_analyzed_note">Sin analizar: no hubo análisis en vivo. Si la grabación se sube entera al PC y su servicio analiza, el PC la analiza al recibirla y ese análisis da sus series; mientras, no hay ninguna.</string>
     <plurals name="strength_stopped_sets">
         <item quantity="one">%d serie</item>
         <item quantity="other">%d series</item>
@@ -267,8 +267,9 @@
     <string name="strength_registry_provisional">El registro de hoy es provisional</string>
     <string name="strength_registry_definitive_detail">El PC la analizó en vivo de principio a fin, sin cortes, y tiene una copia idéntica de la grabación.</string>
     <string name="strength_registry_replay">Lo contó el modo de prueba del PC, que reproduce un guion: no es una medida.</string>
+    <string name="strength_registry_uncalibrated">Lo analizó un detector todavía sin calibrar: el registro se queda provisional y la grabación no se borra.</string>
     <string name="strength_registry_detector_changed">El PC cambió de análisis a mitad de la sesión: desde ahí no se contó nada en vivo.</string>
-    <string name="strength_registry_uploaded">El PC ya tiene la grabación entera, pero esta versión todavía no la analiza después: el registro sigue siendo el que se contó en vivo.</string>
+    <string name="strength_registry_uploaded">El PC ya tiene la grabación entera. Si su servicio analiza, la analiza al recibirla, y con Fuerza abierta y el PC respondiendo, ese análisis sustituye a lo que se contó en vivo; mientras, el registro es provisional.</string>
     <string name="strength_registry_incomplete">Algo de lo que mandó el PC en vivo no se pudo usar, o su análisis no llegó hasta el final de la grabación.</string>
     <plurals name="strength_questions_title">
         <item quantity="one">%d pregunta por contestar</item>
@@ -326,6 +327,7 @@
         <item quantity="other">%d por contestar</item>
     </plurals>
     <string name="strength_log_replay">La contó el modo de prueba del PC, que reproduce un guion: no es una medida, y no entra en el panel.</string>
+    <string name="strength_log_uncalibrated">La analizó un detector todavía sin calibrar: el registro se queda provisional y la grabación no se borra.</string>
     <string name="strength_log_unreliable">Sesión poco fiable: hubo más de %1$d dudas.</string>
     <string name="strength_log_video_deleted">La grabación entera ya no está en la tableta: el clip de cada serie está en el PC.</string>
     <string name="strength_log_group_not_sets">Lo que no era una serie</string>
@@ -379,6 +381,11 @@
     <string name="strength_log_other_answers">Respuestas de series que ya no están</string>
     <string name="strength_log_show_clip">Ver clip</string>
     <string name="strength_log_correct">Corregir</string>
+    <!-- Las preguntas que quedan en el registro: las de la pasada del fichero (capa C), que llegan al terminar y no
+         en un descanso —el único caso así, y por eso se dice por qué—, y las que abre una corrección hecha aquí. Las
+         dudas no dicen de cuál de las dos son, así que se dicen las dos. Los mismos botones que «Sesión terminada». -->
+    <string name="strength_log_questions_which">Ya no queda ningún descanso en el que preguntarlas. Pueden ser del análisis de la grabación entera, que el PC hace después de la sesión —lo que vio dudoso, y lo que contestaste de una serie que no encuentra en el mismo instante del vídeo—, o de una corrección hecha aquí.</string>
+    <string name="strength_log_questions_back">Volver al registro</string>
     <string name="strength_log_correct_note">Lo que corrijas queda apuntado como tuyo, con su hora; lo que detectó el PC no se borra.</string>
     <string name="strength_log_note_rest">El descanso es el que sigue a cada serie, hasta la siguiente.</string>
     <string name="strength_log_note_front">La profundidad de la sentadilla y la barra al pecho en la banca no se miden de frente: no salen.</string>
@@ -387,6 +394,7 @@
     <string name="strength_log_note_clips_definitive">Esta sesión no tiene clips: se le piden al PC cuando su registro es definitivo.</string>
     <string name="strength_log_note_clips_replay">Las sesiones del modo de prueba no tienen clips: nunca se hacen definitivas.</string>
     <!-- Definitiva, sin clips y con la subida perdida: el PC no tenía de dónde cortarlos (G773). -->
+    <string name="strength_log_note_clips_uncalibrated">Esta sesión no tiene clips: la analizó un detector todavía sin calibrar, y no se hace definitiva.</string>
     <string name="strength_log_note_clips_lost">Esta sesión no tiene clips, y ya no se le pueden pedir: su grabación no está en la tableta, y el PC no tenía de dónde cortarlos.</string>
     <!-- «Ver clip»: cada resultado por lo que es; sin PC, «el PC no responde», nunca «no hay clip». -->
     <string name="strength_clip_fetching">Pidiendo el clip al PC…</string>

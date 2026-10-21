@@ -1,5 +1,6 @@
 package app.lectio.domain.strength.lfz
 
+import app.lectio.core.model.Lfz1Disc
 import app.lectio.core.model.Lfz1Header
 import app.lectio.core.model.StrengthPreferences
 import io.kotest.assertions.throwables.shouldThrow
@@ -21,6 +22,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.time.Instant
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -251,6 +253,41 @@ class Lfz1Test : StringSpec({
         readJson(anyText.toString()).startedAt shouldBe "el martes"
         val minusZero = JsonObject(full + ("rotationDegrees" to Json.parseToJsonElement("-0")))
         readJson(minusZero.toString()).rotationDegrees shouldBe 0
+    }
+
+    "la barra y los discos son opcionales; si están, con su tipo: uno mal escrito invalida la cabecera, como en el PC" {
+        val disc = """{"weightKg":20.0,"count":2,"colorArgb":-13939045,"diameterMm":450,"thicknessMm":50}"""
+        val unmeasured = """{"weightKg":5,"count":2,"colorArgb":null,"diameterMm":null,"thicknessMm":null,"x":1}"""
+        val full = Json.parseToJsonElement(SAMPLE_JSON).jsonObject
+        val good = JsonObject(
+            full + ("barWeightKg" to Json.parseToJsonElement("20.0")) +
+                ("discs" to Json.parseToJsonElement("[$disc,$unmeasured]")),
+        )
+        val read = readJson(good.toString())
+        read.barWeightKg shouldBe 20.0
+        read.discs shouldBe listOf(Lfz1Disc(20.0, 2, -13_939_045, 450, 50), Lfz1Disc(5.0, 2, null, null, null))
+        withClue("una de antes, sin ninguno de los dos, se sigue leyendo") { readJson(SAMPLE_JSON).discs shouldBe null }
+        withClue("un null vale lo que si no estuviera, como en el PC") {
+            val nulls = JsonObject(full + ("barWeightKg" to JsonNull) + ("discs" to JsonNull))
+            readJson(nulls.toString()) shouldBe SAMPLE_HEADER
+        }
+        listOf(
+            "barWeightKg" to "\"20\"",
+            "barWeightKg" to "true",
+            "discs" to "{}",
+            "discs" to "[1]",
+            "discs" to "[${disc.replace("\"count\":2", "\"count\":2.0")}]",
+            "discs" to "[${disc.replace(",\"thicknessMm\":50", "")}]",
+            "discs" to "[${disc.replace("-13939045", "\"rojo\"")}]",
+            "discs" to "[${disc.replace("20.0", "\"20\"")}]",
+            "discs" to "[${disc.replace("\"weightKg\":20.0", "\"weightKg\":null")}]",
+        ).forEach { (key, raw) ->
+            withClue("$key = $raw") {
+                shouldThrow<Lfz1FormatException> {
+                    readJson(JsonObject(good + (key to Json.parseToJsonElement(raw))).toString())
+                }
+            }
+        }
     }
 
     "un JSON de formato de 64 KiB justos todavía es una cabecera; uno más, no" {

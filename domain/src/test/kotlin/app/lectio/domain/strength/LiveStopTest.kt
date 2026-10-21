@@ -135,6 +135,9 @@ class LiveStopTest : StringSpec({
             Spoiled("el analizador del modo de prueba") {
                 cleanSession(analyzer = PcEvent.Analyzer("replay/0123456789ab", "replay"))
             },
+            Spoiled("un detector sin calibrar, aunque todo lo demás esté bien (capa C1)") {
+                cleanSession(analyzer = PcEvent.Analyzer("uncalibrated/fuerza-0.2+rtmpose-m", "h-umbrales-1"))
+            },
             Spoiled("un mensaje malformado") { cleanSession(midway = { it.pc(PcEvent.Malformed("load")) }) },
             Spoiled("una rep que rompe la promesa") { cleanSession(midway = { it.pc(rep(1_000_000)) }) },
             Spoiled("una lectura que rompe la promesa") { cleanSession(midway = { it.pc(load(1_000_000)) }) },
@@ -191,6 +194,8 @@ class LiveStopTest : StringSpec({
             NotDefinitive.NOT_ANALYZED to notDefinitive(ok, recorded, link, live.copy(analyzer = null)),
             NotDefinitive.REPLAY to
                 notDefinitive(ok, recorded, link, live.copy(analyzer = PcEvent.Analyzer("replay/abc", "replay"))),
+            NotDefinitive.UNCALIBRATED to
+                notDefinitive(ok, recorded, link, live.copy(analyzer = PcEvent.Analyzer("uncalibrated/x", "h"))),
             NotDefinitive.MALFORMED to notDefinitive(ok, recorded, link, live.copy(malformed = 1)),
             NotDefinitive.PROMISE_BROKEN to notDefinitive(ok, recorded, link, live.copy(violations = 1)),
             NotDefinitive.ANALYZER_CONFLICT to notDefinitive(ok, recorded, link, live.copy(analyzerConflict = true)),

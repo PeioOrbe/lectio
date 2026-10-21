@@ -206,6 +206,12 @@ internal enum class NotDefinitive {
     /** El analizador es el del modo de prueba, que reproduce un guion. */
     REPLAY,
 
+    /**
+     * El analizador es un detector todavía sin calibrar (capa C1, [StrengthDefinitions.UNCALIBRATED_ANALYZER_PREFIX]):
+     * sus series cuentan como provisionales, y la grabación se guarda para calibrar y volver a analizar.
+     */
+    UNCALIBRATED,
+
     /** Algún mensaje del PC no se entendió, o llegó sin el analizador de su conexión. */
     MALFORMED,
 
@@ -230,10 +236,10 @@ internal enum class NotDefinitive {
 
 /**
  * Por qué no es definitivo el registro que dejó el directo (contrato de la capa D, §4.3); vacío si lo es. Lo es solo
- * con **todo**: la subida no hace falta y hay fotogramas grabados; un solo analizador, que no es el del modo de prueba;
- * ningún mensaje malformado, ninguna violación de la promesa ni conflicto de analizador, y todo escrito; una sola
- * conexión y ningún hueco; y el último `progress` llega a la duración grabada, que es la marca de que el PC lo analizó
- * todo. Una razón por condición, para que cada una se pueda ver fallar sola.
+ * con **todo**: la subida no hace falta y hay fotogramas grabados; un solo analizador, que no es el del modo de prueba
+ * ni uno sin calibrar; ningún mensaje malformado, ninguna violación de la promesa ni conflicto de analizador, y todo
+ * escrito; una sola conexión y ningún hueco; y el último `progress` llega a la duración grabada, que es la marca de
+ * que el PC lo analizó todo. Una razón por condición, para que cada una se pueda ver fallar sola.
  */
 internal fun notDefinitive(
     upload: StrengthUploadState,
@@ -246,6 +252,7 @@ internal fun notDefinitive(
     if (duration == null) add(NotDefinitive.NOTHING_RECORDED)
     if (live.analyzer == null) add(NotDefinitive.NOT_ANALYZED)
     if (live.analyzer?.id?.startsWith(StrengthDefinitions.REPLAY_ANALYZER_PREFIX) == true) add(NotDefinitive.REPLAY)
+    if (live.analyzer.isUncalibrated) add(NotDefinitive.UNCALIBRATED)
     if (live.malformed > 0) add(NotDefinitive.MALFORMED)
     if (live.violations > 0) add(NotDefinitive.PROMISE_BROKEN)
     if (live.analyzerConflict) add(NotDefinitive.ANALYZER_CONFLICT)
@@ -254,6 +261,13 @@ internal fun notDefinitive(
     if (link.gaps > 0) add(NotDefinitive.GAPS)
     if (duration != null && !live.coversUpTo(duration)) add(NotDefinitive.NOT_ANALYZED_TO_END)
 }
+
+/**
+ * Si este analizador es un detector todavía sin calibrar ([StrengthDefinitions.UNCALIBRATED_ANALYZER_PREFIX]), que no
+ * deja nunca una sesión definitiva: ni en vivo ni con la pasada del fichero (capa C1).
+ */
+internal val PcEvent.Analyzer?.isUncalibrated: Boolean
+    get() = this?.id?.startsWith(StrengthDefinitions.UNCALIBRATED_ANALYZER_PREFIX) == true
 
 /** Si el último `progress` llega a [durationMicros]: nada de lo grabado hasta ahí puede llegar ya. */
 private fun LiveOutcome.coversUpTo(durationMicros: Long): Boolean =

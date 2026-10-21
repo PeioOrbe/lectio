@@ -7,8 +7,6 @@ import app.lectio.core.model.DoubtOutcome
 import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthSetRecord
 import app.lectio.engine.strength.LiveSegmenter
-import app.lectio.engine.strength.LoadReading
-import app.lectio.engine.strength.RepArrival
 import app.lectio.engine.strength.RepObservation
 import app.lectio.engine.strength.SetJudge
 import kotlinx.coroutines.channels.BufferOverflow
@@ -24,10 +22,10 @@ import kotlinx.coroutines.flow.asStateFlow
  * Lo mueve **un solo** actor, [LiveSession], entrada a entrada y en el orden en que llegan, así que nada de aquí es
  * seguro entre hilos ni tiene que serlo.
  *
- * - **Lo del PC.** Cada evento de detección pasa por el analizador de su conexión ([DetectionGate]) y, si se usa, por
- *   el segmentador de la sesión —uno para toda la sesión: una reconexión sigue con la serie abierta, porque la promesa
- *   del `progress` vale para toda la sesión—. Lo que el segmentador rechaza es una violación de la promesa, y lo cuenta
- *   él; una lectura de antes del último `progress`, también, y la cuenta esto.
+ * - **Lo del PC**, por [DetectionFeed], que es la misma pieza de la pasada del fichero: cada evento de detección pasa
+ *   por el analizador de su conexión ([DetectionGate]) y, si se usa, por el segmentador de la sesión —uno para toda la
+ *   sesión: una reconexión sigue con la serie abierta, porque la promesa del `progress` vale para toda la sesión—. Lo
+ *   que rompe la promesa —una rep o una lectura de antes del último `progress`— no entra en nada, y se cuenta.
  * - **Al cerrar una serie**, por un `progress` o por la rep que abre la siguiente, la escribe [LiveCore.closeSet], y
  *   suena el fin de serie. Al parar, la abierta se cierra con sus dudas al final, sin pitido.
  * - **Un fallo no para el actor.** Lo que no se pudo aplicar o escribir se cuenta en [LiveOutcome.failures] —el
@@ -43,12 +41,17 @@ internal class LiveMachine(
     val sessionId: String = core.sessionId
     private val ledger = core.ledger
     private val pauseMicros = core.config.setClosingPauseMillis * MICROS_PER_MILLI
-    private val segmenter = LiveSegmenter(pauseMicros)
-    private val gate = DetectionGate()
-    private var failures = 0
 
-    /** Las lecturas que rompieron la promesa del `progress`: las reps que la rompen las cuenta el segmentador. */
-    private var lateReadings = 0
+    /**
+     * Lo que hace cada evento del PC con lo detectado: **la misma pieza que la pasada del fichero** (capa C,
+     * `ApplyFilePass`), con las lecturas de [core], que son con las que juzga y contesta.
+     */
+    private val feed = DetectionFeed(pauseMicros, core.readings)
+    private val segmenter: LiveSegmenter
+        get() = feed.segmenter
+    private val gate: DetectionGate
+        get() = feed.gate
+    private var failures = 0
     private var questionsEnded = false
     private val mutableView = MutableStateFlow(
         LiveView(
@@ -105,40 +108,19 @@ internal class LiveMachine(
     }
 
     /**
-     * Un evento de la conexión [connection]. Lo que llega después de parar —un vaciado tardío— ya no entra en nada. El
-     * primer analizador de la sesión se apunta en su fila en cuanto llega (L2-9), si llega grabando; si no se puede
-     * escribir, es un fallo como cualquier otro, y lo sigue poniendo la primera serie o el registro definitivo.
+     * Un evento de la conexión [connection], por [DetectionFeed]. Lo que llega después de parar —un vaciado tardío— ya
+     * no entra en nada. El primer analizador de la sesión se apunta en su fila en cuanto llega (L2-9), si llega
+     * grabando; si no se puede escribir, es un fallo como cualquier otro, y lo sigue poniendo la primera serie o el
+     * registro definitivo. Una rep que entra cierra antes la serie que deja atrás, si deja alguna, y después suena.
      */
     private suspend fun event(
         connection: Int,
         event: PcEvent,
     ) {
-        when (event) {
-            is PcEvent.Analyzer -> if (gate.analyzer(connection, event) && !ledger.finished) core.adoptAnalyzer(event)
-            is PcEvent.Malformed -> gate.countMalformed()
-            is PcEvent.FinalAck -> Unit
-            is PcEvent.Rep, is PcEvent.Load, is PcEvent.Progress -> if (!ledger.finished && gate.admits(connection)) {
-                detect(event)
-            }
-        }
-    }
-
-    private suspend fun detect(event: PcEvent) {
-        when (event) {
-            is PcEvent.Rep -> when (val arrival = segmenter.onRep(event.rep)) {
-                is RepArrival.Accepted -> {
-                    arrival.closed?.let { closeSet(it, atStop = false) }
-                    mutableSignals.tryEmit(LiveSignal.RepCounted(event.rep.endMicros))
-                }
-                RepArrival.Rejected -> Unit
-            }
-            is PcEvent.Load -> when {
-                segmenter.promisedPast(event.reading) -> lateReadings++
-                else -> core.readings += event.reading
-            }
-            is PcEvent.Progress -> segmenter.onProgress(event.analyzedUpToMicros)?.let { closeSet(it, atStop = false) }
-            else -> Unit
-        }
+        val step = feed.onEvent(connection, event, finished = ledger.finished)
+        step.adopt?.let { core.adoptAnalyzer(it) }
+        step.closed?.let { closeSet(it, atStop = false) }
+        step.counted?.let { mutableSignals.tryEmit(LiveSignal.RepCounted(it.endMicros)) }
     }
 
     /**
@@ -171,7 +153,7 @@ internal class LiveMachine(
             unreliable = ledger.unreliable,
             analyzer = gate.analyzer,
             malformed = gate.malformed,
-            violations = segmenter.violations + lateReadings,
+            violations = feed.violations,
             analyzerConflict = gate.conflict,
             failures = failures,
             analyzedUpToMicros = segmenter.analyzedUpToMicros,
@@ -223,14 +205,6 @@ internal class LiveMachine(
         const val SIGNAL_BUFFER = 64
     }
 }
-
-/**
- * Si [reading] es de antes del último `progress`, que rompe la promesa (`protocol.md` §3.4) igual que una rep: podría
- * ser la de una serie ya juzgada, y meterla cambiaría lo que esa serie tendría que haber leído. No entra en nada, como
- * la rep que la rompe; una justo en el `progress` la cumple.
- */
-private fun LiveSegmenter.promisedPast(reading: LoadReading): Boolean =
-    analyzedUpToMicros?.let { reading.atMicros < it } == true
 
 /**
  * Qué evento de detección se usa (contrato §4.1). El analizador es lo que dice qué análisis dio lo que viene detrás:

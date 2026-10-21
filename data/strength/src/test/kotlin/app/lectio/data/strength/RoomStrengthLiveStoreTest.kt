@@ -16,6 +16,7 @@ import app.lectio.core.model.FieldOrigin
 import app.lectio.core.model.LoadOrigin
 import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthDoubtValues
+import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthLinkMode
 import app.lectio.core.model.StrengthPreferences
@@ -24,6 +25,7 @@ import app.lectio.core.model.StrengthRepRecord
 import app.lectio.core.model.StrengthSessionRecord
 import app.lectio.core.model.StrengthSetRecord
 import app.lectio.core.model.StrengthUploadState
+import app.lectio.domain.strength.FilePassWrite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -44,7 +46,7 @@ import org.robolectric.annotation.Config
  * contestar; «poco fiable» y el registro definitivo tocan su columna y nada más, sin pisar el analizador que había. Y
  * los pesos corporales, todos. De la revisión de la fase: una respuesta no borra el clip de su serie (L1-1), y el
  * analizador se apunta en cuanto llega, sin series (L2-9). Las consultas en sí las prueba `StrengthDaoTest`, en
- * `:core:database`.
+ * `:core:database`. Y, desde la capa C, la pasada del fichero: entera o nada, y sin pisar lo que alguien contestó.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -241,6 +243,60 @@ class RoomStrengthLiveStoreTest {
             live.markDefinitive("nadie", at(1), ANALYZER, THRESHOLDS)
             sessions.session("nadie") shouldBe null
         }
+    }
+
+    @Test
+    fun laPasadaDelFicheroSustituyeEnteraSinPisarLoContestadoYSoloEntonces() = runTest {
+        sessions.create(session("s1", at(0)))
+        sessions.finish("s1", at(3_600), StrengthEndReason.USER_STOPPED, 60_000_000L, StrengthUploadState.DONE)
+        val provisional = set("s1", 0)
+        val pending = doubt("pendiente", provisional, DoubtKind.EXERCISE)
+        val answered = doubt("contestada", provisional, DoubtKind.REPS)
+            .copy(answer = "5", outcome = DoubtOutcome.CONFIRMED, askedAt = at(20), answeredAt = at(25))
+        live.closeSet(provisional, reps(provisional, 5), listOf(pending, answered), "en-vivo", "h-vivo")
+        withClue("cerrada, subida entera y provisional: espera la pasada del fichero") {
+            sessions.awaitingFilePass().map { it.id } shouldContainExactly listOf("s1")
+        }
+        val heir = provisional.copy(detectedRepCount = 6, repCount = 6, endMicros = provisional.endMicros + 2_800_000L)
+        val next = set("s1", 1)
+        val again = doubt("otra-vez", next, DoubtKind.REPS).copy(moment = DoubtMoment.END, reaskOf = "contestada")
+        val pass = FilePassWrite(
+            sessionId = "s1",
+            sets = listOf(heir, next),
+            reps = reps(heir, 6) + reps(next, 5),
+            supersededDoubtIds = listOf("pendiente", "contestada"),
+            newDoubts = listOf(again),
+            analyzerId = ANALYZER,
+            analyzerThresholdsHash = THRESHOLDS,
+            unreliable = false,
+            definitiveAt = at(4_000),
+        )
+
+        withClue("una duda nueva que no es de las series nuevas no deja nada a medias") {
+            shouldThrow<IllegalArgumentException> {
+                live.applyFilePass(pass.copy(newDoubts = listOf(again.copy(id = "x", setId = "nadie"))))
+            }
+            live.setsOf("s1") shouldContainExactly listOf(provisional)
+        }
+        live.applyFilePass(pass)
+
+        live.setsOf("s1") shouldContainExactly listOf(heir, next)
+        live.repsOf(heir.id) shouldContainExactly reps(heir, 6)
+        val doubts = live.doubtsOf("s1").associateBy { it.id }
+        withClue("la que seguía pendiente pasa a MOOT; la contestada no se toca; la nueva, pendiente") {
+            doubts.getValue("pendiente").outcome shouldBe DoubtOutcome.MOOT
+            doubts.getValue("contestada") shouldBe answered
+            doubts.getValue("otra-vez") shouldBe again
+        }
+        val row = sessions.session("s1")
+        withClue("el analizador es el de la pasada, aunque el directo hubiera puesto otro; y definitiva") {
+            row?.analyzerId shouldBe ANALYZER
+            row?.analyzerThresholdsHash shouldBe THRESHOLDS
+            row?.registryState shouldBe StrengthRegistryState.DEFINITIVE
+            row?.definitiveAt shouldBe at(4_000)
+            row?.unreliable shouldBe false
+        }
+        sessions.awaitingFilePass().shouldBeEmpty()
     }
 
     @Test

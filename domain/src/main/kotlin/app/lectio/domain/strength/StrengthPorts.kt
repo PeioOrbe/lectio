@@ -1,8 +1,10 @@
 package app.lectio.domain.strength
 
 import app.lectio.core.model.CaptureFormat
+import app.lectio.core.model.DiscSpec
 import app.lectio.core.model.Lfz1Header
 import app.lectio.core.model.RemoteEndpoint
+import app.lectio.core.model.StrengthConfigSnapshot
 import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthSessionRecord
 import app.lectio.core.model.StrengthUploadState
@@ -68,6 +70,13 @@ interface StrengthSessionRepository {
      * [CloseInterruptedStrengthSessions] mira por si su grabación ya no está en la tableta (L5-3).
      */
     suspend fun closedPendingUploads(): List<StrengthSessionRecord>
+
+    /**
+     * Las sesiones **cerradas**, con la subida `DONE` y el registro `PROVISIONAL`, de la más antigua a la más reciente:
+     * las que esperan la pasada del fichero (capa C, `ApplyFilePass`). Las del modo de prueba también salen: quitarlas
+     * es de `:domain`, que es quien sabe qué analizador es el de prueba.
+     */
+    suspend fun awaitingFilePass(): List<StrengthSessionRecord>
 
     /** Las [limit] más recientes por `startedAt`, de la más nueva a la más vieja. */
     fun observeRecent(limit: Int): Flow<List<StrengthSessionRecord>>
@@ -167,14 +176,16 @@ interface StrengthCamera {
 
     /**
      * La cabecera `LFZ1` ya escrita (sus bytes) y empieza a escribir desde el próximo fotograma clave. [startedAt] va
-     * a la cabecera tal cual (`Lfz1Header.startedAt`). [listener] recibe cada registro, empezando por el de
-     * configuración; puede recibir alguno **antes** de que esto vuelva, y quien escucha lo tiene que aguantar.
-     * Lanza `java.io.IOException` si no puede escribir el fichero y [CameraUnavailableException] si la cámara falla.
+     * a la cabecera tal cual (`Lfz1Header.startedAt`), y [rig], la barra y los discos congelados de la sesión, también
+     * (capa C, contrato de la capa C1 §1). [listener] recibe cada registro, empezando por el de configuración; puede
+     * recibir alguno **antes** de que esto vuelva, y quien escucha lo tiene que aguantar. Lanza `java.io.IOException`
+     * si no puede escribir el fichero y [CameraUnavailableException] si la cámara falla.
      */
     suspend fun begin(
         sessionId: String,
         fileName: String,
         startedAt: Instant,
+        rig: BarRig,
         listener: RecordListener,
     ): ByteArray
 
@@ -199,6 +210,20 @@ interface StrengthCamera {
      * empezar, no hace nada. Nunca lanza: corre en el camino de un fallo.
      */
     suspend fun abandonPrepared()
+}
+
+/**
+ * La barra y los discos que congeló una sesión, tal como van a la cabecera de su grabación (capa C, contrato de la capa
+ * C1 §1): con ellos el PC sabe qué discos puede haber en la barra. Salen del congelado ([of]) y no de los ajustes de
+ * ahora, que pueden haber cambiado.
+ */
+data class BarRig(
+    val barWeightKg: Double,
+    val discs: List<DiscSpec>,
+) {
+    companion object {
+        fun of(config: StrengthConfigSnapshot): BarRig = BarRig(config.barWeightKg, config.discs)
+    }
 }
 
 /**
@@ -463,6 +488,57 @@ interface StrengthPcLink {
         pairing: PcPairing,
         sessionId: String,
     ): Boolean
+
+    /**
+     * `GET …/analysis` (capa C, contrato de la capa C1 §2; `pc/fuerza/protocol.md` §2.5): cómo va la pasada del fichero
+     * que el PC hace de la grabación subida de [sessionId] y, si acabó, lo que vio, con **el mismo traductor que el
+     * directo** —un evento que no se entiende es [PcEvent.Malformed], como allí—. Nunca lanza por la red. Una dirección
+     * que no es `http` de la red local no abre nada y es [FilePassResult.Unreachable].
+     */
+    suspend fun analysis(
+        pairing: PcPairing,
+        sessionId: String,
+    ): FilePassResult
+}
+
+/**
+ * Lo que contesta `GET …/analysis` (`pc/fuerza/protocol.md` §2.5): la pasada del fichero de una sesión en el PC. El PC
+ * analiza `upload.lfz` con **la misma tubería que el directo**, en segundo plano y de una en una, en cuanto un
+ * `complete` cuadra; la tableta solo pregunta cómo va y, acabada, recoge lo que vio (`ApplyFilePass`).
+ */
+sealed interface FilePassResult {
+    /**
+     * Acabada: el analizador, y lo que vio **en el orden en que lo mandaría por el directo**, en los tipos de [PcEvent]
+     * —`rep`, `load` y `progress`, con el `progress` final el último—, sin el analizador, que va aparte.
+     */
+    data class Done(
+        val analyzer: PcEvent.Analyzer,
+        val events: List<PcEvent>,
+    ) : FilePassResult
+
+    /** Está en la cola del PC, detrás de otras: la gráfica es una. */
+    data object Queued : FilePassResult
+
+    /** Analizándose: lleva hasta [analyzedUpToMicros] del vídeo. */
+    data class Running(val analyzedUpToMicros: Long) : FilePassResult
+
+    /** Este PC no analiza: le faltan los modelos o la gráfica. Graba, guarda y corta clips, pero no detecta nada. */
+    data object Unavailable : FilePassResult
+
+    /** La pasada no pudo: un fichero que no se decodifica. [reason] es del PC, para el registro y no la pantalla. */
+    data class Failed(val reason: String) : FilePassResult
+
+    /** `404 {"error": "no_recording"}`: el PC no tiene la grabación subida entera de esa sesión (sin `upload.ok`). */
+    data object NoRecording : FilePassResult
+
+    /** El PC no acepta el token. */
+    data object Unauthorized : FilePassResult
+
+    /** El PC no responde, o la dirección no es `http` de la red local. */
+    data object Unreachable : FilePassResult
+
+    /** Contestó algo que no es del protocolo: otro estado, un cuerpo que no se entiende o que pasa del tope. */
+    data object Malformed : FilePassResult
 }
 
 /** Un clip que se le pide al PC: el de la serie [setId], del puesto [orderIndex], con sus instantes del vídeo. */

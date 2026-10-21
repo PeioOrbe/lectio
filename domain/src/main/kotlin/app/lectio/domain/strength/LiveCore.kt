@@ -415,7 +415,7 @@ internal inline fun <T> attempt(block: () -> T): Result<T> =
  * Una duda pendiente y sin enseñar de la serie [set], con lo que propone [draft]: la del detector, o la que abre una
  * respuesta sin la sesión en vivo, que es del usuario ([raisedBy]).
  */
-private fun draftedDoubt(
+internal fun draftedDoubt(
     id: String,
     set: StrengthSetRecord,
     draft: DoubtDraft,
@@ -469,10 +469,10 @@ private fun userDoubt(
  * Los orígenes con los que el ejercicio de una serie es todavía el del detector (L2-4): detectado, confirmado —el
  * usuario dijo que sí a lo que proponía— o sin confirmar, que es el ganador del voto aunque sea dudoso.
  */
-private val DETECTOR_EXERCISE = setOf(FieldOrigin.DETECTED, FieldOrigin.CONFIRMED, FieldOrigin.UNCONFIRMED)
+internal val DETECTOR_EXERCISE = setOf(FieldOrigin.DETECTED, FieldOrigin.CONFIRMED, FieldOrigin.UNCONFIRMED)
 
 /** La fila de una rep, la [index]-ésima de la serie [setId]. */
-private fun RepObservation.toRecord(
+internal fun RepObservation.toRecord(
     setId: String,
     index: Int,
 ): StrengthRepRecord = StrengthRepRecord(

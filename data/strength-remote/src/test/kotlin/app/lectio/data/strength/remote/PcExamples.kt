@@ -29,7 +29,7 @@ private const val EXAMPLES_PROPERTY = "lectio.lfzExamples"
 internal const val SAMPLE_ID = "sample-0001"
 
 /** El SHA-256 de `sample.lfz` (`protocol.md` §5.1), el que trae `ack-final.json`. */
-internal const val SAMPLE_SHA256 = "1bed46b7322bab3964b60b6c64337f3bbc7f9b56bf556c29e8f21607bacb8261"
+internal const val SAMPLE_SHA256 = "539c70ebc6048b30d05b3bdc0990dbe7bef52280649c3ce5279c1975496b88a9"
 
 /** Un token de prueba con la forma de los del PC: `secrets.token_urlsafe(24)`, 32 caracteres URL-safe. */
 internal const val TOKEN = "q3J8vKp2-x_Lm9RtZ0aBcD4eF6gH7iJk"

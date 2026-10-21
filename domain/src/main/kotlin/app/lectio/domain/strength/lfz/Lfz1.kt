@@ -13,7 +13,9 @@ import java.util.Objects
 import java.util.zip.CRC32
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -132,6 +134,11 @@ object Lfz1 {
      * El JSON de formato, comprobado como en el PC (`protocol.md` §1.2): UTF-8 válido, un objeto, los once campos con
      * su tipo JSON —un entero es un número sin parte decimal ni exponente que cabe en un `Int`, y un booleano no es un
      * entero— y las invariantes de [Lfz1Header]. Las claves que no se conocen se ignoran.
+     *
+     * **Los discos de la sesión** (capa C, contrato de la capa C1 §1), `barWeightKg` y `discs`, son opcionales: una
+     * grabación de antes no los trae. Si están, con su tipo, como los demás ([acceptsOptionalFields]): uno mal escrito
+     * es una cabecera inválida. Un `null` vale lo que si no estuviera, como en el lector del PC
+     * (`pc/fuerza/fuerza/records.py`), que es también lo que escribe el PC cuando no los sabe.
      */
     internal fun decodeHeaderJson(bytes: ByteArray): Lfz1Header {
         val element = try {
@@ -145,6 +152,7 @@ object Lfz1 {
         HEADER_FIELDS.forEach { (name, type) ->
             if (!type.accepts(fields[name])) invalidHeader("falta el campo $name, o no es ${type.label}")
         }
+        acceptsOptionalFields(fields)?.let { invalidHeader(it) }
         return try {
             JSON.decodeFromJsonElement(Lfz1Header.serializer(), fields)
         } catch (e: IllegalArgumentException) {
@@ -306,6 +314,66 @@ internal val HEADER_FIELDS: Map<String, HeaderFieldType> = linkedMapOf(
     "startedAt" to HeaderFieldType.TEXT,
 )
 
+/** El peso de la barra en la cabecera, opcional (contrato de la capa C1 §1): un número. */
+internal const val BAR_WEIGHT_FIELD = "barWeightKg"
+
+/** El inventario de discos en la cabecera, opcional (contrato de la capa C1 §1): una lista de objetos. */
+internal const val DISCS_FIELD = "discs"
+
+/**
+ * Las claves de cada disco de [DISCS_FIELD], en el orden en que se escriben, y si admiten `null`: el peso es un número,
+ * el recuento un entero, y el color, el diámetro y el grosor, enteros o `null` —lo que no se ha medido—.
+ */
+internal val DISC_FIELDS: Map<String, Boolean> = linkedMapOf(
+    "weightKg" to false,
+    "count" to false,
+    "colorArgb" to true,
+    "diameterMm" to true,
+    "thicknessMm" to true,
+)
+
+/**
+ * Por qué [BAR_WEIGHT_FIELD] o [DISCS_FIELD] no valen, si están; null si faltan, son `null` o tienen su tipo. Un disco
+ * al que le falta una de sus claves, o la trae con otro tipo, invalida la cabecera entera, como en el PC; las claves de
+ * un disco que no se conocen se ignoran, como las de la cabecera.
+ */
+private fun acceptsOptionalFields(fields: JsonObject): String? {
+    val barWeight = fields[BAR_WEIGHT_FIELD]?.takeIf { it !is JsonNull }
+    val discs = fields[DISCS_FIELD]?.takeIf { it !is JsonNull }
+    return when {
+        barWeight != null && !isJsonNumber(barWeight) -> "el campo $BAR_WEIGHT_FIELD no es un número"
+        discs != null && discs !is JsonArray -> "el campo $DISCS_FIELD no es una lista"
+        discs is JsonArray && !discs.all(::isDisc) -> "algún disco de $DISCS_FIELD no tiene sus cinco claves bien"
+        else -> null
+    }
+}
+
+/** Un disco de la cabecera: un objeto con las cinco claves de [DISC_FIELDS], cada una con su tipo. */
+private fun isDisc(element: JsonElement): Boolean {
+    val disc = element as? JsonObject ?: return false
+    return DISC_FIELDS.all { (name, nullable) ->
+        val value = disc[name]
+        when {
+            value == null -> false
+            value is JsonNull -> nullable
+            name == "weightKg" -> isJsonNumber(value)
+            else -> HeaderFieldType.INTEGER.accepts(value)
+        }
+    }
+}
+
+/**
+ * Un número de JSON, finito, sin comillas: ni un texto, ni un booleano, ni `null`. Lo escrito tal cual, mirado con la
+ * gramática de JSON: kotlinx.serialization lee como literal cualquier palabra sin comillas, `NaN` incluido.
+ */
+private fun isJsonNumber(element: JsonElement): Boolean {
+    val primitive = element as? JsonPrimitive ?: return false
+    return !primitive.isString &&
+        primitive !is JsonNull &&
+        JSON_NUMBER_FORM.matches(primitive.content) &&
+        primitive.content.toDoubleOrNull()?.isFinite() == true
+}
+
 /** Los 18 bytes de delante de un registro, ya separados. */
 private class RecordPrefix(
     val kind: Int,
@@ -418,6 +486,9 @@ private val MAGIC_BYTES: ByteArray = Lfz1.MAGIC.toByteArray(StandardCharsets.US_
 
 /** Un número JSON entero: sin parte decimal, sin exponente y sin ceros delante. */
 private val INTEGER_FORM = Regex("-?(0|[1-9][0-9]*)")
+
+/** Un número JSON cualquiera, tal como lo escribe su gramática: `NaN` o `Infinity` no lo son. */
+private val JSON_NUMBER_FORM = Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")
 
 private val JSON = Json {
     encodeDefaults = true

@@ -4,18 +4,21 @@ import app.lectio.core.database.dao.StrengthDao
 import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthRepRecord
 import app.lectio.core.model.StrengthSetRecord
+import app.lectio.domain.strength.FilePassWrite
 import app.lectio.domain.strength.StrengthLiveStore
 import java.time.Instant
 
 /**
  * Lo que la sesión en vivo escribe en `strength.db` (fase 12, capa D, G759; docs/03 §7): el analizador en cuanto llega;
  * cada serie al cerrarse, con sus reps y sus dudas en una transacción (`StrengthDao.closeSet`); las respuestas, fila a
- * fila; y el final —las dudas que ya nadie va a contestar, «poco fiable», el registro definitivo—. Con los traductores
+ * fila; el final —las dudas que ya nadie va a contestar, «poco fiable», el registro definitivo—; y, desde la capa C,
+ * la pasada del fichero entera en una transacción (`StrengthDao.applyFilePass`). Con los traductores
  * de `StrengthMappers`, que son los únicos (G718).
  *
  * **De la sesión, escrituras puntuales**, como [RoomStrengthSessions]: la subida escribe la misma fila a la vez, así
  * que aquí solo se tocan sus columnas —el analizador, `unreliable`, el registro— y nunca la fila entera. El analizador,
- * en los tres sitios donde se pone, solo si la sesión no tiene ninguno: el primero que llegó (L2-9, G722).
+ * en los tres sitios del directo, solo si la sesión no tiene ninguno: el primero que llegó (L2-9, G722); la pasada del
+ * fichero pone el suyo aunque hubiera otro, porque es el de las series que deja.
  *
  * **De una serie, también**: una respuesta escribe solo lo que puede cambiar ([updateSet], L1-1), porque sus clips los
  * escribe a la vez la pasada de las definitivas, y la serie que trae la respuesta es la copia en memoria de la sesión
@@ -104,4 +107,17 @@ class RoomStrengthLiveStore(private val dao: StrengthDao) : StrengthLiveStore {
     ) {
         dao.markDefinitive(sessionId, at, analyzerId, analyzerThresholdsHash)
     }
+
+    /** La pasada del fichero en una transacción (`StrengthDao.applyFilePass`): entera o nada. */
+    override suspend fun applyFilePass(pass: FilePassWrite) = dao.applyFilePass(
+        sessionId = pass.sessionId,
+        sets = pass.sets.map { it.toEntity() },
+        reps = pass.reps.map { it.toEntity() },
+        supersededDoubtIds = pass.supersededDoubtIds,
+        newDoubts = pass.newDoubts.map { it.toEntity() },
+        analyzerId = pass.analyzerId,
+        analyzerThresholdsHash = pass.analyzerThresholdsHash,
+        unreliable = pass.unreliable,
+        definitiveAt = pass.definitiveAt,
+    )
 }

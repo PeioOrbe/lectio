@@ -4,6 +4,7 @@ import androidx.camera.core.SurfaceRequest
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.domain.DeviceContext
+import app.lectio.domain.strength.ApplyFilePass
 import app.lectio.domain.strength.DeviceStatus
 import app.lectio.domain.strength.PcState
 import app.lectio.domain.strength.PcStatus
@@ -47,6 +48,11 @@ import kotlinx.coroutines.launch
  *   servicio en primer plano que la sostenga. Lo que se corta a mitad no se pierde: la subida es reanudable y el PC
  *   guarda lo que le llega. **Al modo de prueba no se le sube nada, ni se le ordena** ([takesUploads], L4-2): aunque
  *   responda, no es el de verdad, y las sesiones de verdad se quedarían en su carpeta.
+ * - **Detrás de la subida, la pasada del fichero** (`ApplyFilePass`, capa C): recoge lo que el PC vio al analizar
+ *   cada grabación que ya tiene entera y lo aplica con las reglas del directo; si el análisis llega hasta el final, el
+ *   registro de esa sesión se hace definitivo. Va **entre** la subida y el orden de las definitivas: lo que sube ahora
+ *   el PC lo analiza después, y una sesión que la pasada hace definitiva se ordena en la misma vuelta. Con el modo de
+ *   prueba no corre, y grabando tampoco.
  * - **Y detrás, ordena lo de las sesiones definitivas** (`TidyDefinitiveSessions`, capa E, G768): sus clips en el PC
  *   y, con todos, el borrado de la grabación entera, en el PC y en la tableta. Va **después** de la subida, en la misma
  *   pasada: las dos hablan con el mismo PC, y cortar clips de gigas mientras se suben otros gigas no le hace bien a
@@ -63,6 +69,9 @@ import kotlinx.coroutines.launch
  * sus casos de uso.
  */
 @HiltViewModel
+// lo que la pantalla junta —la grabación, sus listas, el PC, el dispositivo, sus tres pasadas de fondo y su encuadre—,
+// cada uno con su nombre: repartirlo en un objeto lo escondería
+@Suppress("LongParameterList")
 class StrengthViewModel internal constructor(
     private val host: StrengthRecordingHost,
     private val recordings: StrengthRecordings,
@@ -70,6 +79,7 @@ class StrengthViewModel internal constructor(
     private val device: DeviceStatus,
     private val tidy: TidyDefinitiveSessions,
     private val viewfinder: StrengthViewfinder,
+    private val filePass: ApplyFilePass,
 ) : ViewModel() {
     /**
      * El que usa Hilt, con el encuadre de la cámara de verdad: uno propio, del que esta pantalla es dueña
@@ -85,7 +95,8 @@ class StrengthViewModel internal constructor(
         device: DeviceStatus,
         tidy: TidyDefinitiveSessions,
         viewfinder: ControllerViewfinder,
-    ) : this(host, recordings, pcStatus, device, tidy, viewfinder as StrengthViewfinder)
+        filePass: ApplyFilePass,
+    ) : this(host, recordings, pcStatus, device, tidy, viewfinder as StrengthViewfinder, filePass)
 
     private val preflight = StrengthPreflight(device)
     private val local = MutableStateFlow(Local())
@@ -232,13 +243,15 @@ class StrengthViewModel internal constructor(
 
     /**
      * Una pasada por lo pendiente, si no hay otra en marcha (ver el KDoc de la clase): sigue mientras no se grabe ni se
-     * esté empezando. Detrás, en la misma pasada, ordena lo de las sesiones definitivas (`TidyDefinitiveSessions`), que
-     * no lanza y que, si se graba o se empieza a grabar, no corre.
+     * esté empezando. Detrás, en la misma pasada, recoge lo que el PC ya analizó de las subidas (`ApplyFilePass`) y
+     * ordena lo de las sesiones definitivas (`TidyDefinitiveSessions`), que no lanzan y que, si se graba o se empieza
+     * a grabar, no corren.
      */
     private fun uploadPending() {
         if (uploading?.isActive == true) return
         uploading = viewModelScope.launch {
             recordings.uploadPending { host.active.value == null && !local.value.starting }
+            if (!local.value.starting) quietly { filePass() }
             quietly { tidy() }
         }
     }

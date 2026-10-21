@@ -1,5 +1,6 @@
 package app.lectio.core.model
 
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Required
 import kotlinx.serialization.Serializable
 
@@ -14,10 +15,17 @@ import kotlinx.serialization.Serializable
  * los mismos bytes en los dos lados, y lo comprueba un test de cada uno contra
  * `pc/fuerza/protocol/examples/sample.lfz`. Reordenarlas cambiaría los bytes de toda grabación nueva.
  *
- * **Al leer, todas son obligatorias**, también [format], que lleva valor por defecto solo para no repetirlo al
- * escribir (`@Required`): una que falte es una cabecera inválida, y las que no se conocen se ignoran. Las invariantes
- * del `init` son las de `protocol.md` §1.2 y las mismas que comprueba el lector del PC, para que lo que un lado acepta
- * lo acepte el otro; valen también al construirla, porque quien escribe no se salta las reglas de quien lee.
+ * **Al leer, las once primeras son obligatorias**, también [format], que lleva valor por defecto solo para no
+ * repetirlo al escribir (`@Required`): una que falte es una cabecera inválida, y las que no se conocen se ignoran. Las
+ * invariantes del `init` son las de `protocol.md` §1.2 y las mismas que comprueba el lector del PC, para que lo que un
+ * lado acepta lo acepte el otro; valen también al construirla, porque quien escribe no se salta las reglas de quien
+ * lee.
+ *
+ * **Los discos de la sesión** (capa C, contrato de la capa C1 §1): [barWeightKg] y [discs] van **al final**, detrás de
+ * [startedAt], y son **opcionales al leer**, porque una grabación de antes de la capa C no los trae; quien graba desde
+ * ahora los escribe siempre, del congelado de la sesión (`CaptureFormats.kt`). Con ellos el PC sabe qué discos puede
+ * haber en la barra sin preguntárselo a nadie. **Sin ellos —null— no se escriben** ([EncodeDefault.Mode.NEVER]): una
+ * cabecera construida sin discos da los mismos bytes que antes, y nunca un `null` que el lector del PC no espera.
  *
  * **Lo que no comprueba**: que el ancho, el alto y los fotogramas por segundo sean los que dio de verdad el códec, que
  * [codec] sea uno que alguien sepa decodificar, ni qué instante dice [startedAt], que el lector no interpreta.
@@ -49,6 +57,13 @@ data class Lfz1Header(
      * rechazaría cabeceras que el PC acepta.
      */
     val startedAt: String,
+    /** El peso de la barra congelado en la sesión (`StrengthConfigSnapshot.barWeightKg`); null en una de antes. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val barWeightKg: Double? = null,
+    /**
+     * El inventario de discos congelado en la sesión (`StrengthConfigSnapshot.discs`), en su orden; null en una de
+     * antes. Vacío es un inventario sin discos, que no es lo mismo que no saberlo.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val discs: List<Lfz1Disc>? = null,
 ) {
     init {
         require(format == FORMAT) { "una cabecera LFZ1 dice \"format\": \"$FORMAT\", no \"$format\"" }
@@ -59,6 +74,7 @@ data class Lfz1Header(
         require(fps > 0) { "fps = $fps" }
         require(bitrateBps > 0) { "bitrateBps = $bitrateBps" }
         require(rotationDegrees in ROTATIONS) { "rotationDegrees = $rotationDegrees: solo 0, 90, 180 o 270" }
+        require(barWeightKg == null || barWeightKg.isFinite()) { "barWeightKg = $barWeightKg no es un número" }
     }
 
     companion object {
@@ -70,5 +86,33 @@ data class Lfz1Header(
 
         /** Los giros que admite [rotationDegrees]. */
         val ROTATIONS: Set<Int> = setOf(0, 90, 180, 270)
+    }
+}
+
+/**
+ * Un disco del inventario congelado de la sesión, tal como va en la cabecera `LFZ1` (contrato de la capa C1 §1;
+ * `pc/fuerza/protocol.md` §1.2): lo de [DiscSpec] que le sirve al PC para leerlo en la imagen, **con las claves en este
+ * orden y siempre las cinco**, también las que son `null` —lo que no se ha medido—. Sin `colorName`: el nombre que le
+ * da el usuario a su color no le sirve al PC.
+ */
+@Serializable
+data class Lfz1Disc(
+    val weightKg: Double,
+    /** Cuántos hay en total, como en [DiscSpec.count]. */
+    val count: Int,
+    /** El color de su foto, un ARGB de 32 bits con signo; null sin fotografiar. */
+    val colorArgb: Int?,
+    val diameterMm: Int?,
+    val thicknessMm: Int?,
+) {
+    companion object {
+        /** El de [spec], sin su nombre. */
+        fun of(spec: DiscSpec): Lfz1Disc = Lfz1Disc(
+            weightKg = spec.weightKg,
+            count = spec.count,
+            colorArgb = spec.colorArgb,
+            diameterMm = spec.diameterMm,
+            thicknessMm = spec.thicknessMm,
+        )
     }
 }

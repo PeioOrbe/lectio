@@ -5,13 +5,18 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.lectio.core.model.DoubtKind
+import app.lectio.core.model.DoubtMoment
+import app.lectio.core.model.DoubtOutcome
+import app.lectio.core.model.DoubtRaisedBy
 import app.lectio.core.model.FieldOrigin
+import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.domain.strength.ClipDownload
 import app.lectio.engine.strength.DoubtValue
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
@@ -25,7 +30,7 @@ import kotlinx.coroutines.test.setMain
  * El registro de una sesión (capa E, G768) con los casos de uso de verdad ([StrengthWorld]), en lo que no se ve en una
  * captura: «Ver clip» de uno en uno y **el clip borrado de la tableta** al cerrarlo y al salir con él abierto —los
  * clips viven en el PC—, cada resultado por lo que es, y «Corregir esta serie», que escribe la corrección y el registro
- * la enseña al volver a emitir.
+ * la enseña al volver a emitir. Y, desde la capa C, las preguntas que quedan, que se contestan aquí.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionLogViewModelTest : StringSpec({
@@ -122,7 +127,53 @@ class SessionLogViewModelTest : StringSpec({
         }
         world.liveStore.setsNow(SESSION).first().repCountOrigin shouldBe FieldOrigin.CORRECTED
     }
+
+    "las preguntas que quedan se contestan aquí, una a una, con lo que se enseña apuntado" {
+        val world = worldWithLog()
+        world.liveStore.insertDoubt(pendingReps())
+        val vm = world.sessionLogViewModel()
+        vm.bind(SESSION)
+        vm.uiState.awaitValue { it.content is LogContent.Ready }.pending shouldBe 1
+        vm.uiState.value.doubt shouldBe null
+
+        vm.onIntent(LogIntent.AnswerPending)
+        vm.uiState.value.doubt?.doubtId shouldBe PENDING
+        vm.onIntent(LogIntent.Ask(QuestionIntent.Shown(PENDING)))
+        withClue("enseñarla apunta cuándo se preguntó") {
+            world.liveStore.allDoubts().single().askedAt shouldNotBe null
+        }
+        vm.onIntent(LogIntent.Ask(QuestionIntent.Answer("4", AnswerTarget.Doubt(PENDING))))
+
+        vm.uiState.awaitValue { it.pending == 0 && it.doubt == null }
+        val answered = world.liveStore.allDoubts().single()
+        answered.outcome shouldBe DoubtOutcome.CORRECTED
+        answered.answer shouldBe "4"
+        withClue("la misma regla que en el descanso: la serie queda con las reps contestadas") {
+            world.liveStore.setsNow(SESSION).first().repCount shouldBe 4
+            world.liveStore.setsNow(SESSION).first().repCountOrigin shouldBe FieldOrigin.CORRECTED
+        }
+    }
 })
+
+private const val PENDING = "pendiente"
+
+/** La pregunta de las reps de [SET] que dejó la pasada del fichero: al final, del detector, sin enseñar todavía. */
+private fun pendingReps(): StrengthDoubtRecord = StrengthDoubtRecord(
+    id = PENDING,
+    sessionId = SESSION,
+    setId = SET,
+    setStartMicros = 0,
+    kind = DoubtKind.REPS,
+    raisedBy = DoubtRaisedBy.DETECTOR,
+    moment = DoubtMoment.END,
+    confidence = 0.5,
+    detected = "5",
+    answer = null,
+    outcome = DoubtOutcome.PENDING,
+    askedAt = null,
+    answeredAt = null,
+    reaskOf = null,
+)
 
 private const val SESSION = "registro"
 private const val SET = "registro-0"

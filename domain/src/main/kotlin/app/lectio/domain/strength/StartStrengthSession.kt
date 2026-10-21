@@ -94,7 +94,13 @@ class StartStrengthSession(
         val recording = recorder.recording(session, connection, scope)
         val created = runCatching { recorder.sessions.create(session) }
         val header = created.mapCatching {
-            recorder.camera.begin(session.id, files.fileNameFor(session.id), session.startedAt, recording)
+            recorder.camera.begin(
+                sessionId = session.id,
+                fileName = files.fileNameFor(session.id),
+                startedAt = session.startedAt,
+                rig = BarRig.of(session.config),
+                listener = recording,
+            )
         }
         header.onFailure { abandon(recording, session, rowCreated = created.isSuccess, failure = it) }
         recording.attach(header.getOrThrow())

@@ -32,6 +32,9 @@ class RoomStrengthSessions(private val dao: StrengthDao) : StrengthSessionReposi
     override suspend fun closedPendingUploads(): List<StrengthSessionRecord> =
         dao.closedPendingUploads().map { it.toRecord() }
 
+    /** De la más antigua a la más reciente, todas: `StrengthDao.awaitingFilePass` (capa C). */
+    override suspend fun awaitingFilePass(): List<StrengthSessionRecord> = dao.awaitingFilePass().map { it.toRecord() }
+
     /** Un [limit] negativo, en SQLite, no limitaría nada: se rechaza aquí. */
     override fun observeRecent(limit: Int): Flow<List<StrengthSessionRecord>> {
         require(limit >= 0) { "las últimas $limit sesiones no existen" }

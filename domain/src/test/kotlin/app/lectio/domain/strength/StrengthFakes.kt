@@ -3,6 +3,7 @@ package app.lectio.domain.strength
 import app.lectio.core.model.BodyWeightRecord
 import app.lectio.core.model.CaptureFormat
 import app.lectio.core.model.DoubtOutcome
+import app.lectio.core.model.Lfz1Disc
 import app.lectio.core.model.Lfz1Header
 import app.lectio.core.model.RemoteEndpoint
 import app.lectio.core.model.StrengthDoubtRecord
@@ -130,9 +131,11 @@ fun frameRecord(
     payload(if (key) 0x65 else 0x41, size, (ptsMicros % 251).toInt()),
 )
 
+/** La cabecera de una grabación de [sessionId]; con [rig], con la barra y los discos, como desde la capa C. */
 fun headerFor(
     sessionId: String,
     startedAt: Instant = T0,
+    rig: BarRig? = null,
 ): Lfz1Header = Lfz1Header(
     sessionId = sessionId,
     codec = Lfz1Header.CODEC_H264,
@@ -144,6 +147,8 @@ fun headerFor(
     bitrateBps = 8_000_000,
     lens = StrengthPreferences.FRONT_LENS,
     startedAt = startedAt.toString(),
+    barWeightKg = rig?.barWeightKg,
+    discs = rig?.discs?.map { Lfz1Disc.of(it) },
 )
 
 /** Una grabación entera en `LFZ1`: la cabecera, la configuración y un fotograma por instante, clave el primero. */
@@ -261,6 +266,15 @@ class FakeStrengthSessions : StrengthSessionRepository {
 
     override fun observeRecent(limit: Int): Flow<List<StrengthSessionRecord>> =
         rows.map { all -> all.values.sortedByDescending { it.startedAt }.take(limit) }
+
+    /** Como `StrengthDao.awaitingFilePass`: las cerradas, `DONE` y `PROVISIONAL`, de la más antigua a la más nueva. */
+    override suspend fun awaitingFilePass(): List<StrengthSessionRecord> = rows.value.values
+        .filter {
+            it.endedAt != null &&
+                it.uploadState == StrengthUploadState.DONE &&
+                it.registryState == StrengthRegistryState.PROVISIONAL
+        }
+        .sortedWith(compareBy({ it.startedAt }, { it.id }))
 
     override suspend fun setLiveGapCount(
         id: String,
@@ -682,6 +696,20 @@ class FakePcLink : StrengthPcLink {
         return deletesRecording
     }
 
+    /** Lo que contesta `GET …/analysis` de cada sesión (capa C); sin nada, un PC que no la tiene subida. */
+    val analyses = mutableMapOf<String, FilePassResult>()
+
+    /** Cada `GET …/analysis`, por su sesión. */
+    val analysisRequests = mutableListOf<String>()
+
+    override suspend fun analysis(
+        pairing: PcPairing,
+        sessionId: String,
+    ): FilePassResult {
+        analysisRequests += sessionId
+        return analyses[sessionId] ?: FilePassResult.NoRecording
+    }
+
     private fun storeAt(
         sessionId: String,
         offset: Long,
@@ -704,6 +732,7 @@ class BeginCall(
     val sessionId: String,
     val fileName: String,
     val startedAt: Instant,
+    val rig: BarRig,
     val listener: RecordListener,
 )
 
@@ -750,12 +779,13 @@ class FakeCamera(
         sessionId: String,
         fileName: String,
         startedAt: Instant,
+        rig: BarRig,
         listener: RecordListener,
     ): ByteArray {
-        begins += BeginCall(sessionId, fileName, startedAt, listener)
+        begins += BeginCall(sessionId, fileName, startedAt, rig, listener)
         beginGate?.await()
         beginFailure?.let { throw it }
-        val header = Lfz1.encodeHeader(headerFor(sessionId, startedAt))
+        val header = Lfz1.encodeHeader(headerFor(sessionId, startedAt, rig))
         files.append(fileName, header)
         this.listener = listener
         this.fileName = fileName
@@ -1005,6 +1035,44 @@ class FakeStrengthLiveStore(
         }
     }
 
+    /**
+     * Como `StrengthDao.applyFilePass`, entera o nada: las dudas nuevas tienen que ser de las series nuevas, con su
+     * inicio; las series y sus reps se sustituyen; las pendientes de [FilePassWrite.supersededDoubtIds] que siguen
+     * pendientes, a `MOOT`; el analizador, este aunque hubiera otro; «poco fiable» sin quitarlo; y el registro.
+     */
+    override suspend fun applyFilePass(pass: FilePassWrite) {
+        write("applyFilePass")
+        val starts = pass.sets.associate { it.id to it.startMicros }
+        require(
+            pass.newDoubts.all { it.sessionId == pass.sessionId && it.setId?.let(starts::get) == it.setStartMicros },
+        )
+        require(pass.reps.all { it.setId in starts })
+        check(pass.newDoubts.none { it.id in doubts }) { "una duda nueva ya estaba" }
+        sets.values.filter { it.sessionId == pass.sessionId }.map { it.id }.forEach { id ->
+            sets.remove(id)
+            reps.remove(id)
+        }
+        pass.sets.forEach { set ->
+            sets[set.id] = set
+            reps[set.id] = pass.reps.filter { it.setId == set.id }.sortedBy { it.repIndex }
+        }
+        pass.supersededDoubtIds.mapNotNull { doubts[it] }
+            .filter { it.sessionId == pass.sessionId && it.outcome == DoubtOutcome.PENDING }
+            .forEach { doubts[it.id] = it.copy(outcome = DoubtOutcome.MOOT, answeredAt = null) }
+        pass.newDoubts.forEach { doubts[it.id] = it }
+        changed()
+        sessions.update(pass.sessionId) { session ->
+            val analyzed = session.copy(
+                analyzerId = pass.analyzerId,
+                analyzerThresholdsHash = pass.analyzerThresholdsHash,
+                unreliable = session.unreliable || pass.unreliable,
+            )
+            pass.definitiveAt?.let {
+                analyzed.copy(registryState = StrengthRegistryState.DEFINITIVE, definitiveAt = it)
+            } ?: analyzed
+        }
+    }
+
     private fun write(name: String) {
         if (name in failing) throw IOException("la base no se deja: $name")
         writes += name
@@ -1110,6 +1178,7 @@ class StrengthWorld(
     /** Lo que queda de las sesiones (capa E), sobre las mismas filas que escriben la grabación y la sesión en vivo. */
     val history = FakeStrengthHistory(sessions, liveStore)
     val tidy = TidyDefinitiveSessions(history, files, pairings, recorder, clock)
+    val filePass = ApplyFilePass(history, pairings, recorder)
 
     /** El canal que dará el próximo `openLive`. */
     fun liveChannel(state: LiveState = LiveState.Open): FakeLiveChannel = FakeLiveChannel(state).also {

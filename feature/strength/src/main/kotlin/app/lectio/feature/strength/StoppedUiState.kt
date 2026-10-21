@@ -79,6 +79,10 @@ sealed interface StoppedContent {
  * @property maxRestDoubts el tope congelado de dudas en los descansos: el de «más de N dudas».
  * @property pending las preguntas del final que quedan y se pueden contestar aquí, con la sesión en vivo todavía
  *   preguntando.
+ * @property uncalibrated la analizó un detector todavía sin calibrar
+ *   (`StrengthDefinitions.UNCALIBRATED_ANALYZER_PREFIX`, capa C1): sus series cuentan como las de cualquier
+ *   provisional, pero el registro no se hace definitivo nunca y la grabación no se borra. Se sabe, como [replay], por
+ *   el analizador de la fila.
  */
 data class LiveSummary(
     val analyzed: Boolean,
@@ -91,6 +95,7 @@ data class LiveSummary(
     val unreliable: Boolean,
     val maxRestDoubts: Int,
     val pending: Int,
+    val uncalibrated: Boolean = false,
 )
 
 /** Por qué una sesión parada sigue pendiente de subir, en el orden en que se comprueba (§4.3). */
@@ -220,6 +225,7 @@ internal object StoppedMapping {
             exercises = known.mapNotNull { it.exercise }.distinct(),
             definitive = record.registryState == StrengthRegistryState.DEFINITIVE,
             replay = record.analyzerId?.startsWith(StrengthDefinitions.REPLAY_ANALYZER_PREFIX) == true,
+            uncalibrated = record.analyzerId?.startsWith(StrengthDefinitions.UNCALIBRATED_ANALYZER_PREFIX) == true,
             detectorChanged = detectorChanged,
             unreliable = unreliable,
             maxRestDoubts = record.config.maxRestDoubts,

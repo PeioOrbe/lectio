@@ -152,6 +152,23 @@ class StoppedScreenshotTest {
         )
     }
 
+    /**
+     * Lo analizó en vivo un detector todavía sin calibrar (capa C1): el registro se queda provisional y la grabación no
+     * se borra, y se dice por qué, en lugar de «algo no se pudo usar».
+     */
+    @Test
+    fun enVivoConUnDetectorSinCalibrar() {
+        capture(
+            "stopped_live_uncalibrated",
+            StoppedUiState(
+                ready(
+                    uploadState = StrengthUploadState.NOT_NEEDED,
+                    live = analyzed(sets = 3, exercises = listOf(StrengthExercise.SQUAT)).copy(uncalibrated = true),
+                ),
+            ),
+        )
+    }
+
     @Test
     fun contestandoUnaDelFinal() {
         val question = Question.Doubt(

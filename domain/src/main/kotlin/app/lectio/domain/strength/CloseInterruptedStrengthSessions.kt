@@ -26,7 +26,9 @@ import java.time.Instant
  * **Las dudas pendientes** de las sesiones que cierra, y de cualquier otra ya terminada que no sea la que todavía
  * pregunta —la sesión en vivo de la última parada, [StrengthRecorder.lastStopped]—, pasan a `UNANSWERED`: nadie las va
  * a preguntar, y lo que preguntaban se queda «sin confirmar». Las de la activa no se tocan: se preguntan en sus
- * descansos.
+ * descansos. **Tampoco las de una sesión ya subida** (`DONE`, capa C): son de la pasada del fichero ([ApplyFilePass]),
+ * que las abre al terminar y no en ningún descanso, y se contestan en el registro de la sesión cuando se quiera; o, si
+ * todavía no ha pasado, la pasada las sustituirá por las suyas.
  *
  * **Las cerradas pendientes de subir cuyo fichero no está pasan a `LOST`** (L5-3), sin PC ni emparejamiento: desde
  * esta tableta no se podrán subir nunca, y saberlo solo pide mirar el disco. Es lo normal tras restaurar una copia en
@@ -69,6 +71,7 @@ class CloseInterruptedStrengthSessions(
             }
         recorder.liveStore.sessionsWithPendingDoubts()
             .filter { it != activeSessionId && it != askingSessionId }
+            .filterNot { recorder.sessions.session(it)?.uploadState == StrengthUploadState.DONE }
             .forEach { recorder.liveStore.closePendingDoubts(it) }
         loseMissingRecordings(activeSessionId, now)
         return closed

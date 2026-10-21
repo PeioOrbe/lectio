@@ -58,6 +58,15 @@ internal const val PING_INTERVAL_SECONDS = 10L
  */
 internal const val MAX_REPLY_BYTES = 64L * 1024
 
+/**
+ * Lo más que se lee de la respuesta de `GET …/analysis` (capa C, contrato de la capa C1 §3.2) 🟦: **2 MiB**. Trae los
+ * eventos de la sesión entera: unos 300 bytes por rep —300 reps en una sesión larga son unos 90 KiB— y unos 50 por
+ * `progress`, que salen como mucho uno por segundo. Con 2 MiB caben holgados, y un servidor roto de la red sigue sin
+ * poder llenar la memoria. Un cuerpo que pasa del tope se lee cortado, y cortado no es JSON: es `Malformed`, nunca un
+ * análisis a medias tomado por entero.
+ */
+internal const val MAX_ANALYSIS_BYTES = 2L * 1024 * 1024
+
 /** El motivo de un fallo cuando la dirección no es `http` de la red local y no se abrió nada. */
 internal const val NOT_LOCAL = "not_local"
 
@@ -137,7 +146,10 @@ internal fun requestTo(
     return request
 }
 
-/** Una respuesta del PC: su estado y su cuerpo como texto, como mucho [MAX_REPLY_BYTES] de él. */
+/**
+ * Una respuesta del PC: su estado y su cuerpo como texto, como mucho [MAX_REPLY_BYTES] de él —o el tope que se le dé a
+ * [exchange]: el análisis de una sesión entera ocupa más ([MAX_ANALYSIS_BYTES])—.
+ */
 internal class PcReply(
     val status: Int,
     val body: String,
@@ -151,10 +163,13 @@ internal class PcReply(
  * El cuerpo se lee en el hilo de OkHttp y la respuesta se cierra allí mismo, así que lo que vuelve no tiene nada que
  * cerrar, tampoco si la corrutina se canceló mientras llegaba. Lanza `IOException` si no hubo respuesta entera.
  */
-internal suspend fun OkHttpClient.exchange(request: Request): PcReply = suspendCancellableCoroutine { continuation ->
+internal suspend fun OkHttpClient.exchange(
+    request: Request,
+    maxBytes: Long = MAX_REPLY_BYTES,
+): PcReply = suspendCancellableCoroutine { continuation ->
     val call = newCall(request)
     continuation.invokeOnCancellation { call.cancel() }
-    call.enqueue(ReplyCallback(continuation))
+    call.enqueue(ReplyCallback(continuation, maxBytes))
 }
 
 /**
@@ -169,7 +184,10 @@ internal fun reasonOf(e: IOException): String = when (e) {
     else -> "io_error"
 }
 
-private class ReplyCallback(private val continuation: CancellableContinuation<PcReply>) : Callback {
+private class ReplyCallback(
+    private val continuation: CancellableContinuation<PcReply>,
+    private val maxBytes: Long,
+) : Callback {
     override fun onFailure(
         call: Call,
         e: IOException,
@@ -179,7 +197,7 @@ private class ReplyCallback(private val continuation: CancellableContinuation<Pc
         call: Call,
         response: Response,
     ) {
-        val reply = runCatching { response.use { PcReply(it.code, it.peekBody(MAX_REPLY_BYTES).string()) } }
+        val reply = runCatching { response.use { PcReply(it.code, it.peekBody(maxBytes).string()) } }
         continuation.resumeWith(reply)
     }
 }

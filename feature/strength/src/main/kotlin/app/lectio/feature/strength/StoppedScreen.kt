@@ -43,8 +43,9 @@ import app.lectio.domain.strength.UploadErrors
  * ningún fotograma no tiene grabación de la que hablar (L2-8).
  *
  * Lo que la maqueta decía de lo que vendrá —que lo que el PC saque de la grabación sustituirá a lo que se vio en vivo—
- * no se dice: esta versión todavía no analiza la grabación después. El registro de la sesión se abre desde Fuerza, en
- * su fila, y no desde aquí: «Ver el registro» de la maqueta no está.
+ * se dice en condicional (capa C): el PC analiza la grabación subida entera si su servicio analiza, y entonces su
+ * análisis da el registro. El registro de la sesión se abre desde Fuerza, en su fila, y no desde aquí: «Ver el
+ * registro» de la maqueta no está.
  */
 @Composable
 fun StoppedScreen(
@@ -116,12 +117,21 @@ private fun ReadyContent(
     PcCard(content, upload, onIntent)
     if (live.pending > 0) QuestionsCard(live.pending, onIntent)
     if (!live.analyzed) Note(stringResource(R.string.strength_not_analyzed_note))
+    KeptNote(content)
+}
+
+/** Qué pasa con la grabación de la tableta: si se queda, si se borrará o si ya se borró. */
+@Composable
+private fun KeptNote(content: StoppedContent.Ready) {
+    val live = content.live
     when {
         content.videoDeleted -> Note(stringResource(R.string.strength_stopped_video_deleted))
         // una perdida no tiene grabación en la tableta que quedarse, y una sin ningún fotograma no la tiene (L2-8)
         content.uploadState == StrengthUploadState.LOST || content.nothingRecorded -> Unit
         // la del modo de prueba no se hace definitiva nunca: decir «hasta que sea definitivo» prometería un borrado
         live.replay -> Note(stringResource(R.string.strength_stopped_kept_replay))
+        // la de un detector sin calibrar no se hace definitiva, y su motivo, en la tarjeta del PC, ya dice que se queda
+        live.uncalibrated && !live.definitive -> Unit
         // una definitiva sin ninguna serie no se ordena (TidyDefinitiveSessions, L1-3): no hay clips que guardar, y su
         // grabación es lo único que queda de ella, así que no se borra
         live.definitive && live.allSets == 0 -> Note(stringResource(R.string.strength_kept_no_sets))
@@ -254,8 +264,9 @@ private fun RecordingBody(
 }
 
 /**
- * Por qué el registro es provisional, con lo que se sabe: lo contó el modo de prueba, el PC cambió de análisis, falta
- * subir la grabación —y por qué—, ya está subida pero esta versión no la vuelve a analizar, no se grabó nada (L2-8), o
+ * Por qué el registro es provisional, con lo que se sabe: lo contó el modo de prueba o un detector todavía sin
+ * calibrar (capa C1), el PC cambió de análisis, falta
+ * subir la grabación —y por qué—, ya está subida y el registro espera su análisis (capa C), no se grabó nada (L2-8), o
  * algo de lo que mandó el PC en vivo no se pudo usar.
  */
 @Composable
@@ -266,6 +277,7 @@ private fun ProvisionalBody(
 ) {
     val live = content.live
     if (live.replay) Body(stringResource(R.string.strength_registry_replay))
+    if (live.uncalibrated) Body(stringResource(R.string.strength_registry_uncalibrated))
     if (live.detectorChanged) Body(stringResource(R.string.strength_registry_detector_changed))
     when (content.uploadState) {
         StrengthUploadState.PENDING -> PendingBody(content, upload, onIntent)
@@ -273,7 +285,8 @@ private fun ProvisionalBody(
         StrengthUploadState.LOST -> Body(stringResource(R.string.strength_stopped_lost))
         StrengthUploadState.NOT_NEEDED -> when {
             content.nothingRecorded -> Body(stringResource(R.string.strength_stopped_nothing_recorded))
-            !live.replay && !live.detectorChanged -> Body(stringResource(R.string.strength_registry_incomplete))
+            !live.replay && !live.detectorChanged && !live.uncalibrated ->
+                Body(stringResource(R.string.strength_registry_incomplete))
         }
     }
 }

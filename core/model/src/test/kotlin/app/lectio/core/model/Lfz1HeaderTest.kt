@@ -36,6 +36,25 @@ class Lfz1HeaderTest : StringSpec({
         json.decodeFromString(Lfz1Header.serializer(), SAMPLE_JSON) shouldBe SAMPLE
     }
 
+    "la barra y los discos van al final, compactos, con sus cinco claves en orden y sus null; sin ellos, nada" {
+        val withDiscs = SAMPLE.copy(
+            barWeightKg = 20.0,
+            discs = listOf(Lfz1Disc(20.0, 2, -13_939_045, 450, 50), Lfz1Disc(5.0, 2, null, null, null)),
+        )
+        json.encodeToString(Lfz1Header.serializer(), withDiscs) shouldBe SAMPLE_JSON.dropLast(1) +
+            ""","barWeightKg":20.0,"discs":[{"weightKg":20.0,"count":2,"colorArgb":-13939045,"diameterMm":450,""" +
+            """"thicknessMm":50},{"weightKg":5.0,"count":2,"colorArgb":null,"diameterMm":null,"thicknessMm":null}]}"""
+        roundTrip(withDiscs) shouldBe withDiscs
+        withClue("una cabecera de antes, sin discos, se lee con los dos a null y se vuelve a escribir igual") {
+            json.decodeFromString(Lfz1Header.serializer(), SAMPLE_JSON).discs shouldBe null
+            json.encodeToString(Lfz1Header.serializer(), SAMPLE) shouldBe SAMPLE_JSON
+        }
+        withClue("un inventario vacío se escribe vacío: no es lo mismo que no saberlo") {
+            json.encodeToString(Lfz1Header.serializer(), SAMPLE.copy(barWeightKg = 20.0, discs = emptyList())) shouldBe
+                SAMPLE_JSON.dropLast(1) + ""","barWeightKg":20.0,"discs":[]}"""
+        }
+    }
+
     "al leer dan igual el orden y los espacios, y una clave que no se conoce se ignora" {
         val reordered = """
             { "startedAt": "2026-10-16T18:00:00Z", "lens": "FRONT", "detector": {"v": 3},

@@ -3,10 +3,18 @@ package app.lectio.feature.strength
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.model.DoubtKind
+import app.lectio.core.model.DoubtMoment
+import app.lectio.core.model.DoubtOutcome
+import app.lectio.core.model.DoubtRaisedBy
+import app.lectio.core.model.StrengthDoubtRecord
+import app.lectio.core.model.StrengthDoubtValues
 import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthRegistryState
+import app.lectio.domain.strength.LiveDoubt
 import app.lectio.engine.strength.SessionLog
 import app.lectio.engine.strength.SessionRecords
+import io.kotest.assertions.withClue
+import io.kotest.matchers.shouldBe
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -18,8 +26,9 @@ import org.robolectric.annotation.GraphicsMode
  * El registro de una sesión (capa E, G768; maqueta «Registro»), en la tableta, **armado por el motor** con
  * `SessionLog.of` sobre las filas de la maqueta: el definitivo con sus nueve series, sus orígenes, lo atenuado y sus
  * clips; «Ver clip» pidiéndose, sin PC y abierto; «Corregir esta serie» eligiendo qué y con las reps; uno provisional y
- * poco fiable con lo que la maqueta no enseñaba; uno sin analizar; uno que no está y uno que no se puede armar; y con
- * la letra al 200 %. El vídeo del clip es una caja vacía: Robolectric no reproduce nada.
+ * poco fiable con lo que la maqueta no enseñaba; uno sin analizar; uno que no está y uno que no se puede armar; con
+ * la letra al 200 %; y, desde la capa C, uno con preguntas que quedan y contestando una. El vídeo del clip es una caja
+ * vacía: Robolectric no reproduce nada.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = TABLET)
@@ -89,6 +98,55 @@ class SessionLogScreenshotTest {
     @Test
     fun queNoSePuedeArmar() {
         capture("log_unreadable", SessionLogUiState(LogContent.Unreadable))
+    }
+
+    /** La analizó un detector todavía sin calibrar (capa C1): provisional, y por qué; sus series, sin atenuar. */
+    @Test
+    fun deUnDetectorSinCalibrar() {
+        val session = logSession(
+            registry = StrengthRegistryState.PROVISIONAL,
+            analyzerId = "uncalibrated/fuerza-0.1.0+rtmpose-m-body7-256x192-e48f03d0",
+        )
+        val view = logView(provisionalLog()).copy(uncalibrated = true)
+        withClue("lo dice el analizador de la fila") {
+            logView(SessionLog.of(SessionRecords(session, emptyList(), emptyList()), emptyList(), emptyList()))
+                .uncalibrated shouldBe true
+            logView(provisionalLog()).uncalibrated shouldBe false
+        }
+        capture("log_uncalibrated", SessionLogUiState(LogContent.Ready(view)))
+    }
+
+    /** Con preguntas que quedan —las de la pasada del fichero, capa C—: cuántas, por qué aquí y «Contestarlas». */
+    @Test
+    fun conPreguntasQueQuedan() {
+        capture("log_pending_questions", SessionLogUiState(LogContent.Ready(logView(provisionalLog())), pending = 2))
+    }
+
+    /**
+     * Contestando una de las que quedan con la pregunta y los botones de «Sesión terminada»: la de una serie que la
+     * pasada del fichero no encontró en el mismo instante, que vuelve a preguntar lo que se contestó en el descanso.
+     */
+    @Test
+    fun contestandoUnaQueQueda() {
+        val set = mockupSet(5)
+        val again = StrengthDoubtRecord(
+            id = "otra-vez",
+            sessionId = set.sessionId,
+            setId = set.id,
+            setStartMicros = set.startMicros,
+            kind = DoubtKind.REPS,
+            raisedBy = DoubtRaisedBy.DETECTOR,
+            moment = DoubtMoment.END,
+            confidence = 0.95,
+            detected = StrengthDoubtValues.encodeReps(set.repCount),
+            answer = null,
+            outcome = DoubtOutcome.PENDING,
+            askedAt = null,
+            answeredAt = null,
+            reaskOf = "la-del-descanso",
+        )
+        val doubt = LivePanels.doubt(LiveDoubt(again, emptySet(), null), set, CONFIG, unreliable = false, other = null)
+        capture("log_answering_pending", ready().copy(pending = 2, doubt = doubt))
     }
 
     @Test

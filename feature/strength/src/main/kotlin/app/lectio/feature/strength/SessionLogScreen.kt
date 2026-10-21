@@ -60,6 +60,10 @@ import java.io.File
  *
  * Con un clip abierto, el clip ocupa la pantalla, con [player] —un `VideoView` en la ruta, nada en las capturas—; con
  * «Corregir esta serie», la misma pregunta que en el descanso (`QuestionPanel`).
+ *
+ * **Las preguntas que quedan** (capa C) —las de la pasada del fichero, que llegan al terminar y no en un descanso, y
+ * las que abre una corrección— salen debajo de la cabecera, con cuántas son, por qué se preguntan aquí y
+ * «Contestarlas ahora», que las pregunta una a una con los mismos botones que «Sesión terminada».
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,6 +97,7 @@ fun SessionLogScreen(
     ) { padding ->
         val clip = state.clip
         val question = state.question
+        val doubt = state.doubt
         Box(
             Modifier
                 .fillMaxSize()
@@ -101,6 +106,7 @@ fun SessionLogScreen(
             when {
                 clip is ClipState.Showing -> ClipPane(clip, onIntent, player)
                 question != null -> CorrectionPane(question, state, onIntent)
+                doubt != null -> PendingPane(doubt, state, onIntent)
                 else -> LogPane(state, onIntent)
             }
         }
@@ -131,6 +137,7 @@ private fun LogPane(
             )
             is LogContent.Ready -> {
                 Header(content.view)
+                if (state.pending > 0) PendingCard(state.pending, onIntent)
                 Groups(content.view, state.clip, onIntent)
                 if (content.view.otherAnswers.isNotEmpty()) OtherAnswers(content.view.otherAnswers)
                 // sin series, ni el descanso ni los clips tienen de qué hablar
@@ -153,6 +160,9 @@ private fun Header(view: LogView) {
         }
         endReasonText(view.endReason)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         if (view.replay) Text(stringResource(R.string.strength_log_replay), style = MaterialTheme.typography.bodyMedium)
+        if (view.uncalibrated && view.registry != RowRegistry.DEFINITIVE) {
+            Text(stringResource(R.string.strength_log_uncalibrated), style = MaterialTheme.typography.bodyMedium)
+        }
         if (view.unreliable) {
             Text(
                 stringResource(R.string.strength_log_unreliable, view.maxRestDoubts),
@@ -397,6 +407,7 @@ private fun Notes(view: LogView) {
     val clips = when {
         view.anyClip -> R.string.strength_log_note_clips
         view.replay -> R.string.strength_log_note_clips_replay
+        view.uncalibrated && view.registry != RowRegistry.DEFINITIVE -> R.string.strength_log_note_clips_uncalibrated
         view.registry == RowRegistry.DEFINITIVE && view.uploadLost -> R.string.strength_log_note_clips_lost
         view.registry == RowRegistry.DEFINITIVE -> R.string.strength_log_note_clips_pending
         else -> R.string.strength_log_note_clips_definitive
@@ -473,6 +484,83 @@ private fun CorrectionPane(
         )
         Text(
             stringResource(R.string.strength_log_correct_note),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * Las preguntas que quedan: cuántas, por qué se preguntan aquí y no en un descanso, qué pasa con las que no se
+ * contestan, y «Contestarlas ahora». El botón no acepta toques hasta un instante después de aparecer (L6-1), como en
+ * «Sesión terminada»: la tarjeta vuelve al sitio de lo que había con «Volver al registro».
+ */
+@Composable
+private fun PendingCard(
+    pending: Int,
+    onIntent: (LogIntent) -> Unit,
+) {
+    val armed = rememberArmed(Unit)
+    OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(CARD_CORNER_DP.dp)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                pluralStringResource(R.plurals.strength_questions_title, pending, pending),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(stringResource(R.string.strength_log_questions_which), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.strength_questions_unconfirmed), style = MaterialTheme.typography.bodyMedium)
+            Button(
+                onClick = { if (armed) onIntent(LogIntent.AnswerPending) },
+                modifier = Modifier.heightIn(min = TOUCH_TARGET_DP.dp),
+            ) {
+                Text(stringResource(R.string.strength_questions_answer_now))
+            }
+        }
+    }
+}
+
+/**
+ * Una pregunta que queda, con los mismos botones que en «Sesión terminada»; debajo, cuántas quedan y volver al
+ * registro. Sus botones no responden mientras se guarda una respuesta (L6-1).
+ */
+@Composable
+private fun PendingPane(
+    doubt: Question.Doubt,
+    state: SessionLogUiState,
+    onIntent: (LogIntent) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        QuestionPanel(
+            question = doubt,
+            enabled = !state.answering,
+            failed = state.answerFailed,
+            onIntent = { onIntent(LogIntent.Ask(it)) },
+        )
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                pluralStringResource(R.plurals.strength_questions_remaining, state.pending, state.pending),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedButton(
+                onClick = { onIntent(LogIntent.StopAnswering) },
+                modifier = Modifier.heightIn(min = BUTTON_HEIGHT_DP.dp),
+            ) {
+                Text(stringResource(R.string.strength_log_questions_back))
+            }
+        }
+        Text(
+            stringResource(R.string.strength_questions_unconfirmed),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

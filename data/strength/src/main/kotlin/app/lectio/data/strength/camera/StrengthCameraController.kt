@@ -8,6 +8,7 @@ import androidx.camera.core.SurfaceRequest
 import app.lectio.core.model.CaptureFormat
 import app.lectio.core.model.StrengthPreferences
 import app.lectio.data.strength.FileRecordingFiles
+import app.lectio.domain.strength.BarRig
 import app.lectio.domain.strength.CameraUnavailableException
 import app.lectio.domain.strength.CaptureFailure
 import app.lectio.domain.strength.RecordListener
@@ -197,11 +198,12 @@ class StrengthCameraController @Inject constructor(
         sessionId: String,
         fileName: String,
         startedAt: Instant,
+        rig: BarRig,
         listener: RecordListener,
     ): ByteArray = mutex.withLock {
         val prepared = capture?.takeIf { !it.begun }
             ?: throw CameraUnavailableException("no hay ninguna cámara preparada para empezar a grabar")
-        val header = Lfz1.encodeHeader(prepared.format.header(sessionId, startedAt))
+        val header = Lfz1.encodeHeader(prepared.format.header(sessionId, startedAt, rig))
         var begun = false
         try {
             withContext(Dispatchers.IO) {

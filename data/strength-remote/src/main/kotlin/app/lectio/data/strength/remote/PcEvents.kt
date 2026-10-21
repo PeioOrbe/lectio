@@ -56,6 +56,12 @@ internal fun eventOf(
     }
 }
 
+/**
+ * Un instante del vídeo suelto, como los de los eventos (`protocol.md` §3.4): un entero de 64 bits sin comillas,
+ * decimales ni exponente; null si falta o no lo es. Lo usa también la respuesta del análisis (`PcAnalysis.kt`).
+ */
+internal fun microsOf(element: JsonElement?): Long? = element?.integer()
+
 /** Una rep (`protocol.md` §3.4); el constructor rechaza un giro fuera de su rep y una confianza fuera de 0..1. */
 private fun EventFields.rep(): RepObservation = RepObservation(
     startMicros = micros("startMicros"),

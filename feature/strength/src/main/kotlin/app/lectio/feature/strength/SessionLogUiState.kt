@@ -6,6 +6,7 @@ import app.lectio.core.model.DoubtOutcome
 import app.lectio.core.model.DoubtRaisedBy
 import app.lectio.core.model.FieldOrigin
 import app.lectio.core.model.StrengthDefinitions
+import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthRegistryState
@@ -65,6 +66,8 @@ sealed interface LogContent {
  * @property uploadLost su subida está `LOST`: la grabación ya no está en la tableta. En una definitiva sin clips es que
  *   el PC no tenía de dónde cortarlos y ya no se le pueden pedir (`TidyDefinitiveSessions`, G773).
  * @property otherAnswers lo que se contestó de series que ya no están (`SessionLog.otherAnswers`): no se pierde.
+ * @property uncalibrated la analizó un detector todavía sin calibrar (capa C1): su registro no se hace definitivo nunca
+ *   y su grabación no se borra. Sus series, en cambio, son del detector, y no se atenúan por esto.
  */
 data class LogView(
     val startedAt: LocalDateTime,
@@ -81,6 +84,7 @@ data class LogView(
     val groups: List<GroupView>,
     val otherAnswers: List<OriginLine.Answered>,
     val uploadLost: Boolean = false,
+    val uncalibrated: Boolean = false,
 ) {
     /** Alguna serie tiene su clip en el PC. */
     val anyClip: Boolean
@@ -251,7 +255,11 @@ enum class ClipProblem {
 
 /**
  * @property question «Corregir esta serie», abierta: la misma pregunta que en el descanso (`Question.Correction`).
- * @property answerFailed la última corrección no se pudo guardar: la pregunta sigue ahí.
+ * @property answering se está guardando una respuesta, de una corrección o de una pregunta pendiente.
+ * @property answerFailed la última respuesta no se pudo guardar: la pregunta sigue ahí.
+ * @property pending las preguntas que quedan por contestar de las series del registro —las de la pasada del fichero,
+ *   capa C, y las que abre una corrección—, que se contestan aquí con «Contestarlas ahora».
+ * @property doubt la pregunta pendiente que se está contestando, con los mismos botones que en «Sesión terminada».
  */
 data class SessionLogUiState(
     val content: LogContent = LogContent.Loading,
@@ -259,6 +267,8 @@ data class SessionLogUiState(
     val question: Question.Correction? = null,
     val answering: Boolean = false,
     val answerFailed: Boolean = false,
+    val pending: Int = 0,
+    val doubt: Question.Doubt? = null,
 )
 
 sealed interface LogIntent {
@@ -273,9 +283,27 @@ sealed interface LogIntent {
     /** «Corregir esta serie» de [setId]. */
     data class Correct(val setId: String) : LogIntent
 
-    /** Lo que se hace con la corrección abierta, con los mismos gestos que en el descanso. */
+    /**
+     * Lo que se hace con la pregunta abierta —la corrección o la pendiente que se contesta—, con los mismos gestos que
+     * en el descanso.
+     */
     data class Ask(val intent: QuestionIntent) : LogIntent
+
+    /** «Contestarlas ahora»: las pendientes, una a una. */
+    data object AnswerPending : LogIntent
+
+    /** «Volver al registro»: deja de preguntar, y las que queden siguen pendientes. */
+    data object StopAnswering : LogIntent
 }
+
+/**
+ * Una pregunta pendiente de una serie del registro: la serie, para su rótulo y para lo que se puede contestar, y la
+ * duda.
+ */
+data class PendingDoubt(
+    val set: StrengthSetRecord,
+    val doubt: StrengthDoubtRecord,
+)
 
 /** Del registro del motor a lo que pinta la pantalla. Funciones puras: se prueban sin ViewModel ni Compose. */
 internal object SessionLogMapping {
@@ -313,6 +341,7 @@ internal object SessionLogMapping {
             groups = log.groups.map { group(it, log, zone) },
             otherAnswers = log.otherAnswers.mapNotNull(::answered),
             uploadLost = session.uploadState == StrengthUploadState.LOST,
+            uncalibrated = session.analyzerId?.startsWith(StrengthDefinitions.UNCALIBRATED_ANALYZER_PREFIX) == true,
         )
     }
 
@@ -407,6 +436,25 @@ internal object SessionLogMapping {
             answer = answer.answer,
         )
     }
+
+    /**
+     * Las preguntas pendientes de las series de [log], en el orden en que se preguntan: por serie y, en cada una, el
+     * ejercicio, las reps y la carga, como al terminar una sesión. Las de series que ya no están no se pueden
+     * contestar: no hay serie a la que aplicarlas.
+     */
+    fun pending(log: SessionLog): List<PendingDoubt> = log.groups
+        .flatMap { it.sets }
+        .sortedBy { it.set.orderIndex }
+        .flatMap { logged ->
+            logged.answers
+                .map { it.doubt }
+                .filter { it.outcome == DoubtOutcome.PENDING }
+                .sortedBy { ASKING_ORDER.indexOf(it.kind) }
+                .map { PendingDoubt(logged.set, it) }
+        }
+
+    /** El orden en que se pregunta lo de una serie: el ejercicio, las reps y la carga. */
+    private val ASKING_ORDER = listOf(DoubtKind.EXERCISE, DoubtKind.REPS, DoubtKind.LOAD)
 
     /** La serie [setId] de [log], esté en el grupo que esté; null si ya no está. */
     fun setOf(

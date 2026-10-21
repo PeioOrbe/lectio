@@ -45,6 +45,18 @@ class AnswerStrengthDoubt(private val recorder: StrengthRecorder) {
         ?: storedOf(sessionId)?.correct(setId, kind, answer, restSetId = null)
         ?: DoubtAnswer.NoSuchSet
 
+    /**
+     * La duda [doubtId] de [sessionId] se enseña: su `askedAt`, la primera vez y solo si sigue pendiente. Con la sesión
+     * en vivo, por ella; sin ella —en el registro, las que dejó la pasada del fichero—, contra lo escrito.
+     */
+    suspend fun shown(
+        sessionId: String,
+        doubtId: String,
+    ) {
+        val live = liveOf(sessionId)
+        if (live != null) live.shown(doubtId) else storedOf(sessionId)?.shown(doubtId)
+    }
+
     /** La sesión en vivo de [sessionId] que todavía contesta: la de la grabación en curso o la de la última parada. */
     private fun liveOf(sessionId: String): LiveSession? =
         recorder.active.value?.live?.takeIf { it.sessionId == sessionId }

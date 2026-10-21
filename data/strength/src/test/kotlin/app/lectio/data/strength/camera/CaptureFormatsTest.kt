@@ -1,8 +1,10 @@
 package app.lectio.data.strength.camera
 
 import app.lectio.core.model.CaptureFormat
+import app.lectio.core.model.Lfz1Disc
 import app.lectio.core.model.Lfz1Header
 import app.lectio.core.model.StrengthPreferences
+import app.lectio.domain.strength.BarRig
 import app.lectio.domain.strength.lfz.Lfz1
 import app.lectio.domain.strength.lfz.Lfz1Reader
 import io.kotest.assertions.withClue
@@ -37,7 +39,8 @@ class CaptureFormatsTest {
         }
 
         val startedAt = Instant.parse("2026-10-16T18:00:00Z")
-        val header = prepared.copy(mirrored = true).header("sesion-1", startedAt)
+        val frozen = StrengthPreferences().snapshot(prepared.captureFormat())
+        val header = prepared.copy(mirrored = true).header("sesion-1", startedAt, BarRig.of(frozen))
         header shouldBe Lfz1Header(
             sessionId = "sesion-1",
             codec = "h264",
@@ -49,7 +52,12 @@ class CaptureFormatsTest {
             bitrateBps = 8_000_000,
             lens = "FRONT",
             startedAt = "2026-10-16T18:00:00Z",
+            barWeightKg = frozen.barWeightKg,
+            discs = frozen.discs.map { Lfz1Disc.of(it) },
         )
+        withClue("los discos son los del congelado, en su orden, sin el nombre del color (contrato de la capa C1 §1)") {
+            header.discs?.map { it.weightKg } shouldBe frozen.discs.map { it.weightKg }
+        }
         withClue("y se lee igual con el lector de LFZ1") {
             Lfz1Reader(Lfz1.encodeHeader(header).inputStream()).header shouldBe header
         }

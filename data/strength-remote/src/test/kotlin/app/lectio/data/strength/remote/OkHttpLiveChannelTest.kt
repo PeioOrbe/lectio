@@ -69,8 +69,8 @@ class OkHttpLiveChannelTest : StringSpec({
             parts.forEach { part -> channel.send(part) shouldBe true }
 
             val arrived = parts.map { live.pc.nextBinary() }
-            withClue("la cabecera (215 bytes) y los cuatro registros de protocol.md §5.1, uno por mensaje") {
-                arrived.map { it.size } shouldBe listOf(215, 34, 55, 39, 39)
+            withClue("la cabecera (328 bytes) y los cuatro registros de protocol.md §5.1, uno por mensaje") {
+                arrived.map { it.size } shouldBe listOf(328, 34, 55, 39, 39)
             }
             arrived.flatMap { it.toList() } shouldBe exampleBytes("sample.lfz").toList()
         }
@@ -85,7 +85,7 @@ class OkHttpLiveChannelTest : StringSpec({
             Json.parseToJsonElement(live.pc.nextText()) shouldBe exampleJson("gap.json")
 
             // Este PC no contesta al stop: aquí solo importa lo que sale.
-            channel.stop(recordedDurationMicros = 66_667, records = 4, bytes = 382, timeoutMillis = 100).shouldBeNull()
+            channel.stop(recordedDurationMicros = 66_667, records = 4, bytes = 495, timeoutMillis = 100).shouldBeNull()
             Json.parseToJsonElement(live.pc.nextText()) shouldBe exampleJson("stop.json")
         }
     }
@@ -95,7 +95,7 @@ class OkHttpLiveChannelTest : StringSpec({
             val channel = live.open()
             channel.awaitOpen()
 
-            channel.stop(recordedDurationMicros = null, records = 1, bytes = 249, timeoutMillis = 100).shouldBeNull()
+            channel.stop(recordedDurationMicros = null, records = 1, bytes = 362, timeoutMillis = 100).shouldBeNull()
 
             val stop = Json.parseToJsonElement(live.pc.nextText()).jsonObject
             stop.keys shouldBe setOf("type", "recordedDurationMicros", "records", "bytes")
@@ -119,9 +119,9 @@ class OkHttpLiveChannelTest : StringSpec({
                 live.pc.socket().send(exampleText("ack.json"))
                 withTimeout(WAIT_MILLIS) { first.await() }
             }
-            periodic shouldBe LiveAck(records = 3, bytes = 343, lastPtsMicros = 33_333, sha256 = null, final = false)
+            periodic shouldBe LiveAck(records = 3, bytes = 456, lastPtsMicros = 33_333, sha256 = null, final = false)
 
-            val last = channel.stop(recordedDurationMicros = 66_667, records = 4, bytes = 382, WAIT_MILLIS)
+            val last = channel.stop(recordedDurationMicros = 66_667, records = 4, bytes = 495, WAIT_MILLIS)
 
             last shouldBe FINAL_ACK
             withClue("tras el ack final el PC cierra con 1000 (§3.3), y la tableta le contesta") {
@@ -194,7 +194,7 @@ class OkHttpLiveChannelTest : StringSpec({
             // Quien espera a stop sigue en el hilo de OkHttp, dentro del mismo `complete` que lo suelta (Unconfined),
             // y cancela el canal en el acto: si el ack final entrara en events después de soltar a stop, no entraría.
             val last = withContext(Dispatchers.Unconfined) {
-                channel.stop(recordedDurationMicros = 66_667, records = 4, bytes = 382, WAIT_MILLIS)
+                channel.stop(recordedDurationMicros = 66_667, records = 4, bytes = 495, WAIT_MILLIS)
                     .also { channel.cancel() }
             }
 
@@ -304,7 +304,7 @@ class OkHttpLiveChannelTest : StringSpec({
             channel.awaitOpen()
             val started = TimeSource.Monotonic.markNow()
 
-            val last = channel.stop(recordedDurationMicros = 66_667, records = 4, bytes = 382, timeoutMillis = 300)
+            val last = channel.stop(recordedDurationMicros = 66_667, records = 4, bytes = 495, timeoutMillis = 300)
 
             last.shouldBeNull()
             val waited = started.elapsedNow()
@@ -325,7 +325,7 @@ class OkHttpLiveChannelTest : StringSpec({
             channel.awaitOpen()
             val started = TimeSource.Monotonic.markNow()
 
-            val last = channel.stop(recordedDurationMicros = 66_667, records = 4, bytes = 382, timeoutMillis = 60_000)
+            val last = channel.stop(recordedDurationMicros = 66_667, records = 4, bytes = 495, timeoutMillis = 60_000)
 
             last.shouldBeNull()
             withClue("volvió en ${started.elapsedNow()}, no en el minuto del plazo") {
@@ -422,7 +422,7 @@ class OkHttpLiveChannelTest : StringSpec({
 })
 
 /** El ack final de `ack-final.json` (`protocol.md` §5.3): los recuentos de `sample.lfz` y su SHA-256. */
-private val FINAL_ACK = LiveAck(records = 4, bytes = 382, lastPtsMicros = 66_667, sha256 = SAMPLE_SHA256, final = true)
+private val FINAL_ACK = LiveAck(records = 4, bytes = 495, lastPtsMicros = 66_667, sha256 = SAMPLE_SHA256, final = true)
 
 // El guion largo del orden: cien reps, una cada 3,5 s desde los 20 s, con un progress cada diez.
 private const val REPS = 100

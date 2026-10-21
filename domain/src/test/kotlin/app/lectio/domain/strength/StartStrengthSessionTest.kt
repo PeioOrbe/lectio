@@ -88,7 +88,7 @@ class StartStrengthSessionTest : StringSpec({
         }
     }
 
-    "begin recibe la sesión, su fichero, el mismo startedAt y la grabación como oyente; la cabecera sale la primera" {
+    "begin recibe la sesión, su fichero, su startedAt, sus discos congelados y la grabación; la cabecera, primero" {
         runTest {
             val world = StrengthWorld()
             val channel = world.liveChannel()
@@ -97,6 +97,7 @@ class StartStrengthSessionTest : StringSpec({
             begin.sessionId shouldBe "s1"
             begin.fileName shouldBe "s1.lfz"
             begin.startedAt shouldBe world.sessions.row("s1").startedAt
+            begin.rig shouldBe BarRig.of(world.sessions.row("s1").config)
             begin.listener shouldBeSameInstanceAs recording
             channel.sent.single().toList() shouldContainExactly world.files.bytesOf("s1.lfz").shouldNotBeNull().toList()
             world.recorder.active.value shouldBeSameInstanceAs recording

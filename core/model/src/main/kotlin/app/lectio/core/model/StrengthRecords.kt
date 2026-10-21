@@ -53,6 +53,15 @@ object StrengthDefinitions {
      * en quien lo mira, porque lo miran dos —la parada y el panel— y tienen que decir lo mismo (G309).
      */
     const val REPLAY_ANALYZER_PREFIX = "replay/"
+
+    /**
+     * El principio del `analyzerId` de un detector **todavía sin calibrar** (capa C1 de la fase 12): sus series sí son
+     * del detector —no es un guion, y cuentan como las de cualquier sesión provisional—, pero ninguna de sus cifras
+     * está calibrada, así que **una sesión que analizó no se hace definitiva nunca**, en vivo ni con la pasada del
+     * fichero. Así no se borra ninguna grabación antes de calibrar —son el material de la capa C2— y se pueden volver a
+     * analizar con otro analizador. Aquí y no en quien lo mira, como [REPLAY_ANALYZER_PREFIX].
+     */
+    const val UNCALIBRATED_ANALYZER_PREFIX = "uncalibrated/"
 }
 
 /** Los tres ejercicios que el detector sabe reconocer (encargo §2). Lo que no encaja en ninguno no es un cuarto. */

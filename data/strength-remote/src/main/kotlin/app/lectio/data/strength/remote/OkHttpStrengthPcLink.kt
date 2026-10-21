@@ -5,6 +5,7 @@ import app.lectio.domain.strength.ClipDownload
 import app.lectio.domain.strength.ClipRequest
 import app.lectio.domain.strength.ClipsResult
 import app.lectio.domain.strength.CompleteResult
+import app.lectio.domain.strength.FilePassResult
 import app.lectio.domain.strength.LiveChannel
 import app.lectio.domain.strength.PcHello
 import app.lectio.domain.strength.PcPairing
@@ -21,7 +22,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 /**
  * El enlace de la tableta con el servicio de la fuerza del PC (fase 12, contrato de la capa B, §3 y §4; G742 y G745),
  * sobre OkHttp: `hello`, el directo por WebSocket ([OkHttpLiveChannel]), la subida de la grabación entera y, desde la
- * capa E (G769), los clips de cada serie y el borrado de la grabación en el PC, tal como los define
+ * capa E (G769), los clips de cada serie y el borrado de la grabación en el PC, y desde la capa C, lo que el PC vio al
+ * analizar la grabación subida entera ([analysis]), tal como los define
  * `pc/fuerza/protocol.md`. Es `@Singleton` (`StrengthRemoteModule`) y tiene **un solo cliente**,
  * [strengthHttpClient], sin proxy, sin redirecciones y sin comprimir; [completeClient], [uploadClient] y [clipsClient]
  * son ese mismo, con sus conexiones y sus hilos, y otro plazo o sin reintentos.
@@ -213,6 +215,24 @@ internal class OkHttpStrengthPcLink(
             false
         }
     }
+
+    /**
+     * `GET /v1/sessions/{id}/analysis` (`protocol.md` §2.5; capa C, contrato de la capa C1 §3.2), con su propio tope de
+     * respuesta, [MAX_ANALYSIS_BYTES], porque trae los eventos de la sesión entera; lo demás lee [MAX_REPLY_BYTES]. Los
+     * eventos se leen con el traductor del directo ([analysisResultOf]). Una dirección que no es `http` de la red local
+     * no abre nada, y para quien pregunta es que el PC no responde, como en [downloadClip].
+     */
+    override suspend fun analysis(
+        pairing: PcPairing,
+        sessionId: String,
+    ): FilePassResult {
+        val url = pairing.endpoint.lanUrl(sessionPath(sessionId, ANALYSIS)) ?: return FilePassResult.Unreachable
+        return try {
+            analysisResultOf(client.exchange(requestTo(url, pairing.token).build(), MAX_ANALYSIS_BYTES))
+        } catch (ignored: IOException) {
+            FilePassResult.Unreachable
+        }
+    }
 }
 
 private const val LIVE = "live"
@@ -221,6 +241,7 @@ private const val COMPLETE = "complete"
 private const val OFFSET = "offset"
 private const val CLIPS = "clips"
 private const val RECORDING = "recording"
+private const val ANALYSIS = "analysis"
 
 private val HELLO_PATH = listOf("v1", "hello")
 private val OCTET_STREAM = "application/octet-stream".toMediaType()

@@ -2,6 +2,7 @@ package app.lectio.trainer.di
 
 import app.lectio.domain.IdSource
 import app.lectio.domain.strength.AnswerStrengthDoubt
+import app.lectio.domain.strength.ApplyFilePass
 import app.lectio.domain.strength.BatteryGuard
 import app.lectio.domain.strength.BodyWeightLog
 import app.lectio.domain.strength.BodyWeightSource
@@ -39,15 +40,16 @@ import javax.inject.Singleton
 import kotlinx.coroutines.delay
 
 /**
- * Los casos de uso de la fuerza de las capas B, D y E (fase 12, contrato de la capa B §6.2 y §8.2, G751; de la capa D
- * §4, G759; de la capa E §3, G767), construidos como los de [DomainModule]: Kotlin puro sin anotaciones, con sus
- * puertos ya resueltos. Los puertos los ponen en el grafo `:data:strength` —la cámara, los ficheros, el
+ * Los casos de uso de la fuerza de las capas B a E (fase 12, contrato de la capa B §6.2 y §8.2, G751; de la capa D
+ * §4, G759; de la capa E §3, G767; de la capa C1 §3), construidos como los de [DomainModule]: Kotlin puro sin
+ * anotaciones, con sus puertos ya resueltos. Los puertos los ponen en el grafo `:data:strength` —la cámara, los
+ * ficheros, el
  * emparejamiento, la base, lo que escribe la sesión en vivo, lo que queda de las sesiones, los pesos corporales y el
  * estado del dispositivo— y
  * `:data:strength-remote` —el enlace con el PC—; los ajustes, `StrengthDataModule`; el reloj y los ids,
  * [DomainModule]. Aquí no se vuelve a decidir de dónde sale ninguno.
  *
- * **Cuatro son `@Singleton` porque guardan estado del proceso**, y dos instancias lo partirían en dos:
+ * **Cinco son `@Singleton` porque guardan estado del proceso**, y dos instancias lo partirían en dos:
  * - [StrengthRecorder] guarda **la** grabación en curso y **la sesión en vivo de la última parada**, que sigue
  *   contestando sus dudas del final: con dos, «Grabar» empezaría una segunda cámara, la pantalla de grabación no
  *   encontraría la que se graba, y una respuesta en «Sesión terminada» no llegaría a la sesión en vivo que la ordena
@@ -57,6 +59,8 @@ import kotlinx.coroutines.delay
  *   lanzan (§4.4).
  * - [TidyDefinitiveSessions] lleva el cerrojo de «una pasada a la vez» y la pasada en curso, que «Grabar» cancela
  *   desde otra pantalla que la que la lanzó: con dos, la cancelación no llegaría a la que corre.
+ * - [ApplyFilePass] (capa C) lleva el cerrojo de «una pasada del fichero a la vez»: dos que recogieran el mismo
+ *   análisis a la vez sustituirían dos veces las series de la misma sesión.
  *
  * [AnswerStrengthDoubt] y [CloseInterruptedStrengthSessions] no guardan nada: lo que tienen que saber —qué sesión en
  * vivo pregunta todavía— lo leen del [StrengthRecorder] en cada llamada. Los de la capa E que leen o escriben una vez
@@ -208,4 +212,13 @@ object StrengthModule {
         recorder: StrengthRecorder,
         clock: Clock,
     ): TidyDefinitiveSessions = TidyDefinitiveSessions(history, files, pairings, recorder, clock)
+
+    /** La pasada del fichero en la tableta (capa C): lo que el PC vio en la grabación subida entera. */
+    @Provides
+    @Singleton
+    fun applyFilePass(
+        history: StrengthHistory,
+        pairings: PcPairingStore,
+        recorder: StrengthRecorder,
+    ): ApplyFilePass = ApplyFilePass(history, pairings, recorder)
 }

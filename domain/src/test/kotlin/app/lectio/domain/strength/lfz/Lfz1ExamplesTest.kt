@@ -1,5 +1,6 @@
 package app.lectio.domain.strength.lfz
 
+import app.lectio.core.model.Lfz1Disc
 import app.lectio.core.model.Lfz1Header
 import app.lectio.core.model.StrengthPreferences
 import io.kotest.assertions.withClue
@@ -19,7 +20,7 @@ import java.util.HexFormat
  * `sample.lfz` y `truncated.lfz` los genera `pc/fuerza/protocol/examples/generar.py` sin pasar por el código del PC,
  * los lee también el lado de Python, y aquí **el escritor de Kotlin tiene que dar `sample.lfz` byte a byte** y el
  * lector tiene que leer los dos como dice el contrato. Si una de las dos definiciones se separa, falla un test y no una
- * sesión.
+ * sesión. Desde la capa C1, la cabecera del ejemplo lleva la barra y un disco (contrato de la capa C1 §1).
  *
  * La carpeta llega por la propiedad [PROPERTY], que pone `domain/build.gradle.kts` en la tarea de test, con la carpeta
  * declarada como entrada. **Sin la propiedad o sin los ficheros, falla**: un test que no encuentra lo que compara no
@@ -30,7 +31,7 @@ class Lfz1ExamplesTest : StringSpec({
 
     "el escritor de Kotlin da sample.lfz byte a byte" {
         val written = sampleWritten()
-        written.size shouldBe 382
+        written.size shouldBe 495
         sha256(written) shouldBe SAMPLE_SHA256
         val file = example("sample.lfz")
         withClue("sample.lfz no es lo que escribe Lfz1 con la cabecera y los cuatro registros del contrato §11") {
@@ -48,7 +49,7 @@ class Lfz1ExamplesTest : StringSpec({
 
     "truncated.lfz da los tres primeros registros, y el cuarto, cortado, es la cola: 39 bytes menos los 7 que faltan" {
         val file = example("truncated.lfz")
-        file.size shouldBe 375
+        file.size shouldBe 488
         val reader = Lfz1Reader(ByteArrayInputStream(file))
         reader.header shouldBe SAMPLE_HEADER
         reader.records().toList() shouldBe SAMPLE_RECORDS.take(3)
@@ -73,7 +74,7 @@ class Lfz1ExamplesTest : StringSpec({
         const val PROPERTY = "lectio.lfzExamples"
 
         /** `protocol.md` §5.1. */
-        const val SAMPLE_SHA256 = "1bed46b7322bab3964b60b6c64337f3bbc7f9b56bf556c29e8f21607bacb8261"
+        const val SAMPLE_SHA256 = "539c70ebc6048b30d05b3bdc0990dbe7bef52280649c3ce5279c1975496b88a9"
 
         val SAMPLE_HEADER = Lfz1Header(
             sessionId = "sample-0001",
@@ -86,6 +87,10 @@ class Lfz1ExamplesTest : StringSpec({
             bitrateBps = 8_000_000,
             lens = StrengthPreferences.FRONT_LENS,
             startedAt = "2026-10-16T18:00:00Z",
+            barWeightKg = 20.0,
+            discs = listOf(
+                Lfz1Disc(weightKg = 20.0, count = 2, colorArgb = -13_939_045, diameterMm = 450, thicknessMm = 50),
+            ),
         )
 
         private val START_CODE = byteArrayOf(0, 0, 0, 1)

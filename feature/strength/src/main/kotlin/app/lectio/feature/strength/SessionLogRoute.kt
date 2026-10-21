@@ -18,7 +18,8 @@ import java.io.File
  * ([onBack]) vuelve a la que lo abrió.
  *
  * **Atrás deshace primero lo abierto**: con un clip, lo cierra —y el clip se borra de la tableta—; con «Corregir esta
- * serie», da un paso atrás, como en el descanso; y si no hay nada abierto, sale. Lo mismo el «Atrás» de la barra.
+ * serie», da un paso atrás, como en el descanso; contestando las preguntas que quedan, cierra «Otra» si está abierto y
+ * si no, vuelve al registro; y si no hay nada abierto, sale. Lo mismo el «Atrás» de la barra.
  *
  * El clip lo pinta un `VideoView` sobre el fichero de la caché ([ClipPlayer]): el MP4 lleva su giro en la cabecera, y
  * el reproductor del sistema lo enseña de pie.
@@ -31,11 +32,13 @@ fun SessionLogRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(sessionId) { viewModel.bind(sessionId) }
-    val opened = state.clip is ClipState.Showing || state.question != null
+    val opened = state.clip is ClipState.Showing || state.question != null || state.doubt != null
     val back = {
         when {
             state.clip is ClipState.Showing -> viewModel.onIntent(LogIntent.CloseClip)
             state.question != null -> viewModel.onIntent(LogIntent.Ask(QuestionIntent.Back))
+            state.doubt?.picker != null -> viewModel.onIntent(LogIntent.Ask(QuestionIntent.Back))
+            state.doubt != null -> viewModel.onIntent(LogIntent.StopAnswering)
             else -> onBack()
         }
     }

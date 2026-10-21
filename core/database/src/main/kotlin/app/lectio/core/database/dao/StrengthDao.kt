@@ -340,6 +340,90 @@ interface StrengthDao {
         at: Instant,
     ): Int
 
+    // --- la pasada del fichero (fase 12, capa C; contrato de la capa C1 §3.3) ---
+    // Lo que escribe `ApplyFilePass` cuando el PC ha analizado la grabación subida entera: las sesiones que la
+    // esperan, y la pasada entera en una transacción. Nada de esto cambia el esquema ni el `1.json`: son consultas.
+
+    /**
+     * Las sesiones **cerradas**, con la subida `DONE` y el registro `PROVISIONAL`, de la más antigua a la más reciente:
+     * las que esperan la pasada del fichero. Qué hacer con las del modo de prueba lo decide `:domain`.
+     */
+    @Query(
+        """
+        SELECT * FROM strength_session
+        WHERE endedAt IS NOT NULL AND uploadState = 'DONE' AND registryState = 'PROVISIONAL'
+        ORDER BY startedAt, id
+        """,
+    )
+    suspend fun awaitingFilePass(): List<StrengthSessionEntity>
+
+    /**
+     * La pasada del fichero de [sessionId], **entera o nada**: sus series y sus reps sustituidas ([replaceSets]); las
+     * dudas [supersededDoubtIds] que **siguen pendientes**, a `MOOT` —una que alguien contestó mientras tanto no se
+     * toca—; las dudas nuevas, [newDoubts]; el analizador de las series nuevas, **este aunque hubiera otro**
+     * ([setAnalyzer]): es el que dio las series que quedan (G722); «poco fiable» si [unreliable], sin quitarlo nunca; y
+     * el registro definitivo desde [definitiveAt], si no es null.
+     *
+     * Las dudas nuevas tienen que ser de la sesión y de sus series nuevas, con el inicio de su serie: lo contrario se
+     * rechaza antes de escribir. **ABORT** en las inserciones, como en [closeSet]: si algo choca, de la pasada no queda
+     * nada y lo que había se queda.
+     */
+    @Transaction
+    @Suppress("LongParameterList") // lo que escribe una pasada, cada cosa con su nombre, en una sola transacción
+    suspend fun applyFilePass(
+        sessionId: String,
+        sets: List<StrengthSetEntity>,
+        reps: List<StrengthRepEntity>,
+        supersededDoubtIds: List<String>,
+        newDoubts: List<StrengthDoubtEntity>,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+        unreliable: Boolean,
+        definitiveAt: Instant?,
+    ) {
+        val starts = sets.associate { it.id to it.startMicros }
+        require(newDoubts.all { it.sessionId == sessionId && it.setId?.let(starts::get) == it.setStartMicros }) {
+            "las dudas nuevas de $sessionId tienen que ser de sus series nuevas, con su inicio"
+        }
+        replaceSets(sessionId, sets, reps)
+        if (supersededDoubtIds.isNotEmpty()) supersedePendingDoubts(sessionId, supersededDoubtIds)
+        newDoubts.forEach { insertDoubt(it) }
+        setAnalyzer(sessionId, analyzerId, analyzerThresholdsHash)
+        if (unreliable) setUnreliable(sessionId)
+        if (definitiveAt != null) setDefinitive(sessionId, definitiveAt)
+    }
+
+    /**
+     * Solo para [applyFilePass]: de [ids], las de [sessionId] que siguen `PENDING`, a `MOOT` y sin hora de respuesta.
+     * Devuelve cuántas cambió.
+     */
+    @Query(
+        """
+        UPDATE strength_doubt SET outcome = 'MOOT', answeredAt = NULL
+        WHERE sessionId = :sessionId AND id IN (:ids) AND outcome = 'PENDING'
+        """,
+    )
+    suspend fun supersedePendingDoubts(
+        sessionId: String,
+        ids: List<String>,
+    ): Int
+
+    /**
+     * Solo para [applyFilePass]: el analizador de la sesión, **aunque tuviera otro**. Las dos columnas van juntas.
+     * Devuelve las filas cambiadas: 1, o 0 si la sesión no está.
+     */
+    @Query(
+        """
+        UPDATE strength_session SET analyzerId = :analyzerId, analyzerThresholdsHash = :analyzerThresholdsHash
+        WHERE id = :id
+        """,
+    )
+    suspend fun setAnalyzer(
+        id: String,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    ): Int
+
     // --- lo que queda de una sesión (fase 12, capa E, G769) ---
     // Lo que leen el registro y el panel, y lo que escriben los clips y el borrado del vídeo. **Cada lectura de una
     // sesión con lo suyo es una sola consulta en una transacción** (`@Transaction` con `@Relation`,

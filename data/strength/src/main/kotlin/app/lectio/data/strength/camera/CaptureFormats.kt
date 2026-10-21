@@ -1,8 +1,10 @@
 package app.lectio.data.strength.camera
 
 import app.lectio.core.model.CaptureFormat
+import app.lectio.core.model.Lfz1Disc
 import app.lectio.core.model.Lfz1Header
 import app.lectio.core.model.StrengthPreferences
+import app.lectio.domain.strength.BarRig
 import java.time.Instant
 import kotlin.math.abs
 
@@ -38,10 +40,15 @@ internal data class PreparedFormat(
         )
     }
 
-    /** La cabecera `LFZ1` de la sesión (G741): el fotograma codificado, su giro y su espejo, como los da el códec. */
+    /**
+     * La cabecera `LFZ1` de la sesión (G741): el fotograma codificado, su giro y su espejo, como los da el códec; y,
+     * desde la capa C (contrato de la capa C1 §1), la barra y los discos **del congelado** de la sesión, [rig],
+     * siempre: son los que el PC puede encontrar en la barra de esta sesión, aunque los ajustes cambien después.
+     */
     fun header(
         sessionId: String,
         startedAt: Instant,
+        rig: BarRig,
     ): Lfz1Header = Lfz1Header(
         sessionId = sessionId,
         codec = Lfz1Header.CODEC_H264,
@@ -53,6 +60,8 @@ internal data class PreparedFormat(
         bitrateBps = bitrateBps,
         lens = StrengthPreferences.FRONT_LENS,
         startedAt = startedAt.toString(),
+        barWeightKg = rig.barWeightKg,
+        discs = rig.discs.map { Lfz1Disc.of(it) },
     )
 
     private companion object {

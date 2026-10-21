@@ -172,7 +172,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
             link.hello(https, TOKEN) shouldBe PcHello.NotLocal
             link.uploadedBytes(pairing, SAMPLE_ID).shouldBeNull()
             link.upload(pairing, SAMPLE_ID, 0, exampleBytes("sample.lfz")) shouldBe UploadResult.Failed("not_local")
-            link.complete(pairing, SAMPLE_ID, 382, SAMPLE_SHA256) shouldBe CompleteResult.Failed("not_local")
+            link.complete(pairing, SAMPLE_ID, 495, SAMPLE_SHA256) shouldBe CompleteResult.Failed("not_local")
             val refused = link.openLive(pairing, SAMPLE_ID)
             refused.state.value shouldBe LiveState.Failed("not_local", storageFull = false)
             withClue("sus eventos, ninguno, y acabados") { refused.events.toList().shouldBeEmpty() }
@@ -227,11 +227,11 @@ class OkHttpStrengthPcLinkTest : StringSpec({
     "PUT …/upload?offset=N manda los bytes tal cual, con su tipo y el token, y lee lo que tiene ahora el PC" {
         withPc { pc ->
             val sample = exampleBytes("sample.lfz")
-            pc.enqueue(reply(200, """{"received": 67109246}"""))
+            pc.enqueue(reply(200, """{"received": 67109359}"""))
 
             val result = testLink().upload(pc.pairing(), SAMPLE_ID, offset = 67_108_864, bytes = sample)
 
-            result shouldBe UploadResult.Received(67_109_246)
+            result shouldBe UploadResult.Received(67_109_359)
             val request = pc.nextRequest()
             request.method shouldBe "PUT"
             request.url.encodedPath shouldBe "/v1/sessions/$SAMPLE_ID/upload"
@@ -266,7 +266,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         withPc { pc ->
             pc.enqueue(reply(200, exampleText("complete-ok.json")))
 
-            val result = testLink().complete(pc.pairing(), SAMPLE_ID, 382, SAMPLE_SHA256)
+            val result = testLink().complete(pc.pairing(), SAMPLE_ID, 495, SAMPLE_SHA256)
 
             result shouldBe CompleteResult.Ok
             val request = pc.nextRequest()
@@ -282,7 +282,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         withPc { pc ->
             val link = testLink()
             pc.enqueue(reply(422, exampleText("complete-mismatch.json")))
-            link.complete(pc.pairing(), SAMPLE_ID, 382, SAMPLE_SHA256) shouldBe CompleteResult.Mismatch
+            link.complete(pc.pairing(), SAMPLE_ID, 495, SAMPLE_SHA256) shouldBe CompleteResult.Mismatch
 
             listOf(
                 reply(200, """{"ok": false}"""),
@@ -292,7 +292,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
                 reply(500, """{"error": "storage"}"""),
             ).forEach { answer ->
                 pc.enqueue(answer)
-                link.complete(pc.pairing(), SAMPLE_ID, 382, SAMPLE_SHA256).shouldBeInstanceOf<CompleteResult.Failed>()
+                link.complete(pc.pairing(), SAMPLE_ID, 495, SAMPLE_SHA256).shouldBeInstanceOf<CompleteResult.Failed>()
             }
         }
     }
@@ -304,7 +304,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         val codes = listOf("connection_refused", "timeout")
 
         val upload = link.upload(off, SAMPLE_ID, 0, byteArrayOf(1))
-        val complete = link.complete(off, SAMPLE_ID, 382, SAMPLE_SHA256)
+        val complete = link.complete(off, SAMPLE_ID, 495, SAMPLE_SHA256)
 
         upload.shouldBeInstanceOf<UploadResult.Failed>().reason shouldBeIn codes
         complete.shouldBeInstanceOf<CompleteResult.Failed>().reason shouldBeIn codes
