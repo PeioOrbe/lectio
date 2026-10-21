@@ -101,6 +101,11 @@ class StrengthRecordsTest : StringSpec({
             listOf("PENDING", "CONFIRMED", "CORRECTED", "UNANSWERED", "MOOT")
     }
 
+    "la carga arrastrada va al final: una serie ya guardada no cambia de origen (G433, capa C2a)" {
+        LoadOrigin.entries.map { it.name } shouldBe
+            listOf("DETECTED", "CONFIRMED", "CORRECTED", "UNMEASURED", "BODY_WEIGHT", "CARRIED")
+    }
+
     "los discos de cada lado de dentro afuera y unidos por +; sin discos, nada; ilegible, ?; y los dos lados por |" {
         val rows = listOf(
             Triple(listOf(20.0, 10.0), listOf(20.0, 10.0), "20+10|20+10"),

@@ -56,7 +56,7 @@ import app.lectio.domain.strength.StrengthPreflight
  * capturas, nada.
  *
  * Desde la capa E (G768), lo que queda de las sesiones: «Panel» en la barra de arriba, como en la maqueta; «Ver todas»
- * junto a las últimas sesiones; cada fila lleva a su registro; y la entrada a los discos, sus colores y el peso
+ * junto a las últimas sesiones; cada fila lleva a su registro; y la entrada a los discos, sus medidas y el peso
  * corporal. La maqueta los separaba en dos tarjetas —«Peso corporal» y «Discos y colores»—, y aquí es una sola, porque
  * los dos están en la misma pantalla (maqueta «Discos»): dos entradas al mismo sitio dirían que son dos.
  *
@@ -65,7 +65,8 @@ import app.lectio.domain.strength.StrengthPreflight
  * de colores en el encuadre; y el ejercicio y las series de cada sesión de la lista —están en su registro, a un toque—.
  *
  * Los avisos de la batería y del espacio **no impiden grabar** (§4.1): dicen lo que pasará, con las cifras de
- * `StrengthPreflight` y de `BatteryGuard` y no con copias.
+ * `StrengthPreflight` y de `BatteryGuard` y no con copias. Tampoco el de los discos (capa C2a): sin sus medidas, el PC
+ * no lee la carga y la preguntará.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -350,6 +351,14 @@ private fun RecordBlock(
         if (state.viewfinder == ViewfinderState.PERMISSION_NEEDED || state.viewfinder == ViewfinderState.BLOCKED) {
             Text(stringResource(R.string.strength_record_no_camera), style = MaterialTheme.typography.bodyMedium)
         }
+        // avisa y no impide nada: sin las medidas de los discos, el PC no lee la carga y la pregunta (capa C2a)
+        if (state.discsMissing) {
+            Text(
+                stringResource(R.string.strength_start_discs_missing),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
         state.startFailure?.let {
             Text(
                 stringResource(startFailureText(it)),
@@ -471,7 +480,7 @@ private fun Entries(
     }
 }
 
-/** «Discos y peso corporal»: los colores de los discos, sus medidas y el peso corporal apuntado. */
+/** «Discos y peso corporal»: las medidas de los discos, con las que el PC lee la carga, y el peso corporal apuntado. */
 @Composable
 private fun DiscsEntry(
     onIntent: (StrengthIntent) -> Unit,

@@ -64,6 +64,9 @@ import java.io.File
  * **Las preguntas que quedan** (capa C) —las de la pasada del fichero, que llegan al terminar y no en un descanso, y
  * las que abre una corrección— salen debajo de la cabecera, con cuántas son, por qué se preguntan aquí y
  * «Contestarlas ahora», que las pregunta una a una con los mismos botones que «Sesión terminada».
+ *
+ * Debajo, **«Las cargas de esta sesión»** (capa C2a): la tarjeta de «Las cargas de hoy», con la cuenta de lo revisado
+ * encima. Una carga arrastrada dice de qué serie viene: «Los mismos discos que en la serie 2».
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,6 +141,7 @@ private fun LogPane(
             is LogContent.Ready -> {
                 Header(content.view)
                 if (state.pending > 0) PendingCard(state.pending, onIntent)
+                state.review?.let { review -> Review(review, state, onIntent) }
                 Groups(content.view, state.clip, onIntent)
                 if (content.view.otherAnswers.isNotEmpty()) OtherAnswers(content.view.otherAnswers)
                 // sin series, ni el descanso ni los clips tienen de qué hablar
@@ -521,6 +525,36 @@ private fun PendingCard(
 }
 
 /**
+ * «Las cargas de esta sesión» (capa C2a): la misma tarjeta que «Las cargas de hoy» de «Sesión terminada»
+ * ([LoadReviewCard]), con la cuenta de esta sesión encima —cuántas dio el detector por seguras, cuántas revisó el
+ * usuario y cuántas no eran (`SessionLog.loadAudit`)—, que no sale si no dio ninguna por segura.
+ */
+@Composable
+private fun Review(
+    review: LoadReview,
+    state: SessionLogUiState,
+    onIntent: (LogIntent) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        state.audit?.let { audit ->
+            Text(
+                stringResource(R.string.strength_review_audit, audit.safe, audit.reviewed, audit.wrong),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LoadReviewCard(
+            title = stringResource(R.string.strength_review_title_log),
+            review = review,
+            enabled = !state.reviewSaving && !state.answering,
+            failed = state.reviewFailed,
+            onConfirm = { onIntent(LogIntent.ConfirmLoads) },
+            onFix = { onIntent(LogIntent.FixLoad(it)) },
+        )
+    }
+}
+
+/**
  * Una pregunta que queda, con los mismos botones que en «Sesión terminada»; debajo, cuántas quedan y volver al
  * registro. Sus botones no responden mientras se guarda una respuesta (L6-1).
  */
@@ -674,6 +708,12 @@ private fun originText(origin: OriginLine): String = when (origin) {
     )
     OriginLine.UnknownExercise -> stringResource(R.string.strength_log_unknown_exercise)
     is OriginLine.LoadUnmeasured -> stringResource(R.string.strength_log_load_unmeasured)
+    // «Los mismos discos que en la serie 2», o sin carga, por confirmar o sin medir según la duda de esa serie
+    is OriginLine.Carried -> if (origin.known) {
+        carriedFrom(origin.fromSetNumber).capitalized()
+    } else {
+        carriedWithoutLoad(origin.fromSetNumber, final = !origin.rootPending).capitalized()
+    }
     OriginLine.NotASet -> stringResource(R.string.strength_log_not_a_set)
 }
 

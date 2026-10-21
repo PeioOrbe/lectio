@@ -192,6 +192,33 @@ class RoomStrengthLiveStoreTest {
     }
 
     /**
+     * Una respuesta de la carga y su tramo arrastrado (capa C2a) van juntos por `updateSets`, como `updateSet` cada uno
+     * —lo que cambia una respuesta, y nada más—, y una serie arrastrada (`CARRIED`) va y vuelve por los traductores.
+     */
+    @Test
+    fun unaRespuestaYSuTramoVanJuntosYUnaArrastradaVuelveIgual() = runTest {
+        sessions.create(session("s1", at(0)))
+        val root = set("s1", 0).copy(loadKg = null, loadOrigin = LoadOrigin.UNMEASURED)
+        val carried = set("s1", 1).copy(loadKg = null, loadOrigin = LoadOrigin.CARRIED, loadConfidence = 0.99)
+        live.closeSet(root, reps(root, 5), emptyList(), ANALYZER, THRESHOLDS)
+        live.closeSet(carried, reps(carried, 5), emptyList(), ANALYZER, THRESHOLDS)
+        live.setsOf("s1") shouldContainExactly listOf(root, carried)
+
+        live.updateSets(
+            listOf(
+                root.copy(loadKg = 80.0, loadOrigin = LoadOrigin.CONFIRMED),
+                carried.copy(loadKg = 80.0, repCountConfidence = 0.01),
+            ),
+        )
+
+        // La arrastrada sigue arrastrada, con la carga de su raíz; la confianza de sus reps no la cambia una respuesta.
+        live.setsOf("s1") shouldContainExactly listOf(
+            root.copy(loadKg = 80.0, loadOrigin = LoadOrigin.CONFIRMED),
+            carried.copy(loadKg = 80.0),
+        )
+    }
+
+    /**
      * El analizador se apunta en cuanto llega, sin ninguna serie (L2-9); el primero se queda, y la primera serie con
      * otro no lo cambia (G722, G762). Una sesión que no está no cambia nada ni lanza.
      */

@@ -276,6 +276,28 @@ interface StrengthDao {
     ): Int
 
     /**
+     * Una respuesta aplicada a una serie y a su tramo arrastrado (capa C2a): [answerSet] de cada una, **en una
+     * transacción**, para que la carga de una serie y la de las que llevan sus mismos discos no se separen si algo
+     * falla a mitad. De cada fila, solo sus nueve columnas: ni el clip, ni los instantes, ni lo detectado de las reps.
+     * Una que no está no cambia nada. Devuelve cuántas filas cambió.
+     */
+    @Transaction
+    suspend fun answerSets(sets: List<StrengthSetEntity>): Int = sets.sumOf { set ->
+        answerSet(
+            id = set.id,
+            exercise = set.exercise,
+            exerciseOrigin = set.exerciseOrigin,
+            repCount = set.repCount,
+            repCountOrigin = set.repCountOrigin,
+            loadKg = set.loadKg,
+            loadOrigin = set.loadOrigin,
+            detectedLoadKg = set.detectedLoadKg,
+            loadConfidence = set.loadConfidence,
+            discsRead = set.discsRead,
+        )
+    }
+
+    /**
      * Las dudas de una sesión que todavía se pueden contestar (`PENDING`), por el inicio de su serie y luego por su
      * id. Es un orden estable y nada más: en qué orden se preguntan lo decide `:domain`.
      */

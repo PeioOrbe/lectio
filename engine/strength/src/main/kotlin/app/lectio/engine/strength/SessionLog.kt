@@ -2,6 +2,7 @@ package app.lectio.engine.strength
 
 import app.lectio.core.model.BodyWeightRecord
 import app.lectio.core.model.DoubtKind
+import app.lectio.core.model.DoubtOutcome
 import app.lectio.core.model.ExerciseAnswer
 import app.lectio.core.model.FieldOrigin
 import app.lectio.core.model.LoadOrigin
@@ -25,12 +26,16 @@ import app.lectio.core.model.StrengthSetRecord
  * @property groups las series, en su orden y partidas por ejercicio consecutivo.
  * @property otherAnswers las dudas de la sesión que no son de ninguna de sus series —la serie por la que preguntaban ya
  *   no está, o no la dicen—, en el orden en que llegan: lo que se contestó no se pierde aunque su serie sí (G714).
+ * @property loadAudit la cuenta del criterio 1 de la fase en esta sesión ([LoadAudit]): cuántas cargas dio el detector
+ *   por seguras, cuántas revisó el usuario y cuántas no eran la que dio. El registro es su dueño: la enseña en una
+ *   línea, y la exportación escribe la misma cuenta sobre los CSV.
  */
 data class SessionLog(
     val session: StrengthSessionRecord,
     val bodyWeight: BodyWeightRecord?,
     val groups: List<LoggedGroup>,
     val otherAnswers: List<LoggedAnswer>,
+    val loadAudit: LoadAuditResult,
 ) {
     companion object {
         /**
@@ -58,7 +63,7 @@ data class SessionLog(
                     set = set,
                     reps = repsBySet[set.id].orEmpty().sortedBy { it.repIndex },
                     doubts = doubtsBySet[set.id].orEmpty(),
-                    bodyWeight = bodyWeight,
+                    load = loadOf(set, bodyWeight, ordered, doubts),
                     restAfterMicros = rests[set.id],
                     velocityScaled = scaled,
                 )
@@ -69,6 +74,7 @@ data class SessionLog(
                 bodyWeight = bodyWeight,
                 groups = groupsOf(logged),
                 otherAnswers = doubts.filter { it.setId !in setIds }.map(::answerOf),
+                loadAudit = LoadAudit.of(ordered, doubts),
             )
         }
 
@@ -80,9 +86,10 @@ data class SessionLog(
          * diámetro, porque un diámetro inventado daría una escala inventada.
          *
          * **Es condición necesaria, no suficiente.** La cifra la calcula el PC con ese diámetro, que le llega en la
-         * cabecera `LFZ1` desde la capa C1; el detector de la C1 todavía no mide velocidades (las manda a null), y
-         * escalar con él es de la C2. Lo que esto garantiza es que la tableta, que es la que decide qué se enseña, no enseñe una velocidad de una
-         * sesión que no tenía escala con la que medirla, como la del PC de pega con el inventario de fábrica.
+         * cabecera `LFZ1` desde la capa C1; el detector todavía no mide velocidades (las manda a null), y escalar con
+         * él es de la C2. Lo que esto garantiza es que la tableta, que es la que decide qué se enseña, no enseñe una
+         * velocidad de una sesión que no tenía escala con la que medirla, como la del PC de pega con el inventario de
+         * fábrica.
          */
         private fun hasVelocityScale(config: StrengthConfigSnapshot): Boolean =
             config.discs.any { it.weightKg == VELOCITY_SCALE_DISC_KG && it.diameterMm != null }
@@ -144,6 +151,22 @@ data class LoggedSet(
 
 /** La carga de una serie en su registro, con de dónde sale. */
 sealed interface LoggedLoad {
+    /**
+     * Arrastrada (`LoadOrigin.CARRIED`): los mismos discos que la serie de barra anterior, según el PC, con su carga.
+     *
+     * @property kg la carga de su raíz; null mientras esa está por confirmar o si quedó sin medir.
+     * @property fromSetNumber el número de la serie de barra anterior en la sesión —«los mismos discos que en la serie
+     *   N»—; null si no se encuentra.
+     * @property rootPending la raíz de su tramo ([LoadRuns.rootOf]) tiene una duda de la carga pendiente: sin [kg], es
+     *   «por confirmar» y no «sin medir». Sale de las dudas y no de la pantalla, así que dice lo mismo en vivo y en el
+     *   registro.
+     */
+    data class Carried(
+        val kg: Double?,
+        val fromSetNumber: Int?,
+        val rootPending: Boolean,
+    ) : LoggedLoad
+
     /** Con su número: leída por el detector, confirmada o corregida, que es [origin]. */
     data class Known(
         val kg: Double,
@@ -179,13 +202,16 @@ sealed interface DiscsNote {
     /** Un lado no se pudo leer; el otro llevaba [readKg], de dentro afuera. */
     data class OneSideUnread(val readKg: List<Double>) : DiscsNote
 
-    /** Los dos lados se leyeron y no llevan los mismos discos: la carga es siempre simétrica. */
+    /** Los dos lados se leyeron y no suman lo mismo: la carga es siempre simétrica. */
     data class SidesDiffer(
         val leftKg: List<Double>,
         val rightKg: List<Double>,
     ) : DiscsNote
 
-    /** Los dos lados se leyeron iguales, [sideKg] cada uno: los discos solos no dicen por qué no se dio por buena. */
+    /**
+     * Los dos lados se leyeron y suman lo mismo; [sideKg] es el izquierdo. Los discos solos no dicen por qué no se dio
+     * por buena.
+     */
     data class SidesMatch(val sideKg: List<Double>) : DiscsNote
 
     /** `discsRead` no está escrito en su forma: no se puede decir nada de él. */
@@ -266,13 +292,13 @@ private fun restsAfter(ordered: List<StrengthSetRecord>): Map<String, Long> {
     return real.zip(rests) { set, rest -> set.id to rest }.toMap()
 }
 
-/** Una serie en su registro; [velocityScaled], si su sesión congeló la escala de la velocidad. */
+/** Una serie en su registro, con su [load] ya decidida; [velocityScaled], si su sesión congeló la escala. */
 @Suppress("LongParameterList") // la serie, lo suyo y lo de su sesión que cambia lo que se puede decir de ella
 private fun loggedSet(
     set: StrengthSetRecord,
     reps: List<StrengthRepRecord>,
     doubts: List<StrengthDoubtRecord>,
-    bodyWeight: BodyWeightRecord?,
+    load: LoggedLoad,
     restAfterMicros: Long?,
     velocityScaled: Boolean,
 ): LoggedSet {
@@ -284,7 +310,7 @@ private fun loggedSet(
         set = set,
         notASet = notASet,
         counts = StrengthTotals.counts(set),
-        load = loadOf(set, bodyWeight),
+        load = load,
         answers = doubts.map(::answerOf),
         reps = logged,
         meanTempo = if (repsAreTheSet) meanTempo(logged) else null,
@@ -294,19 +320,35 @@ private fun loggedSet(
     )
 }
 
-/** La carga de [set]: la de su origen, con el peso corporal de la sesión en las dominadas. */
+/**
+ * La carga de [set]: la de su origen, con el peso corporal de la sesión en las dominadas y, en una arrastrada, la serie
+ * de la que sale y si su raíz espera respuesta, de entre las series de la sesión, [sets], y sus dudas, [doubts].
+ */
 private fun loadOf(
     set: StrengthSetRecord,
     bodyWeight: BodyWeightRecord?,
+    sets: List<StrengthSetRecord>,
+    doubts: List<StrengthDoubtRecord>,
 ): LoggedLoad = when (set.loadOrigin) {
     LoadOrigin.BODY_WEIGHT -> bodyWeight?.let { LoggedLoad.BodyWeight(it) } ?: LoggedLoad.NoBodyWeight
     LoadOrigin.UNMEASURED -> LoggedLoad.Unmeasured(discsNote(set.discsRead))
     LoadOrigin.DETECTED, LoadOrigin.CONFIRMED, LoadOrigin.CORRECTED ->
         StrengthTotals.loadOf(set, bodyWeightKg = null)?.let { LoggedLoad.Known(kg = it, origin = set.loadOrigin) }
             ?: LoggedLoad.Unmeasured(discsNote(set.discsRead))
+    LoadOrigin.CARRIED -> {
+        val root = LoadRuns.rootOf(set, sets)
+        LoggedLoad.Carried(
+            kg = StrengthTotals.loadOf(set, bodyWeightKg = null),
+            fromSetNumber = LoadRuns.previousBarSet(set.orderIndex, sets)?.let { it.orderIndex + 1 },
+            rootPending = root != null &&
+                doubts.any { doubt ->
+                    doubt.kind == DoubtKind.LOAD && doubt.outcome == DoubtOutcome.PENDING && doubt.isOf(root)
+                },
+        )
+    }
 }
 
-/** Lo que dice [discsRead] de una carga sin medir ([DiscsNote]). */
+/** Lo que dice [discsRead] de una carga sin medir ([DiscsNote]); los dos lados, por sus sumas. */
 private fun discsNote(discsRead: String?): DiscsNote {
     val discs = discsRead?.let(StrengthDoubtValues::decodeDiscs)
     val left = discs?.leftKg
@@ -317,7 +359,7 @@ private fun discsNote(discsRead: String?): DiscsNote {
         left == null && right == null -> DiscsNote.NoSideRead
         left == null -> DiscsNote.OneSideUnread(readKg = checkNotNull(right))
         right == null -> DiscsNote.OneSideUnread(readKg = left)
-        left != right -> DiscsNote.SidesDiffer(leftKg = left, rightKg = right)
+        gramsOf(left) != gramsOf(right) -> DiscsNote.SidesDiffer(leftKg = left, rightKg = right)
         else -> DiscsNote.SidesMatch(sideKg = left)
     }
 }

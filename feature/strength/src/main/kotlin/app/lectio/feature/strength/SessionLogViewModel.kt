@@ -3,6 +3,7 @@ package app.lectio.feature.strength
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.lectio.core.model.DoubtKind
 import app.lectio.domain.strength.AnswerStrengthDoubt
 import app.lectio.domain.strength.ClipFetch
 import app.lectio.domain.strength.DoubtAnswer
@@ -44,9 +45,14 @@ import kotlinx.coroutines.withContext
  *   las que abre una corrección. «Contestarlas ahora» las pregunta una a una, con la misma pregunta y los mismos
  *   botones que «Sesión terminada» ([LivePanels.doubt]), por `AnswerStrengthDoubt`; al enseñar cada una se apunta
  *   cuándo se preguntó. Las que no se contestan siguen pendientes: no hay ninguna salida que las cierre.
+ * - **«Las cargas de esta sesión»** (capa C2a): la misma tarjeta que «Las cargas de hoy» de «Sesión terminada»
+ *   ([LoadReviews]), con la cuenta de lo revisado encima (`SessionLog.loadAudit`). «Están bien» las confirma con
+ *   `AnswerStrengthDoubt.confirmLoads`, que funciona sin la sesión en vivo; «Corregir» y «Poner la carga» abren el
+ *   selector de cargas de «Corregir esta serie» ya en la carga, y «Volver» lo cierra. Elegir la misma carga también la
+ *   confirma (`AnswerRules`).
  *
  * Lo que no hace: no decide nada de lo que dice cada serie —es del motor y de la duda de cada una— ni guarda nada más
- * que la corrección, que escribe el caso de uso.
+ * que las respuestas, que escribe el caso de uso.
  */
 @HiltViewModel
 @Suppress("TooManyFunctions") // los clips, «Corregir esta serie» y las preguntas que quedan: una función por gesto
@@ -69,6 +75,7 @@ class SessionLogViewModel internal constructor(
     private var sessionId: String? = null
     private var fetching: Job? = null
     private var answering: Job? = null
+    private var confirming: Job? = null
     private val shown = HashSet<String>()
 
     // La zona se lee aquí, como en Fuerza: las capturas pasan horas ya convertidas.
@@ -90,6 +97,10 @@ class SessionLogViewModel internal constructor(
             answerFailed = ask.failed,
             pending = pending.size,
             doubt = ready?.takeIf { ask.pending }?.let { pendingQuestion(it, pending.firstOrNull(), ask.other) },
+            review = ready?.let(LoadReviews::of)?.takeIf { it.rows.isNotEmpty() },
+            audit = ready?.loadAudit?.takeIf { it.safe > 0 },
+            reviewSaving = ask.confirming,
+            reviewFailed = ask.confirmFailed,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SessionLogUiState())
 
@@ -117,9 +128,36 @@ class SessionLogViewModel internal constructor(
             is LogIntent.Ask -> if (uiState.value.doubt != null) askPending(intent.intent) else ask(intent.intent)
             LogIntent.AnswerPending -> asking.value = Asking(pending = true)
             LogIntent.StopAnswering -> asking.value = Asking()
+            LogIntent.ConfirmLoads -> confirmLoads()
+            is LogIntent.FixLoad -> fixLoad(intent.setId)
             // la navegación la resuelve la ruta
             LogIntent.Back -> Unit
         }
+    }
+
+    /**
+     * «Están bien»: las de [LoadReview.confirmable], confirmadas por el usuario de una vez. Una a la vez: un segundo
+     * toque mientras se guarda no hace nada, y el caso de uso no deja dos confirmaciones de la misma carga. El registro
+     * vuelve a emitir con ellas; si no se pudo, se dice.
+     */
+    private fun confirmLoads() {
+        val sessionId = sessionId
+        val ids = uiState.value.review?.confirmable.orEmpty()
+        if (sessionId == null || ids.isEmpty() || confirming?.isActive == true) return
+        asking.update { it.copy(confirming = true, confirmFailed = false) }
+        confirming = viewModelScope.launch {
+            val done = quietly { answers.confirmLoads(sessionId, ids) }
+            asking.update { it.copy(confirming = false, confirmFailed = done == null) }
+        }
+    }
+
+    /**
+     * «Corregir» o «Poner la carga» de una fila de «Las cargas de esta sesión»: el selector de cargas de «Corregir esta
+     * serie», ya en la carga ([Asking.direct]: «Volver» lo cierra en vez de preguntar qué se corrige).
+     */
+    private fun fixLoad(setId: String) {
+        val set = (log.value as? SessionLogState.Ready)?.log?.let { SessionLogMapping.setOf(it, setId) } ?: return
+        asking.value = Asking(overlay = Overlay.Correction(set.id, DoubtKind.LOAD, reps = set.repCount), direct = true)
     }
 
     /** Si se sale con un clip abierto, se borra aquí: el ámbito ya no acaba nada, y es un fichero de la caché. */
@@ -162,7 +200,7 @@ class SessionLogViewModel internal constructor(
             is QuestionIntent.Answer -> answer(intent)
             is QuestionIntent.Choose -> open(Overlays.choose(asking.value.overlay, intent.kind))
             is QuestionIntent.Step -> open(Overlays.step(asking.value.overlay, intent.delta))
-            QuestionIntent.Back -> open(Overlays.back(asking.value.overlay))
+            QuestionIntent.Back -> back()
             // en «Corregir esta serie» no hay «Otra» ni dudas que enseñar
             QuestionIntent.Other, is QuestionIntent.Shown -> Unit
         }
@@ -170,6 +208,12 @@ class SessionLogViewModel internal constructor(
 
     private fun open(next: Overlay?) {
         asking.update { it.copy(overlay = next as? Overlay.Correction, failed = false) }
+    }
+
+    /** «Volver»: un paso atrás; abierta desde «Las cargas de esta sesión», ya en la carga, la cierra. */
+    private fun back() {
+        val now = asking.value
+        if (now.direct) asking.value = Asking() else open(Overlays.back(now.overlay))
     }
 
     /**
@@ -255,17 +299,23 @@ class SessionLogViewModel internal constructor(
         )
     }
 
-    /** La corrección abierta como se pregunta, si su serie sigue en el registro. */
+    /**
+     * La corrección abierta como se pregunta, si su serie sigue en el registro, con las series arrastradas que cambian
+     * con ella.
+     */
     private fun correction(
         log: SessionLog,
         overlay: Overlay.Correction?,
     ) = overlay?.let { open ->
-        SessionLogMapping.setOf(log, open.setId)?.let { LivePanels.correction(it, open, log.session.config) }
+        SessionLogMapping.setOf(log, open.setId)?.let {
+            LivePanels.correction(it, open, log.session.config, SessionLogMapping.setsOf(log))
+        }
     }
 
     /**
-     * Lo que está abierto de «Corregir esta serie», o si se contestan las pendientes ([pending]) con «Otra» abierto
-     * ([other]); si se está guardando y si la última no se guardó.
+     * Lo que está abierto de «Corregir esta serie» —[direct] si se abrió ya en la carga desde «Las cargas de esta
+     * sesión»—, o si se contestan las pendientes ([pending]) con «Otra» abierto ([other]); si se está guardando y si la
+     * última no se guardó; y lo mismo de «Están bien» ([confirming], [confirmFailed]).
      */
     private data class Asking(
         val overlay: Overlay.Correction? = null,
@@ -273,6 +323,9 @@ class SessionLogViewModel internal constructor(
         val failed: Boolean = false,
         val pending: Boolean = false,
         val other: Overlay.Other? = null,
+        val direct: Boolean = false,
+        val confirming: Boolean = false,
+        val confirmFailed: Boolean = false,
     )
 
     private companion object {

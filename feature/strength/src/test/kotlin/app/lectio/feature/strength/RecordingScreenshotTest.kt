@@ -7,6 +7,7 @@ import app.lectio.core.model.StrengthExercise
 import app.lectio.domain.strength.CaptureFailure
 import app.lectio.domain.strength.LiveLinkState
 import app.lectio.engine.strength.LoadDoubt
+import app.lectio.engine.strength.LoadHints
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +25,9 @@ import org.robolectric.annotation.GraphicsMode
  * (maqueta «En serie, B»); en el descanso, con las completas medidas y con las reps sin confirmar y la carga sin medir
  * (maqueta «Entre series, A»); las tres dudas, con «Otra» abierto en las reps y en la carga (maqueta «La duda»);
  * «Corregir esta serie»; y el descanso y la duda con la letra al 200 %.
+ *
+ * **La carga por el grosor** (capa C2a): el descanso de una serie con la carga arrastrada, la duda de la carga con
+ * «también posible» y «como en la serie 2», y la de dos series, «Series 2 y 3».
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = TABLET)
@@ -206,6 +210,47 @@ class RecordingScreenshotTest {
         capture("recording_doubt_large_font", asking(repsDoubt()), fontScale = LARGE_FONT_SCALE)
     }
 
+    /**
+     * El descanso de una serie con la carga arrastrada (capa C2a): los mismos discos que la serie de barra anterior,
+     * según el PC. Mientras se graba, la vista en vivo no trae las demás series, así que no dice de qué número viene.
+     */
+    @Test
+    fun elDescansoConLaCargaArrastrada() {
+        capture(
+            "recording_rest_carried",
+            rest(
+                set = SetView(
+                    number = 2,
+                    exercise = ExerciseView(StrengthExercise.SQUAT, unconfirmed = false),
+                    reps = 5,
+                    repsUnconfirmed = false,
+                    fullRange = null,
+                    load = LoadView.Carried(80.0, fromSetNumber = null),
+                ),
+            ),
+        )
+    }
+
+    /**
+     * La duda de la carga con las pistas del PC (capa C2a), la de la serie 3 de `guion-grosor.jsonl`: vio 60 kg con
+     * poca seguridad, ve posible 50 —el mismo ancho—, y la serie 2 llevaba 80.
+     */
+    @Test
+    fun laDudaDeLaCargaConLasPistasDelPc() {
+        val hints = LoadHints(alternativesKg = listOf(50.0, 70.0), previousSetKg = 80.0, previousSetNumber = 2)
+        capture("recording_doubt_load_hints", asking(hintedLoadDoubt(number = 3, hints = hints)))
+    }
+
+    /** La de la raíz de un tramo, que vale también para la serie que arrastra sus discos: «Series 2 y 3». */
+    @Test
+    fun laDudaDeLaCargaDeDosSeries() {
+        val hints = LoadHints(alternativesKg = listOf(50.0), previousSetKg = null, previousSetNumber = 1)
+        capture(
+            "recording_doubt_load_sets",
+            asking(hintedLoadDoubt(number = 2, hints = hints).copy(alsoForSetNumbers = listOf(3))),
+        )
+    }
+
     private fun sending() = RecordingUiState(
         elapsedMicros = (23L * 60 + 15) * SECOND,
         link = LiveLinkState.SENDING,
@@ -287,6 +332,25 @@ class RecordingScreenshotTest {
         ordinal = 3,
         maxRestDoubts = CONFIG.maxRestDoubts,
         unreliable = true,
+    )
+
+    /** Una duda de la carga de la serie [number]: el PC vio 60 kg con poca seguridad, con sus pistas ([hints]). */
+    private fun hintedLoadDoubt(
+        number: Int,
+        hints: LoadHints,
+    ) = Question.Doubt(
+        doubtId = "d",
+        number = number,
+        exercise = ExerciseView(StrengthExercise.SQUAT, unconfirmed = false),
+        kind = DoubtKind.LOAD,
+        seen = Seen.Load(60.0),
+        loadReasons = setOf(LoadDoubt.LOW_CONFIDENCE),
+        options = AnswerOptions.forDoubt(DoubtKind.LOAD, Seen.Load(60.0), CONFIG, hints),
+        picker = null,
+        ordinal = 1,
+        maxRestDoubts = CONFIG.maxRestDoubts,
+        unreliable = false,
+        loadHints = hints,
     )
 
     private fun correction(

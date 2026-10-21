@@ -40,7 +40,8 @@ sealed interface Tonnage {
  * Solo entra lo que cuenta ([counts]): lo dudoso que nadie contestó es «sin confirmar», no entra en ningún total ni
  * gráfico, y **deja incompleto** lo que lo habría contado: nunca un número menor (docs/00 P1). Una carga sin medir no
  * saca la serie de los totales —sus reps cuentan igual—, pero deja el tonelaje incompleto y la serie fuera de la
- * mejor. Una serie que el usuario dijo que no lo era ([isNotASet]) no está en ningún sitio.
+ * mejor; igual una arrastrada sin carga ([LoadOrigin.CARRIED] con la raíz por confirmar o sin medir), y una arrastrada
+ * con número cuenta como sabida. Una serie que el usuario dijo que no lo era ([isNotASet]) no está en ningún sitio.
  *
  * Lo que **no** hace: no junta sesiones en un tonelaje, y [bestSet] no separa por ejercicio —quien llama le pasa las
  * series que quiere comparar—; no busca el peso corporal vigente ([BodyWeights]) y no estima el 1RM ([OneRepMax]).
@@ -160,9 +161,10 @@ object StrengthTotals {
     ): Boolean = set.exercise == exercise || set.exercise == null || set.exerciseOrigin == FieldOrigin.UNCONFIRMED
 
     /**
-     * La carga de una serie, o null si no se sabe: sin medir, sin la carga apuntada aunque su origen diga que la hay,
-     * o dominadas sin peso corporal vigente ([bodyWeightKg] null). Una carga que no es un número, o es negativa,
-     * tampoco se sabe. La comparten el panel y el registro, para que una carga se sepa o no en los dos a la vez.
+     * La carga de una serie, o null si no se sabe: sin medir, sin la carga apuntada aunque su origen diga que la hay
+     * —una arrastrada cuya raíz no tiene carga—, o dominadas sin peso corporal vigente ([bodyWeightKg] null). Una carga
+     * que no es un número, o es negativa, tampoco se sabe. La comparten el panel y el registro, para que una carga se
+     * sepa o no en los dos a la vez.
      */
     internal fun loadOf(
         set: StrengthSetRecord,
@@ -177,7 +179,8 @@ object StrengthTotals {
         val load = when (set.loadOrigin) {
             LoadOrigin.BODY_WEIGHT -> bodyWeightKg(set)
             LoadOrigin.UNMEASURED -> null
-            LoadOrigin.DETECTED, LoadOrigin.CONFIRMED, LoadOrigin.CORRECTED -> set.loadKg
+            // La arrastrada lleva la carga de su raíz, o ninguna mientras esa está por confirmar o quedó sin medir.
+            LoadOrigin.DETECTED, LoadOrigin.CONFIRMED, LoadOrigin.CORRECTED, LoadOrigin.CARRIED -> set.loadKg
         }
         return load?.takeIf { it.isFinite() && it >= 0.0 }
     }

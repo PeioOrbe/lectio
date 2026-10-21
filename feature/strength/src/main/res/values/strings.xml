@@ -73,6 +73,8 @@
     <string name="strength_record_starting">Empezando…</string>
     <string name="strength_record_hint">Un toque para empezar; para parar, mantener pulsado. No se apunta nada antes de grabar.</string>
     <string name="strength_record_no_camera">Sin permiso de cámara no se puede grabar.</string>
+    <!-- Avisa y no impide nada (capa C2a): sin las medidas, el PC no lee la carga (`DiscWidths.check`). -->
+    <string name="strength_start_discs_missing">Faltan medidas de los discos: sin ellas, el PC no lee la carga y la preguntará cada vez que cambies los discos.</string>
     <string name="strength_start_failed_camera">No se pudo empezar: la cámara frontal no respondió.</string>
     <string name="strength_start_failed_storage">No se pudo empezar: la grabación no se pudo escribir en la tableta.</string>
     <string name="strength_start_failed">No se pudo empezar a grabar.</string>
@@ -101,7 +103,7 @@
     <string name="strength_state_interrupted">Interrumpida · %1$s</string>
 
     <string name="strength_discs_entry">Discos y peso corporal</string>
-    <string name="strength_discs_entry_detail">Los colores y las medidas de los discos, y tu peso corporal</string>
+    <string name="strength_discs_entry_detail">Las medidas de los discos y tu peso corporal</string>
     <string name="strength_pc_entry">El PC</string>
     <string name="strength_pc_entry_detail">La dirección y el token del servicio de Lectio en el PC</string>
     <string name="strength_pc_entry_paired">Emparejado</string>
@@ -157,6 +159,13 @@
     <string name="strength_load_unmeasured">carga sin medir</string>
     <string name="strength_load_body_weight">con tu peso, %1$s</string>
     <string name="strength_load_body_weight_unknown">peso corporal sin introducir</string>
+    <!-- La carga arrastrada (`CARRIED`, capa C2a): los mismos discos que la serie de barra anterior, según el PC. Sin su
+         número, «que antes»; sin carga, «por confirmar» si la serie de la que viene tiene la pregunta pendiente, y «sin
+         medir» si quedó sin medir. -->
+    <string name="strength_load_carried">los mismos discos que en la serie %1$d</string>
+    <string name="strength_load_carried_before">los mismos discos que antes</string>
+    <string name="strength_load_carried_to_confirm">carga por confirmar: los mismos discos que en la serie %1$d</string>
+    <string name="strength_load_carried_unmeasured">carga sin medir: los mismos discos que en la serie %1$d, que quedó sin medir</string>
 
     <!-- Entre series: la serie cerrada arriba y el descanso corriendo; la pausa, la congelada de la sesión. -->
     <string name="strength_reps">reps</string>
@@ -181,12 +190,14 @@
     <string name="strength_seen_exercise_nothing">El PC no lo reconoció con seguridad.</string>
     <string name="strength_load_doubt_no_reading">No leyó los discos con la barra quieta antes de esta serie.</string>
     <string name="strength_load_doubt_side_unreadable">Algún lado de la barra no se pudo leer.</string>
-    <string name="strength_load_doubt_asymmetric">Los dos lados no llevaban los mismos discos.</string>
+    <string name="strength_load_doubt_asymmetric">Los dos lados no sumaban lo mismo.</string>
     <string name="strength_load_doubt_not_in_inventory">Vio un disco que no está entre los tuyos, o más de los que tienes de ese peso.</string>
     <string name="strength_load_doubt_outer_heavier">Vio un disco más pesado por fuera de otro más ligero.</string>
     <string name="strength_load_doubt_too_many_discs">Vio en un lado más discos de los que tienes para cargarlo.</string>
     <string name="strength_load_doubt_card_not_visible">La tarjeta de colores no estaba a la vista.</string>
     <string name="strength_load_doubt_low_confidence">No estaba seguro de la lectura.</string>
+    <string name="strength_load_doubt_unsure_between">No estaba seguro entre %1$s y %2$s.</string>
+    <string name="strength_load_doubt_contradicts_previous">Le pareció que los discos no habían cambiado desde la serie anterior, pero leyó otra carga.</string>
     <string name="strength_option_other">Otra</string>
     <string name="strength_option_other_unmeasured">o «sin medir»</string>
     <string name="strength_option_choose">Elegir</string>
@@ -198,6 +209,15 @@
     <string name="strength_option_counted">lo que contó el PC</string>
     <string name="strength_option_seen">lo que vio el PC</string>
     <string name="strength_option_current">lo de ahora</string>
+    <!-- Con las pistas del PC (capa C2a): otra carga que ve posible, y la de la serie de barra anterior. -->
+    <string name="strength_option_alternative">también posible</string>
+    <string name="strength_option_previous">como en la serie %1$d</string>
+    <!-- Una pregunta de la carga que vale para varias series: la suya y las que llevaban los mismos discos. -->
+    <string name="strength_sets_label">Series %1$s · %2$s</string>
+    <plurals name="strength_carry_followers">
+        <item quantity="one">También cambia la serie %1$s: llevaba los mismos discos.</item>
+        <item quantity="other">También cambian las series %1$s: llevaban los mismos discos.</item>
+    </plurals>
     <string name="strength_question_unanswered">Si no contestas antes de la serie siguiente, se vuelve a preguntar al terminar.</string>
     <string name="strength_question_ordinal">Pregunta %1$d de %2$d en esta sesión</string>
     <string name="strength_question_unreliable">Hoy hay más de %1$d dudas: la sesión queda marcada como poco fiable.</string>
@@ -261,7 +281,10 @@
     <string name="strength_stopped_summary">%1$s · %2$s</string>
     <string name="strength_stopped_summary_exercises">%1$s · %2$s · %3$s</string>
     <string name="strength_stopped_no_sets">en vivo no se contó ninguna serie</string>
-    <string name="strength_list_last">%1$s y %2$s</string>
+    <!-- Las listas («2 y 3», «2, 3 y 4»; «sentadilla, banca y dominadas»): las une `listText`, con la pareja para los dos
+         últimos y la coma para los de antes. Ninguna cadena lleva una lista hecha. -->
+    <string name="strength_list_pair">%1$s y %2$s</string>
+    <string name="strength_list_more">%1$s, %2$s</string>
     <string name="strength_stopped_unreliable">Sesión poco fiable: hoy hubo más de %1$d dudas.</string>
     <string name="strength_registry_definitive">El registro de hoy es definitivo</string>
     <string name="strength_registry_provisional">El registro de hoy es provisional</string>
@@ -283,6 +306,16 @@
         <item quantity="other">Quedan %d</item>
     </plurals>
     <string name="strength_questions_back">Volver al resumen</string>
+    <!-- «Las cargas de hoy» (capa C2a): confirmarlas de un toque o corregir una. Con ellas se comprueba el detector en las
+         diez primeras sesiones; en el registro, la misma tarjeta, con la cuenta de lo que se revisó. -->
+    <string name="strength_review_title">Las cargas de hoy</string>
+    <string name="strength_review_title_log">Las cargas de esta sesión</string>
+    <string name="strength_review_text">Solo tú sabes si el PC acertó. Si las revisas, quedan confirmadas por ti; si no, se quedan como las dio el PC. En las diez primeras sesiones, revísalas siempre: con ellas se comprueba el detector.</string>
+    <string name="strength_review_confirmed">confirmado por ti</string>
+    <string name="strength_review_audit">Cargas que el detector dio por seguras: %1$d. Revisadas por ti: %2$d. No eran la que dio: %3$d.</string>
+    <string name="strength_review_ok">Están bien</string>
+    <string name="strength_review_fix">Corregir</string>
+    <string name="strength_review_set">Poner la carga</string>
     <!-- Capa E (G768): la borra TidyDefinitiveSessions, y solo con el registro definitivo y todos los clips. -->
     <string name="strength_stopped_kept">La grabación se queda en la tableta hasta que el registro sea definitivo y el PC tenga el clip de cada serie; entonces se borra de la tableta.</string>
     <string name="strength_stopped_kept_replay">La grabación se queda en la tableta: una sesión del modo de prueba no se hace definitiva, así que no se borra.</string>
@@ -297,7 +330,8 @@
           - **Cada serie dice de dónde sale**, y lo que no entra en el panel se dice y se atenúa.
           - **El 1RM es siempre «estimado»**, con su fórmula y la serie de la que sale, y «no es una medida»;
             un tonelaje con algo sin medir es «incompleto», nunca un número menor.
-          - **Lo que todavía no existe, en condicional**: el detector de discos y su tarjeta (G305).
+          - **Lo que el PC lee de los discos es una lectura, no una garantía**: la carga dudosa se pregunta, y la que
+            viene de una serie anterior lo dice (capa C2a).
          =================================================================================== -->
 
     <string name="strength_sessions_title">Todas las sesiones</string>
@@ -376,7 +410,7 @@
     <string name="strength_log_discs_no_reading">No hay ninguna lectura de los discos guardada para esta serie.</string>
     <string name="strength_log_discs_no_side">No se leyó ningún lado de la barra.</string>
     <string name="strength_log_discs_one_side">Un lado no se leyó; el otro llevaba %1$s.</string>
-    <string name="strength_log_discs_differ">Los dos lados no llevaban lo mismo: %1$s y %2$s.</string>
+    <string name="strength_log_discs_differ">Los dos lados no sumaban lo mismo: %1$s y %2$s.</string>
     <string name="strength_log_discs_match">Se leyeron %1$s por lado, y la carga no se dio por buena.</string>
     <string name="strength_log_discs_none">ningún disco</string>
     <string name="strength_log_other_answers">Respuestas de series que ya no están</string>
@@ -452,10 +486,10 @@
     <string name="strength_panel_formula_epley">Epley</string>
     <string name="strength_panel_note">Entran las series que leyó el PC con seguridad y las que confirmaste o corregiste; las «sin confirmar» no entran en ninguna cifra ni en ningún gráfico. La mejor serie, el 1RM estimado, el descanso y la duración salen solo de las sesiones con el registro definitivo; las provisionales solo están en el tonelaje, como «incompleto». Las que contó el modo de prueba del PC no entran nunca: son un guion, no una medida.</string>
 
-    <!-- Los discos, sus colores y el peso corporal (maqueta «Discos»). La tarjeta, en condicional (G305). -->
+    <!-- Los discos y el peso corporal (maqueta «Discos»; capa C2a): el PC mide el ancho de los discos de cada lado, con
+         el diámetro común como regla. Lo que el ancho no separa es una cuenta con las medidas, no una garantía. -->
     <string name="strength_discs_title">Discos y peso corporal</string>
-    <string name="strength_discs_intro">Cada disco lleva un papel de color en el canto. Elige colores que se distingan también por lo claros u oscuros que son, no solo por el tono: con poca luz se parecen más.</string>
-    <string name="strength_discs_unnamed">Color sin nombre</string>
+    <string name="strength_discs_intro">El PC mide en el vídeo el ancho de los discos de cada lado de la barra, con la barra quieta en los soportes, y lo compara con tus medidas. Como todos tus discos miden lo mismo de diámetro, el diámetro le sirve de regla. Necesita el diámetro y el grosor de cada disco, en centímetros con un decimal: se miden una vez, con una cinta métrica o una regla.</string>
     <plurals name="strength_discs_count">
         <item quantity="one">%d disco</item>
         <item quantity="other">%d discos</item>
@@ -464,27 +498,22 @@
     <string name="strength_discs_diameter_unknown">diámetro sin medir</string>
     <string name="strength_discs_thickness">%1$s cm de grosor</string>
     <string name="strength_discs_thickness_unknown">grosor sin medir</string>
-    <string name="strength_discs_not_photographed">Sin fotografiar</string>
-    <string name="strength_discs_alone">Fotografiado: no hay otro fotografiado con el que compararlo</string>
-    <plurals name="strength_discs_distinct">
-        <item quantity="one">Fotografiado: se distingue del otro fotografiado</item>
-        <item quantity="other">Fotografiado: se distingue de los otros %d fotografiados</item>
-    </plurals>
-    <string name="strength_discs_confused">Fotografiado: se confunde con el de %1$s</string>
-    <string name="strength_discs_confused_low_light">Fotografiado: con poca luz se confunde con el de %1$s</string>
-    <string name="strength_discs_confused_both">Fotografiado: se confunde con el de %1$s y, con poca luz, también con el de %2$s</string>
-    <string name="strength_discs_photo">Fotografiar</string>
-    <string name="strength_discs_photo_again">Repetir foto</string>
     <string name="strength_discs_edit">Editar</string>
-    <string name="strength_discs_check_note">Comparar las fotos entre sí es una ayuda para elegir los colores, no una garantía de que el detector los distinga.</string>
+    <string name="strength_discs_check_note">Es una cuenta con tus medidas para saber qué cargas costará leer, no una garantía de lo que lea el PC.</string>
     <string name="strength_discs_bar_title">La barra</string>
     <string name="strength_discs_bar_detail">La que se suma a los discos en banca y en sentadilla.</string>
-    <string name="strength_discs_card_title">La tarjeta de referencia</string>
-    <string name="strength_discs_card_text">Un papel con los colores de tus discos, pegado al rack y siempre dentro del encuadre. El detector de discos del PC compararía con ella cada disco en cada fotograma —así la hora del día daría igual—, y si no se viera, la carga de esa serie se preguntaría. Ese detector todavía no existe: hoy el PC no lee los discos.</string>
     <string name="strength_discs_editing">Disco de %1$s</string>
-    <string name="strength_discs_name">Nombre del color</string>
     <string name="strength_discs_diameter_label">Diámetro (cm)</string>
     <string name="strength_discs_thickness_label">Grosor (cm)</string>
+    <string name="strength_discs_thickness_hint">El grosor, en el canto: de una cara a la otra, en el borde redondo que se ve de frente.</string>
+    <string name="strength_discs_same_diameter">El mismo en todos</string>
+    <string name="strength_discs_missing_diameter">Falta el diámetro: sin él, el PC no lee ninguna carga y la preguntará cada vez que cambies los discos.</string>
+    <string name="strength_discs_missing_thickness">Falta el grosor de los discos de %1$s: sin él, el PC no lee ninguna carga y la preguntará cada vez que cambies los discos.</string>
+    <string name="strength_discs_diameters_differ">Los diámetros no son iguales: el PC solo lee la carga con discos del mismo diámetro, así que la preguntará cada vez que cambies los discos.</string>
+    <string name="strength_discs_confusable_title">Lo que el ancho no separa</string>
+    <string name="strength_discs_confusable_intro">Con tus medidas, estas cargas ocupan casi lo mismo en la barra. Si el PC no distingue la junta entre dos discos, se preguntarían.</string>
+    <string name="strength_discs_confusable">%1$s y %2$s: un lado ocupa %3$s y %4$s cm</string>
+    <string name="strength_discs_confusable_none">Con tus medidas, ninguna pareja de cargas ocupa casi lo mismo en la barra.</string>
     <string name="strength_discs_empty_hint">Vacío: sin medir</string>
     <string name="strength_discs_save">Guardar</string>
     <string name="strength_discs_cancel">Cancelar</string>
@@ -493,13 +522,6 @@
     <string name="strength_discs_thickness_range">El grosor tiene que estar entre %1$s y %2$s cm: no se ha guardado nada.</string>
     <string name="strength_discs_no_such">Ese disco ya no está en el inventario: no se ha guardado nada.</string>
     <string name="strength_discs_save_failed">No se pudo guardar.</string>
-    <string name="strength_discs_photo_title">Color del disco de %1$s</string>
-    <string name="strength_discs_photo_hint">Pon el disco con su papel dentro del recuadro, cerca de la cámara y con la luz con la que entrenas.</string>
-    <string name="strength_discs_read">Leer el color</string>
-    <string name="strength_discs_reading">Leyendo el color…</string>
-    <string name="strength_discs_no_image">La cámara no dio imagen: no se ha guardado ningún color. Vuelve a probar.</string>
-    <string name="strength_discs_camera_denied">Sin permiso para usar la cámara no se puede fotografiar el color de un disco.</string>
-    <string name="strength_discs_box_description">Recuadro donde se lee el color del disco</string>
 
     <!-- El peso corporal: vale para las sesiones que empiezan entre dos instantes, su hora menos y más tantos días de
          24 h (G716). Se dicen esos dos instantes, que son los que compara el motor, y no días de calendario (L2-10). -->

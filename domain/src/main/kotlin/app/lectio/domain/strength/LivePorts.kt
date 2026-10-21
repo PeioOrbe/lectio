@@ -92,6 +92,16 @@ interface StrengthLiveStore {
      */
     suspend fun updateSet(set: StrengthSetRecord)
 
+    /**
+     * Una respuesta aplicada a una serie y a su tramo arrastrado (capa C2a, `AnswerRules`): cada una como [updateSet],
+     * **todas a la vez** —el adaptador de Room, en una transacción—, para que la carga de una serie y la de las que
+     * llevan sus mismos discos no se separen si algo falla a mitad. Por defecto, una a una: así compila cualquier doble
+     * que no la necesite.
+     */
+    suspend fun updateSets(sets: List<StrengthSetRecord>) {
+        sets.forEach { updateSet(it) }
+    }
+
     suspend fun insertDoubt(doubt: StrengthDoubtRecord)
 
     /** La fila entera de una duda que ya existe. */

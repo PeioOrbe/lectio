@@ -55,7 +55,9 @@ internal class FilePassPlan(
  * 3. **Lo contestado de una serie casada se conserva y se aplica a la nueva** con [AnswerRules], la misma regla del
  *    descanso, en el orden en que se contestó y justo al cerrarla, que es lo más pronto que el directo lo habría
  *    recibido. Se compara con lo que detectó **esta** pasada: un «5» contestado sobre un 5 detectado es una
- *    confirmación, y sobre un 6, una corrección. Lo que ya se contestó no se vuelve a preguntar.
+ *    confirmación, y sobre un 6, una corrección. Lo que ya se contestó no se vuelve a preguntar. Como cada serie se
+ *    juzga con las de antes ya contestadas, una que lleva los mismos discos que su anterior (`LoadOrigin.CARRIED`) sale
+ *    ya con la carga contestada de su raíz, y el tramo de [AnswerRules] sale vacío: no hay series después.
  * 4. **Lo contestado de una serie que no casa se vuelve a preguntar al terminar** (`DoubtMoment.END`), enlazando la
  *    anterior (`reaskOf`): de la serie nueva sin pareja que se solapa con ella en el vídeo y empieza más cerca, que es
  *    la que ahora ocupa su sitio. Si ninguna se solapa, la pasada dice que allí no hubo serie, y no hay nada que
@@ -399,8 +401,10 @@ internal object FilePassPlanner {
 
     /**
      * Lo que detectó esta pasada en el campo [kind] de [set], en su forma canónica, para comparar con una respuesta:
-     * las reps que contó, la carga que leyó o propuso, y el ejercicio que propone su duda o, sin duda, el de la fila
-     * mientras sea el del detector. Como `LiveCore.detectedBy`, sin la memoria de las dudas de la sesión en vivo.
+     * las reps que contó, la carga que leyó o propuso —en una arrastrada, la suya, que es lo que afirma el PC
+     * ([detectedLoadOf])—, y el ejercicio que propone su duda o, sin duda, el de la fila mientras sea el del detector.
+     * Como `LiveCore.detectedBy`, sin la memoria de las dudas de la sesión en vivo. Así «Están bien» de «Las cargas de
+     * hoy» sobre una arrastrada se vuelve a casar como una confirmación.
      */
     private fun detectedOf(
         set: StrengthSetRecord,
@@ -408,7 +412,7 @@ internal object FilePassPlanner {
         pending: Map<DoubtKind, DoubtDraft>,
     ): String? = when (kind) {
         DoubtKind.REPS -> StrengthDoubtValues.encodeReps(set.detectedRepCount)
-        DoubtKind.LOAD -> set.detectedLoadKg?.let(StrengthDoubtValues::encodeLoad)
+        DoubtKind.LOAD -> detectedLoadOf(set)
         DoubtKind.EXERCISE -> pending[DoubtKind.EXERCISE]?.detected
             ?: set.exercise
                 ?.takeIf { set.exerciseOrigin in DETECTOR_EXERCISE }

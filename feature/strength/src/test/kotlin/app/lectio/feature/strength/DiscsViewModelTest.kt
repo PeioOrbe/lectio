@@ -14,10 +14,9 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /**
- * Los discos y el peso corporal (capa E, G768) con los casos de uso de verdad ([StrengthWorld]), en lo que una captura
- * no ve: un peso fuera de rango **no se apunta** y se dice, y uno dentro sí; «Fotografiar» abre el encuadre de esta
- * pantalla solo mientras está abierto y en primer plano; sin imagen no se guarda ningún color, y con ella se guarda el
- * del disco y se cierra el encuadre.
+ * Los discos y el peso corporal (capa E, G768, y capa C2a) con los casos de uso de verdad ([StrengthWorld]), en lo que
+ * una captura no ve: un peso fuera de rango **no se apunta** y se dice, y uno dentro sí; y «El mismo en todos» escribe
+ * el diámetro en todos los discos, o en ninguno si se sale del rango.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiscsViewModelTest : StringSpec({
@@ -43,27 +42,25 @@ class DiscsViewModelTest : StringSpec({
         state.weightProblem.shouldBeNull()
     }
 
-    "sin imagen no se guarda ningún color; con ella se guarda el del disco y el encuadre se suelta" {
+    "«El mismo en todos» escribe el diámetro en cada disco; fuera de rango, en ninguno" {
         val world = StrengthWorld()
         val vm = world.discsViewModel()
-        vm.onCameraAccess(CameraAccess.GRANTED)
-        vm.onResume()
-        withClue("sin «Fotografiar» abierto, la pantalla no quiere el encuadre") { world.viewfinder.opens shouldBe 0 }
+        vm.uiState.awaitValue { it.discs.isNotEmpty() }
 
-        vm.onIntent(DiscsIntent.TakePhoto(10.0))
-        world.viewfinder.wishes.last() shouldBe true
-        vm.onIntent(DiscsIntent.ReadColor)
-        vm.uiState.awaitValue { it.photo?.problem != null }.photo?.problem shouldBe PhotoProblem.NO_IMAGE
-        world.settings.preferences.first().discs.first { it.weightKg == 10.0 }.colorArgb.shouldBeNull()
+        vm.onIntent(DiscsIntent.Edit(10.0))
+        vm.onIntent(DiscsIntent.EditDiameter("450"))
+        vm.onIntent(DiscsIntent.SameDiameterForAll)
+        vm.uiState.awaitValue { it.editing?.problem != null }.editing?.problem
+            .shouldBeInstanceOf<EditProblem.DiameterOutOfRange>()
+        withClue("el rango es el mismo para todos: el primero se rechaza y no se escribe ninguno") {
+            world.settings.preferences.first().discs.mapTo(HashSet()) { it.diameterMm } shouldBe setOf(null)
+        }
 
-        world.colorSampler.color = GREEN
-        vm.onIntent(DiscsIntent.ReadColor)
-        vm.uiState.awaitValue { it.photo == null }
-        world.settings.preferences.first().discs.first { it.weightKg == 10.0 }.colorArgb shouldBe GREEN
-        withClue("guardado el color, «Fotografiar» se cierra y con él el encuadre de esta pantalla") {
-            world.viewfinder.wishes.last() shouldBe false
+        vm.onIntent(DiscsIntent.EditDiameter("45"))
+        vm.onIntent(DiscsIntent.SameDiameterForAll)
+        vm.uiState.awaitValue { state -> state.discs.all { it.diameterMm == 450 } }
+        withClue("el editor sigue abierto: el grosor de su disco sigue por guardar") {
+            vm.uiState.value.editing?.weightKg shouldBe 10.0
         }
     }
 })
-
-private val GREEN = 0xFF2E8B57.toInt()

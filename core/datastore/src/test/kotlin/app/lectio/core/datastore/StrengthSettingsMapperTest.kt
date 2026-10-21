@@ -3,6 +3,7 @@ package app.lectio.core.datastore
 import app.lectio.core.model.DiscSpec
 import app.lectio.core.model.StrengthDefinitions
 import app.lectio.core.model.StrengthPreferences
+import com.google.protobuf.CodedOutputStream
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -19,6 +20,7 @@ import io.kotest.property.arbitrary.of
 import io.kotest.property.arbitrary.orNull
 import io.kotest.property.arbitrary.string
 import io.kotest.property.checkAll
+import java.io.ByteArrayOutputStream
 
 /**
  * La traducción de `strength_settings.pb` (docs/09 G702). Lo que se vigila, y lo que rompería si estuviera mal:
@@ -65,7 +67,7 @@ class StrengthSettingsMapperTest : StringSpec({
         absent(CUSTOM.copy(setClosingPauseMillis = d.setClosingPauseMillis)) { clearSetClosingPauseMillis() }
         absent(CUSTOM.copy(exerciseDoubtThreshold = d.exerciseDoubtThreshold)) { clearExerciseDoubtThreshold() }
         absent(CUSTOM.copy(repDoubtThreshold = d.repDoubtThreshold)) { clearRepDoubtThreshold() }
-        absent(CUSTOM.copy(loadDoubtThreshold = d.loadDoubtThreshold)) { clearLoadDoubtThreshold() }
+        absent(CUSTOM.copy(loadDoubtThreshold = d.loadDoubtThreshold)) { clearLoadDoubtThresholdV2() }
         absent(CUSTOM.copy(maxRestDoubts = d.maxRestDoubts)) { clearMaxRestDoubts() }
         absent(CUSTOM.copy(reconciliationToleranceMillis = d.reconciliationToleranceMillis)) {
             clearReconciliationToleranceMillis()
@@ -78,6 +80,29 @@ class StrengthSettingsMapperTest : StringSpec({
         absent(CUSTOM.copy(videoShortSidePx = d.videoShortSidePx)) { clearVideoShortSidePx() }
         absent(CUSTOM.copy(videoFps = d.videoFps)) { clearVideoFps() }
         absent(CUSTOM.copy(videoBitrateBps = d.videoBitrateBps)) { clearVideoBitrateBps() }
+    }
+
+    "el umbral de la carga guardado en el 14 —el de la lectura por color— ya no se lee; el del 15, sí (capa C2a)" {
+        // Lo que dejó escrito una versión de antes: el 14 a 0,80, como toProto lo escribía siempre. Va a mano, por
+        // bytes, porque el 14 está reservado y el mensaje ya no lo nombra.
+        val old = ByteArrayOutputStream().also { bytes ->
+            CodedOutputStream.newInstance(bytes).apply {
+                writeDouble(14, 0.80)
+                flush()
+            }
+        }.toByteArray()
+
+        withClue("sin el 15, el de fábrica: el 0,80 del 14 era otra escala") {
+            StrengthSettingsMapper.toPreferences(StrengthSettings.parseFrom(old)).loadDoubtThreshold shouldBe
+                StrengthPreferences().loadDoubtThreshold
+        }
+        withClue("con el 15, el suyo, aunque esté también el 14") {
+            val both = StrengthSettings.parseFrom(old).toBuilder().setLoadDoubtThresholdV2(0.9).build()
+            StrengthSettingsMapper.toPreferences(both).loadDoubtThreshold shouldBe 0.9
+        }
+        withClue("y el de fábrica de la lectura por el grosor es 0,95") {
+            StrengthSettingsMapper.toPreferences(StrengthSettings.getDefaultInstance()).loadDoubtThreshold shouldBe 0.95
+        }
     }
 
     "un tope de dudas guardado a 0 se lee como 0, y no como el de fábrica: todas se preguntan al terminar" {
@@ -142,7 +167,7 @@ class StrengthSettingsMapperTest : StringSpec({
         stored.hasSetClosingPauseMillis().shouldBeTrue()
         stored.hasExerciseDoubtThreshold().shouldBeTrue()
         stored.hasRepDoubtThreshold().shouldBeTrue()
-        stored.hasLoadDoubtThreshold().shouldBeTrue()
+        stored.hasLoadDoubtThresholdV2().shouldBeTrue()
         stored.hasMaxRestDoubts().shouldBeTrue()
         stored.hasReconciliationToleranceMillis().shouldBeTrue()
         stored.hasBarWeightKg().shouldBeTrue()
@@ -219,7 +244,7 @@ private val CUSTOM = StrengthPreferences(
     setClosingPauseMillis = 20_000,
     exerciseDoubtThreshold = 0.9,
     repDoubtThreshold = 0.7,
-    loadDoubtThreshold = 0.95,
+    loadDoubtThreshold = 0.85,
     maxRestDoubts = 5,
     reconciliationToleranceMillis = 1_500,
     barWeightKg = 15.0,

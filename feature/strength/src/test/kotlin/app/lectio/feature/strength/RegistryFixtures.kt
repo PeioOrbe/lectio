@@ -392,12 +392,16 @@ fun provisionalOnlyPanel(): StrengthPanel = panel(
 // Los discos (maqueta «Discos»)
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Los cuatro discos de la maqueta: tres fotografiados, con sus medidas, y el de 5 kg sin fotografiar. */
+/**
+ * Los cuatro discos de la maqueta, medidos como pide la lectura por el grosor (capa C2a): el mismo diámetro, 45 cm, y
+ * los grosores del ejemplo del contrato, 2,5/3,7/4,9/6,1 cm, con los que el ancho no separa 50 de 60 kg ni 80 de 90
+ * (§5.3). Los nombres y los colores de la capa E se quedan como estaban: ninguna pantalla los enseña ya.
+ */
 val MOCKUP_DISCS: List<DiscSpec> = listOf(
-    DiscSpec(20.0, 2, "Azul oscuro", 0xFF2B4C9B.toInt(), diameterMm = 450, thicknessMm = 50),
-    DiscSpec(15.0, 2, "Amarillo", 0xFFF2C230.toInt(), diameterMm = 400, thicknessMm = 40),
-    DiscSpec(10.0, 2, "Verde medio", 0xFF2E8B57.toInt(), diameterMm = 340, thicknessMm = 35),
-    DiscSpec(5.0, 2, "", null, diameterMm = null, thicknessMm = 25),
+    DiscSpec(20.0, 2, "Azul oscuro", 0xFF2B4C9B.toInt(), diameterMm = 450, thicknessMm = 61),
+    DiscSpec(15.0, 2, "Amarillo", 0xFFF2C230.toInt(), diameterMm = 450, thicknessMm = 49),
+    DiscSpec(10.0, 2, "Verde medio", 0xFF2E8B57.toInt(), diameterMm = 450, thicknessMm = 37),
+    DiscSpec(5.0, 2, "", null, diameterMm = 450, thicknessMm = 25),
 )
 
 /**
@@ -413,8 +417,9 @@ val MEASURED_CONFIG: StrengthConfigSnapshot = StrengthPreferences(discs = MOCKUP
  * 8:00, vale para las sesiones que empiecen entre el 5 y el 19 a las 8:00 (en UTC, la zona de las capturas).
  */
 fun mockupDiscs(): DiscsUiState = DiscsUiState(
-    discs = DiscsMapping.rows(MOCKUP_DISCS),
+    discs = MOCKUP_DISCS,
     barKg = 20.0,
+    widths = DiscsMapping.widths(20.0, MOCKUP_DISCS),
     bodyWeight = BodyWeightView.Current(
         kg = 72.5,
         recordedAt = LocalDateTime.of(2026, 10, 12, 8, 0),

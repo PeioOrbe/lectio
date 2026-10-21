@@ -29,6 +29,9 @@ import org.robolectric.annotation.GraphicsMode
  *
  * Y lo de la revisión de la fase: una sin ningún fotograma (L2-8), una pendiente con el PC en modo de prueba (L4-2) y
  * una definitiva sin ninguna serie, cuya grabación se queda (L1-3).
+ *
+ * **«Las cargas de hoy»** (capa C2a): antes y después de «Están bien», y corrigiendo la carga de una serie de la que
+ * cuelga otra arrastrada.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = TABLET)
@@ -240,6 +243,60 @@ class StoppedScreenshotTest {
         capture("stopped_missing", StoppedUiState(StoppedContent.Missing))
     }
 
+    /**
+     * «Las cargas de hoy» (capa C2a) tras `guion-grosor.jsonl`: la serie 1 leída en los discos, la 2 arrastrada de ella
+     * sin preguntar y la 3 por confirmar, con «Poner la carga»; y «Están bien», que confirmaría la 1 y la 2.
+     */
+    @Test
+    fun lasCargasDeHoy() {
+        capture("stopped_review", reviewed(confirmed = false))
+    }
+
+    /**
+     * Después de «Están bien»: la 1 pasa a «confirmado por ti», y la 2, que sigue arrastrada —confirmarla no le cambia
+     * el origen—, lo dice al lado de «los mismos discos que en la serie 1». Ya no queda nada que confirmar.
+     */
+    @Test
+    fun lasCargasDeHoyDespuesDeEstanBien() {
+        capture("stopped_review_confirmed", reviewed(confirmed = true))
+    }
+
+    /** «Corregir» la serie 1: el selector de cargas, y que con ella cambia la 2, que llevaba los mismos discos. */
+    @Test
+    fun corrigiendoLaCargaDeLaQueCuelgaOtra() {
+        val correction = Question.Correction(
+            setId = "s1",
+            number = 1,
+            exercise = SQUAT,
+            kinds = listOf(DoubtKind.EXERCISE, DoubtKind.REPS, DoubtKind.LOAD),
+            kind = DoubtKind.LOAD,
+            options = emptyList(),
+            picker = Picker.Loads(LoadChoices.achievable(CONFIG), marked = 80.0),
+            carriedNumbers = listOf(2),
+        )
+        capture("stopped_review_fix", reviewed(confirmed = true).copy(correction = correction))
+    }
+
+    /** La sesión de `guion-grosor.jsonl` al parar, con «Las cargas de hoy» antes o después de «Están bien». */
+    private fun reviewed(confirmed: Boolean): StoppedUiState {
+        val rows = listOf(
+            ReviewRow(
+                setId = "s1",
+                number = 1,
+                exercise = SQUAT,
+                load = if (confirmed) LoadView.Confirmed(80.0) else LoadView.Read(80.0),
+                confirmedByYou = confirmed,
+            ),
+            ReviewRow("s2", 2, SQUAT, LoadView.Carried(80.0, fromSetNumber = 1), confirmedByYou = confirmed),
+            ReviewRow("s3", 3, SQUAT, LoadView.ToConfirm(seenKg = null), confirmedByYou = false),
+        )
+        val live = analyzed(sets = 3, exercises = listOf(StrengthExercise.SQUAT)).copy(pending = 1)
+        return StoppedUiState(
+            ready(uploadState = StrengthUploadState.NOT_NEEDED, live = live),
+            review = LoadReview(rows, confirmable = if (confirmed) emptyList() else listOf("s1", "s2")),
+        )
+    }
+
     /** La maqueta «Al parar»: 9 series de tres ejercicios, provisional por los cortes, 2 preguntas y poco fiable. */
     private fun liveQuestions() = StoppedUiState(
         ready(
@@ -284,5 +341,9 @@ class StoppedScreenshotTest {
         fontScale: Float = 1f,
     ) {
         compose.captureStrength(name, fontScale) { StoppedScreen(state = state, onIntent = {}) }
+    }
+
+    private companion object {
+        val SQUAT = ExerciseView(StrengthExercise.SQUAT, unconfirmed = false)
     }
 }

@@ -22,8 +22,8 @@ data class SetJudgement(
  * quien sabe si cabe en el tope de la sesión ([DoubtBudget], G759).
  *
  * El constructor rechaza lo que no puede ser una duda del detector, por lo mismo que [RepObservation]: una confianza
- * fuera de 0..1, lo detectado fuera de su forma canónica, «no era una serie» como propuesta, y razones de carga en una
- * duda que no es de la carga o una duda de la carga sin ellas.
+ * fuera de 0..1, lo detectado fuera de su forma canónica, «no era una serie» como propuesta, razones de carga en una
+ * duda que no es de la carga o una duda de la carga sin ellas, y pistas fuera de la carga.
  *
  * @property confidence la del detector en lo que detectó: la del veredicto en el ejercicio y en las reps, y la de la
  *   lectura en la carga; null en una carga sin lectura.
@@ -32,12 +32,17 @@ data class SetJudgement(
  *   Nunca `NONE`: el detector no propone «no era una serie», que solo lo dice el usuario.
  * @property loadReasons por qué es dudosa la carga ([LoadVerdict.Doubtful.reasons]), para decirlo al preguntar. Solo
  *   en las de la carga, y no se guarda: la fila guarda lo detectado y lo respondido.
+ * @property loadHints lo que se propone además de lo detectado, para los botones (capa C2a): las alternativas del PC
+ *   y la carga de la serie de barra anterior. Las que juzga [SetJudge] lo llevan siempre; **no se exige**: una escrita
+ *   a mano, o una que sale de lo escrito en la base, no tiene, y entonces se pregunta con los botones de siempre. Solo
+ *   en la carga, y en memoria, como las razones.
  */
 data class DoubtDraft(
     val kind: DoubtKind,
     val confidence: Double?,
     val detected: String?,
     val loadReasons: Set<LoadDoubt>,
+    val loadHints: LoadHints? = null,
 ) {
     init {
         require(confidence == null || confidence in 0.0..1.0) { "la confianza de una duda va de 0 a 1: $confidence" }
@@ -48,6 +53,7 @@ data class DoubtDraft(
         require((kind == DoubtKind.LOAD) == loadReasons.isNotEmpty()) {
             "las razones son de la carga, y una carga dudosa dice por qué: $kind con $loadReasons"
         }
+        require(loadHints == null || kind == DoubtKind.LOAD) { "las pistas son de la carga: $kind con $loadHints" }
     }
 }
 
@@ -76,7 +82,9 @@ object SetJudge {
      *   y una duda que propone ese número.
      * - **La carga**, por el camino del ejercicio que salió, aunque sea dudoso: en dominadas, el peso corporal, sin
      *   nada leído y sin duda; en banca, en sentadilla o sin ejercicio, la lectura de [LoadForSet] juzgada con
-     *   [LoadRules]. Leída, detectada; dudosa, «sin medir», con lo que se propone y una duda que dice por qué.
+     *   [LoadRules] y, si el PC dijo que los discos no cambiaron, con la serie de barra anterior ([judgeBarLoad]).
+     *   Leída, detectada; arrastrada, con la carga de la anterior; dudosa, «sin medir», con lo que se propone y una
+     *   duda que dice por qué.
      *
      * La ventana de la lectura empieza en el final de la última de [previousSets] que **sí** era una serie: una que
      * no lo era no corta el descanso ([StrengthTotals.isNotASet]), y la barra se pudo leer en cualquier momento de
@@ -98,13 +106,14 @@ object SetJudge {
             "las reps de una serie van en orden de inicio, como las da la segmentación: $id"
         }
         val previousEnd = previousSetEnd(sessionId, orderIndex, previousSets)
+        val previousBar = LoadRuns.previousBarSet(orderIndex, previousSets)
         val exercise = ExerciseVerdicts.of(reps, config.exerciseDoubtThreshold)
         val count = RepCountVerdicts.of(reps, config.repDoubtThreshold)
         val startMicros = reps.first().startMicros
         val load = if (exercise.exercise == StrengthExercise.PULL_UP) {
             LoadJudgement.BODY_WEIGHT
         } else {
-            judgeBarLoad(startMicros, previousEnd, readings, config)
+            judgeBarLoad(startMicros, previousEnd, readings, config, previousBar = previousBar)
         }
         val set = StrengthSetRecord(
             id = id,
@@ -150,46 +159,134 @@ object SetJudge {
     }
 
     /**
-     * La carga de una serie con barra que empieza en [setStartMicros]: la lectura de su ventana ([LoadForSet]),
-     * juzgada con la barra, el inventario y el umbral congelados ([LoadRules]). Leída, detectada con su confianza;
-     * dudosa, «sin medir», con lo que se propone —si es un número: una suma que no cabe en un `Double` no es una
-     * carga que proponer— y la confianza de la lectura, null sin ella. Los discos, los de la lectura, si la hubo.
+     * La carga de una serie con barra que empieza en [setStartMicros] (docs/04 §9.2 y §9.9): la lectura de su ventana
+     * ([LoadForSet]), juzgada con la barra, el inventario y el umbral congelados ([LoadRules]), y con la serie de barra
+     * anterior, [previousBar] —la de [LoadRuns.previousBarSet]—, si el PC dijo que los discos no cambiaron desde ella.
+     *
+     * El camino de «los mismos discos» es el de [LoadCarry.chainConfidence] desde la lectura hasta antes del inicio de
+     * [previousBar], y **se puede arrastrar** si llega con un producto en el umbral de la carga: las dos son
+     * probabilidades del mismo detector de que la carga dada sea la buena. Con el veredicto de la lectura:
+     *
+     * | Lectura | ¿Se puede arrastrar? | Resultado |
+     * |---|---|---|
+     * | Sin [previousBar] | — | Lo que diga la lectura, como siempre |
+     * | Leída | No | Detectada |
+     * | Leída | Sí, y la anterior sin carga o con la misma | Detectada: manda la lectura propia |
+     * | Leída | Sí, y la anterior con otra carga | Dudosa por [LoadDoubt.CONTRADICTS_PREVIOUS], proponiendo lo leído |
+     * | Dudosa | Sí, y la puerta pasa | [LoadOrigin.CARRIED], sin duda: la carga de la anterior |
+     * | Dudosa | Sí, y la puerta no pasa | Dudosa, con sus razones y [LoadDoubt.CONTRADICTS_PREVIOUS] |
+     * | Dudosa, o sin lectura | No | Dudosa, como siempre |
+     *
+     * **La puerta**: si la lectura es por el grosor, lee algún lado y la anterior tiene carga, esa carga tiene que ser
+     * lo que propone la lectura o una de sus alternativas, en gramos. Así el PC no puede certificar «los mismos discos»
+     * que su propia medida descarta. Sin esa condición, la puerta pasa.
+     *
+     * Leída, detectada con su confianza; arrastrada, con la carga de la anterior —null si está por confirmar o quedó
+     * sin medir—, lo que propuso la lectura propia como detectado y **la confianza del camino**: «son los discos de la
+     * anterior», no la de la lectura. Dudosa, «sin medir», con lo que se propone —si es un número: una suma que no cabe
+     * en un `Double` no es una carga que proponer—, la confianza de la lectura, null sin ella, y una duda con sus
+     * pistas ([LoadHints]). Los discos, los de la lectura, si la hubo.
      */
     internal fun judgeBarLoad(
         setStartMicros: Long,
         previousSetEndMicros: Long?,
         readings: List<LoadReading>,
         config: StrengthConfigSnapshot,
+        previousBar: StrengthSetRecord?,
     ): LoadJudgement {
         val reading = LoadForSet.readingFor(readings, setStartMicros, previousSetEndMicros)
         val discsRead = reading?.let { StrengthDoubtValues.encodeDiscs(it.leftKg, it.rightKg) }
         val verdict = LoadRules.verdict(reading, config.discs, config.barWeightKg, config.loadDoubtThreshold)
+        val previousKg = previousBar?.let(LoadRuns::knownLoadKg)
+        val chain = if (previousBar != null && reading != null) {
+            LoadCarry.chainConfidence(reading, readings, previousBar.startMicros)
+        } else {
+            null
+        }
+        val carriable = chain != null && chain >= config.loadDoubtThreshold
+        val bar = BarLoad(reading, discsRead, previousBar, previousKg, config.barWeightKg)
         return when (verdict) {
-            is LoadVerdict.Read -> LoadJudgement(
-                loadKg = verdict.kg,
-                origin = LoadOrigin.DETECTED,
-                detectedKg = verdict.kg,
-                confidence = verdict.confidence,
-                discsRead = discsRead,
-                doubt = null,
-            )
-            is LoadVerdict.Doubtful -> {
-                val guess = verdict.bestGuessKg?.takeIf { it.isFinite() }
+            is LoadVerdict.Read -> if (carriable && previousKg != null && !sameLoad(previousKg, verdict.kg)) {
+                bar.doubtful(proposedKg = verdict.kg, reasons = setOf(LoadDoubt.CONTRADICTS_PREVIOUS))
+            } else {
                 LoadJudgement(
-                    loadKg = null,
-                    origin = LoadOrigin.UNMEASURED,
-                    detectedKg = guess,
-                    confidence = reading?.confidence,
+                    loadKg = verdict.kg,
+                    origin = LoadOrigin.DETECTED,
+                    detectedKg = verdict.kg,
+                    confidence = verdict.confidence,
                     discsRead = discsRead,
-                    doubt = DoubtDraft(
-                        kind = DoubtKind.LOAD,
-                        confidence = reading?.confidence,
-                        detected = guess?.let(StrengthDoubtValues::encodeLoad),
-                        loadReasons = verdict.reasons,
-                    ),
+                    doubt = null,
                 )
             }
+            is LoadVerdict.Doubtful -> {
+                val guess = verdict.bestGuessKg?.takeIf { it.isFinite() }
+                when {
+                    carriable && bar.gatePasses(guess) -> LoadJudgement(
+                        loadKg = previousKg,
+                        origin = LoadOrigin.CARRIED,
+                        detectedKg = guess,
+                        confidence = chain,
+                        discsRead = discsRead,
+                        doubt = null,
+                    )
+                    carriable -> bar.doubtful(guess, verdict.reasons + LoadDoubt.CONTRADICTS_PREVIOUS)
+                    else -> bar.doubtful(guess, verdict.reasons)
+                }
+            }
         }
+    }
+
+    /**
+     * Lo que hace falta para juzgar la carga de una serie de barra además de su veredicto: su lectura, sus discos, la
+     * serie de barra anterior con su carga sabida y la barra.
+     */
+    private class BarLoad(
+        val reading: LoadReading?,
+        val discsRead: String?,
+        val previousBar: StrengthSetRecord?,
+        val previousKg: Double?,
+        val barKg: Double,
+    ) {
+        /**
+         * La puerta del arrastre: con una lectura por el grosor que lee algún lado y una anterior con carga, esa carga
+         * tiene que ser lo propuesto ([guess]) o una alternativa; si no se cumple esa condición, pasa.
+         */
+        fun gatePasses(guess: Double?): Boolean {
+            val read = reading ?: return true
+            val sideRead = read.leftKg != null || read.rightKg != null
+            val known = previousKg
+            return if (read.method == null || !sideRead || known == null) {
+                true
+            } else {
+                val possible = listOfNotNull(guess) + read.alternatives.map { it.loadKg(barKg) }
+                possible.any { sameLoad(it, known) }
+            }
+        }
+
+        /** Dudosa, «sin medir», proponiendo [proposedKg], con [reasons] y sus pistas. */
+        fun doubtful(
+            proposedKg: Double?,
+            reasons: Set<LoadDoubt>,
+        ): LoadJudgement = LoadJudgement(
+            loadKg = null,
+            origin = LoadOrigin.UNMEASURED,
+            detectedKg = proposedKg,
+            confidence = reading?.confidence,
+            discsRead = discsRead,
+            doubt = DoubtDraft(
+                kind = DoubtKind.LOAD,
+                confidence = reading?.confidence,
+                detected = proposedKg?.let(StrengthDoubtValues::encodeLoad),
+                loadReasons = reasons,
+                loadHints = LoadHints(
+                    alternativesKg = reading?.alternatives.orEmpty()
+                        .map { it.loadKg(barKg) }
+                        .filter { kg -> kg.isFinite() && (proposedKg == null || !sameLoad(kg, proposedKg)) },
+                    previousSetKg = previousKg,
+                    previousSetNumber = previousBar?.let { it.orderIndex + 1 },
+                ),
+            ),
+        )
     }
 
     private fun exerciseDoubt(verdict: ExerciseVerdict): DoubtDraft? = if (verdict.doubtful) {
@@ -220,7 +317,8 @@ object SetJudge {
 
 /**
  * La carga de una serie tal como la juzga [SetJudge]: los cinco campos de la carga en la fila y, si es dudosa, su
- * duda. La usan [SetJudge] al cerrar la serie y [AnswerRules] cuando un cambio de ejercicio obliga a leerla.
+ * duda. La usan [SetJudge] al cerrar la serie y [AnswerRules] cuando un cambio de ejercicio obliga a leerla o a volver
+ * a juzgar el tramo arrastrado que la sigue.
  */
 internal class LoadJudgement(
     val loadKg: Double?,

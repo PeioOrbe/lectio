@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.LectioReaderTheme
 import app.lectio.core.model.StrengthEndReason
@@ -46,6 +48,10 @@ import app.lectio.domain.strength.UploadErrors
  * se dice en condicional (capa C): el PC analiza la grabación subida entera si su servicio analiza, y entonces su
  * análisis da el registro. El registro de la sesión se abre desde Fuerza, en su fila, y no desde aquí: «Ver el
  * registro» de la maqueta no está.
+ *
+ * Debajo de las preguntas que queden, **«Las cargas de hoy»** (capa C2a, [LoadReviewCard]): una fila por serie de
+ * barra, «Están bien» para confirmarlas todas de un toque y «Corregir» o «Poner la carga» en cada una, que abre aquí
+ * mismo el selector de cargas de «Corregir esta serie». Es lo que hace medible el criterio 1 de la fase.
  */
 @Composable
 fun StoppedScreen(
@@ -81,15 +87,17 @@ fun StoppedScreen(
             ) {
                 Text(stringResource(R.string.strength_stopped_title), style = MaterialTheme.typography.displaySmall)
                 val question = state.question
+                val correction = state.correction
                 when {
                     question != null -> Answering(question, state, onIntent)
+                    correction != null -> Fixing(correction, state, onIntent)
                     else -> when (val content = state.content) {
                         StoppedContent.Loading -> Unit
                         StoppedContent.Missing -> Text(
                             stringResource(R.string.strength_stopped_missing),
                             style = MaterialTheme.typography.bodyLarge,
                         )
-                        is StoppedContent.Ready -> ReadyContent(content, state.upload, onIntent)
+                        is StoppedContent.Ready -> ReadyContent(content, state, onIntent)
                     }
                 }
             }
@@ -100,7 +108,7 @@ fun StoppedScreen(
 @Composable
 private fun ReadyContent(
     content: StoppedContent.Ready,
-    upload: UploadLine,
+    state: StoppedUiState,
     onIntent: (StoppedIntent) -> Unit,
 ) {
     val live = content.live
@@ -113,11 +121,133 @@ private fun ReadyContent(
             color = MaterialTheme.colorScheme.primary,
         )
     }
-    // en el orden de la maqueta: primero el registro, y después lo que queda por contestar
-    PcCard(content, upload, onIntent)
+    // en el orden de la maqueta: primero el registro, y después lo que queda por contestar; debajo, las cargas
+    PcCard(content, state.upload, onIntent)
     if (live.pending > 0) QuestionsCard(live.pending, onIntent)
+    state.review?.let { review ->
+        LoadReviewCard(
+            title = stringResource(R.string.strength_review_title),
+            review = review,
+            enabled = !state.reviewSaving,
+            failed = state.reviewFailed,
+            onConfirm = { onIntent(StoppedIntent.ConfirmLoads) },
+            onFix = { onIntent(StoppedIntent.FixLoad(it)) },
+        )
+    }
     if (!live.analyzed) Note(stringResource(R.string.strength_not_analyzed_note))
     KeptNote(content)
+}
+
+/**
+ * «Corregir» o «Poner la carga» de «Las cargas de hoy»: el selector de cargas de «Corregir esta serie», ya en la carga,
+ * con las series que cambian con ella; «Volver» lo cierra. Sus botones no responden mientras se guarda (L6-1).
+ */
+@Composable
+private fun Fixing(
+    correction: Question.Correction,
+    state: StoppedUiState,
+    onIntent: (StoppedIntent) -> Unit,
+) {
+    QuestionPanel(
+        question = correction,
+        enabled = !state.saving,
+        failed = state.answerFailed,
+        onIntent = { onIntent(StoppedIntent.Ask(it)) },
+    )
+}
+
+/**
+ * «Las cargas de hoy» (capa C2a; contrato §6.4), la misma tarjeta en «Sesión terminada» y, como «Las cargas de esta
+ * sesión», en el registro: por qué revisarlas; una fila por serie de barra con su número, su ejercicio, su carga y de
+ * dónde sale —«confirmado por ti» si lo está—, con «Corregir» o, sin número, «Poner la carga»; y «Están bien», que
+ * confirma de un toque las que se pueden confirmar, y que no sale si no queda ninguna. Sus botones no aceptan toques
+ * hasta un instante después de aparecer (L6-1), como «Contestarlas ahora», ni mientras se guarda ([enabled]).
+ */
+@Composable
+internal fun LoadReviewCard(
+    title: String,
+    review: LoadReview,
+    enabled: Boolean,
+    failed: Boolean,
+    onConfirm: () -> Unit,
+    onFix: (setId: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val armed = rememberArmed(Unit)
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.strength_review_text), style = MaterialTheme.typography.bodyMedium)
+            review.rows.forEachIndexed { index, row ->
+                if (index > 0) HorizontalDivider()
+                ReviewRowItem(row, enabled) { if (armed) onFix(row.setId) }
+            }
+            if (review.confirmable.isNotEmpty()) {
+                Button(
+                    onClick = { if (armed) onConfirm() },
+                    enabled = enabled,
+                    modifier = Modifier.heightIn(min = TOUCH_TARGET_DP.dp),
+                ) { Text(stringResource(R.string.strength_review_ok)) }
+            }
+            if (failed) {
+                Text(
+                    stringResource(R.string.strength_question_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Una fila de «Las cargas de hoy»: «Serie 2 · Banca», la carga con su origen —«80 kg», «los mismos discos que en la
+ * serie 1 · confirmado por ti»— o, sin número, la línea que lo dice, y su botón.
+ */
+@Composable
+private fun ReviewRowItem(
+    row: ReviewRow,
+    enabled: Boolean,
+    onFix: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            setLabel(row.number, row.exercise)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            val kg = loadKg(row.load)?.takeIf { row.hasLoad }
+            if (kg != null) {
+                Text(
+                    kgText(kg),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                )
+                // «confirmado por ti» aparte solo si su origen no lo dice ya: el de una arrastrada que se confirmó
+                val confirmed = stringResource(R.string.strength_review_confirmed)
+                val origin = listOfNotNull(
+                    loadOrigin(row.load),
+                    confirmed.takeIf { row.confirmedByYou && row.load !is LoadView.Confirmed },
+                )
+                if (origin.isNotEmpty()) Note(origin.joinToString(ORIGIN_SEPARATOR))
+            } else {
+                Text(loadLine(row.load).capitalized(), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        OutlinedButton(
+            onClick = onFix,
+            enabled = enabled,
+            modifier = Modifier.heightIn(min = TOUCH_TARGET_DP.dp),
+        ) {
+            Text(stringResource(if (row.hasLoad) R.string.strength_review_fix else R.string.strength_review_set))
+        }
+    }
 }
 
 /** Qué pasa con la grabación de la tableta: si se queda, si se borrará o si ya se borró. */
@@ -400,11 +530,7 @@ private fun summaryText(content: StoppedContent.Ready): String {
 internal fun exerciseList(exercises: List<StrengthExercise>): String? {
     val locale = screenLocale()
     val names = exercises.map { exerciseName(it).lowercase(locale) }
-    return when (names.size) {
-        0 -> null
-        1 -> names.single()
-        else -> stringResource(R.string.strength_list_last, names.dropLast(1).joinToString(", "), names.last())
-    }
+    return if (names.isEmpty()) null else listText(names)
 }
 
 /** Por qué paró, si no fue a mano; null si se paró a mano. Lo dicen igual «Sesión terminada» y el registro. */
@@ -444,3 +570,4 @@ private fun lastErrorText(code: String?): String? = when (code) {
 
 private const val BUTTON_HEIGHT_DP = 64
 private const val NOTE_ALPHA = 0.8f
+private const val ORIGIN_SEPARATOR = " · "

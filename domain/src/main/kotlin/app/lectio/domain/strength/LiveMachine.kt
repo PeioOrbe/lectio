@@ -4,9 +4,11 @@ import app.lectio.core.model.BodyWeightRecord
 import app.lectio.core.model.DoubtKind
 import app.lectio.core.model.DoubtMoment
 import app.lectio.core.model.DoubtOutcome
+import app.lectio.core.model.LoadOrigin
 import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthSetRecord
 import app.lectio.engine.strength.LiveSegmenter
+import app.lectio.engine.strength.LoadRuns
 import app.lectio.engine.strength.RepObservation
 import app.lectio.engine.strength.SetJudge
 import kotlinx.coroutines.channels.BufferOverflow
@@ -102,6 +104,7 @@ internal class LiveMachine(
             is LiveInput.Correct -> input.reply.complete(
                 core.correct(input.setId, input.kind, input.answer, restSetId()),
             )
+            is LiveInput.ConfirmLoads -> input.reply.complete(core.confirmLoads(input.setIds))
             is LiveInput.Finish -> input.reply.complete(finish())
             is LiveInput.EndQuestions -> input.reply.complete(endQuestions())
         }
@@ -310,7 +313,12 @@ internal object LiveViews {
         )
     }
 
-    /** El descanso de [set], con la primera pendiente de su descanso. */
+    /**
+     * El descanso de [set], con la primera pendiente de su descanso. Si no tiene ninguna y es una arrastrada sin carga
+     * (capa C2a), la duda de la carga de su raíz ([LoadRuns.rootOf]) **puesta en un descanso** que sigue pendiente: la
+     * misma fila, que vuelve a enseñarse —no cuenta otra vez en el tope— porque contestarla da carga a esta serie y a
+     * las demás del tramo. La de una raíz que se fue al final no se adelanta.
+     */
     fun rest(
         ledger: LiveLedger,
         set: StrengthSetRecord,
@@ -318,6 +326,7 @@ internal object LiveViews {
         val doubt = ledger.pendingOf(set.id)
             .filter { it.moment == DoubtMoment.REST }
             .minByOrNull { ASKING_ORDER.indexOf(it.kind) }
+            ?: rootDoubt(ledger, set)
         return LivePhase.Rest(
             set = LiveSet(set, ledger.repsOf(set.id)),
             restStartMicros = set.endMicros,
@@ -325,12 +334,40 @@ internal object LiveViews {
         )
     }
 
+    /** La duda de la carga pendiente, puesta en un descanso, de la raíz de [set] si es una arrastrada sin carga. */
+    private fun rootDoubt(
+        ledger: LiveLedger,
+        set: StrengthSetRecord,
+    ): StrengthDoubtRecord? {
+        val root = if (set.loadOrigin == LoadOrigin.CARRIED && set.loadKg == null) {
+            LoadRuns.rootOf(set, ledger.sets)
+        } else {
+            null
+        }
+        return root?.let { ledger.pendingOf(it.id) }
+            ?.firstOrNull { it.kind == DoubtKind.LOAD && it.moment == DoubtMoment.REST }
+    }
+
+    /**
+     * Una duda como se enseña: con sus razones, sus pistas y su puesto en el tope, y, si es de la carga, los números de
+     * las arrastradas sin carga de su tramo, que toman lo que se conteste («Series 2 y 3»).
+     */
     private fun doubtOf(
         ledger: LiveLedger,
         doubt: StrengthDoubtRecord,
-    ): LiveDoubt = LiveDoubt(
-        doubt = doubt,
-        loadReasons = ledger.reasonsOf(doubt.id),
-        restOrdinal = ledger.ordinalOf(doubt.id)?.takeIf { doubt.moment == DoubtMoment.REST },
-    )
+    ): LiveDoubt {
+        val set = doubt.setId?.let(ledger::set)
+        val waiting = if (doubt.kind == DoubtKind.LOAD && set != null) {
+            LoadRuns.followers(set, ledger.sets).filter { it.loadKg == null }.map { it.orderIndex + 1 }
+        } else {
+            emptyList()
+        }
+        return LiveDoubt(
+            doubt = doubt,
+            loadReasons = ledger.reasonsOf(doubt.id),
+            restOrdinal = ledger.ordinalOf(doubt.id)?.takeIf { doubt.moment == DoubtMoment.REST },
+            loadHints = ledger.hintsOf(doubt.id),
+            alsoForSetNumbers = waiting,
+        )
+    }
 }

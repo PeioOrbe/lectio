@@ -408,6 +408,17 @@ object VariableDictionary {
         |  exportó; `CONFIRMED` y `CORRECTED`, la respuesta igual o distinta de lo detectado; `UNANSWERED`,
         |  se dejó de poder contestar sin que nadie lo hiciera; y `MOOT`, otra respuesta sobre la misma
         |  serie la volvió inútil, como las reps y la carga de lo que «no era una serie».
+        |- **De dónde sale la carga** (`load_origin`): `DETECTED`, la leyó el detector y la dio por
+        |  segura; `CONFIRMED` y `CORRECTED`, la confirmó o la cambió el usuario; `UNMEASURED`, sin
+        |  medir; `BODY_WEIGHT`, las dominadas (abajo); y `CARRIED`, **los mismos discos que la serie de
+        |  barra anterior según el PC**, con la carga de esa serie: su lectura propia no era segura, pero
+        |  el PC dijo que la pila no había cambiado. Sigue siendo `CARRIED` aunque el usuario la confirme:
+        |  eso lo dice su fila de `strength_doubts.csv`, una duda del usuario `CONFIRMED`. En esas filas,
+        |  `detected_load_kg` es lo que propuso la lectura propia de esa serie, y `load_confidence` **no
+        |  es la de esa lectura sino la del camino de «los mismos discos»**: el producto de las
+        |  confianzas del PC en que la pila no cambió entre cada dos lecturas, desde la de esta serie
+        |  hasta una de antes de la anterior. Sin `load_kg`, la serie de la que sale está por confirmar
+        |  o quedó sin medir.
         |- **La carga de las dominadas no está en la serie** (`load_origin = BODY_WEIGHT`): es el peso
         |  corporal de `body_weights.csv` cuyo `recorded_at` está más cerca de `started_at`, antes o
         |  después, si está a `cfg_body_weight_validity_days` × 24 horas o menos; a igual distancia, el
@@ -442,8 +453,9 @@ object VariableDictionary {
         |- **El tonelaje**, por sesión y de todas las sesiones, definitivas o no: la suma de
         |  `load_kg × rep_count` de las series del ejercicio y de las que podrían serlo —sin clasificar o
         |  con el ejercicio sin confirmar—, con el peso corporal en las dominadas. Si alguna de ellas no
-        |  cuenta o no tiene carga (`load_origin = UNMEASURED`, o unas dominadas sin peso corporal), el
-        |  tonelaje es **incompleto**, no un número más pequeño. El de una sesión con
+        |  cuenta o no tiene carga (`load_origin = UNMEASURED`, una `CARRIED` con `load_kg` vacío o unas
+        |  dominadas sin peso corporal), el tonelaje es **incompleto**, no un número más pequeño; una
+        |  `CARRIED` con `load_kg` cuenta con ella. El de una sesión con
         |  `registry_state = PROVISIONAL` es **siempre incompleto**, aunque no falte nada: su registro
         |  todavía puede cambiar.
         |- **La mejor serie, el 1RM estimado, el descanso y la duración, solo de las sesiones
@@ -460,6 +472,38 @@ object VariableDictionary {
         |  un descanso, y una sin confirmar en medio corta la pareja, porque podría ser otra serie.
         |- **La duración media** de un ejercicio es la de `recorded_duration_micros` en las sesiones
         |  definitivas en que sale, sin las que no la tienen: de la sesión entera, no del ejercicio.
+        |
+        |### La cuenta del criterio 1: ninguna carga mal leída entre las que el detector dio por seguras
+        |
+        |Es la misma cuenta que enseña el registro de cada sesión en la app (`LoadAudit`), escrita sobre
+        |estos ficheros para que la rehaga cualquiera. **Qué sesiones entran**: las de
+        |`strength_sessions.csv` cuyo `analyzer_id` contiene `+discos-grosor` y no empieza por
+        |`${StrengthDefinitions.REPLAY_ANALYZER_PREFIX}`, y con `cfg_load_doubt_threshold` de 0,95 o
+        |más: una sesión abierta antes de la lectura por el grosor y analizada después guarda el umbral
+        |de antes, y no entra. De cada una, sus filas de `strength_sets.csv` y de `strength_doubts.csv`
+        |por `session_id`.
+        |
+        |- **Las series que cuentan**, las de barra: ni «no era una serie» (`exercise` vacío con
+        |  `exercise_origin = CORRECTED`) ni `load_origin = BODY_WEIGHT`.
+        |- **Las preguntas de una serie** son las de `strength_doubts.csv` con su `set_id`, o, si lo
+        |  tienen vacío, las de su sesión con su `set_start_micros` igual al `start_micros` de la serie;
+        |  y de ellas, las de la carga (`kind = LOAD`).
+        |- **Lo que afirmó el detector** de una serie: si tiene alguna pregunta de la carga con
+        |  `raised_by = USER` y `outcome` `CONFIRMED` o `CORRECTED`, el `detected` de la primera por
+        |  `answered_at` —lo que la serie decía cuando el usuario la miró por primera vez—, o nada si
+        |  está vacío o vale `UNMEASURED`; si no tiene ninguna, su `load_kg` cuando `load_origin` es
+        |  `DETECTED` o `CARRIED`; y si no, nada.
+        |- **Segura**: sin ninguna pregunta de la carga con `raised_by = DETECTOR` cuyo `outcome` no sea
+        |  `MOOT`, y con algo afirmado. Una `CARRIED` sin `load_kg` no afirma ninguna carga y no cuenta.
+        |- **Revisada**: segura, con alguna pregunta de la carga con `raised_by = USER` y `outcome`
+        |  `CONFIRMED` o `CORRECTED`, y con `load_kg`: quien contestó «sin medir» al revisarla dijo que
+        |  no lo sabía.
+        |- **Mal**: revisada, y su `load_kg` —el de ahora, también el que le llegó de corregir la serie
+        |  de la que arrastraba— no es lo que afirmó el detector, comparados en gramos
+        |  (`round(kg × 1000)`). Confirmar y después corregir la misma serie cuenta como mal.
+        |
+        |El criterio pide **ninguna mal** entre las revisadas de las diez primeras sesiones que entran.
+        |Las seguras sin revisar no dicen nada, ni a favor ni en contra.
     """.trimMargin()
 
     private val ANSWER_KEY = """

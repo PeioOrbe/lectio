@@ -16,7 +16,8 @@ import kotlinx.coroutines.launch
  *
  * **Un actor.** Una corrutina lee, en orden y de una en una, las entradas de un canal sin límite: lo que manda el PC
  * por cada conexión, marcado con su número, y el fin de cada conexión ([EventRelay]); el estado del enlace; «la
- * pantalla enseña esta duda»; las respuestas; «corregir esta serie»; el final de la grabación y el de las preguntas.
+ * pantalla enseña esta duda»; las respuestas; «corregir esta serie»; «Están bien» de «Las cargas de hoy»; el final
+ * de la grabación y el de las preguntas.
  * Así **una respuesta que llega a la vez que la primera rep de la serie siguiente tiene un ganador definido**: el orden
  * del canal. Si la respuesta va antes, lo que abra cae en el descanso de su serie; si va detrás, el descanso ya acabó y
  * va al final. Lo que hace con cada entrada es de [LiveMachine], y lo que escribe, de [LiveCore].
@@ -86,6 +87,10 @@ class LiveSession internal constructor(
         kind: DoubtKind,
         answer: String,
     ): DoubtAnswer? = ask { reply: CompletableDeferred<DoubtAnswer?> -> LiveInput.Correct(setId, kind, answer, reply) }
+
+    /** «Están bien» de «Las cargas de hoy» (`LiveCore.confirmLoads`), por el actor; null si el actor ya acabó. */
+    internal suspend fun confirmLoads(setIds: List<String>): List<DoubtAnswer>? =
+        ask { reply: CompletableDeferred<List<DoubtAnswer>?> -> LiveInput.ConfirmLoads(setIds, reply) }
 
     /** La grabación paró: detrás de todo lo que ya estaba en el canal. null si el actor ya había acabado. */
     internal suspend fun finish(): LiveOutcome? =
@@ -167,6 +172,12 @@ internal sealed interface LiveInput {
         val answer: String,
         reply: CompletableDeferred<DoubtAnswer?>,
     ) : Asking<DoubtAnswer>(reply)
+
+    /** «Están bien» sobre las series [setIds] (capa C2a). */
+    class ConfirmLoads(
+        val setIds: List<String>,
+        reply: CompletableDeferred<List<DoubtAnswer>?>,
+    ) : Asking<List<DoubtAnswer>>(reply)
 
     class Finish(reply: CompletableDeferred<LiveOutcome?>) : Asking<LiveOutcome>(reply) {
         /** Parar tiene que acabar: un fallo aquí es «nada en vivo», no una parada que se queda esperando. */

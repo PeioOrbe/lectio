@@ -6,7 +6,8 @@
   is «to be confirmed», never «read on the plates»; what nobody answered is «unconfirmed»; what was not measured is not
   said. «Not analysed» only when there was no analysis. The 1RM is always «estimated», with its formula and the set it
   comes from, and never a measurement; a tonnage with anything unmeasured is «incomplete», never a smaller number; what
-  does not exist yet, like the plate detector, is said in the conditional. The percentages, the free space, the port,
+  does not exist yet is said in the conditional; what the PC reads from the plates is a reading, not a guarantee: a
+  doubtful load is asked, and one carried over from an earlier set says so (layer C2a). The percentages, the free space, the port,
   the closing pause and the cap of doubts arrive as arguments from the domain and from the session's frozen settings.
 -->
 <resources>
@@ -56,6 +57,7 @@
     <string name="strength_record_starting">Starting…</string>
     <string name="strength_record_hint">One tap to start; to stop, press and hold. Nothing is entered before recording.</string>
     <string name="strength_record_no_camera">Without the camera permission it cannot record.</string>
+    <string name="strength_start_discs_missing">Some plate measurements are missing: without them the PC reads no load and will ask every time you change plates.</string>
     <string name="strength_start_failed_camera">Could not start: the front camera did not respond.</string>
     <string name="strength_start_failed_storage">Could not start: the recording could not be written on the tablet.</string>
     <string name="strength_start_failed">Could not start recording.</string>
@@ -80,7 +82,7 @@
     <string name="strength_state_interrupted">Interrupted · %1$s</string>
 
     <string name="strength_discs_entry">Plates and body weight</string>
-    <string name="strength_discs_entry_detail">The colours and sizes of the plates, and your body weight</string>
+    <string name="strength_discs_entry_detail">Your plates\' measurements and your body weight</string>
     <string name="strength_pc_entry">The PC</string>
     <string name="strength_pc_entry_detail">The address and token of Lectio\'s service on the PC</string>
     <string name="strength_pc_entry_paired">Paired</string>
@@ -128,6 +130,10 @@
     <string name="strength_load_unmeasured">load not measured</string>
     <string name="strength_load_body_weight">with your body weight, %1$s</string>
     <string name="strength_load_body_weight_unknown">body weight not entered</string>
+    <string name="strength_load_carried">the same plates as in set %1$d</string>
+    <string name="strength_load_carried_before">the same plates as before</string>
+    <string name="strength_load_carried_to_confirm">load to confirm: the same plates as in set %1$d</string>
+    <string name="strength_load_carried_unmeasured">load not measured: the same plates as in set %1$d, which was left unmeasured</string>
 
     <string name="strength_reps">reps</string>
     <string name="strength_reps_unconfirmed">unconfirmed</string>
@@ -150,12 +156,14 @@
     <string name="strength_seen_exercise_nothing">The PC did not recognise it with confidence.</string>
     <string name="strength_load_doubt_no_reading">It did not read the plates with the bar still before this set.</string>
     <string name="strength_load_doubt_side_unreadable">A side of the bar could not be read.</string>
-    <string name="strength_load_doubt_asymmetric">The two sides did not carry the same plates.</string>
+    <string name="strength_load_doubt_asymmetric">The two sides did not add up to the same.</string>
     <string name="strength_load_doubt_not_in_inventory">It saw a plate that is not among yours, or more of a weight than you have.</string>
     <string name="strength_load_doubt_outer_heavier">It saw a heavier plate outside a lighter one.</string>
     <string name="strength_load_doubt_too_many_discs">It saw more plates on one side than you have to load it.</string>
     <string name="strength_load_doubt_card_not_visible">The colour card was not in view.</string>
     <string name="strength_load_doubt_low_confidence">It was not confident about the reading.</string>
+    <string name="strength_load_doubt_unsure_between">It was not sure between %1$s and %2$s.</string>
+    <string name="strength_load_doubt_contradicts_previous">It looked as if the plates had not changed since the previous set, but it read a different load.</string>
     <string name="strength_option_other">Other</string>
     <string name="strength_option_other_unmeasured">or «not measured»</string>
     <string name="strength_option_choose">Choose</string>
@@ -167,6 +175,13 @@
     <string name="strength_option_counted">what the PC counted</string>
     <string name="strength_option_seen">what the PC saw</string>
     <string name="strength_option_current">the current value</string>
+    <string name="strength_option_alternative">also possible</string>
+    <string name="strength_option_previous">as in set %1$d</string>
+    <string name="strength_sets_label">Sets %1$s · %2$s</string>
+    <plurals name="strength_carry_followers">
+        <item quantity="one">Set %1$s changes too: it had the same plates.</item>
+        <item quantity="other">Sets %1$s change too: they had the same plates.</item>
+    </plurals>
     <string name="strength_question_unanswered">If you do not answer before the next set, it is asked again at the end.</string>
     <string name="strength_question_ordinal">Question %1$d of %2$d in this session</string>
     <string name="strength_question_unreliable">Today there are more than %1$d doubts: the session is marked as unreliable.</string>
@@ -225,7 +240,8 @@
     <string name="strength_stopped_summary">%1$s · %2$s</string>
     <string name="strength_stopped_summary_exercises">%1$s · %2$s · %3$s</string>
     <string name="strength_stopped_no_sets">no set was counted live</string>
-    <string name="strength_list_last">%1$s and %2$s</string>
+    <string name="strength_list_pair">%1$s and %2$s</string>
+    <string name="strength_list_more">%1$s, %2$s</string>
     <string name="strength_stopped_unreliable">Unreliable session: today there were more than %1$d doubts.</string>
     <string name="strength_registry_definitive">Today\'s record is definitive</string>
     <string name="strength_registry_provisional">Today\'s record is provisional</string>
@@ -247,6 +263,14 @@
         <item quantity="other">%d left</item>
     </plurals>
     <string name="strength_questions_back">Back to the summary</string>
+    <string name="strength_review_title">Today\'s loads</string>
+    <string name="strength_review_title_log">This session\'s loads</string>
+    <string name="strength_review_text">Only you know whether the PC got them right. If you review them, they stay confirmed by you; if not, they stay as the PC gave them. In your first ten sessions, always review them: they are how the detector is checked.</string>
+    <string name="strength_review_confirmed">confirmed by you</string>
+    <string name="strength_review_audit">Loads the detector gave as certain: %1$d. Reviewed by you: %2$d. Not the one it gave: %3$d.</string>
+    <string name="strength_review_ok">They\'re right</string>
+    <string name="strength_review_fix">Correct</string>
+    <string name="strength_review_set">Enter the load</string>
     <string name="strength_stopped_kept">The recording stays on the tablet until the record is definitive and the PC has the clip of every set; then it is deleted from the tablet.</string>
     <string name="strength_stopped_kept_replay">The recording stays on the tablet: a test-mode session never becomes definitive, so it is not deleted.</string>
     <string name="strength_kept_no_sets">Without sets there are no clips to keep, so the recording stays on the tablet.</string>
@@ -323,7 +347,7 @@
     <string name="strength_log_discs_no_reading">No reading of the plates is saved for this set.</string>
     <string name="strength_log_discs_no_side">Neither side of the bar was read.</string>
     <string name="strength_log_discs_one_side">One side was not read; the other carried %1$s.</string>
-    <string name="strength_log_discs_differ">The two sides did not carry the same: %1$s and %2$s.</string>
+    <string name="strength_log_discs_differ">The two sides did not add up to the same: %1$s and %2$s.</string>
     <string name="strength_log_discs_match">%1$s per side was read, and the load was not taken as good.</string>
     <string name="strength_log_discs_none">no plates</string>
     <string name="strength_log_other_answers">Answers about sets that are no longer here</string>
@@ -393,8 +417,7 @@
     <string name="strength_panel_note">What goes in are the sets the PC read with confidence and the ones you confirmed or corrected; «unconfirmed» ones are in no figure and no chart. The best set, the estimated 1RM, the rest and the duration come only from sessions with a definitive record; provisional ones are only in the tonnage, as «incomplete». Those counted by the PC\'s test mode never go in: they are a script, not a measurement.</string>
 
     <string name="strength_discs_title">Plates and body weight</string>
-    <string name="strength_discs_intro">Each plate carries a coloured paper on its edge. Choose colours that also differ in how light or dark they are, not only in hue: in low light they look more alike.</string>
-    <string name="strength_discs_unnamed">Unnamed colour</string>
+    <string name="strength_discs_intro">The PC measures in the video how wide the plates on each side of the bar are, with the bar resting on the hooks, and compares it with your measurements. Since all your plates have the same diameter, the diameter works as its ruler. It needs the diameter and the thickness of each plate, in centimetres with one decimal: you measure them once, with a tape or a ruler.</string>
     <plurals name="strength_discs_count">
         <item quantity="one">%d plate</item>
         <item quantity="other">%d plates</item>
@@ -403,27 +426,22 @@
     <string name="strength_discs_diameter_unknown">diameter not measured</string>
     <string name="strength_discs_thickness">%1$s cm thick</string>
     <string name="strength_discs_thickness_unknown">thickness not measured</string>
-    <string name="strength_discs_not_photographed">Not photographed</string>
-    <string name="strength_discs_alone">Photographed: there is no other photographed plate to compare it with</string>
-    <plurals name="strength_discs_distinct">
-        <item quantity="one">Photographed: it differs from the other photographed plate</item>
-        <item quantity="other">Photographed: it differs from the other %d photographed plates</item>
-    </plurals>
-    <string name="strength_discs_confused">Photographed: it is confused with the %1$s one</string>
-    <string name="strength_discs_confused_low_light">Photographed: in low light it is confused with the %1$s one</string>
-    <string name="strength_discs_confused_both">Photographed: it is confused with the %1$s one and, in low light, also with the %2$s one</string>
-    <string name="strength_discs_photo">Photograph</string>
-    <string name="strength_discs_photo_again">Retake photo</string>
     <string name="strength_discs_edit">Edit</string>
-    <string name="strength_discs_check_note">Comparing the photos with each other helps to choose the colours; it does not guarantee that the detector tells them apart.</string>
+    <string name="strength_discs_check_note">It is a calculation from your measurements to tell which loads will be hard to read, not a guarantee of what the PC reads.</string>
     <string name="strength_discs_bar_title">The bar</string>
     <string name="strength_discs_bar_detail">The one added to the plates in bench press and squat.</string>
-    <string name="strength_discs_card_title">The reference card</string>
-    <string name="strength_discs_card_text">A paper with the colours of your plates, stuck to the rack and always inside the frame. The PC\'s plate detector would compare each plate with it in every frame —so the time of day would not matter—, and if it could not be seen, the load of that set would be asked. That detector does not exist yet: today the PC does not read the plates.</string>
     <string name="strength_discs_editing">%1$s plate</string>
-    <string name="strength_discs_name">Colour name</string>
     <string name="strength_discs_diameter_label">Diameter (cm)</string>
     <string name="strength_discs_thickness_label">Thickness (cm)</string>
+    <string name="strength_discs_thickness_hint">The thickness, at the rim: from one face to the other, on the round edge you see from the front.</string>
+    <string name="strength_discs_same_diameter">Same for all</string>
+    <string name="strength_discs_missing_diameter">The diameter is missing: without it the PC reads no load and will ask every time you change plates.</string>
+    <string name="strength_discs_missing_thickness">The thickness of the %1$s plates is missing: without it the PC reads no load and will ask every time you change plates.</string>
+    <string name="strength_discs_diameters_differ">The diameters are not the same: the PC only reads the load with plates of one diameter, so it will ask every time you change plates.</string>
+    <string name="strength_discs_confusable_title">What the width cannot tell apart</string>
+    <string name="strength_discs_confusable_intro">With your measurements, these loads take up almost the same room on the bar. If the PC cannot see the joint between two plates, they would be asked.</string>
+    <string name="strength_discs_confusable">%1$s and %2$s: one side takes %3$s and %4$s cm</string>
+    <string name="strength_discs_confusable_none">With your measurements, no two loads take up almost the same room on the bar.</string>
     <string name="strength_discs_empty_hint">Empty: not measured</string>
     <string name="strength_discs_save">Save</string>
     <string name="strength_discs_cancel">Cancel</string>
@@ -432,13 +450,6 @@
     <string name="strength_discs_thickness_range">The thickness has to be between %1$s and %2$s cm: nothing was saved.</string>
     <string name="strength_discs_no_such">That plate is no longer in the inventory: nothing was saved.</string>
     <string name="strength_discs_save_failed">It could not be saved.</string>
-    <string name="strength_discs_photo_title">Colour of the %1$s plate</string>
-    <string name="strength_discs_photo_hint">Put the plate with its paper inside the square, close to the camera and in the light you train with.</string>
-    <string name="strength_discs_read">Read the colour</string>
-    <string name="strength_discs_reading">Reading the colour…</string>
-    <string name="strength_discs_no_image">The camera gave no picture: no colour was saved. Try again.</string>
-    <string name="strength_discs_camera_denied">Without permission to use the camera, the colour of a plate cannot be photographed.</string>
-    <string name="strength_discs_box_description">Square where the plate\'s colour is read</string>
 
     <string name="strength_weight_title">Body weight: %1$s</string>
     <string name="strength_weight_title_none">Body weight not entered</string>

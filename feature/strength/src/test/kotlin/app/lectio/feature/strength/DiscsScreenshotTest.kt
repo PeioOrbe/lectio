@@ -1,10 +1,8 @@
 package app.lectio.feature.strength
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.core.model.DiscSpec
 import app.lectio.core.model.StrengthPreferences
 import java.time.LocalDateTime
 import org.junit.Rule
@@ -14,11 +12,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Los discos, sus colores y el peso corporal (capa E, G768; maqueta «Discos»), en la tableta: los de la maqueta, con lo
- * que `DiscColors` dice de cada uno; uno abierto para editarlo, con una medida fuera de rango; «Fotografiar» con el
- * encuadre y su recuadro, sin imagen y sin permiso; el peso corporal que ya no vale y uno fuera de rango; uno apuntado
- * a la 1:00; y con la letra al 200 %. El peso dice entre qué dos instantes vale (L2-10). El encuadre es una caja gris:
- * Robolectric no tiene cámara.
+ * Los discos y el peso corporal (capa E, G768, y capa C2a; maqueta «Discos»), en la tableta: los de la maqueta, medidos
+ * con el mismo diámetro, con las cargas que su ancho no separa; unos medidos cuyo ancho separa todas; sin ninguna
+ * medida, con lo que falta; uno abierto para editarlo, con una medida fuera de rango y «El mismo en todos»; el peso
+ * corporal que ya no vale y uno fuera de rango; uno apuntado a la 1:00; y con la letra al 200 %. El peso dice entre qué
+ * dos instantes vale (L2-10). Lo que el ancho separa lo calcula `DiscWidths`, el del motor: no se escribe a mano.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = TABLET)
@@ -27,38 +25,28 @@ class DiscsScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
+    /** Los de la maqueta: el ancho no separa 50 de 60 kg ni 80 de 90 (contrato C2a §5.3). */
     @Test
-    fun losDiscosDeLaMaqueta() {
+    fun losDiscosDeLaMaquetaConLasParejasQueNoSepara() {
         capture("discs", mockupDiscs())
+    }
+
+    /** Unos grosores con los que el ancho separa todas las cargas: «ninguna pareja». */
+    @Test
+    fun medidosYElAnchoLasSeparaTodas() {
+        val discs = MOCKUP_DISCS.map { it.copy(thicknessMm = SEPARATED_MM.getValue(it.weightKg)) }
+        capture("discs_separated", mockupDiscs().copy(discs = discs, widths = DiscsMapping.widths(20.0, discs)))
     }
 
     @Test
     fun editandoUnDiscoConUnaMedidaFueraDeRango() {
         val editor = DiscEditor(
             weightKg = 10.0,
-            name = "Verde medio",
-            diameter = "34",
+            diameter = "45",
             thickness = "15",
             problem = EditProblem.ThicknessOutOfRange(5..120),
         )
         capture("discs_editing", mockupDiscs().copy(editing = editor))
-    }
-
-    @Test
-    fun fotografiandoConElRecuadro() {
-        capture("discs_photo", mockupDiscs().copy(photo = PhotoPane(5.0, ViewfinderState.SHOWING)))
-    }
-
-    @Test
-    fun laCamaraNoDioImagen() {
-        val photo = PhotoPane(5.0, ViewfinderState.SHOWING, problem = PhotoProblem.NO_IMAGE)
-        capture("discs_photo_no_image", mockupDiscs().copy(photo = photo))
-    }
-
-    @Test
-    fun fotografiarSinPermiso() {
-        val photo = PhotoPane(5.0, ViewfinderState.PERMISSION_NEEDED)
-        capture("discs_photo_permission", mockupDiscs().copy(photo = photo))
     }
 
     /** El último peso, del 1 de septiembre a las 8:00, valía hasta el 8 a las 8:00 (L2-10); y uno fuera de rango. */
@@ -97,13 +85,16 @@ class DiscsScreenshotTest {
         )
     }
 
+    /** El inventario de fábrica, sin ninguna medida: faltan el diámetro y el grosor de todos; el PC no lee la carga. */
     @Test
-    fun sinPesoYSinFotos() {
+    fun sinPesoYSinMedidas() {
+        val discs: List<DiscSpec> = StrengthPreferences.DEFAULT_DISCS
         capture(
             "discs_nothing",
             DiscsUiState(
-                discs = DiscsMapping.rows(StrengthPreferences.DEFAULT_DISCS),
+                discs = discs,
                 barKg = 20.0,
+                widths = DiscsMapping.widths(20.0, discs),
                 bodyWeight = BodyWeightView.None(validityDays = 7),
             ),
         )
@@ -119,17 +110,14 @@ class DiscsScreenshotTest {
         state: DiscsUiState,
         fontScale: Float = 1f,
     ) {
-        compose.captureStrength(name, fontScale) {
-            DiscsScreen(
-                state = state,
-                onIntent = {},
-                viewfinder = { modifier -> Box(modifier.background(Color(VIEWFINDER_GREY))) },
-            )
-        }
+        compose.captureStrength(name, fontScale) { DiscsScreen(state = state, onIntent = {}) }
     }
 
     private companion object {
-        /** El gris de la caja que hace de encuadre en las capturas. */
-        const val VIEWFINDER_GREY = 0xFF55585E
+        /**
+         * Unos grosores, en mm, con los que dos cargas distintas nunca ocupan casi lo mismo: unos 2,5 mm por kilo, así
+         * que dos cargas de un lado separadas 5 kg difieren en unos 12 mm, más que la tolerancia de `DiscWidths`.
+         */
+        val SEPARATED_MM = mapOf(20.0 to 50, 15.0 to 38, 10.0 to 25, 5.0 to 13)
     }
 }

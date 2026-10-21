@@ -15,6 +15,7 @@ import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -257,7 +258,8 @@ class LiveDoubtsTest : StringSpec({
 
     "dominadas corregidas a sentadilla: sin lectura, la carga queda sin medir y abre su duda sin nada que proponer" {
         runTest {
-            val rig = liveRig()
+            // El guion de las dominadas es de la capa C1: corre como una sesión de entonces.
+            val rig = liveRig(StrengthWorld(preferences = C1_PREFERENCES))
             rig.pc(*guion("guion-dominadas.jsonl").toTypedArray(), closing(22_600_000))
             runCurrent()
             val set = rig.sets().single()
@@ -299,7 +301,7 @@ class LiveDoubtsTest : StringSpec({
 
     "unas dominadas corregidas a sentadilla con una lectura en su ventana: la carga se lee de lo que ya llegó" {
         runTest {
-            val rig = liveRig()
+            val rig = liveRig(StrengthWorld(preferences = C1_PREFERENCES))
             rig.pc(load(2_000_000), *guion("guion-dominadas.jsonl").toTypedArray(), closing(22_600_000))
             runCurrent()
             val set = rig.sets().single()
@@ -308,9 +310,80 @@ class LiveDoubtsTest : StringSpec({
                 .shouldBeInstanceOf<DoubtAnswer.Applied>()
             applied.set.loadKg shouldBe 80.0
             applied.set.loadOrigin shouldBe LoadOrigin.DETECTED
-            applied.set.loadConfidence shouldBe 0.93
+            applied.set.loadConfidence shouldBe 0.97
             applied.set.discsRead shouldBe "20+10|20+10"
             applied.opened.shouldBeEmpty()
+        }
+    }
+
+    "una arrastrada sin carga vuelve a enseñar en su descanso la duda de su raíz, sin gastar tope (capa C2a)" {
+        runTest {
+            val rig = liveRig()
+            // La 1, dudosa, se pregunta en su descanso; nadie la contesta. La 2 lleva sus mismos discos, según el PC.
+            rig.pc(thick(3_000_000, confidence = 0.5), rep(4_000_000), closing(6_400_000))
+            runCurrent()
+            rig.pc(thick(25_000_000, confidence = 0.5, sameAs = 3_000_000), rep(30_000_000), closing(32_400_000))
+            runCurrent()
+            val (root, carried) = rig.sets()
+            carried.loadOrigin shouldBe LoadOrigin.CARRIED
+            carried.loadKg.shouldBeNull()
+            withClue("la 2 no abre ninguna duda: lo que falta se sabe contestando la de la 1") {
+                rig.doubts().map { it.setId } shouldContainExactly listOf(root.id)
+            }
+
+            val rest = rig.phase.shouldBeInstanceOf<LivePhase.Rest>()
+            rest.set.set.id shouldBe carried.id
+            val asked = rest.doubt.shouldNotBeNull()
+            asked.doubt.setId shouldBe root.id
+            withClue("la misma fila, con su puesto de entonces, y la serie que tomará la respuesta") {
+                asked.restOrdinal shouldBe 1
+                asked.alsoForSetNumbers shouldContainExactly listOf(2)
+            }
+            rig.view.unreliable.shouldBeFalse()
+
+            rig.world.answer(rig.sessionId, asked.doubt.id, "80").shouldBeInstanceOf<DoubtAnswer.Applied>()
+            withClue("la serie y su tramo, en una sola escritura") {
+                rig.world.liveStore.writes.count { it == "updateSets" } shouldBe 1
+                rig.world.liveStore.writes.count { it == "updateSet" } shouldBe 0
+            }
+            rig.world.liveStore.set(root.id).loadOrigin shouldBe LoadOrigin.CONFIRMED
+            val after = rig.world.liveStore.set(carried.id)
+            after.loadOrigin shouldBe LoadOrigin.CARRIED
+            after.loadKg shouldBe 80.0
+        }
+    }
+
+    "«Están bien»: una duda del usuario confirmada por serie, la arrastrada sigue arrastrada, y dos toques, una fila" {
+        runTest {
+            val rig = liveRig()
+            rig.pc(thick(3_000_000, confidence = 0.97), rep(4_000_000), closing(6_400_000))
+            runCurrent()
+            rig.pc(thick(25_000_000, confidence = 0.5, sameAs = 3_000_000), rep(30_000_000), closing(32_400_000))
+            runCurrent()
+            val (read, carried) = rig.sets()
+            read.loadOrigin shouldBe LoadOrigin.DETECTED
+            carried.loadOrigin shouldBe LoadOrigin.CARRIED
+            rig.world.stop(rig.recording)
+
+            val confirmed = rig.world.answer.confirmLoads(rig.sessionId, listOf(read.id, carried.id))
+            confirmed.map { it.shouldBeInstanceOf<DoubtAnswer.Applied>().doubt.setId } shouldContainExactly
+                listOf(read.id, carried.id)
+            rig.doubts().forEach { doubt ->
+                doubt.raisedBy shouldBe DoubtRaisedBy.USER
+                doubt.kind shouldBe DoubtKind.LOAD
+                doubt.outcome shouldBe DoubtOutcome.CONFIRMED
+                doubt.answer shouldBe "80"
+            }
+            rig.world.liveStore.set(read.id).loadOrigin shouldBe LoadOrigin.CONFIRMED
+            withClue("confirmar una arrastrada no le cambia el origen: si no, su tramo se cortaría") {
+                rig.world.liveStore.set(carried.id).loadOrigin shouldBe LoadOrigin.CARRIED
+            }
+            withClue("dos toques no dejan dos filas, y nada de esto dice nada del detector") {
+                rig.world.answer.confirmLoads(rig.sessionId, listOf(read.id, carried.id)).shouldBeEmpty()
+                rig.doubts().size shouldBe 2
+                rig.row().unreliable.shouldBeFalse()
+                rig.world.liveStore.writes shouldNotContain "setUnreliable"
+            }
         }
     }
 

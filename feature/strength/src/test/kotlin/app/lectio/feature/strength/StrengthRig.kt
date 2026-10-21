@@ -27,7 +27,6 @@ import app.lectio.domain.strength.ClipDownload
 import app.lectio.domain.strength.ClipRequest
 import app.lectio.domain.strength.ClipsResult
 import app.lectio.domain.strength.CloseInterruptedStrengthSessions
-import app.lectio.domain.strength.ColorSampler
 import app.lectio.domain.strength.CompleteResult
 import app.lectio.domain.strength.CutClip
 import app.lectio.domain.strength.DeviceStatus
@@ -552,19 +551,6 @@ class FakeHistory(
     }
 }
 
-/** «Leer el color»: lo que diga el test, o null —la cámara no dio imagen—; y cuántas veces se pidió. */
-class FakeColorSampler(
-    var color: Int? = null,
-) : ColorSampler {
-    var samples = 0
-        private set
-
-    override suspend fun sample(): Int? {
-        samples++
-        return color
-    }
-}
-
 /** Los pitidos: los cuenta, en el orden en que sonaron. */
 class FakeBeeps : BeepPlayer {
     val played = mutableListOf<Beep>()
@@ -921,7 +907,6 @@ class StrengthWorld(
     val history = FakeHistory(sessions, liveStore)
     val bodyWeights = FakeBodyWeights()
     val settings = FakeSettings()
-    val colorSampler = FakeColorSampler()
     val recorder = StrengthRecorder(
         camera = camera,
         sessions = sessions,
@@ -959,11 +944,12 @@ class StrengthWorld(
     fun liveChannel(): FakeChannel = FakeChannel(LiveState.Open).also { link.channels += it }
 
     fun strengthViewModel(): StrengthViewModel =
-        StrengthViewModel(host, recordings, pcStatus, device, tidy, viewfinder, filePass)
+        StrengthViewModel(host, recordings, pcStatus, device, tidy, viewfinder, filePass, settings)
 
     fun recordingViewModel(): RecordingViewModel = RecordingViewModel(host, timer, answers)
 
-    fun stoppedViewModel(): StoppedViewModel = StoppedViewModel(host, recordings, pcStatus, answers)
+    fun stoppedViewModel(): StoppedViewModel =
+        StoppedViewModel(host, recordings, pcStatus, answers, ObserveSessionLog(history, bodyWeights))
 
     fun pairingViewModel(): PairingViewModel = PairingViewModel(pairPc)
 
@@ -984,8 +970,6 @@ class StrengthWorld(
         updateDiscs = UpdateDiscs(settings),
         bodyWeights = bodyWeights,
         recordBodyWeight = RecordBodyWeight(bodyWeights, clock, IdSource { "peso-${++ids}" }),
-        sampler = colorSampler,
         clock = clock,
-        viewfinder = viewfinder,
     )
 }

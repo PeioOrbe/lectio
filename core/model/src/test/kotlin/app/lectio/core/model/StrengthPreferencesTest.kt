@@ -97,7 +97,7 @@ class StrengthPreferencesTest : StringSpec({
             barWeightKg = Double.POSITIVE_INFINITY,
         ).coherent()
         coherent.exerciseDoubtThreshold shouldBe 0.80
-        coherent.loadDoubtThreshold shouldBe 0.80
+        coherent.loadDoubtThreshold shouldBe 0.95
         coherent.barWeightKg shouldBe 20.0
     }
 

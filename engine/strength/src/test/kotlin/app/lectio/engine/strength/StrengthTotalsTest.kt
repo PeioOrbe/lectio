@@ -59,6 +59,16 @@ class StrengthTotalsTest : StringSpec({
         StrengthTotals.tonnage(definitive, sets, pullUp, 80.0) shouldBe Tonnage.Complete(kg = 640.0)
     }
 
+    "una arrastrada con número cuenta como sabida; sin él, lo deja incompleto, como una sin medir (capa C2a)" {
+        val read = set(0, loadKg = 80.0)
+        val carried = set(1, loadKg = 80.0, loadOrigin = LoadOrigin.CARRIED)
+        val waiting = set(2, loadKg = null, loadOrigin = LoadOrigin.CARRIED)
+        StrengthTotals.tonnage(definitive, listOf(read, carried), squat, null) shouldBe Tonnage.Complete(kg = 800.0)
+        StrengthTotals.tonnage(definitive, listOf(read, carried, waiting), squat, null) shouldBe
+            Tonnage.Incomplete(missingSets = 1)
+        StrengthTotals.bestSet(listOf(waiting, carried.copy(loadKg = 90.0))) { null }?.id shouldBe carried.id
+    }
+
     "una carga sin medir lo deja incompleto, no menor" {
         val sets = listOf(
             set(0, loadKg = 60.0),

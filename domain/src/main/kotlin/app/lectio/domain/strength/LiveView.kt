@@ -6,6 +6,7 @@ import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthRepRecord
 import app.lectio.core.model.StrengthSetRecord
 import app.lectio.engine.strength.LoadDoubt
+import app.lectio.engine.strength.LoadHints
 import app.lectio.engine.strength.RepObservation
 
 /**
@@ -54,7 +55,8 @@ sealed interface LivePhase {
      * @property provisional la fila que tendría si se cerrara ahora, **sin escribir nada**: el ejercicio por el voto
      *   de sus reps y la carga por la lectura de su ventana, con las mismas reglas que al cerrarla (`SetJudge`). Una
      *   carga dudosa sale `UNMEASURED` —«carga por confirmar», nunca «leído en los discos»—, con lo que se propone en
-     *   `detectedLoadKg`; una leída, `DETECTED`; la de las dominadas, `BODY_WEIGHT`, que es [LiveView.bodyWeight].
+     *   `detectedLoadKg`; una leída, `DETECTED`; una con los mismos discos que la serie de barra anterior, `CARRIED`,
+     *   con su carga o sin ella; la de las dominadas, `BODY_WEIGHT`, que es [LiveView.bodyWeight].
      * @property loadReasons por qué es dudosa esa carga provisional; vacía si no lo es.
      */
     data class InSet(
@@ -71,7 +73,9 @@ sealed interface LivePhase {
      * @property set esa serie, con sus reps y con lo que ya se contestó de ella.
      * @property restStartMicros el instante del vídeo en que empezó el descanso: el final de su última rep.
      * @property doubt la que toca enseñar: la primera pendiente **del descanso de esa serie**, en el orden ejercicio,
-     *   reps y carga; null si no queda ninguna. Las que no cupieron en el tope se preguntan al terminar.
+     *   reps y carga; o, si no tiene ninguna y lleva los mismos discos que una serie anterior sin carga todavía, la de
+     *   la carga de esa raíz, si se puso en un descanso; null si no queda ninguna. Las que no cupieron en el tope se
+     *   preguntan al terminar.
      */
     data class Rest(
         val set: LiveSet,
@@ -108,11 +112,18 @@ data class LiveSet(
  *   que no son de la carga. No se guardan: una sesión en vivo las sabe de las dudas que abrió ella.
  * @property restOrdinal su puesto entre las del detector preguntadas en los descansos de la sesión, de 1 a
  *   `maxRestDoubts`, para decir «pregunta k de N»; null en las del final.
+ * @property loadHints lo que se propone en una de la carga además de lo detectado (capa C2a): las alternativas del PC
+ *   y la carga de la serie de barra anterior. null sin pistas —en las que no son de la carga, tras la pasada del
+ *   fichero o con la sesión leída de la base—, y entonces la pregunta lleva los botones de siempre.
+ * @property alsoForSetNumbers en una de la carga, los números en la sesión de las series arrastradas sin carga de su
+ *   tramo (`LoadRuns.followers`), que toman lo que se conteste: «Series 2 y 3». Vacía en las demás.
  */
 data class LiveDoubt(
     val doubt: StrengthDoubtRecord,
     val loadReasons: Set<LoadDoubt>,
     val restOrdinal: Int?,
+    val loadHints: LoadHints? = null,
+    val alsoForSetNumbers: List<Int> = emptyList(),
 )
 
 /**

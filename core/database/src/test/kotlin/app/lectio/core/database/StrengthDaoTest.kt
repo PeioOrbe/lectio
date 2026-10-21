@@ -60,6 +60,8 @@ import org.robolectric.annotation.Config
  * solo lo suyo y no borra el clip (L1-1), y las cerradas pendientes de subir, para dar por perdidas las que ya no
  * tienen grabación (L5-3).
  */
+// un test por consulta del DAO de la fuerza, con la base de verdad en memoria: partirlo separaría su montaje
+@Suppress("LargeClass")
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
 class StrengthDaoTest {
@@ -610,6 +612,37 @@ class StrengthDaoTest {
                 ),
             )
         }
+    }
+
+    /**
+     * Una respuesta y su tramo arrastrado (capa C2a) se escriben juntas (`answerSets`, en una transacción): de cada
+     * serie, sus nueve columnas, y el clip de una se queda; una que no está no se crea. Y una serie arrastrada
+     * (`CARRIED`) vuelve igual: es un valor más del enum, guardado por su nombre en una columna de texto, sin tocar el
+     * esquema de la v1.
+     */
+    @Test
+    fun unaRespuestaYSuTramoSeEscribenJuntosYUnaArrastradaVuelveIgual() = runTest {
+        dao.insertSession(sessionRow("s1"))
+        val root = setRow("s1", 0).copy(loadKg = null, loadOrigin = LoadOrigin.UNMEASURED)
+        val carried = setRow("s1", 1).copy(loadKg = null, loadOrigin = LoadOrigin.CARRIED, loadConfidence = 0.99)
+        dao.closeSet(root, repRows(root.id, 5), emptyList(), ANALYZER, THRESHOLDS)
+        dao.closeSet(carried, repRows(carried.id, 5), emptyList(), ANALYZER, THRESHOLDS)
+        withClue("la arrastrada vuelve igual, con su origen") {
+            dao.setsOf("s1") shouldContainExactly listOf(root, carried)
+        }
+        dao.setClip(carried.id, "20261021_180000-serie-02.mp4", "ab".repeat(32)) shouldBe 1
+
+        val answered = listOf(
+            root.copy(loadKg = 100.0, loadOrigin = LoadOrigin.CONFIRMED),
+            carried.copy(loadKg = 100.0),
+            setRow("s1", 2),
+        )
+        withClue("dos filas: la tercera no está") { dao.answerSets(answered) shouldBe 2 }
+
+        dao.setsOf("s1") shouldContainExactly listOf(
+            root.copy(loadKg = 100.0, loadOrigin = LoadOrigin.CONFIRMED),
+            carried.copy(loadKg = 100.0, clipName = "20261021_180000-serie-02.mp4", clipSha256 = "ab".repeat(32)),
+        )
     }
 
     /**

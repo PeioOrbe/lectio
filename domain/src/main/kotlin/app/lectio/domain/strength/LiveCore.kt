@@ -5,6 +5,7 @@ import app.lectio.core.model.DoubtMoment
 import app.lectio.core.model.DoubtOutcome
 import app.lectio.core.model.DoubtRaisedBy
 import app.lectio.core.model.FieldOrigin
+import app.lectio.core.model.LoadOrigin
 import app.lectio.core.model.StrengthConfigSnapshot
 import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthDoubtValues
@@ -15,6 +16,7 @@ import app.lectio.engine.strength.AnswerRules
 import app.lectio.engine.strength.DoubtBudget
 import app.lectio.engine.strength.DoubtDraft
 import app.lectio.engine.strength.LoadDoubt
+import app.lectio.engine.strength.LoadHints
 import app.lectio.engine.strength.LoadReading
 import app.lectio.engine.strength.RepObservation
 import app.lectio.engine.strength.SetJudge
@@ -99,7 +101,7 @@ internal class LiveCore(
         val doubts = rowsFor(set, judgement.doubts, inRest = !atStop)
         store.closeSet(set, repRows, doubts.map { it.first }, analyzer.id, analyzer.thresholdsHash)
         ledger.putSet(set, repRows)
-        doubts.forEach { (row, draft) -> ledger.addDetectorDoubt(row, draft.loadReasons) }
+        doubts.forEach { (row, draft) -> ledger.addDetectorDoubt(row, draft.loadReasons, draft.loadHints) }
         markUnreliableIfOver()
         return LiveSet(set, repRows)
     }
@@ -147,6 +149,38 @@ internal class LiveCore(
         }
     }
 
+    /**
+     * «Las cargas de hoy» (capa C2a): «Están bien» sobre las series [setIds]. De cada una que tenga carga —detectada o
+     * arrastrada, con número—, ninguna duda de la carga pendiente —esa se contesta, no se confirma por encima— y
+     * ninguna confirmación suya ya hecha con esa misma carga —dos toques no dejan dos filas—, el usuario confirma la
+     * carga como en «Corregir esta serie» ([correct]): una duda **del usuario** `CONFIRMED` por serie (G714), que no
+     * ocupa puesto en el tope ni cuenta para «poco fiable». Una detectada pasa a confirmada; una arrastrada **sigue
+     * arrastrada** (`AnswerRules`), y lo que dice que el usuario la miró es su duda. Las demás no hacen nada. Devuelve
+     * lo que hizo cada confirmación, en el orden de [setIds].
+     */
+    suspend fun confirmLoads(setIds: List<String>): List<DoubtAnswer> = setIds.mapNotNull { id ->
+        val set = ledger.set(id)
+        val kg = set?.loadKg
+        val confirmable = set != null &&
+            kg != null &&
+            set.loadOrigin in CONFIRMABLE &&
+            ledger.pendingOf(id).none { it.kind == DoubtKind.LOAD } &&
+            !alreadyConfirmed(id, StrengthDoubtValues.encodeLoad(kg))
+        if (confirmable) correct(id, DoubtKind.LOAD, StrengthDoubtValues.encodeLoad(kg), null) else null
+    }
+
+    /** Si la serie [setId] ya tiene una confirmación del usuario de la carga con [answer]. */
+    private fun alreadyConfirmed(
+        setId: String,
+        answer: String,
+    ): Boolean = ledger.doubts.any { doubt ->
+        doubt.setId == setId &&
+            doubt.kind == DoubtKind.LOAD &&
+            doubt.raisedBy == DoubtRaisedBy.USER &&
+            doubt.outcome == DoubtOutcome.CONFIRMED &&
+            doubt.answer == answer
+    }
+
     /** La pantalla enseña [doubtId]: su `askedAt`, la primera vez y solo si sigue pendiente. */
     suspend fun shown(doubtId: String) {
         val doubt = ledger.pending(doubtId)
@@ -182,9 +216,11 @@ internal class LiveCore(
 
     /**
      * La respuesta, con `AnswerRules`, y en este orden: **la duda**, con su respuesta —o la que abre el usuario—; la
-     * serie; las que dejan de tener sentido, a `MOOT`; y las que abre. La duda va antes que la serie a propósito: si el
-     * proceso muere entre las dos, queda la respuesta del usuario apuntada y la serie todavía «sin confirmar», que no
-     * cuenta en ningún total; al revés quedaría una serie corregida sin la intervención que la corrigió (G714).
+     * serie y su tramo arrastrado, juntos en una escritura (`updateSets`); las que dejan de tener sentido, a `MOOT`;
+     * las que abre la respuesta; y las que abre volver a juzgar el tramo, cada una con su serie y al final. La duda va
+     * antes que las series a propósito: si el proceso muere entre las dos, queda la respuesta del usuario apuntada y la
+     * serie todavía «sin confirmar», que no cuenta en ningún total, y su tramo «por confirmar», que es lo prudente; al
+     * revés quedaría una serie corregida sin la intervención que la corrigió (G714).
      */
     private suspend fun apply(
         set: StrengthSetRecord,
@@ -207,8 +243,9 @@ internal class LiveCore(
         )
         if (inserted) store.insertDoubt(answered) else store.updateDoubt(answered)
         ledger.putDoubt(answered)
-        store.updateSet(outcome.set)
-        ledger.putSet(outcome.set)
+        val changed = listOf(outcome.set) + outcome.followers
+        store.updateSets(changed)
+        changed.forEach { ledger.putSet(it) }
         val moot = ledger.pendingOf(set.id)
             .filter { it.kind in outcome.moot }
             .map { it.copy(outcome = DoubtOutcome.MOOT, answeredAt = null) }
@@ -217,7 +254,10 @@ internal class LiveCore(
             ledger.putDoubt(stale)
         }
         val opened = open(outcome.set, outcome.newDoubts, inRest = restSetId == set.id && !ledger.finished)
-        return DoubtAnswer.Applied(set = outcome.set, doubt = answered, moot = moot, opened = opened)
+        val openedInRun = outcome.followers.flatMap { follower ->
+            outcome.followerDrafts[follower.id]?.let { drafts -> open(follower, drafts, inRest = false) }.orEmpty()
+        }
+        return DoubtAnswer.Applied(set = outcome.set, doubt = answered, moot = moot, opened = opened + openedInRun)
     }
 
     /**
@@ -234,7 +274,7 @@ internal class LiveCore(
         val rows = rowsFor(set, drafts, inRest)
         rows.forEach { (row, draft) ->
             store.insertDoubt(row)
-            ledger.addDetectorDoubt(row, draft.loadReasons)
+            ledger.addDetectorDoubt(row, draft.loadReasons, draft.loadHints)
         }
         markUnreliableIfOver()
         return rows.map { it.first }
@@ -271,7 +311,8 @@ internal class LiveCore(
     /**
      * Lo que detectó el detector en el campo [kind] de [set], en su forma canónica, para comparar la respuesta de una
      * duda que abre el usuario: las reps que contó y la carga que leyó —null si no leyó ninguna—, que la fila guarda
-     * aparte de lo contestado.
+     * aparte de lo contestado. **En una arrastrada, su carga**: lo que afirma el PC es «lo de la raíz», no lo que
+     * propuso su lectura propia (capa C2a); null si no tiene.
      *
      * **El ejercicio, la fila no lo guarda aparte** (L2-4), así que sale, por orden: de la primera duda del ejercicio
      * de esa serie que proponga alguno —la del detector, o una del usuario, que lo sacó de ahí o de la fila—; y si no
@@ -286,7 +327,7 @@ internal class LiveCore(
         kind: DoubtKind,
     ): String? = when (kind) {
         DoubtKind.REPS -> StrengthDoubtValues.encodeReps(set.detectedRepCount)
-        DoubtKind.LOAD -> set.detectedLoadKg?.let(StrengthDoubtValues::encodeLoad)
+        DoubtKind.LOAD -> detectedLoadOf(set)
         DoubtKind.EXERCISE -> {
             val proposed = ledger.doubts.firstOrNull { doubt ->
                 doubt.setId == set.id && doubt.kind == DoubtKind.EXERCISE && doubt.detected != null
@@ -306,10 +347,12 @@ internal class LiveCore(
 
 /**
  * Lo que una sesión en vivo sabe de su sesión, en memoria: el espejo de lo que escribió —sus series, sus reps y sus
- * dudas— y lo que no se guarda —por qué es dudosa cada carga y el puesto de cada duda del descanso en el tope—. Lo
- * cambia solo [LiveCore], después de escribir. Uno leído de la base ([sets] y [doubts] de `StrengthLiveStore`) no trae
- * las reps ni las razones: no hacen falta para contestar.
+ * dudas— y lo que no se guarda —por qué es dudosa cada carga, qué se propone en su pregunta y el puesto de cada duda
+ * del descanso en el tope—. Lo cambia solo [LiveCore], después de escribir. Uno leído de la base ([sets] y [doubts] de
+ * `StrengthLiveStore`) no trae las reps, ni las razones, ni las pistas: no hacen falta para contestar, y sin pistas la
+ * pregunta lleva los botones de siempre.
  */
+@Suppress("TooManyFunctions") // el espejo de lo escrito y lo que no se guarda, cada cosa con su lectura
 internal class LiveLedger(
     sets: List<StrengthSetRecord> = emptyList(),
     doubts: List<StrengthDoubtRecord> = emptyList(),
@@ -322,6 +365,7 @@ internal class LiveLedger(
     private val repsBySet = HashMap<String, List<StrengthRepRecord>>()
     private val doubtsById = LinkedHashMap<String, StrengthDoubtRecord>()
     private val reasons = HashMap<String, Set<LoadDoubt>>()
+    private val hints = HashMap<String, LoadHints>()
     private val ordinals = HashMap<String, Int>()
 
     /** Las dudas del detector puestas en un descanso en la sesión: lo que llena el tope. */
@@ -361,13 +405,18 @@ internal class LiveLedger(
         if (reps != null) repsBySet[set.id] = reps
     }
 
-    /** Una duda nueva del detector: cuenta para «poco fiable» y, si es del descanso, ocupa el puesto siguiente. */
+    /**
+     * Una duda nueva del detector, con sus razones y sus pistas, si es de la carga: cuenta para «poco fiable» y, si es
+     * del descanso, ocupa el puesto siguiente.
+     */
     fun addDetectorDoubt(
         doubt: StrengthDoubtRecord,
         loadReasons: Set<LoadDoubt>,
+        loadHints: LoadHints? = null,
     ) {
         doubtsById[doubt.id] = doubt
         reasons[doubt.id] = loadReasons
+        loadHints?.let { hints[doubt.id] = it }
         detectorDoubts++
         if (doubt.moment == DoubtMoment.REST) ordinals[doubt.id] = ++restPlaced
     }
@@ -394,6 +443,9 @@ internal class LiveLedger(
         setsById.values.filterNot(StrengthTotals::isNotASet).maxByOrNull { it.orderIndex }
 
     fun reasonsOf(doubtId: String): Set<LoadDoubt> = reasons[doubtId].orEmpty()
+
+    /** Lo que se propone en la pregunta de la carga [doubtId] además de lo detectado; null si no se sabe. */
+    fun hintsOf(doubtId: String): LoadHints? = hints[doubtId]
 
     fun ordinalOf(doubtId: String): Int? = ordinals[doubtId]
 }
@@ -464,6 +516,19 @@ private fun userDoubt(
     answeredAt = null,
     reaskOf = null,
 )
+
+/**
+ * Lo que afirma el detector de la carga de [set], en su forma canónica: en una arrastrada, su carga —«lo de la raíz»—;
+ * en las demás, lo que leyó o propuso (`detectedLoadKg`). null si no hay nada. Lo comparten la sesión en vivo y la
+ * pasada del fichero, para que una respuesta igual a eso sea una confirmación en los dos sitios.
+ */
+internal fun detectedLoadOf(set: StrengthSetRecord): String? {
+    val kg = if (set.loadOrigin == LoadOrigin.CARRIED) set.loadKg else set.detectedLoadKg
+    return kg?.let(StrengthDoubtValues::encodeLoad)
+}
+
+/** Los orígenes de la carga que «Están bien» confirma: lo que el detector dio por sabido. */
+private val CONFIRMABLE = setOf(LoadOrigin.DETECTED, LoadOrigin.CARRIED)
 
 /**
  * Los orígenes con los que el ejercicio de una serie es todavía el del detector (L2-4): detectado, confirmado —el

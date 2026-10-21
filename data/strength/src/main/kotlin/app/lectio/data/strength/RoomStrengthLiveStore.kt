@@ -70,6 +70,14 @@ class RoomStrengthLiveStore(private val dao: StrengthDao) : StrengthLiveStore {
         )
     }
 
+    /**
+     * Una respuesta y su tramo arrastrado (capa C2a), cada una como [updateSet] y **todas en una transacción**
+     * (`StrengthDao.answerSets`).
+     */
+    override suspend fun updateSets(sets: List<StrengthSetRecord>) {
+        dao.answerSets(sets.map { it.toEntity() })
+    }
+
     /** **ABORT**: una duda con ese id ya escrita se queda, y esto lanza. */
     override suspend fun insertDoubt(doubt: StrengthDoubtRecord) = dao.insertDoubt(doubt.toEntity())
 

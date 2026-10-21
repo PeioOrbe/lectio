@@ -9,7 +9,9 @@ import app.lectio.domain.strength.DeviceStatus
 import app.lectio.domain.strength.PcState
 import app.lectio.domain.strength.PcStatus
 import app.lectio.domain.strength.StrengthPreflight
+import app.lectio.domain.strength.StrengthSettingsRepository
 import app.lectio.domain.strength.TidyDefinitiveSessions
+import app.lectio.engine.strength.DiscWidths
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.ZoneId
 import javax.inject.Inject
@@ -67,10 +69,13 @@ import kotlinx.coroutines.launch
  *
  * **Lo único que escribe es la sesión que empieza** ([start]); la subida y el cierre de las interrumpidas los escriben
  * sus casos de uso.
+ *
+ * **Los discos** (capa C2a): si a los de los ajustes les falta lo que el PC necesita para leer la carga, la pantalla lo
+ * avisa antes de grabar, al día con los ajustes (`DiscWidths.check`). Avisa y no impide nada: la carga se preguntará.
  */
 @HiltViewModel
-// lo que la pantalla junta —la grabación, sus listas, el PC, el dispositivo, sus tres pasadas de fondo y su encuadre—,
-// cada uno con su nombre: repartirlo en un objeto lo escondería
+// lo que la pantalla junta —la grabación, sus listas, el PC, el dispositivo, sus tres pasadas de fondo, su encuadre y
+// los discos—, cada uno con su nombre: repartirlo en un objeto lo escondería
 @Suppress("LongParameterList")
 class StrengthViewModel internal constructor(
     private val host: StrengthRecordingHost,
@@ -80,6 +85,7 @@ class StrengthViewModel internal constructor(
     private val tidy: TidyDefinitiveSessions,
     private val viewfinder: StrengthViewfinder,
     private val filePass: ApplyFilePass,
+    private val settings: StrengthSettingsRepository,
 ) : ViewModel() {
     /**
      * El que usa Hilt, con el encuadre de la cámara de verdad: uno propio, del que esta pantalla es dueña
@@ -96,7 +102,8 @@ class StrengthViewModel internal constructor(
         tidy: TidyDefinitiveSessions,
         viewfinder: ControllerViewfinder,
         filePass: ApplyFilePass,
-    ) : this(host, recordings, pcStatus, device, tidy, viewfinder as StrengthViewfinder, filePass)
+        settings: StrengthSettingsRepository,
+    ) : this(host, recordings, pcStatus, device, tidy, viewfinder as StrengthViewfinder, filePass, settings)
 
     private val preflight = StrengthPreflight(device)
     private val local = MutableStateFlow(Local())
@@ -117,12 +124,18 @@ class StrengthViewModel internal constructor(
             StrengthMapping.recent(rows, progress, active?.sessionId, ZoneId.systemDefault())
         }.catch { emit(RecentSessions.Failed) }
 
+    /** Si a los discos de los ajustes les falta algo para que el PC lea la carga; sin ajustes, nada que avisar. */
+    private val discsMissing: Flow<Boolean> = settings.preferences
+        .map { StrengthMapping.discsMissing(DiscWidths.check(it.barWeightKg, it.discs)) }
+        .catch { emit(false) }
+
     val uiState: StateFlow<StrengthUiState> = combine(
         local,
         recent,
         viewfinder.request.map { it != null }.distinctUntilChanged(),
         viewfinder.failed,
-    ) { now, rows, showing, failed ->
+        discsMissing,
+    ) { now, rows, showing, failed, missing ->
         StrengthUiState(
             viewfinder = StrengthMapping.viewfinder(now.access, showing, failed),
             pc = now.pc,
@@ -131,6 +144,7 @@ class StrengthViewModel internal constructor(
             starting = now.starting,
             startFailure = now.startFailure,
             recent = rows,
+            discsMissing = missing,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, StrengthUiState())
 

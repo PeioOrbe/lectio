@@ -1,6 +1,7 @@
 package app.lectio.data.export
 
 import app.lectio.core.model.DiscSpec
+import app.lectio.core.model.LoadOrigin
 import app.lectio.core.model.StrengthDefinitions
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -8,6 +9,7 @@ import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
@@ -88,6 +90,43 @@ class StrengthCsvTest : StringSpec({
         entradas.getValue(ResearchBundle.SCHEMA) shouldContain "\"strengthSchemaVersion\": 1"
         entradas.getValue(ResearchBundle.README) shouldContain "`strength.db` v1"
         entradas.getValue(ResearchBundle.README) shouldContain "La fuerza"
+    }
+
+    "una serie arrastrada va igual por el CSV, el volcado y la restauración, y el diccionario la explica (capa C2a)" {
+        // Un valor más del enum, por su nombre: ni las cabeceras ni la versión de strength.db cambian.
+        val arrastrada = datos.copy(sets = datos.sets.map { it.copy(loadOrigin = LoadOrigin.CARRIED) })
+        firstRow(StrengthSetCsv.file(arrastrada.sets)).getValue("load_origin") shouldBe "CARRIED"
+        val contexto = ExportContext(
+            exportedAt = "2026-10-21T20:00:00Z",
+            exportedAtMillis = 1_792_612_000_000L,
+            lectioSchemaVersion = 11,
+            timingSchemaVersion = 1,
+            appVersionCode = 3,
+            strengthSchemaVersion = 1,
+        )
+        val leido = FullJsonReader.parse(
+            FullJson.dump(ExportData(strength = arrastrada), contexto),
+            expectedLectioSchema = 11,
+            expectedStrengthSchema = 1,
+        )
+        leido.shouldBeInstanceOf<BackupParse.Ok>().backup.data.strength shouldBe arrastrada
+        StrengthRestorePlan.of(arrastrada, StrengthKeys()).write shouldBe arrastrada
+
+        val readme = VariableDictionary.readme("2026-10-21T18:00:00Z", 11, 1, 42, 1)
+        withClue("qué es, y que su confianza no es la de su lectura") {
+            readme shouldContain "`CARRIED`, **los mismos discos que la serie de"
+            readme shouldContain "no\n  es la de esa lectura sino la del camino"
+        }
+        withClue("deja el tonelaje incompleto sin carga, como una sin medir") {
+            readme shouldContain "una `CARRIED` con `load_kg` vacío"
+        }
+        withClue("y la cuenta del criterio 1, con las columnas de verdad de los CSV") {
+            readme shouldContain "### La cuenta del criterio 1"
+            readme shouldContain "`+discos-grosor`"
+            readme shouldContain "`cfg_load_doubt_threshold` de 0,95"
+            listOf("`raised_by = USER`", "`raised_by = DETECTOR`", "`answered_at`", "`set_start_micros`")
+                .forEach { columna -> readme shouldContain columna }
+        }
     }
 
     "el diccionario no deja pasar un guion por una medida, y cuenta los totales como el panel de la app" {

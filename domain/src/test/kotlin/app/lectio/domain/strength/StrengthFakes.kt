@@ -976,6 +976,13 @@ class FakeStrengthLiveStore(
         changed()
     }
 
+    /** Como `StrengthDao.answerSets`: [updateSet] de cada una, **una sola escritura** (capa C2a). */
+    override suspend fun updateSets(sets: List<StrengthSetRecord>) {
+        write("updateSets")
+        sets.forEach { set -> this.sets[set.id]?.let { stored -> this.sets[set.id] = stored.answeredAs(set) } }
+        changed()
+    }
+
     override suspend fun insertDoubt(doubt: StrengthDoubtRecord) {
         write("insertDoubt")
         check(doubt.id !in doubts) { "la duda ${doubt.id} ya estaba" }
@@ -1146,6 +1153,8 @@ class FakeBodyWeights(
  */
 class StrengthWorld(
     pairing: PcPairing? = LAN_PAIRING,
+    /** Los ajustes con los que empiezan sus sesiones; de fábrica, los de ahora (`C1_PREFERENCES`, los de antes). */
+    preferences: StrengthPreferences = StrengthPreferences(),
 ) {
     val sessions = FakeStrengthSessions()
     val files = FakeFiles()
@@ -1155,7 +1164,7 @@ class StrengthWorld(
     val monotonic = FakeMonotonic()
     val timer = TestTimer()
     val clock = MutableClock(T0)
-    val settings = FakeStrengthSettings()
+    val settings = FakeStrengthSettings(preferences)
     val liveStore = FakeStrengthLiveStore(sessions)
     val bodyWeights = FakeBodyWeights()
     val recorder = StrengthRecorder(

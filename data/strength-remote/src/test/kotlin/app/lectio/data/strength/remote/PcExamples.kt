@@ -2,7 +2,9 @@ package app.lectio.data.strength.remote
 
 import app.lectio.core.model.StrengthExercise
 import app.lectio.domain.strength.PcEvent
+import app.lectio.engine.strength.LoadAlternative
 import app.lectio.engine.strength.LoadReading
+import app.lectio.engine.strength.PreviousReading
 import app.lectio.engine.strength.RepObservation
 import io.kotest.assertions.withClue
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -62,6 +64,24 @@ internal val SAMPLE_LOAD = LoadReading(
     rightKg = listOf(20.0, 10.0),
     confidence = 0.93,
     referenceCardVisible = true,
+)
+
+/**
+ * `load-grosor.json` (capa C2a, `protocol.md` §3.4): 60 kg leídos por el grosor con poca confianza, 50 kg —20 frente
+ * a 10 + 5, el mismo ancho— y 70 como alternativas, y un toque desde la lectura de los 22 s.
+ */
+internal val SAMPLE_THICKNESS_LOAD = LoadReading(
+    atMicros = 40_000_000,
+    leftKg = listOf(20.0),
+    rightKg = listOf(20.0),
+    confidence = 0.55,
+    referenceCardVisible = false,
+    method = LoadReading.METHOD_THICKNESS_V1,
+    alternatives = listOf(
+        LoadAlternative(leftKg = listOf(10.0, 5.0), rightKg = listOf(10.0, 5.0), probability = 0.41),
+        LoadAlternative(leftKg = listOf(20.0, 5.0), rightKg = listOf(20.0, 5.0), probability = 0.02),
+    ),
+    previous = PreviousReading(atMicros = 22_000_000, sameConfidence = 0.4),
 )
 
 /** El `analyzedUpToMicros` de `progress.json`. */

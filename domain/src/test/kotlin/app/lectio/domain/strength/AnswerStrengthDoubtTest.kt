@@ -258,6 +258,36 @@ class AnswerStrengthDoubtTest : StringSpec({
         }
     }
 
+    "«Las cargas de esta sesión» en el registro, sin sesión en vivo: confirmar y corregir la raíz pasa a su tramo" {
+        runTest {
+            val world = StrengthWorld()
+            world.sessions.put(closedSession("pasada"))
+            val read = loaded("pasada", 0, LoadOrigin.DETECTED, 80.0)
+            val carried = loaded("pasada", 1, LoadOrigin.CARRIED, 80.0)
+            val doubtful = loaded("pasada", 2, LoadOrigin.UNMEASURED, null)
+            listOf(read, carried, doubtful).forEach { world.liveStore.seedSet(it) }
+            world.liveStore.seedDoubt(exerciseDoubt("d1", doubtful).copy(kind = DoubtKind.LOAD, detected = "90"))
+
+            val confirmed = world.answer.confirmLoads("pasada", listOf(read.id, carried.id, doubtful.id))
+            withClue("la que tiene una pregunta pendiente se contesta, no se confirma por encima") {
+                confirmed.map { it.shouldBeInstanceOf<DoubtAnswer.Applied>().set.id } shouldBe
+                    listOf(read.id, carried.id)
+            }
+            world.liveStore.set(read.id).loadOrigin shouldBe LoadOrigin.CONFIRMED
+            world.liveStore.set(carried.id).loadOrigin shouldBe LoadOrigin.CARRIED
+            world.answer.confirmLoads("pasada", listOf(read.id, carried.id)).shouldBeEmpty()
+
+            val corrected = world.answer.correct("pasada", read.id, DoubtKind.LOAD, "90")
+                .shouldBeInstanceOf<DoubtAnswer.Applied>()
+            corrected.set.loadKg shouldBe 90.0
+            withClue("la arrastrada confirmada toma la corrección de su raíz, y sigue arrastrada") {
+                world.liveStore.set(carried.id).loadKg shouldBe 90.0
+                world.liveStore.set(carried.id).loadOrigin shouldBe LoadOrigin.CARRIED
+            }
+            world.answer.confirmLoads("no-existe", listOf(read.id)).shouldBeEmpty()
+        }
+    }
+
     "una duda o una serie que no son de la sesión, o una sesión que no existe, no hacen nada" {
         runTest {
             val rig = liveRig()
@@ -294,6 +324,26 @@ private fun pullUps(sessionId: String): StrengthSetRecord = StrengthSetRecord(
     discsRead = null,
     clipName = null,
     clipSha256 = null,
+)
+
+/** La serie [orderIndex] de [sessionId], de sentadillas, con la carga de [origin], como la deja la pasada. */
+private fun loaded(
+    sessionId: String,
+    orderIndex: Int,
+    origin: LoadOrigin,
+    kg: Double?,
+): StrengthSetRecord = pullUps(sessionId).copy(
+    id = "$sessionId-$orderIndex",
+    orderIndex = orderIndex,
+    exercise = StrengthExercise.SQUAT,
+    exerciseOrigin = FieldOrigin.DETECTED,
+    startMicros = 4_000_000L + orderIndex * 60_000_000L,
+    endMicros = 17_600_000L + orderIndex * 60_000_000L,
+    loadKg = kg,
+    loadOrigin = origin,
+    detectedLoadKg = 80.0,
+    loadConfidence = 0.97,
+    discsRead = "20+10|20+10",
 )
 
 /** La duda del ejercicio de [set], pendiente al final, como la deja una parada. */

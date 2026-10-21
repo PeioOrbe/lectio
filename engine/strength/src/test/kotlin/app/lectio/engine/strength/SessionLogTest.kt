@@ -318,6 +318,8 @@ class SessionLogTest : StringSpec({
             "?|?" to DiscsNote.NoSideRead,
             "20|10" to DiscsNote.SidesDiffer(listOf(20.0), listOf(10.0)),
             "20+10|20+10" to DiscsNote.SidesMatch(listOf(20.0, 10.0)),
+            // por las sumas y no por las listas: los dos lados suman 25 (capa C2a)
+            "20+5|15+10" to DiscsNote.SidesMatch(listOf(20.0, 5.0)),
             "|" to DiscsNote.SidesMatch(emptyList()),
             "20|20|20" to DiscsNote.Unreadable,
         )
@@ -330,6 +332,42 @@ class SessionLogTest : StringSpec({
         // una que dice estar leída y no está apuntada tampoco se sabe
         val unwritten = set(0, loadKg = null, loadOrigin = LoadOrigin.DETECTED, discsRead = "20|20")
         log(listOf(unwritten)).row("s1-0").load shouldBe LoggedLoad.Unmeasured(DiscsNote.SidesMatch(listOf(20.0)))
+    }
+
+    "una arrastrada dice de qué serie, con su carga o «por confirmar» según la duda de su raíz (capa C2a)" {
+        // La 0 es la raíz, la 1 unas dominadas que no cortan el tramo, y la 2 y la 3 llevan los discos de la 0.
+        val root = set(0, loadKg = null, loadOrigin = LoadOrigin.UNMEASURED, startMicros = 0)
+        val pullUps =
+            set(1, exercise = pullUp, loadKg = null, loadOrigin = LoadOrigin.BODY_WEIGHT, startMicros = 100 * SECOND)
+        fun carried(
+            index: Int,
+            kg: Double?,
+        ) = set(index, loadKg = kg, loadOrigin = LoadOrigin.CARRIED, startMicros = index * 100 * SECOND)
+        val sets = listOf(root, pullUps, carried(2, null), carried(3, null))
+        val pending = doubt("raiz", root.id, DoubtKind.LOAD, detected = "80", answer = null, DoubtOutcome.PENDING)
+
+        val waiting = log(sets, doubts = listOf(pending))
+        waiting.row("s1-2").load shouldBe LoggedLoad.Carried(kg = null, fromSetNumber = 1, rootPending = true)
+        withClue("la siguiente dice la serie de barra de antes, que es otra arrastrada") {
+            waiting.row("s1-3").load shouldBe LoggedLoad.Carried(kg = null, fromSetNumber = 3, rootPending = true)
+        }
+        val unanswered = pending.copy(outcome = DoubtOutcome.UNANSWERED)
+        withClue("sin ninguna pendiente, «sin medir»") {
+            log(sets, doubts = listOf(unanswered)).row("s1-2").load shouldBe
+                LoggedLoad.Carried(kg = null, fromSetNumber = 1, rootPending = false)
+        }
+        val answered = listOf(root.copy(loadKg = 80.0, loadOrigin = LoadOrigin.CONFIRMED), pullUps, carried(2, 80.0))
+        log(answered).row("s1-2").load shouldBe LoggedLoad.Carried(kg = 80.0, fromSetNumber = 1, rootPending = false)
+    }
+
+    "el registro lleva la cuenta de las cargas seguras de su sesión (capa C2a)" {
+        val read = set(0, loadKg = 90.0, loadOrigin = LoadOrigin.CORRECTED, startMicros = 0)
+        val doubts = listOf(
+            doubt("u1", read.id, DoubtKind.LOAD, "80", "90", DoubtOutcome.CORRECTED, raisedBy = DoubtRaisedBy.USER),
+        )
+        log(listOf(read), doubts = doubts).loadAudit shouldBe
+            LoadAuditResult(safe = 1, reviewed = 1, wrong = 1, wrongSetIds = listOf(read.id))
+        log(listOf(set(0, loadKg = 80.0))).loadAudit shouldBe LoadAudit.of(listOf(set(0, loadKg = 80.0)), emptyList())
     }
 
     "una sesión con lo de otra no se construye" {

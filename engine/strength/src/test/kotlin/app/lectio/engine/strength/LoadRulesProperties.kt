@@ -95,7 +95,9 @@ class LoadRulesProperties : StringSpec({
         checkAll(messy) { s ->
             val verdict = LoadRules.verdict(s.reading, s.inventory, s.barKg, s.threshold)
             val left = s.reading.leftKg
-            val symmetric = left != null && left == s.reading.rightKg
+            // Simétrica por las sumas: dos lados de la misma suma son la misma carga, los lleve como los lleve.
+            val right = s.reading.rightKg
+            val symmetric = left != null && right != null && left.sum() == right.sum()
             val trusted = s.reading.referenceCardVisible && s.reading.confidence >= s.threshold
             val reachable = left != null && isReachable(left, s.inventory)
             withClue(s.reading) {
@@ -104,12 +106,12 @@ class LoadRulesProperties : StringSpec({
         }
     }
 
-    "lo que se propone en una duda: los dos lados si son iguales, el único legible si solo hay uno, y si no, nada" {
+    "lo que se propone en una duda: lo que suman los lados si suman lo mismo, el único legible, y si no, nada" {
         checkAll(messy) { s ->
             val verdict = LoadRules.verdict(s.reading, s.inventory, s.barKg, s.threshold)
             if (verdict is LoadVerdict.Doubtful) {
-                val sides = listOfNotNull(s.reading.leftKg, s.reading.rightKg).distinct()
-                verdict.bestGuessKg shouldBe sides.singleOrNull()?.let { s.barKg + 2 * it.sum() }
+                val sums = listOfNotNull(s.reading.leftKg, s.reading.rightKg).map { it.sum() }.distinct()
+                verdict.bestGuessKg shouldBe sums.singleOrNull()?.let { s.barKg + 2 * it }
             }
         }
     }

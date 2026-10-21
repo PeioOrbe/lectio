@@ -35,7 +35,8 @@ internal object StrengthSettingsMapper {
                 d.exerciseDoubtThreshold
             },
             repDoubtThreshold = if (s.hasRepDoubtThreshold()) s.repDoubtThreshold else d.repDoubtThreshold,
-            loadDoubtThreshold = if (s.hasLoadDoubtThreshold()) s.loadDoubtThreshold else d.loadDoubtThreshold,
+            // El 15 y no el 14, que era el de la lectura por color y está reservado (capa C2a).
+            loadDoubtThreshold = if (s.hasLoadDoubtThresholdV2()) s.loadDoubtThresholdV2 else d.loadDoubtThreshold,
             maxRestDoubts = if (s.hasMaxRestDoubts()) s.maxRestDoubts else d.maxRestDoubts,
             reconciliationToleranceMillis = if (s.hasReconciliationToleranceMillis()) {
                 s.reconciliationToleranceMillis
@@ -65,7 +66,7 @@ internal object StrengthSettingsMapper {
         setClosingPauseMillis = p.setClosingPauseMillis
         exerciseDoubtThreshold = p.exerciseDoubtThreshold
         repDoubtThreshold = p.repDoubtThreshold
-        loadDoubtThreshold = p.loadDoubtThreshold
+        loadDoubtThresholdV2 = p.loadDoubtThreshold
         maxRestDoubts = p.maxRestDoubts
         reconciliationToleranceMillis = p.reconciliationToleranceMillis
         barWeightKg = p.barWeightKg

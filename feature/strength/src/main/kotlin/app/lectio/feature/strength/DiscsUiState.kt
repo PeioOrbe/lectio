@@ -6,29 +6,27 @@ import app.lectio.core.model.StrengthPreferences
 import app.lectio.domain.strength.DiscChange
 import app.lectio.domain.strength.DiscUpdate
 import app.lectio.engine.strength.BodyWeights
-import app.lectio.engine.strength.DiscColorCheck
-import app.lectio.engine.strength.DiscColors
+import app.lectio.engine.strength.DiscWidthCheck
+import app.lectio.engine.strength.DiscWidths
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
 /*
- * Los discos, sus colores y el peso corporal (fase 12, capa E, G768; contrato de la capa E §5; maqueta «Discos»): cada
- * disco con su color, su nombre y sus medidas, si su color se distingue de los otros, y su foto; la barra; la tarjeta
- * de referencia; y el peso corporal, con «Apuntar».
+ * Los discos y el peso corporal (fase 12, capa E, G768, y capa C2a; maqueta «Discos»): cada disco con cuántos hay, su
+ * diámetro y su grosor; la barra; lo que el ancho de los discos no separa con esas medidas; y el peso corporal, con
+ * «Apuntar».
  *
- * **Lo que se dice de un color es una ayuda, no una garantía** (`DiscColors`): compara las fotos entre sí, y lo que
- * valdrá es lo que lea el detector. **Lo que no se ha medido es null y se dice** —«sin fotografiar», «diámetro sin
- * medir»—, nunca un número de relleno. Y **un peso o una medida fuera de lo posible no se acota**: no se guarda, y se
- * dice el rango (`RecordBodyWeight`, `UpdateDiscs`).
+ * **El PC lee la carga por el grosor** (capa C2a): mide el ancho de los discos de cada lado con el diámetro común como
+ * regla, y lo compara con las medidas de aquí. Lo que se dice de las cargas que el ancho no separa es **una cuenta con
+ * las medidas** (`DiscWidths.check`), no una garantía de lo que lea el PC. **Lo que no se ha medido es null y se
+ * dice** —«diámetro sin medir»—, nunca un número de relleno. Y **un peso o una medida fuera de lo posible no se
+ * acota**: no se guarda, y se dice el rango (`RecordBodyWeight`, `UpdateDiscs`).
+ *
+ * El nombre y el color de cada disco (`DiscSpec.colorName`, `colorArgb`) se quedan guardados como estaban, sin
+ * pantalla: la lectura por color de la capa E ya no existe, y el esquema de los ajustes no cambia por ello.
  */
-
-/** Un disco del inventario, con lo que se puede decir de su color. */
-data class DiscRow(
-    val disc: DiscSpec,
-    val check: DiscColorCheck,
-)
 
 /**
  * El peso corporal, como lo dice su tarjeta. **Su validez se dice con los dos instantes que la dan** (L2-10), no en
@@ -74,12 +72,12 @@ sealed interface WeightProblem {
 }
 
 /**
- * Un disco abierto para cambiar su nombre y sus medidas, en centímetros con un decimal como mucho: lo que se escribe,
- * tal cual, hasta «Guardar». Vacío es «sin medir».
+ * Un disco abierto para cambiar sus medidas, en centímetros con un decimal como mucho: lo que se escribe, tal cual,
+ * hasta «Guardar» —o, el diámetro, hasta «El mismo en todos», que lo escribe en todos los discos en el acto—. Vacío es
+ * «sin medir».
  */
 data class DiscEditor(
     val weightKg: Double,
-    val name: String,
     val diameter: String,
     val thickness: String,
     val saving: Boolean = false,
@@ -101,50 +99,25 @@ sealed interface EditProblem {
 }
 
 /**
- * «Fotografiar» abierto: el encuadre de la frontal con su recuadro, para el disco de [weightKg].
- *
- * @property viewfinder lo que enseña su caja: el permiso, abriéndose, el encuadre o que no se abrió.
- * @property reading se está leyendo el color: «Leer el color» no se puede volver a tocar.
- */
-data class PhotoPane(
-    val weightKg: Double,
-    val viewfinder: ViewfinderState,
-    val reading: Boolean = false,
-    val problem: PhotoProblem? = null,
-)
-
-/** Por qué no se guardó un color. */
-enum class PhotoProblem {
-    /** La cámara no dio imagen (`ColorSampler` dio null). */
-    NO_IMAGE,
-
-    NO_SUCH_DISC,
-
-    FAILED,
-}
-
-/**
+ * @property discs el inventario de los ajustes, en su orden.
  * @property barKg la barra de los ajustes; null mientras se leen.
- * @property editing el disco abierto para cambiar su nombre y sus medidas; null sin ninguno.
- * @property photo «Fotografiar» abierto; null sin él.
+ * @property widths lo que dice `DiscWidths.check` de esas medidas: lo que falta, o las cargas que el ancho no separa;
+ *   null mientras se leen.
+ * @property editing el disco abierto para cambiar sus medidas; null sin ninguno.
  */
 data class DiscsUiState(
-    val discs: List<DiscRow> = emptyList(),
+    val discs: List<DiscSpec> = emptyList(),
     val barKg: Double? = null,
+    val widths: DiscWidthCheck? = null,
     val bodyWeight: BodyWeightView = BodyWeightView.Loading,
     val weightInput: String = "",
     val savingWeight: Boolean = false,
     val weightProblem: WeightProblem? = null,
     val editing: DiscEditor? = null,
-    val photo: PhotoPane? = null,
 ) {
-    /** Lo que atrás deshace antes de salir —primero «Fotografiar», luego «Editar»—; null, nada abierto: atrás sale. */
+    /** Lo que atrás deshace antes de salir: «Editar»; null, nada abierto: atrás sale. */
     val undo: DiscsIntent?
-        get() = when {
-            photo != null -> DiscsIntent.CancelPhoto
-            editing != null -> DiscsIntent.CancelEdit
-            else -> null
-        }
+        get() = if (editing != null) DiscsIntent.CancelEdit else null
 }
 
 sealed interface DiscsIntent {
@@ -153,32 +126,16 @@ sealed interface DiscsIntent {
     /** «Editar» el disco de [weightKg]. */
     data class Edit(val weightKg: Double) : DiscsIntent
 
-    data class EditName(val text: String) : DiscsIntent
-
     data class EditDiameter(val text: String) : DiscsIntent
 
     data class EditThickness(val text: String) : DiscsIntent
 
+    /** «El mismo en todos»: el diámetro escrito, en todos los discos (un `UpdateDiscs` por disco). */
+    data object SameDiameterForAll : DiscsIntent
+
     data object SaveEdit : DiscsIntent
 
     data object CancelEdit : DiscsIntent
-
-    /** «Fotografiar» o «Repetir foto» del disco de [weightKg]. */
-    data class TakePhoto(val weightKg: Double) : DiscsIntent
-
-    /** «Leer el color» del recuadro. */
-    data object ReadColor : DiscsIntent
-
-    data object CancelPhoto : DiscsIntent
-
-    /** «Permitir la cámara»: lo resuelve la ruta, que tiene el lanzador del permiso. */
-    data object AllowCamera : DiscsIntent
-
-    /** «Abrir los ajustes de Lectio», cuando Android ya no pregunta: lo resuelve la ruta. */
-    data object OpenAppSettings : DiscsIntent
-
-    /** «Volver a probar» el encuadre. */
-    data object RetryViewfinder : DiscsIntent
 
     data class WeightInput(val text: String) : DiscsIntent
 
@@ -188,8 +145,11 @@ sealed interface DiscsIntent {
 
 /** De los ajustes y los pesos apuntados a lo que pinta la pantalla. Funciones puras. */
 internal object DiscsMapping {
-    /** Cada disco con lo que se puede decir de su color (`DiscColors.check`), en el orden del inventario. */
-    fun rows(discs: List<DiscSpec>): List<DiscRow> = discs.zip(DiscColors.check(discs), ::DiscRow)
+    /** Lo que el ancho de los discos separa con [discs] y la barra de [barKg] (`DiscWidths.check`). */
+    fun widths(
+        barKg: Double,
+        discs: List<DiscSpec>,
+    ): DiscWidthCheck = DiscWidths.check(barKg, discs)
 
     /**
      * El peso corporal en [now]: el que vale para una sesión que empiece ahora, con los días de [preferences]
@@ -227,8 +187,8 @@ internal object DiscsMapping {
     }
 
     /**
-     * Lo escrito en el editor como cambios del disco: el nombre, y cada medida en milímetros o null si está vacía.
-     * null si alguna medida no se entiende.
+     * Lo escrito en el editor como cambios del disco: cada medida en milímetros, o null si está vacía. null si alguna
+     * medida no se entiende.
      */
     fun changes(editor: DiscEditor): DiscEdit? {
         val diameter = measure(editor.diameter)
@@ -237,12 +197,23 @@ internal object DiscsMapping {
             null
         } else {
             DiscEdit(
-                name = DiscChange.ColorName(editor.name),
                 diameter = DiscChange.Diameter(diameter.mm),
                 thickness = DiscChange.Thickness(thickness.mm),
             )
         }
     }
+
+    /**
+     * Unos centímetros escritos a mano, en milímetros: «45», «3,5» o «3.5», con un decimal como mucho, que es lo que
+     * cabe en un milímetro. null si no se entienden, o si no hay nada escrito.
+     */
+    fun millimetresOf(centimetres: String): Int? = CENTIMETRES
+        .matchEntire(centimetres.trim())
+        ?.let { match ->
+            val whole = match.groupValues[1].toInt()
+            val tenth = match.groupValues[2].ifEmpty { "0" }.toInt()
+            whole * MM_PER_CM + tenth
+        }
 
     /**
      * Unos kilos escritos a mano: «72,5» o «72.5». null si no son un número. No se acota nada: eso lo dice el
@@ -264,18 +235,6 @@ internal object DiscsMapping {
     private fun measure(text: String): Measure? =
         if (text.isBlank()) Measure(null) else millimetresOf(text)?.let { Measure(it) }
 
-    /**
-     * Unos centímetros escritos a mano, en milímetros: «45», «3,5» o «3.5», con un decimal como mucho, que es lo que
-     * cabe en un milímetro. null si no se entiende; un texto vacío no llega aquí, que es «sin medir».
-     */
-    private fun millimetresOf(centimetres: String): Int? = CENTIMETRES
-        .matchEntire(centimetres.trim())
-        ?.let { match ->
-            val whole = match.groupValues[1].toInt()
-            val tenth = match.groupValues[2].ifEmpty { "0" }.toInt()
-            whole * MM_PER_CM + tenth
-        }
-
     private class Measure(val mm: Int?)
 
     /** Unos centímetros con un decimal como mucho: «45», «3,5», «3.5». Hasta tres cifras enteras: ya es un metro. */
@@ -284,9 +243,8 @@ internal object DiscsMapping {
     private const val MM_PER_CM = 10
 }
 
-/** Lo que guarda «Guardar» del editor, todo junto (`UpdateDiscs`): el nombre del color y las dos medidas. */
+/** Lo que guarda «Guardar» del editor, todo junto (`UpdateDiscs`): las dos medidas. */
 internal data class DiscEdit(
-    val name: DiscChange.ColorName,
     val diameter: DiscChange.Diameter,
     val thickness: DiscChange.Thickness,
 )

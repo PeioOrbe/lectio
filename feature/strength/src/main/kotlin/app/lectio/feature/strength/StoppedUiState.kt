@@ -20,6 +20,8 @@ import app.lectio.engine.strength.StrengthTotals
  * lo que duró la grabación y lo que se contó en vivo —cuántas series y de qué—, por qué paró si no fue a mano, si el
  * registro quedó definitivo o es provisional y por qué, las preguntas que quedan, con «Contestarlas ahora», y si el PC
  * tiene la grabación entera o falta subirla, con su barra. Sin análisis en vivo, «sin analizar», como en la capa B.
+ * Y, desde la capa C2a, «Las cargas de hoy»: las de cada serie de barra, para confirmarlas o corregir una
+ * ([LoadReview]).
  */
 
 /** Lo que se sabe de la sesión. */
@@ -142,6 +144,11 @@ sealed interface UploadLine {
  * @property remaining las que quedan, contando esa.
  * @property saving se está guardando una respuesta: los botones de la pregunta no responden hasta que acabe (L6-1).
  * @property answerFailed la última respuesta no se pudo guardar: la pregunta sigue ahí.
+ * @property review «Las cargas de hoy» (capa C2a): una fila por serie de barra, del registro escrito (`SessionLog`);
+ *   null sin ninguna.
+ * @property correction «Corregir» o «Poner la carga» de una fila: el selector de cargas de «Corregir esta serie», ya en
+ *   la carga; null cerrado.
+ * @property reviewSaving «Están bien» se está guardando; [reviewFailed], la última vez no se pudo.
  */
 data class StoppedUiState(
     val content: StoppedContent = StoppedContent.Loading,
@@ -150,6 +157,10 @@ data class StoppedUiState(
     val remaining: Int = 0,
     val saving: Boolean = false,
     val answerFailed: Boolean = false,
+    val review: LoadReview? = null,
+    val correction: Question.Correction? = null,
+    val reviewSaving: Boolean = false,
+    val reviewFailed: Boolean = false,
 )
 
 sealed interface StoppedIntent {
@@ -165,8 +176,14 @@ sealed interface StoppedIntent {
     /** «Volver al resumen», o atrás mientras se contesta: las que quedan siguen ahí. */
     data object StopAnswering : StoppedIntent
 
-    /** Lo que se hace con la pregunta en pantalla. */
+    /** Lo que se hace con la pregunta en pantalla: la del final, o el selector de cargas de «Las cargas de hoy». */
     data class Ask(val intent: QuestionIntent) : StoppedIntent
+
+    /** «Están bien» de «Las cargas de hoy»: confirma las de [LoadReview.confirmable]. */
+    data object ConfirmLoads : StoppedIntent
+
+    /** «Corregir» o «Poner la carga» de una fila de «Las cargas de hoy»: el selector de cargas de [setId]. */
+    data class FixLoad(val setId: String) : StoppedIntent
 }
 
 /** En qué va la subida que pidió esta pantalla, sin el progreso, que es de `UploadPendingRecording`. */

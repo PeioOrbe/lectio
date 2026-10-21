@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +53,10 @@ import app.lectio.core.model.StrengthDoubtValues
  * serie es, qué se pregunta, qué vio el PC y por qué duda, y las respuestas grandes, para tocarlas a dos metros con las
  * manos ocupadas. «Otra» abre su selector en el mismo sitio: las reps de 0 a 99, o las cargas que permite el inventario
  * congelado y «sin medir».
+ *
+ * Desde la capa C2a, la de la carga puede valer para varias series —«Series 2 y 3 · Banca», las que llevaban los mismos
+ * discos—, sus botones pueden llevar «también posible» y «como en la serie N», y al corregir la carga de una serie de
+ * la que cuelgan otras se dice cuáles cambian con ella.
  *
  * Al enseñar una duda lo dice una vez ([QuestionIntent.Shown]): es cuando se apunta que se preguntó.
  *
@@ -82,12 +87,13 @@ internal fun QuestionPanel(
     val choose: (QuestionIntent) -> Unit = { intent -> if (armed) onIntent(intent) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val label = when (question) {
-            is Question.Doubt -> setLabel(question.number, question.exercise)
+            is Question.Doubt -> doubtLabel(question)
             is Question.Correction -> setLabel(question.number, question.exercise)
         }
         label?.let { Text(it, style = labelStyle(), color = secondary()) }
         Text(questionText(question), style = questionStyle())
         if (question is Question.Doubt) DoubtDetail(question)
+        if (question is Question.Correction) CarriedNote(question.carriedNumbers)
         Spacer(Modifier.size(12.dp))
         Answers(question, enabled, choose)
         if (failed) {
@@ -163,6 +169,20 @@ private fun DoubtDetail(question: Question.Doubt) {
 }
 
 /**
+ * Al corregir la carga de una serie de la que cuelgan otras con los mismos discos (capa C2a): la corrección les llega
+ * también, y se dice antes de elegir. Nada sin ninguna.
+ */
+@Composable
+private fun CarriedNote(numbers: List<Int>) {
+    if (numbers.isEmpty()) return
+    Text(
+        pluralStringResource(R.plurals.strength_carry_followers, numbers.size, numberList(numbers)),
+        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 26.sp, lineHeight = 1.35.em),
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+/**
  * Las respuestas: el selector abierto, qué se corrige, o los botones grandes de la duda. Cada respuesta va a la
  * pregunta de [Question.target], que solo falta mientras se elige qué se corrige, y entonces no hay respuestas.
  */
@@ -185,24 +205,34 @@ private fun Answers(
             BackButton(enabled, onIntent)
         }
         question is Question.Correction && target != null -> {
-            OptionGrid(question.options, target, enabled, onIntent)
+            OptionGrid(question.options, target, enabled, previousSetNumber = null, onIntent = onIntent)
             BackButton(enabled, onIntent)
         }
-        question is Question.Doubt -> OptionGrid(question.options, question.target, enabled, onIntent)
+        question is Question.Doubt -> OptionGrid(
+            options = question.options,
+            target = question.target,
+            enabled = enabled,
+            previousSetNumber = question.loadHints?.previousSetNumber,
+            onIntent = onIntent,
+        )
     }
 }
 
-/** Dos por fila, como en la maqueta: lo que vio el PC señalado y lo demás alrededor. */
+/**
+ * Dos por fila, como en la maqueta: lo que vio el PC señalado y lo demás alrededor. [previousSetNumber] es la N de
+ * «como en la serie N», si alguna respuesta la lleva.
+ */
 @Composable
 private fun OptionGrid(
     options: List<AnswerOption>,
     target: AnswerTarget,
     enabled: Boolean,
+    previousSetNumber: Int?,
     onIntent: (QuestionIntent) -> Unit,
 ) {
     // Igual de altos, como en la maqueta: la cifra o la palabra de cada uno, en una caja de la altura de la más grande,
     // y si alguno lleva nota, todos le guardan el sitio.
-    val notes = options.map { optionNote(it) }
+    val notes = options.map { optionNote(it, previousSetNumber) }
     val noteSlot = if (notes.any { it != null }) NO_NOTE else null
     val labelSp = options.maxOfOrNull { optionMaxSp(it.label) } ?: WORD_OPTION_SP
     val labelHeight = with(LocalDensity.current) { (labelSp * LABEL_BOX_EM).sp.toDp() }
@@ -473,10 +503,17 @@ private fun optionLabel(label: OptionLabel): String = when (label) {
 }
 
 @Composable
-private fun optionNote(option: AnswerOption): String? = when {
+private fun optionNote(
+    option: AnswerOption,
+    previousSetNumber: Int?,
+): String? = when {
     option.mark == OptionMark.COUNTED -> stringResource(R.string.strength_option_counted)
     option.mark == OptionMark.SEEN -> stringResource(R.string.strength_option_seen)
     option.mark == OptionMark.CURRENT -> stringResource(R.string.strength_option_current)
+    option.mark == OptionMark.ALTERNATIVE -> stringResource(R.string.strength_option_alternative)
+    // sin número no se dice de qué serie: no se propone (`AnswerOptions`), y si llegara, sin nota
+    option.mark == OptionMark.PREVIOUS ->
+        previousSetNumber?.let { stringResource(R.string.strength_option_previous, it) }
     option.label == OptionLabel.NotASet -> stringResource(R.string.strength_option_none_note)
     option.label == OptionLabel.Unmeasured -> stringResource(R.string.strength_option_unmeasured_note)
     option.label == OptionLabel.Choose -> stringResource(R.string.strength_option_choose_note)

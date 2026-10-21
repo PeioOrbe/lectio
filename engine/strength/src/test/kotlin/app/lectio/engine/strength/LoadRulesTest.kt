@@ -1,11 +1,17 @@
 package app.lectio.engine.strength
 
 import app.lectio.core.model.DiscSpec
+import app.lectio.core.model.DoubtKind
 import app.lectio.core.model.StrengthPreferences
+import app.lectio.engine.strength.StrengthFixtures.SECOND
+import app.lectio.engine.strength.StrengthFixtures.alternative
 import app.lectio.engine.strength.StrengthFixtures.disc
 import app.lectio.engine.strength.StrengthFixtures.reading
+import app.lectio.engine.strength.StrengthFixtures.thickness
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 
 /**
@@ -127,6 +133,102 @@ class LoadRulesTest : StringSpec({
         shouldThrow<IllegalArgumentException> { reading(listOf(0.0)) }
         shouldThrow<IllegalArgumentException> { reading(left = listOf(20.0), right = listOf(-20.0)) }
         shouldThrow<IllegalArgumentException> { reading(listOf(Double.NaN)) }
+    }
+
+    "la tarjeta solo cuenta en la lectura por color: la de por el grosor la manda a false y no se mira (capa C2a)" {
+        verdict(thickness(listOf(20.0, 10.0), atMicros = 0, confidence = 0.9)) shouldBe
+            LoadVerdict.Read(kg = 80.0, confidence = 0.9)
+        verdict(reading(listOf(20.0, 10.0), cardVisible = false)) shouldBe doubtful(80.0, LoadDoubt.CARD_NOT_VISIBLE)
+    }
+
+    "asimétrica por las sumas y no por las listas: {20, 5} frente a {15, 10} es la misma carga, 70 kg" {
+        verdict(reading(left = listOf(20.0, 5.0), right = listOf(15.0, 10.0))) shouldBe
+            LoadVerdict.Read(kg = 70.0, confidence = 0.9)
+        withClue("dudosa por otra cosa, se propone esa carga: la del lado izquierdo, que suma lo mismo") {
+            verdict(reading(left = listOf(20.0, 5.0), right = listOf(15.0, 10.0), confidence = 0.5)) shouldBe
+                doubtful(70.0, LoadDoubt.LOW_CONFIDENCE)
+        }
+        verdict(reading(left = listOf(20.0, 10.0), right = listOf(20.0, 5.0))) shouldBe
+            doubtful(null, LoadDoubt.ASYMMETRIC)
+    }
+
+    "lo que el protocolo dice malformado en los valores se rechaza, una regla por caso (protocol.md §3.1, 4 a 12)" {
+        // La lectura de load-grosor.json, que es buena: 60 kg poco seguros, 50 y 70 posibles, y un toque desde la
+        // anterior. Cada caso le cambia una sola cosa.
+        val good = LoadReading(
+            atMicros = 40 * SECOND,
+            leftKg = listOf(20.0),
+            rightKg = listOf(20.0),
+            confidence = 0.55,
+            referenceCardVisible = false,
+            method = LoadReading.METHOD_THICKNESS_V1,
+            alternatives = listOf(alternative(listOf(10.0, 5.0), 0.41), alternative(listOf(20.0, 5.0), 0.02)),
+            previous = PreviousReading(atMicros = 22 * SECOND, sameConfidence = 0.4),
+        )
+        val cases: List<Pair<String, () -> Any>> = listOf(
+            "4: un método vacío" to { good.copy(method = "") },
+            "5: cuatro alternativas" to {
+                good.copy(
+                    alternatives = listOf(
+                        alternative(listOf(10.0, 5.0), 0.1),
+                        alternative(listOf(20.0, 5.0), 0.05),
+                        alternative(listOf(10.0), 0.02),
+                        alternative(listOf(5.0), 0.01),
+                    ),
+                )
+            },
+            "6: un disco de una alternativa que no pesa" to { LoadAlternative(listOf(0.0), listOf(0.0), 0.41) },
+            "7: las probabilidades crecen" to {
+                good.copy(
+                    alternatives = listOf(alternative(listOf(10.0, 5.0), 0.02), alternative(listOf(20.0, 5.0), 0.41)),
+                )
+            },
+            "8: los dos lados de una alternativa no suman lo mismo" to {
+                LoadAlternative(listOf(10.0, 5.0), listOf(10.0), 0.41)
+            },
+            "9: dos alternativas suman lo mismo por lado" to {
+                good.copy(alternatives = listOf(alternative(listOf(10.0, 5.0), 0.41), alternative(listOf(15.0), 0.02)))
+            },
+            "10: una alternativa con la suma de lo leído" to {
+                good.copy(alternatives = listOf(alternative(listOf(15.0, 5.0), 0.41)))
+            },
+            "11: la confianza y las alternativas pasan de 1" to { good.copy(confidence = 0.6) },
+            "12: la lectura anterior no es de antes" to {
+                good.copy(previous = PreviousReading(atMicros = 40 * SECOND, sameConfidence = 0.4))
+            },
+        )
+        good.alternatives.size shouldBe 2
+        cases.forEach { (case, build) -> withClue(case) { shouldThrow<IllegalArgumentException> { build() } } }
+        withClue("6 y 12 tienen otra mitad: una probabilidad fuera de 0..1 y una confianza de «los mismos discos»") {
+            shouldThrow<IllegalArgumentException> { alternative(listOf(10.0, 5.0), 1.5) }
+            shouldThrow<IllegalArgumentException> { PreviousReading(atMicros = 22 * SECOND, sameConfidence = 1.2) }
+        }
+        withClue("10 con un solo lado leído: la suma es la de ese lado") {
+            shouldThrow<IllegalArgumentException> {
+                good.copy(rightKg = null, alternatives = listOf(alternative(listOf(15.0, 5.0), 0.41)))
+            }
+        }
+    }
+
+    "una asimetría leída con sus dos sumas como alternativas simétricas no es malformada: es lo que el PC debe decir" {
+        val uneven = reading(
+            left = listOf(20.0, 5.0),
+            right = listOf(20.0, 10.0),
+            confidence = 0.5,
+            cardVisible = false,
+            method = LoadReading.METHOD_THICKNESS_V1,
+            alternatives = listOf(alternative(listOf(20.0, 5.0), 0.25), alternative(listOf(20.0, 10.0), 0.2)),
+        )
+        verdict(uneven) shouldBe doubtful(null, LoadDoubt.LOW_CONFIDENCE, LoadDoubt.ASYMMETRIC)
+    }
+
+    "las pistas son de la carga: una duda de otra cosa no las lleva, y una de la carga puede ir sin ellas" {
+        val hints = LoadHints(alternativesKg = listOf(50.0), previousSetKg = 80.0, previousSetNumber = 2)
+        shouldThrow<IllegalArgumentException> {
+            DoubtDraft(DoubtKind.EXERCISE, 0.5, "SQUAT", emptySet(), loadHints = hints)
+        }
+        DoubtDraft(DoubtKind.LOAD, 0.5, "60", setOf(LoadDoubt.LOW_CONFIDENCE)).loadHints.shouldBeNull()
+        DoubtDraft(DoubtKind.LOAD, 0.5, "60", setOf(LoadDoubt.LOW_CONFIDENCE), hints).loadHints shouldBe hints
     }
 
     "una barra, un umbral o un inventario imposibles se rechazan" {

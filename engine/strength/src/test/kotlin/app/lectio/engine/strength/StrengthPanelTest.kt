@@ -62,6 +62,19 @@ class StrengthPanelTest : StringSpec({
         sessionId = sessionId,
     )
 
+    "una arrastrada con número es una carga sabida en el panel: tonelaje completo y candidata a la mejor (capa C2a)" {
+        val real = session("a", startedAt = Instant.parse("2026-10-14T18:00:00Z"))
+        val result = panel(
+            records(
+                real,
+                set(0, loadKg = 80.0, sessionId = "a"),
+                set(1, loadKg = 100.0, loadOrigin = LoadOrigin.CARRIED, sessionId = "a"),
+            ),
+        )
+        result[squat].bestByDay.map { it.best?.set?.id } shouldBe listOf("a-1")
+        result[squat].tonnageBySession.single().tonnage shouldBe Tonnage.Complete(kg = 900.0)
+    }
+
     "las sesiones del PC de pega no entran nunca, ni siendo definitivas" {
         val replay = session("r", startedAt = Instant.parse("2026-10-15T18:00:00Z"), analyzerId = "replay/guion-1")
         val real = session("a", startedAt = Instant.parse("2026-10-14T18:00:00Z"))

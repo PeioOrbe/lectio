@@ -9,10 +9,12 @@ import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthSetRecord
 import app.lectio.engine.strength.StrengthArbs.judgeCases
 import app.lectio.engine.strength.StrengthFixtures.SECOND
+import app.lectio.engine.strength.StrengthFixtures.alternative
 import app.lectio.engine.strength.StrengthFixtures.config
 import app.lectio.engine.strength.StrengthFixtures.reading
 import app.lectio.engine.strength.StrengthFixtures.rep
 import app.lectio.engine.strength.StrengthFixtures.set
+import app.lectio.engine.strength.StrengthFixtures.thickness
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
@@ -64,6 +66,9 @@ class SetJudgeTest : StringSpec({
 
     // 80 kg con la barra de 20, leída en el descanso, a los 45 s, con la tarjeta a la vista.
     val loaded = reading(listOf(20.0, 10.0), confidence = 0.9375, atMicros = 45 * SECOND)
+
+    // Lo que se propone en una duda de la carga de la serie 1: nada del PC, y la serie 0, de 60 kg, como anterior.
+    val afterFirst = LoadHints(alternativesKg = emptyList(), previousSetKg = 60.0, previousSetNumber = 1)
 
     "un ganador seguro, sus reps seguras y la barra leída: todo detectado y ninguna duda" {
         judge(reps(), listOf(loaded)) shouldBe SetJudgement(
@@ -151,22 +156,25 @@ class SetJudgeTest : StringSpec({
         judged.set.detectedLoadKg shouldBe 80.0
         judged.set.loadConfidence shouldBe 0.9375
         judged.set.discsRead shouldBe "20+10|20+10"
-        judged.doubts shouldBe listOf(DoubtDraft(DoubtKind.LOAD, 0.9375, "80", setOf(LoadDoubt.CARD_NOT_VISIBLE)))
+        judged.doubts shouldBe
+            listOf(DoubtDraft(DoubtKind.LOAD, 0.9375, "80", setOf(LoadDoubt.CARD_NOT_VISIBLE), afterFirst))
     }
 
     "un lado ilegible se propone con el otro; dos lados distintos no proponen nada; los discos, tal como se leyeron" {
         val oneSide = judge(reps(), listOf(loaded.copy(rightKg = null)))
         oneSide.set.discsRead shouldBe "20+10|?"
         oneSide.set.detectedLoadKg shouldBe 80.0
-        oneSide.doubts shouldBe listOf(DoubtDraft(DoubtKind.LOAD, 0.9375, "80", setOf(LoadDoubt.SIDE_UNREADABLE)))
+        oneSide.doubts shouldBe
+            listOf(DoubtDraft(DoubtKind.LOAD, 0.9375, "80", setOf(LoadDoubt.SIDE_UNREADABLE), afterFirst))
         val uneven = judge(reps(), listOf(loaded.copy(rightKg = listOf(20.0, 5.0))))
         uneven.set.discsRead shouldBe "20+10|20+5"
         uneven.set.detectedLoadKg.shouldBeNull()
-        uneven.doubts shouldBe listOf(DoubtDraft(DoubtKind.LOAD, 0.9375, null, setOf(LoadDoubt.ASYMMETRIC)))
+        uneven.doubts shouldBe
+            listOf(DoubtDraft(DoubtKind.LOAD, 0.9375, null, setOf(LoadDoubt.ASYMMETRIC), afterFirst))
     }
 
     "una barra sin lectura en su ventana: sin medir, sin discos y sin nada que proponer" {
-        val expected = listOf(DoubtDraft(DoubtKind.LOAD, null, null, setOf(LoadDoubt.NO_READING)))
+        val expected = listOf(DoubtDraft(DoubtKind.LOAD, null, null, setOf(LoadDoubt.NO_READING), afterFirst))
         // ninguna lectura, o solo una de antes del final de la serie anterior
         listOf(emptyList(), listOf(loaded.copy(atMicros = 20 * SECOND))).forEach { readings ->
             withClue(readings) {
@@ -214,7 +222,7 @@ class SetJudgeTest : StringSpec({
         judge(reps(exercise = null, confidence = 0.5)).doubts shouldBe listOf(
             DoubtDraft(DoubtKind.EXERCISE, 0.0, null, emptySet()),
             DoubtDraft(DoubtKind.REPS, 0.5, "5", emptySet()),
-            DoubtDraft(DoubtKind.LOAD, null, null, setOf(LoadDoubt.NO_READING)),
+            DoubtDraft(DoubtKind.LOAD, null, null, setOf(LoadDoubt.NO_READING), afterFirst),
         )
     }
 
@@ -230,7 +238,164 @@ class SetJudgeTest : StringSpec({
         val judged = judge(reps(), listOf(absurd))
         judged.set.detectedLoadKg.shouldBeNull()
         judged.set.discsRead shouldBe StrengthDoubtValues.encodeDiscs(absurd.leftKg, absurd.rightKg)
-        judged.doubts shouldBe listOf(DoubtDraft(DoubtKind.LOAD, 0.9375, null, setOf(LoadDoubt.NOT_IN_INVENTORY)))
+        judged.doubts shouldBe
+            listOf(DoubtDraft(DoubtKind.LOAD, 0.9375, null, setOf(LoadDoubt.NOT_IN_INVENTORY), afterFirst))
+    }
+
+    // La tabla de la carga con «los mismos discos» (capa C2a, docs/04 §9.9), con el umbral de 0,95. La serie 0, de
+    // barra, va de los 10 a los 30 s y se leyó a los 5 s (R0, 80 kg seguros); la serie 1 empieza al minuto, y su
+    // lectura, a los 45 s, dice cuánto confía el PC en que la pila no cambió desde R0.
+    val carryConfig = config(loadThreshold = 0.95)
+    val r0 = thickness(listOf(20.0, 10.0), atMicros = 5 * SECOND, confidence = 0.97)
+
+    fun barSet(
+        loadKg: Double? = 80.0,
+        loadOrigin: LoadOrigin = LoadOrigin.DETECTED,
+    ): StrengthSetRecord =
+        set(0, loadKg = loadKg, loadOrigin = loadOrigin, startMicros = 10 * SECOND, endMicros = 30 * SECOND)
+
+    fun carry(
+        reading: LoadReading,
+        previous: StrengthSetRecord? = barSet(),
+    ): SetJudgement = judge(
+        reps(),
+        readings = listOf(r0, reading),
+        previousSets = listOfNotNull(previous),
+        orderIndex = if (previous == null) 0 else 1,
+        config = carryConfig,
+    )
+
+    fun same(confidence: Double): PreviousReading = PreviousReading(atMicros = 5 * SECOND, sameConfidence = confidence)
+
+    fun at45(
+        side: List<Double>,
+        confidence: Double,
+        previous: PreviousReading?,
+        alternatives: List<LoadAlternative> = emptyList(),
+    ): LoadReading = thickness(side, 45 * SECOND, confidence, previous, alternatives)
+
+    "1: sin serie de barra anterior, lo que diga la lectura, como siempre" {
+        val judged = carry(at45(listOf(20.0, 10.0), 0.5, same(0.99)), previous = null)
+        judged.set.loadOrigin shouldBe LoadOrigin.UNMEASURED
+        judged.doubts.single().loadReasons shouldBe setOf(LoadDoubt.LOW_CONFIDENCE)
+        judged.doubts.single().loadHints shouldBe LoadHints(emptyList(), previousSetKg = null, previousSetNumber = null)
+    }
+
+    "2: leída y sin arrastre posible, detectada aunque la anterior llevara otra carga" {
+        val judged = carry(at45(listOf(20.0, 15.0), 0.97, same(0.40)))
+        judged.set.loadOrigin shouldBe LoadOrigin.DETECTED
+        judged.set.loadKg shouldBe 90.0
+        judged.doubts.shouldBeEmpty()
+    }
+
+    "3: leída, con arrastre posible y la anterior con la misma carga o sin ninguna: manda la lectura propia" {
+        val equal = carry(at45(listOf(20.0, 10.0), 0.97, same(0.99)))
+        equal.set.loadOrigin shouldBe LoadOrigin.DETECTED
+        equal.set.loadKg shouldBe 80.0
+        equal.set.loadConfidence shouldBe 0.97
+        val unknown = carry(at45(listOf(20.0, 15.0), 0.97, same(0.99)), barSet(null, LoadOrigin.UNMEASURED))
+        unknown.set.loadOrigin shouldBe LoadOrigin.DETECTED
+        unknown.set.loadKg shouldBe 90.0
+    }
+
+    "4: leída, con arrastre posible y la anterior con otra carga: las dos afirmaciones chocan, y se pregunta" {
+        val judged = carry(at45(listOf(20.0, 15.0), 0.97, same(0.99)))
+        judged.set.loadOrigin shouldBe LoadOrigin.UNMEASURED
+        judged.set.loadKg.shouldBeNull()
+        judged.set.detectedLoadKg shouldBe 90.0
+        judged.doubts shouldBe listOf(
+            DoubtDraft(
+                kind = DoubtKind.LOAD,
+                confidence = 0.97,
+                detected = "90",
+                loadReasons = setOf(LoadDoubt.CONTRADICTS_PREVIOUS),
+                loadHints = LoadHints(emptyList(), previousSetKg = 80.0, previousSetNumber = 1),
+            ),
+        )
+    }
+
+    "5: dudosa, con arrastre posible y la puerta abierta: los discos de la anterior, sin preguntar" {
+        val judged = carry(at45(listOf(20.0, 10.0), 0.5, same(0.99)))
+        judged.doubts.shouldBeEmpty()
+        judged.set.loadOrigin shouldBe LoadOrigin.CARRIED
+        judged.set.loadKg shouldBe 80.0
+        judged.set.detectedLoadKg shouldBe 80.0
+        withClue("la confianza es la del camino, «son los discos de la anterior», y no la de la lectura") {
+            judged.set.loadConfidence shouldBe 0.99
+        }
+        judged.set.discsRead shouldBe "20+10|20+10"
+        withClue("con la anterior por confirmar, también arrastrada, y sin número hasta que se conteste") {
+            val pending = carry(at45(listOf(20.0, 10.0), 0.5, same(0.99)), barSet(null, LoadOrigin.UNMEASURED))
+            pending.set.loadOrigin shouldBe LoadOrigin.CARRIED
+            pending.set.loadKg.shouldBeNull()
+            pending.doubts.shouldBeEmpty()
+        }
+    }
+
+    "6: dudosa, con arrastre posible y la puerta cerrada: ni lo leído ni sus alternativas son la anterior" {
+        val judged = carry(at45(listOf(20.0, 15.0), 0.5, same(0.99)))
+        judged.set.loadOrigin shouldBe LoadOrigin.UNMEASURED
+        judged.doubts.single().loadReasons shouldBe setOf(LoadDoubt.LOW_CONFIDENCE, LoadDoubt.CONTRADICTS_PREVIOUS)
+        judged.doubts.single().detected shouldBe "90"
+    }
+
+    "la puerta en el otro sentido: una alternativa con la carga de la anterior la abre, y sin método no se mira" {
+        val possible = carry(at45(listOf(20.0, 15.0), 0.5, same(0.99), listOf(alternative(listOf(20.0, 10.0), 0.3))))
+        possible.set.loadOrigin shouldBe LoadOrigin.CARRIED
+        possible.set.loadKg shouldBe 80.0
+        possible.set.detectedLoadKg shouldBe 90.0
+        val byColor = at45(listOf(20.0, 15.0), 0.5, same(0.99)).copy(method = null, referenceCardVisible = true)
+        carry(byColor).set.loadOrigin shouldBe LoadOrigin.CARRIED
+        withClue("ni sin ningún lado leído: no hay medida propia que lo descarte") {
+            carry(at45(listOf(20.0, 15.0), 0.5, same(0.99)).copy(leftKg = null, rightKg = null))
+                .set.loadOrigin shouldBe LoadOrigin.CARRIED
+        }
+    }
+
+    "7: dudosa y sin arrastre posible —un toque, un previous nulo o una lectura que no está—: como siempre" {
+        listOf(
+            "un toque" to at45(listOf(20.0, 10.0), 0.5, same(0.40)),
+            "sin comparar" to at45(listOf(20.0, 10.0), 0.5, previous = null),
+            "una lectura que no está" to
+                at45(listOf(20.0, 10.0), 0.5, PreviousReading(atMicros = 6 * SECOND, sameConfidence = 0.99)),
+        ).forEach { (case, reading) ->
+            withClue(case) {
+                val judged = carry(reading)
+                judged.set.loadOrigin shouldBe LoadOrigin.UNMEASURED
+                judged.doubts.single().loadReasons shouldBe setOf(LoadDoubt.LOW_CONFIDENCE)
+                judged.doubts.single().loadHints shouldBe
+                    LoadHints(emptyList(), previousSetKg = 80.0, previousSetNumber = 1)
+            }
+        }
+    }
+
+    "las pistas de una duda: las alternativas del PC por probabilidad, sin lo que ya se propone, y la anterior" {
+        val alternatives = listOf(alternative(listOf(10.0, 5.0), 0.3), alternative(listOf(20.0, 5.0), 0.1))
+        val judged = carry(at45(listOf(20.0), 0.5, same(0.40), alternatives))
+        judged.doubts.single().detected shouldBe "60"
+        judged.doubts.single().loadHints shouldBe
+            LoadHints(alternativesKg = listOf(50.0, 70.0), previousSetKg = 80.0, previousSetNumber = 1)
+    }
+
+    "unas dominadas o lo que no era una serie en medio se saltan: la anterior de barra es la de antes" {
+        listOf(
+            set(1, exercise = pullUp, loadKg = null, loadOrigin = LoadOrigin.BODY_WEIGHT),
+            set(1, exercise = null, exerciseOrigin = FieldOrigin.CORRECTED),
+        ).forEach { between ->
+            withClue(between) {
+                val middle = between.copy(startMicros = 35 * SECOND, endMicros = 40 * SECOND)
+                val reading = thickness(listOf(20.0, 10.0), 50 * SECOND, 0.5, same(0.99))
+                val judged = judge(
+                    reps(),
+                    readings = listOf(r0, reading),
+                    previousSets = listOf(barSet(), middle),
+                    orderIndex = 2,
+                    config = carryConfig,
+                )
+                judged.set.loadOrigin shouldBe LoadOrigin.CARRIED
+                judged.set.loadKg shouldBe 80.0
+            }
+        }
     }
 
     "una serie sin reps, con las reps desordenadas o con series de otra sesión, se rechaza" {

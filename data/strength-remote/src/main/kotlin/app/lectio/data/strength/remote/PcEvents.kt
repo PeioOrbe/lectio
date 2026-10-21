@@ -2,7 +2,9 @@ package app.lectio.data.strength.remote
 
 import app.lectio.core.model.StrengthExercise
 import app.lectio.domain.strength.PcEvent
+import app.lectio.engine.strength.LoadAlternative
 import app.lectio.engine.strength.LoadReading
+import app.lectio.engine.strength.PreviousReading
 import app.lectio.engine.strength.RepObservation
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -21,6 +23,12 @@ import kotlinx.serialization.json.JsonPrimitive
  * prueba en el PC (`pc/fuerza/fuerza/replay.py`), y lo que no lo cumple lanza `IllegalArgumentException`, igual que los
  * `require` de los constructores del motor. Las dos cosas acaban en [PcEvent.Malformed]: la sesión no lo usa y ya no
  * puede quedar definitiva con lo que se vio en vivo (contrato de la capa D, §1). Decidir eso no es de aquí.
+ *
+ * **Los tres campos de la lectura por el grosor** (capa C2a: `method`, `alternatives` y `previous`) son la excepción a
+ * «un campo que falta es malformado»: ausentes valen null o una lista vacía, como en la cabecera, porque los guiones de
+ * antes no los traen. La lista de sus malformaciones es **una sola** (`protocol.md` §3.1) y se reparte sin solaparse:
+ * aquí, los tipos —reglas 1 a 3—; en los constructores de `LoadReading`, `LoadAlternative` y `PreviousReading`, los
+ * valores —reglas 4 a 12—. Ninguna regla de más ni de menos en ningún sitio.
  */
 
 private const val TYPE_ANALYZER = "analyzer"
@@ -76,19 +84,43 @@ private fun EventFields.rep(): RepObservation = RepObservation(
     rangeOfMotionCm = optionalNumber("rangeOfMotionCm"),
 )
 
-/** Una lectura de los discos (`protocol.md` §3.4); el constructor rechaza un disco que no pesa y una confianza mala. */
+/**
+ * Una lectura de los discos (`protocol.md` §3.4). Los constructores del motor rechazan un disco que no pesa, una
+ * confianza mala y lo que §3.1 dice malformado en los valores de los tres campos de la lectura por el grosor.
+ *
+ * Esos tres, con sus tipos (§3.1, reglas 1 a 3): `method`, un texto; `alternatives`, una lista de objetos, cada uno con
+ * `leftKg` y `rightKg` —listas de números, nunca `null`— y `probability`, un número; y `previous`, un objeto con
+ * `atMicros`, un entero, y `sameConfidence`, un número. Ausentes o `null`, nada.
+ */
 private fun EventFields.load(): LoadReading = LoadReading(
     atMicros = micros("atMicros"),
     leftKg = discs("leftKg"),
     rightKg = discs("rightKg"),
     confidence = number("confidence"),
     referenceCardVisible = flag("referenceCardVisible"),
+    method = optional("method") { it.string() },
+    alternatives = optional("alternatives") { value ->
+        (value as? JsonArray)?.map { element ->
+            val alternative = EventFields((element as? JsonObject) ?: malformed("alternatives"))
+            LoadAlternative(
+                leftKg = alternative.discs("leftKg") ?: malformed("leftKg"),
+                rightKg = alternative.discs("rightKg") ?: malformed("rightKg"),
+                probability = alternative.number("probability"),
+            )
+        }
+    }.orEmpty(),
+    previous = optional("previous") { value ->
+        (value as? JsonObject)?.let(::EventFields)?.let { previous ->
+            PreviousReading(atMicros = previous.micros("atMicros"), sameConfidence = previous.number("sameConfidence"))
+        }
+    },
 )
 
 /**
  * Los campos de un evento, cada uno con su tipo exacto (`protocol.md` §3.4); el primero que no lo tiene lanza. **Un
  * campo que falta no es un campo nulo**: los que admiten `null` tienen que traerlo escrito, como pide el protocolo.
  */
+@Suppress("TooManyFunctions") // un lector por tipo de campo del protocolo, y uno para los que pueden faltar (§3.1)
 private class EventFields(private val message: JsonObject) {
     /** Un texto que no está vacío. */
     fun text(key: String): String = present(key).string()?.takeIf { it.isNotEmpty() } ?: malformed(key)
@@ -127,6 +159,15 @@ private class EventFields(private val message: JsonObject) {
         key: String,
         read: (JsonElement) -> T?,
     ): T? = present(key).let { value -> if (value is JsonNull) null else read(value) ?: malformed(key) }
+
+    /**
+     * Como [nullable], pero **un campo que falta también es null**: solo para los tres campos de la lectura por el
+     * grosor, que los guiones de antes no traen (§3.1).
+     */
+    fun <T : Any> optional(
+        key: String,
+        read: (JsonElement) -> T?,
+    ): T? = message[key]?.let { value -> if (value is JsonNull) null else read(value) ?: malformed(key) }
 }
 
 /** Un campo que falta o que no es de su tipo: el evento entero es [PcEvent.Malformed]. */

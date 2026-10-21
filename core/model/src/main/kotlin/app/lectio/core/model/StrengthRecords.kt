@@ -98,6 +98,20 @@ enum class LoadOrigin {
     CORRECTED,
     UNMEASURED,
     BODY_WEIGHT,
+
+    /**
+     * **Los mismos discos que la serie de barra anterior, según el PC** (capa C2a de la fase 12): su lectura propia no
+     * era segura, pero el PC dijo, con una confianza en el umbral, que la pila no había cambiado desde antes de esa
+     * serie. `loadKg` es la carga de esa serie y **cambia con ella**: si se contesta o se corrige, la suya también. Es
+     * null mientras esa serie está por confirmar o si quedó sin medir. `detectedLoadKg` es lo que propuso la lectura
+     * propia, y `loadConfidence`, la del camino de «los mismos discos» —el producto de sus `sameConfidence`—, no la de
+     * la lectura.
+     *
+     * **Sigue siendo [CARRIED] cuando el usuario la confirma**: que la miró lo dice su duda del usuario `CONFIRMED`, no
+     * el origen. Si pasara a [CONFIRMED], el tramo de series arrastradas se cortaría ahí, y corregir después la serie
+     * de la que salió no llegaría a las que la siguen. Va al final, como todo valor nuevo (G433).
+     */
+    CARRIED,
 }
 
 /**
@@ -187,8 +201,11 @@ enum class DoubtOutcome {
 }
 
 /**
- * Un peso de disco del inventario del usuario, con lo que hace falta para leerlo en la imagen (encargo §2:
- * dos de cada, de 5, 10, 15 y 20 kg, con su papel de color y diámetros y grosores distintos).
+ * Un peso de disco del inventario del usuario, con lo que hace falta para leerlo en la imagen (encargo §2: dos de
+ * cada, de 5, 10, 15 y 20 kg). Desde la capa C2a, el PC lee la carga por el **grosor** del canto de cada pila, con el
+ * diámetro común de los discos como regla: lo que necesita son [diameterMm] y [thicknessMm]. [colorName] y
+ * [colorArgb] son de la lectura por color de antes; se conservan tal cual —`cfg_discs` se lee con JSON estricto, y
+ * quitar una clave sería la v2 de `strength.db`— y ya no los usa nadie.
  *
  * Lo que no se ha medido es null, nunca un número de relleno: un diámetro inventado daría una escala inventada,
  * y con ella velocidades en cm/s que no lo son (docs/04 §9).
@@ -223,9 +240,14 @@ data class StrengthConfigSnapshot(
     val repDefinitionId: String,
     /**
      * Por debajo de estas confianzas, lo que dio el detector es dudoso y se pregunta 🟦. **Tres y no uno** (G720):
-     * el ejercicio sale de un modelo de postura, las reps de una trayectoria y la carga de unos colores, y no hay
-     * ninguna razón para que sus confianzas estén en la misma escala. Calibrarlas por separado con las sesiones
-     * reales de la capa C no tiene que costar una migración.
+     * el ejercicio sale de un modelo de postura, las reps de una trayectoria y la carga de lo que se lee en los discos,
+     * y no hay ninguna razón para que sus confianzas estén en la misma escala. Calibrarlas por separado con las
+     * sesiones reales de la capa C no tiene que costar una migración.
+     *
+     * El de la carga vale también para el producto de «los mismos discos» que arrastra la carga de una serie a la
+     * siguiente (capa C2a, `LoadOrigin.CARRIED`): las dos son probabilidades del mismo detector de que la carga dada
+     * sea la buena, y por eso no hay un cuarto umbral. Una sesión abierta antes de la C2a guarda el suyo, el de la
+     * lectura por color.
      */
     val exerciseDoubtThreshold: Double,
     val repDoubtThreshold: Double,
@@ -349,7 +371,10 @@ data class StrengthSetRecord(
     val repCount: Int,
     val repCountOrigin: FieldOrigin,
     val repCountConfidence: Double?,
-    /** null con [LoadOrigin.UNMEASURED] y con [LoadOrigin.BODY_WEIGHT]. */
+    /**
+     * null con [LoadOrigin.UNMEASURED], con [LoadOrigin.BODY_WEIGHT] y con una [LoadOrigin.CARRIED] cuya raíz —la
+     * serie de barra de la que sale— no tiene carga: por confirmar o sin medir.
+     */
     val loadKg: Double?,
     val loadOrigin: LoadOrigin,
     /** Lo que leyó el detector, aunque luego se corrigiera; null si no leyó nada. */

@@ -27,8 +27,8 @@ import org.robolectric.annotation.GraphicsMode
  * `SessionLog.of` sobre las filas de la maqueta: el definitivo con sus nueve series, sus orígenes, lo atenuado y sus
  * clips; «Ver clip» pidiéndose, sin PC y abierto; «Corregir esta serie» eligiendo qué y con las reps; uno provisional y
  * poco fiable con lo que la maqueta no enseñaba; uno sin analizar; uno que no está y uno que no se puede armar; con
- * la letra al 200 %; y, desde la capa C, uno con preguntas que quedan y contestando una. El vídeo del clip es una caja
- * vacía: Robolectric no reproduce nada.
+ * la letra al 200 %; y, desde la capa C, uno con preguntas que quedan y contestando una; y desde la C2a, «Las cargas de
+ * esta sesión» con su cuenta. El vídeo del clip es una caja vacía: Robolectric no reproduce nada.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = TABLET)
@@ -152,6 +152,17 @@ class SessionLogScreenshotTest {
     @Test
     fun conLetraGrande() {
         capture("log_large_font", ready(), fontScale = LARGE_FONT_SCALE)
+    }
+
+    /**
+     * «Las cargas de esta sesión» (capa C2a), armada por [LoadReviews] sobre el registro de la maqueta —cinco cargas
+     * leídas y una sin medir, con «Poner la carga»—, con la cuenta del motor encima (`SessionLog.loadAudit`): cinco
+     * que el detector dio por seguras, ninguna revisada todavía.
+     */
+    @Test
+    fun lasCargasDeEstaSesion() {
+        val log = mockupLog()
+        capture("log_review", ready().copy(review = LoadReviews.of(log), audit = log.loadAudit))
     }
 
     private fun ready() = SessionLogUiState(LogContent.Ready(logView(mockupLog())))

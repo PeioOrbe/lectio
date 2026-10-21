@@ -46,6 +46,20 @@ class AnswerStrengthDoubt(private val recorder: StrengthRecorder) {
         ?: DoubtAnswer.NoSuchSet
 
     /**
+     * «Las cargas de hoy» (capa C2a): «Están bien» sobre las series [setIds] de [sessionId], las que el usuario dio por
+     * revisadas. De cada una con carga detectada o arrastrada, sin duda de la carga pendiente y sin confirmar ya con
+     * esa carga, una duda del usuario `CONFIRMED` (`LiveCore.confirmLoads`). **Igual con la sesión en vivo que contra
+     * lo escrito**: «Sesión terminada» y el registro de la sesión, donde se revisan las que deja la pasada del fichero.
+     * Devuelve lo que hizo cada confirmación; vacía si la sesión no existe.
+     */
+    suspend fun confirmLoads(
+        sessionId: String,
+        setIds: List<String>,
+    ): List<DoubtAnswer> = liveOf(sessionId)?.confirmLoads(setIds)
+        ?: storedOf(sessionId)?.confirmLoads(setIds)
+        ?: emptyList()
+
+    /**
      * La duda [doubtId] de [sessionId] se enseña: su `askedAt`, la primera vez y solo si sigue pendiente. Con la sesión
      * en vivo, por ella; sin ella —en el registro, las que dejó la pasada del fichero—, contra lo escrito.
      */

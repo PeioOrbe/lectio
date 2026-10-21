@@ -348,8 +348,10 @@ private fun QuestionBody(
 }
 
 /**
- * La carga: la cifra grande con su origen debajo —«leído en los discos antes de empezar», «carga por confirmar»…— o,
- * sin cifra, una línea que lo dice —«carga sin medir», «con tu peso, 72,5 kg»—.
+ * La carga: la cifra grande con su origen debajo —«leído en los discos antes de empezar», «carga por confirmar», o la
+ * arrastrada de la serie de barra anterior (capa C2a), «los mismos discos que antes»— o, sin cifra, una línea que lo
+ * dice —«carga sin medir», «con tu peso, 72,5 kg»—. Mientras se graba, la vista en vivo no trae las demás series, así
+ * que una arrastrada no dice de qué número viene.
  */
 @Composable
 private fun LoadBlock(

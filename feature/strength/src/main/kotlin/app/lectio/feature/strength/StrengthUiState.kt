@@ -7,6 +7,7 @@ import app.lectio.domain.strength.CameraUnavailableException
 import app.lectio.domain.strength.PcState
 import app.lectio.domain.strength.PreflightWarnings
 import app.lectio.domain.strength.UploadProgress
+import app.lectio.engine.strength.DiscWidthCheck
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -153,6 +154,9 @@ sealed interface RecentSessions {
  * @property pc lo que respondió el PC la última vez que se le preguntó; null mientras se pregunta.
  * @property starting «Grabar» está preparando la cámara y abriendo el directo: no se puede volver a tocar, y atrás
  *   espera (`StrengthRoute`).
+ * @property discsMissing a los discos de los ajustes les falta lo que el PC necesita para leer la carga —el diámetro,
+ *   el grosor de algún peso, o un mismo diámetro para todos— (`DiscWidths.check`, capa C2a): un aviso, que no impide
+ *   grabar.
  */
 data class StrengthUiState(
     val viewfinder: ViewfinderState = ViewfinderState.PERMISSION_NEEDED,
@@ -162,6 +166,7 @@ data class StrengthUiState(
     val starting: Boolean = false,
     val startFailure: StartFailure? = null,
     val recent: RecentSessions = RecentSessions.Loading,
+    val discsMissing: Boolean = false,
 ) {
     /** Sin permiso de cámara no se graba (§6.1); con la cámara sin abrir, sí se intenta: lo dirá `prepare`. */
     val canRecord: Boolean
@@ -270,6 +275,14 @@ internal object StrengthMapping {
         showing -> ViewfinderState.SHOWING
         else -> ViewfinderState.OPENING
     }
+
+    /**
+     * Si a los discos les falta algo para que el PC lea la carga (`DiscWidths.check`): el diámetro, el grosor de algún
+     * peso que se puede cargar, o un mismo diámetro para todos. Las parejas que el ancho no separa no cuentan: con
+     * ellas el PC lee, y lo que no separe lo pregunta.
+     */
+    fun discsMissing(check: DiscWidthCheck): Boolean =
+        check.diameterMissing || check.diametersDiffer || check.thicknessMissingKg.isNotEmpty()
 
     /** La batería de [percent] con los avisos de `StrengthPreflight`, que deciden qué es «poca». */
     fun battery(

@@ -11,6 +11,7 @@ import app.lectio.domain.strength.LivePhase
 import app.lectio.domain.strength.LiveSignal
 import app.lectio.domain.strength.LiveView
 import app.lectio.engine.strength.LoadDoubt
+import app.lectio.engine.strength.LoadHints
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -52,10 +53,10 @@ class LivePanelsTest : StringSpec({
         val seen = setRecord(loadKg = null, loadOrigin = LoadOrigin.UNMEASURED, detectedLoadKg = 100.0)
         val nothing = setRecord(loadKg = null, loadOrigin = LoadOrigin.UNMEASURED, detectedLoadKg = null)
 
-        LiveLoads.provisional(seen, null) shouldBe LoadView.ToConfirm(100.0)
-        LiveLoads.provisional(nothing, null) shouldBe LoadView.ToConfirm(null)
+        LiveLoads.provisional(seen, null, listOf(seen), emptySet()) shouldBe LoadView.ToConfirm(100.0)
+        LiveLoads.provisional(nothing, null, listOf(nothing), emptySet()) shouldBe LoadView.ToConfirm(null)
         withClue("cerrada y sin contestar, sin medir: no un número") {
-            LiveLoads.closed(seen, null) shouldBe LoadView.Unmeasured
+            LiveLoads.closed(seen, null, listOf(seen), emptySet()) shouldBe LoadView.Unmeasured
         }
     }
 
@@ -66,9 +67,9 @@ class LivePanelsTest : StringSpec({
             loadOrigin = LoadOrigin.BODY_WEIGHT,
             detectedLoadKg = null,
         )
-        LiveLoads.provisional(pullUps, liveView(LivePhase.Waiting, bodyWeightKg = 72.5).bodyWeight) shouldBe
-            LoadView.BodyWeight(72.5)
-        LiveLoads.closed(pullUps, null) shouldBe LoadView.BodyWeight(null)
+        val bodyWeight = liveView(LivePhase.Waiting, bodyWeightKg = 72.5).bodyWeight
+        LiveLoads.provisional(pullUps, bodyWeight, listOf(pullUps), emptySet()) shouldBe LoadView.BodyWeight(72.5)
+        LiveLoads.closed(pullUps, null, listOf(pullUps), emptySet()) shouldBe LoadView.BodyWeight(null)
     }
 
     "en el descanso: completas solo si se midieron las dos marcas, y nunca de unas reps sin confirmar" {
@@ -132,6 +133,78 @@ class LivePanelsTest : StringSpec({
             nothing.options.map { it.answer } shouldContainExactly listOf(null, StrengthDoubtValues.UNMEASURED)
             nothing.options.first().label shouldBe OptionLabel.Choose
         }
+    }
+
+    "la carga con pistas: lo visto, «también posible» y «como en la serie N», por kg; sin pistas, las de antes" {
+        val doubt = doubtRecord(DoubtKind.LOAD, "60")
+        val hints = LoadHints(alternativesKg = listOf(50.0, 70.0), previousSetKg = 80.0, previousSetNumber = 2)
+        val hinted = rested(liveDoubt(doubt, setOf(LoadDoubt.LOW_CONFIDENCE), hints = hints))
+
+        withClue("la primera alternativa y la de la serie anterior ganan a la segunda y a las vecinas; van por kg") {
+            hinted.options.map { it.answer } shouldContainExactly listOf("60", "50", "80", null)
+            hinted.options.map { it.mark } shouldContainExactly
+                listOf(OptionMark.SEEN, OptionMark.ALTERNATIVE, OptionMark.PREVIOUS, null)
+        }
+        hinted.loadHints shouldBe hints
+        withClue("sin pistas —tras la pasada del fichero o leída de la base—, lo visto y las vecinas, como antes") {
+            rested(liveDoubt(doubt)).options.map { it.answer } shouldContainExactly listOf("60", "50", "70", null)
+        }
+        withClue("sin nada visto: la de la serie anterior, «Elegir» y «Sin medir»") {
+            val nothing = rested(liveDoubt(doubtRecord(DoubtKind.LOAD, null), hints = hints))
+            nothing.options.map { it.answer } shouldContainExactly listOf("80", null, StrengthDoubtValues.UNMEASURED)
+            nothing.options.first().mark shouldBe OptionMark.PREVIOUS
+        }
+    }
+
+    "una arrastrada dice de qué serie viene; sin carga, «por confirmar» o «sin medir» según la duda de esa serie" {
+        val root = setRecord(id = "raiz", orderIndex = 0, loadKg = null, loadOrigin = LoadOrigin.UNMEASURED)
+        val pullUps = setRecord(
+            id = "dominadas",
+            orderIndex = 1,
+            exercise = StrengthExercise.PULL_UP,
+            loadKg = null,
+            loadOrigin = LoadOrigin.BODY_WEIGHT,
+        )
+        val carried = setRecord(id = "arrastrada", orderIndex = 2, loadKg = null, loadOrigin = LoadOrigin.CARRIED)
+        val sets = listOf(root, pullUps, carried)
+
+        LiveLoads.closed(carried, null, sets, pendingLoadSetIds = setOf(root.id)) shouldBe
+            LoadView.CarriedWithoutLoad(fromSetNumber = 1, final = false)
+        withClue("la raíz sin pregunta pendiente quedó sin medir: lo dice su duda, igual en serie que cerrada") {
+            LiveLoads.closed(carried, null, sets, emptySet()) shouldBe LoadView.CarriedWithoutLoad(1, final = true)
+            LiveLoads.provisional(carried, null, sets, emptySet()) shouldBe LoadView.CarriedWithoutLoad(1, final = true)
+        }
+        val known = carried.copy(loadKg = 80.0)
+        LiveLoads.closed(known, null, sets, emptySet()) shouldBe LoadView.Carried(80.0, fromSetNumber = 1)
+        withClue("sin las demás series, como mientras se graba, no se dice de qué número viene") {
+            LiveLoads.closed(known, null, listOf(known), emptySet()) shouldBe LoadView.Carried(80.0, null)
+        }
+        withClue("al corregir la carga de la raíz, la pregunta dice qué series cambian con ella") {
+            val open = Overlay.Correction(root.id, DoubtKind.LOAD, reps = 5)
+            LivePanels.correction(root, open, CONFIG, sets).carriedNumbers shouldContainExactly listOf(3)
+        }
+    }
+
+    "en el descanso, la duda de la raíz que se vuelve a preguntar: sin su número, con las series que cuelgan de ella" {
+        val carried = setRecord(orderIndex = 2, loadKg = null, loadOrigin = LoadOrigin.CARRIED)
+        val rootDoubt = liveDoubt(doubtRecord(DoubtKind.LOAD, "60", setId = "raiz"), alsoFor = listOf(3))
+
+        val question = (LivePanels.panel(liveView(rest(carried, doubt = rootDoubt)), null, null) as LivePanel.Rest)
+            .question.shouldBeInstanceOf<Question.Doubt>()
+        withClue("la raíz no es la serie del descanso, y la vista en vivo no trae su número") {
+            question.number.shouldBeNull()
+        }
+        question.exercise shouldBe ExerciseView(StrengthExercise.SQUAT, unconfirmed = false)
+        question.alsoForSetNumbers shouldContainExactly listOf(3)
+    }
+
+    "las listas de números: «2», «2 y 3», «2, 3, 4 y 5», con la pareja al final y la coma delante" {
+        val pair = { first: String, second: String -> "$first y $second" }
+        val more = { item: String, rest: String -> "$item, $rest" }
+
+        joinedList(listOf("2"), pair, more) shouldBe "2"
+        joinedList(listOf("2", "3"), pair, more) shouldBe "2 y 3"
+        joinedList(listOf("2", "3", "4", "5"), pair, more) shouldBe "2, 3, 4 y 5"
     }
 
     "la duda del ejercicio: los tres y «Ninguno: no era una serie», con lo que vio el PC señalado" {

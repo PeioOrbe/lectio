@@ -61,19 +61,53 @@ internal object StrengthFixtures {
         thicknessMm = null,
     )
 
+    /**
+     * Una lectura de los discos: de fábrica, por color —sin método— y con la tarjeta a la vista; con [method], la de
+     * por el grosor (capa C2a), con sus [alternatives] y su [previous].
+     */
+    @Suppress("LongParameterList") // cada campo de la lectura, con su nombre; cada test pone solo los suyos
     fun reading(
         left: List<Double>?,
         right: List<Double>? = left,
         confidence: Double = 0.9,
         cardVisible: Boolean = true,
         atMicros: Long = 0,
+        method: String? = null,
+        alternatives: List<LoadAlternative> = emptyList(),
+        previous: PreviousReading? = null,
     ): LoadReading = LoadReading(
         atMicros = atMicros,
         leftKg = left,
         rightKg = right,
         confidence = confidence,
         referenceCardVisible = cardVisible,
+        method = method,
+        alternatives = alternatives,
+        previous = previous,
     )
+
+    /** La lectura por el grosor del PC de la capa C2a: sin tarjeta, que no mira. */
+    fun thickness(
+        side: List<Double>?,
+        atMicros: Long,
+        confidence: Double,
+        previous: PreviousReading? = null,
+        alternatives: List<LoadAlternative> = emptyList(),
+    ): LoadReading = reading(
+        left = side,
+        confidence = confidence,
+        cardVisible = false,
+        atMicros = atMicros,
+        method = LoadReading.METHOD_THICKNESS_V1,
+        alternatives = alternatives,
+        previous = previous,
+    )
+
+    /** Una alternativa simétrica: [side] a cada lado. */
+    fun alternative(
+        side: List<Double>,
+        probability: Double,
+    ): LoadAlternative = LoadAlternative(leftKg = side, rightKg = side, probability = probability)
 
     @Suppress("LongParameterList") // cada campo que decide un total, con su nombre; cada test pone solo los suyos
     fun set(

@@ -20,7 +20,15 @@ data class StrengthPreferences(
     val setClosingPauseMillis: Int = 15_000,
     val exerciseDoubtThreshold: Double = 0.80,
     val repDoubtThreshold: Double = 0.80,
-    val loadDoubtThreshold: Double = 0.80,
+    /**
+     * El umbral de la carga 🟦 (capa C2a). La confianza del PC en la carga es una **probabilidad**: con 0,80, una de
+     * cada cinco lecturas «seguras» justo en el umbral podría estar mal, y el criterio 1 de la fase pide cero cargas
+     * mal leídas entre las seguras en unas cien. El mismo umbral vale para el producto de «los mismos discos»
+     * (`LoadOrigin.CARRIED`): las dos son probabilidades del mismo detector de que la carga dada sea la buena. Se
+     * guarda en un campo nuevo de `strength_settings.pb` —el de antes era de la lectura por color, otra escala
+     * (G720)—, así que toda tableta toma este en la sesión siguiente.
+     */
+    val loadDoubtThreshold: Double = 0.95,
     val maxRestDoubts: Int = 3,
     val reconciliationToleranceMillis: Int = 2_000,
     val barWeightKg: Double = 20.0,
@@ -97,7 +105,7 @@ data class StrengthPreferences(
         /** Las fórmulas del 1RM que el motor conoce. Un id que no esté aquí vuelve a la de Epley. */
         val ONE_RM_FORMULAS: Set<String> = setOf(StrengthDefinitions.EPLEY_V1)
 
-        /** Los discos del usuario (encargo §2): dos de cada peso, sin color ni medidas hasta que los fotografíe. */
+        /** Los discos del usuario (encargo §2): dos de cada peso, sin color ni medidas hasta que los mida. */
         val DEFAULT_DISCS: List<DiscSpec> = listOf(20.0, 15.0, 10.0, 5.0).map { kg ->
             DiscSpec(weightKg = kg, count = 2, colorName = "", colorArgb = null, diameterMm = null, thicknessMm = null)
         }

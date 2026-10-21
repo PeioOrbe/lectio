@@ -20,6 +20,7 @@ import app.lectio.domain.strength.LiveSet
 import app.lectio.domain.strength.LiveView
 import app.lectio.domain.strength.PcEvent
 import app.lectio.engine.strength.LoadDoubt
+import app.lectio.engine.strength.LoadHints
 import app.lectio.engine.strength.LoadReading
 import app.lectio.engine.strength.RepObservation
 
@@ -81,12 +82,16 @@ fun rep(
     ),
 )
 
-/** Una lectura de los discos en [at]; de fábrica, 80 kg con la barra de 20, los dos lados iguales y la tarjeta. */
+/**
+ * Una lectura de los discos en [at]; de fábrica, 80 kg con la barra de 20, los dos lados iguales y la tarjeta, y
+ * **segura** con el umbral de fábrica, que desde la capa C2a es 0,95: por eso 0,97 y no el 0,93 de antes, que ahora se
+ * preguntaría (contrato C2a §9.2).
+ */
 fun load(
     at: Long,
     left: List<Double>? = listOf(20.0, 10.0),
     right: List<Double>? = left,
-    confidence: Double = 0.93,
+    confidence: Double = 0.97,
     cardVisible: Boolean = true,
 ): PcEvent.Load = PcEvent.Load(LoadReading(at, left, right, confidence, cardVisible))
 
@@ -169,12 +174,17 @@ fun doubtRecord(
     reaskOf = null,
 )
 
-/** Una duda como la enseña la sesión en vivo: con sus razones si es de la carga y su puesto en el tope. */
+/**
+ * Una duda como la enseña la sesión en vivo: con sus razones si es de la carga y su puesto en el tope; y, de la carga,
+ * las pistas del PC y las series arrastradas que cuelgan de la suya (capa C2a).
+ */
 fun liveDoubt(
     doubt: StrengthDoubtRecord,
     reasons: Set<LoadDoubt> = emptySet(),
     ordinal: Int? = 1,
-): LiveDoubt = LiveDoubt(doubt, reasons, ordinal)
+    hints: LoadHints? = null,
+    alsoFor: List<Int> = emptyList(),
+): LiveDoubt = LiveDoubt(doubt, reasons, ordinal, loadHints = hints, alsoForSetNumbers = alsoFor)
 
 /** La vista de la sesión en vivo en [phase], con el congelado de fábrica. */
 fun liveView(

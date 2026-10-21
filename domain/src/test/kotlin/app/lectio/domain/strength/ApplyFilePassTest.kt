@@ -5,6 +5,7 @@ import app.lectio.core.model.DoubtMoment
 import app.lectio.core.model.DoubtOutcome
 import app.lectio.core.model.DoubtRaisedBy
 import app.lectio.core.model.FieldOrigin
+import app.lectio.core.model.LoadOrigin
 import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthLinkMode
 import app.lectio.core.model.StrengthRegistryState
@@ -197,6 +198,39 @@ class ApplyFilePassTest : StringSpec({
         world.filePass() shouldBe FilePassOutcome.Ran(mapOf("s1" to SessionFilePass.DEFINITIVE))
         world.liveStore.setsOfSession("s1").single().repCount shouldBe 2
         world.sessions.row("s1").analyzerId shouldBe ANALYZER.id
+    }
+
+    "reproduce las arrastradas: cada serie se juzga con las de antes ya contestadas, como en el directo (capa C2a)" {
+        val world = uploadedWorld()
+        // En vivo, la carga de la 1 era dudosa y el usuario dijo 80 en su descanso.
+        world.liveStore.seedSet(
+            liveSet(start = 4 * SECOND, detected = 3).copy(loadKg = 80.0, loadOrigin = LoadOrigin.CONFIRMED),
+        )
+        world.liveStore.seedDoubt(answered("carga", DoubtKind.LOAD, detected = "80", answer = "80"))
+        world.analyzed(
+            thick(3 * SECOND, confidence = 0.5),
+            rep(4 * SECOND),
+            rep(6_800_000),
+            rep(9_600_000),
+            PcEvent.Progress(30 * SECOND),
+            thick(35 * SECOND, confidence = 0.5, sameAs = 3 * SECOND),
+            rep(40 * SECOND),
+            rep(42_800_000),
+            END,
+        )
+
+        world.filePass() shouldBe FilePassOutcome.Ran(mapOf("s1" to SessionFilePass.DEFINITIVE))
+
+        val (first, second) = world.liveStore.setsOfSession("s1")
+        first.id shouldBe "viva"
+        first.loadOrigin shouldBe LoadOrigin.CONFIRMED
+        first.loadKg shouldBe 80.0
+        withClue("la 2 lleva los discos de la 1, ya contestada: arrastrada con su carga, sin preguntar") {
+            second.loadOrigin shouldBe LoadOrigin.CARRIED
+            second.loadKg shouldBe 80.0
+            second.loadConfidence shouldBe 0.99
+            world.liveStore.doubtsOfSession("s1").map { it.id } shouldContainExactly listOf("carga")
+        }
     }
 
     "nada con el modo de prueba: ni sesiones suyas, ni su PC, ni un análisis suyo" {
