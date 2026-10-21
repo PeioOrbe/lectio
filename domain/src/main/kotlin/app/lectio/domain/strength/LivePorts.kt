@@ -52,14 +52,27 @@ sealed interface PcEvent {
 
 /**
  * `strength.db` vista por la sesión en vivo (docs/03 §7): las series, sus reps y sus dudas. Escrituras puntuales, como
- * [StrengthSessionRepository], porque la subida escribe la misma sesión a la vez. **Durante la grabación solo escribe
- * aquí el actor de la sesión** (`LiveSession`), que es quien ordena las respuestas y los eventos.
+ * [StrengthSessionRepository], porque la subida escribe la misma sesión a la vez y la pasada de las definitivas, los
+ * clips de las mismas series. **Durante la grabación solo escribe aquí el actor de la sesión** (`LiveSession`), que es
+ * quien ordena las respuestas y los eventos.
  */
 @Suppress("TooManyFunctions") // un puerto por agregado: lo que la sesión en vivo escribe y lee de su sesión
 interface StrengthLiveStore {
     /**
+     * El analizador de la sesión, **en cuanto llega el primero** y aunque todavía no tenga ninguna serie; con uno ya
+     * puesto, nada (L2-9, G722). Así una sesión analizada sin series no se toma por una sin analizar, y una del modo de
+     * prueba sin series se sabe que lo es. Uno en conflicto (G762) no cambia lo escrito.
+     */
+    suspend fun setAnalyzerIfNone(
+        sessionId: String,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    )
+
+    /**
      * Una serie cerrada, sus reps y sus dudas, en **una transacción**; y, si la sesión todavía no tiene analizador, el
-     * de esta serie, que es el que dio todas las que tiene (G722).
+     * de esta serie, que es el que dio todas las que tiene (G722): normalmente ya lo tiene, desde que llegó
+     * ([setAnalyzerIfNone]), y esto queda por si aquella escritura falló.
      */
     suspend fun closeSet(
         set: StrengthSetRecord,
@@ -69,7 +82,14 @@ interface StrengthLiveStore {
         analyzerThresholdsHash: String,
     )
 
-    /** La fila entera de una serie que ya existe, con una respuesta aplicada. */
+    /**
+     * Una respuesta aplicada a una serie que ya existe: **solo lo que una respuesta puede cambiar** (`AnswerRules`) —el
+     * ejercicio, las reps y la carga con sus orígenes, y lo leído de la carga—, sacado de [set] (L1-1). **Nunca toca
+     * `clipName` ni `clipSha256`**, que los escribe a la vez la pasada de las definitivas, **ni sus instantes**, lo que
+     * detectó el PC de las reps o sus confianzas, aunque [set] los traiga distintos: la serie que trae una respuesta es
+     * la copia en memoria de la sesión en vivo, que nació sin clip, y escribirla entera borraría el que se guardó
+     * después. Sobre una serie que no está no hace nada.
+     */
     suspend fun updateSet(set: StrengthSetRecord)
 
     suspend fun insertDoubt(doubt: StrengthDoubtRecord)

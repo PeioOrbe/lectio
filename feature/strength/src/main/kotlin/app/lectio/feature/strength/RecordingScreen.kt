@@ -312,7 +312,10 @@ private fun RestBody(
     }
 }
 
-/** Una pregunta sobre la serie del descanso: la duda, con cuándo se vuelve a preguntar y cuál es; o la corrección. */
+/**
+ * Una pregunta sobre la serie del descanso: la duda, con cuándo se vuelve a preguntar y cuál es; o la corrección. Sus
+ * botones no responden parando ni mientras se guarda una respuesta (L6-1).
+ */
 @Composable
 private fun QuestionBody(
     question: Question,
@@ -321,7 +324,7 @@ private fun QuestionBody(
 ) {
     QuestionPanel(
         question = question,
-        enabled = !state.stopping,
+        enabled = !state.stopping && !state.saving,
         failed = state.answerFailed,
         onIntent = { onIntent(RecordingIntent.Ask(it)) },
         modifier = Modifier.padding(top = 24.dp),
@@ -372,8 +375,14 @@ private fun LoadBlock(
 }
 
 /**
- * Lo de abajo: en serie y en el descanso, lo que pasa con el enlace y la cámara; lo que dice atrás, si se tocó; y el
- * botón de parar, con «Corregir esta serie» al lado en el descanso.
+ * Lo de abajo: en serie y en el descanso, lo que pasa con el enlace y la cámara; lo que dice atrás, si se tocó; y la
+ * fila de los botones: «Corregir esta serie» en el descanso sin pregunta, y el de parar.
+ *
+ * **El botón de parar es uno solo y no se mueve** (L6-4): está siempre en el mismo sitio del árbol y de la pantalla, la
+ * mitad derecha de la fila, haya o no «Corregir esta serie» en la izquierda. El panel cambia solo —la serie se cierra
+ * tras su pausa, una rep abre la siguiente, se contesta la última duda del descanso—, y puede hacerlo mientras se
+ * mantiene pulsado: en otra rama del árbol Compose lo descartaría con su espera a medias, y más ancho o más estrecho el
+ * dedo podría quedar fuera de él. En los dos casos, al soltar no se habría parado nada y la grabación seguiría.
  */
 @Composable
 private fun Bottom(
@@ -392,20 +401,25 @@ private fun Bottom(
         if (state.backHint && !state.stopping) {
             Centered(stringResource(R.string.strength_back_hint), NOTE_SP)
         }
-        val stop = { onIntent(RecordingIntent.Stop) }
-        if (panel is LivePanel.Rest && panel.question == null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                OutlinedButton(
-                    onClick = { onIntent(RecordingIntent.CorrectSet) },
-                    enabled = !state.stopping,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = HOLD_HEIGHT_DP.dp),
-                ) { Text(stringResource(R.string.strength_correct_set), style = buttonStyle()) }
-                HoldToStopButton(enabled = !state.stopping, onStop = stop, modifier = Modifier.weight(1f))
+        val correctable = panel is LivePanel.Rest && panel.question == null
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // la mitad izquierda está siempre, con «Corregir esta serie» o vacía: es lo que deja quieto el de parar
+            Box(Modifier.weight(1f)) {
+                if (correctable) {
+                    OutlinedButton(
+                        onClick = { onIntent(RecordingIntent.CorrectSet) },
+                        enabled = !state.stopping,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = HOLD_HEIGHT_DP.dp),
+                    ) { Text(stringResource(R.string.strength_correct_set), style = buttonStyle()) }
+                }
             }
-        } else {
-            HoldToStopButton(enabled = !state.stopping, onStop = stop, modifier = Modifier.fillMaxWidth())
+            HoldToStopButton(
+                enabled = !state.stopping,
+                onStop = { onIntent(RecordingIntent.Stop) },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

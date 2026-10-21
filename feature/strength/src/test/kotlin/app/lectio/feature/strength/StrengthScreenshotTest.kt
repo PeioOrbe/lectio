@@ -84,6 +84,18 @@ class StrengthScreenshotTest {
         )
     }
 
+    /** El PC de pega: responde, se graba con directo («Grabar»), y la tarjeta avisa de lo que no hace con él (L4-2). */
+    @Test
+    fun elPcEnModoDePrueba() {
+        capture("strength_replay", live().copy(pc = PcState.Replay))
+    }
+
+    /** El 403 del PC: no admite la red de la tableta, y se arregla en el PC (L4-3). */
+    @Test
+    fun elPcNoAdmiteLaRedDeLaTableta() {
+        capture("strength_network_rejected", live().copy(pc = PcState.NetworkRejected))
+    }
+
     @Test
     fun empezando() {
         capture("strength_starting", live().copy(starting = true))

@@ -23,6 +23,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +54,18 @@ import app.lectio.core.model.StrengthDoubtValues
  * congelado y «sin medir».
  *
  * Al enseñar una duda lo dice una vez ([QuestionIntent.Shown]): es cuando se apunta que se preguntó.
+ *
+ * **Un doble toque no contesta la pregunta que aparece debajo** (L6-1). Las preguntas de una serie salen una detrás de
+ * otra en el mismo sitio y con botones del mismo tamaño, y elegir qué se corrige o tocar «Otra» cambia los botones sin
+ * escribir nada: el segundo toque de un doble toque —el rebote de un dedo sudado, o repetir porque el primero no dio
+ * ninguna señal— caería en lo nuevo. Así que:
+ * - Sus botones **no aceptan toques hasta [CHOICE_ARM_MILLIS] 🟦 después de que aparezca lo que se elige**
+ *   ([choiceKey]: otra pregunta, «Otra» abierto o cerrado, o qué se corrige; no una rep más en el selector, que se toca
+ *   seguida a propósito). No se atenúan mientras: lo que se ve no cambia, solo se ignora el toque que llega demasiado
+ *   pronto para haber leído nada.
+ * - La pantalla los **desactiva mientras se guarda** una respuesta ([enabled]).
+ * - Cada respuesta **dice a qué pregunta iba** ([QuestionIntent.Answer.target]), y el ViewModel la descarta si ya no
+ *   es la que se enseña: es el toque que salió de lo viejo y llegó cuando ya estaba lo nuevo.
  */
 @Composable
 internal fun QuestionPanel(
@@ -61,6 +78,8 @@ internal fun QuestionPanel(
     if (question is Question.Doubt) {
         LaunchedEffect(question.doubtId) { onIntent(QuestionIntent.Shown(question.doubtId)) }
     }
+    val armed = rememberArmed(choiceKey(question))
+    val choose: (QuestionIntent) -> Unit = { intent -> if (armed) onIntent(intent) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val label = when (question) {
             is Question.Doubt -> setLabel(question.number, question.exercise)
@@ -70,7 +89,7 @@ internal fun QuestionPanel(
         Text(questionText(question), style = questionStyle())
         if (question is Question.Doubt) DoubtDetail(question)
         Spacer(Modifier.size(12.dp))
-        Answers(question, enabled, onIntent)
+        Answers(question, enabled, choose)
         if (failed) {
             Text(
                 stringResource(R.string.strength_question_failed),
@@ -80,6 +99,52 @@ internal fun QuestionPanel(
         }
     }
 }
+
+/**
+ * Lo que se elige en una pregunta, para el bloqueo de sus botones ([rememberArmed], L6-1): **otra cosa que elegir** es
+ * otra duda, «Otra» abierto o cerrado, u otra respuesta a «¿Qué corriges?»; «una menos» o «una más» del selector no lo
+ * son, porque se tocan seguidas a propósito.
+ */
+internal sealed interface ChoiceKey {
+    data class Doubt(
+        val doubtId: String,
+        val other: Boolean,
+    ) : ChoiceKey
+
+    data class Correction(
+        val setId: String,
+        val kind: DoubtKind?,
+    ) : ChoiceKey
+}
+
+/** Lo que se elige ahora en [question] ([ChoiceKey]). */
+internal fun choiceKey(question: Question): ChoiceKey = when (question) {
+    is Question.Doubt -> ChoiceKey.Doubt(question.doubtId, other = question.picker != null)
+    is Question.Correction -> ChoiceKey.Correction(question.setId, question.kind)
+}
+
+/**
+ * Si lo que apareció con [key] ya acepta toques: no hasta [CHOICE_ARM_MILLIS] después, y otra vez desde cero en cuanto
+ * [key] cambia (L6-1). Se cuenta en el reloj de fotogramas de Compose (`withFrameMillis`), como «Mantén pulsado para
+ * parar», y no con `delay`: es la espera de un dedo, no la presentación de nada que se mida (CLAUDE.md, regla 4).
+ */
+@Composable
+internal fun rememberArmed(key: Any): Boolean {
+    var armed by remember(key) { mutableStateOf(false) }
+    LaunchedEffect(key) {
+        val shownAt = withFrameMillis { it }
+        var now = shownAt
+        while (now - shownAt < CHOICE_ARM_MILLIS) now = withFrameMillis { it }
+        armed = true
+    }
+    return armed
+}
+
+/**
+ * Lo que tarda en aceptar toques lo que acaba de aparecer en una pregunta 🟦 (L6-1): más que lo que separa los dos
+ * toques de un doble toque o el rebote de un dedo, y menos de lo que se tarda en leer la pregunta y elegir.
+ */
+internal const val CHOICE_ARM_MILLIS = 400L
 
 /** Lo que vio el PC, por qué duda y, si lo es, que la sesión es poco fiable. */
 @Composable
@@ -97,7 +162,10 @@ private fun DoubtDetail(question: Question.Doubt) {
     }
 }
 
-/** Las respuestas: el selector abierto, qué se corrige, o los botones grandes de la duda. */
+/**
+ * Las respuestas: el selector abierto, qué se corrige, o los botones grandes de la duda. Cada respuesta va a la
+ * pregunta de [Question.target], que solo falta mientras se elige qué se corrige, y entonces no hay respuestas.
+ */
 @Composable
 private fun Answers(
     question: Question,
@@ -108,18 +176,19 @@ private fun Answers(
         is Question.Doubt -> question.picker
         is Question.Correction -> question.picker
     }
+    val target = question.target
     when {
-        picker is Picker.Reps -> RepsPicker(picker, enabled, onIntent)
-        picker is Picker.Loads -> LoadsPicker(picker, enabled, onIntent)
-        question is Question.Correction && question.kind == null -> {
+        picker is Picker.Reps && target != null -> RepsPicker(picker, target, enabled, onIntent)
+        picker is Picker.Loads && target != null -> LoadsPicker(picker, target, enabled, onIntent)
+        question is Question.Correction && target == null -> {
             KindChoices(question.kinds, enabled, onIntent)
             BackButton(enabled, onIntent)
         }
-        question is Question.Correction -> {
-            OptionGrid(question.options, enabled, onIntent)
+        question is Question.Correction && target != null -> {
+            OptionGrid(question.options, target, enabled, onIntent)
             BackButton(enabled, onIntent)
         }
-        question is Question.Doubt -> OptionGrid(question.options, enabled, onIntent)
+        question is Question.Doubt -> OptionGrid(question.options, question.target, enabled, onIntent)
     }
 }
 
@@ -127,6 +196,7 @@ private fun Answers(
 @Composable
 private fun OptionGrid(
     options: List<AnswerOption>,
+    target: AnswerTarget,
     enabled: Boolean,
     onIntent: (QuestionIntent) -> Unit,
 ) {
@@ -149,7 +219,9 @@ private fun OptionGrid(
                         enabled = enabled,
                         modifier = Modifier.weight(1f),
                         labelHeight = labelHeight,
-                    ) { onIntent(option.answer?.let(QuestionIntent::Answer) ?: QuestionIntent.Other) }
+                    ) {
+                        onIntent(option.answer?.let { QuestionIntent.Answer(it, target) } ?: QuestionIntent.Other)
+                    }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
@@ -188,6 +260,7 @@ private fun KindChoices(
 @Composable
 private fun RepsPicker(
     picker: Picker.Reps,
+    target: AnswerTarget,
     enabled: Boolean,
     onIntent: (QuestionIntent) -> Unit,
 ) {
@@ -222,7 +295,7 @@ private fun RepsPicker(
                     .heightIn(min = BUTTON_HEIGHT_DP.dp),
             ) { Text(stringResource(R.string.strength_picker_back), style = buttonStyle()) }
             Button(
-                onClick = { onIntent(QuestionIntent.Answer(StrengthDoubtValues.encodeReps(picker.value))) },
+                onClick = { onIntent(QuestionIntent.Answer(StrengthDoubtValues.encodeReps(picker.value), target)) },
                 enabled = enabled,
                 modifier = Modifier
                     .weight(1f)
@@ -236,6 +309,7 @@ private fun RepsPicker(
 @Composable
 private fun LoadsPicker(
     picker: Picker.Loads,
+    target: AnswerTarget,
     enabled: Boolean,
     onIntent: (QuestionIntent) -> Unit,
 ) {
@@ -251,7 +325,7 @@ private fun LoadsPicker(
                         enabled = enabled,
                         minHeight = LOAD_CHIP_HEIGHT_DP.dp,
                         modifier = Modifier.weight(1f),
-                    ) { onIntent(QuestionIntent.Answer(StrengthDoubtValues.encodeLoad(kg))) }
+                    ) { onIntent(QuestionIntent.Answer(StrengthDoubtValues.encodeLoad(kg), target)) }
                 }
                 repeat(LOADS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -265,7 +339,7 @@ private fun LoadsPicker(
                 enabled = enabled,
                 minHeight = LOAD_CHIP_HEIGHT_DP.dp,
                 modifier = Modifier.weight(1f),
-            ) { onIntent(QuestionIntent.Answer(StrengthDoubtValues.UNMEASURED)) }
+            ) { onIntent(QuestionIntent.Answer(StrengthDoubtValues.UNMEASURED, target)) }
             OutlinedButton(
                 onClick = { onIntent(QuestionIntent.Back) },
                 enabled = enabled,

@@ -145,9 +145,11 @@ private fun PanelBody(
 }
 
 /**
- * «Mejor serie de cada día», con su gráfico y la etiqueta de la mejor del periodo, que es la del 1RM; sin ninguna
- * sesión definitiva del ejercicio, lo dice. Los días que se entrenó sin ninguna carga medida no tienen punto, y se dice
- * cuántos.
+ * «Mejor serie de cada día», con su gráfico y la etiqueta de la mejor del periodo, que es la del 1RM. Sin ninguna
+ * sesión definitiva del ejercicio, lo dice; y **solo entonces** (L2-7): con días de definitivas sin ninguna serie que
+ * se pueda comparar, decir «ninguna sesión definitiva» sería falso, y se dice solo lo de esos días. Esos días —sin la
+ * carga medida, sin ninguna rep o con algo «sin confirmar»— no tienen punto, y se dice cuántos, sin culpar a la carga,
+ * que no siempre es lo que falta (L2-1).
  */
 @Composable
 private fun BestCard(
@@ -162,10 +164,10 @@ private fun BestCard(
         val unknown = data.bestByDay.size - known
         val locale = screenLocale()
         val best = data.oneRepMax?.from
-        if (known == 0) {
-            Body(stringResource(R.string.strength_panel_best_empty, name))
-        } else {
-            BestByDayChart(
+        when {
+            data.bestByDay.isEmpty() -> Body(stringResource(R.string.strength_panel_best_empty, name))
+            // con días de definitivas y ninguno con punto, no hay gráfico, y lo dice la frase de debajo
+            known > 0 -> BestByDayChart(
                 days = data.bestByDay,
                 highlight = best?.date,
                 highlightLabel = best?.let {

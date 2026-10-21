@@ -18,11 +18,13 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 /**
- * Ordenar lo de una sesión definitiva (contrato de la capa E, §3.3; G767), paso a paso: los clips, el borrado en el PC
- * solo con todos, el de la tableta solo después; con `NoRecording` o algún `missing`, nada borrado y la sesión a
- * `PENDING`; nada mientras se graba, ni al empezar ni a mitad; «Grabar» la cancela; y un fallo a mitad no deshace nada.
+ * Ordenar lo de una sesión definitiva (contrato de la capa E, §3.3; G767), paso a paso: los clips —también los de las
+ * que no eran una serie—, el borrado en el PC solo con todos, el de la tableta solo después; con `NoRecording` o algún
+ * `missing`, nada borrado y la sesión a `PENDING`; nada mientras se graba, ni al empezar ni a mitad; «Grabar» la
+ * cancela; y un fallo a mitad no deshace nada. Y lo que no se ordena nunca (revisión de la fase): una definitiva sin
+ * ninguna serie (L1-3), ni nada con el modo de prueba delante (L4-2).
  *
- * El PC de pega corta lo que se le pide salvo que se le diga otra cosa, y la base es la misma por los dos puertos.
+ * El PC de mentira corta lo que se le pide salvo que se le diga otra cosa, y la base es la misma por los dos puertos.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TidyDefinitiveSessionsTest : StringSpec({
@@ -49,7 +51,10 @@ class TidyDefinitiveSessionsTest : StringSpec({
         row().videoDeletedAt.shouldBeNull()
     }
 
-    "los clips de las que no tienen, menos la que no era una serie; el PC borra la suya, y después la tableta" {
+    // Cambia con la revisión de la fase (L1-3): la que no era una serie se quedaba sin clip, y su grabación se borraba;
+    // pero «no era una serie» se corrige después desde el registro, y esa serie volvía a contar sin vídeo en ningún
+    // sitio. Ahora se pide el suyo como el de cualquier otra.
+    "los clips de las que no tienen, también la que no era una serie; el PC borra la suya, y después la tableta" {
         val world = world(
             strengthSet("d1", 0, clip = true),
             strengthSet("d1", 1),
@@ -60,12 +65,14 @@ class TidyDefinitiveSessionsTest : StringSpec({
         world.tidy() shouldBe TidyOutcome.Ran(mapOf("d1" to SessionTidy.DELETED))
         val asked = world.link.clipRequests.single()
         asked.first shouldBe "d1"
-        asked.second.map { it.setId } shouldContainExactly listOf("d1-1", "d1-3")
-        asked.second[1] shouldBe
+        asked.second.map { it.setId } shouldContainExactly listOf("d1-1", "d1-2", "d1-3")
+        asked.second[2] shouldBe
             ClipRequest("d1-3", orderIndex = 3, startMicros = 360 * SECOND, endMicros = 380 * SECOND)
         world.set(1).clipName shouldBe "20261016_200000-serie-02.mp4"
-        world.set(3).clipSha256 shouldBe clipFor(asked.second[1]).sha256
-        world.set(2).clipName.shouldBeNull()
+        world.set(3).clipSha256 shouldBe clipFor(asked.second[2]).sha256
+        withClue("la que no era una serie, con su clip: si se corrige después, tiene su vídeo") {
+            world.set(2).clipName shouldBe "20261016_200000-serie-03.mp4"
+        }
         world.link.recordingDeletes shouldContainExactly listOf("d1")
         world.files.deletes shouldContainExactly listOf("d1.lfz")
         world.files.bytesOf("d1.lfz").shouldBeNull()
@@ -161,16 +168,36 @@ class TidyDefinitiveSessionsTest : StringSpec({
         world.set(2).clipName.shouldNotBeNull()
     }
 
-    "una sesión sin series va directa al borrado, sin pedir clips; y una con solo las que no lo eran, igual" {
+    // Cambia de sentido con la revisión de la fase (L1-3). Una definitiva sin ninguna serie iba directa al borrado, y
+    // una con solo las que no lo eran, sin pedir clips. Pero si el detector no vio nada —el usuario fuera de cuadro, la
+    // cámara movida—, su grabación es lo único que queda de la sesión, y ninguna corrección puede añadirle series: no
+    // se ordena. Y las que no eran una serie se pueden volver series desde el registro: piden su clip antes de borrar.
+    "una definitiva sin ninguna serie no se ordena; una con solo las que no lo eran pide sus clips y después borra" {
         val empty = world()
-        empty.tidy() shouldBe TidyOutcome.Ran(mapOf("d1" to SessionTidy.DELETED))
+        empty.tidy() shouldBe TidyOutcome.NotRun(TidySkip.NOTHING_TO_DO)
+        withClue("ni se le pregunta al PC: no hay nada que ordenar") { empty.link.hellos.shouldBeEmpty() }
         empty.link.clipRequests.shouldBeEmpty()
-        empty.link.recordingDeletes shouldContainExactly listOf("d1")
-        empty.files.bytesOf("d1.lfz").shouldBeNull()
+        empty.nothingDeleted()
 
         val notSets = world(strengthSet("d1", 0, notASet = true))
         notSets.tidy() shouldBe TidyOutcome.Ran(mapOf("d1" to SessionTidy.DELETED))
-        notSets.link.clipRequests.shouldBeEmpty()
+        notSets.link.clipRequests.single().second.map { it.setId } shouldContainExactly listOf("d1-0")
+        notSets.set(0).clipName shouldBe "20261016_200000-serie-01.mp4"
+        notSets.files.bytesOf("d1.lfz").shouldBeNull()
+    }
+
+    "con el PC de pega delante no se pide ningún clip ni se borra nada, aunque lo pida quien no lo miró (L4-2)" {
+        val world = world(strengthSet("d1", 0))
+        world.link.helloAnswer = REPLAY_PC_HELLO
+        world.tidy() shouldBe TidyOutcome.NotRun(TidySkip.REPLAY)
+        world.link.clipRequests.shouldBeEmpty()
+        world.nothingDeleted()
+        world.set(0).clipName.shouldBeNull()
+
+        withClue("con el de verdad, sí") {
+            world.link.helloAnswer = REAL_PC_HELLO
+            world.tidy() shouldBe TidyOutcome.Ran(mapOf("d1" to SessionTidy.DELETED))
+        }
     }
 
     "no corre mientras se graba o se empieza a grabar: ni empieza, ni sigue" {

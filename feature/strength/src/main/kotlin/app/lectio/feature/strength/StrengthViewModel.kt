@@ -34,18 +34,19 @@ import kotlinx.coroutines.launch
  *
  * Lo que hace al pasar a primer plano ([onResume]), y por qué ahí:
  * - **Si hay una grabación en curso, va a ella** y no hace nada más: la sección se puede volver a abrir con la
- *   grabación en marcha —el acceso directo de Lectio dev recrea la actividad (G704)—, y la pantalla de grabación es la
- *   única desde la que se para.
+ *   grabación en marcha —el acceso directo de Lectio dev la abre encima de lo que haya, con la actividad viva (G704,
+ *   L6-2)—, y la pantalla de grabación es la única desde la que se para.
  * - **Cierra las interrumpidas** (`CloseInterruptedStrengthSessions`, por [StrengthRecordingHost.closeInterrupted]),
  *   que es lo que el contrato pide al abrir la sección: las que dejó el proceso al morir y la que no se pudo parar.
  * - **Pregunta al PC** (`PcStatus`) y mira la batería y el espacio (`StrengthPreflight`): avisos que no impiden nada.
- * - **Si el PC responde, sube lo pendiente** (§4.4), una a la vez y de la más vieja a la más nueva, en este ViewModel y
- *   no en el proceso: **solo con la sección abierta**, porque un fichero de gigas en segundo plano pide un servicio en
- *   primer plano, que es de la capa E. La pasada sigue con «Sesión terminada» o «El PC» encima —esta entrada sigue en
- *   la pila— y acaba al cerrar la sección, al tocar «Grabar» —el directo necesita la Wi-Fi— o cuando el PC deja de
- *   responder. Con la app en segundo plano sigue solo mientras el sistema deje vivo el proceso: no hay servicio en
- *   primer plano que la sostenga. Lo que se corta a mitad no se pierde: la subida es reanudable y el PC guarda lo que
- *   le llega.
+ * - **Si responde el PC de verdad, sube lo pendiente** (§4.4), una a la vez y de la más vieja a la más nueva, en este
+ *   ViewModel y no en el proceso: **solo con la sección abierta**, porque un fichero de gigas en segundo plano pide un
+ *   servicio en primer plano, que es de la capa E. La pasada sigue con «Sesión terminada» o «El PC» encima —esta
+ *   entrada sigue en la pila— y acaba al cerrar la sección, al tocar «Grabar» —el directo necesita la Wi-Fi— o cuando
+ *   el PC deja de responder. Con la app en segundo plano sigue solo mientras el sistema deje vivo el proceso: no hay
+ *   servicio en primer plano que la sostenga. Lo que se corta a mitad no se pierde: la subida es reanudable y el PC
+ *   guarda lo que le llega. **Al modo de prueba no se le sube nada, ni se le ordena** ([takesUploads], L4-2): aunque
+ *   responda, no es el de verdad, y las sesiones de verdad se quedarían en su carpeta.
  * - **Y detrás, ordena lo de las sesiones definitivas** (`TidyDefinitiveSessions`, capa E, G768): sus clips en el PC
  *   y, con todos, el borrado de la grabación entera, en el PC y en la tableta. Va **después** de la subida, en la misma
  *   pasada: las dos hablan con el mismo PC, y cortar clips de gigas mientras se suben otros gigas no le hace bien a
@@ -225,7 +226,7 @@ class StrengthViewModel internal constructor(
             quietly { host.closeInterrupted() }
             val pc = quietly { pcStatus() } ?: PcState.Unreachable
             local.update { it.copy(pc = pc) }
-            if (pc == PcState.Responds) uploadPending()
+            if (pc.takesUploads()) uploadPending()
         }
     }
 

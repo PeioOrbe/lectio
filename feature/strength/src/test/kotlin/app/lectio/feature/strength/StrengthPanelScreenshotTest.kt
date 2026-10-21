@@ -3,7 +3,9 @@ package app.lectio.feature.strength
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.model.StrengthExercise
+import app.lectio.engine.strength.DayBest
 import app.lectio.engine.strength.StrengthPanel
+import app.lectio.engine.strength.Tonnage
 import java.time.ZoneOffset
 import org.junit.Rule
 import org.junit.Test
@@ -37,6 +39,19 @@ class StrengthPanelScreenshotTest {
     @Test
     fun sinNingunaSesionDefinitiva() {
         capture("panel_no_definitive", provisionalOnlyPanel(), StrengthExercise.SQUAT)
+    }
+
+    /**
+     * Tres días de dominadas en sesiones definitivas y ninguno con una serie que se pueda comparar: sin gráfico, sin
+     * «ninguna sesión definitiva», y la frase de los días sin punto (L2-7, L2-1).
+     */
+    @Test
+    fun diasDefinitivosSinNingunaSerieQueComparar() {
+        val pullUps = emptyPanel(StrengthExercise.PULL_UP).copy(
+            bestByDay = PANEL_DAYS.takeLast(3).map { DayBest(it, best = null) },
+            tonnageBySession = PANEL_DAYS.takeLast(3).map { tonnage(it, Tonnage.Incomplete(missingSets = 2), true) },
+        )
+        capture("panel_no_comparable_day", panel(definitive = 3, pullUps = pullUps), StrengthExercise.PULL_UP)
     }
 
     @Test

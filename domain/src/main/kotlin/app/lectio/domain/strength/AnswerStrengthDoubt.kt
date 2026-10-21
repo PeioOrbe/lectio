@@ -12,7 +12,9 @@ import app.lectio.core.model.DoubtKind
  *   y la que ordena una respuesta frente a la rep que llega a la vez. Tiene las lecturas de los discos en memoria.
  * - **Sin ella** —el proceso murió, o ya se salió de «Sesión terminada»—, directamente contra `StrengthLiveStore`, con
  *   las series y las dudas que haya escritas y **sin lecturas**: pasar unas dominadas a una barra deja entonces una
- *   duda de la carga sin nada que proponer, y al final, porque ya no hay descanso.
+ *   duda de la carga sin nada que proponer, y al final, porque ya no hay descanso. **Esa duda es del usuario** (L2-3):
+ *   no la abrió el detector, que sí tenía lecturas, sino la corrección sin ellas, así que no cuenta para el tope, ni
+ *   para «poco fiable», ni entre las dudas del PC, y el registro no la tiene por una de las del final.
  *
  * Una respuesta a una duda que ya no está pendiente no hace nada ([DoubtAnswer.NotPending]): dos toques contestan una
  * vez. Una respuesta que no está en la forma canónica de su duda es un fallo de quien llama
@@ -48,7 +50,10 @@ class AnswerStrengthDoubt(private val recorder: StrengthRecorder) {
         recorder.active.value?.live?.takeIf { it.sessionId == sessionId }
             ?: recorder.lastStopped.value?.takeIf { it.sessionId == sessionId }
 
-    /** Lo escrito de [sessionId], para contestar sin sesión en vivo: ya terminada y sin lecturas. null si no existe. */
+    /**
+     * Lo escrito de [sessionId], para contestar sin sesión en vivo: ya terminada y sin lecturas, así que lo que abra
+     * una respuesta es del usuario (`LiveCore`, L2-3). null si no existe.
+     */
     private suspend fun storedOf(sessionId: String): LiveCore? {
         val session = recorder.sessions.session(sessionId) ?: return null
         val store = recorder.liveStore
@@ -58,6 +63,14 @@ class AnswerStrengthDoubt(private val recorder: StrengthRecorder) {
             unreliable = session.unreliable,
             finished = true,
         )
-        return LiveCore(sessionId, session.config, ledger, store, recorder.clock, recorder.ids)
+        return LiveCore(
+            sessionId = sessionId,
+            config = session.config,
+            ledger = ledger,
+            store = store,
+            clock = recorder.clock,
+            ids = recorder.ids,
+            live = false,
+        )
     }
 }

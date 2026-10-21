@@ -245,6 +245,36 @@ class UploadPendingRecordingTest : StringSpec({
         }
     }
 
+    "al PC de pega no se le sube nada aunque se lo pidan, ni a uno que no contesta como el de verdad (L4-2)" {
+        listOf(
+            REPLAY_PC_HELLO to UploadSkip.REPLAY,
+            REAL_PC_HELLO.copy(authorized = false) to UploadSkip.PC_UNAVAILABLE,
+            REAL_PC_HELLO.copy(protocol = 2) to UploadSkip.PC_UNAVAILABLE,
+            PcHello.NotLectio to UploadSkip.PC_UNAVAILABLE,
+            PcHello.Unreachable to UploadSkip.PC_UNAVAILABLE,
+            PcHello.NetworkRejected to UploadSkip.PC_UNAVAILABLE,
+        ).forEach { (hello, reason) ->
+            val rig = Rig()
+            rig.link.helloAnswer = hello
+            withClue("$hello") {
+                val before = rig.sessions.all()
+                rig.upload("u1") shouldBe UploadOutcome.NotAttempted(reason)
+                withClue("ni un intento contado, ni la sesión DONE en la carpeta del modo de prueba") {
+                    rig.sessions.all() shouldBe before
+                }
+                rig.link.puts.shouldBeEmpty()
+                rig.link.completes.shouldBeEmpty()
+                rig.link.hellos.size shouldBe 1
+            }
+        }
+        withClue("con el de verdad, sí: el saludo va antes que nada") {
+            val rig = Rig()
+            rig.upload("u1") shouldBe UploadOutcome.Uploaded
+            rig.link.hellos shouldContainExactly listOf(LAN_PAIRING.endpoint to LAN_PAIRING.token)
+            rig.row.uploadState shouldBe StrengthUploadState.DONE
+        }
+    }
+
     "el tamaño de un trozo, de fábrica, es 8 MiB: por debajo de los 64 que admite el protocolo" {
         UploadPendingRecording.CHUNK_BYTES shouldBe 8 * 1024 * 1024
     }

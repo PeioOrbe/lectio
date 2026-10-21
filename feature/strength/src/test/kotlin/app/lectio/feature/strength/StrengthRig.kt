@@ -231,6 +231,11 @@ class FakeSessions : StrengthSessionRepository {
 
     override suspend fun openSessions(): List<StrengthSessionRecord> = rows.value.values.filter { it.endedAt == null }
 
+    /** Como `StrengthDao.closedPendingUploads`: las cerradas en `PENDING`, de la más antigua a la más reciente. */
+    override suspend fun closedPendingUploads(): List<StrengthSessionRecord> = rows.value.values
+        .filter { it.endedAt != null && it.uploadState == StrengthUploadState.PENDING }
+        .sortedWith(compareBy({ it.startedAt }, { it.id }))
+
     override fun observeRecent(limit: Int): Flow<List<StrengthSessionRecord>> =
         rows.map { all -> all.values.sortedByDescending { it.startedAt }.take(limit) }
 
@@ -280,7 +285,8 @@ class FakeSessions : StrengthSessionRepository {
 
 /**
  * Las series, las reps y las dudas de la sesión en vivo, en memoria y con las reglas de `StrengthDao`: el analizador
- * se pone solo si la sesión no tiene ninguno, y lo de la sesión se escribe en la misma fila que guarda [sessions].
+ * se pone solo si la sesión no tiene ninguno, una respuesta escribe solo lo que puede cambiar —el clip guardado se
+ * queda (L1-1)—, y lo de la sesión se escribe en la misma fila que guarda [sessions].
  */
 @Suppress("TooManyFunctions") // un doble del puerto entero
 class FakeLiveStore(
@@ -350,8 +356,41 @@ class FakeLiveStore(
         }
     }
 
+    /** Como el `UPDATE` de Room: solo si no tiene ninguno, y sobre una sesión que no está, nada. */
+    override suspend fun setAnalyzerIfNone(
+        sessionId: String,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    ) {
+        if (sessions.session(sessionId) == null) return
+        sessions.change(sessionId) { session ->
+            if (session.analyzerId == null) {
+                session.copy(analyzerId = analyzerId, analyzerThresholdsHash = analyzerThresholdsHash)
+            } else {
+                session
+            }
+        }
+    }
+
+    /**
+     * Como `StrengthDao.answerSet`: de [set], solo las nueve columnas que puede cambiar una respuesta, sobre la serie
+     * que hay; el clip, los instantes, lo detectado de las reps y las confianzas, como estaban. Sobre una que no está,
+     * nada.
+     */
     override suspend fun updateSet(set: StrengthSetRecord) {
-        sets.value += set.id to set
+        sets.value[set.id]?.let { stored ->
+            sets.value += set.id to stored.copy(
+                exercise = set.exercise,
+                exerciseOrigin = set.exerciseOrigin,
+                repCount = set.repCount,
+                repCountOrigin = set.repCountOrigin,
+                loadKg = set.loadKg,
+                loadOrigin = set.loadOrigin,
+                detectedLoadKg = set.detectedLoadKg,
+                loadConfidence = set.loadConfidence,
+                discsRead = set.discsRead,
+            )
+        }
         changed()
     }
 

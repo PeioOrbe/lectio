@@ -13,7 +13,10 @@ import app.lectio.core.database.entity.StrengthSessionDetail
 import app.lectio.core.database.entity.StrengthSessionEntity
 import app.lectio.core.database.entity.StrengthSessionWithSets
 import app.lectio.core.database.entity.StrengthSetEntity
+import app.lectio.core.model.FieldOrigin
+import app.lectio.core.model.LoadOrigin
 import app.lectio.core.model.StrengthEndReason
+import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthUploadState
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -164,16 +167,34 @@ interface StrengthDao {
         lastAttemptAt: Instant?,
     ): Int
 
+    /**
+     * Las sesiones **cerradas** con la subida `PENDING`, de la más antigua a la más reciente, todas y sin tope: las que
+     * `CloseInterruptedStrengthSessions` mira por si su grabación ya no está en la tableta —restaurada en otra, por
+     * ejemplo—, que entonces se da por perdida sin esperar al PC (L5-3). Una abierta no sale: su fichero es de la
+     * grabación.
+     */
+    @Query(
+        """
+        SELECT * FROM strength_session WHERE endedAt IS NOT NULL AND uploadState = 'PENDING'
+        ORDER BY startedAt, id
+        """,
+    )
+    suspend fun closedPendingUploads(): List<StrengthSessionEntity>
+
     // --- la sesión en vivo (fase 12, capa D, G759) ---
-    // Lo que escribe la sesión en vivo mientras se graba, al parar y al contestar después: cada serie al cerrarse, con
-    // sus reps y sus dudas; las respuestas, fila a fila; y el final. De la sesión, como en la capa B, solo sus columnas
-    // —el analizador, `unreliable`, el registro—, porque la subida escribe la misma fila a la vez. En el SQL los enums
-    // van por su nombre, que es como los guarda Room (G433). Nada de esto cambia el esquema ni el `1.json`.
+    // Lo que escribe la sesión en vivo mientras se graba, al parar y al contestar después: el analizador en cuanto
+    // llega; cada serie al cerrarse, con sus reps y sus dudas; las respuestas, solo lo que cambian; y el final. De la
+    // sesión, como en la capa B, solo sus columnas —el analizador, `unreliable`, el registro—, porque la subida escribe
+    // la misma fila a la vez. Y de una serie, tampoco la fila entera: sus clips los escribe a la vez la pasada de las
+    // definitivas ([setClip]). En el SQL los enums van por su nombre, que es como los guarda Room (G433). Nada de esto
+    // cambia el esquema ni el `1.json`.
 
     /**
      * Una serie cerrada, sus reps y sus dudas, **enteras o nada**; y, si la sesión todavía no tiene analizador, el de
-     * esta serie, que es el que dio todas las que tiene (G722). Con uno ya puesto no lo cambia aunque [analyzerId] sea
-     * otro: qué hacer con una conexión de otro analizador lo decide `:domain`, que no escribe sus series.
+     * esta serie, que es el que dio todas las que tiene (G722). Normalmente ya lo tiene —la sesión en vivo lo apunta en
+     * cuanto llega ([setAnalyzerIfNone])—, y esto queda por si aquella escritura no se pudo hacer. Con uno ya puesto no
+     * lo cambia aunque [analyzerId] sea otro: qué hacer con una conexión de otro analizador lo decide `:domain`, que no
+     * escribe sus series.
      *
      * Las reps tienen que ser de la serie, y las dudas, de la serie y de su sesión, con el inicio de la serie con que
      * se vuelven a casar (`setStartMicros`, G714): lo contrario se rechaza antes de escribir. **ABORT** en las tres
@@ -200,8 +221,14 @@ interface StrengthDao {
 
     /**
      * El analizador de una sesión que todavía no tiene ninguno (G722); con uno puesto, nada. Las dos columnas van
-     * juntas. Devuelve las filas cambiadas: 1, o 0 si la sesión no está o ya tenía analizador. Lo usan [closeSet] y
-     * [markDefinitive], para que «solo si no hay ninguno» esté escrito una vez.
+     * juntas. Devuelve las filas cambiadas: 1, o 0 si la sesión no está o ya tenía analizador.
+     *
+     * **Lo escribe la sesión en vivo en cuanto llega el primero** (L2-9), aunque todavía no haya ninguna serie: así una
+     * sesión analizada sin series no se toma por una sin analizar, y una del modo de prueba sin series se sabe que lo
+     * es. Antes solo se escribía con la primera serie o al hacer definitivo el registro (G722, «nulo solo mientras no
+     * hay ninguna»), y una sesión sin series se quedaba sin decir qué análisis dijo que no había ninguna. [closeSet] y
+     * [markDefinitive] lo siguen poniendo si falta —si aquella escritura falló—, y por eso «solo si no hay ninguno»
+     * está escrito aquí, una vez: el primero que se escribe se queda, y uno en conflicto (G762) no cambia nada.
      */
     @Query(
         """
@@ -215,9 +242,38 @@ interface StrengthDao {
         analyzerThresholdsHash: String,
     ): Int
 
-    /** La fila entera de una serie, con una respuesta aplicada. Cuántas filas cambió: 1, o 0 si la serie no existe. */
-    @Update
-    suspend fun updateSet(set: StrengthSetEntity): Int
+    /**
+     * Una respuesta, en la serie [id]: **solo lo que una respuesta puede cambiar** (`AnswerRules`) —el ejercicio, las
+     * reps y la carga con sus orígenes, y lo leído de la carga, que cambia al pasar de dominadas a una barra o al
+     * revés—, y nada más (L1-1). Ni sus clips (`clipName`, `clipSha256`), que los escribe a la vez la pasada de las
+     * definitivas ([setClip]), ni sus instantes, ni lo que detectó el PC de las reps, ni sus confianzas.
+     *
+     * Antes era la fila entera (`@Update`), escrita desde la copia en memoria de la sesión en vivo, que nació sin clip:
+     * una respuesta que llegaba después de guardar el clip lo borraba, y con la grabación ya borrada en el PC y en la
+     * tableta no había de dónde volver a cortarlo. Cuántas filas cambió: 1, o 0 si la serie no existe.
+     */
+    @Query(
+        """
+        UPDATE strength_set
+        SET exercise = :exercise, exerciseOrigin = :exerciseOrigin, repCount = :repCount,
+            repCountOrigin = :repCountOrigin, loadKg = :loadKg, loadOrigin = :loadOrigin,
+            detectedLoadKg = :detectedLoadKg, loadConfidence = :loadConfidence, discsRead = :discsRead
+        WHERE id = :id
+        """,
+    )
+    @Suppress("LongParameterList") // las nueve columnas que cambia una respuesta, cada una con su nombre
+    suspend fun answerSet(
+        id: String,
+        exercise: StrengthExercise?,
+        exerciseOrigin: FieldOrigin,
+        repCount: Int,
+        repCountOrigin: FieldOrigin,
+        loadKg: Double?,
+        loadOrigin: LoadOrigin,
+        detectedLoadKg: Double?,
+        loadConfidence: Double?,
+        discsRead: String?,
+    ): Int
 
     /**
      * Las dudas de una sesión que todavía se pueden contestar (`PENDING`), por el inicio de su serie y luego por su
@@ -262,8 +318,9 @@ interface StrengthDao {
 
     /**
      * El registro, definitivo desde [at], y el analizador si la sesión no tenía ninguno —una sesión definitiva sin
-     * series también dice qué análisis dijo que no había ninguna—, en una transacción. El que ya había no se pisa: es
-     * el de las series que hay (G722). Devuelve las filas cambiadas: 1, o 0 si la sesión no existe.
+     * series también dice qué análisis dijo que no había ninguna; normalmente ya lo tiene desde que llegó
+     * ([setAnalyzerIfNone]), y esto queda por si aquella escritura falló—, en una transacción. El que ya había no se
+     * pisa: es el de las series que hay (G722). Devuelve las filas cambiadas: 1, o 0 si la sesión no existe.
      */
     @Transaction
     suspend fun markDefinitive(
@@ -321,6 +378,7 @@ interface StrengthDao {
     /**
      * El clip de una serie en el PC: su nombre y su SHA-256, los que dio el corte. Devuelve las filas cambiadas: 1, o 0
      * si la serie ya no está —la pasada del fichero la sustituyó mientras se cortaba—, y entonces no se escribe nada.
+     * Una respuesta que llegue después no lo toca ([answerSet]).
      */
     @Query("UPDATE strength_set SET clipName = :name, clipSha256 = :sha256 WHERE id = :setId")
     suspend fun setClip(

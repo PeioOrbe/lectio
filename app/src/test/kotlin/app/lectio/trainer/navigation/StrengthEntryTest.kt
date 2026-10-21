@@ -3,6 +3,7 @@ package app.lectio.trainer.navigation
 import android.app.Application
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.net.toUri
 import androidx.navigation.NavHostController
@@ -16,6 +17,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -99,6 +101,30 @@ class StrengthEntryTest {
             shortcut.intent.action shouldBe Intent.ACTION_VIEW
             shortcut.intent.data shouldBe STRENGTH_URI.toUri()
             shortcut.intent.component?.className shouldBe MainActivity::class.java.name
+        }
+        withClue("con la tarea viva, sin SINGLE_TOP Android solo la trae al frente y no entrega el enlace (L6-2)") {
+            (shortcut.intent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP) shouldNotBe 0
+        }
+    }
+
+    /**
+     * El acceso que publicó una Lectio dev de antes de L6-2 no lleva `FLAG_ACTIVITY_SINGLE_TOP`, y los accesos
+     * dinámicos sobreviven a `adb install -r`: el arranque lo pone al día una vez, y después ya no lo toca.
+     */
+    @Test
+    fun unAccesoDeAntesSinSingleTopSePoneAlDia() {
+        val old = ShortcutInfoCompat.Builder(app, StrengthShortcut.ID)
+            .setShortLabel("Fuerza")
+            .setIntent(Intent(Intent.ACTION_VIEW, STRENGTH_URI.toUri(), app, MainActivity::class.java))
+            .build()
+        ShortcutManagerCompat.addDynamicShortcuts(app, listOf(old))
+
+        StrengthShortcut.sync(app, debuggable = true)
+
+        val shortcut = ShortcutManagerCompat.getDynamicShortcuts(app).single()
+        withClue("el mismo acceso, ya con la bandera que hace llegar el enlace a la actividad viva") {
+            shortcut.id shouldBe StrengthShortcut.ID
+            (shortcut.intent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP) shouldNotBe 0
         }
     }
 

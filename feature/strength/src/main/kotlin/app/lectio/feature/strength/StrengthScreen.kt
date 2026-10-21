@@ -214,7 +214,9 @@ private fun StatusCards(
 
 /**
  * Lo que respondió el PC, con lo que significa **en esta capa**: que la sesión le llegue en directo y nada más, porque
- * todavía no cuenta ni analiza nada. Sin respuesta, «se grabará igual».
+ * todavía no cuenta ni analiza nada. Sin respuesta, «se grabará igual». El modo de prueba se destaca como un aviso
+ * (L4-2): responde, pero con él no se sube ni se ordena nada, y emparejado a él por descuido las sesiones de verdad se
+ * quedarían sin subir.
  */
 @Composable
 private fun PcCard(
@@ -546,6 +548,7 @@ private fun rowStatusText(row: SessionRow): String {
         RowStatus.Recording -> stringResource(R.string.strength_state_recording)
         RowStatus.Open -> stringResource(R.string.strength_state_open)
         RowStatus.Received -> stringResource(R.string.strength_state_received)
+        RowStatus.NothingRecorded -> stringResource(R.string.strength_state_nothing_recorded)
         RowStatus.Lost -> stringResource(R.string.strength_state_lost)
         RowStatus.VideoDeleted -> stringResource(R.string.strength_state_video_deleted)
         is RowStatus.Pending ->
@@ -561,16 +564,22 @@ private fun rowStatusText(row: SessionRow): String {
     return if (row.interrupted) stringResource(R.string.strength_state_interrupted, where) else where
 }
 
-/** El título de la tarjeta del PC: el mismo texto que da «Probar conexión» en «El PC» (§4.5). */
+/**
+ * El título de la tarjeta del PC: el mismo texto que da «Probar conexión» en «El PC» (§4.5). El modo de prueba y la red
+ * que el PC no admite tienen el suyo (L4-2, L4-3): el primero responde y no es el de verdad, y la segunda se arregla en
+ * el PC, no en la dirección, que es lo que diría «no es de tu red local».
+ */
 internal fun pcTitle(pc: PcState?): Int = when (pc) {
     null -> R.string.strength_pc_checking
     PcState.Responds -> R.string.strength_pc_responds
+    PcState.Replay -> R.string.strength_pc_replay
     PcState.Unreachable -> R.string.strength_pc_unreachable
     PcState.NotPaired -> R.string.strength_pc_not_paired
     PcState.WrongToken -> R.string.strength_pc_wrong_token
     PcState.NotLectio -> R.string.strength_pc_not_lectio
     PcState.OtherProtocol -> R.string.strength_pc_other_protocol
     PcState.NotLocal -> R.string.strength_pc_not_local
+    PcState.NetworkRejected -> R.string.strength_pc_network_rejected
 }
 
 /** Lo que significa para la sesión que va a empezar; null mientras se pregunta. La versión, la de `PcStatus`. */
@@ -578,12 +587,14 @@ internal fun pcTitle(pc: PcState?): Int = when (pc) {
 private fun pcDetail(pc: PcState?): String? = when (pc) {
     null -> null
     PcState.Responds -> stringResource(R.string.strength_pc_responds_detail)
+    PcState.Replay -> stringResource(R.string.strength_pc_replay_detail)
     PcState.Unreachable -> stringResource(R.string.strength_pc_unreachable_detail)
     PcState.NotPaired -> stringResource(R.string.strength_pc_not_paired_detail)
     PcState.WrongToken -> stringResource(R.string.strength_pc_wrong_token_detail)
     PcState.NotLectio -> stringResource(R.string.strength_pc_not_lectio_detail)
     PcState.OtherProtocol -> stringResource(R.string.strength_pc_other_protocol_detail, PcStatus.PROTOCOL)
     PcState.NotLocal -> stringResource(R.string.strength_pc_not_local_detail)
+    PcState.NetworkRejected -> stringResource(R.string.strength_pc_network_rejected_detail)
 }
 
 private fun startFailureText(failure: StartFailure): Int = when (failure) {

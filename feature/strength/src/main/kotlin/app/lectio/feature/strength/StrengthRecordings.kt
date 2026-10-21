@@ -137,13 +137,18 @@ data class RecordedSession(
 )
 
 /**
- * Si un intento de subida dice que la pasada tiene que acabar: el PC dejó de responder, o ya no hay PC emparejado en la
- * red local. Un conflicto, un `422` o una grabación que no está son de **esa** sesión, y la pasada sigue con la
- * siguiente.
+ * Si un intento de subida dice que la pasada tiene que acabar: el PC dejó de responder, ya no hay PC emparejado en la
+ * red local, el que hay no contesta como el de verdad o es el modo de prueba (L4-2): lo que vale para una sesión vale
+ * para todas, y seguir sería preguntarle lo mismo a cada una. Un conflicto, un `422` o una grabación que no está son de
+ * **esa** sesión, y la pasada sigue con la siguiente. Un `when` sin `else`: un motivo nuevo no compila sin decir lo
+ * suyo.
  */
 internal val UploadOutcome.endsThePass: Boolean
     get() = when (this) {
         is UploadOutcome.Failed -> error == UploadErrors.NETWORK
-        is UploadOutcome.NotAttempted -> reason == UploadSkip.NOT_PAIRED
+        is UploadOutcome.NotAttempted -> when (reason) {
+            UploadSkip.NOT_PAIRED, UploadSkip.PC_UNAVAILABLE, UploadSkip.REPLAY -> true
+            UploadSkip.NO_SESSION, UploadSkip.STILL_OPEN, UploadSkip.NOT_PENDING -> false
+        }
         UploadOutcome.Uploaded, UploadOutcome.Lost -> false
     }

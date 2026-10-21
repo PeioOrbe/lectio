@@ -63,6 +63,12 @@ interface StrengthSessionRepository {
     /** Las sesiones sin cerrar (`endedAt` nulo): la que se graba ahora y las que interrumpió la muerte del proceso. */
     suspend fun openSessions(): List<StrengthSessionRecord>
 
+    /**
+     * Las sesiones **cerradas** con la subida `PENDING`, de la más antigua a la más reciente, todas: las que
+     * [CloseInterruptedStrengthSessions] mira por si su grabación ya no está en la tableta (L5-3).
+     */
+    suspend fun closedPendingUploads(): List<StrengthSessionRecord>
+
     /** Las [limit] más recientes por `startedAt`, de la más nueva a la más vieja. */
     fun observeRecent(limit: Int): Flow<List<StrengthSessionRecord>>
 
@@ -263,11 +269,18 @@ interface PcPairingStore {
 
 /** Lo que contesta `GET /v1/hello` (`pc/fuerza/protocol.md` §2.2). */
 sealed interface PcHello {
-    /** El servicio de Lectio: su versión del protocolo, la suya, y si el token que se mandó vale. */
+    /**
+     * El servicio de Lectio: su versión del protocolo, la suya, y si el token que se mandó vale.
+     *
+     * @property replay es el modo de prueba (`serve --replay`, G757): lo que cuenta sale de un guion y no mide nada.
+     *   El de verdad no lo dice, o dice `false` (L4-2); un campo nuevo no cambia `protocol` (`protocol.md` §2.2). Con
+     *   él se graba con directo, que es para lo que existe, pero no se le sube ni se le ordena nada.
+     */
     data class Lectio(
         val protocol: Int,
         val version: String,
         val authorized: Boolean,
+        val replay: Boolean = false,
     ) : PcHello
 
     /** Contesta, pero no es el servicio de Lectio: Ollama en el 11434, por ejemplo. */
@@ -277,6 +290,13 @@ sealed interface PcHello {
 
     /** La dirección no es `http` de la red local ([RemoteEndpoint.isLanHttp]): no se ha abierto nada. */
     data object NotLocal : PcHello
+
+    /**
+     * Es el servicio de Lectio y no admite la red de la tableta: `403 {"error": "forbidden"}` (`protocol.md` §2.1). Se
+     * arregla en el PC, añadiéndola con `LECTIO_FUERZA_ALLOW`. No es [NotLocal], que lo decide la tableta mirando la
+     * dirección de destino sin abrir nada (L4-3).
+     */
+    data object NetworkRejected : PcHello
 }
 
 /**

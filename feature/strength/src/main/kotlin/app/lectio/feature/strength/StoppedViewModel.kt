@@ -75,6 +75,7 @@ class StoppedViewModel @Inject constructor(
                 upload = sessionId?.let { StoppedMapping.uploadLine(it, upload, progress) } ?: UploadLine.Idle,
                 question = question,
                 remaining = if (question == null) 0 else ended?.pending?.size ?: 0,
+                saving = ask.saving,
                 answerFailed = ask.failed,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, StoppedUiState())
@@ -117,7 +118,9 @@ class StoppedViewModel @Inject constructor(
         val question = uiState.value.question
         when (intent) {
             is QuestionIntent.Shown -> if (shown.add(intent.doubtId)) live?.shown(intent.doubtId)
-            is QuestionIntent.Answer -> question?.let { answer(it, intent.answer) }
+            // solo a la que se enseña: un toque que iba a la anterior no contesta la siguiente (L6-1)
+            is QuestionIntent.Answer ->
+                question?.takeIf { it.target == intent.target }?.let { answer(it, intent.answer) }
             QuestionIntent.Other -> question?.let { q -> asking.update { it.copy(other = LivePanels.other(q)) } }
             is QuestionIntent.Step -> asking.update { now ->
                 now.copy(other = now.other?.let { Overlays.step(it, intent.delta) })
@@ -130,7 +133,8 @@ class StoppedViewModel @Inject constructor(
 
     /**
      * [answer] a [question], por la sesión en vivo que pregunta. Una a la vez: un segundo toque mientras se escribe la
-     * primera no hace nada. La siguiente sale sola de la vista de la sesión en vivo, al día con la respuesta.
+     * primera no hace nada, y mientras, la pantalla tiene los botones desactivados ([StoppedUiState.saving]). La
+     * siguiente sale sola de la vista de la sesión en vivo, al día con la respuesta.
      */
     private fun answer(
         question: Question.Doubt,
@@ -138,9 +142,10 @@ class StoppedViewModel @Inject constructor(
     ) {
         val sessionId = sessionId ?: return
         if (answering?.isActive == true) return
+        asking.update { it.copy(saving = true, failed = false) }
         answering = viewModelScope.launch {
             val done = quietly { answers(sessionId, question.doubtId, answer) }
-            asking.update { it.copy(other = null, failed = done == null) }
+            asking.update { it.copy(other = null, saving = false, failed = done == null) }
         }
     }
 
@@ -210,7 +215,9 @@ class StoppedViewModel @Inject constructor(
 
     /**
      * Si está cerrada y pendiente, pregunta al PC y, si responde, la sube; luego la vuelve a leer. Una a la vez desde
-     * esta pantalla: un segundo «Volver a probar» con la subida en marcha no hace nada.
+     * esta pantalla: un segundo «Volver a probar» con la subida en marcha no hace nada. **Solo al PC de verdad**
+     * ([takesUploads]): al modo de prueba no se le sube nada (L4-2), y la pantalla dice por qué no se sube con lo que
+     * respondió ([UploadLine.NoPc]).
      */
     private fun upload(sessionId: String) {
         val ready = loaded.value?.let { content(it, liveView.value) } as? StoppedContent.Ready
@@ -219,7 +226,7 @@ class StoppedViewModel @Inject constructor(
         uploading = viewModelScope.launch {
             phase.value = UploadPhase.Checking
             val pc = quietly { pcStatus() } ?: PcState.Unreachable
-            if (pc == PcState.Responds) {
+            if (pc.takesUploads()) {
                 phase.value = UploadPhase.Requested
                 quietly { recordings.upload(sessionId) }
                 load(sessionId)
@@ -237,10 +244,14 @@ class StoppedViewModel @Inject constructor(
         val stored: List<StrengthSetRecord>,
     )
 
-    /** Si se están contestando las del final, «Otra» abierto y si la última respuesta no se guardó. */
+    /**
+     * Si se están contestando las del final, «Otra» abierto, si se está guardando una respuesta y si la última no se
+     * guardó.
+     */
     private data class Asking(
         val answering: Boolean = false,
         val other: Overlay.Other? = null,
+        val saving: Boolean = false,
         val failed: Boolean = false,
     )
 }

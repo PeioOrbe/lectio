@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -22,7 +23,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * G768). Cuelga de Fuerza, y atrás ([onBack]) vuelve a ella. Aquí vive lo que necesita una actividad:
  *
  * - **El permiso de la cámara**, que se pide **al tocar «Fotografiar»** y no al entrar —esta pantalla se abre también
- *   para apuntar el peso, que no la necesita—, y se vuelve a mirar al reanudar, como en Fuerza.
+ *   para apuntar el peso, que no la necesita—, y se vuelve a mirar al reanudar, como en Fuerza. Y como en Fuerza, que
+ *   Android ya no pregunta se dice solo cuando la petición lo demuestra ([afterRequest], L6-5).
  * - **El encuadre**, que pinta `CameraXViewfinder` entero en su caja (`ContentScale.Fit`), como en Fuerza: el recuadro
  *   del color se dibuja sobre el fotograma tal como se ve, y con la proporción que da la cámara.
  *
@@ -38,9 +40,14 @@ fun DiscsRoute(
     val context = LocalContext.current
 
     var access by remember { mutableStateOf(cameraAccess(context)) }
+    var rationaleBefore by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        access = if (granted) CameraAccess.GRANTED else deniedAccess(context)
+        access = afterRequest(granted, before = rationaleBefore, after = cameraRationale(context))
         viewModel.onCameraAccess(access)
+    }
+    val requestCamera = {
+        rationaleBefore = cameraRationale(context)
+        launchOrIgnore { askCamera.launch(Manifest.permission.CAMERA) }
     }
     LifecycleResumeEffect(viewModel) {
         access = keeping(access, cameraAccess(context))
@@ -59,12 +66,12 @@ fun DiscsRoute(
         onIntent = { intent ->
             when (intent) {
                 DiscsIntent.Back -> back()
-                DiscsIntent.AllowCamera -> launchOrIgnore { askCamera.launch(Manifest.permission.CAMERA) }
+                DiscsIntent.AllowCamera -> requestCamera()
                 DiscsIntent.OpenAppSettings -> openAppSettings(context)
                 is DiscsIntent.TakePhoto -> {
                     viewModel.onIntent(intent)
                     // sin el permiso, se pide aquí; si Android ya no pregunta, la pantalla dice dónde se da
-                    if (access in ASKABLE) launchOrIgnore { askCamera.launch(Manifest.permission.CAMERA) }
+                    if (access in ASKABLE) requestCamera()
                 }
                 else -> viewModel.onIntent(intent)
             }

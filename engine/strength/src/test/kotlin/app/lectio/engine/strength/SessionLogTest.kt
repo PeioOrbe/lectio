@@ -1,6 +1,7 @@
 package app.lectio.engine.strength
 
 import app.lectio.core.model.BodyWeightRecord
+import app.lectio.core.model.DiscSpec
 import app.lectio.core.model.DoubtKind
 import app.lectio.core.model.DoubtMoment
 import app.lectio.core.model.DoubtOutcome
@@ -10,10 +11,14 @@ import app.lectio.core.model.LoadOrigin
 import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthRepRecord
+import app.lectio.core.model.StrengthSessionRecord
 import app.lectio.core.model.StrengthSetRecord
 import app.lectio.engine.strength.StrengthFixtures.SECOND
+import app.lectio.engine.strength.StrengthFixtures.config
+import app.lectio.engine.strength.StrengthFixtures.disc
 import app.lectio.engine.strength.StrengthFixtures.doubt
 import app.lectio.engine.strength.StrengthFixtures.repRecord
+import app.lectio.engine.strength.StrengthFixtures.scaledConfig
 import app.lectio.engine.strength.StrengthFixtures.session
 import app.lectio.engine.strength.StrengthFixtures.set
 import app.lectio.engine.strength.StrengthFixtures.weight
@@ -41,12 +46,16 @@ class SessionLogTest : StringSpec({
     val pullUp = StrengthExercise.PULL_UP
     val owner = session()
 
+    // la misma sesión con el diámetro del disco de 20 kg medido: con él, y solo con él, la velocidad tiene escala
+    val scaled = session(config = scaledConfig())
+
     fun log(
         sets: List<StrengthSetRecord>,
         reps: List<StrengthRepRecord> = emptyList(),
         doubts: List<StrengthDoubtRecord> = emptyList(),
         weights: List<BodyWeightRecord> = emptyList(),
-    ) = SessionLog.of(SessionRecords(owner, sets, reps), doubts, weights)
+        session: StrengthSessionRecord = owner,
+    ) = SessionLog.of(SessionRecords(session, sets, reps), doubts, weights)
 
     fun notASet(
         orderIndex: Int,
@@ -179,6 +188,7 @@ class SessionLogTest : StringSpec({
         val result = log(
             sets,
             reps("s1-0") + reps("s1-1", secondVelocity = null) + reps("s1-2") + reps("s1-3") + reps("s1-4"),
+            session = scaled,
         )
         result.row("s1-0").meanVelocityCmPerS.shouldNotBeNull() shouldBe (45.0 plusOrMinus 1e-9)
         result.row("s1-0").fullRangeCount shouldBe 1
@@ -191,6 +201,41 @@ class SessionLogTest : StringSpec({
                 result.row(id).fullRangeCount.shouldBeNull()
                 result.row(id).meanTempo.shouldBeNull()
             }
+        }
+    }
+
+    "la velocidad en cm/s, solo si la sesión congeló el diámetro del disco de 20 kg: sin él no hay escala" {
+        // La escala de la velocidad es el diámetro del disco de 20 kg (encargo §3), y el inventario de fábrica no tiene
+        // ninguno: una cifra que llegue con él no está en cm/s, aunque el PC la mande con ese nombre.
+        val sets = listOf(set(0, repCount = 2, startMicros = 0))
+        val reps = listOf(
+            repRecord(true, true, setId = "s1-0", velocityCmPerS = 40.0),
+            repRecord(true, true, setId = "s1-0", repIndex = 1, startMicros = 3 * SECOND, velocityCmPerS = 50.0),
+        )
+
+        fun velocityWith(discs: List<DiscSpec>) =
+            log(sets, reps, session = session(config = config().copy(discs = discs))).row("s1-0").meanVelocityCmPerS
+
+        log(sets, reps, session = scaled).row("s1-0").meanVelocityCmPerS.shouldNotBeNull() shouldBe
+            (45.0 plusOrMinus 1e-9)
+        withClue("el inventario de fábrica: ningún diámetro") {
+            log(sets, reps).row("s1-0").meanVelocityCmPerS.shouldBeNull()
+        }
+        withClue("con el diámetro de los otros discos y no el del de 20 kg") {
+            velocityWith(
+                listOf(
+                    disc(20.0, 2),
+                    disc(15.0, 2).copy(diameterMm = 400),
+                    disc(10.0, 2).copy(diameterMm = 340),
+                ),
+            ).shouldBeNull()
+        }
+        withClue("sin ningún disco de 20 kg en el inventario") {
+            velocityWith(listOf(disc(15.0, 2).copy(diameterMm = 400))).shouldBeNull()
+        }
+        withClue("y lo demás de sus reps no depende de la escala") {
+            log(sets, reps).row("s1-0").meanTempo.shouldNotBeNull()
+            log(sets, reps).row("s1-0").fullRangeCount shouldBe 2
         }
     }
 

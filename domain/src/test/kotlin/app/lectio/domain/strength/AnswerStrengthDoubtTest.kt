@@ -15,7 +15,6 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
-import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -71,7 +70,10 @@ class AnswerStrengthDoubtTest : StringSpec({
         }
     }
 
-    "sin sesión en vivo —el proceso murió—, contra lo escrito y sin lecturas: la carga queda sin nada que proponer" {
+    // Cambia con la revisión de la fase (L2-3): la duda que abre esta respuesta era del detector. Sin la sesión en vivo
+    // no hay lecturas —solo viven en memoria—, así que esa duda no la abrió el detector sino la corrección: es del
+    // usuario, y el registro no la cuenta entre las del PC ni la toma por una de las del final.
+    "sin sesión en vivo —el proceso murió—, contra lo escrito y sin lecturas: la carga sin medir, duda del usuario" {
         runTest {
             val world = StrengthWorld()
             world.sessions.put(closedSession("muerta"))
@@ -86,9 +88,9 @@ class AnswerStrengthDoubtTest : StringSpec({
             applied.set.loadKg.shouldBeNull()
             applied.set.detectedLoadKg.shouldBeNull()
             val opened = applied.opened.single()
-            withClue("sin lecturas no hay nada que proponer, y ya no queda descanso: al final") {
+            withClue("sin lecturas no hay nada que proponer, ni descanso, y la abrió la corrección: del usuario") {
                 opened.kind shouldBe DoubtKind.LOAD
-                opened.raisedBy shouldBe DoubtRaisedBy.DETECTOR
+                opened.raisedBy shouldBe DoubtRaisedBy.USER
                 opened.detected.shouldBeNull()
                 opened.confidence.shouldBeNull()
                 opened.moment shouldBe DoubtMoment.END
@@ -96,16 +98,26 @@ class AnswerStrengthDoubtTest : StringSpec({
             }
             world.liveStore.set(set.id) shouldBe applied.set
             world.liveStore.doubt(opened.id) shouldBe opened
-            withClue("dos dudas del detector con un tope de tres: todavía fiable") {
+            withClue("una sola duda del detector con un tope de tres: fiable") {
                 world.sessions.row("muerta").unreliable.shouldBeFalse()
             }
             withClue("un segundo toque no hace nada") {
                 world.answer("muerta", "d1", "BENCH_PRESS") shouldBe DoubtAnswer.NotPending
             }
+            withClue("la que abrió se contesta después desde el registro, y sigue siendo del usuario") {
+                val load = world.answer.correct("muerta", set.id, DoubtKind.LOAD, "80")
+                    .shouldBeInstanceOf<DoubtAnswer.Applied>()
+                load.doubt.id shouldBe opened.id
+                load.doubt.raisedBy shouldBe DoubtRaisedBy.USER
+                load.doubt.outcome shouldBe DoubtOutcome.CORRECTED
+                load.set.loadKg shouldBe 80.0
+            }
         }
     }
 
-    "sin sesión en vivo, la duda que abre una respuesta también cuenta para «poco fiable»" {
+    // Cambia de sentido con la revisión de la fase (L2-3): la duda que abre una respuesta sin la sesión en vivo contaba
+    // para «poco fiable», y con un tope de una dejaba la sesión «poco fiable» por una duda que el detector no abrió.
+    "sin sesión en vivo, la duda que abre una respuesta no cuenta para «poco fiable»: no la abrió el detector" {
         runTest {
             val world = StrengthWorld()
             val dead = closedSession("muerta")
@@ -114,8 +126,76 @@ class AnswerStrengthDoubtTest : StringSpec({
             world.liveStore.seedSet(set)
             world.liveStore.seedDoubt(exerciseDoubt("d1", set))
             world.answer("muerta", "d1", "SQUAT").shouldBeInstanceOf<DoubtAnswer.Applied>()
-            world.sessions.row("muerta").unreliable.shouldBeTrue()
-            world.liveStore.writes shouldContain "setUnreliable"
+            world.sessions.row("muerta").unreliable.shouldBeFalse()
+            world.liveStore.writes shouldNotContain "setUnreliable"
+            withClue("las del detector de la sesión siguen siendo una") {
+                world.liveStore.doubtsOfSession("muerta").count { it.raisedBy == DoubtRaisedBy.DETECTOR } shouldBe 1
+            }
+        }
+    }
+
+    "contestar por la sesión aparcada después de guardar el clip de la serie no lo borra (L1-1)" {
+        runTest {
+            val rig = liveRig()
+            rig.pc(load(3_000_000), rep(4_000_000, confidence = 0.5))
+            runCurrent()
+            val stopped = rig.world.stop(rig.recording)
+            rig.world.recorder.lastStopped.value shouldBe rig.live
+            val reps = stopped.pendingDoubts.single().doubt
+            reps.kind shouldBe DoubtKind.REPS
+            val setId = checkNotNull(reps.setId)
+            // Lo que hace la pasada de las definitivas en cuanto la parada vuelve definitiva, con «Sesión terminada»
+            // todavía preguntando: el clip de la serie, y después, quizá, el borrado de las dos grabaciones.
+            rig.world.history.setClip(setId, "20261016_200000-serie-01.mp4", "ab".repeat(32))
+
+            rig.world.answer(rig.sessionId, reps.id, "2").shouldBeInstanceOf<DoubtAnswer.Applied>()
+
+            val answered = rig.world.liveStore.set(setId)
+            answered.repCount shouldBe 2
+            answered.repCountOrigin shouldBe FieldOrigin.CORRECTED
+            withClue("la serie de la sesión en vivo nació sin clip, y contestar no escribe la fila entera") {
+                answered.clipName shouldBe "20261016_200000-serie-01.mp4"
+                answered.clipSha256 shouldBe "ab".repeat(32)
+            }
+        }
+    }
+
+    "corregir el ejercicio que el PC propuso sin que nadie lo contestara es confirmarlo, no «sin reconocer» (L2-4)" {
+        runTest {
+            val world = StrengthWorld()
+            world.sessions.put(closedSession("muerta"))
+            // Banca con 0,6: la duda proponía banca, y se salió de «Sesión terminada» sin contestarla.
+            val set = pullUps("muerta").copy(
+                exercise = StrengthExercise.BENCH_PRESS,
+                exerciseConfidence = 0.6,
+                loadKg = 80.0,
+                loadOrigin = LoadOrigin.DETECTED,
+                detectedLoadKg = 80.0,
+            )
+            world.liveStore.seedSet(set)
+            world.liveStore.seedDoubt(
+                exerciseDoubt("d1", set).copy(detected = "BENCH_PRESS", outcome = DoubtOutcome.UNANSWERED),
+            )
+
+            val applied = world.answer.correct("muerta", set.id, DoubtKind.EXERCISE, "BENCH_PRESS")
+                .shouldBeInstanceOf<DoubtAnswer.Applied>()
+
+            withClue("lo detectado es lo que propuso el PC, aunque la fila diga «sin confirmar»") {
+                applied.doubt.raisedBy shouldBe DoubtRaisedBy.USER
+                applied.doubt.detected shouldBe "BENCH_PRESS"
+                applied.doubt.outcome shouldBe DoubtOutcome.CONFIRMED
+            }
+            applied.set.exerciseOrigin shouldBe FieldOrigin.CONFIRMED
+
+            withClue("y sin ninguna duda que lo diga, el ganador del voto de la fila, aunque esté sin confirmar") {
+                world.sessions.put(closedSession("otra"))
+                val unconfirmed = set.copy(id = "serie-de-otra", sessionId = "otra")
+                world.liveStore.seedSet(unconfirmed)
+                val again = world.answer.correct("otra", unconfirmed.id, DoubtKind.EXERCISE, "SQUAT")
+                    .shouldBeInstanceOf<DoubtAnswer.Applied>()
+                again.doubt.detected shouldBe "BENCH_PRESS"
+                again.doubt.outcome shouldBe DoubtOutcome.CORRECTED
+            }
         }
     }
 

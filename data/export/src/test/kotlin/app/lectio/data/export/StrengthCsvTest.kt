@@ -1,18 +1,20 @@
 package app.lectio.data.export
 
 import app.lectio.core.model.DiscSpec
+import app.lectio.core.model.StrengthDefinitions
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /**
  * Los cinco ficheros de la fuerza en el paquete de investigación (fase 12): que cada fila case con su cabecera, que
- * un nulo sea una celda vacía y no un cero, que el inventario viaje entero en su celda JSON y que la cola de subida no
- * viaje.
+ * un nulo sea una celda vacía y no un cero, que el inventario viaje entero en su celda JSON, que la cola de subida no
+ * viaje, y que el diccionario mande quitar las sesiones del modo de prueba y cuente los totales como el panel.
  */
 class StrengthCsvTest : StringSpec({
 
@@ -86,6 +88,36 @@ class StrengthCsvTest : StringSpec({
         entradas.getValue(ResearchBundle.SCHEMA) shouldContain "\"strengthSchemaVersion\": 1"
         entradas.getValue(ResearchBundle.README) shouldContain "`strength.db` v1"
         entradas.getValue(ResearchBundle.README) shouldContain "La fuerza"
+    }
+
+    "el diccionario no deja pasar un guion por una medida, y cuenta los totales como el panel de la app" {
+        // Las sesiones del PC de pega llevan series DETECTED con confianzas altas y salen en los CSV como cualquier
+        // otra. El panel no las cuenta nunca; si el diccionario no dijera que hay que quitarlas, sus reglas las
+        // meterían en los totales, y el paquete de un instrumento N = 1 haría pasar un guion por una medida (P1).
+        val readme = VariableDictionary.readme("2026-10-17T18:00:00Z", 11, 1, 42, 1)
+
+        withClue("el modo de prueba, con el mismo prefijo que miran la parada y el panel, y qué hacer con él") {
+            readme shouldContain "`${StrengthDefinitions.REPLAY_ANALYZER_PREFIX}`"
+            readme shouldContain "Quítalas antes de calcular"
+        }
+        withClue("solo las definitivas para la mejor serie, el 1RM, el descanso y la duración") {
+            readme shouldContain "La mejor serie, el 1RM estimado, el descanso y la duración, solo de las sesiones"
+            readme shouldContain "es **siempre incompleto**"
+        }
+        withClue("la mejor serie con alguna rep, y el descanso sin las que no eran una serie y del mismo ejercicio") {
+            readme shouldContain "`rep_count > 0`"
+            readme shouldContain "**después de quitar las que no eran una serie**"
+        }
+        withClue("una provisional no es solo «el vídeo no llegó entero», y sus vídeos siguen en la tableta") {
+            readme shouldNotContain "cuyo vídeo no llegó entero"
+            readme shouldContain "la del modo de prueba, que no lo será nunca"
+            readme shouldNotContain "No están en la tableta"
+            readme shouldContain "provisional sigue allí"
+        }
+        withClue("y la velocidad, en cm/s solo con el diámetro del disco de 20 kg, como en el registro") {
+            readme shouldContain "mean_concentric_velocity_cm_per_s"
+            readme shouldContain "sin él no hay escala"
+        }
     }
 })
 

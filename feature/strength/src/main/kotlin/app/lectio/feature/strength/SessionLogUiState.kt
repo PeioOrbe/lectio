@@ -201,7 +201,9 @@ sealed interface OriginLine {
 
 /**
  * Dónde se contestó: en el descanso, al terminar —en «Sesión terminada», las del detector— o en el registro —las que
- * abrió el usuario al corregir la serie después de grabar, que es el único sitio donde se corrige al terminar—.
+ * abrió el usuario al corregir la serie después de grabar, que es el único sitio donde se corrige al terminar, y las
+ * que abre una de esas correcciones, que sin la sesión en vivo también son suyas: la carga, al pasar unas dominadas a
+ * una barra (L2-3)—. No hay un `DoubtMoment` del registro: lo que las distingue es que las abrió el usuario.
  */
 enum class AnswerMoment {
     REST,

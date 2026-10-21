@@ -61,9 +61,32 @@ class StrengthMappingTest : StringSpec({
     "«Grabar sin PC» solo cuando el PC ya contestó y no responde; mientras se le pregunta, «Grabar»" {
         StrengthUiState(pc = null).withoutPc.shouldBeFalse()
         StrengthUiState(pc = PcState.Responds).withoutPc.shouldBeFalse()
-        listOf(PcState.Unreachable, PcState.NotPaired, PcState.WrongToken, PcState.NotLocal).forEach {
+        withClue("con el modo de prueba se graba con directo: es para lo que existe (L4-2)") {
+            StrengthUiState(pc = PcState.Replay).withoutPc.shouldBeFalse()
+        }
+        listOf(
+            PcState.Unreachable,
+            PcState.NotPaired,
+            PcState.WrongToken,
+            PcState.NotLocal,
+            PcState.NetworkRejected,
+        ).forEach {
             withClue(it) { StrengthUiState(pc = it).withoutPc.shouldBeTrue() }
         }
+    }
+
+    "solo al PC de verdad se le sube y se le ordena algo: al modo de prueba, nada (L4-2)" {
+        PcState.Responds.takesUploads().shouldBeTrue()
+        listOf(
+            PcState.Replay,
+            PcState.NotPaired,
+            PcState.WrongToken,
+            PcState.NotLectio,
+            PcState.OtherProtocol,
+            PcState.Unreachable,
+            PcState.NotLocal,
+            PcState.NetworkRejected,
+        ).forEach { withClue(it) { it.takesUploads().shouldBeFalse() } }
     }
 
     "la batería es «poca» cuando lo dice StrengthPreflight, y lo que se enseña es su cifra" {
@@ -96,6 +119,13 @@ class StrengthMappingTest : StringSpec({
         status(StrengthUploadState.PENDING) shouldBe RowStatus.Pending(3_400_000_000L)
         status(StrengthUploadState.PENDING, bytes = null) shouldBe RowStatus.Pending(null)
         status(StrengthUploadState.LOST) shouldBe RowStatus.Lost
+
+        withClue("sin ningún fotograma, NOT_NEEDED es que no se grabó nada, no que el PC la tenga (L2-8)") {
+            val empty = closedSession("s", uploadState = StrengthUploadState.NOT_NEEDED)
+                .copy(recordedDurationMicros = null)
+            StrengthMapping.row(RecordedSession(empty, null), null, null, ZoneOffset.UTC).status shouldBe
+                RowStatus.NothingRecorded
+        }
 
         withClue("con la grabación ya borrada de la tableta (capa E), su estado propio, por delante de la subida") {
             val deleted = closedSession("s", uploadState = StrengthUploadState.DONE).copy(videoDeletedAt = T0)
@@ -173,6 +203,24 @@ class StrengthMappingTest : StringSpec({
         }
     }
 
+    "«Sesión terminada»: NOT_NEEDED sin duración es que no se grabó nada, no que el PC la tenga (L2-8)" {
+        val done = StoppedContent.Ready(
+            durationMicros = 2_460_000_000L,
+            endReason = StrengthEndReason.INTERRUPTED_STORAGE,
+            linkMode = StrengthLinkMode.OFFLINE,
+            liveGapCount = 0,
+            uploadState = StrengthUploadState.NOT_NEEDED,
+            lastError = null,
+            fileBytes = null,
+            live = NOT_ANALYZED,
+        )
+        done.nothingRecorded.shouldBeFalse()
+        done.copy(durationMicros = null).nothingRecorded.shouldBeTrue()
+        withClue("una perdida sin duración es perdida, que lo dice aparte") {
+            done.copy(durationMicros = null, uploadState = StrengthUploadState.LOST).nothingRecorded.shouldBeFalse()
+        }
+    }
+
     "la línea de la subida: el progreso de esta sesión manda; si no, lo que pidió la pantalla" {
         val own = UploadProgress("s", 10, 100)
         val other = UploadProgress("otra", 10, 100)
@@ -198,6 +246,8 @@ class StrengthMappingTest : StringSpec({
             PcState.OtherProtocol to PairingResult.OTHER_PROTOCOL,
             PcState.Unreachable to PairingResult.UNREACHABLE,
             PcState.NotLocal to PairingResult.NOT_LOCAL,
+            // el 403 del PC no es «esa dirección no es de tu red local»: se arregla en el PC (L4-3)
+            PcState.NetworkRejected to PairingResult.NETWORK_REJECTED,
         )
         rows.forEach { (state, expected) ->
             withClue(state) {
@@ -208,6 +258,12 @@ class StrengthMappingTest : StringSpec({
             PairingResult.RESPONDS
         PairingMapping.tested(PairingTest.Answered(PcState.Responds), tokenWritten = false) shouldBe
             PairingResult.RESPONDS_WITHOUT_TOKEN
+        withClue("el modo de prueba responde y se dice que lo es (L4-2); sin token, no se dice que el token vale") {
+            PairingMapping.tested(PairingTest.Answered(PcState.Replay), tokenWritten = true) shouldBe
+                PairingResult.REPLAY
+            PairingMapping.tested(PairingTest.Answered(PcState.Replay), tokenWritten = false) shouldBe
+                PairingResult.REPLAY_WITHOUT_TOKEN
+        }
         PairingMapping.tested(PairingTest.InvalidAddress, tokenWritten = true) shouldBe PairingResult.INVALID_ADDRESS
     }
 
@@ -241,6 +297,10 @@ class StrengthMappingTest : StringSpec({
     "una pasada de subida acaba cuando el PC deja de responder o ya no hay PC, no por lo de una sesión" {
         UploadOutcome.Failed(UploadErrors.NETWORK).endsThePass.shouldBeTrue()
         UploadOutcome.NotAttempted(UploadSkip.NOT_PAIRED).endsThePass.shouldBeTrue()
+        withClue("el PC que no contesta como el de verdad, o el modo de prueba, vale para todas las sesiones (L4-2)") {
+            UploadOutcome.NotAttempted(UploadSkip.PC_UNAVAILABLE).endsThePass.shouldBeTrue()
+            UploadOutcome.NotAttempted(UploadSkip.REPLAY).endsThePass.shouldBeTrue()
+        }
         UploadOutcome.Failed(UploadErrors.MISMATCH).endsThePass.shouldBeFalse()
         UploadOutcome.Failed(UploadErrors.CONFLICT).endsThePass.shouldBeFalse()
         UploadOutcome.NotAttempted(UploadSkip.STILL_OPEN).endsThePass.shouldBeFalse()

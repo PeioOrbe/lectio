@@ -283,11 +283,13 @@ data class StrengthSessionRecord(
     val definitiveAt: Instant?,
     /**
      * Qué análisis dio **las series que hay ahora** —el servicio del PC y sus modelos—, sea la pasada en vivo o la del
-     * fichero; null solo si todavía no hay ninguna serie (G722). Si dependiera del registro definitivo, una sesión cuya
-     * subida acabara [StrengthUploadState.LOST] se quedaría para siempre con series sin procedencia (regla 6).
+     * fichero. Se escribe en cuanto el PC dice su analizador en vivo, aunque todavía no haya ninguna serie, para que
+     * una sesión analizada sin series no se lea como «sin analizar»; null si ningún PC la ha analizado (G722, ampliado
+     * en la revisión de la fase 12). Si dependiera del registro definitivo, una sesión cuya subida acabara
+     * [StrengthUploadState.LOST] se quedaría para siempre con series sin procedencia (regla 6).
      */
     val analyzerId: String?,
-    /** El hash de los umbrales de ese análisis; null solo sin series. */
+    /** El hash de los umbrales de ese análisis; null cuando [analyzerId] lo es. */
     val analyzerThresholdsHash: String?,
     /**
      * Las dudas del detector de la sesión, **todas** —las de los descansos, las del final y las que nacen de una

@@ -56,6 +56,7 @@ import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.DiscSpec
 import app.lectio.core.model.StrengthPreferences
 import app.lectio.engine.strength.DiscColorCheck
+import java.time.LocalDateTime
 
 /**
  * Los discos, sus colores y el peso corporal, sin estado (fase 12, capa E, G768; maqueta «Discos»): cada disco con su
@@ -360,6 +361,11 @@ private fun BodyWeightCard(
     }
 }
 
+/**
+ * El peso corporal: cuánto, cuándo se apuntó y **entre qué dos instantes empiezan las sesiones para las que vale**
+ * (L2-10), o que no hay ninguno. Los extremos son los de `BodyWeights.validFor`, que compara instantes: decirlos en
+ * días prometería una tarde que ya no entra.
+ */
 @Composable
 private fun BodyWeightText(view: BodyWeightView) {
     val (title, detail) = when (view) {
@@ -367,24 +373,32 @@ private fun BodyWeightText(view: BodyWeightView) {
         is BodyWeightView.None ->
             stringResource(R.string.strength_weight_title_none) to stringResource(R.string.strength_weight_none_detail)
         is BodyWeightView.Current -> stringResource(R.string.strength_weight_title, kgText(view.kg)) to
-            pluralStringResource(
-                R.plurals.strength_weight_current,
-                view.validityDays,
-                dateText(view.recordedOn),
-                view.validityDays,
+            stringResource(
+                R.string.strength_weight_current,
+                momentText(view.recordedAt),
+                momentText(view.validFrom),
+                momentText(view.validUntil),
             )
         is BodyWeightView.Stale -> stringResource(R.string.strength_weight_title_stale) to
-            pluralStringResource(
-                R.plurals.strength_weight_stale,
-                view.validityDays,
+            stringResource(
+                R.string.strength_weight_stale,
                 kgText(view.kg),
-                dateText(view.recordedOn),
-                view.validityDays,
+                momentText(view.recordedAt),
+                momentText(view.validFrom),
+                momentText(view.validUntil),
             )
     }
     Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
     Secondary(detail)
 }
+
+/**
+ * Un instante del peso corporal con su día y su hora: «el 12 oct 2026 a las 8:00», «Oct 12, 2026 at 8:00 AM». Es un
+ * plural por la hora, que en español es «a la 1:00» y «a las 13:00».
+ */
+@Composable
+private fun momentText(at: LocalDateTime): String =
+    pluralStringResource(R.plurals.strength_weight_moment, at.hour, dateText(at.toLocalDate()), timeText(at))
 
 /**
  * «Fotografiar»: el encuadre de la frontal con el recuadro del color encima, lo que hay que hacer, «Leer el color» y

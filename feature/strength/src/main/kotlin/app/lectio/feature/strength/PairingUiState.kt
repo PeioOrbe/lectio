@@ -17,11 +17,23 @@ enum class PairingResult {
 
     /** Es el servicio de Lectio; sin token escrito, `hello` no dice si el que se guarde valdrá. */
     RESPONDS_WITHOUT_TOKEN,
+
+    /**
+     * Es el servicio de Lectio, de esta versión, el token vale y es **el modo de prueba** (L4-2): cuenta un guion, y
+     * con él no se sube ni se ordena nada.
+     */
+    REPLAY,
+
+    /** El modo de prueba, sin token escrito: no se sabe si el que se guarde valdrá. */
+    REPLAY_WITHOUT_TOKEN,
     WRONG_TOKEN,
     NOT_LECTIO,
     OTHER_PROTOCOL,
     UNREACHABLE,
     NOT_LOCAL,
+
+    /** El PC no admite la red de la tableta (`403 forbidden`, L4-3): se arregla en el PC, no en la dirección. */
+    NETWORK_REJECTED,
 
     /** Lo escrito no es una dirección. */
     INVALID_ADDRESS,
@@ -66,8 +78,9 @@ sealed interface PairingIntent {
 internal object PairingMapping {
     /**
      * Lo que dijo «Probar conexión». Sin token escrito, que el servicio sea el de Lectio no dice nada del token
-     * (`PairPc.test`), y se dice así en vez de «El PC responde». `NotPaired` no sale nunca de una prueba —es lo que
-     * dice `PcStatus` sin nada guardado— y, si saliera, no es una respuesta del PC: «no responde».
+     * (`PairPc.test`), y se dice así en vez de «El PC responde»; lo mismo del modo de prueba. `NotPaired` no sale nunca
+     * de una prueba —es lo que dice `PcStatus` sin nada guardado— y, si saliera, no es una respuesta del PC: «no
+     * responde».
      */
     fun tested(
         test: PairingTest,
@@ -76,10 +89,12 @@ internal object PairingMapping {
         PairingTest.InvalidAddress -> PairingResult.INVALID_ADDRESS
         is PairingTest.Answered -> when (test.state) {
             PcState.Responds -> if (tokenWritten) PairingResult.RESPONDS else PairingResult.RESPONDS_WITHOUT_TOKEN
+            PcState.Replay -> if (tokenWritten) PairingResult.REPLAY else PairingResult.REPLAY_WITHOUT_TOKEN
             PcState.WrongToken -> PairingResult.WRONG_TOKEN
             PcState.NotLectio -> PairingResult.NOT_LECTIO
             PcState.OtherProtocol -> PairingResult.OTHER_PROTOCOL
             PcState.NotLocal -> PairingResult.NOT_LOCAL
+            PcState.NetworkRejected -> PairingResult.NETWORK_REJECTED
             PcState.Unreachable, PcState.NotPaired -> PairingResult.UNREACHABLE
         }
     }

@@ -139,7 +139,8 @@ sealed interface DoubtAnswer {
      * @property doubt la duda contestada: la que se preguntaba, o la que abrió el usuario al corregir la serie.
      * @property moot las de la misma serie que dejaron de tener sentido (`MOOT`): las reps y la carga de lo que «no era
      *   una serie», o la carga de lo que resultó ser de dominadas.
-     * @property opened las que abrió la respuesta: la de la carga de unas dominadas que eran de barra.
+     * @property opened las que abrió la respuesta: la de la carga de unas dominadas que eran de barra. Del detector con
+     *   la sesión en vivo, y del usuario sin ella, que no tiene las lecturas (`LiveCore`, L2-3).
      */
     data class Applied(
         val set: StrengthSetRecord,

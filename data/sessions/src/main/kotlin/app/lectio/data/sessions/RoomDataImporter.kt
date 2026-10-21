@@ -132,10 +132,12 @@ class RoomDataImporter(
             // Lo mismo con el cuestionario del libro (v11): una pregunta entra si su cuestionario va a
             // estar, y «ya estaba» cuenta. Tampoco hay guarda que obligue a pasar esta línea.
             bookQuizIds = lectio.bookQuizDao().allQuizzesForExport().map { it.id }.toSet(),
-            // Las sesiones de fuerza que ya hay (fase 12): todo lo de una sesión entra con ella y solo con ella, así
-            // que sin esta línea las series de una sesión que ya está saldrían como huérfanas en vez de como ya
-            // presentes. Tampoco hay guarda de compilación: la vigila un test de `RoomDataImporterTest`.
-            strengthSessionIds = strength.sessionIds(),
+            // Lo que la fuerza ya tiene (fase 12): sus sesiones, porque todo lo de una sesión entra con ella y solo con
+            // ella; y sus series, reps y dudas, porque de una sesión que ya está, lo de la copia que también está aquí
+            // es «ya presente» y lo que no, no se escribe y se dice aparte. Sin esta línea lo de una sesión que ya está
+            // saldría como huérfano; con solo las sesiones, todo lo suyo como no escrito aunque estuviera. Tampoco hay
+            // guarda de compilación: la vigilan dos tests de `RoomDataImporterTest`.
+            strength = strength.keys(),
         )
     }
 

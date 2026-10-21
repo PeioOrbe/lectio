@@ -113,7 +113,7 @@ class RecordingViewModel @Inject constructor(
     private fun ask(intent: QuestionIntent) {
         when (intent) {
             is QuestionIntent.Shown -> if (shown.add(intent.doubtId)) recording?.live?.shown(intent.doubtId)
-            is QuestionIntent.Answer -> answer(intent.answer)
+            is QuestionIntent.Answer -> answer(intent)
             QuestionIntent.Other -> (question() as? Question.Doubt)?.let { open(LivePanels.other(it)) }
             is QuestionIntent.Step -> open(Overlays.step(overlay, intent.delta))
             QuestionIntent.Back -> open(Overlays.back(overlay))
@@ -122,25 +122,28 @@ class RecordingViewModel @Inject constructor(
     }
 
     /**
-     * [answer] a la pregunta en pantalla: la duda, o lo elegido en «Corregir esta serie». Una a la vez: un segundo
-     * toque mientras se escribe la primera no hace nada, y la sesión en vivo tampoco contestaría dos veces la misma
+     * La respuesta de [intent] a la pregunta en pantalla: la duda, o lo elegido en «Corregir esta serie». **Solo si
+     * iba a ella** ([QuestionIntent.Answer.target], L6-1): un toque que salió de la pregunta anterior y llega cuando ya
+     * se enseña la siguiente no contesta nada; y una corrección no tiene a qué ir hasta que se elige qué se corrige.
+     * Una a la vez: un segundo toque mientras se escribe la primera no hace nada —mientras, la pantalla tiene los
+     * botones desactivados ([RecordingUiState.saving])—, y la sesión en vivo tampoco contestaría dos veces la misma
      * duda. Si no se pudo guardar, la pregunta sigue y la pantalla lo dice.
      */
-    private fun answer(answer: String) {
+    private fun answer(intent: QuestionIntent.Answer) {
         val sessionId = sessionId
-        // una corrección se contesta cuando ya se eligió qué se corrige
-        val question = question()?.takeIf { it is Question.Doubt || (it as? Question.Correction)?.kind != null }
+        val question = question()?.takeIf { it.target == intent.target }
         if (sessionId == null || question == null || answering?.isActive == true) return
+        mutableState.update { it.copy(saving = true, answerFailed = false) }
         answering = viewModelScope.launch {
             val done = quietly {
                 when (question) {
-                    is Question.Doubt -> answers(sessionId, question.doubtId, answer)
+                    is Question.Doubt -> answers(sessionId, question.doubtId, intent.answer)
                     is Question.Correction ->
-                        answers.correct(sessionId, question.setId, checkNotNull(question.kind), answer)
+                        answers.correct(sessionId, question.setId, checkNotNull(question.kind), intent.answer)
                 }
             }
             overlay = null
-            mutableState.update { it.copy(answerFailed = done == null) }
+            mutableState.update { it.copy(saving = false, answerFailed = done == null) }
             refresh()
         }
     }

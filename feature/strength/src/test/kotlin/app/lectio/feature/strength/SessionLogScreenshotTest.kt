@@ -74,6 +74,13 @@ class SessionLogScreenshotTest {
         capture("log_not_analyzed", SessionLogUiState(LogContent.Ready(logView(log))))
     }
 
+    /** Definitiva y sin ninguna serie: no se ordena, y lo que queda de ella es su grabación, en la tableta (L1-3). */
+    @Test
+    fun definitivaSinNingunaSerie() {
+        val log = SessionLog.of(SessionRecords(logSession(), emptyList(), emptyList()), emptyList(), emptyList())
+        capture("log_definitive_no_sets", SessionLogUiState(LogContent.Ready(logView(log))))
+    }
+
     @Test
     fun queNoEsta() {
         capture("log_not_found", SessionLogUiState(LogContent.NotFound))

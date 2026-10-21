@@ -8,14 +8,18 @@ import app.lectio.domain.strength.StrengthLiveStore
 import java.time.Instant
 
 /**
- * Lo que la sesión en vivo escribe en `strength.db` (fase 12, capa D, G759; docs/03 §7): cada serie al cerrarse, con
- * sus reps y sus dudas en una transacción (`StrengthDao.closeSet`); las respuestas, fila a fila; y el final —las dudas
- * que ya nadie va a contestar, «poco fiable», el registro definitivo—. Con los traductores de `StrengthMappers`, que
- * son los únicos (G718).
+ * Lo que la sesión en vivo escribe en `strength.db` (fase 12, capa D, G759; docs/03 §7): el analizador en cuanto llega;
+ * cada serie al cerrarse, con sus reps y sus dudas en una transacción (`StrengthDao.closeSet`); las respuestas, fila a
+ * fila; y el final —las dudas que ya nadie va a contestar, «poco fiable», el registro definitivo—. Con los traductores
+ * de `StrengthMappers`, que son los únicos (G718).
  *
  * **De la sesión, escrituras puntuales**, como [RoomStrengthSessions]: la subida escribe la misma fila a la vez, así
  * que aquí solo se tocan sus columnas —el analizador, `unreliable`, el registro— y nunca la fila entera. El analizador,
- * en los dos sitios donde se pone, solo si la sesión no tiene ninguno: es el que dio las series que hay (G722).
+ * en los tres sitios donde se pone, solo si la sesión no tiene ninguno: el primero que llegó (L2-9, G722).
+ *
+ * **De una serie, también**: una respuesta escribe solo lo que puede cambiar ([updateSet], L1-1), porque sus clips los
+ * escribe a la vez la pasada de las definitivas, y la serie que trae la respuesta es la copia en memoria de la sesión
+ * en vivo, que nació sin clip.
  *
  * Una escritura sobre una fila que no está no cambia nada y no lanza, como el `UPDATE` que la hace. Una inserción que
  * choca, sí: **ABORT**, y en [closeSet] con ella la serie entera, que no deja nada a medias.
@@ -36,8 +40,31 @@ class RoomStrengthLiveStore(private val dao: StrengthDao) : StrengthLiveStore {
         analyzerThresholdsHash = analyzerThresholdsHash,
     )
 
+    override suspend fun setAnalyzerIfNone(
+        sessionId: String,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    ) {
+        dao.setAnalyzerIfNone(sessionId, analyzerId, analyzerThresholdsHash)
+    }
+
+    /**
+     * Las nueve columnas que una respuesta puede cambiar (`StrengthDao.answerSet`), y ninguna más: ni el clip, ni los
+     * instantes, ni lo que detectó el PC de las reps, ni las confianzas, aunque [set] los traiga distintos.
+     */
     override suspend fun updateSet(set: StrengthSetRecord) {
-        dao.updateSet(set.toEntity())
+        dao.answerSet(
+            id = set.id,
+            exercise = set.exercise,
+            exerciseOrigin = set.exerciseOrigin,
+            repCount = set.repCount,
+            repCountOrigin = set.repCountOrigin,
+            loadKg = set.loadKg,
+            loadOrigin = set.loadOrigin,
+            detectedLoadKg = set.detectedLoadKg,
+            loadConfidence = set.loadConfidence,
+            discsRead = set.discsRead,
+        )
     }
 
     /** **ABORT**: una duda con ese id ya escrita se queda, y esto lanza. */

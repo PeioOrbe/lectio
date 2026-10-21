@@ -1,6 +1,7 @@
 package app.lectio.engine.strength
 
 import app.lectio.core.model.BodyWeightRecord
+import app.lectio.core.model.FieldOrigin
 import app.lectio.core.model.StrengthDefinitions
 import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthRegistryState
@@ -23,8 +24,14 @@ import java.time.ZoneId
  *   todavía puede cambiar entero con la pasada del fichero (G714).
  * - **El tonelaje, de todas**, con su respuesta de [StrengthTotals.tonnage]: una provisional da «incompleto», nunca un
  *   número menor (docs/00 P1).
- * - Una sesión **sale** en un ejercicio si tiene alguna serie de ese ejercicio que cuenta ([StrengthTotals.counts]). En
- *   la que no sale no hay tonelaje de ese ejercicio, tampoco «incompleto»: no estaba.
+ * - Una sesión **sale** en un ejercicio si tiene alguna serie de ese ejercicio **con el ejercicio sabido** —seguro,
+ *   confirmado o corregido, no «sin confirmar»—, **cuente o no**. Una sesión cuyas series de banca tienen todas las
+ *   reps sin confirmar sale en la banca, con su tonelaje «incompleto» y su día sin mejor serie. Si saliera solo con
+ *   una serie que cuenta, cuanto más dudosa fuera una sesión más invisible sería: el gráfico tendría una barra
+ *   menos, la línea de la mejor serie uniría los dos días de al lado como si en medio no hubiera pasado nada, y el
+ *   recuento de sesiones sería el total parcial que P1 prohíbe. Una serie con el ejercicio sin confirmar no hace salir
+ *   a nadie, porque no se sabe de qué ejercicio es; y una que no era una serie no tiene ejercicio. En la que no sale no
+ *   hay tonelaje de ese ejercicio, tampoco «incompleto»: no estaba.
  * - **Las dominadas, con el peso corporal vigente de cada sesión**: [BodyWeights.validFor] sobre todos los pesos
  *   apuntados y con los días que congeló la sesión, porque la validez llega días antes y después del periodo (G716).
  *   Sin peso vigente, esa serie no tiene carga.
@@ -93,8 +100,9 @@ data class StrengthPanel(
  * El panel de un ejercicio en un periodo ([StrengthPanel]): lo que enseña su pestaña.
  *
  * @property bestByDay la mejor serie de cada día en que el ejercicio salió en alguna sesión definitiva, en orden de
- *   fecha y con el día en la zona del panel. Si ninguna de sus series de ese día tiene la carga conocida —sin medir, o
- *   dominadas sin peso vigente—, el día está con la mejor a null: se entrenó, y no se sabe con cuánto.
+ *   fecha y con el día en la zona del panel. Si ninguna de sus series de ese día puede ser la mejor
+ *   ([StrengthTotals.bestSet]) —la carga sin medir, unas dominadas sin peso vigente, las reps sin confirmar o ninguna
+ *   rep—, el día está con la mejor a null: se entrenó, y no hay ninguna serie suya que se pueda comparar.
  * @property tonnageBySession el tonelaje del ejercicio en cada sesión en que salió, definitiva o provisional, en orden
  *   de inicio.
  * @property meanRestMicros el descanso medio entre series de este ejercicio en las definitivas
@@ -112,7 +120,7 @@ data class ExercisePanel(
     val oneRepMax: OneRepMaxEstimate?,
 )
 
-/** La mejor serie de un día ([ExercisePanel.bestByDay]); null si ninguna de las de ese día tiene la carga conocida. */
+/** La mejor serie de un día ([ExercisePanel.bestByDay]); null si ninguna de las de ese día puede serlo. */
 data class DayBest(
     val date: LocalDate,
     val best: BestSet?,
@@ -165,9 +173,7 @@ private class Period(
     private val bodyWeightOfSet: (StrengthSetRecord) -> Double? = { set -> bodyWeightKg[set.sessionId] }
 
     fun panelOf(exercise: StrengthExercise): ExercisePanel {
-        val appears = sessions.filter { records ->
-            records.sets.any { it.exercise == exercise && StrengthTotals.counts(it) }
-        }
+        val appears = sessions.filter { records -> records.sets.any { isKnownToBe(it, exercise) } }
         val definitive = appears.filter { isDefinitive(it.session) }
         return ExercisePanel(
             exercise = exercise,
@@ -222,6 +228,16 @@ private class Period(
             tonnage = StrengthTotals.tonnage(session, records.sets, exercise, bodyWeightKg[session.id]),
         )
     }
+
+    /**
+     * Si [set] es de [exercise] con el ejercicio sabido, cuente o no ([StrengthPanel]): lo que hace salir a su sesión
+     * en ese ejercicio. Una «sin confirmar» no se sabe de cuál es; una que no era una serie no tiene ejercicio, así
+     * que nunca lo es.
+     */
+    private fun isKnownToBe(
+        set: StrengthSetRecord,
+        exercise: StrengthExercise,
+    ): Boolean = set.exercise == exercise && set.exerciseOrigin != FieldOrigin.UNCONFIRMED
 
     private fun sessionOf(
         set: StrengthSetRecord,

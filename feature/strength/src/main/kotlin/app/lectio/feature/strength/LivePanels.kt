@@ -119,6 +119,12 @@ sealed interface Question {
     val number: Int?
 
     /**
+     * A qué van sus respuestas (`QuestionIntent.Answer.target`, L6-1): la duda, o lo que se corrige de la serie; null
+     * mientras «Corregir esta serie» no sabe todavía qué se corrige, que no tiene respuesta que dar.
+     */
+    val target: AnswerTarget?
+
+    /**
      * Una duda del detector.
      *
      * @property exercise el de la serie, para el rótulo; null si es lo que se pregunta.
@@ -142,7 +148,10 @@ sealed interface Question {
         val ordinal: Int?,
         val maxRestDoubts: Int,
         val unreliable: Boolean,
-    ) : Question
+    ) : Question {
+        override val target: AnswerTarget
+            get() = AnswerTarget.Doubt(doubtId)
+    }
 
     /**
      * «Corregir esta serie»: primero qué ([kind] null, entre [kinds]) y después el valor, con los mismos selectores.
@@ -155,7 +164,10 @@ sealed interface Question {
         val kind: DoubtKind?,
         val options: List<AnswerOption>,
         val picker: Picker?,
-    ) : Question
+    ) : Question {
+        override val target: AnswerTarget?
+            get() = kind?.let { AnswerTarget.Correction(setId, it) }
+    }
 }
 
 /** Lo que detectó el PC en lo que se pregunta. */

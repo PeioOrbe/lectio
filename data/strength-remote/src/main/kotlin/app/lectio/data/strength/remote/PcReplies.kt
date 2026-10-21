@@ -29,16 +29,20 @@ private const val BAD_RESPONSE = "bad_response"
  *
  * - `200` con `service = "lectio-fuerza"`: el servicio de Lectio. De la v1 trae los cuatro campos, y uno que falte o
  *   tenga otro tipo no es la v1; de **otra versión** del protocolo basta con `service` y `protocol`, porque lo que
- *   cambia en otra versión puede ser justo lo demás, y la tableta no le va a hablar (`PcStatus`).
- * - `403 {"error": "forbidden"}`: es este servicio, que rechaza la red de la tableta antes de mirar nada más (§2.1);
- *   para quien lo lee se parece más a «esa dirección no es de tu red local» que a «no es el servicio de Lectio», y se
- *   arregla en el PC (`LECTIO_FUERZA_ALLOW`). Un 403 sin ese cuerpo es de otro servidor.
+ *   cambia en otra versión puede ser justo lo demás, y la tableta no le va a hablar (`PcStatus`). Y si es **el modo de
+ *   prueba** (`serve --replay`), lo dice con `"replay": true` (L4-2): el de verdad no lo trae, o trae `false`, y un
+ *   campo nuevo no cambia `protocol`. Un `replay` que no se lee como un booleano no es la v1, como cualquier campo suyo
+ *   con otro tipo: tomarlo por el PC de verdad sería subirle y ordenarle lo que no es suyo.
+ * - `403 {"error": "forbidden"}`: es este servicio, que rechaza la red de la tableta antes de mirar nada más (§2.1).
+ *   Es [PcHello.NetworkRejected] y se arregla en el PC (`LECTIO_FUERZA_ALLOW`); no es [PcHello.NotLocal], que lo
+ *   decide la tableta de la dirección de destino sin abrir nada, y cuya frase —«esa dirección no es de tu red
+ *   local»— aquí sería falsa (L4-3). Un 403 sin ese cuerpo es de otro servidor.
  * - Cualquier otra cosa —otro estado, otro servicio, algo que no es JSON, una redirección que no se siguió— no es el
  *   servicio de Lectio. `401` no puede ser suyo: `hello` es la única ruta pública.
  */
 internal fun helloOf(reply: PcReply): PcHello = when (reply.status) {
     HTTP_OK -> lectioOf(reply.body) ?: PcHello.NotLectio
-    HTTP_FORBIDDEN -> if (errorOf(reply.body) == ERROR_FORBIDDEN) PcHello.NotLocal else PcHello.NotLectio
+    HTTP_FORBIDDEN -> if (errorOf(reply.body) == ERROR_FORBIDDEN) PcHello.NetworkRejected else PcHello.NotLectio
     else -> PcHello.NotLectio
 }
 
@@ -78,7 +82,12 @@ private fun lectioOf(body: String): PcHello.Lectio? {
     return when {
         hello == null || protocol == null -> null
         protocol != PcStatus.PROTOCOL -> PcHello.Lectio(protocol, hello.version.orEmpty(), hello.authorized == true)
-        hello.version != null && hello.authorized != null -> PcHello.Lectio(protocol, hello.version, hello.authorized)
+        hello.version != null && hello.authorized != null -> PcHello.Lectio(
+            protocol = protocol,
+            version = hello.version,
+            authorized = hello.authorized,
+            replay = hello.replay == true,
+        )
         else -> null
     }
 }
@@ -96,13 +105,17 @@ internal fun errorOf(body: String): String? =
 /** Un código fijo para el registro: el estado, nunca el cuerpo, que es texto de la red. */
 internal fun failureOf(reply: PcReply): String = if (reply.status == HTTP_OK) BAD_RESPONSE else "http_${reply.status}"
 
-/** Todo opcional: qué falta lo decide [lectioOf], según la versión del protocolo. */
+/**
+ * Todo opcional: qué falta lo decide [lectioOf], según la versión del protocolo. [replay] solo lo trae el modo de
+ * prueba (L4-2); sin él, o con `false` o `null`, es el PC de verdad.
+ */
 @Serializable
 private data class HelloReply(
     val service: String? = null,
     val protocol: Int? = null,
     val version: String? = null,
     val authorized: Boolean? = null,
+    val replay: Boolean? = null,
 )
 
 @Serializable

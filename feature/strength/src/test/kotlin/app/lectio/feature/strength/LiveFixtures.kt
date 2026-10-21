@@ -37,6 +37,7 @@ val CONFIG: StrengthConfigSnapshot =
 val NOT_ANALYZED = LiveSummary(
     analyzed = false,
     sets = 0,
+    allSets = 0,
     exercises = emptyList(),
     definitive = false,
     replay = false,

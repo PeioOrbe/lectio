@@ -736,12 +736,13 @@ class RoomDataImporterTest {
     }
 
     @Test
-    fun loDeUnaSesionDeFuerzaQueYaEstaCuentaComoYaPresenteYNoComoHuerfano() = runTest {
-        // La línea de `existingKeys` que pasa las sesiones de fuerza de aquí: no hay guarda de compilación que la
-        // exija (`ExistingKeys` le da valor por defecto vacío), así que sin ella la serie, la rep y la duda de una
-        // sesión que ya está saldrían como huérfanas —«se ha perdido algo»— cuando no se ha perdido nada.
+    fun loDeUnaSesionDeFuerzaQueYaEstaYTambienEstaAquiCuentaComoYaPresenteYNoComoHuerfano() = runTest {
+        // La línea de `existingKeys` que pasa lo que la fuerza ya tiene: no hay guarda de compilación que la exija
+        // (`ExistingKeys` le da valor por defecto vacío), así que sin ella la serie, la rep y la duda de una sesión que
+        // ya está saldrían como huérfanas —«se ha perdido algo»— cuando no se ha perdido nada. Y con solo las sesiones,
+        // como filas que la copia trae y aquí no están, cuando sí están.
         val fuerza = FullBackup.strength()
-        fuerzaDestino.write(StrengthExport(sessions = fuerza.sessions))
+        fuerzaDestino.write(fuerza.copy(bodyWeights = emptyList()))
         val json = volcadoDe(ExportData(strength = fuerza))
 
         val informe = importer().restore(json)
@@ -750,17 +751,49 @@ class RoomDataImporterTest {
             informe.written[StrengthTables.SESSIONS] shouldBe null
             informe.skipped[StrengthTables.SESSIONS] shouldBe 1
         }
-        withClue("lo suyo de la copia, ya presente: la sesión de aquí conserva su pasada") {
+        withClue("lo suyo de la copia también está aquí: ya presente, fila a fila") {
             informe.notices.filterIsInstance<RestoreNotice.AlreadyPresent>().single().byTable shouldBe mapOf(
                 StrengthTables.SETS to 1,
                 StrengthTables.REPS to 1,
                 StrengthTables.DOUBTS to 1,
             )
+            informe.notices.filterIsInstance<RestoreNotice.StrengthRowsNotApplied>() shouldBe emptyList()
             informe.notices.filterIsInstance<RestoreNotice.Orphans>() shouldBe emptyList()
-            fuerzaDestino.read().sets shouldBe emptyList()
         }
         withClue("y el peso corporal, que no cuelga de nada, entra") {
             informe.written[StrengthTables.BODY_WEIGHTS] shouldBe 1
+        }
+    }
+
+    @Test
+    fun loDeUnaSesionDeFuerzaQueYaEstaYAquiNoEstaNoSeEscribeYSeDiceSinDecirQueYaEstaba() = runTest {
+        // Una restauración no es una fusión: de una sesión que ya está se queda la versión de aquí, y lo que la copia
+        // traía de ella y aquí no está —aquí, una sesión sin series; en la copia, su serie, su rep y su duda— no se
+        // escribe. Antes se contaba como «ya estaban en la base», que es falso: no están. Ahora tiene su propio aviso.
+        val fuerza = FullBackup.strength()
+        fuerzaDestino.write(StrengthExport(sessions = fuerza.sessions))
+        val json = volcadoDe(ExportData(strength = fuerza))
+
+        val informe = importer().restore(json)
+
+        withClue("nada de lo suyo se escribe: se queda la versión de aquí") {
+            val aqui = fuerzaDestino.read()
+            aqui.sets shouldBe emptyList()
+            aqui.reps shouldBe emptyList()
+            aqui.doubts shouldBe emptyList()
+        }
+        withClue("y se dice como lo que es, con su sesión y sus filas, y no como ya presente ni como huérfano") {
+            informe.notices.filterIsInstance<RestoreNotice.StrengthRowsNotApplied>().single() shouldBe
+                RestoreNotice.StrengthRowsNotApplied(
+                    sessions = 1,
+                    byTable = mapOf(
+                        StrengthTables.SETS to 1,
+                        StrengthTables.REPS to 1,
+                        StrengthTables.DOUBTS to 1,
+                    ),
+                )
+            informe.notices.filterIsInstance<RestoreNotice.AlreadyPresent>() shouldBe emptyList()
+            informe.notices.filterIsInstance<RestoreNotice.Orphans>() shouldBe emptyList()
         }
     }
 

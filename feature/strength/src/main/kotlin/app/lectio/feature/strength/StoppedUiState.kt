@@ -49,7 +49,15 @@ sealed interface StoppedContent {
         val fileBytes: Long?,
         val live: LiveSummary,
         val videoDeleted: Boolean = false,
-    ) : StoppedContent
+    ) : StoppedContent {
+        /**
+         * No se grabó ningún fotograma (L2-8): `NOT_NEEDED` sin duración. `NOT_NEEDED` dice dos cosas —que el PC tiene
+         * una copia exacta, o que no había nada que subir (`uploadStateAfterStop`, `failedStartUploadState`)—, y la
+         * segunda no es que el PC la tenga: no hay grabación, ni en la tableta ni en el PC, aunque no hubiera PC.
+         */
+        val nothingRecorded: Boolean
+            get() = uploadState == StrengthUploadState.NOT_NEEDED && durationMicros == null
+    }
 }
 
 /**
@@ -57,11 +65,15 @@ sealed interface StoppedContent {
  *
  * @property analyzed hubo análisis en vivo: sin él, «sin analizar», y nada más de aquí se dice.
  * @property sets las series que salieron, sin las que el usuario dijo que no lo eran.
+ * @property allSets todas las filas de serie que salieron, **también** las que el usuario dijo que no lo eran: «no era
+ *   una serie» se puede deshacer, y esas tienen su clip como las demás. Una definitiva sin ninguna no se ordena
+ *   (`TidyDefinitiveSessions`, L1-3): no hay clips que guardar, y su grabación se queda.
  * @property exercises sus ejercicios, sin repetir y en el orden en que salieron; sin los que están «sin confirmar».
  * @property definitive el registro quedó definitivo al parar; si no, es provisional.
  * @property replay lo contó el modo de prueba del PC, que reproduce un guion
- *   (`StrengthDefinitions.REPLAY_ANALYZER_PREFIX`): no es una medida. Solo se sabe si la sesión tiene alguna serie,
- *   que es cuando se escribe su analizador (G722).
+ *   (`StrengthDefinitions.REPLAY_ANALYZER_PREFIX`): no es una medida. Se sabe por el analizador de la fila, que se
+ *   escribe **en cuanto llega** (L2-9), haya o no alguna serie: antes solo con la primera serie (G722), y una sesión
+ *   del modo de prueba sin ninguna salía con el motivo y la promesa de borrado de una de verdad.
  * @property detectorChanged el PC cambió de análisis a mitad: desde ahí no se contó nada.
  * @property unreliable las dudas del detector pasaron del tope: «poco fiable».
  * @property maxRestDoubts el tope congelado de dudas en los descansos: el de «más de N dudas».
@@ -71,6 +83,7 @@ sealed interface StoppedContent {
 data class LiveSummary(
     val analyzed: Boolean,
     val sets: Int,
+    val allSets: Int,
     val exercises: List<StrengthExercise>,
     val definitive: Boolean,
     val replay: Boolean,
@@ -122,6 +135,7 @@ sealed interface UploadLine {
  * @property question la pregunta del final que se contesta ahora, una a una tras «Contestarlas ahora»; null en el
  *   resumen.
  * @property remaining las que quedan, contando esa.
+ * @property saving se está guardando una respuesta: los botones de la pregunta no responden hasta que acabe (L6-1).
  * @property answerFailed la última respuesta no se pudo guardar: la pregunta sigue ahí.
  */
 data class StoppedUiState(
@@ -129,6 +143,7 @@ data class StoppedUiState(
     val upload: UploadLine = UploadLine.Idle,
     val question: Question.Doubt? = null,
     val remaining: Int = 0,
+    val saving: Boolean = false,
     val answerFailed: Boolean = false,
 )
 
@@ -182,9 +197,10 @@ internal object StoppedMapping {
     }
 
     /**
-     * Lo que se contó en vivo de [record], con sus [sets] tal como están: cuántas series —sin las que no lo eran— y de
-     * qué ejercicios —sin los que están «sin confirmar»—. Si es definitivo y si lo contó el modo de prueba, de la fila;
-     * lo demás, de quien lo sabe: la sesión en vivo, lo que devolvió la parada o la fila.
+     * Lo que se contó en vivo de [record], con sus [sets] tal como están: cuántas series —sin las que no lo eran, y
+     * aparte todas las filas— y de qué ejercicios —sin los que están «sin confirmar»—. Si es definitivo y si lo contó
+     * el modo de prueba, de la fila; lo demás, de quien lo sabe: la sesión en vivo, lo que devolvió la parada o la
+     * fila.
      */
     @Suppress("LongParameterList") // cada parte de lo contado con su nombre, de una de tres fuentes
     fun summary(
@@ -200,6 +216,7 @@ internal object StoppedMapping {
         return LiveSummary(
             analyzed = analyzed,
             sets = real.size,
+            allSets = sets.size,
             exercises = known.mapNotNull { it.exercise }.distinct(),
             definitive = record.registryState == StrengthRegistryState.DEFINITIVE,
             replay = record.analyzerId?.startsWith(StrengthDefinitions.REPLAY_ANALYZER_PREFIX) == true,

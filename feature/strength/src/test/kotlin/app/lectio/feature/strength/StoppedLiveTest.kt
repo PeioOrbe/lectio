@@ -44,7 +44,7 @@ class StoppedLiveTest : StringSpec({
         withClue("una del final no dice «pregunta k de N»") { question.ordinal.shouldBeNull() }
         vm.uiState.value.remaining shouldBe 1
         vm.onIntent(StoppedIntent.Ask(QuestionIntent.Shown(question.doubtId)))
-        vm.onIntent(StoppedIntent.Ask(QuestionIntent.Answer("2")))
+        vm.onIntent(StoppedIntent.Ask(QuestionIntent.Answer("2", question.target)))
 
         vm.uiState.value.question.shouldBeNull()
         (vm.uiState.value.content as StoppedContent.Ready).live.pending shouldBe 0
@@ -61,8 +61,9 @@ class StoppedLiveTest : StringSpec({
         vm.onIntent(StoppedIntent.AnswerNow)
         vm.onIntent(StoppedIntent.Ask(QuestionIntent.Other))
         vm.onIntent(StoppedIntent.Ask(QuestionIntent.Step(-1)))
-        vm.uiState.value.question.shouldNotBeNull().picker shouldBe Picker.Reps(1)
-        vm.onIntent(StoppedIntent.Ask(QuestionIntent.Answer("1")))
+        val question = vm.uiState.value.question.shouldNotBeNull()
+        question.picker shouldBe Picker.Reps(1)
+        vm.onIntent(StoppedIntent.Ask(QuestionIntent.Answer("1", question.target)))
 
         world.liveStore.allDoubts().single().outcome shouldBe DoubtOutcome.CORRECTED
     }

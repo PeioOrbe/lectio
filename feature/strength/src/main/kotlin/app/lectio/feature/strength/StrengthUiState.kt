@@ -87,6 +87,12 @@ sealed interface RowStatus {
     /** El PC la tiene entera: en directo y comprobada (`NOT_NEEDED`) o subida y confirmada (`DONE`). */
     data object Received : RowStatus
 
+    /**
+     * No se grabó ningún fotograma (L2-8): `NOT_NEEDED` sin duración, que no es que el PC la tenga, sino que no había
+     * nada que subir —la cámara no llegó a dar imagen, o no se pudo empezar a escribir—, haya PC o no.
+     */
+    data object NothingRecorded : RowStatus
+
     /** Falta subirla; [totalBytes], lo que ocupa su fichero, null si no se pudo mirar. */
     data class Pending(val totalBytes: Long?) : RowStatus
 
@@ -109,7 +115,10 @@ sealed interface RowStatus {
 
 /** El registro de una sesión, como lo dice la lista: «sin analizar» solo si no lo hubo (contrato de la capa D, §6). */
 enum class RowRegistry {
-    /** Sin análisis: provisional y sin ninguna serie (`Tonnage.NotAnalyzed`), que no es lo mismo que «nada». */
+    /**
+     * Sin análisis: provisional y sin ningún analizador (`Tonnage.NotAnalyzed`), que no es lo mismo que «nada». El
+     * analizador se apunta en cuanto llega (L2-9), así que una sesión analizada sin ninguna serie ya no cae aquí.
+     */
     NOT_ANALYZED,
 
     /** Con las series del análisis en vivo, que todavía pueden cambiar. */
@@ -158,9 +167,49 @@ data class StrengthUiState(
     val canRecord: Boolean
         get() = viewfinder != ViewfinderState.PERMISSION_NEEDED && viewfinder != ViewfinderState.BLOCKED && !starting
 
-    /** «Grabar» si el PC respondió, o mientras se le pregunta; «Grabar sin PC» si no (maqueta «Sin PC»). */
+    /**
+     * «Grabar» si con lo que respondió el PC se grabará con directo ([recordsLive]: también el modo de prueba), o
+     * mientras se le pregunta; «Grabar sin PC» si no (maqueta «Sin PC»).
+     */
     val withoutPc: Boolean
-        get() = pc != null && pc != PcState.Responds
+        get() = pc != null && !pc.recordsLive()
+}
+
+/**
+ * Si con el PC en este estado la grabación que empieza va con directo (L4-4): con el de verdad y con el modo de prueba,
+ * que es para lo que existe ([PcState.Replay]); con cualquier otra respuesta, sin directo, como con el PC apagado. Un
+ * `when` sin `else`: un estado nuevo no compila sin decir lo suyo.
+ */
+internal fun PcState.recordsLive(): Boolean = when (this) {
+    PcState.Responds, PcState.Replay -> true
+    PcState.NotPaired,
+    PcState.WrongToken,
+    PcState.NotLectio,
+    PcState.OtherProtocol,
+    PcState.Unreachable,
+    PcState.NotLocal,
+    PcState.NetworkRejected,
+    -> false
+}
+
+/**
+ * Si con el PC en este estado se le sube lo pendiente y se ordena lo de las definitivas (L4-2): **solo con el de
+ * verdad**. Al modo de prueba ([PcState.Replay]) no se le sube ni se le ordena nada: las sesiones de verdad acabarían
+ * en su carpeta, con la subida dada por hecha y la grabación borrada de la tableta, y el PC de verdad sin ellas. Lo
+ * comprueban también, por dentro, `UploadPendingRecording` y `TidyDefinitiveSessions`; esto es lo que decide si las
+ * pantallas lo piden.
+ */
+internal fun PcState.takesUploads(): Boolean = when (this) {
+    PcState.Responds -> true
+    PcState.Replay,
+    PcState.NotPaired,
+    PcState.WrongToken,
+    PcState.NotLectio,
+    PcState.OtherProtocol,
+    PcState.Unreachable,
+    PcState.NotLocal,
+    PcState.NetworkRejected,
+    -> false
 }
 
 sealed interface StrengthIntent {
@@ -250,14 +299,15 @@ internal object StrengthMapping {
      * - Sin cerrar: la que se graba ahora ([activeId]) o una que dejó el proceso.
      * - Con la grabación ya borrada de la tableta (`videoDeletedAt`, capa E): su estado propio, por delante de la
      *   subida, que ya no tiene nada que contar.
-     * - `NOT_NEEDED` y `DONE` son lo mismo para quien mira la lista: el PC la tiene entera, comprobada.
+     * - `NOT_NEEDED` y `DONE` son lo mismo para quien mira la lista: el PC la tiene entera, comprobada. Salvo
+     *   `NOT_NEEDED` **sin duración**, que es que no se grabó nada (L2-8): no hay grabación, ni aquí ni en el PC.
      * - `PENDING`: subiéndose si [progress] es suyo; si no, pendiente con su tamaño.
      * - `LOST`: perdida.
      *
      * Interrumpida es cualquier final que no sea parar a mano: la batería, el espacio, la cámara o el proceso.
      *
-     * El registro, de la fila: definitivo si lo es; provisional si tiene analizador, que se escribe con la primera
-     * serie (G722); y si no, «sin analizar».
+     * El registro, de la fila: definitivo si lo es; provisional si tiene analizador, que se escribe en cuanto llega,
+     * con series o sin ellas (L2-9); y si no, «sin analizar».
      */
     fun row(
         session: RecordedSession,
@@ -269,15 +319,7 @@ internal object StrengthMapping {
         val status = when {
             record.endedAt == null -> if (record.id == activeId) RowStatus.Recording else RowStatus.Open
             record.videoDeletedAt != null -> RowStatus.VideoDeleted
-            else -> when (record.uploadState) {
-                StrengthUploadState.NOT_NEEDED, StrengthUploadState.DONE -> RowStatus.Received
-                StrengthUploadState.LOST -> RowStatus.Lost
-                StrengthUploadState.PENDING ->
-                    progress
-                        ?.takeIf { it.sessionId == record.id }
-                        ?.let { RowStatus.Uploading(it.sentBytes, it.totalBytes) }
-                        ?: RowStatus.Pending(session.fileBytes)
-            }
+            else -> uploadStatus(session, progress)
         }
         return SessionRow(
             id = record.id,
@@ -291,5 +333,24 @@ internal object StrengthMapping {
                 else -> RowRegistry.NOT_ANALYZED
             },
         )
+    }
+
+    /** El estado de una sesión cerrada y con la grabación en la tableta, por su subida ([row]). */
+    private fun uploadStatus(
+        session: RecordedSession,
+        progress: UploadProgress?,
+    ): RowStatus {
+        val record = session.record
+        return when (record.uploadState) {
+            StrengthUploadState.NOT_NEEDED ->
+                if (record.recordedDurationMicros == null) RowStatus.NothingRecorded else RowStatus.Received
+            StrengthUploadState.DONE -> RowStatus.Received
+            StrengthUploadState.LOST -> RowStatus.Lost
+            StrengthUploadState.PENDING ->
+                progress
+                    ?.takeIf { it.sessionId == record.id }
+                    ?.let { RowStatus.Uploading(it.sentBytes, it.totalBytes) }
+                    ?: RowStatus.Pending(session.fileBytes)
+        }
     }
 }

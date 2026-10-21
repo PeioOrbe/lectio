@@ -76,7 +76,7 @@ class RecordingLiveTest : StringSpec({
         vm.onIntent(RecordingIntent.Ask(QuestionIntent.Other))
         repeat(2) { vm.onIntent(RecordingIntent.Ask(QuestionIntent.Step(1))) }
         vm.question().shouldBeInstanceOf<Question.Doubt>().picker shouldBe Picker.Reps(4)
-        vm.onIntent(RecordingIntent.Ask(QuestionIntent.Answer("4")))
+        vm.onIntent(RecordingIntent.Ask(QuestionIntent.Answer("4", question.target)))
 
         val doubt = live.world.liveStore.allDoubts().single()
         doubt.outcome shouldBe DoubtOutcome.CORRECTED
@@ -97,8 +97,9 @@ class RecordingLiveTest : StringSpec({
         choose.kind.shouldBeNull()
         choose.kinds shouldContainExactly listOf(DoubtKind.EXERCISE, DoubtKind.REPS, DoubtKind.LOAD)
         vm.onIntent(RecordingIntent.Ask(QuestionIntent.Choose(DoubtKind.LOAD)))
-        vm.question().shouldBeInstanceOf<Question.Correction>().picker.shouldBeInstanceOf<Picker.Loads>()
-        vm.onIntent(RecordingIntent.Ask(QuestionIntent.Answer("90")))
+        val load = vm.question().shouldBeInstanceOf<Question.Correction>()
+        load.picker.shouldBeInstanceOf<Picker.Loads>()
+        vm.onIntent(RecordingIntent.Ask(QuestionIntent.Answer("90", load.target.shouldNotBeNull())))
 
         val doubt = live.world.liveStore.allDoubts().single()
         doubt.raisedBy shouldBe DoubtRaisedBy.USER
@@ -107,6 +108,23 @@ class RecordingLiveTest : StringSpec({
         val rest = vm.uiState.value.panel.shouldBeInstanceOf<LivePanel.Rest>()
         rest.set.load shouldBe LoadView.Corrected(90.0)
         rest.question.shouldBeNull()
+    }
+
+    "una respuesta que iba a otra pregunta no contesta la que se enseña (L6-1)" {
+        val live = LiveWorld()
+        val vm = live.screen()
+        live.closedSet(lowConfidence = true)
+        val question = vm.question().shouldBeInstanceOf<Question.Doubt>()
+
+        // el toque salió de la pregunta anterior y llega cuando ya se enseña esta
+        vm.onIntent(RecordingIntent.Ask(QuestionIntent.Answer("2", AnswerTarget.Doubt("la-de-antes"))))
+
+        withClue("no se contesta una pregunta que nadie ha leído") {
+            live.world.liveStore.allDoubts().single().outcome shouldBe DoubtOutcome.PENDING
+            vm.question() shouldBe question
+        }
+        vm.onIntent(RecordingIntent.Ask(QuestionIntent.Answer("2", question.target)))
+        live.world.liveStore.allDoubts().single().outcome shouldBe DoubtOutcome.CONFIRMED
     }
 
     "la serie siguiente cierra lo que estaba abierto en el descanso" {

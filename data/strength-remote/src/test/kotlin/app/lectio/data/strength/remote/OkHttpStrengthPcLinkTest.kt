@@ -78,11 +78,45 @@ class OkHttpStrengthPcLinkTest : StringSpec({
         }
     }
 
-    "un 403 forbidden es el servicio, que rechaza la red de la tableta: NotLocal (protocol.md §2.2)" {
+    // Cambia con la revisión de la fase (L4-3): era NotLocal, que es lo que la tableta decide de la dirección de
+    // destino sin abrir nada, y cuya frase —«esa dirección no es de tu red local»— es falsa de una dirección de la red
+    // local que el PC rechaza por la red de origen. Se arregla en el PC, y la pantalla lo tiene que poder decir.
+    "un 403 forbidden es el servicio, que no admite la red de la tableta: NetworkRejected y no NotLocal (L4-3)" {
         withPc { pc ->
             pc.enqueue(reply(403, exampleText("forbidden.json")))
 
-            testLink().hello(pc.endpoint, TOKEN) shouldBe PcHello.NotLocal
+            testLink().hello(pc.endpoint, TOKEN) shouldBe PcHello.NetworkRejected
+        }
+    }
+
+    "el modo de prueba lo dice con replay: true (hello-replay.json); el de verdad no lo trae, o a false (L4-2)" {
+        withPc { pc ->
+            val link = testLink()
+            pc.enqueue(reply(200, exampleText("hello-replay.json")))
+            withClue("el de pega, con su token: el ejemplo que escribe el lado del PC") {
+                link.hello(pc.endpoint, TOKEN) shouldBe
+                    PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = true, replay = true)
+            }
+            pc.enqueue(reply(200, exampleWith("hello.json", "replay" to "true")))
+            withClue("el mismo campo sobre el hello de verdad: lo dice el campo, y no otra cosa del ejemplo") {
+                link.hello(pc.endpoint, TOKEN) shouldBe
+                    PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = true, replay = true)
+            }
+            listOf(
+                "sin el campo" to exampleText("hello.json"),
+                "a false" to exampleWith("hello.json", "replay" to "false"),
+                "a null" to exampleWith("hello.json", "replay" to "null"),
+            ).forEach { (what, body) ->
+                pc.enqueue(reply(200, body))
+                withClue("$what: el de verdad") {
+                    link.hello(pc.endpoint, TOKEN) shouldBe
+                        PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = true, replay = false)
+                }
+            }
+            pc.enqueue(reply(200, exampleWith("hello.json", "replay" to "1")))
+            withClue("un replay que no es un booleano no es la v1: ni el de verdad ni el de pega, y no se le habla") {
+                link.hello(pc.endpoint, TOKEN) shouldBe PcHello.NotLectio
+            }
         }
     }
 

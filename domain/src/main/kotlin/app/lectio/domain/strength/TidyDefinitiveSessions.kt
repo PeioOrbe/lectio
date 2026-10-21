@@ -5,7 +5,6 @@ import app.lectio.core.model.StrengthSessionRecord
 import app.lectio.core.model.StrengthSetRecord
 import app.lectio.core.model.StrengthUploadState
 import app.lectio.engine.strength.SessionRecords
-import app.lectio.engine.strength.StrengthTotals
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -23,16 +22,27 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Ordenar lo que queda de las sesiones definitivas (fase 12, capa E, G767; contrato de la capa E, §3.3): sus clips en
- * el PC y el borrado de la grabación entera, en el PC y en la tableta. Para cada sesión `DEFINITIVE` con la grabación
- * sin borrar (`videoDeletedAt` nulo) y la subida `NOT_NEEDED` o `DONE`, con el PC respondiendo y sin grabar:
+ * el PC y el borrado de la grabación entera, en el PC y en la tableta. Para cada sesión `DEFINITIVE` con alguna serie,
+ * la grabación sin borrar (`videoDeletedAt` nulo) y la subida `NOT_NEEDED` o `DONE`, con el PC de verdad respondiendo
+ * y sin grabar:
  *
- * 1. **Los clips.** Pide de una vez los de las series que todavía no tienen —todas menos las que no eran una serie— y
- *    guarda el nombre y el SHA-256 de los que lleguen.
- * 2. **El borrado en el PC** (`DELETE …/recording`), solo si **todas** esas series tienen ya su clip, o si la sesión no
- *    tiene ninguna. Se mira en lo escrito, leído otra vez justo antes, y no en lo que se acaba de guardar.
+ * 1. **Los clips.** Pide de una vez los de las series que todavía no tienen —**todas, también las que no eran una
+ *    serie**— y guarda el nombre y el SHA-256 de los que lleguen. «No era una serie» se puede deshacer después desde el
+ *    registro («Corregir esta serie»), y esa serie volvería a contar sin vídeo en ningún sitio si se hubiera borrado la
+ *    grabación sin su clip (L1-3). Son unos segundos de MP4 cada una.
+ * 2. **El borrado en el PC** (`DELETE …/recording`), solo si **todas** las series tienen ya su clip. Se mira en lo
+ *    escrito, leído otra vez justo antes, y no en lo que se acaba de guardar.
  * 3. **El borrado en la tableta**, solo si el PC confirmó el suyo y la sesión, leída otra vez justo antes, sigue
  *    definitiva y con la subida `NOT_NEEDED` o `DONE`: el `.lfz` y `videoDeletedAt`. `videoFileName` se queda, como el
  *    nombre de lo que hubo.
+ *
+ * **Una definitiva sin ninguna serie no se ordena**: ni clips que pedir ni borrado (L1-3). Su grabación es lo único que
+ * queda de ella —si el detector no vio nada, el usuario estaba fuera de cuadro o la cámara se movió—, y ninguna
+ * corrección puede añadirle series. Antes iba directa al borrado, y se borraba el único rastro de la sesión.
+ *
+ * **Solo con el PC de verdad** ([PcState.Responds]), también si quien lo pide no lo ha mirado: con el modo de prueba
+ * delante ([PcState.Replay], L4-2) no se le piden clips —se cortarían en su carpeta, que el PC de verdad no tiene— ni
+ * se borra nada.
  *
  * **El orden es lo que impide perder un clip**: hasta que el PC los tiene todos, su grabación y la de la tableta son de
  * donde salen los que faltan, y la de la tableta es la última en irse. Si el PC dice que **no tiene de dónde cortar**
@@ -111,16 +121,17 @@ class TidyDefinitiveSessions(
     private suspend fun tidyAll(): TidyOutcome {
         val candidates = attempt { history.definitiveWithVideo() }
             .getOrElse { return TidyOutcome.NotRun(TidySkip.UNREADABLE) }
-            .filter { it.session.uploadState in CONFIRMED_UPLOADS }
+            // Una sin ninguna serie no se ordena nunca (L1-3): su grabación es lo único que queda de ella.
+            .filter { it.session.uploadState in CONFIRMED_UPLOADS && it.sets.isNotEmpty() }
             .sortedBy { it.session.startedAt }
         // Sin nada que ordenar no se pregunta al PC: es lo normal, y Fuerza lo pide cada vez que se abre.
         val pairing = if (candidates.isEmpty()) null else attempt { pairings.read() }.getOrNull()
-        val responds = pairing != null &&
-            attempt { checkPc(recorder.link, pairing.endpoint, pairing.token) }.getOrNull() == PcState.Responds
+        val pc = pairing?.let { attempt { checkPc(recorder.link, it.endpoint, it.token) }.getOrNull() }
         return when {
             candidates.isEmpty() -> TidyOutcome.NotRun(TidySkip.NOTHING_TO_DO)
             pairing == null -> TidyOutcome.NotRun(TidySkip.NOT_PAIRED)
-            !responds -> TidyOutcome.NotRun(TidySkip.PC_UNAVAILABLE)
+            pc == PcState.Replay -> TidyOutcome.NotRun(TidySkip.REPLAY)
+            pc != PcState.Responds -> TidyOutcome.NotRun(TidySkip.PC_UNAVAILABLE)
             else -> TidyOutcome.Ran(candidates.associate { it.session.id to tidySession(it, pairing) })
         }
     }
@@ -167,15 +178,16 @@ class TidyDefinitiveSessions(
 
     /**
      * Los pasos 2 y 3: el PC primero, y la tableta solo si el PC confirmó el suyo. Antes de nada se vuelven a leer las
-     * series de la sesión, y **una sola sin clip** no deja borrar nada: manda lo escrito, no lo que se acaba de
-     * guardar.
+     * series de la sesión, y **una sola sin clip** no deja borrar nada —tampoco que ya no tenga ninguna—: manda lo
+     * escrito, no lo que se acaba de guardar.
      */
     private suspend fun deleteEverywhere(
         sessionId: String,
         pairing: PcPairing,
     ): SessionTidy {
         keepGoing()
-        val clipMissing = history.observeSession(sessionId).first()?.records?.sets?.any { it.needsClip } ?: true
+        val sets = history.observeSession(sessionId).first()?.records?.sets
+        val clipMissing = sets.isNullOrEmpty() || sets.any { it.needsClip }
         val pcDeleted = !clipMissing && recorder.link.deleteRecording(pairing, sessionId)
         return when {
             clipMissing -> SessionTidy.INCOMPLETE
@@ -250,6 +262,12 @@ enum class TidySkip {
 
     /** Las sesiones no se pudieron leer de la base. */
     UNREADABLE,
+
+    /**
+     * El PC que responde es el modo de prueba (`serve --replay`, L4-2): no tiene la grabación de verdad de ninguna
+     * sesión, así que no se le piden clips ni se borra nada.
+     */
+    REPLAY,
 }
 
 /** Lo que quedó de una sesión en una pasada. */
@@ -292,9 +310,12 @@ private val CONFIRMED_UPLOADS = setOf(StrengthUploadState.NOT_NEEDED, StrengthUp
 private val StrengthSessionRecord.tabletCopyMayGo: Boolean
     get() = registryState == StrengthRegistryState.DEFINITIVE && uploadState in CONFIRMED_UPLOADS
 
-/** Si la serie necesita su clip y no lo tiene: una que sí era una serie, sin el nombre o sin el SHA-256 del suyo. */
+/**
+ * Si la serie no tiene su clip: sin el nombre o sin el SHA-256 del suyo. **Cualquier serie**, también una que no lo era
+ * (L1-3): eso se puede corregir después, y sin clip se quedaría sin vídeo en ningún sitio.
+ */
 private val StrengthSetRecord.needsClip: Boolean
-    get() = !StrengthTotals.isNotASet(this) && (clipName == null || clipSha256 == null)
+    get() = clipName == null || clipSha256 == null
 
 /**
  * Lo que dicen los clips que llegaron de los pedidos: todos, o alguno que el PC no puede cortar ([missing], de los que

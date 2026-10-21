@@ -10,6 +10,7 @@ import app.lectio.domain.strength.ClipDownload
 import app.lectio.engine.strength.DoubtValue
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.io.File
@@ -98,7 +99,12 @@ class SessionLogViewModelTest : StringSpec({
         vm.onIntent(LogIntent.Correct(SET))
         vm.onIntent(LogIntent.Ask(QuestionIntent.Choose(DoubtKind.REPS)))
         vm.uiState.value.question?.kind shouldBe DoubtKind.REPS
-        vm.onIntent(LogIntent.Ask(QuestionIntent.Answer("4")))
+        withClue("una respuesta a otra cosa de la serie —la carga, de antes de «Volver»— no corrige las reps (L6-1)") {
+            vm.onIntent(LogIntent.Ask(QuestionIntent.Answer("90", AnswerTarget.Correction(SET, DoubtKind.LOAD))))
+            vm.uiState.value.question?.kind shouldBe DoubtKind.REPS
+            world.liveStore.allDoubts().shouldBeEmpty()
+        }
+        vm.onIntent(LogIntent.Ask(QuestionIntent.Answer("4", AnswerTarget.Correction(SET, DoubtKind.REPS))))
 
         val state = vm.uiState.awaitValue { now ->
             val ready = now.content as? LogContent.Ready

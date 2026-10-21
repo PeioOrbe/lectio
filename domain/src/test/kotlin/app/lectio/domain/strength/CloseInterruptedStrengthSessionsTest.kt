@@ -117,13 +117,49 @@ class CloseInterruptedStrengthSessionsTest : StringSpec({
         }
     }
 
-    "las cerradas no se tocan, y sin abiertas no hace nada" {
+    // Desde la revisión de la fase (L5-3), la cerrada lleva su grabación: sin ella, pendiente de subir, pasaría a LOST.
+    "las cerradas con su grabación no se tocan, y sin abiertas no hace nada" {
         val (sessions, files) = world()
         val closed = closedSession("cerrada")
         sessions.put(closed)
+        files.put("cerrada.lfz", lfzRecording("cerrada", listOf(0, 33_333)))
         close(sessions, files)(activeSessionId = null).shouldBeEmpty()
         sessions.row("cerrada") shouldBe closed
         sessions.finishes.shouldBeEmpty()
+    }
+
+    "una cerrada pendiente de subir cuya grabación no está pasa a LOST, sin PC ni emparejamiento (L5-3)" {
+        val (sessions, files) = world()
+        // Restaurada en otra tableta: la copia trae la fila, y no la grabación ni el token.
+        val restored = closedSession("restaurada").copy(
+            uploadAttempts = 2,
+            uploadLastError = UploadErrors.NETWORK,
+            uploadLastAttemptAt = T0.plusSeconds(4_000),
+        )
+        val unnamed = closedSession("sin-nombre").copy(videoFileName = null)
+        val withFile = closedSession("con-fichero")
+        val uploaded = closedSession("subida").copy(uploadState = StrengthUploadState.DONE)
+        val recording = baseSession("se-graba")
+        listOf(restored, unnamed, withFile, uploaded, recording).forEach(sessions::put)
+        files.put("con-fichero.lfz", lfzRecording("con-fichero", listOf(0, 33_333)))
+
+        withClue("no cierra ninguna: las que pasan a perdidas ya estaban cerradas") {
+            close(sessions, files)(activeSessionId = "se-graba").shouldBeEmpty()
+        }
+
+        withClue("como la subida sin fichero: los intentos como estaban, no_file y la hora de ahora") {
+            sessions.row("restaurada") shouldBe restored.copy(
+                uploadState = StrengthUploadState.LOST,
+                uploadLastError = UploadErrors.NO_FILE,
+                uploadLastAttemptAt = now,
+            )
+            sessions.row("sin-nombre").uploadState shouldBe StrengthUploadState.LOST
+        }
+        withClue("la que tiene su grabación, la que ya no espera subida y la que se graba, no se tocan") {
+            sessions.row("con-fichero") shouldBe withFile
+            sessions.row("subida") shouldBe uploaded
+            sessions.row("se-graba") shouldBe recording
+        }
     }
 
     "las dudas pendientes de las que cierra y de las terminadas, a UNANSWERED; las de la activa y la que pregunta, no" {

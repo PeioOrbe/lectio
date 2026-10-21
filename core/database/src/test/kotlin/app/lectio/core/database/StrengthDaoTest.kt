@@ -56,7 +56,9 @@ import org.robolectric.annotation.Config
  * entera o nada con el analizador solo la primera vez (G722), las dudas pendientes y su cierre, «poco fiable» y el
  * registro definitivo, que no pisa el analizador que había. Y las de lo que queda de una sesión (capa E, G769): cada
  * sesión con lo suyo en una sola lectura, que se refresca entera al sustituir las series, las que quedan por ordenar, y
- * el clip de una serie y el borrado del vídeo, puntuales.
+ * el clip de una serie y el borrado del vídeo, puntuales. Y lo que dejó la revisión de la fase: una respuesta escribe
+ * solo lo suyo y no borra el clip (L1-1), y las cerradas pendientes de subir, para dar por perdidas las que ya no
+ * tienen grabación (L5-3).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -540,12 +542,12 @@ class StrengthDaoTest {
         dao.closeSet(set, repRows(set.id, 5), emptyList(), ANALYZER, THRESHOLDS)
 
         val corrected = set.copy(repCount = 6, repCountOrigin = FieldOrigin.CORRECTED)
-        dao.updateSet(corrected) shouldBe 1
+        dao.answer(corrected) shouldBe 1
 
         dao.setsOf("s1") shouldContainExactly listOf(corrected)
         withClue("sus reps no se tocan") { dao.repsOf(set.id) shouldContainExactly repRows(set.id, 5) }
         withClue("una serie que no está no cambia nada, y el 0 lo dice") {
-            dao.updateSet(setRow("s1", 1)) shouldBe 0
+            dao.answer(setRow("s1", 1)) shouldBe 0
             dao.setsOf("s1") shouldContainExactly listOf(corrected)
         }
 
@@ -553,6 +555,80 @@ class StrengthDaoTest {
         val analyzed = open.copy(analyzerId = ANALYZER, analyzerThresholdsHash = THRESHOLDS)
         dao.session("s1") shouldBe analyzed.copy(unreliable = true)
         dao.setUnreliable("nadie") shouldBe 0
+    }
+
+    /**
+     * Una respuesta escribe las nueve columnas que puede cambiar (`AnswerRules`) y ninguna más (L1-1): el clip que la
+     * pasada de las definitivas guardó antes se queda, aunque la serie que trae la respuesta —la copia en memoria de la
+     * sesión en vivo, que nació sin clip— lo tenga nulo. Antes era la fila entera, y el clip se perdía para siempre.
+     * La respuesta trae también otros instantes, otras reps detectadas y otras confianzas, para que una columna escrita
+     * de más saliera con el valor equivocado.
+     */
+    @Test
+    fun unaRespuestaDespuesDeGuardarElClipNoLoBorraNiTocaLoQueNoEsSuyo() = runTest {
+        dao.insertSession(sessionRow("s1"))
+        val set = setRow("s1", 0)
+        dao.closeSet(set, repRows(set.id, 5), emptyList(), ANALYZER, THRESHOLDS)
+        val clip = "20261016_080000-serie-01.mp4"
+        dao.setClip(set.id, clip, "ef".repeat(32)) shouldBe 1
+
+        // De dominadas a sentadilla, con la carga leída y todo lo demás de la copia en memoria cambiado.
+        val fromMemory = set.copy(
+            exercise = StrengthExercise.PULL_UP,
+            exerciseOrigin = FieldOrigin.CORRECTED,
+            exerciseConfidence = 0.11,
+            startMicros = set.startMicros + 1,
+            endMicros = set.endMicros + 1,
+            detectedRepCount = 9,
+            repCount = 4,
+            repCountOrigin = FieldOrigin.CONFIRMED,
+            repCountConfidence = 0.12,
+            loadKg = null,
+            loadOrigin = LoadOrigin.BODY_WEIGHT,
+            detectedLoadKg = null,
+            loadConfidence = null,
+            discsRead = null,
+            clipName = null,
+            clipSha256 = null,
+        )
+        dao.answer(fromMemory) shouldBe 1
+
+        withClue("lo de la respuesta, cambiado; el clip, los instantes, las reps detectadas y las confianzas, no") {
+            dao.setsOf("s1") shouldContainExactly listOf(
+                set.copy(
+                    exercise = StrengthExercise.PULL_UP,
+                    exerciseOrigin = FieldOrigin.CORRECTED,
+                    repCount = 4,
+                    repCountOrigin = FieldOrigin.CONFIRMED,
+                    loadKg = null,
+                    loadOrigin = LoadOrigin.BODY_WEIGHT,
+                    detectedLoadKg = null,
+                    loadConfidence = null,
+                    discsRead = null,
+                    clipName = clip,
+                    clipSha256 = "ef".repeat(32),
+                ),
+            )
+        }
+    }
+
+    /**
+     * Las cerradas con la subida pendiente, de la más antigua a la más reciente y sin tope: las que se miran por si su
+     * grabación ya no está (L5-3). Ni las abiertas, que son de la grabación, ni las que no están pendientes.
+     */
+    @Test
+    fun lasCerradasPendientesDeSubirVanDeLaMasAntiguaALaMasReciente() = runTest {
+        val pending = { session: StrengthSessionEntity -> session.copy(uploadState = StrengthUploadState.PENDING) }
+        dao.insertSession(pending(sessionRow("martes", startedAt = at(DAY))).closedAt(at(DAY + 60)))
+        dao.insertSession(pending(sessionRow("lunes", startedAt = at(0))).closedAt(at(60)))
+        dao.insertSession(pending(sessionRow("abierta", startedAt = at(2 * DAY))))
+        dao.insertSession(sessionRow("sin-subir", startedAt = at(3 * DAY)).closedAt(at(3 * DAY + 60)))
+        dao.insertSession(fullSessionRow("subida"))
+
+        dao.closedPendingUploads().map { it.id } shouldContainExactly listOf("lunes", "martes")
+
+        dao.setUpload("lunes", StrengthUploadState.LOST, 0, "no_file", at(DAY + 90)) shouldBe 1
+        dao.closedPendingUploads().map { it.id } shouldContainExactly listOf("martes")
     }
 
     @Test
@@ -849,6 +925,20 @@ private fun bodyWeightRow(
 
 /** Qué filas escribió una restauración: false por cada -1, la que ya estaba. */
 private fun List<Long>.written(): List<Boolean> = map { it != -1L }
+
+/** Una respuesta, como la escribe `RoomStrengthLiveStore.updateSet`: las nueve columnas de [set] que puede cambiar. */
+private suspend fun StrengthDao.answer(set: StrengthSetEntity): Int = answerSet(
+    id = set.id,
+    exercise = set.exercise,
+    exerciseOrigin = set.exerciseOrigin,
+    repCount = set.repCount,
+    repCountOrigin = set.repCountOrigin,
+    loadKg = set.loadKg,
+    loadOrigin = set.loadOrigin,
+    detectedLoadKg = set.detectedLoadKg,
+    loadConfidence = set.loadConfidence,
+    discsRead = set.discsRead,
+)
 
 /** Una de las cinco fechas de la última actividad: lo que se escribe y el instante que tiene que salir. */
 private class ActivityCase(

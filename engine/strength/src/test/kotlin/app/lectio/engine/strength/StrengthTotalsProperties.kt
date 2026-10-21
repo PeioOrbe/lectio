@@ -186,19 +186,21 @@ class StrengthTotalsProperties : StringSpec({
         }
     }
 
-    "una serie que no cuenta no mueve la mejor serie, por mucha carga que lleve" {
+    "una serie que no cuenta, o que no levantó nada, no mueve la mejor serie, por mucha carga que lleve" {
         checkAll(sessions, bodyWeights) { sets, bodyWeight ->
             val unclassified = set(sets.size, exercise = null, loadKg = 500.0)
             val unconfirmed = set(sets.size + 1, loadKg = 500.0, exerciseOrigin = FieldOrigin.UNCONFIRMED)
-            StrengthTotals.bestSet(sets + unclassified + unconfirmed) { bodyWeight } shouldBe
+            val lifeless = set(sets.size + 2, loadKg = 500.0, repCount = 0, repCountOrigin = FieldOrigin.CONFIRMED)
+            StrengthTotals.bestSet(sets + unclassified + unconfirmed + lifeless) { bodyWeight } shouldBe
                 StrengthTotals.bestSet(sets) { bodyWeight }
         }
     }
 
-    "la mejor serie cuenta y tiene su carga, y ninguna la supera: ni en carga, ni con la misma en reps" {
+    "la mejor serie cuenta, tiene su carga y alguna rep, y ninguna la supera: ni en carga, ni con la misma en reps" {
         checkAll(sessions, bodyWeights) { sets, bodyWeight ->
             val best = StrengthTotals.bestSet(sets) { bodyWeight }
-            val rivals = sets.filter { StrengthTotals.counts(it) && loadOf(it, bodyWeight) != null }
+            // una de 0 reps no levantó nada: no compite, aunque cuente
+            val rivals = sets.filter { StrengthTotals.counts(it) && it.repCount > 0 && loadOf(it, bodyWeight) != null }
             if (rivals.isEmpty()) {
                 best.shouldBeNull()
             } else {

@@ -27,6 +27,8 @@ import app.lectio.domain.strength.RecordingStatus
  * @property backHint atrás se tocó: atrás no para nada, y la pantalla dice cómo se para.
  * @property panel lo que cuenta el PC en vivo, por fase; null mientras no hay sesión en vivo que mirar y al terminar.
  * @property detectorChanged el PC mandó otro análisis: desde ahí no se cuenta nada (`LiveView.detectorChanged`).
+ * @property saving se está guardando una respuesta: los botones de la pregunta no responden hasta que acabe (L6-1), y
+ *   un toque de más no contesta la que salga después.
  * @property answerFailed la última respuesta no se pudo guardar: la pregunta sigue ahí.
  */
 data class RecordingUiState(
@@ -38,6 +40,7 @@ data class RecordingUiState(
     val backHint: Boolean = false,
     val panel: LivePanel? = null,
     val detectorChanged: Boolean = false,
+    val saving: Boolean = false,
     val answerFailed: Boolean = false,
 )
 
@@ -60,8 +63,15 @@ sealed interface QuestionIntent {
     /** La pantalla enseña la duda [doubtId]: se apunta cuándo (`LiveSession.shown`), una vez. */
     data class Shown(val doubtId: String) : QuestionIntent
 
-    /** Una respuesta, en forma canónica (`StrengthDoubtValues`). */
-    data class Answer(val answer: String) : QuestionIntent
+    /**
+     * Una respuesta, en forma canónica (`StrengthDoubtValues`), **a la pregunta [target]**: la que había en pantalla
+     * cuando se tocó. Si al llegar al ViewModel ya se enseña otra —la respuesta anterior acaba de escribirse y salió la
+     * siguiente—, no contesta nada (L6-1): un toque de más no puede contestar una pregunta que nadie ha leído.
+     */
+    data class Answer(
+        val answer: String,
+        val target: AnswerTarget,
+    ) : QuestionIntent
 
     /** «Otra»: abre el selector. */
     data object Other : QuestionIntent
@@ -74,6 +84,20 @@ sealed interface QuestionIntent {
 
     /** Lo que se corrige de la serie. */
     data class Choose(val kind: DoubtKind) : QuestionIntent
+}
+
+/**
+ * A qué pregunta va una respuesta ([QuestionIntent.Answer.target], L6-1): una duda del detector, o lo que se corrige de
+ * una serie en «Corregir esta serie». Es lo que tiene [Question.target] la pregunta que se enseña, y el ViewModel solo
+ * contesta si coinciden.
+ */
+sealed interface AnswerTarget {
+    data class Doubt(val doubtId: String) : AnswerTarget
+
+    data class Correction(
+        val setId: String,
+        val kind: DoubtKind,
+    ) : AnswerTarget
 }
 
 internal object RecordingMapping {

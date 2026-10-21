@@ -25,9 +25,13 @@ import kotlinx.coroutines.sync.withLock
  *   mismo [progress]. Una segunda llamada espera a la primera y, si era la misma sesión, la encuentra ya subida.
  *
  * Solo sube una sesión **cerrada**, en `PENDING`, con un PC emparejado en la red local; una cuyo fichero ya no está
- * pasa a `LOST` (tras restaurar en otra tableta, por ejemplo). **Lo que no hace**: no corre sola ni en segundo plano
- * —sin WorkManager en esta capa: un fichero de gigas pide un trabajo largo con servicio en primer plano, que es de la
- * capa E— y no borra nada.
+ * pasa a `LOST` (tras restaurar en otra tableta, por ejemplo; antes, y sin PC, lo hace
+ * `CloseInterruptedStrengthSessions`). **Y solo al PC de verdad** ([PcState.Responds]): antes de mandar nada se le
+ * pregunta `hello`, también si quien la lanza ya lo hizo (L4-2). Al modo de prueba ([PcState.Replay]) no se le sube
+ * nunca nada —la grabación se quedaría en su carpeta, la sesión `DONE`, y el PC de verdad sin ella—, ni a uno que no
+ * contesta como el servicio de Lectio de esta versión con el token guardado. **Lo que no hace**: no corre sola ni en
+ * segundo plano —sin WorkManager en esta capa: un fichero de gigas pide un trabajo largo con servicio en primer plano,
+ * que es de la capa E— y no borra nada.
  */
 class UploadPendingRecording(
     private val sessions: StrengthSessionRepository,
@@ -68,9 +72,20 @@ class UploadPendingRecording(
             session.uploadState != StrengthUploadState.PENDING -> UploadOutcome.NotAttempted(UploadSkip.NOT_PENDING)
             pairing == null -> UploadOutcome.NotAttempted(UploadSkip.NOT_PAIRED)
             fileName == null || size == null -> lose(session)
-            else -> attempt(Transfer(session, pairing, fileName, size))
+            else -> toRealPc(Transfer(session, pairing, fileName, size))
         }
     }
+
+    /**
+     * [transfer], solo si el PC emparejado es el de verdad y acepta el token ([PcState.Responds], L4-2): con el modo de
+     * prueba o con cualquier otra respuesta de `hello` no se intenta nada ni se escribe nada, como sin PC.
+     */
+    private suspend fun toRealPc(transfer: Transfer): UploadOutcome =
+        when (checkPc(link, transfer.pairing.endpoint, transfer.pairing.token)) {
+            PcState.Responds -> attempt(transfer)
+            PcState.Replay -> UploadOutcome.NotAttempted(UploadSkip.REPLAY)
+            else -> UploadOutcome.NotAttempted(UploadSkip.PC_UNAVAILABLE)
+        }
 
     /** No hay fichero que subir: `LOST`, sin contar intento, porque no se subió nada. */
     private suspend fun lose(session: StrengthSessionRecord): UploadOutcome {
@@ -200,6 +215,15 @@ enum class UploadSkip {
 
     /** Sin PC emparejado, o con una dirección que no es `http` de la red local. */
     NOT_PAIRED,
+
+    /**
+     * El PC emparejado no contesta como el servicio de Lectio de esta versión con el token guardado: no responde, es
+     * otro servicio u otra versión, no acepta el token o no admite la red de la tableta (L4-2).
+     */
+    PC_UNAVAILABLE,
+
+    /** El PC que responde es el modo de prueba (`serve --replay`): ahí no va ninguna grabación (L4-2). */
+    REPLAY,
 }
 
 /** Una subida en marcha: la sesión tal como se leyó, a qué PC y qué fichero, de qué tamaño. */

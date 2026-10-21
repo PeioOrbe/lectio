@@ -25,13 +25,25 @@ class PcStatus(
     }
 }
 
-/** Lo que se sabe del PC, en el orden en que la pantalla lo dice (§4.5). */
+/**
+ * Lo que se sabe del PC, en el orden en que la pantalla lo dice (§4.5). **Solo con [Responds] se le sube y se le
+ * ordena algo** (`UploadPendingRecording`, `TidyDefinitiveSessions`), y el directo se abre con [Responds] o con
+ * [Replay] (L4-2, L4-4).
+ */
 sealed interface PcState {
     /** No hay ningún PC emparejado, o el emparejamiento guardado no se pudo leer (tras restaurar, por ejemplo). */
     data object NotPaired : PcState
 
     /** Es el servicio de Lectio, de esta versión, y el token vale: «El PC responde». */
     data object Responds : PcState
+
+    /**
+     * Es el servicio de Lectio, de esta versión, con el token bueno, y es **el modo de prueba** (`serve --replay`,
+     * G757): cuenta lo que dice un guion y no mide nada (L4-2). Con él se graba con directo —es para lo que existe—,
+     * pero nunca se le sube ni se le ordena ninguna sesión: sería dejar las de verdad en la carpeta del modo de prueba,
+     * o borrar su grabación de la tableta con los clips cortados allí.
+     */
+    data object Replay : PcState
 
     /** Es el servicio de Lectio, pero el token no vale: «Token incorrecto». */
     data object WrongToken : PcState
@@ -45,8 +57,15 @@ sealed interface PcState {
     /** No contesta: «El PC no responde». */
     data object Unreachable : PcState
 
-    /** La dirección no es `http` de la red local: «Esa dirección no es de tu red local». */
+    /** La dirección no es `http` de la red local: «Esa dirección no es de tu red local». Lo decide la tableta. */
     data object NotLocal : PcState
+
+    /**
+     * Es el servicio de Lectio y no admite la red de la tableta (`403 forbidden`): se arregla en el PC, añadiéndola con
+     * `LECTIO_FUERZA_ALLOW` (L4-3). No es [NotLocal]: esa la decide la tableta sin abrir nada, y de la dirección de
+     * destino; esta la dice el PC, de la red de origen.
+     */
+    data object NetworkRejected : PcState
 }
 
 /**
@@ -66,7 +85,9 @@ internal suspend fun checkPc(
 /**
  * Lo que dice cada respuesta de `hello`. La versión del protocolo va antes que el token: con otra versión, ni siquiera
  * se sabe qué significa `authorized`. Sin token, ser el servicio de Lectio basta para «responde»: `hello` sin token
- * solo dice si es Lectio (§4.5), y si el token vale lo dirá la prueba con él.
+ * solo dice si es Lectio (§4.5), y si el token vale lo dirá la prueba con él. **El modo de prueba va detrás del token**
+ * (L4-2): un token que no vale es lo primero que hay que arreglar, sea el PC que sea; y con el bueno, o sin token, el
+ * modo de prueba no es nunca [PcState.Responds].
  */
 internal fun stateOf(
     hello: PcHello,
@@ -75,9 +96,11 @@ internal fun stateOf(
     is PcHello.Lectio -> when {
         hello.protocol != PcStatus.PROTOCOL -> PcState.OtherProtocol
         tokenSent && !hello.authorized -> PcState.WrongToken
+        hello.replay -> PcState.Replay
         else -> PcState.Responds
     }
     PcHello.NotLectio -> PcState.NotLectio
     PcHello.Unreachable -> PcState.Unreachable
     PcHello.NotLocal -> PcState.NotLocal
+    PcHello.NetworkRejected -> PcState.NetworkRejected
 }

@@ -29,6 +29,7 @@ import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthUploadState
 import app.lectio.domain.strength.BatteryGuard
+import app.lectio.domain.strength.PcState
 import app.lectio.domain.strength.UploadErrors
 
 /**
@@ -38,7 +39,8 @@ import app.lectio.domain.strength.UploadErrors
  * preguntas que quedan, con «Contestarlas ahora», que las pregunta una a una con los mismos botones que el descanso; si
  * el registro quedó definitivo o es provisional y por qué, con la subida si falta; y hasta cuándo se queda la grabación
  * en la tableta: hasta que el registro sea definitivo y el PC tenga el clip de cada serie (capa E, G768), que es cuando
- * `TidyDefinitiveSessions` la borra.
+ * `TidyDefinitiveSessions` la borra. Una definitiva sin ninguna serie no se ordena nunca (L1-3), y lo dice; y una sin
+ * ningún fotograma no tiene grabación de la que hablar (L2-8).
  *
  * Lo que la maqueta decía de lo que vendrá —que lo que el PC saque de la grabación sustituirá a lo que se vio en vivo—
  * no se dice: esta versión todavía no analiza la grabación después. El registro de la sesión se abre desde Fuerza, en
@@ -116,20 +118,29 @@ private fun ReadyContent(
     if (!live.analyzed) Note(stringResource(R.string.strength_not_analyzed_note))
     when {
         content.videoDeleted -> Note(stringResource(R.string.strength_stopped_video_deleted))
-        // una perdida no tiene grabación en la tableta que quedarse
-        content.uploadState == StrengthUploadState.LOST -> Unit
+        // una perdida no tiene grabación en la tableta que quedarse, y una sin ningún fotograma no la tiene (L2-8)
+        content.uploadState == StrengthUploadState.LOST || content.nothingRecorded -> Unit
         // la del modo de prueba no se hace definitiva nunca: decir «hasta que sea definitivo» prometería un borrado
         live.replay -> Note(stringResource(R.string.strength_stopped_kept_replay))
+        // una definitiva sin ninguna serie no se ordena (TidyDefinitiveSessions, L1-3): no hay clips que guardar, y su
+        // grabación es lo único que queda de ella, así que no se borra
+        live.definitive && live.allSets == 0 -> Note(stringResource(R.string.strength_kept_no_sets))
         else -> Note(stringResource(R.string.strength_stopped_kept))
     }
 }
 
-/** Las preguntas del final: cuántas, cuáles se preguntan aquí y qué pasa con las que no se contestan. */
+/**
+ * Las preguntas del final: cuántas, cuáles se preguntan aquí y qué pasa con las que no se contestan. «Contestarlas
+ * ahora» no acepta toques hasta un instante después de aparecer (L6-1), como los botones de una pregunta: la tarjeta
+ * sale en el sitio de lo que había —«Volver al resumen» la trae—, y el segundo toque de un doble toque no puede volver
+ * a abrir las preguntas.
+ */
 @Composable
 private fun QuestionsCard(
     pending: Int,
     onIntent: (StoppedIntent) -> Unit,
 ) {
+    val armed = rememberArmed(Unit)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         modifier = Modifier.fillMaxWidth(),
@@ -142,14 +153,17 @@ private fun QuestionsCard(
             Body(stringResource(R.string.strength_questions_which))
             Body(stringResource(R.string.strength_questions_unconfirmed))
             Button(
-                onClick = { onIntent(StoppedIntent.AnswerNow) },
+                onClick = { if (armed) onIntent(StoppedIntent.AnswerNow) },
                 modifier = Modifier.heightIn(min = BUTTON_HEIGHT_DP.dp),
             ) { Text(stringResource(R.string.strength_questions_answer_now), style = buttonStyle()) }
         }
     }
 }
 
-/** Una pregunta del final, con los mismos botones que en el descanso; debajo, cuántas quedan y volver al resumen. */
+/**
+ * Una pregunta del final, con los mismos botones que en el descanso; debajo, cuántas quedan y volver al resumen. Sus
+ * botones no responden mientras se guarda una respuesta (L6-1).
+ */
 @Composable
 private fun Answering(
     question: Question.Doubt,
@@ -158,7 +172,7 @@ private fun Answering(
 ) {
     QuestionPanel(
         question = question,
-        enabled = true,
+        enabled = !state.saving,
         failed = state.answerFailed,
         onIntent = { onIntent(StoppedIntent.Ask(it)) },
     )
@@ -213,7 +227,10 @@ private fun PcCard(
     }
 }
 
-/** Sin análisis en vivo, como en la capa B: dónde está la grabación. */
+/**
+ * Sin análisis en vivo, como en la capa B: dónde está la grabación. `NOT_NEEDED` sin ningún fotograma no es que el PC
+ * la tenga entera: es que no se grabó nada (L2-8).
+ */
 @Composable
 private fun RecordingBody(
     content: StoppedContent.Ready,
@@ -221,7 +238,15 @@ private fun RecordingBody(
     onIntent: (StoppedIntent) -> Unit,
 ) {
     when (content.uploadState) {
-        StrengthUploadState.NOT_NEEDED -> Body(stringResource(R.string.strength_stopped_not_needed))
+        StrengthUploadState.NOT_NEEDED -> Body(
+            stringResource(
+                if (content.nothingRecorded) {
+                    R.string.strength_stopped_nothing_recorded
+                } else {
+                    R.string.strength_stopped_not_needed
+                },
+            ),
+        )
         StrengthUploadState.DONE -> Body(stringResource(R.string.strength_stopped_done))
         StrengthUploadState.LOST -> Body(stringResource(R.string.strength_stopped_lost))
         StrengthUploadState.PENDING -> PendingBody(content, upload, onIntent)
@@ -230,8 +255,8 @@ private fun RecordingBody(
 
 /**
  * Por qué el registro es provisional, con lo que se sabe: lo contó el modo de prueba, el PC cambió de análisis, falta
- * subir la grabación —y por qué—, ya está subida pero esta versión no la vuelve a analizar, o algo de lo que mandó el
- * PC en vivo no se pudo usar.
+ * subir la grabación —y por qué—, ya está subida pero esta versión no la vuelve a analizar, no se grabó nada (L2-8), o
+ * algo de lo que mandó el PC en vivo no se pudo usar.
  */
 @Composable
 private fun ProvisionalBody(
@@ -246,8 +271,9 @@ private fun ProvisionalBody(
         StrengthUploadState.PENDING -> PendingBody(content, upload, onIntent)
         StrengthUploadState.DONE -> Body(stringResource(R.string.strength_registry_uploaded))
         StrengthUploadState.LOST -> Body(stringResource(R.string.strength_stopped_lost))
-        StrengthUploadState.NOT_NEEDED -> if (!live.replay && !live.detectorChanged) {
-            Body(stringResource(R.string.strength_registry_incomplete))
+        StrengthUploadState.NOT_NEEDED -> when {
+            content.nothingRecorded -> Body(stringResource(R.string.strength_stopped_nothing_recorded))
+            !live.replay && !live.detectorChanged -> Body(stringResource(R.string.strength_registry_incomplete))
         }
     }
 }
@@ -286,7 +312,13 @@ private fun PendingBody(
         UploadLine.CheckingPc -> Body(stringResource(R.string.strength_pc_checking))
         is UploadLine.NoPc -> {
             Body(stringResource(pcTitle(upload.pc)))
-            Body(stringResource(R.string.strength_stopped_needs_pc))
+            // el modo de prueba responde, pero a él no se le sube nada (L4-2): «con el PC respondiendo» no bastaría
+            val needs = if (upload.pc == PcState.Replay) {
+                R.string.strength_stopped_needs_real_pc
+            } else {
+                R.string.strength_stopped_needs_pc
+            }
+            Body(stringResource(needs))
             Retry(onIntent)
         }
         UploadLine.Idle -> {

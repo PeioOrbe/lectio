@@ -266,6 +266,37 @@ class LiveSessionTest : StringSpec({
         }
     }
 
+    "el analizador se apunta en cuanto llega, sin ninguna serie todavía; uno en conflicto no lo cambia (L2-9)" {
+        runTest {
+            val rig = liveRig()
+            withClue("sin ninguna serie, la fila ya dice qué análisis la tiene: no es una sesión sin analizar") {
+                rig.sets().shouldBeEmpty()
+                rig.row().analyzerId shouldBe ANALYZER.id
+                rig.row().analyzerThresholdsHash shouldBe ANALYZER.thresholdsHash
+            }
+            rig.pc(PcEvent.Analyzer("fuerza-0.3+pose-y", "h-umbrales-2"))
+            runCurrent()
+            rig.view.detectorChanged.shouldBeTrue()
+            withClue("el primero se queda (G762)") { rig.row().analyzerId shouldBe ANALYZER.id }
+            val stopped = rig.world.stop(rig.recording)
+            stopped.sets.shouldBeEmpty()
+            stopped.analyzed.shouldBeTrue()
+            rig.row().analyzerId shouldBe ANALYZER.id
+        }
+    }
+
+    "una sesión del modo de prueba sin ninguna serie se sabe que lo es: su analizador ya está en la fila (L2-9)" {
+        runTest {
+            val analyzer = replayAnalyzer("guion-dos-series.jsonl")
+            val rig = liveRig(analyzer = analyzer)
+            val stopped = rig.world.stop(rig.recording)
+            stopped.sets.shouldBeEmpty()
+            stopped.definitive.shouldBeFalse()
+            rig.row().analyzerId shouldBe analyzer.id
+            rig.row().registryState shouldBe StrengthRegistryState.PROVISIONAL
+        }
+    }
+
     "lo de una conexión sin su analizador es malformado y no se usa, como un mensaje que no se entiende" {
         runTest {
             val world = StrengthWorld()

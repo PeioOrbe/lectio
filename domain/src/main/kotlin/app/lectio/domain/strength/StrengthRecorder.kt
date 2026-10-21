@@ -64,8 +64,9 @@ class StrengthRecorder(
 
     /**
      * El directo de una sesión nueva: con un PC emparejado cuya dirección es `http` de la red local, el emparejamiento
-     * y el canal si se abre antes de [OPEN_WAIT_MILLIS] —si no, la sesión será `OFFLINE` (§4.3), y la grabación lo
-     * seguirá intentando con ese emparejamiento—. null sin un emparejamiento así: entonces no se intenta nada.
+     * y el canal si el PC saluda como el servicio de Lectio y se abre antes de [OPEN_WAIT_MILLIS] ([attemptLive]) —si
+     * no, la sesión será `OFFLINE` (§4.3), y la grabación lo seguirá intentando con ese emparejamiento—. null sin un
+     * emparejamiento así: entonces no se intenta nada.
      */
     internal suspend fun connect(sessionId: String): LiveConnection? {
         val pairing = pairings.read()?.takeIf { it.endpoint.isLanHttp } ?: return null
@@ -78,26 +79,50 @@ class StrengthRecorder(
     }
 
     /**
-     * Un intento de abrir el directo: el canal abierto, que pasa a ser de quien llama; o por qué no, y entonces el
-     * canal ya está cancelado. Tampoco queda ninguno colgando si cancelan a quien espera.
+     * Un intento de abrir el directo, **saludando antes** (L4-4): `hello`, y el WebSocket solo si el PC es el servicio
+     * de Lectio de esta versión con el token bueno —[PcState.Responds], o [PcState.Replay], que es para lo que existe
+     * el modo de prueba—. Con cualquier otra respuesta —otra versión del protocolo, que la tableta no habla
+     * (`protocol.md` §2.2); otro token; otro servicio; un PC que no contesta o que no admite la red de la tableta— no
+     * se abre nada, como con el PC apagado, y quien llama lo vuelve a intentar a su ritmo. **El saludo y la apertura
+     * comparten el plazo** de [OPEN_WAIT_MILLIS], que no cambia: «Grabar» no espera más que antes.
+     *
+     * Devuelve el canal abierto, que pasa a ser de quien llama; o por qué no, y entonces el canal, si llegó a pedirse,
+     * ya está cancelado. Tampoco queda ninguno colgando si cancelan a quien espera.
      */
     internal suspend fun attemptLive(
         pairing: PcPairing,
         sessionId: String,
     ): LiveAttempt {
-        val channel = link.openLive(pairing, sessionId)
+        var channel: LiveChannel? = null
         var kept = false
         try {
-            val settled = channel.settledWithin(timer, OPEN_WAIT_MILLIS)
-            kept = settled == LiveState.Open
+            val settled = timer.resultWithin(OPEN_WAIT_MILLIS) {
+                if (greets(pairing)) {
+                    val requested = link.openLive(pairing, sessionId).also { channel = it }
+                    requested.state.first { it != LiveState.Connecting }
+                } else {
+                    null
+                }
+            }
+            val opened = channel
+            kept = settled == LiveState.Open && opened != null
             return when {
-                kept -> LiveAttempt.Opened(channel)
+                kept -> LiveAttempt.Opened(checkNotNull(opened))
                 settled.isStorageFull -> LiveAttempt.StorageFull
                 else -> LiveAttempt.Failed
             }
         } finally {
-            if (!kept) channel.cancel()
+            if (!kept) channel?.cancel()
         }
+    }
+
+    /**
+     * Si el PC saluda como un servicio de Lectio al que se le habla en directo: el de verdad o el modo de prueba, de
+     * esta versión y con el token bueno. Un `hello` que falla es que no saluda.
+     */
+    private suspend fun greets(pairing: PcPairing): Boolean {
+        val pc = attempt { checkPc(link, pairing.endpoint, pairing.token) }.getOrNull()
+        return pc == PcState.Responds || pc == PcState.Replay
     }
 
     /** Aparta [sessionId] mientras se abre: [activeSessionId] la nombra antes de que tenga grabación. */
@@ -158,9 +183,9 @@ class StrengthRecorder(
 
     companion object {
         /**
-         * Cuánto se espera a que se abra el directo, al empezar y en cada reintento 🟦 (G751). El enlace conecta en 3 s
-         * como mucho (§4.2), y con un PC que acaba de responder a `hello` el WebSocket se abre en milisegundos; pasado
-         * esto, la sesión empieza sin directo en vez de dejar «Grabar» colgado.
+         * Cuánto se espera a que se abra el directo, al empezar y en cada reintento 🟦 (G751), **con el saludo dentro**
+         * (L4-4). El enlace conecta en 3 s como mucho (§4.2), y con un PC que acaba de responder a `hello` el WebSocket
+         * se abre en milisegundos; pasado esto, la sesión empieza sin directo en vez de dejar «Grabar» colgado.
          */
         const val OPEN_WAIT_MILLIS = 5_000L
     }
@@ -192,23 +217,25 @@ internal val LiveState?.isStorageFull: Boolean
     get() = this is LiveState.Failed && storageFull
 
 /**
- * El primer estado del canal que no es [LiveState.Connecting], o null si no llega en [millis]. El plazo corre en el
- * [timer], así que en los tests es tiempo virtual.
+ * Lo que da [block], o null si no acaba en [millis] de este reloj; entonces se cancela, y lo que esperaba con él. Es la
+ * hermana de `within`, que solo dice si acabó. El plazo corre en el reloj, así que en los tests es tiempo virtual. Es
+ * el plazo de un intento de abrir el directo: el saludo y el primer estado del canal que no es [LiveState.Connecting]
+ * ([StrengthRecorder.attemptLive]).
  */
-internal suspend fun LiveChannel.settledWithin(
-    timer: StrengthTimer,
+internal suspend fun <T : Any> StrengthTimer.resultWithin(
     millis: Long,
-): LiveState? = coroutineScope {
-    val settled = CompletableDeferred<LiveState?>()
-    val watching = launch { settled.complete(state.first { it != LiveState.Connecting }) }
+    block: suspend () -> T?,
+): T? = coroutineScope {
+    val result = CompletableDeferred<T?>()
+    val running = launch { result.complete(block()) }
     val expiring = launch {
-        timer.await(millis)
-        settled.complete(null)
+        this@resultWithin.await(millis)
+        result.complete(null)
     }
     try {
-        settled.await()
+        result.await()
     } finally {
-        watching.cancel()
+        running.cancel()
         expiring.cancel()
     }
 }

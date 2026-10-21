@@ -42,7 +42,9 @@ import org.robolectric.annotation.Config
  * `StrengthMappers`: una serie cerrada vuelve igual con sus reps y sus dudas, y pone el analizador de la sesión solo la
  * primera vez (G722); una que falla no deja nada a medias; las dudas pendientes se leen, se contestan y se cierran sin
  * contestar; «poco fiable» y el registro definitivo tocan su columna y nada más, sin pisar el analizador que había. Y
- * los pesos corporales, todos. Las consultas en sí las prueba `StrengthDaoTest`, en `:core:database`.
+ * los pesos corporales, todos. De la revisión de la fase: una respuesta no borra el clip de su serie (L1-1), y el
+ * analizador se apunta en cuanto llega, sin series (L2-9). Las consultas en sí las prueba `StrengthDaoTest`, en
+ * `:core:database`.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -110,8 +112,9 @@ class RoomStrengthLiveStoreTest {
     }
 
     /**
-     * Una respuesta: la serie entera, con el origen nuevo; la duda, contestada. Las que quedan sin contestar se cierran
-     * como `UNANSWERED` al final, y las sesiones con alguna pendiente salen cada una una vez, por su comienzo.
+     * Una respuesta: lo que cambia de la serie, con el origen nuevo; la duda, contestada. Las que quedan sin contestar
+     * se cierran como `UNANSWERED` al final, y las sesiones con alguna pendiente salen cada una una vez, por su
+     * comienzo.
      */
     @Test
     fun lasDudasSeContestanSeCierranSinContestarYDicenDeQueSesionesSon() = runTest {
@@ -149,6 +152,61 @@ class RoomStrengthLiveStoreTest {
             live.sessionsWithPendingDoubts() shouldContainExactly listOf("lunes")
             live.closePendingDoubts("martes") shouldBe 0
         }
+    }
+
+    /**
+     * Una respuesta que llega después de que la pasada de las definitivas guardara el clip de la serie no lo borra
+     * (L1-1): la serie que trae es la copia en memoria de la sesión en vivo, que nació sin clip, y solo se escribe lo
+     * que puede cambiar una respuesta. Trae además otros instantes y otras confianzas, que tampoco se escriben.
+     */
+    @Test
+    fun unaRespuestaDespuesDeGuardarElClipNoLoBorra() = runTest {
+        sessions.create(session("s1", at(0)))
+        val closed = set("s1", 0)
+        live.closeSet(closed, reps(closed, 5), emptyList(), ANALYZER, THRESHOLDS)
+        db.strengthDao().setClip(closed.id, "20261017_180000-serie-01.mp4", "ab".repeat(32)) shouldBe 1
+
+        live.updateSet(
+            closed.copy(
+                repCount = 6,
+                repCountOrigin = FieldOrigin.CORRECTED,
+                startMicros = closed.startMicros + 1,
+                repCountConfidence = 0.01,
+            ),
+        )
+
+        live.setsOf("s1") shouldContainExactly listOf(
+            closed.copy(
+                repCount = 6,
+                repCountOrigin = FieldOrigin.CORRECTED,
+                clipName = "20261017_180000-serie-01.mp4",
+                clipSha256 = "ab".repeat(32),
+            ),
+        )
+        withClue("una serie que no está no se crea") {
+            live.updateSet(set("s1", 1))
+            live.setsOf("s1").map { it.id } shouldContainExactly listOf(closed.id)
+        }
+    }
+
+    /**
+     * El analizador se apunta en cuanto llega, sin ninguna serie (L2-9); el primero se queda, y la primera serie con
+     * otro no lo cambia (G722, G762). Una sesión que no está no cambia nada ni lanza.
+     */
+    @Test
+    fun elAnalizadorSeApuntaAunqueNoHayaSeriesYElPrimeroSeQueda() = runTest {
+        val open = session("s1", at(0))
+        sessions.create(open)
+
+        live.setAnalyzerIfNone("s1", "replay/16592c4a17e2", "replay")
+
+        val analyzed = open.copy(analyzerId = "replay/16592c4a17e2", analyzerThresholdsHash = "replay")
+        sessions.session("s1") shouldBe analyzed
+        live.setAnalyzerIfNone("s1", ANALYZER, THRESHOLDS)
+        live.closeSet(set("s1", 0), emptyList(), emptyList(), ANALYZER, THRESHOLDS)
+        withClue("el primero que llegó se queda") { sessions.session("s1") shouldBe analyzed }
+        live.setAnalyzerIfNone("nadie", ANALYZER, THRESHOLDS)
+        sessions.session("nadie") shouldBe null
     }
 
     @Test

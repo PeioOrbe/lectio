@@ -5,6 +5,7 @@ import app.lectio.core.model.DoubtKind
 import app.lectio.core.model.ExerciseAnswer
 import app.lectio.core.model.FieldOrigin
 import app.lectio.core.model.LoadOrigin
+import app.lectio.core.model.StrengthConfigSnapshot
 import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthDoubtValues
 import app.lectio.core.model.StrengthExercise
@@ -47,6 +48,7 @@ data class SessionLog(
             val session = records.session
             require(doubts.all { it.sessionId == session.id }) { "las dudas de otra sesión no son de ${session.id}" }
             val bodyWeight = BodyWeights.validFor(session.startedAt, bodyWeights, session.config.bodyWeightValidityDays)
+            val scaled = hasVelocityScale(session.config)
             val ordered = records.sets.sortedBy { it.orderIndex }
             val rests = restsAfter(ordered)
             val repsBySet = records.reps.groupBy { it.setId }
@@ -58,6 +60,7 @@ data class SessionLog(
                     doubts = doubtsBySet[set.id].orEmpty(),
                     bodyWeight = bodyWeight,
                     restAfterMicros = rests[set.id],
+                    velocityScaled = scaled,
                 )
             }
             val setIds = ordered.mapTo(HashSet()) { it.id }
@@ -68,6 +71,24 @@ data class SessionLog(
                 otherAnswers = doubts.filter { it.setId !in setIds }.map(::answerOf),
             )
         }
+
+        /**
+         * Si la sesión congeló **con qué escalar la velocidad**: el disco de [VELOCITY_SCALE_DISC_KG] de su inventario
+         * con su diámetro medido (`DiscSpec.diameterMm`, encargo §3). Es la escala de la velocidad de la barra: los
+         * cm/s salen de cuántos píxeles mide en la imagen un disco de diámetro conocido. Sin él la escala no existe, y
+         * una velocidad «en cm/s» sería un número sin unidad (docs/00 P1): el inventario de fábrica no tiene ningún
+         * diámetro, porque un diámetro inventado daría una escala inventada.
+         *
+         * **Es condición necesaria, no suficiente.** La cifra la calcula el PC con ese diámetro, y hoy nada se lo
+         * manda —ni la cabecera `LFZ1` ni ningún mensaje del protocolo—: la capa C del detector tiene que recibirlo.
+         * Lo que esto garantiza es que la tableta, que es la que decide qué se enseña, no enseñe una velocidad de una
+         * sesión que no tenía escala con la que medirla, como la del PC de pega con el inventario de fábrica.
+         */
+        private fun hasVelocityScale(config: StrengthConfigSnapshot): Boolean =
+            config.discs.any { it.weightKg == VELOCITY_SCALE_DISC_KG && it.diameterMm != null }
+
+        /** El disco cuyo diámetro es la escala de la velocidad (encargo §3): el de 20 kg. */
+        private const val VELOCITY_SCALE_DISC_KG = 20.0
     }
 }
 
@@ -88,6 +109,7 @@ data class LoggedGroup(
  * Lo que se resume de sus reps —[meanTempo], [meanVelocityCmPerS] y [fullRangeCount]— solo se da si sus reps son la
  * serie: en una que sí lo era, con su número de reps seguro o contestado, y con tantas reps como dice. De una corregida
  * de 5 a 6 con las reps de 5 no se puede decir cómo fueron sus 6, ni de una con el número sin confirmar (docs/00 P1).
+ * Y la velocidad, además, solo si su sesión congeló la escala: el diámetro del disco de 20 kg.
  *
  * @property set la fila, con sus valores y sus orígenes: el ejercicio, las reps y las detectadas, lo leído y el clip.
  * @property notASet si el usuario dijo que no era una serie ([StrengthTotals.isNotASet]): no cuenta en nada, no parte
@@ -100,8 +122,9 @@ data class LoggedGroup(
  * @property reps sus reps en orden, cada una con su tempo.
  * @property meanTempo la bajada y la subida medias de sus reps, redondeadas hacia abajo; null también si alguna rep no
  *   tiene tempo.
- * @property meanVelocityCmPerS la media de la velocidad de sus reps; null también si alguna no la tiene, porque la
- *   media de las demás no sería la de la serie.
+ * @property meanVelocityCmPerS la media de la velocidad de sus reps, en cm/s; null también si alguna no la tiene,
+ *   porque la media de las demás no sería la de la serie, y siempre que la sesión no congeló el diámetro del disco de
+ *   20 kg, que es la escala: sin él no hay cm/s que enseñar.
  * @property fullRangeCount cuántas fueron completas ([StrengthTotals.fullRangeCount]): «N completas».
  * @property restAfterMicros el descanso que la sigue, hasta la siguiente que sí era una serie ([Rests]), en micros del
  *   vídeo; null en la última y en las que no lo eran.
@@ -243,12 +266,15 @@ private fun restsAfter(ordered: List<StrengthSetRecord>): Map<String, Long> {
     return real.zip(rests) { set, rest -> set.id to rest }.toMap()
 }
 
+/** Una serie en su registro; [velocityScaled], si su sesión congeló la escala de la velocidad. */
+@Suppress("LongParameterList") // la serie, lo suyo y lo de su sesión que cambia lo que se puede decir de ella
 private fun loggedSet(
     set: StrengthSetRecord,
     reps: List<StrengthRepRecord>,
     doubts: List<StrengthDoubtRecord>,
     bodyWeight: BodyWeightRecord?,
     restAfterMicros: Long?,
+    velocityScaled: Boolean,
 ): LoggedSet {
     val notASet = StrengthTotals.isNotASet(set)
     val repsAreTheSet = !notASet && set.repCountOrigin != FieldOrigin.UNCONFIRMED && reps.size == set.repCount
@@ -262,7 +288,7 @@ private fun loggedSet(
         answers = doubts.map(::answerOf),
         reps = logged,
         meanTempo = if (repsAreTheSet) meanTempo(logged) else null,
-        meanVelocityCmPerS = if (repsAreTheSet) meanVelocity(reps) else null,
+        meanVelocityCmPerS = if (repsAreTheSet && velocityScaled) meanVelocity(reps) else null,
         fullRangeCount = if (repsAreTheSet) StrengthTotals.fullRangeCount(set, reps) else null,
         restAfterMicros = restAfterMicros,
     )

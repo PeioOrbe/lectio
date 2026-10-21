@@ -26,6 +26,9 @@ import org.robolectric.annotation.GraphicsMode
  *
  * **Con análisis en vivo** (capa D, G760): provisional, con preguntas del final y poco fiable, subiéndose (maqueta «Al
  * parar»); definitivo; del modo de prueba; una pregunta del final, contestándose; y con la letra al 200 %.
+ *
+ * Y lo de la revisión de la fase: una sin ningún fotograma (L2-8), una pendiente con el PC en modo de prueba (L4-2) y
+ * una definitiva sin ninguna serie, cuya grabación se queda (L1-3).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = TABLET)
@@ -172,6 +175,49 @@ class StoppedScreenshotTest {
         capture("stopped_live_large_font", liveQuestions(), fontScale = LARGE_FONT_SCALE)
     }
 
+    /**
+     * Sin ningún fotograma (L2-8): `NOT_NEEDED` con la duración nula, que no es que el PC la tenga, sino que no hay
+     * grabación. La cámara no dio imagen antes del primer fotograma clave.
+     */
+    @Test
+    fun noSeGraboNada() {
+        capture(
+            "stopped_nothing_recorded",
+            StoppedUiState(
+                ready(
+                    uploadState = StrengthUploadState.NOT_NEEDED,
+                    endReason = StrengthEndReason.INTERRUPTED_CAMERA,
+                    linkMode = StrengthLinkMode.OFFLINE,
+                    durationMicros = null,
+                    fileBytes = null,
+                ),
+            ),
+        )
+    }
+
+    /** Falta subirla y el PC que responde es el modo de prueba: no se le sube nada (L4-2). */
+    @Test
+    fun faltaSubirlaYElPcEsElModoDePrueba() {
+        capture(
+            "stopped_replay_pc",
+            StoppedUiState(ready(linkMode = StrengthLinkMode.OFFLINE), UploadLine.NoPc(PcState.Replay)),
+        )
+    }
+
+    /** Definitiva y sin ninguna serie: no se ordena, y la grabación se queda (L1-3). */
+    @Test
+    fun enVivoDefinitivoSinNingunaSerie() {
+        capture(
+            "stopped_live_definitive_no_sets",
+            StoppedUiState(
+                ready(
+                    uploadState = StrengthUploadState.NOT_NEEDED,
+                    live = analyzed(sets = 0, exercises = emptyList()).copy(definitive = true),
+                ),
+            ),
+        )
+    }
+
     @Test
     fun noSePudoLeer() {
         capture("stopped_missing", StoppedUiState(StoppedContent.Missing))
@@ -192,7 +238,7 @@ class StoppedScreenshotTest {
     private fun analyzed(
         sets: Int,
         exercises: List<StrengthExercise>,
-    ) = NOT_ANALYZED.copy(analyzed = true, sets = sets, exercises = exercises)
+    ) = NOT_ANALYZED.copy(analyzed = true, sets = sets, allSets = sets, exercises = exercises)
 
     @Suppress("LongParameterList") // cada parte de la sesión con su nombre; cada captura pone solo las suyas
     private fun ready(

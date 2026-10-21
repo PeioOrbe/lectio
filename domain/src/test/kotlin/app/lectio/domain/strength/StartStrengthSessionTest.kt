@@ -123,6 +123,54 @@ class StartStrengthSessionTest : StringSpec({
         }
     }
 
+    "un PC que no saluda como el servicio de Lectio de esta versión con el token bueno no abre el directo (L4-4)" {
+        listOf(
+            REAL_PC_HELLO.copy(protocol = 2),
+            REAL_PC_HELLO.copy(authorized = false),
+            PcHello.NotLectio,
+            PcHello.Unreachable,
+            PcHello.NetworkRejected,
+        ).forEach { hello ->
+            runTest {
+                val world = StrengthWorld()
+                world.link.helloAnswer = hello
+                world.liveChannel()
+                val recording = world.start(DEVICE, backgroundScope)
+                withClue("$hello: se graba sin directo, sin abrir nada") {
+                    world.link.hellos shouldContainExactly listOf(LAN_PAIRING.endpoint to LAN_PAIRING.token)
+                    world.link.openedFor.shouldBeEmpty()
+                    world.sessions.row("s1").linkMode shouldBe StrengthLinkMode.OFFLINE
+                    recording.status.value.link shouldBe LiveLinkState.OFFLINE
+                }
+                withClue("$hello: como con el PC apagado, lo vuelve a intentar cada 10 s, y saluda antes de cada uno") {
+                    // Que el reintento llegue a esperar antes de mover el reloj: si no, su espera empieza ya pasada.
+                    runCurrent()
+                    world.timer.elapse(LiveRecording.RECONNECT_INTERVAL_MILLIS)
+                    runCurrent()
+                    world.link.hellos.size shouldBe 2
+                    world.link.openedFor.shouldBeEmpty()
+                    world.link.helloAnswer = REAL_PC_HELLO
+                    world.timer.elapse(LiveRecording.RECONNECT_INTERVAL_MILLIS)
+                    runCurrent()
+                    world.link.openedFor.single() shouldBe (LAN_PAIRING to "s1")
+                    world.camera.keyFrameRequests shouldBe 1
+                }
+            }
+        }
+    }
+
+    "con el PC de pega se graba con directo, que es para lo que existe (L4-2, L4-4)" {
+        runTest {
+            val world = StrengthWorld()
+            world.link.helloAnswer = REPLAY_PC_HELLO
+            world.liveChannel()
+            val recording = world.start(DEVICE, backgroundScope)
+            world.link.openedFor.single() shouldBe (LAN_PAIRING to "s1")
+            world.sessions.row("s1").linkMode shouldBe StrengthLinkMode.LIVE
+            recording.status.value.link shouldBe LiveLinkState.SENDING
+        }
+    }
+
     "un directo que no se abre es OFFLINE, y su canal se cancela" {
         runTest {
             val world = StrengthWorld()

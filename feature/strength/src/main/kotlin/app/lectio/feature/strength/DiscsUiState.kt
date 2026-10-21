@@ -8,8 +8,9 @@ import app.lectio.domain.strength.DiscUpdate
 import app.lectio.engine.strength.BodyWeights
 import app.lectio.engine.strength.DiscColorCheck
 import app.lectio.engine.strength.DiscColors
+import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 /*
@@ -29,25 +30,35 @@ data class DiscRow(
     val check: DiscColorCheck,
 )
 
-/** El peso corporal, como lo dice su tarjeta. */
+/**
+ * El peso corporal, como lo dice su tarjeta. **Su validez se dice con los dos instantes que la dan** (L2-10), no en
+ * días de calendario: `BodyWeights.validFor` compara instantes —la sesión que empieza a `bodyWeightValidityDays` × 24 h
+ * de la hora en que se apuntó, o menos, antes o después—, así que un peso apuntado el 12 a las 8:00 no vale para una
+ * sesión del 19 a las 19:00 aunque sea «a 7 días de esa fecha». Las horas, ya en la zona del sistema (como en Fuerza).
+ */
 sealed interface BodyWeightView {
     data object Loading : BodyWeightView
 
     /** Ninguno apuntado: las dominadas no tienen carga. */
     data class None(val validityDays: Int) : BodyWeightView
 
-    /** El que vale para una sesión que empiece hoy (`BodyWeights.validFor`), con el día en que se apuntó. */
+    /**
+     * El que vale para una sesión que empiece ahora (`BodyWeights.validFor`): cuándo se apuntó, y desde y hasta cuándo
+     * vale para las sesiones que empiecen —los dos extremos dentro—.
+     */
     data class Current(
         val kg: Double,
-        val recordedOn: LocalDate,
-        val validityDays: Int,
+        val recordedAt: LocalDateTime,
+        val validFrom: LocalDateTime,
+        val validUntil: LocalDateTime,
     ) : BodyWeightView
 
-    /** El último apuntado, que ya no vale para una sesión que empiece hoy. */
+    /** El último apuntado, que no vale para una sesión que empiece ahora: lo mismo, y queda fuera. */
     data class Stale(
         val kg: Double,
-        val recordedOn: LocalDate,
-        val validityDays: Int,
+        val recordedAt: LocalDateTime,
+        val validFrom: LocalDateTime,
+        val validUntil: LocalDateTime,
     ) : BodyWeightView
 }
 
@@ -182,7 +193,10 @@ internal object DiscsMapping {
 
     /**
      * El peso corporal en [now]: el que vale para una sesión que empiece ahora, con los días de [preferences]
-     * —los que congelará la próxima sesión—; si no vale ninguno, el último apuntado; y si no hay, ninguno.
+     * —los que congelará la próxima sesión—; si no vale ninguno, el último apuntado; y si no hay, ninguno. De cada uno,
+     * los dos instantes entre los que vale (L2-10): su hora menos y más esos días de 24 h, que es lo que compara
+     * `BodyWeights.validFor`, pasados a [zone] cada uno por su cuenta —con un cambio de hora en medio, el extremo no
+     * cae a la misma hora de reloj que el apunte, y es el extremo el que manda—.
      */
     fun bodyWeight(
         entries: List<BodyWeightRecord>,
@@ -191,11 +205,23 @@ internal object DiscsMapping {
         zone: ZoneId,
     ): BodyWeightView {
         val days = preferences.bodyWeightValidityDays
+        val validity = Duration.ofDays(days.toLong())
         val current = BodyWeights.validFor(now, entries, days)
         val latest = entries.maxByOrNull { it.recordedAt }
+        fun local(at: Instant): LocalDateTime = LocalDateTime.ofInstant(at, zone)
         return when {
-            current != null -> BodyWeightView.Current(current.kg, current.recordedAt.atZone(zone).toLocalDate(), days)
-            latest != null -> BodyWeightView.Stale(latest.kg, latest.recordedAt.atZone(zone).toLocalDate(), days)
+            current != null -> BodyWeightView.Current(
+                kg = current.kg,
+                recordedAt = local(current.recordedAt),
+                validFrom = local(current.recordedAt.minus(validity)),
+                validUntil = local(current.recordedAt.plus(validity)),
+            )
+            latest != null -> BodyWeightView.Stale(
+                kg = latest.kg,
+                recordedAt = local(latest.recordedAt),
+                validFrom = local(latest.recordedAt.minus(validity)),
+                validUntil = local(latest.recordedAt.plus(validity)),
+            )
             else -> BodyWeightView.None(days)
         }
     }

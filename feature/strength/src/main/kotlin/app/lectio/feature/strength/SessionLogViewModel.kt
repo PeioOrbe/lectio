@@ -147,7 +147,7 @@ class SessionLogViewModel internal constructor(
 
     private fun ask(intent: QuestionIntent) {
         when (intent) {
-            is QuestionIntent.Answer -> answer(intent.answer)
+            is QuestionIntent.Answer -> answer(intent)
             is QuestionIntent.Choose -> open(Overlays.choose(asking.value.overlay, intent.kind))
             is QuestionIntent.Step -> open(Overlays.step(asking.value.overlay, intent.delta))
             QuestionIntent.Back -> open(Overlays.back(asking.value.overlay))
@@ -161,18 +161,21 @@ class SessionLogViewModel internal constructor(
     }
 
     /**
-     * [answer] a lo elegido en «Corregir esta serie», cuando ya se eligió qué. Una a la vez: un segundo toque mientras
-     * se escribe la primera no hace nada. Guardada, se cierra, y el registro la enseña al volver a emitir; si la serie
-     * ya no está, también se cierra, que no queda nada que corregir; si no se pudo guardar, la pregunta sigue y lo
-     * dice.
+     * La respuesta de [intent] a lo elegido en «Corregir esta serie», cuando ya se eligió qué, y **solo si iba a ello**
+     * ([QuestionIntent.Answer.target], L6-1): un toque que salió de otra cosa —otra serie, o lo que se corregía antes
+     * de «Volver»— no corrige lo que se enseña ahora. Una a la vez: un segundo toque mientras se escribe la primera no
+     * hace nada. Guardada, se cierra, y el registro la enseña al volver a emitir; si la serie ya no está, también se
+     * cierra, que no queda nada que corregir; si no se pudo guardar, la pregunta sigue y lo dice.
      */
-    private fun answer(answer: String) {
+    private fun answer(intent: QuestionIntent.Answer) {
         val sessionId = sessionId
-        val question = uiState.value.question?.takeIf { it.kind != null }
+        val question = uiState.value.question?.takeIf { it.target == intent.target }
         if (sessionId == null || question == null || answering?.isActive == true) return
         asking.update { it.copy(answering = true, failed = false) }
         answering = viewModelScope.launch {
-            val done = quietly { answers.correct(sessionId, question.setId, checkNotNull(question.kind), answer) }
+            val done = quietly {
+                answers.correct(sessionId, question.setId, checkNotNull(question.kind), intent.answer)
+            }
             asking.update { now ->
                 when (done) {
                     null -> now.copy(answering = false, failed = true)

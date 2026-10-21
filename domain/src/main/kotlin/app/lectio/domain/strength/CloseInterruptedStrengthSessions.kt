@@ -3,6 +3,7 @@ package app.lectio.domain.strength
 import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthUploadState
 import java.time.Clock
+import java.time.Instant
 
 /**
  * Cerrar las sesiones que el proceso dejó abiertas al morir, y las dudas que ya no tienen quien las pregunte (fase 12,
@@ -27,6 +28,13 @@ import java.time.Clock
  * a preguntar, y lo que preguntaban se queda «sin confirmar». Las de la activa no se tocan: se preguntan en sus
  * descansos.
  *
+ * **Las cerradas pendientes de subir cuyo fichero no está pasan a `LOST`** (L5-3), sin PC ni emparejamiento: desde
+ * esta tableta no se podrán subir nunca, y saberlo solo pide mirar el disco. Es lo normal tras restaurar una copia en
+ * otra tableta —la copia lleva la fila y no la grabación, ni el token (G748)—, y sin esto la sesión seguiría diciendo
+ * «Pendiente de subir» hasta emparejar un PC, que es lo único que le hacía mirar ([UploadPendingRecording]). Igual que
+ * allí: los intentos como estaban, `no_file` y la hora de ahora. Solo las cerradas: el fichero de una abierta es de la
+ * grabación.
+ *
  * **Lo que no hace**: no borra ningún fichero (eso es de la capa E) ni mira el directo, que murió con el proceso. Un
  * fallo de lectura de verdad sube y deja las siguientes para la próxima vez.
  */
@@ -36,9 +44,10 @@ class CloseInterruptedStrengthSessions(
     private val clock: Clock,
 ) {
     /**
-     * Las cierra y devuelve sus ids, en el orden de [StrengthSessionRepository.openSessions]. [activeSessionId] es la
-     * que no se toca, la de [StrengthRecorder.activeSessionId]: quien llama la lee bajo el mismo cerrojo con que
-     * empieza las grabaciones, para que una que se está abriendo no se le escape (`StrengthRecordingHost`).
+     * Las cierra y devuelve sus ids, en el orden de [StrengthSessionRepository.openSessions]; las que da por perdidas
+     * no van en la lista, que es la de las cerradas. [activeSessionId] es la que no se toca, la de
+     * [StrengthRecorder.activeSessionId]: quien llama la lee bajo el mismo cerrojo con que empieza las grabaciones,
+     * para que una que se está abriendo no se le escape (`StrengthRecordingHost`).
      */
     suspend operator fun invoke(activeSessionId: String? = recorder.activeSessionId): List<String> {
         // La activa antes que la que pregunta: una grabación que se para empieza a preguntar antes de dejar de ser la
@@ -61,7 +70,31 @@ class CloseInterruptedStrengthSessions(
         recorder.liveStore.sessionsWithPendingDoubts()
             .filter { it != activeSessionId && it != askingSessionId }
             .forEach { recorder.liveStore.closePendingDoubts(it) }
+        loseMissingRecordings(activeSessionId, now)
         return closed
+    }
+
+    /**
+     * Las cerradas en `PENDING` cuyo fichero no está —o cuyo nombre no es el de una grabación—, a `LOST` (L5-3): como
+     * [UploadPendingRecording] sin fichero, con los intentos como estaban, `no_file` y [now]. La activa, aunque ya esté
+     * cerrándose, no se toca.
+     */
+    private suspend fun loseMissingRecordings(
+        activeSessionId: String?,
+        now: Instant,
+    ) {
+        recorder.sessions.closedPendingUploads()
+            .filter { it.id != activeSessionId && it.endedAt != null }
+            .filter { session -> session.videoFileName?.let(files::sizeOf) == null }
+            .forEach { session ->
+                recorder.sessions.setUpload(
+                    id = session.id,
+                    state = StrengthUploadState.LOST,
+                    attempts = session.uploadAttempts,
+                    lastError = UploadErrors.NO_FILE,
+                    lastAttemptAt = now,
+                )
+            }
     }
 }
 

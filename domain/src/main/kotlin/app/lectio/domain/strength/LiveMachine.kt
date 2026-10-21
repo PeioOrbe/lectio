@@ -104,13 +104,17 @@ internal class LiveMachine(
         }
     }
 
-    /** Un evento de la conexión [connection]. Lo que llega después de parar —un vaciado tardío— ya no entra en nada. */
+    /**
+     * Un evento de la conexión [connection]. Lo que llega después de parar —un vaciado tardío— ya no entra en nada. El
+     * primer analizador de la sesión se apunta en su fila en cuanto llega (L2-9), si llega grabando; si no se puede
+     * escribir, es un fallo como cualquier otro, y lo sigue poniendo la primera serie o el registro definitivo.
+     */
     private suspend fun event(
         connection: Int,
         event: PcEvent,
     ) {
         when (event) {
-            is PcEvent.Analyzer -> gate.analyzer(connection, event)
+            is PcEvent.Analyzer -> if (gate.analyzer(connection, event) && !ledger.finished) core.adoptAnalyzer(event)
             is PcEvent.Malformed -> gate.countMalformed()
             is PcEvent.FinalAck -> Unit
             is PcEvent.Rep, is PcEvent.Load, is PcEvent.Progress -> if (!ledger.finished && gate.admits(connection)) {
@@ -231,11 +235,13 @@ private fun LiveSegmenter.promisedPast(reading: LoadReading): Boolean =
 /**
  * Qué evento de detección se usa (contrato §4.1). El analizador es lo que dice qué análisis dio lo que viene detrás:
  *
- * - **El primer `Analyzer` de la sesión es el suyo**, y se escribe con la primera serie (G722), no al llegar.
+ * - **El primer `Analyzer` de la sesión es el suyo**, y se escribe **al llegar** (L2-9), aunque todavía no haya ninguna
+ *   serie: antes se escribía con la primera (G722), y una sesión analizada sin series se quedaba sin decir qué análisis
+ *   dijo que no había ninguna —«sin analizar»—, o que era del modo de prueba.
  * - **Un evento de detección de una conexión que no ha mandado su `Analyzer` es malformado**: se cuenta y no se usa.
  * - **Otro `id` u otro `thresholdsHash`**, en una conexión posterior o en la misma, es un **conflicto**: desde ahí no
  *   se usa ningún evento de detección más, y el directo no está completo. Lo de dos análisis no se mezcla en una
- *   sesión.
+ *   sesión, y el que se escribió no cambia (G762).
  */
 internal class DetectionGate {
     var analyzer: PcEvent.Analyzer? = null
@@ -251,10 +257,12 @@ internal class DetectionGate {
     /** Las conexiones que mandaron el analizador de la sesión y siguen abiertas. */
     private val analyzing = HashSet<Int>()
 
+    /** El `Analyzer` que manda [connection]; true si es el primero de la sesión: el suyo, que hay que escribir. */
     fun analyzer(
         connection: Int,
         event: PcEvent.Analyzer,
-    ) {
+    ): Boolean {
+        val first = analyzer == null
         when (analyzer) {
             null -> {
                 analyzer = event
@@ -263,6 +271,7 @@ internal class DetectionGate {
             event -> analyzing += connection
             else -> conflict = true
         }
+        return first
     }
 
     fun countMalformed() {

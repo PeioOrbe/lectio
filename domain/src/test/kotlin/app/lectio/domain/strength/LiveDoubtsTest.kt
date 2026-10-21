@@ -151,6 +151,34 @@ class LiveDoubtsTest : StringSpec({
         }
     }
 
+    "corregir y volver a lo que dijo el PC es confirmarlo: lo detectado del ejercicio no se pierde al corregir (L2-4)" {
+        runTest {
+            val rig = liveRig()
+            rig.pc(load(3_000_000), rep(4_000_000, StrengthExercise.BENCH_PRESS), closing(6_400_000))
+            runCurrent()
+            val set = rig.sets().single()
+            set.exercise shouldBe StrengthExercise.BENCH_PRESS
+            set.exerciseOrigin shouldBe FieldOrigin.DETECTED
+            rig.doubts().shouldBeEmpty()
+
+            val toSquat = rig.world.answer.correct(rig.sessionId, set.id, DoubtKind.EXERCISE, "SQUAT")
+                .shouldBeInstanceOf<DoubtAnswer.Applied>()
+            toSquat.doubt.detected shouldBe "BENCH_PRESS"
+            toSquat.doubt.outcome shouldBe DoubtOutcome.CORRECTED
+            toSquat.set.exerciseOrigin shouldBe FieldOrigin.CORRECTED
+
+            val back = rig.world.answer.correct(rig.sessionId, set.id, DoubtKind.EXERCISE, "BENCH_PRESS")
+                .shouldBeInstanceOf<DoubtAnswer.Applied>()
+            withClue("lo detectado sale de la primera corrección, no de la fila, que ya es del usuario") {
+                back.doubt.detected shouldBe "BENCH_PRESS"
+                back.doubt.outcome shouldBe DoubtOutcome.CONFIRMED
+            }
+            back.set.exercise shouldBe StrengthExercise.BENCH_PRESS
+            back.set.exerciseOrigin shouldBe FieldOrigin.CONFIRMED
+            rig.world.liveStore.set(set.id).exerciseOrigin shouldBe FieldOrigin.CONFIRMED
+        }
+    }
+
     "una respuesta que llega antes que la primera rep de la serie siguiente abre su duda en el descanso de su serie" {
         runTest {
             val rig = liveRig()

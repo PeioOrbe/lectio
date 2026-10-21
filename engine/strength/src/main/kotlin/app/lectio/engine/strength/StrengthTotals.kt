@@ -96,9 +96,15 @@ object StrengthTotals {
     }
 
     /**
-     * La mejor serie de [sets]: la de más carga entre las que cuentan y tienen la carga conocida; con la misma carga,
-     * la de más reps; con las mismas, la primera de su sesión (`orderIndex`), y si aun así empatan, la primera de la
-     * lista. null si ninguna cumple: una serie con la carga sin medir no puede ser la mejor, porque no se sabe.
+     * La mejor serie de [sets]: la de más carga entre las que cuentan, tienen la carga conocida y **alguna rep**; con
+     * la misma carga, la de más reps; con las mismas, la primera de su sesión (`orderIndex`), y si aun así empatan, la
+     * primera de la lista. null si ninguna cumple: una serie con la carga sin medir no puede ser la mejor, porque no
+     * se sabe.
+     *
+     * **Una serie de 0 reps tampoco**, aunque cuente: no se levantó nada. Es la que queda al contestar «0» a sus reps
+     * —se sacó la barra y no subió—, y su carga es justo la que **no** se levantó: como mejor serie diría «120 × 0» y
+     * dejaría el 1RM sin estimar aunque hubiera un 100 × 5 que sí estima ([OneRepMax] no busca otra serie). Su tonelaje
+     * no cambia, porque 0 × carga suma 0.
      *
      * La carga de las dominadas es el peso corporal vigente **de la sesión de cada serie**, que da [bodyWeightKg] —null
      * si esa sesión no tiene ninguno—: las series de un periodo son de sesiones con pesos distintos (G766). Solo se le
@@ -108,7 +114,7 @@ object StrengthTotals {
         sets: List<StrengthSetRecord>,
         bodyWeightKg: (StrengthSetRecord) -> Double?,
     ): StrengthSetRecord? = sets
-        .filter { counts(it) }
+        .filter { counts(it) && it.repCount > 0 }
         .mapNotNull { set -> knownLoad(set, bodyWeightKg)?.let { load -> Candidate(set, load) } }
         .minWithOrNull(BEST_FIRST)
         ?.set

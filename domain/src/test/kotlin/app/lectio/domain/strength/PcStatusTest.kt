@@ -42,6 +42,27 @@ class PcStatusTest : StringSpec({
         }
     }
 
+    "el modo de prueba y la red rechazada tienen su estado: ni «responde» ni «no es de tu red» (L4-2, L4-3)" {
+        listOf(
+            REPLAY_PC_HELLO to PcState.Replay,
+            REPLAY_PC_HELLO.copy(authorized = false) to PcState.WrongToken,
+            REPLAY_PC_HELLO.copy(protocol = 2) to PcState.OtherProtocol,
+            REAL_PC_HELLO.copy(replay = false) to PcState.Responds,
+            PcHello.NetworkRejected to PcState.NetworkRejected,
+        ).forEach { (hello, expected) ->
+            val link = FakePcLink().apply { helloAnswer = hello }
+            withClue("$hello") { PcStatus(FakePairings(LAN_PAIRING), link)() shouldBe expected }
+        }
+        withClue("«Probar conexión» sin token, contra el de pega: dice que es el modo de prueba") {
+            val link = FakePcLink().apply { helloAnswer = REPLAY_PC_HELLO.copy(authorized = false) }
+            PairPc(FakePairings(), link).test("192.168.1.20", "") shouldBe PairingTest.Answered(PcState.Replay)
+        }
+        withClue("y con el 403 del PC, «Probar conexión» no dice que la dirección no sea local") {
+            val link = FakePcLink().apply { helloAnswer = PcHello.NetworkRejected }
+            PairPc(FakePairings(), link).test("10.0.0.5", "t") shouldBe PairingTest.Answered(PcState.NetworkRejected)
+        }
+    }
+
     "una dirección guardada que no es http de la red local no se abre: NotLocal sin preguntar" {
         listOf(
             RemoteEndpoint("https", "192.168.1.20", 443),

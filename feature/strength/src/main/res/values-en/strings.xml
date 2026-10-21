@@ -25,6 +25,8 @@
     <string name="strength_pc_checking">Checking the PC…</string>
     <string name="strength_pc_responds">The PC responds</string>
     <string name="strength_pc_responds_detail">If the link opens when recording starts, the session is sent to it live and, if its service analyses, it counts the reps live.</string>
+    <string name="strength_pc_replay">The PC responds in test mode</string>
+    <string name="strength_pc_replay_detail">It counts what a script says and measures nothing: with it no session is uploaded or tidied up.</string>
     <string name="strength_pc_unreachable">The PC does not respond</string>
     <string name="strength_pc_unreachable_detail">It will record anyway, and the recording will be uploaded to it when it responds with this section open.</string>
     <string name="strength_pc_not_paired">Not paired</string>
@@ -37,6 +39,8 @@
     <string name="strength_pc_other_protocol_detail">The PC service speaks another version of the protocol, and this app speaks version %1$d. The session is recorded on the tablet anyway.</string>
     <string name="strength_pc_not_local">That address is not on your local network</string>
     <string name="strength_pc_not_local_detail">Lectio only talks to the PC over http and inside your local network: it will record without sending it anything.</string>
+    <string name="strength_pc_network_rejected">The PC does not accept the tablet\'s network</string>
+    <string name="strength_pc_network_rejected_detail">It is fixed on the PC, by adding it with LECTIO_FUERZA_ALLOW. Meanwhile, it will record without sending it anything.</string>
     <string name="strength_pc_pair">Pair the PC</string>
     <string name="strength_pc_review">Check the address and the token</string>
 
@@ -67,6 +71,7 @@
     <string name="strength_state_recording">Recording</string>
     <string name="strength_state_open">Not closed</string>
     <string name="strength_state_received">Received by the PC</string>
+    <string name="strength_state_nothing_recorded">Nothing was recorded</string>
     <string name="strength_state_pending">Waiting to upload · %1$s</string>
     <string name="strength_state_pending_no_size">Waiting to upload</string>
     <string name="strength_state_uploading">Uploading · %1$s of %2$s</string>
@@ -189,6 +194,7 @@
     <string name="strength_stopped_reason_process">It did not close in order: the app closed in the middle of the recording, or the camera would not stop.</string>
     <string name="strength_stopped_pc_title">The recording and the PC</string>
     <string name="strength_stopped_not_needed">The PC has all of it: it received it live, without gaps, and its copy is identical to the tablet\'s.</string>
+    <string name="strength_stopped_nothing_recorded">Nothing was recorded: the session has no frame, so there is no recording to upload or to keep.</string>
     <string name="strength_stopped_done">The PC has all of it: it was uploaded and the PC confirmed it is the same as the tablet\'s.</string>
     <string name="strength_stopped_lost">Recording lost: there is no recording on the tablet to upload.</string>
     <string name="strength_stopped_pending">The whole recording still has to be uploaded to the PC.</string>
@@ -204,6 +210,7 @@
     <string name="strength_stopped_preparing">Preparing the upload…</string>
     <string name="strength_stopped_queued">Waiting: the PC is receiving another recording, and they are uploaded one at a time.</string>
     <string name="strength_stopped_needs_pc">It will be uploaded with the Strength section open and the PC responding.</string>
+    <string name="strength_stopped_needs_real_pc">Nothing is uploaded to the test mode: it will be uploaded with the Strength section open and the PC responding out of test mode.</string>
     <string name="strength_stopped_last_error">The last upload did not finish: %1$s.</string>
     <string name="strength_upload_error_network">the PC stopped responding</string>
     <string name="strength_upload_error_conflict">the PC and the tablet did not agree on how much it had</string>
@@ -241,6 +248,7 @@
     <string name="strength_questions_back">Back to the summary</string>
     <string name="strength_stopped_kept">The recording stays on the tablet until the record is definitive and the PC has the clip of every set; then it is deleted from the tablet.</string>
     <string name="strength_stopped_kept_replay">The recording stays on the tablet: a test-mode session never becomes definitive, so it is not deleted.</string>
+    <string name="strength_kept_no_sets">Without sets there are no clips to keep, so the recording stays on the tablet.</string>
     <string name="strength_stopped_video_deleted">The whole recording has already been deleted from the tablet: the record is definitive, and the clip of every set is on the PC.</string>
     <string name="strength_back_to_strength">Back to Strength</string>
 
@@ -307,9 +315,9 @@
     <string name="strength_log_value_unmeasured">not measured</string>
     <string name="strength_log_value_not_a_set">not a set</string>
     <string name="strength_log_value_no_count">not counted</string>
-    <string name="strength_log_value_no_reading">no reading</string>
+    <string name="strength_log_value_no_reading">no saved reading</string>
     <string name="strength_log_value_unrecognised">not recognised</string>
-    <string name="strength_log_discs_no_reading">There was no reading of the plates.</string>
+    <string name="strength_log_discs_no_reading">No reading of the plates is saved for this set.</string>
     <string name="strength_log_discs_no_side">Neither side of the bar was read.</string>
     <string name="strength_log_discs_one_side">One side was not read; the other carried %1$s.</string>
     <string name="strength_log_discs_differ">The two sides did not carry the same: %1$s and %2$s.</string>
@@ -350,8 +358,8 @@
         <item quantity="other">Best set of each day of %2$s: %1$d days with a measured load.</item>
     </plurals>
     <plurals name="strength_panel_best_unknown_days">
-        <item quantity="one">%1$d day of %2$s without any measured load: it has no point in the chart.</item>
-        <item quantity="other">%1$d days of %2$s without any measured load: they have no point in the chart.</item>
+        <item quantity="one">%1$d day of %2$s without any set that can be compared —with a measured load, at least one rep and nothing «unconfirmed»—: it has no point in the chart.</item>
+        <item quantity="other">%1$d days of %2$s without any set that can be compared —with a measured load, at least one rep and nothing «unconfirmed»—: they have no point in the chart.</item>
     </plurals>
     <string name="strength_panel_tonnage_title">Tonnage per session</string>
     <string name="strength_panel_tonnage_subtitle">Load times reps, added up. A session with any unmeasured load, any unconfirmed set or a provisional record gives no number: it says «incomplete».</string>
@@ -428,22 +436,20 @@
 
     <string name="strength_weight_title">Body weight: %1$s</string>
     <string name="strength_weight_title_none">Body weight not entered</string>
-    <string name="strength_weight_title_stale">Body weight: none is valid for today</string>
+    <string name="strength_weight_title_stale">Body weight: none is valid for a session starting now</string>
     <string name="strength_weight_none_detail">Without it, pull-ups have no load and their tonnage says «incomplete».</string>
-    <plurals name="strength_weight_current">
-        <item quantity="one">Entered on %1$s. It is valid for the sessions that start %2$d day or less from that date, before or after; outside that, pull-ups say «body weight not entered».</item>
-        <item quantity="other">Entered on %1$s. It is valid for the sessions that start %2$d days or less from that date, before or after; outside that, pull-ups say «body weight not entered».</item>
+    <plurals name="strength_weight_moment">
+        <item quantity="one">%1$s at %2$s</item>
+        <item quantity="other">%1$s at %2$s</item>
     </plurals>
-    <plurals name="strength_weight_stale">
-        <item quantity="one">The last one, %1$s, was entered on %2$s: it is not valid for a session starting today, more than %3$d day away from it.</item>
-        <item quantity="other">The last one, %1$s, was entered on %2$s: it is not valid for a session starting today, more than %3$d days away from it.</item>
-    </plurals>
+    <string name="strength_weight_current">Entered on %1$s. It is valid for the sessions that start between %2$s and %3$s; outside that, pull-ups say «body weight not entered».</string>
+    <string name="strength_weight_stale">The last one, %1$s, was entered on %2$s: it is valid for the sessions that started between %3$s and %4$s, and one starting now is outside that.</string>
     <string name="strength_weight_label">Today\'s weight, in kg</string>
     <string name="strength_weight_record">Record</string>
     <string name="strength_weight_not_a_number">Write the weight in kilos, for example 72.5.</string>
     <string name="strength_weight_out_of_range">That weight is not recorded: it has to be between %1$s and %2$s kg. Nothing was saved.</string>
     <string name="strength_weight_failed">It could not be recorded.</string>
-    <string name="strength_weight_never_rewrites">Recording a new one does not erase the previous one: each session uses the one entered closest to its day, within the validity period.</string>
+    <string name="strength_weight_never_rewrites">Recording a new one does not erase the previous one: each session uses the one entered closest to when it starts, within the validity period.</string>
 
     <string name="strength_pairing_title">The PC</string>
     <string name="strength_pairing_intro">The address and token of Lectio\'s service running on your PC. They are kept only on this tablet, with the token encrypted, and they do not travel in the backup: after restoring on another tablet you have to pair again.</string>
@@ -457,11 +463,14 @@
     <string name="strength_pairing_save">Save</string>
     <string name="strength_test_responds">The PC responds, and the token is valid.</string>
     <string name="strength_test_responds_without_token">It is Lectio\'s service. Without a token there is no way to know whether the one you save will be valid: type it and test again.</string>
+    <string name="strength_test_replay">The PC responds in test mode, and the token is valid: it counts what a script says and measures nothing, and with it no session is uploaded or tidied up.</string>
+    <string name="strength_test_replay_without_token">It is Lectio\'s service in test mode: it counts what a script says and measures nothing, and with it no session is uploaded or tidied up. Without a token there is no way to know whether the one you save will be valid.</string>
     <string name="strength_test_wrong_token">Wrong token: the PC responds but does not accept that token.</string>
     <string name="strength_test_not_lectio">Not Lectio\'s service: something else answers at that address. Check the port.</string>
     <string name="strength_test_other_protocol">It is another version: the PC service speaks another version of the protocol.</string>
     <string name="strength_test_unreachable">The PC does not respond: check that it is on, with the service running and on the same network as the tablet.</string>
     <string name="strength_test_not_local">That address is not on your local network.</string>
+    <string name="strength_test_network_rejected">The PC does not accept the tablet\'s network: it is fixed on the PC, by adding it with LECTIO_FUERZA_ALLOW.</string>
     <string name="strength_test_invalid_address">That address cannot be understood.</string>
     <string name="strength_test_missing_token">The token is missing.</string>
     <string name="strength_test_save_failed">It could not be saved.</string>

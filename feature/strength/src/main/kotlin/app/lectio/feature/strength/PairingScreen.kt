@@ -81,7 +81,7 @@ fun PairingScreen(
                 Text(
                     stringResource(resultText(result)),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (result == PairingResult.RESPONDS || result == PairingResult.RESPONDS_WITHOUT_TOKEN) {
+                    color = if (result in ANSWERED_BY_LECTIO) {
                         MaterialTheme.colorScheme.onSurface
                     } else {
                         MaterialTheme.colorScheme.error
@@ -174,16 +174,33 @@ private fun Actions(
     }
 }
 
-/** El texto de cada resultado: empieza por la frase de §4.5 y dice qué mirar. */
+/**
+ * El texto de cada resultado: empieza por la frase de §4.5 y dice qué mirar. El del modo de prueba dice que responde y
+ * lo que no se hace con él (L4-2); el de la red que el PC no admite, que se arregla en el PC (L4-3).
+ */
 private fun resultText(result: PairingResult): Int = when (result) {
     PairingResult.RESPONDS -> R.string.strength_test_responds
     PairingResult.RESPONDS_WITHOUT_TOKEN -> R.string.strength_test_responds_without_token
+    PairingResult.REPLAY -> R.string.strength_test_replay
+    PairingResult.REPLAY_WITHOUT_TOKEN -> R.string.strength_test_replay_without_token
     PairingResult.WRONG_TOKEN -> R.string.strength_test_wrong_token
     PairingResult.NOT_LECTIO -> R.string.strength_test_not_lectio
     PairingResult.OTHER_PROTOCOL -> R.string.strength_test_other_protocol
     PairingResult.UNREACHABLE -> R.string.strength_test_unreachable
     PairingResult.NOT_LOCAL -> R.string.strength_test_not_local
+    PairingResult.NETWORK_REJECTED -> R.string.strength_test_network_rejected
     PairingResult.INVALID_ADDRESS -> R.string.strength_test_invalid_address
     PairingResult.MISSING_TOKEN -> R.string.strength_test_missing_token
     PairingResult.SAVE_FAILED -> R.string.strength_test_save_failed
 }
+
+/**
+ * Los resultados en que contestó el servicio de Lectio y se puede usar: se dicen con el color del texto, y los demás
+ * con el del error. El modo de prueba también, que responde: lo que no se hace con él lo dice su frase.
+ */
+private val ANSWERED_BY_LECTIO = setOf(
+    PairingResult.RESPONDS,
+    PairingResult.RESPONDS_WITHOUT_TOKEN,
+    PairingResult.REPLAY,
+    PairingResult.REPLAY_WITHOUT_TOKEN,
+)

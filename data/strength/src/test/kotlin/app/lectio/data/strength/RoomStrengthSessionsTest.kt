@@ -92,6 +92,28 @@ class RoomStrengthSessionsTest {
         }
     }
 
+    /**
+     * Las cerradas pendientes de subir, de la más antigua a la más reciente: las que se miran por si su grabación ya no
+     * está en la tableta (L5-3). Ni la abierta, que es de la grabación, ni las que ya no esperan subida.
+     */
+    @Test
+    fun lasCerradasPendientesDeSubirSalenEnSuOrdenYNingunaMas() = runTest {
+        val closed = { id: String, start: Instant ->
+            session(id, start).copy(endedAt = start.plusSeconds(3_600), endReason = StrengthEndReason.USER_STOPPED)
+        }
+        val tuesday = closed("martes", at(DAY))
+        val monday = closed("lunes", at(0))
+        listOf(
+            tuesday,
+            monday,
+            session("abierta", at(2 * DAY)),
+            closed("subida", at(3 * DAY)).copy(uploadState = StrengthUploadState.DONE),
+            closed("perdida", at(4 * DAY)).copy(uploadState = StrengthUploadState.LOST),
+        ).forEach { sessions.create(it) }
+
+        sessions.closedPendingUploads() shouldContainExactly listOf(monday, tuesday)
+    }
+
     @Test
     fun loQueNoTieneSentidoSeRechazaAntesDeLlegarALaBase() = runTest {
         sessions.create(session("s1", at(0)))

@@ -59,6 +59,21 @@ class PairingScreenshotTest {
         capture("pairing_not_local", filled().copy(address = "8.8.8.8", result = PairingResult.NOT_LOCAL))
     }
 
+    /** El modo de prueba, por `adb reverse` (L4-2): responde, y dice lo que no se hace con él. */
+    @Test
+    fun elModoDePrueba() {
+        capture("pairing_replay", filled().copy(address = "127.0.0.1:11436", result = PairingResult.REPLAY))
+    }
+
+    /** El PC no admite la red de la tableta (L4-3): se arregla en el PC, no en la dirección. */
+    @Test
+    fun elPcNoAdmiteLaRed() {
+        capture(
+            "pairing_network_rejected",
+            filled().copy(address = "10.0.0.5:11435", result = PairingResult.NETWORK_REJECTED),
+        )
+    }
+
     private fun filled() = PairingUiState(address = "192.168.1.20:11435", token = "token-de-prueba-0123456789abcdef")
 
     private fun capture(

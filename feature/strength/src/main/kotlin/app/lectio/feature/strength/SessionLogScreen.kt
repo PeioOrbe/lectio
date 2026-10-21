@@ -166,7 +166,11 @@ private fun Header(view: LogView) {
     }
 }
 
-/** Los grupos de series; sin ninguna, por qué. */
+/**
+ * Los grupos de series; sin ninguna, por qué. Una definitiva sin ninguna serie no se ordena (`TidyDefinitiveSessions`,
+ * L1-3): no tiene clips que pedir, y su grabación se queda en la tableta, que es lo que se dice en lugar de la nota de
+ * los clips, que no sale sin series.
+ */
 @Composable
 private fun Groups(
     view: LogView,
@@ -182,6 +186,14 @@ private fun Groups(
             },
             style = MaterialTheme.typography.bodyLarge,
         )
+        // la de antes de L1-3 que ya se borró, o una perdida, no tienen grabación que quedarse
+        if (view.registry == RowRegistry.DEFINITIVE && !view.videoDeleted && !view.uploadLost) {
+            Text(
+                stringResource(R.string.strength_kept_no_sets),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
     view.groups.forEach { group -> GroupCard(group, clip, onIntent) }
 }

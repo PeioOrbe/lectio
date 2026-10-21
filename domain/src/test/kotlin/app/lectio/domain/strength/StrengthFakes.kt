@@ -97,6 +97,12 @@ val DEVICE = DeviceContext(
 /** Un PC emparejado en la red local, en el puerto de la fuerza. */
 val LAN_PAIRING = PcPairing(RemoteEndpoint("http", "192.168.1.20", 11435), "token-de-prueba")
 
+/** El `hello` del PC de verdad, con el token bueno: el de fábrica de [FakePcLink]. */
+val REAL_PC_HELLO = PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = true)
+
+/** El del modo de prueba (`serve --replay`, L4-2), con el token bueno, como `hello-replay.json`. */
+val REPLAY_PC_HELLO = PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = true, replay = true)
+
 fun sha256Hex(bytes: ByteArray): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
 
 /** Un payload con forma de H.264 en Annex B: el código de inicio, el tipo de NAL y relleno. */
@@ -247,6 +253,11 @@ class FakeStrengthSessions : StrengthSessionRepository {
     override suspend fun session(id: String): StrengthSessionRecord? = rows.value[id]
 
     override suspend fun openSessions(): List<StrengthSessionRecord> = rows.value.values.filter { it.endedAt == null }
+
+    /** Como `StrengthDao.closedPendingUploads`: las cerradas en `PENDING`, de la más antigua a la más reciente. */
+    override suspend fun closedPendingUploads(): List<StrengthSessionRecord> = rows.value.values
+        .filter { it.endedAt != null && it.uploadState == StrengthUploadState.PENDING }
+        .sortedWith(compareBy({ it.startedAt }, { it.id }))
 
     override fun observeRecent(limit: Int): Flow<List<StrengthSessionRecord>> =
         rows.map { all -> all.values.sortedByDescending { it.startedAt }.take(limit) }
@@ -537,7 +548,7 @@ data class Put(
  * (sin ninguno, uno que falla: el PC no responde) y las subidas como las hace `pc/fuerza/protocol.md` §2.3.
  */
 class FakePcLink : StrengthPcLink {
-    var helloAnswer: PcHello = PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = true)
+    var helloAnswer: PcHello = REAL_PC_HELLO
     val hellos = mutableListOf<Pair<RemoteEndpoint, String?>>()
 
     val liveChannels = ArrayDeque<FakeLiveChannel>()
@@ -800,8 +811,9 @@ class FakeCamera(
  * `strength.db` vista por la sesión en vivo, en memoria, con lo que hace la de Room (`RoomStrengthLiveStore` sobre
  * `StrengthDao`): [closeSet] entera o nada —la sesión tiene que existir, el id y el puesto de la serie no pueden estar
  * ya, y sus reps y sus dudas tienen que ser suyas—; una duda con un id que ya está hace fallar la inserción; el
- * analizador, solo si la sesión no tiene ninguno; y lo de la sesión —el analizador, «poco fiable» y el registro—,
- * escrito en su fila de [sessions], que en la app es la misma tabla.
+ * analizador, solo si la sesión no tiene ninguno; una respuesta ([updateSet]) escribe solo lo que puede cambiar, y el
+ * clip, los instantes y lo demás se quedan como estaban (L1-1); y lo de la sesión —el analizador, «poco fiable» y el
+ * registro—, escrito en su fila de [sessions], que en la app es la misma tabla.
  */
 @Suppress("TooManyFunctions") // implementa StrengthLiveStore entero, y lo que el test mira de él
 class FakeStrengthLiveStore(
@@ -909,9 +921,28 @@ class FakeStrengthLiveStore(
         }
     }
 
+    override suspend fun setAnalyzerIfNone(
+        sessionId: String,
+        analyzerId: String,
+        analyzerThresholdsHash: String,
+    ) {
+        write("setAnalyzerIfNone")
+        sessions.update(sessionId) { session ->
+            if (session.analyzerId == null) {
+                session.copy(analyzerId = analyzerId, analyzerThresholdsHash = analyzerThresholdsHash)
+            } else {
+                session
+            }
+        }
+    }
+
+    /**
+     * Como `StrengthDao.answerSet`: de [set], solo las nueve columnas que puede cambiar una respuesta, sobre la serie
+     * que hay; el clip, los instantes, lo detectado de las reps y las confianzas, como estaban.
+     */
     override suspend fun updateSet(set: StrengthSetRecord) {
         write("updateSet")
-        if (set.id in sets) sets[set.id] = set
+        sets[set.id]?.let { stored -> sets[set.id] = stored.answeredAs(set) }
         changed()
     }
 
@@ -983,6 +1014,23 @@ class FakeStrengthLiveStore(
         version.value++
     }
 }
+
+/**
+ * Esta serie con las nueve columnas que una respuesta puede cambiar tomadas de [answer] (`StrengthDao.answerSet`,
+ * L1-1): el ejercicio, las reps y la carga con sus orígenes, y lo leído de la carga. Lo demás —el clip, los instantes,
+ * lo detectado de las reps y las confianzas—, el de esta.
+ */
+private fun StrengthSetRecord.answeredAs(answer: StrengthSetRecord): StrengthSetRecord = copy(
+    exercise = answer.exercise,
+    exerciseOrigin = answer.exerciseOrigin,
+    repCount = answer.repCount,
+    repCountOrigin = answer.repCountOrigin,
+    loadKg = answer.loadKg,
+    loadOrigin = answer.loadOrigin,
+    detectedLoadKg = answer.detectedLoadKg,
+    loadConfidence = answer.loadConfidence,
+    discsRead = answer.discsRead,
+)
 
 /**
  * Los pesos corporales apuntados, con los dos puertos que en la app implementa una sola clase (`RoomBodyWeights`): la

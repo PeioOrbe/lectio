@@ -25,7 +25,9 @@ import app.lectio.core.ui.presentation.deviceContext
  *
  * - **El permiso de la cámara**, que se pide **al entrar** —una vez por entrada: `asked` sobrevive a la recomposición y
  *   a volver de «El PC»— y se vuelve a mirar al reanudar, porque volver de los ajustes del sistema puede haberlo dado
- *   sin que nadie avise. Sin él, la pantalla lo dice y no graba.
+ *   sin que nadie avise. Sin él, la pantalla lo dice y no graba. Si Android ya no pregunta lo dice **solo cuando la
+ *   petición lo demuestra** ([afterRequest], L6-5): por eso se lee la explicación de Android justo antes de pedirlo, y
+ *   se guarda con la entrada, que el resultado puede llegar a una actividad recreada.
  * - **El dispositivo con que empieza la sesión**, leído al tocar «Grabar» (`deviceContext`, como la lectura): el
  *   modelo y la versión de la app que la sesión guarda son los de ese momento (contrato §1).
  * - **El encuadre**, que pinta `CameraXViewfinder` con el `SurfaceRequest` del controlador de la cámara, ajustado
@@ -58,15 +60,20 @@ fun StrengthRoute(
 
     var access by remember { mutableStateOf(cameraAccess(context)) }
     var asked by rememberSaveable { mutableStateOf(false) }
+    var rationaleBefore by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        access = if (granted) CameraAccess.GRANTED else deniedAccess(context)
+        access = afterRequest(granted, before = rationaleBefore, after = cameraRationale(context))
         viewModel.onCameraAccess(access)
+    }
+    val requestCamera = {
+        rationaleBefore = cameraRationale(context)
+        launchOrIgnore { askCamera.launch(Manifest.permission.CAMERA) }
     }
     LaunchedEffect(Unit) {
         viewModel.onCameraAccess(access)
         if (access != CameraAccess.GRANTED && !asked) {
             asked = true
-            launchOrIgnore { askCamera.launch(Manifest.permission.CAMERA) }
+            requestCamera()
         }
     }
     LifecycleResumeEffect(viewModel) {
@@ -93,7 +100,7 @@ fun StrengthRoute(
                 // se está empezando: ver el KDoc
                 is StrengthIntent.Exit -> if (!state.starting) exits.go(intent)
                 StrengthIntent.Record -> viewModel.start(deviceContext(context))
-                StrengthIntent.AllowCamera -> launchOrIgnore { askCamera.launch(Manifest.permission.CAMERA) }
+                StrengthIntent.AllowCamera -> requestCamera()
                 StrengthIntent.OpenAppSettings -> openAppSettings(context)
                 StrengthIntent.RetryPc, StrengthIntent.RetryViewfinder -> viewModel.onIntent(intent)
             }

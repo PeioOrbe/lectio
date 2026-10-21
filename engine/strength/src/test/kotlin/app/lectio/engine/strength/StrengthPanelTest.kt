@@ -13,6 +13,7 @@ import app.lectio.engine.strength.StrengthFixtures.session
 import app.lectio.engine.strength.StrengthFixtures.set
 import app.lectio.engine.strength.StrengthFixtures.weight
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.doubles.plusOrMinus
@@ -26,7 +27,8 @@ import java.time.ZoneOffset
 
 /**
  * El panel de la fuerza, fila a fila (G766): las sesiones del PC de pega fuera siempre, las provisionales solo en el
- * tonelaje, los días en la zona del panel, el peso corporal de cada sesión, los bordes del periodo y el 1RM.
+ * tonelaje, qué sesiones salen en cada ejercicio —también las que no cuentan—, la mejor serie sin las de 0 reps, los
+ * días en la zona del panel, el peso corporal de cada sesión, los bordes del periodo y el 1RM.
  */
 class StrengthPanelTest : StringSpec({
     val squat = StrengthExercise.SQUAT
@@ -116,7 +118,12 @@ class StrengthPanelTest : StringSpec({
         result.definitiveSessions shouldBe 1
     }
 
-    "el tonelaje de un ejercicio, solo en las sesiones en que salió; una sin confirmar no lo hace salir" {
+    "el tonelaje de un ejercicio, solo en las sesiones en que salió: con el ejercicio sabido, cuente o no" {
+        // La c tiene su sentadilla segura y las reps sin confirmar: no cuenta, pero es de sentadilla, y sale como
+        // «incompleta» y con su día sin mejor serie. Antes no salía, y cuanto más dudosa era una sesión más invisible:
+        // una barra menos y una línea que unía los días de al lado como si entre ellos no hubiera pasado nada.
+        // La d tiene el ejercicio sin confirmar, que no se sabe cuál es: no sale en ninguno. Ni la e, sin clasificar,
+        // ni la f, que no era una serie.
         val result = panel(
             records(session("a", startedAt = Instant.parse("2026-10-10T18:00:00Z")), set(0, sessionId = "a")),
             records(
@@ -124,15 +131,60 @@ class StrengthPanelTest : StringSpec({
                 set(0, exercise = bench, loadKg = 40.0, repCount = 10, sessionId = "b"),
             ),
             records(
-                session("c", startedAt = Instant.parse("2026-10-12T18:00:00Z")),
+                session("c", startedAt = Instant.parse("2026-10-12T18:00:00Z"), recordedDurationMicros = 50 * minute),
                 set(0, repCountOrigin = FieldOrigin.UNCONFIRMED, sessionId = "c"),
             ),
+            records(
+                session("d", startedAt = Instant.parse("2026-10-13T18:00:00Z")),
+                set(0, exercise = bench, exerciseOrigin = FieldOrigin.UNCONFIRMED, sessionId = "d"),
+            ),
+            records(
+                session("e", startedAt = Instant.parse("2026-10-14T18:00:00Z")),
+                set(0, exercise = null, sessionId = "e"),
+            ),
+            records(
+                session("f", startedAt = Instant.parse("2026-10-15T18:00:00Z")),
+                set(0, exercise = null, exerciseOrigin = FieldOrigin.CORRECTED, sessionId = "f"),
+            ),
         )
-        result[squat].tonnageBySession.map { it.sessionId } shouldBe listOf("a")
+        result[squat].tonnageBySession.map { it.sessionId to it.tonnage } shouldBe listOf(
+            "a" to Tonnage.Complete(kg = 300.0),
+            "c" to Tonnage.Incomplete(missingSets = 1),
+        )
+        result[squat].bestByDay.map { it.date to it.best?.set?.id } shouldBe listOf(
+            LocalDate.of(2026, 10, 10) to "a-0",
+            LocalDate.of(2026, 10, 12) to null,
+        )
+        withClue("la duración media es la de las sesiones en que salió, también la que no cuenta") {
+            result[squat].meanDurationMicros shouldBe (45 * minute + 50 * minute) / 2
+        }
         result[bench].tonnageBySession.map { it.sessionId to it.tonnage } shouldBe
             listOf("b" to Tonnage.Complete(kg = 400.0))
         result[pullUp] shouldBe ExercisePanel(pullUp, emptyList(), emptyList(), null, null, null)
         result.exercises.map { it.exercise } shouldBe StrengthExercise.entries
+    }
+
+    "una serie de 0 reps no es la mejor del día ni la del 1RM: no se levantó nada" {
+        // 120 kg sacados y sin subir, contestados «0»: la mejor de ese día es el 100 × 5, que sí estima el 1RM. Y un
+        // día con solo una de 0 reps está, sin mejor serie.
+        val result = panel(
+            records(
+                session("a", startedAt = Instant.parse("2026-10-12T18:00:00Z")),
+                set(0, loadKg = 120.0, repCount = 0, repCountOrigin = FieldOrigin.CORRECTED, sessionId = "a"),
+                set(1, loadKg = 100.0, repCount = 5, sessionId = "a"),
+            ),
+            records(
+                session("b", startedAt = Instant.parse("2026-10-14T18:00:00Z")),
+                set(0, loadKg = 130.0, repCount = 0, repCountOrigin = FieldOrigin.CONFIRMED, sessionId = "b"),
+            ),
+        )[squat]
+        result.bestByDay.map { it.date to it.best?.set?.id } shouldBe listOf(
+            LocalDate.of(2026, 10, 12) to "a-1",
+            LocalDate.of(2026, 10, 14) to null,
+        )
+        val oneRepMax = result.oneRepMax.shouldNotBeNull()
+        oneRepMax.from.set.id shouldBe "a-1"
+        oneRepMax.kg.shouldNotBeNull() shouldBe (100 * (1 + 5 / 30.0) plusOrMinus 1e-9)
     }
 
     "los días son los de la zona del panel" {

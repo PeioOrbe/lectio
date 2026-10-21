@@ -29,7 +29,9 @@ import kotlinx.coroutines.sync.withLock
  *   volver dice cuántas veces se cortó el directo.
  * - **Si el canal cae, reintenta** cada [RECONNECT_INTERVAL_MILLIS] con el mismo emparejamiento, sin límite de intentos
  *   mientras se graba; al volver, pide un fotograma clave, que es desde donde se puede seguir (§3.1). **Tras `storage`
- *   no reintenta**: el PC no tiene dónde guardar, y se sube todo después.
+ *   no reintenta**: el PC no tiene dónde guardar, y se sube todo después. Cada intento saluda antes
+ *   ([StrengthRecorder.attemptLive], L4-4): a un PC que no contesta como el servicio de Lectio de esta versión con el
+ *   token bueno no se le abre el directo, y se reintenta al mismo ritmo, como con el PC apagado.
  * - **Sin PC al empezar** (`OFFLINE`), también lo intenta cada [RECONNECT_INTERVAL_MILLIS] si hay un emparejamiento
  *   con una dirección `http` de la red local (capa D, §4.3): si el PC vuelve a responder mientras se graba, el recuento
  *   sigue desde ahí. La sesión sigue siendo `OFFLINE` en la base, y su subida sale pendiente por la regla de G746: el

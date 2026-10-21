@@ -42,6 +42,46 @@ object StrengthTables {
 }
 
 /**
+ * Las claves de lo que la fuerza ya tiene en `strength.db`, que es contra lo que la restauración decide qué es «ya
+ * presente» ([StrengthRestorePlan]). Solo las claves, como `ExistingKeys`: para saber si una fila está basta con saber
+ * qué existe.
+ *
+ * **No bastan las sesiones.** Todo lo de una sesión entra con ella y solo con ella, así que de una sesión que ya está
+ * no se escribe nada de la copia; pero de eso que no se escribe, una parte está aquí —la misma pasada, las mismas
+ * dudas— y otra no —una corrección hecha después, otra pasada del análisis—, y decir de las dos que «ya estaban» sería
+ * falso de la segunda. Por eso van también las series, las reps y las dudas, fila a fila.
+ *
+ * @property repKeys las reps, que no tienen id: por su clave primaria, con [strengthRepKey].
+ */
+data class StrengthKeys(
+    val sessionIds: Set<String> = emptySet(),
+    val setIds: Set<String> = emptySet(),
+    val repKeys: Set<String> = emptySet(),
+    val doubtIds: Set<String> = emptySet(),
+) {
+    companion object {
+        /** Las claves de [export]: las de todas sus filas de sesiones, series, reps y dudas. */
+        fun of(export: StrengthExport): StrengthKeys = StrengthKeys(
+            sessionIds = export.sessions.mapTo(HashSet()) { it.id },
+            setIds = export.sets.mapTo(HashSet()) { it.id },
+            repKeys = export.reps.mapTo(HashSet()) { strengthRepKey(it.setId, it.repIndex) },
+            doubtIds = export.doubts.mapTo(HashSet()) { it.id },
+        )
+    }
+}
+
+/**
+ * La clave con la que se reconoce una rep de la fuerza ya escrita: `"setId|repIndex"`, la clave primaria de
+ * `strength_rep`. **La arman igual quien lee la base ([StrengthKeys.of]) y el plan** ([StrengthRestorePlan]), y por eso
+ * es una sola función: si las dos formas se separaran, ninguna rep se reconocería y todas saldrían como filas que la
+ * copia trae y aquí no están.
+ */
+fun strengthRepKey(
+    setId: String,
+    repIndex: Int,
+): String = "$setId|$repIndex"
+
+/**
  * Lo que la exportación y la restauración le piden a `strength.db`, que es de `:data:strength` (docs/09 G718): el
  * único que abre esa base. Va en este módulo y no en `:domain` porque habla en [StrengthExport], que es una forma de
  * la exportación; y en este sentido —`:data:strength` depende de aquí, no al revés— para que no haya ciclo.
@@ -54,8 +94,18 @@ interface StrengthBackup {
     /** Las cinco tablas enteras, en un orden estable. */
     suspend fun read(): StrengthExport
 
-    /** Las sesiones que ya hay: con ellas el plan decide qué entra (todo lo de una sesión entra con ella). */
+    /** Las sesiones que ya hay. La restauración pide algo más que esto: [keys]. */
     suspend fun sessionIds(): Set<String>
+
+    /**
+     * Las claves de lo que ya hay —sesiones, series, reps y dudas—, con las que el plan decide qué entra (todo lo de
+     * una sesión entra con ella) y qué de una sesión que ya está es «ya presente» y qué no ([StrengthRestorePlan]).
+     *
+     * Por defecto sale de [read], que lee las filas enteras para quedarse con sus claves: en `strength.db` son unos
+     * miles, y restaurar es algo que se hace a mano y de tarde en tarde. Quien abre la base puede darlas con consultas
+     * que lean solo las claves; lo que devuelve tiene que ser lo mismo ([StrengthKeys.of] sobre todas las filas).
+     */
+    suspend fun keys(): StrengthKeys = StrengthKeys.of(read())
 
     /**
      * El último instante en que el entrenamiento de fuerza escribió algo, o null si nunca. Es lo que hace que un día

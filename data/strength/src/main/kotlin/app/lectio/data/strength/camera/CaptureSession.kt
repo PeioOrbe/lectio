@@ -12,6 +12,7 @@ import app.lectio.domain.strength.RecordingOutcome
 import app.lectio.domain.strength.VideoRequest
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -42,6 +43,10 @@ internal class CaptureParts(val camera: FrontCamera) {
     var bound: Camera? = null
         private set
 
+    /**
+     * El códec, en cuanto existe: se apunta **dentro** del bloque de IO que lo crea ([createKept], L3-2), para que
+     * [release] lo suelte aunque el plazo de preparar venza mientras se crea.
+     */
     var source: CodecFrameSource? = null
 
     var pipeline: RecordingPipeline? = null
@@ -193,10 +198,9 @@ internal object CaptureStarter {
             parts.surfaces.awaitTransformation(surfaceRequest)
         }
         val size = surfaceRequest.resolution
-        val source = withContext(Dispatchers.IO) {
+        val source = createKept(Dispatchers.IO, keep = { parts.source = it }) {
             CodecFrameSource.create(EncoderSpec(size.width, size.height, fps, request.bitrateBps))
         }
-        parts.source = source
         val pipeline = RecordingPipeline(source, failures::report, ::strengthWarn, ::openRecording)
         parts.pipeline = pipeline
         withContext(Dispatchers.IO) { source.start(pipeline) }
@@ -222,3 +226,16 @@ internal object CaptureStarter {
         }
     }
 }
+
+/**
+ * Lo que da [create] en [context], **apuntado con [keep] dentro del mismo bloque** (L3-2). `withContext` con otro
+ * despachador descarta lo que devuelve su bloque si quien espera se canceló mientras corría —el plazo de preparar que
+ * vence con el códec a medio crear—, y lanza la cancelación: apuntarlo al volver dejaría el `MediaCodec`, su superficie
+ * y su hilo sin nadie que los suelte, y el codificador ocupado hasta que pase el recolector. Apuntado dentro, el
+ * `finally` de quien lo pidió ([CaptureStarter.start]) lo encuentra siempre.
+ */
+internal suspend fun <T> createKept(
+    context: CoroutineContext,
+    keep: (T) -> Unit,
+    create: () -> T,
+): T = withContext(context) { create().also(keep) }

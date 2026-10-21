@@ -26,9 +26,10 @@ import kotlinx.coroutines.withContext
  *    verdad, sin escribir nada.
  * 2. Si había una sesión parada que todavía preguntaba sus dudas del final ([StrengthRecorder.lastStopped]), ya no hay
  *    quien las pregunte: pasan a `UNANSWERED` (capa D, §4.3).
- * 3. Abre el directo si hay un PC emparejado en la red local, y espera como mucho [StrengthRecorder.OPEN_WAIT_MILLIS] a
- *    que se abra: `linkMode` es `LIVE` si estaba abierto al empezar y `OFFLINE` si no (§4.3), aunque la grabación lo
- *    siga intentando y llegue a abrirlo a mitad.
+ * 3. Abre el directo si hay un PC emparejado en la red local que saluda como el servicio de Lectio de esta versión con
+ *    el token bueno (L4-4), y espera como mucho [StrengthRecorder.OPEN_WAIT_MILLIS], el saludo incluido, a que se
+ *    abra: `linkMode` es `LIVE` si estaba abierto al empezar y `OFFLINE` si no (§4.3), aunque la grabación lo siga
+ *    intentando y llegue a abrirlo a mitad.
  * 4. Escribe la fila: id nuevo, `startedAt`, el móvil y la versión del [DeviceContext] que pasa la pantalla,
  *    `PROVISIONAL` —lo hace definitivo, si puede, la parada—, `PENDING` hasta saber si hace falta subir, el nombre del
  *    fichero y **el congelado con lo que dio la cámara** y no con lo pedido (G721, regla 6).

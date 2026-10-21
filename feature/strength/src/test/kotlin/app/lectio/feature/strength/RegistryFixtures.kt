@@ -1,6 +1,7 @@
 package app.lectio.feature.strength
 
 import app.lectio.core.model.BodyWeightRecord
+import app.lectio.core.model.CaptureFormat
 import app.lectio.core.model.DiscSpec
 import app.lectio.core.model.DoubtKind
 import app.lectio.core.model.DoubtMoment
@@ -8,10 +9,12 @@ import app.lectio.core.model.DoubtOutcome
 import app.lectio.core.model.DoubtRaisedBy
 import app.lectio.core.model.FieldOrigin
 import app.lectio.core.model.LoadOrigin
+import app.lectio.core.model.StrengthConfigSnapshot
 import app.lectio.core.model.StrengthDefinitions
 import app.lectio.core.model.StrengthDoubtRecord
 import app.lectio.core.model.StrengthExercise
 import app.lectio.core.model.StrengthLinkMode
+import app.lectio.core.model.StrengthPreferences
 import app.lectio.core.model.StrengthRegistryState
 import app.lectio.core.model.StrengthRepRecord
 import app.lectio.core.model.StrengthSessionRecord
@@ -28,6 +31,7 @@ import app.lectio.engine.strength.StrengthPanel
 import app.lectio.engine.strength.Tonnage
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneOffset
 
 /*
@@ -42,7 +46,12 @@ val LOG_START: Instant = Instant.parse("2026-10-14T18:02:00Z")
 /** El peso corporal de la maqueta: 72,5 kg, apuntado el domingo 12 de octubre. */
 val BODY_WEIGHT = BodyWeightRecord(id = "peso", recordedAt = Instant.parse("2026-10-12T08:00:00Z"), kg = 72.5)
 
-/** Una sesión cerrada a mano, definitiva y analizada en directo, de 41 min y medio. */
+/**
+ * Una sesión cerrada a mano, definitiva y analizada en directo, de 41 min y medio, con **los discos de la maqueta
+ * congelados**: el de 20 kg con su diámetro, que es la escala de la velocidad de la barra (`SessionLog`, L2-5). Con el
+ * congelado de fábrica, sin ningún diámetro, el registro no da ninguna velocidad en cm/s —no hay con qué medirla—, y
+ * las capturas de la maqueta la perderían.
+ */
 fun logSession(
     registry: StrengthRegistryState = StrengthRegistryState.DEFINITIVE,
     analyzerId: String? = ANALYZER.id,
@@ -56,6 +65,7 @@ fun logSession(
     analyzerId = analyzerId,
     analyzerThresholdsHash = analyzerId?.let { ANALYZER.thresholdsHash },
     uploadState = StrengthUploadState.NOT_NEEDED,
+    config = MEASURED_CONFIG,
 )
 
 /** Lo que dura la sesión de la maqueta: 41 min 30 s, que son «41 min». */
@@ -390,9 +400,25 @@ val MOCKUP_DISCS: List<DiscSpec> = listOf(
     DiscSpec(5.0, 2, "", null, diameterMm = null, thicknessMm = 25),
 )
 
-/** La pantalla de los discos de la maqueta, con el peso corporal de la maqueta vigente. */
+/**
+ * El congelado de fábrica con los discos de la maqueta, que tienen sus diámetros: el de 20 kg da la escala de la
+ * velocidad (`SessionLog`, L2-5). Va **detrás** de [MOCKUP_DISCS]: las propiedades de un fichero se inicializan en su
+ * orden, y delante lo leería todavía sin valor.
+ */
+val MEASURED_CONFIG: StrengthConfigSnapshot = StrengthPreferences(discs = MOCKUP_DISCS)
+    .snapshot(CaptureFormat(1080, 1920, 30, 8_000_000, StrengthPreferences.FRONT_LENS))
+
+/**
+ * La pantalla de los discos de la maqueta, con el peso corporal de la maqueta vigente: apuntado el domingo 12 a las
+ * 8:00, vale para las sesiones que empiecen entre el 5 y el 19 a las 8:00 (en UTC, la zona de las capturas).
+ */
 fun mockupDiscs(): DiscsUiState = DiscsUiState(
     discs = DiscsMapping.rows(MOCKUP_DISCS),
     barKg = 20.0,
-    bodyWeight = BodyWeightView.Current(kg = 72.5, recordedOn = LocalDate.of(2026, 10, 12), validityDays = 7),
+    bodyWeight = BodyWeightView.Current(
+        kg = 72.5,
+        recordedAt = LocalDateTime.of(2026, 10, 12, 8, 0),
+        validFrom = LocalDateTime.of(2026, 10, 5, 8, 0),
+        validUntil = LocalDateTime.of(2026, 10, 19, 8, 0),
+    ),
 )

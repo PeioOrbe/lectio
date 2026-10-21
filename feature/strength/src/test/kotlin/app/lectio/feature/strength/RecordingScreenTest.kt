@@ -2,11 +2,13 @@ package app.lectio.feature.strength
 
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.designsystem.theme.LectioTheme
+import app.lectio.core.model.StrengthExercise
 import app.lectio.domain.strength.LiveLinkState
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -52,6 +54,34 @@ class RecordingScreenTest {
         compose.mainClock.advanceTimeBy(HOLD_TO_STOP_MILLIS * 2L)
 
         withClue("soltar antes del segundo vacía el botón y no para") { intents.shouldBeEmpty() }
+    }
+
+    /**
+     * La serie se cierra tras su pausa mientras se mantiene pulsado, y el segundo sigue contando (L6-4): el botón es el
+     * mismo y está en el mismo sitio en serie y en el descanso. En la tableta, donde todo cabe y la fila de abajo no se
+     * mueve con lo de arriba.
+     */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun siElPanelCambiaMientrasSeMantieneElSegundoSigueContando() {
+        val state = mutableStateOf(RecordingUiState(link = LiveLinkState.SENDING, panel = IN_SET))
+        val intents = mutableListOf<RecordingIntent>()
+        compose.setContent {
+            LectioTheme(dynamicColor = false) { RecordingScreen(state = state.value, onIntent = { intents += it }) }
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        val button = compose.onNodeWithText(text(R.string.strength_hold_to_stop))
+
+        button.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(HOLD_TO_STOP_MILLIS / 2L)
+        state.value = state.value.copy(panel = REST)
+        compose.mainClock.advanceTimeBy(HOLD_TO_STOP_MILLIS / 2L + MARGIN_MILLIS)
+
+        withClue("con el panel cambiado bajo el dedo, el segundo pulsado para igual") {
+            intents shouldContainExactly listOf(RecordingIntent.Stop)
+        }
+        button.performTouchInput { up() }
     }
 
     @Test
@@ -115,5 +145,28 @@ class RecordingScreenTest {
     private companion object {
         /** Un poco más que el segundo, para que la animación llegue al final aunque redondee al fotograma. */
         const val MARGIN_MILLIS = 100L
+
+        /** En serie: la tercera, cuatro sentadillas con 100 kg leídos. */
+        val IN_SET = LivePanel.InSet(
+            number = 3,
+            exercise = ExerciseView(StrengthExercise.SQUAT, unconfirmed = false),
+            reps = 4,
+            load = LoadView.Read(100.0),
+        )
+
+        /** La misma serie, cerrada por su pausa, en el descanso sin pregunta: con «Corregir esta serie» al lado. */
+        val REST = LivePanel.Rest(
+            set = SetView(
+                number = 3,
+                exercise = ExerciseView(StrengthExercise.SQUAT, unconfirmed = false),
+                reps = 4,
+                repsUnconfirmed = false,
+                fullRange = null,
+                load = LoadView.Read(100.0),
+            ),
+            restMicros = 0,
+            pauseMillis = 15_000,
+            question = null,
+        )
     }
 }

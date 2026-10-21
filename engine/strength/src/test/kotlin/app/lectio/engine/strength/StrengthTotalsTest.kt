@@ -188,6 +188,19 @@ class StrengthTotalsTest : StringSpec({
         StrengthTotals.bestSet(sets) { set -> weights[set.sessionId].takeIf { set.sessionId == "a" } } shouldBe sets[0]
     }
 
+    "una serie de 0 reps no puede ser la mejor: no se levantó nada, aunque cuente y lleve la carga más alta" {
+        // Se sacó la barra con 120 kg, no subió y las reps se contestaron «0»: esos 120 kg son justo los que no se
+        // levantaron. La mejor es el 100 × 5, y el tonelaje no cambia, porque 0 × 120 suma 0.
+        val lifeless = set(0, loadKg = 120.0, repCount = 0, repCountOrigin = FieldOrigin.CORRECTED)
+        val lifted = set(1, loadKg = 100.0, repCount = 5)
+        StrengthTotals.counts(lifeless).shouldBeTrue()
+        StrengthTotals.bestSet(listOf(lifeless, lifted)) { null } shouldBe lifted
+        StrengthTotals.bestSet(listOf(lifeless)) { null }.shouldBeNull()
+        val pullUps = set(2, exercise = pullUp, loadKg = null, loadOrigin = LoadOrigin.BODY_WEIGHT, repCount = 0)
+        StrengthTotals.bestSet(listOf(pullUps)) { 80.0 }.shouldBeNull()
+        StrengthTotals.tonnage(definitive, listOf(lifeless, lifted), squat, 80.0) shouldBe Tonnage.Complete(kg = 500.0)
+    }
+
     "una serie sin carga conocida o que no cuenta no puede ser la mejor" {
         val sets = listOf(
             set(0, loadKg = null, loadOrigin = LoadOrigin.UNMEASURED),

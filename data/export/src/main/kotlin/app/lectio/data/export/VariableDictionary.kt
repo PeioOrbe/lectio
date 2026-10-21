@@ -1,5 +1,7 @@
 package app.lectio.data.export
 
+import app.lectio.core.model.StrengthDefinitions
+
 /**
  * El `README.md` del paquete de investigación (docs/03 §5).
  *
@@ -357,8 +359,14 @@ object VariableDictionary {
 
     /**
      * La fuerza (fase 12): cinco ficheros de otra base, `strength.db`, y otro instrumento con el mismo método. Lo que
-     * hay que saber antes de analizarlos es de dónde salen los instantes, qué significa cada origen y cómo se derivan
-     * las cifras que **no** viajan, porque no se guardan (docs/09 G713).
+     * hay que saber antes de analizarlos es qué sesiones no son una medida —las del modo de prueba—, de dónde salen los
+     * instantes, qué significa cada origen y cómo se derivan las cifras que **no** viajan, porque no se guardan
+     * (docs/09 G713).
+     *
+     * **Las reglas de los totales son las del panel de la app** (`StrengthPanel` y `StrengthTotals`, en
+     * `:engine:strength`): este texto es el único sitio donde quien analiza el paquete fuera de la app las encuentra, y
+     * un total calculado con otras reglas diría otra cosa que la app sobre los mismos datos. El prefijo del modo de
+     * prueba sale de [StrengthDefinitions.REPLAY_ANALYZER_PREFIX], el mismo que miran la parada y el panel (G309).
      */
     private val STRENGTH = """
         |## La fuerza: `strength_sessions.csv` y los otros cuatro
@@ -367,26 +375,30 @@ object VariableDictionary {
         |`strength.db`, con su propia versión en la cabecera. No comparten ninguna clave con la lectura:
         |una sesión de fuerza no es una fila de `sessions.csv`.
         |
+        |### Lo primero: quita las sesiones del modo de prueba
+        |
+        |Una sesión cuyo `analyzer_id` empieza por `${StrengthDefinitions.REPLAY_ANALYZER_PREFIX}` es del
+        |**modo de prueba** del PC: sus series, sus reps y sus preguntas salen de un guion que reproduce
+        |el PC, **no de una medida**, aunque lleven orígenes `DETECTED` y confianzas altas. Sirve para
+        |probar la tableta sin el detector. La app no las cuenta en nada —ni en el panel ni en ningún
+        |total— y no las hace definitivas. **Quítalas antes de calcular**: deja fuera de
+        |`strength_sessions.csv` las que tengan ese `analyzer_id`, y de `strength_sets.csv` y
+        |`strength_doubts.csv` sus filas por `session_id`, y de `strength_reps.csv` las de esas series
+        |por `set_id`.
+        |
+        |### Qué significa cada columna, y cómo se deriva lo que no viaja
+        |
         |- **Los instantes son micros del vídeo desde su primer fotograma** (`*_micros`): el primer
         |  fotograma de la grabación es el 0. La hora de pared está solo en `started_at`, `ended_at`,
         |  `asked_at`, `answered_at` y `recorded_at`. **La duración de una sesión es
         |  `recorded_duration_micros`**, no `ended_at − started_at`: en una sesión interrumpida,
         |  `ended_at` es cuándo se descubrió la interrupción.
-        |- **Lo que no viaja porque no se guarda, y cómo se deriva.** El descanso entre dos series es el
-        |  `start_micros` de la siguiente menos el `end_micros` de la anterior (adyacentes por
-        |  `order_index`). El tempo de una rep sale de sus tres instantes: bajada de `start_micros` a
-        |  `turn_micros` y subida de `turn_micros` a `end_micros` en banca y sentadilla, al revés en
-        |  dominadas. Una rep es **completa** si `bottom_reached` y `top_reached` valen 1; si alguna de las
-        |  dos está vacía, no se midió, y una serie con reps sin medir no dice cuántas fueron completas.
-        |  El tonelaje es la suma de `load_kg × rep_count`.
-        |- **Qué cuenta en un total.** Una serie entra si tiene `exercise` y ni `exercise_origin` ni
-        |  `rep_count_origin` valen `UNCONFIRMED` («sin confirmar»: lo dudoso que nadie contestó). Una
-        |  serie sin confirmar, o con `load_origin = UNMEASURED` («sin medir»), hace **incompleto** el total
-        |  que la habría contado: no lo hace más pequeño. Una con `exercise` vacío y `exercise_origin =
-        |  CORRECTED` es «no era una serie» y no cuenta para nada.
-        |- **La carga de las dominadas no está en la serie** (`load_origin = BODY_WEIGHT`): es el peso
-        |  corporal de `body_weights.csv` más cercano al inicio de la sesión, si está a menos de
-        |  `cfg_body_weight_validity_days` días, antes o después.
+        |- **`registry_state`**: `DEFINITIVE` es un registro que salió de una sola pasada del PC de
+        |  verdad, entera y sin huecos; `PROVISIONAL`, uno que no llegó a serlo. Lo es, entre otras, la
+        |  sesión grabada sin PC o con cortes en el directo, que espera a que el PC analice su grabación;
+        |  la que ya no lo será porque su grabación se perdió; la que el PC no analizó hasta el final, o de
+        |  la que algo de lo que mandó no se pudo usar; y la del modo de prueba, que no lo será nunca.
+        |  `analyzer_id` y `analyzer_thresholds_hash` dicen qué análisis dio sus series.
         |- **Lo detectado y lo final van por separado** (`detected_rep_count` frente a `rep_count`,
         |  `detected_load_kg` frente a `load_kg`), y `strength_doubts.csv` guarda cada pregunta con lo
         |  detectado y lo respondido en la misma forma: con eso se mide cuánto se equivocó el detector,
@@ -396,15 +408,58 @@ object VariableDictionary {
         |  exportó; `CONFIRMED` y `CORRECTED`, la respuesta igual o distinta de lo detectado; `UNANSWERED`,
         |  se dejó de poder contestar sin que nadie lo hiciera; y `MOOT`, otra respuesta sobre la misma
         |  serie la volvió inútil, como las reps y la carga de lo que «no era una serie».
+        |- **La carga de las dominadas no está en la serie** (`load_origin = BODY_WEIGHT`): es el peso
+        |  corporal de `body_weights.csv` cuyo `recorded_at` está más cerca de `started_at`, antes o
+        |  después, si está a `cfg_body_weight_validity_days` × 24 horas o menos; a igual distancia, el
+        |  anterior. Sin ninguno así, esas dominadas no tienen carga.
         |- **Los discos leídos** (`discs_read`): cada lado de dentro afuera, sus pesos en kg unidos por
         |  `+`, y los dos lados unidos por `|`, primero el izquierdo: `20+10|20+10`. Un lado que no se pudo
         |  leer es `?`, y uno sin discos va vacío (`|` es la barra sola).
-        |- **El 1RM estimado no viaja**: es una cuenta con la fórmula de `cfg_one_rm_formula_id`
-        |  (`epley_v1`: la propia carga con una rep, `carga × (1 + reps / 30)` de 2 a 12, nada fuera), y no
-        |  una medida. Nadie levantó ese peso.
-        |- `registry_state = PROVISIONAL` es un registro que todavía podía cambiar cuando se exportó: el
-        |  de una sesión cuyo vídeo no llegó entero al PC. `analyzer_id` y `analyzer_thresholds_hash`
-        |  dicen qué análisis dio sus series.
+        |- **El tempo y las reps completas no viajan**, porque no se guardan: el tempo de una rep sale de
+        |  sus tres instantes —bajada de `start_micros` a `turn_micros` y subida de `turn_micros` a
+        |  `end_micros` en banca y sentadilla, al revés en dominadas—, y una rep es **completa** si
+        |  `bottom_reached` y `top_reached` valen 1. Si alguna de las dos está vacía, no se midió, y una
+        |  serie con reps sin medir no dice cuántas fueron completas.
+        |- **La velocidad** (`mean_concentric_velocity_cm_per_s`) la manda el PC, y su escala es el
+        |  diámetro del disco de 20 kg en la imagen. La app solo la enseña en cm/s si la sesión congeló ese
+        |  diámetro —el `diameterMm` del disco de `weightKg` 20 en `cfg_discs`—: sin él no hay escala, y
+        |  el número no se puede leer como cm/s.
+        |
+        |### Qué cuenta en un total: las reglas del panel de la app
+        |
+        |Calcula con estas reglas, que son las de la app; con otras, el mismo paquete daría otros totales
+        |que los que enseña el panel. Siempre **sin las sesiones del modo de prueba**. Ninguno de estos
+        |totales viaja: se derivan cada vez de las series.
+        |
+        |- **Qué cuenta.** Una serie **cuenta** si tiene `exercise` y ni `exercise_origin` ni
+        |  `rep_count_origin` valen `UNCONFIRMED` («sin confirmar»: lo dudoso que nadie contestó). Una con
+        |  `exercise` vacío y `exercise_origin = CORRECTED` es «no era una serie» y no está en ningún sitio:
+        |  ni cuenta, ni deja nada incompleto, ni corta un descanso. Una con `exercise` vacío y otro origen
+        |  está sin clasificar: es una serie, de ejercicio desconocido.
+        |- **En qué sesiones sale un ejercicio.** Una sesión sale en un ejercicio si tiene alguna serie de
+        |  ese ejercicio con `exercise_origin` distinto de `UNCONFIRMED`, cuente o no: una sesión dudosa
+        |  sale, como «incompleta», y no desaparece.
+        |- **El tonelaje**, por sesión y de todas las sesiones, definitivas o no: la suma de
+        |  `load_kg × rep_count` de las series del ejercicio y de las que podrían serlo —sin clasificar o
+        |  con el ejercicio sin confirmar—, con el peso corporal en las dominadas. Si alguna de ellas no
+        |  cuenta o no tiene carga (`load_origin = UNMEASURED`, o unas dominadas sin peso corporal), el
+        |  tonelaje es **incompleto**, no un número más pequeño. El de una sesión con
+        |  `registry_state = PROVISIONAL` es **siempre incompleto**, aunque no falte nada: su registro
+        |  todavía puede cambiar.
+        |- **La mejor serie, el 1RM estimado, el descanso y la duración, solo de las sesiones
+        |  `DEFINITIVE`.** La mejor serie es la de más carga entre las que cuentan, tienen la carga conocida
+        |  y al menos una rep (`rep_count > 0`: una de 0 no levantó nada); con la misma carga, la de más
+        |  reps; con las mismas, la de menor `order_index`. Un día con el ejercicio y sin ninguna así está,
+        |  sin mejor serie.
+        |- **El 1RM estimado** es una cuenta sobre la mejor serie del periodo con la fórmula de
+        |  `cfg_one_rm_formula_id` de su sesión (`epley_v1`: la propia carga con una rep,
+        |  `carga × (1 + reps / 30)` de 2 a 12, nada fuera), y no una medida: nadie levantó ese peso.
+        |- **El descanso** entre dos series es el `start_micros` de la siguiente menos el `end_micros` de
+        |  la anterior, **después de quitar las que no eran una serie**, y solo entre dos adyacentes por
+        |  `order_index` que cuentan las dos y son del mismo ejercicio: el paso de un ejercicio a otro no es
+        |  un descanso, y una sin confirmar en medio corta la pareja, porque podría ser otra serie.
+        |- **La duración media** de un ejercicio es la de `recorded_duration_micros` en las sesiones
+        |  definitivas en que sale, sin las que no la tienen: de la sesión entera, no del ejercicio.
     """.trimMargin()
 
     private val ANSWER_KEY = """
@@ -445,10 +500,14 @@ object VariableDictionary {
         |  entrenamiento: son la salida de un modelo y el estado de una cola de trabajo. Van solo en
         |  `lectio-full.json`, para que restaurar no vuelva a enviar al PC lo que ya resumió. Las
         |  preguntas que dejaron sí están, en `questions.csv`.
-        |- **Los vídeos y los clips de la fuerza.** No están en la tableta: el vídeo entero se borra cuando
-        |  el registro es definitivo y los clips de cada serie viven en el PC, con su nombre y su huella
-        |  en `strength_sets.csv`. Tampoco viaja la cola de subida de las grabaciones, que es el estado de
-        |  la tableta y no un hecho del entrenamiento: está en `lectio-full.json`.
+        |- **Los vídeos y los clips de la fuerza.** No viajan en ninguno de los dos ficheros. El vídeo
+        |  entero de una sesión se queda en la tableta mientras su registro no sea definitivo: el de una
+        |  provisional sigue allí, si no se perdió, y el de una del modo de prueba no se borra nunca, porque
+        |  nunca será definitiva. Cuando el registro lo es, se guarda en el PC un clip de cada serie y
+        |  después se borra el vídeo entero, en la tableta y en el PC —salvo el de una sesión sin ninguna
+        |  serie, que se queda: es lo único que hay de ella—; los clips viven en el PC, con su nombre y su
+        |  huella en `strength_sets.csv`. Tampoco viaja la cola de subida de las grabaciones,
+        |  que es el estado de la tableta y no un hecho del entrenamiento: está en `lectio-full.json`.
     """.trimMargin()
 
     private val FILES = """

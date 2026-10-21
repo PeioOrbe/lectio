@@ -30,6 +30,9 @@ class SessionsScreenshotTest {
             row("d", LocalDateTime.of(2026, 10, 9, 18, 0), RowStatus.Received, RowRegistry.NOT_ANALYZED),
             row("e", LocalDateTime.of(2026, 10, 7, 20, 15), RowStatus.Lost, RowRegistry.NOT_ANALYZED),
             row("f", LocalDateTime.of(2026, 10, 2, 18, 30), RowStatus.VideoDeleted, RowRegistry.DEFINITIVE),
+            // la cámara no dio imagen antes del primer fotograma: no se grabó nada, y no «Recibida por el PC» (L2-8)
+            row("g", LocalDateTime.of(2026, 9, 30, 19, 0), RowStatus.NothingRecorded, RowRegistry.NOT_ANALYZED)
+                .copy(durationMicros = null, interrupted = true),
         )
         capture("sessions_list", SessionsUiState(RecentSessions.Ready(rows)))
     }

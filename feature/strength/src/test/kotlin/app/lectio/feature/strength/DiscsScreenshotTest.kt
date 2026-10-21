@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.model.StrengthPreferences
-import java.time.LocalDate
+import java.time.LocalDateTime
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,8 +16,9 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Los discos, sus colores y el peso corporal (capa E, G768; maqueta «Discos»), en la tableta: los de la maqueta, con lo
  * que `DiscColors` dice de cada uno; uno abierto para editarlo, con una medida fuera de rango; «Fotografiar» con el
- * encuadre y su recuadro, sin imagen y sin permiso; el peso corporal que ya no vale y uno fuera de rango; y con la
- * letra al 200 %. El encuadre es una caja gris: Robolectric no tiene cámara.
+ * encuadre y su recuadro, sin imagen y sin permiso; el peso corporal que ya no vale y uno fuera de rango; uno apuntado
+ * a la 1:00; y con la letra al 200 %. El peso dice entre qué dos instantes vale (L2-10). El encuadre es una caja gris:
+ * Robolectric no tiene cámara.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = TABLET)
@@ -60,14 +61,38 @@ class DiscsScreenshotTest {
         capture("discs_photo_permission", mockupDiscs().copy(photo = photo))
     }
 
+    /** El último peso, del 1 de septiembre a las 8:00, valía hasta el 8 a las 8:00 (L2-10); y uno fuera de rango. */
     @Test
     fun elPesoYaNoValeYUnoFueraDeRango() {
         capture(
             "discs_weight_stale",
             mockupDiscs().copy(
-                bodyWeight = BodyWeightView.Stale(kg = 72.5, recordedOn = LocalDate.of(2026, 9, 1), validityDays = 7),
+                bodyWeight = BodyWeightView.Stale(
+                    kg = 72.5,
+                    recordedAt = LocalDateTime.of(2026, 9, 1, 8, 0),
+                    validFrom = LocalDateTime.of(2026, 8, 25, 8, 0),
+                    validUntil = LocalDateTime.of(2026, 9, 8, 8, 0),
+                ),
                 weightInput = "300",
                 weightProblem = WeightProblem.OutOfRange(30.0..250.0),
+            ),
+        )
+    }
+
+    /**
+     * Apuntado a la 1:00, que en español es «a la 1:00» y no «a las»: el instante va en un plural por la hora (L2-10).
+     */
+    @Test
+    fun elPesoApuntadoALaUna() {
+        capture(
+            "discs_weight_one_o_clock",
+            mockupDiscs().copy(
+                bodyWeight = BodyWeightView.Current(
+                    kg = 72.5,
+                    recordedAt = LocalDateTime.of(2026, 10, 12, 1, 0),
+                    validFrom = LocalDateTime.of(2026, 10, 5, 1, 0),
+                    validUntil = LocalDateTime.of(2026, 10, 19, 1, 0),
+                ),
             ),
         )
     }

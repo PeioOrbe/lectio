@@ -183,6 +183,14 @@ internal object StrengthFixtures {
     ).snapshot(CAPTURE)
 
     /**
+     * El congelado de fábrica con el diámetro del disco de 20 kg medido, 45 cm: el único que da escala a la velocidad.
+     * El de fábrica no tiene ningún diámetro, y con él la velocidad no tiene unidad.
+     */
+    fun scaledConfig(): StrengthConfigSnapshot = config().let { frozen ->
+        frozen.copy(discs = frozen.discs.map { if (it.weightKg == 20.0) it.copy(diameterMm = 450) else it })
+    }
+
+    /**
      * Una sesión de 45 minutos con el congelado de fábrica; cambian su id, cuándo empieza, si su registro es
      * definitivo, qué la analizó, cuánto duró y, si hace falta, el congelado.
      */

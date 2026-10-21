@@ -23,20 +23,29 @@ import java.time.Clock
 import kotlinx.coroutines.CancellationException
 
 /**
- * Lo que una sesión en vivo escribe de su sesión (fase 12, contrato de la capa D, §4.1; G759): cerrar una serie,
- * contestar, corregir, enseñar una duda y cerrar las que quedan. **La misma regla en el descanso, al terminar y sin la
- * sesión en vivo**: la usan el actor ([LiveMachine]) y, cuando el proceso murió, [AnswerStrengthDoubt] con un [ledger]
- * leído de la base y sin lecturas.
+ * Lo que una sesión en vivo escribe de su sesión (fase 12, contrato de la capa D, §4.1; G759): apuntar su analizador,
+ * cerrar una serie, contestar, corregir, enseñar una duda y cerrar las que quedan. **La misma regla en el descanso, al
+ * terminar y sin la sesión en vivo**: la usan el actor ([LiveMachine]) y, cuando el proceso murió o ya se salió de
+ * «Sesión terminada», [AnswerStrengthDoubt] con un [ledger] leído de la base y sin lecturas ([live] a false).
  *
  * - **Dónde se pregunta cada duda del detector.** En el descanso mientras quepan en `maxRestDoubts` —que cuenta solo
  *   las del detector puestas en un descanso en la sesión ([DoubtBudget])— y al final las demás; las de la serie que se
  *   cierra al parar, y las que abre una respuesta fuera del descanso de su serie, al final, porque no queda descanso.
  * - **«Poco fiable»** en cuanto las del detector de la sesión, **todas** —las de los descansos, las del final y las que
- *   nacen de una respuesta—, pasan del tope (`setUnreliable`, una vez). Las que abre el usuario no cuentan en nada: no
- *   dicen nada del detector.
+ *   nacen de una respuesta con la sesión en vivo—, pasan del tope (`setUnreliable`, una vez). Las que abre el usuario
+ *   no cuentan en nada: no dicen nada del detector.
+ * - **Sin la sesión en vivo, lo que abre una respuesta es del usuario** (L2-3): las lecturas de los discos solo viven
+ *   en memoria, así que pasar unas dominadas a una barra juzga la carga sin ninguna, y esa duda no la abrió el
+ *   detector —no dice nada de él—, sino la corrección. Va con `raisedBy = USER`, al final, y no cuenta para el tope,
+ *   ni para «poco fiable», ni entre las dudas del PC. No hay un momento «en el registro» (`DoubtMoment` no lo tiene, y
+ *   no se añade): el registro la distingue por ser del usuario.
  * - **Primero la base y después la memoria**: el [ledger] solo cambia tras escribir, así que es siempre lo que hay
  *   escrito. Un fallo al escribir sube, y lo que no llegó a escribirse tampoco está aquí.
  */
+@Suppress(
+    "LongParameterList", // la sesión, su congelado, lo escrito, dónde, la hora, los ids y si es la de en vivo
+    "TooManyFunctions", // una por cada cosa que escribe una sesión en vivo, con las privadas de cada una al lado
+)
 internal class LiveCore(
     val sessionId: String,
     val config: StrengthConfigSnapshot,
@@ -44,12 +53,27 @@ internal class LiveCore(
     private val store: StrengthLiveStore,
     private val clock: Clock,
     private val ids: IdSource,
+    /**
+     * Si es la sesión en vivo, con las lecturas de los discos en memoria ([readings]); false, la de lo escrito, que no
+     * tiene ninguna ([AnswerStrengthDoubt]): entonces lo que abre una respuesta es del usuario (L2-3).
+     */
+    private val live: Boolean = true,
 ) {
     /**
      * Las lecturas de los discos que han llegado, **en orden de llegada**: con dos en el mismo instante, `LoadForSet`
      * elige la que llegó después. Sin la sesión en vivo no hay ninguna.
      */
     val readings = ArrayList<LoadReading>()
+
+    /**
+     * El analizador de la sesión, **en cuanto llega** (L2-9): se apunta en su fila aunque todavía no haya ninguna
+     * serie, y solo si no tiene ninguno. Cuál es el de la sesión lo decide [DetectionGate] —el primero—; esto solo lo
+     * escribe. Antes se escribía con la primera serie (G722), y una sesión analizada que no tuvo ninguna se quedaba
+     * diciendo que no hubo análisis, o, si era del modo de prueba, sin que se supiera que lo era.
+     */
+    suspend fun adoptAnalyzer(analyzer: PcEvent.Analyzer) {
+        store.setAnalyzerIfNone(sessionId, analyzer.id, analyzer.thresholdsHash)
+    }
 
     /**
      * Cierra una serie de [reps]: la juzga `SetJudge` con todas las series de la sesión y todas las lecturas, y escribe
@@ -101,8 +125,8 @@ internal class LiveCore(
 
     /**
      * «Corregir esta serie»: si la serie tiene una duda pendiente de [kind], se contesta esa; si no, el usuario abre
-     * una —sin confianza, con lo que detectó el detector y el momento de ahora: el descanso grabando, el final
-     * después— y la contesta en el acto. Esa no cuenta en el tope ni en «poco fiable».
+     * una —sin confianza, con lo que detectó el detector ([detectedBy]) y el momento de ahora: el descanso grabando, el
+     * final después— y la contesta en el acto. Esa no cuenta en el tope ni en «poco fiable».
      */
     suspend fun correct(
         setId: String,
@@ -116,7 +140,10 @@ internal class LiveCore(
         return when {
             set == null -> DoubtAnswer.NoSuchSet
             pending != null -> apply(set, pending, answer, restSetId, inserted = false)
-            else -> apply(set, userDoubt(ids.newId(), set, kind, moment), answer, restSetId, inserted = true)
+            else -> {
+                val opened = userDoubt(ids.newId(), set, kind, moment, detected = detectedBy(set, kind))
+                apply(set, opened, answer, restSetId, inserted = true)
+            }
         }
     }
 
@@ -193,12 +220,17 @@ internal class LiveCore(
         return DoubtAnswer.Applied(set = outcome.set, doubt = answered, moot = moot, opened = opened)
     }
 
-    /** Las dudas que abre una respuesta: del detector, una a una, en el descanso si [inRest] y caben. */
+    /**
+     * Las dudas que abre una respuesta. Con la sesión en vivo, del detector, una a una, en el descanso si [inRest] y
+     * caben, y cuentan para «poco fiable». **Sin ella, del usuario y al final** (L2-3): sin las lecturas, que solo
+     * viven en memoria, la duda no la abrió el detector sino la corrección, y no cuenta en nada.
+     */
     private suspend fun open(
         set: StrengthSetRecord,
         drafts: List<DoubtDraft>,
         inRest: Boolean,
     ): List<StrengthDoubtRecord> {
+        if (!live) return drafts.map { draft -> openedByUser(set, draft) }
         val rows = rowsFor(set, drafts, inRest)
         rows.forEach { (row, draft) ->
             store.insertDoubt(row)
@@ -206,6 +238,20 @@ internal class LiveCore(
         }
         markUnreliableIfOver()
         return rows.map { it.first }
+    }
+
+    /**
+     * Una duda que abre una respuesta sin la sesión en vivo: del usuario, pendiente y al final, con lo que proponía
+     * [draft] —sin lecturas, nada—. Se apunta sin ocupar puesto en el tope ni contar para «poco fiable».
+     */
+    private suspend fun openedByUser(
+        set: StrengthSetRecord,
+        draft: DoubtDraft,
+    ): StrengthDoubtRecord {
+        val row = draftedDoubt(ids.newId(), set, draft, DoubtMoment.END, DoubtRaisedBy.USER)
+        store.insertDoubt(row)
+        ledger.putDoubt(row)
+        return row
     }
 
     /** Las filas de [drafts], con su momento: en el descanso las que quepan si [inRest], y las demás al final. */
@@ -218,7 +264,35 @@ internal class LiveCore(
         val fitting = if (inRest) DoubtBudget.place(placed + drafts.size, config.maxRestDoubts).inRest - placed else 0
         return drafts.mapIndexed { index, draft ->
             val moment = if (index < fitting) DoubtMoment.REST else DoubtMoment.END
-            detectorDoubt(ids.newId(), set, draft, moment) to draft
+            draftedDoubt(ids.newId(), set, draft, moment, DoubtRaisedBy.DETECTOR) to draft
+        }
+    }
+
+    /**
+     * Lo que detectó el detector en el campo [kind] de [set], en su forma canónica, para comparar la respuesta de una
+     * duda que abre el usuario: las reps que contó y la carga que leyó —null si no leyó ninguna—, que la fila guarda
+     * aparte de lo contestado.
+     *
+     * **El ejercicio, la fila no lo guarda aparte** (L2-4), así que sale, por orden: de la primera duda del ejercicio
+     * de esa serie que proponga alguno —la del detector, o una del usuario, que lo sacó de ahí o de la fila—; y si no
+     * hay ninguna, de la fila mientras su ejercicio sea todavía el del detector: detectado, confirmado o sin confirmar,
+     * que es el ganador del voto, el mismo que propone `SetJudge`. Uno corregido sin ninguna duda que diga qué había
+     * es del usuario, y da null. Así «sin reconocer» solo sale cuando el PC de verdad no reconoció nada, y contestar lo
+     * que el PC dijo —sin haberlo contestado al terminar, o después de cambiarlo— es una confirmación y no una
+     * corrección.
+     */
+    private fun detectedBy(
+        set: StrengthSetRecord,
+        kind: DoubtKind,
+    ): String? = when (kind) {
+        DoubtKind.REPS -> StrengthDoubtValues.encodeReps(set.detectedRepCount)
+        DoubtKind.LOAD -> set.detectedLoadKg?.let(StrengthDoubtValues::encodeLoad)
+        DoubtKind.EXERCISE -> {
+            val proposed = ledger.doubts.firstOrNull { doubt ->
+                doubt.setId == set.id && doubt.kind == DoubtKind.EXERCISE && doubt.detected != null
+            }
+            val winner = set.exercise?.takeIf { set.exerciseOrigin in DETECTOR_EXERCISE }
+            proposed?.detected ?: winner?.let(StrengthDoubtValues::encodeExercise)
         }
     }
 
@@ -337,19 +411,23 @@ internal class RejectedAnswerException(cause: IllegalArgumentException) :
 internal inline fun <T> attempt(block: () -> T): Result<T> =
     runCatching(block).onFailure { if (it is CancellationException) throw it }
 
-/** Una duda del detector, pendiente y sin enseñar, de la serie [set]. */
-private fun detectorDoubt(
+/**
+ * Una duda pendiente y sin enseñar de la serie [set], con lo que propone [draft]: la del detector, o la que abre una
+ * respuesta sin la sesión en vivo, que es del usuario ([raisedBy]).
+ */
+private fun draftedDoubt(
     id: String,
     set: StrengthSetRecord,
     draft: DoubtDraft,
     moment: DoubtMoment,
+    raisedBy: DoubtRaisedBy,
 ): StrengthDoubtRecord = StrengthDoubtRecord(
     id = id,
     sessionId = set.sessionId,
     setId = set.id,
     setStartMicros = set.startMicros,
     kind = draft.kind,
-    raisedBy = DoubtRaisedBy.DETECTOR,
+    raisedBy = raisedBy,
     moment = moment,
     confidence = draft.confidence,
     detected = draft.detected,
@@ -360,12 +438,16 @@ private fun detectorDoubt(
     reaskOf = null,
 )
 
-/** La que abre el usuario al corregir [set] sin que se le pregunte: sin confianza, con lo que detectó el detector. */
+/**
+ * La que abre el usuario al corregir [set] sin que se le pregunte: sin confianza, con lo que detectó el detector
+ * ([detected], `LiveCore.detectedBy`).
+ */
 private fun userDoubt(
     id: String,
     set: StrengthSetRecord,
     kind: DoubtKind,
     moment: DoubtMoment,
+    detected: String?,
 ): StrengthDoubtRecord = StrengthDoubtRecord(
     id = id,
     sessionId = set.sessionId,
@@ -375,7 +457,7 @@ private fun userDoubt(
     raisedBy = DoubtRaisedBy.USER,
     moment = moment,
     confidence = null,
-    detected = detectedBy(set, kind),
+    detected = detected,
     answer = null,
     outcome = DoubtOutcome.PENDING,
     askedAt = null,
@@ -384,21 +466,10 @@ private fun userDoubt(
 )
 
 /**
- * Lo que detectó el detector en el campo [kind] de [set], en su forma canónica, para comparar la respuesta: las reps
- * que contó, la carga que leyó —null si no leyó ninguna— y el ejercicio de la serie solo si es suyo (`DETECTED`) o lo
- * confirmó el usuario: uno corregido es del usuario, y uno sin confirmar no es una detección.
+ * Los orígenes con los que el ejercicio de una serie es todavía el del detector (L2-4): detectado, confirmado —el
+ * usuario dijo que sí a lo que proponía— o sin confirmar, que es el ganador del voto aunque sea dudoso.
  */
-private fun detectedBy(
-    set: StrengthSetRecord,
-    kind: DoubtKind,
-): String? = when (kind) {
-    DoubtKind.REPS -> StrengthDoubtValues.encodeReps(set.detectedRepCount)
-    DoubtKind.LOAD -> set.detectedLoadKg?.let(StrengthDoubtValues::encodeLoad)
-    DoubtKind.EXERCISE ->
-        set.exercise
-            ?.takeIf { set.exerciseOrigin == FieldOrigin.DETECTED || set.exerciseOrigin == FieldOrigin.CONFIRMED }
-            ?.let(StrengthDoubtValues::encodeExercise)
-}
+private val DETECTOR_EXERCISE = setOf(FieldOrigin.DETECTED, FieldOrigin.CONFIRMED, FieldOrigin.UNCONFIRMED)
 
 /** La fila de una rep, la [index]-ésima de la serie [setId]. */
 private fun RepObservation.toRecord(

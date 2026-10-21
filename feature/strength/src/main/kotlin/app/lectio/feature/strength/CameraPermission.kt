@@ -15,9 +15,9 @@ import android.provider.Settings
  * lo dice y no graba. `CAMERA` lo declara `:data:strength`, el único módulo del que puede llegar al manifiesto
  * (`CameraPermissionOriginTest`, en :app); aquí solo se pide y se mira.
  *
- * Es el mismo patrón que el permiso de los avisos en Ajustes (`SettingsRoute`): no se sabe si Android dejó de preguntar
- * hasta que se le pregunta, así que sin conceder se dice [CameraAccess.DENIED], y [CameraAccess.BLOCKED] solo tras una
- * negativa en la que Android ya no ofrecería el diálogo.
+ * No se sabe si Android dejó de preguntar hasta que se le pregunta, así que sin conceder se dice [CameraAccess.DENIED],
+ * y [CameraAccess.BLOCKED] solo cuando una petición lo **demuestra** ([afterRequest], L6-5): no es el patrón de Ajustes
+ * (`SettingsRoute`), que lo deduce de una sola lectura y toma por negativa cerrar el diálogo sin elegir.
  */
 
 /** Lo que se sabe sin preguntar: concedido o no. `CAMERA` se pide en ejecución en todas las versiones desde la 26. */
@@ -29,16 +29,36 @@ internal fun cameraAccess(context: Context): CameraAccess =
     }
 
 /**
- * Tras una negativa: [CameraAccess.DENIED] si Android volvería a preguntar, [CameraAccess.BLOCKED] si no. Sin actividad
- * —una vista previa— se queda en `DENIED`: no se puede saber, y `BLOCKED` es la afirmación más fuerte de las dos.
+ * Si Android enseñaría ahora la explicación del permiso de la cámara (`shouldShowRequestPermissionRationale`): true
+ * tras una negativa en la que volvería a preguntar. Se lee **antes y después** de cada petición ([afterRequest]). null
+ * sin actividad —una vista previa—, donde no se puede saber.
  */
-internal fun deniedAccess(context: Context): CameraAccess {
-    val activity = context.findActivity() ?: return CameraAccess.DENIED
-    return if (activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
-        CameraAccess.DENIED
-    } else {
-        CameraAccess.BLOCKED
-    }
+internal fun cameraRationale(context: Context): Boolean? =
+    context.findActivity()?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
+
+/**
+ * Lo que dice una petición del permiso de la cámara, con la explicación de Android leída antes ([before]) y después
+ * ([after]) de pedirlo (L6-5):
+ * - concedido, [CameraAccess.GRANTED];
+ * - [CameraAccess.BLOCKED] **solo si antes era true y después es false**: ya hubo una negativa —por eso Android
+ *   enseñaba la explicación—, esta ha sido la segunda, y Android ya no vuelve a preguntar;
+ * - en todo lo demás, [CameraAccess.DENIED], con «Permitir la cámara». Desde Android 11, cerrar el diálogo sin elegir
+ *   —tocar fuera, atrás— no es una negativa: la explicación sigue como estaba, false la primera vez, y Android volvería
+ *   a preguntar. Decir entonces que ya no pregunta sería falso, y mandaría a los ajustes del sistema por un permiso que
+ *   un toque habría vuelto a pedir.
+ *
+ * Lo que esto no distingue: con la explicación a false antes y después, puede que el diálogo se cerrara sin elegir o
+ * que Android ni lo enseñara —ya bloqueado en otra entrada a la sección—; la lectura no lo dice, y entre las dos se
+ * elige la afirmación más débil. Sin actividad ([cameraRationale] null), también `DENIED`.
+ */
+internal fun afterRequest(
+    granted: Boolean,
+    before: Boolean?,
+    after: Boolean?,
+): CameraAccess = when {
+    granted -> CameraAccess.GRANTED
+    before == true && after == false -> CameraAccess.BLOCKED
+    else -> CameraAccess.DENIED
 }
 
 /**

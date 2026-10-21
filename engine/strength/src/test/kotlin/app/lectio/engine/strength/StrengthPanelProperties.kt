@@ -18,8 +18,9 @@ import java.time.Instant
 import java.time.ZoneId
 
 /**
- * El panel como propiedades (G766): las sesiones del PC de pega no cambian nada; las provisionales no cambian la mejor
- * serie, el 1RM, el descanso ni la duración, y en el tonelaje dicen siempre «incompleto».
+ * El panel como propiedades (G766): las sesiones del PC de pega no cambian nada; una sesión sale en un ejercicio si
+ * tiene una serie suya con el ejercicio sabido, cuente o no; y las provisionales no cambian la mejor serie, el 1RM, el
+ * descanso ni la duración, y en el tonelaje dicen siempre «incompleto».
  */
 class StrengthPanelProperties : StringSpec({
     val now = Instant.parse("2026-10-17T12:00:00Z")
@@ -72,6 +73,27 @@ class StrengthPanelProperties : StringSpec({
             val withoutReplay = sessions.filterNot { it.session.analyzerId?.startsWith("replay/") == true }
             StrengthPanel.of(sessions, weights, zone, now, 8) shouldBe
                 StrengthPanel.of(withoutReplay, weights, zone, now, 8)
+        }
+    }
+
+    "una sesión sale en un ejercicio si y solo si tiene una serie suya con el ejercicio sabido" {
+        // Cuente o no: una dudosa no desaparece del panel, sale como «incompleta». Y como sale, tiene una serie que
+        // podía contar, así que su tonelaje es completo o incompleto, nunca «sin series» ni «sin analizar».
+        checkAll(cases) { (sessions, weights) ->
+            val panel = StrengthPanel.of(sessions, weights, zone, now, 8)
+            val inPeriod = sessions
+                .filter { it.session.analyzerId?.startsWith("replay/") != true }
+                .filter { it.session.startedAt in panel.from..panel.until }
+                .sortedBy { it.session.startedAt }
+            for (exercise in StrengthExercise.entries) {
+                val known = inPeriod.filter { records ->
+                    records.sets.any { it.exercise == exercise && it.exerciseOrigin != FieldOrigin.UNCONFIRMED }
+                }
+                panel[exercise].tonnageBySession.map { it.sessionId } shouldBe known.map { it.session.id }
+                panel[exercise].tonnageBySession.forEach { row ->
+                    (row.tonnage is Tonnage.Complete || row.tonnage is Tonnage.Incomplete) shouldBe true
+                }
+            }
         }
     }
 
