@@ -21,6 +21,9 @@
     <string name="tools_dictionary">Diccionario</string>
     <string name="tools_copy">Copiar</string>
     <string name="tools_search">Buscar</string>
+    <!-- El significado en internet (petición del usuario, 21-10-2026): abre Google con «define:» en el navegador. -->
+    <string name="tools_web">Google</string>
+    <string name="tools_web_description">Buscar el significado en Google</string>
 
     <!-- la nota de un subrayado -->
     <string name="tools_note_new">Nota nueva</string>
@@ -32,7 +35,8 @@
 
     <!-- el diccionario (G610): las apps del móvil que aceptan un texto -->
     <string name="tools_dictionary_title">Buscar «%1$s» con</string>
-    <string name="tools_dictionary_note">Las apps de tu móvil que lo admiten. Lectio no abre la red para esto.</string>
+    <string name="tools_dictionary_note">Las apps de este dispositivo que lo admiten. Lectio no se conecta a internet: Google lo abre tu navegador.</string>
+    <string name="tools_dictionary_web">Buscar el significado en Google</string>
     <string name="tools_dictionary_empty">Ninguna app de tu móvil admite buscar un texto.</string>
     <string name="tools_dictionary_empty_hint">Si instalas un diccionario o un traductor que lo admita, saldrá aquí.</string>
 

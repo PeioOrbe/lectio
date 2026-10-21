@@ -33,6 +33,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -59,6 +60,7 @@ import app.lectio.feature.bookreader.TextSelection
 import app.lectio.feature.bookreader.end.BookEndPage
 import app.lectio.feature.bookreader.end.ChapterEndPage
 import app.lectio.feature.bookreader.tools.SelectionToolbar
+import app.lectio.feature.bookreader.tools.WebMeaning
 
 // La página a la vista del lector cómodo (fase 11, capa D; capas-cd §5 «PageSurface»): el fondo del tema, la página
 // —el lienzo de una página del cuerpo o una de las dos de fin—, los toques, el deslizar, la selección con sus asas y
@@ -302,7 +304,8 @@ private fun DrawScope.drawHandle(
 
 /**
  * La barra de la selección (`SelectionToolbar`, D2-b) sobre lo seleccionado, en las coordenadas del lienzo: los
- * colores, borrar si es un subrayado, la nota, el diccionario, copiar y buscar. Sin rectángulo que la ancle —lo
+ * colores, borrar si es un subrayado, la nota, el diccionario, copiar, buscar y el significado en Google. Sin
+ * rectángulo que la ancle —lo
  * seleccionado no se ve en esta página—, no sale.
  */
 @Composable
@@ -317,6 +320,7 @@ private fun SelectionLayer(
     val anchor = remember(page, selection) { PageHitTester.boundsOf(page, selection.start, selection.end) }
     val words = remember(page, selection) { PageText.between(page, selection.start, selection.end) }
     val existing = selection.highlightId?.let { id -> state.marks.highlights.firstOrNull { it.id == id } }
+    val context = LocalContext.current
     if (anchor != null) {
         SelectionToolbar(
             anchor = anchor,
@@ -335,6 +339,11 @@ private fun SelectionLayer(
                 act(BookReaderIntent.ClearSelection)
             },
             onSearch = { onSearch(PageText.oneLine(words)) },
+            onWebMeaning = {
+                // ir al navegador pone el lector en segundo plano, y eso ya guarda lo leído (`Background`)
+                WebMeaning.open(context, words)
+                act(BookReaderIntent.ClearSelection)
+            },
         )
     }
 }

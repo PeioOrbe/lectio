@@ -10,6 +10,7 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.floats.plusOrMinus
+import io.kotest.matchers.floats.shouldBeGreaterThan
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.property.RandomSource
@@ -50,6 +51,22 @@ class ComfortGeometryTest {
         geometry.marginDp shouldBeGreaterThan ComfortMargins.MEDIUM.dp
         geometry.topPx shouldBe (56f * spec.density plusOrMinus TOLERANCE_PX)
         geometry.bottomPx shouldBe (48f * spec.density plusOrMinus TOLERANCE_PX)
+    }
+
+    /**
+     * En la tableta manda el tope del renglón, no el margen: los márgenes del panel «Aa» cambian ese tope, o los
+     * tres darían la misma página (lo vio el usuario el 21-10-2026).
+     */
+    @Test
+    fun enLaTabletaLosTresMargenesDanTresRenglonesDistintos() {
+        val tablet = ComfortBooks.tablet()
+        val columns = ComfortMargins.entries.map { margins ->
+            geometryOf(tablet.copy(comfort = tablet.comfort.copy(margins = margins))).columnPx
+        }
+        withClue("estrechos, medios y anchos: $columns") {
+            columns[0] shouldBeGreaterThan columns[1]
+            columns[1] shouldBeGreaterThan columns[2]
+        }
     }
 
     @Test

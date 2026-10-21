@@ -4,6 +4,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import app.lectio.core.model.ComfortMargins
 import kotlin.math.roundToInt
 
 // El cálculo de dónde va el texto en la página del lector cómodo (G618, §4 «Ancho»). La forma,
@@ -13,9 +14,11 @@ import kotlin.math.roundToInt
  * Dónde va el texto en la pantalla de [spec] (G618):
  *
  * - **El renglón** es el ancho de la pantalla menos los dos márgenes del ajuste, con un tope de
- *   [MAX_LINE_CHARS] veces [averageCharWidthPx], el ancho medio de un carácter de la letra y el tamaño de
- *   ese momento ([averageCharWidthPx]). En el móvil manda el margen —unos 39 caracteres en 411 dp con los
- *   márgenes medios—; en la tableta, el tope —unos 65 en 900 dp—.
+ *   [lineCharsOf] caracteres —78, 65 o 54 según los márgenes sean estrechos, medios o anchos— por
+ *   [averageCharWidthPx], el ancho medio de un carácter de la letra y el tamaño de ese momento. En el móvil
+ *   manda el margen —unos 39 caracteres en 411 dp con los márgenes medios—; en la tableta, el tope —unos 65 en
+ *   900 dp con los medios—, y por eso ahí los márgenes cambian el tope: si no, en la tableta los tres daban la
+ *   misma página (lo vio el usuario el 21-10-2026).
  * - **El margen lateral resuelto** es lo que sobra a cada lado del renglón centrado, `(ancho − renglón) / 2`,
  *   en dp: el que congela `asComfort` (G588), que en la tableta no es el del ajuste.
  * - **Arriba y abajo**, 32 y 28 dp en el móvil y 56 y 48 dp 🟦 en la tableta, más lo que ocupe el recorte de
@@ -30,7 +33,7 @@ internal fun comfortGeometry(
     val density = spec.density
     val width = spec.widthPx.toFloat()
     val margins = 2 * spec.comfort.margins.dp * density
-    val column = minOf(width - margins, MAX_LINE_CHARS * averageCharWidthPx).coerceAtLeast(MIN_PX)
+    val column = minOf(width - margins, lineCharsOf(spec.comfort.margins) * averageCharWidthPx).coerceAtLeast(MIN_PX)
     val left = ((width - column) / 2).coerceAtLeast(0f)
     val top = (if (spec.tablet) TABLET_TOP_DP else PHONE_TOP_DP) * density + spec.cutoutTopPx
     val bottom = (if (spec.tablet) TABLET_BOTTOM_DP else PHONE_BOTTOM_DP) * density + spec.cutoutBottomPx
@@ -62,8 +65,19 @@ internal fun averageCharWidthPx(
     return layout.size.width.toFloat() / GEOMETRY_SAMPLE.length
 }
 
-/** El tope del renglón, en caracteres (G618): el de una página de libro cómoda. */
+/** El tope del renglón, en caracteres (G618): el de una página de libro cómoda, con los márgenes medios. */
 internal const val MAX_LINE_CHARS: Int = 65
+
+/** El tope con los márgenes estrechos y con los anchos: los márgenes se notan donde manda el tope. 🟦 */
+internal const val NARROW_LINE_CHARS: Int = 78
+internal const val WIDE_LINE_CHARS: Int = 54
+
+/** El tope del renglón para los márgenes [margins]. */
+internal fun lineCharsOf(margins: ComfortMargins): Int = when (margins) {
+    ComfortMargins.NARROW -> NARROW_LINE_CHARS
+    ComfortMargins.MEDIUM -> MAX_LINE_CHARS
+    ComfortMargins.WIDE -> WIDE_LINE_CHARS
+}
 
 /**
  * La muestra con que se mide el ancho medio de un carácter: unos 300 de prosa española corriente, con sus

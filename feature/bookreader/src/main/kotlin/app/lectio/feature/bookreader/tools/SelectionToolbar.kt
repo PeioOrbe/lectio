@@ -87,6 +87,7 @@ fun SelectionToolbar(
     onDictionary: () -> Unit,
     onCopy: () -> Unit,
     onSearch: () -> Unit,
+    onWebMeaning: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -103,6 +104,7 @@ fun SelectionToolbar(
         onDictionary = onDictionary,
         onCopy = onCopy,
         onSearch = onSearch,
+        onWebMeaning = onWebMeaning,
     )
     Layout(
         content = { ToolbarCard(existing, theme, actions) },
@@ -179,6 +181,7 @@ internal object ToolbarPlacement {
 }
 
 /** Lo que hace cada control de la barra, junto, para no pasar seis funciones por cada nivel. */
+@Suppress("LongParameterList")
 private class ToolbarActions(
     val onColor: (HighlightColor) -> Unit,
     val onDelete: () -> Unit,
@@ -186,6 +189,7 @@ private class ToolbarActions(
     val onDictionary: () -> Unit,
     val onCopy: () -> Unit,
     val onSearch: () -> Unit,
+    val onWebMeaning: () -> Unit,
 )
 
 @Composable
@@ -218,6 +222,7 @@ private fun ToolbarCard(
                 ToolAction(R.string.tools_dictionary, actions.onDictionary, bold = true)
                 ToolAction(R.string.tools_copy, actions.onCopy)
                 ToolAction(R.string.tools_search, actions.onSearch)
+                ToolAction(R.string.tools_web, actions.onWebMeaning, description = R.string.tools_web_description)
             }
         }
     }
@@ -290,18 +295,29 @@ private fun RemoveAction(onClick: () -> Unit) {
     }
 }
 
-/** Una de las cuatro acciones de abajo, a partes iguales del ancho. Diccionario va en negrita, como la maqueta. */
+/**
+ * Una de las cinco acciones de abajo, a partes iguales del ancho. Diccionario va en negrita, como la maqueta;
+ * [description], si la hay, es lo que lee TalkBack en vez de la etiqueta corta.
+ */
 @Composable
 private fun RowScope.ToolAction(
     @StringRes label: Int,
     onClick: () -> Unit,
     bold: Boolean = false,
+    @StringRes description: Int? = null,
 ) {
+    val spoken = description?.let { stringResource(it) }
+    val described = if (spoken == null) {
+        Modifier
+    } else {
+        Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }
+    }
     Box(
         Modifier
             .weight(1f)
             .heightIn(min = TOUCH_TARGET)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick)
+            .then(described),
         contentAlignment = Alignment.Center,
     ) {
         Text(

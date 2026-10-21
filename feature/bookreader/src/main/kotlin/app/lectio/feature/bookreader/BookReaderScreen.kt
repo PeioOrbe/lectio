@@ -72,6 +72,7 @@ import app.lectio.feature.bookreader.tools.MarksSheet
 import app.lectio.feature.bookreader.tools.NoteEditorSheet
 import app.lectio.feature.bookreader.tools.ProcessTextApps
 import app.lectio.feature.bookreader.tools.SearchSheet
+import app.lectio.feature.bookreader.tools.WebMeaning
 import app.lectio.feature.bookreader.tools.rememberProcessTextApps
 import kotlinx.coroutines.launch
 
@@ -340,6 +341,10 @@ private fun DictionaryFor(
     DictionarySheet(
         word = word,
         apps = rememberProcessTextApps(),
+        onWeb = {
+            WebMeaning.open(context, word)
+            onClose()
+        },
         onPick = { app ->
             ProcessTextApps.launch(context, app, word)
             onClose()

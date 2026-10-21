@@ -43,9 +43,10 @@ fun DictionarySheet(
     word: String,
     apps: List<ProcessTextApp>,
     onPick: (ProcessTextApp) -> Unit,
+    onWeb: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ToolSheet(onDismiss) { DictionarySheetContent(word, apps, onPick) }
+    ToolSheet(onDismiss) { DictionarySheetContent(word, apps, onPick, onWeb) }
 }
 
 /**
@@ -65,6 +66,7 @@ internal fun DictionarySheetContent(
     word: String,
     apps: List<ProcessTextApp>,
     onPick: (ProcessTextApp) -> Unit,
+    onWeb: () -> Unit,
 ) {
     Column(
         Modifier
@@ -83,6 +85,9 @@ internal fun DictionarySheetContent(
             style = MaterialTheme.typography.bodySmall,
             color = secondaryText(),
         )
+        // la primera, siempre: el significado en Google, que no depende de qué apps haya instaladas
+        WebRow(onWeb)
+        HorizontalDivider(color = dividerColor())
         if (apps.isEmpty()) {
             Text(
                 stringResource(R.string.tools_dictionary_empty),
@@ -102,6 +107,20 @@ internal fun DictionarySheetContent(
                 }
             }
         }
+    }
+}
+
+/** «Buscar el significado en Google»: abre el navegador con `define:` (WebMeaning). */
+@Composable
+private fun WebRow(onWeb: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = ROW_HEIGHT)
+            .clickable(role = Role.Button, onClick = onWeb),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.tools_dictionary_web), style = MaterialTheme.typography.bodyLarge)
     }
 }
 
