@@ -121,13 +121,13 @@ cantidad (memoria).
 
 **Lo que TSR tiene y Lectio no, por orden de cercanía a la lectura:**
 1. **EPM, la concordancia gramatical con tiempo de respuesta.** Es el único ejercicio de TSR que
-   procesa lenguaje y no solo percepción o memoria, y no tiene equivalente. **Especificado el
-   21-10-2026, sin implementar**, como séptimo ejercicio de procesamiento: `docs/04` §8.2 y
-   `docs/07` §5 (umbral de exposición al 80 %, no tiempo de respuesta, con la advertencia de
-   transferencia de `docs/01` §2.6).
-2. **La pregunta por el ausente** («¿cuál no salió?») en EO2–EO4 y EVM: Lectio solo pregunta por el
-   repetido. Es una variante del recuento.
-3. **Series en posiciones al azar** (EO2–EO4): Lectio las presenta en el centro.
+   procesa lenguaje y no solo percepción o memoria, y no tenía equivalente. **Implementado el
+   21-10-2026** como la concordancia (`AGREEMENT`): `docs/04` §8.2 y `docs/07` §5 (umbral de
+   exposición al 80 %, no tiempo de respuesta, con la advertencia de transferencia de `docs/01` §2.6).
+2. **La pregunta por el ausente** («¿cuál no salió?») en EO2–EO4 y EVM. **Implementada el
+   21-10-2026** como los niveles 5 y 6 del recuento (`docs/04` §8.3).
+3. **Series en posiciones al azar** (EO2–EO4). **Implementadas el 21-10-2026** como la serie dispersa
+   (`SCATTERED_SERIES`, `docs/04` §8.3).
 4. **Los dos números separados** de EMD: memoria y excentricidad a la vez.
 5. **Saltos sacádicos** (EO1): el calentamiento solo tiene seguimiento suave. EO1 no mide nada en TSR.
 6. **Guía que se apaga dentro de un mismo texto** (las franjas de EL7/EL8), frente a la de Lectio,

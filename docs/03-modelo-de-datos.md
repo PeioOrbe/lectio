@@ -902,6 +902,8 @@ data class DrillResultEntity(
     val stepIndex: Int?,                    // no son claves ajenas, como en answer
     val drillType: DrillType,               // ODD_ONE_OUT, TARGET_DETECTION, NUMBER_FLASH, LETTER_FLASH,
                                             // COUNTING, WORD_GROUP_FLASH, VISUAL_FIELD, COLUMN_SWITCH
+                                            // AGREEMENT, SCATTERED_SERIES (docs/04 §8.2–§8.3, 21-10-2026):
+                                            // al final, por su nombre y sin migración
     val level: Int,
     val seed: Long,                         // la de los estímulos: con wordPoolId, los reproduce
     val wordPoolId: String,                 // de qué lista salieron las palabras (P7)
