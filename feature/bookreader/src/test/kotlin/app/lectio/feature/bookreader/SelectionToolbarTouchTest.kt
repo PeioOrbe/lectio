@@ -11,17 +11,20 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.HighlightColor
+import app.lectio.core.model.PageTurnMode
 import app.lectio.domain.BookChapter
 import app.lectio.domain.PageSpan
 import app.lectio.domain.TextMarks
 import app.lectio.feature.bookreader.page.BookLayoutInput
 import app.lectio.feature.bookreader.page.BookPaginator
 import app.lectio.feature.bookreader.page.LaidOutPage
+import app.lectio.feature.bookreader.page.PAGE_TAG
 import app.lectio.feature.bookreader.page.PHONE_QUALIFIERS
 import app.lectio.feature.bookreader.page.PaginatorFactory
 import app.lectio.feature.bookreader.tools.SELECTION_TOOLBAR_TAG
@@ -118,6 +121,27 @@ class SelectionToolbarTouchTest {
         )
     }
 
+    /**
+     * Con el desplazamiento continuo (G896), subir el dedo más de media página pide la siguiente, una sola vez, como
+     * un toque en el lado derecho: por dentro siguen las páginas.
+     */
+    @Test
+    fun desplazandoMasDeMediaPaginaSePideLaSiguiente() {
+        val book = BookSamples.quijote()
+        val page = settled(book, RichPages.rangeOf(book, SELECTED).first)
+        val text = ShownPage.Text(page, PageSpan(0, WORDS), page.section.chapter)
+        val state = readingOf(book, page, selection = null).copy(
+            comfort = ComfortPreferences(pageTurn = PageTurnMode.SCROLL),
+            before = text,
+            after = text,
+        )
+        compose.setContent { BookReaderScreen(state, onIntent = { intents += it }) }
+        compose.waitForIdle()
+        compose.onNodeWithTag(PAGE_TAG).performTouchInput { swipeUp(startY = height * 0.9f, endY = height * 0.2f) }
+        compose.waitForIdle()
+        actions() shouldContainExactly listOf(BookReaderIntent.Next)
+    }
+
     /** Pinta la pantalla del lector con «vellorí» seleccionado en su página; devuelve la selección. */
     private fun show(): TextSelection {
         val book = BookSamples.quijote()
@@ -154,7 +178,7 @@ class SelectionToolbarTouchTest {
     private fun readingOf(
         book: BookLayoutInput,
         page: LaidOutPage,
-        selection: TextSelection,
+        selection: TextSelection?,
     ): BookReaderUiState.Reading {
         val chapters = book.chapters.map {
             BookChapter(it.index, it.segmentId, it.label, it.bodyStart, it.bodyEnd, firstWord = 0, endWord = 0)
