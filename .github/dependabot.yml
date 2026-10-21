@@ -41,3 +41,18 @@ updates:
       day: monday
     commit-message:
       prefix: chore(ci)
+
+  # El servicio de la fuerza del PC (pc/fuerza): aiohttp, pytest y todo lo transitivo, fijado en requirements.txt.
+  # Una sola PR para todo: las versiones se prueban juntas en el trabajo pc-fuerza del CI.
+  - package-ecosystem: pip
+    directory: /pc/fuerza
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      fuerza-pc:
+        patterns:
+          - "*"

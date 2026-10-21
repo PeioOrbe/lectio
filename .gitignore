@@ -60,6 +60,8 @@ desktop.ini
 .claude/worktrees/
 # entorno de Python para scripts/timing (OpenCV y NumPy)
 scripts/timing/.venv/
+# entorno de Python del servicio de la fuerza (aiohttp y pytest; pc/fuerza/requirements.txt)
+pc/fuerza/.venv/
 __pycache__/
 # volcados de una JVM que se muere: los deja el CI local cuando la máquina se queda sin memoria
 hs_err_pid*.log

@@ -729,7 +729,7 @@ private fun RestoreReportNote(report: RestoreReport) {
 }
 
 /**
- * Los once casos de [RestoreNotice], cada uno con su cadena en los dos idiomas (docs/03 §5).
+ * Los doce casos de [RestoreNotice], cada uno con su cadena en los dos idiomas (docs/03 §5).
  *
  * **El `when` es exhaustivo y eso es el mecanismo, no un detalle de estilo**: el día que la capa de datos
  * tenga algo nuevo que contar de una restauración, esto no compila hasta que ese hecho tenga su frase en
@@ -770,6 +770,13 @@ private fun noticeText(
     )
     is RestoreNotice.AlreadyPresent -> stringResource(
         R.string.settings_data_notice_already_present,
+        tableCounts(notice.byTable, locale),
+    )
+    // No dice que esas filas ya estuvieran —no están, por eso no van en el aviso de arriba— ni que la copia sea la más
+    // nueva, que puede ser al revés (ver el KDoc del caso): dice que no se han escrito y qué versión se queda.
+    is RestoreNotice.StrengthRowsNotApplied -> stringResource(
+        R.string.settings_data_notice_strength_rows_not_applied,
+        formatCount(notice.sessions, locale),
         tableCounts(notice.byTable, locale),
     )
     // Los modelos vienen ya ordenados (ver el KDoc del caso) y pueden ser varios: se enumeran tal cual,

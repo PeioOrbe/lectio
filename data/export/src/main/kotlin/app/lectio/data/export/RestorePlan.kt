@@ -59,6 +59,15 @@ data class ExistingKeys(
     val answerKeys: Set<String> = emptySet(),
     val blockIdsWithEvents: Set<String> = emptySet(),
     val blockIdsWithSamples: Set<String> = emptySet(),
+    /**
+     * Lo que la fuerza ya tiene en `strength.db` (fase 12): sus sesiones, porque todo lo de una sesión entra con ella y
+     * solo con ella, así que de ellas depende qué series, reps y dudas de la copia se escriben; y esas series, reps y
+     * dudas, porque de una sesión que ya está lo de la copia que también está aquí es «ya presente» y lo que no, no se
+     * escribe y se cuenta aparte ([StrengthRestorePlan], [RestoreNotice.StrengthRowsNotApplied]). Lo llena el
+     * importador con `StrengthBackup.keys()`; si no lo llenara, lo de una sesión que ya está saldría como huérfano, y
+     * con solo las sesiones, todo lo suyo como no escrito. Lo vigilan dos tests del importador.
+     */
+    val strength: StrengthKeys = StrengthKeys(),
 )
 
 /**
@@ -209,7 +218,10 @@ object RestorePlan {
         val bookQuizzes = source.bookQuizzes.filter { it.textId in textIds }
         val bookQuizIds = bookQuizzes.map { it.id }.toSet() + existing.bookQuizIds
 
+        // La fuerza (fase 12) tiene su propio plan: no comparte ninguna clave con la lectura.
+        val strength = StrengthRestorePlan.of(source.strength, existing.strength)
         val kept = ExportData(
+            strength = strength.write,
             sessions = sessions,
             // También por su propio texto: una sesión con plan tiene `textId` nulo —lo nombran sus
             // pasos—, así que sin esto entraría con pasos apuntando a un texto que no se importó, y
@@ -296,6 +308,11 @@ object RestorePlan {
             // que este número describe es un hecho que sigue siendo verdad de esta base —esa lectura no
             // está—, mientras que el de arriba describe lo que esta restauración añade.
             slotsWithMissingSession = slots.count { it.sessionId != null && it.sessionId !in sessionIds },
+            // Los de la fuerza los contó su propio plan, con sus claves (`StrengthTables`).
+            strengthAlreadyPresent = strength.alreadyPresent,
+            strengthOrphans = strength.orphans,
+            strengthNotApplied = strength.notApplied,
+            strengthNotAppliedSessions = strength.notAppliedSessions,
         )
         return Planned(
             kept,
@@ -312,15 +329,24 @@ object RestorePlan {
         existing: ExistingKeys,
         currentDevice: String,
     ): List<RestoreNotice> {
-        val deduped = dedupedOf(backup, existing)
+        // Las de la fuerza se suman con sus propias claves: no comparten ninguna con las de la lectura.
+        val deduped = dedupedOf(backup, existing) + counted.strengthAlreadyPresent
         val orphans = orphansOf(backup, kept).mapValues { (tabla, fuera) -> fuera - (deduped[tabla] ?: 0) }
-            .filterValues { it > 0 }
+            .filterValues { it > 0 } + counted.strengthOrphans
+        // **Solo las sesiones de la lectura**, a propósito (docs/09 G794): este aviso acaba en una marca de
+        // discontinuidad de la lectura —el corte en sus series y la propuesta de remedir la línea base—, y unas
+        // sesiones de fuerza de otro dispositivo no dicen nada de la pantalla ni del reloj con que se leyó. Cada sesión
+        // de fuerza ya guarda su `deviceModel`.
         val devices = backup.sessions.map { it.deviceModel }.filter { it.isNotBlank() }.toSet()
         return listOfNotNull(
             RestoreNotice.DuplicateTexts(counted.duplicateTexts).takeIf { counted.duplicateTexts > 0 },
             RestoreNotice.TextsRelinked(counted.textsRelinked).takeIf { counted.textsRelinked > 0 },
             RestoreNotice.Orphans(orphans).takeIf { orphans.isNotEmpty() },
             RestoreNotice.AlreadyPresent(deduped).takeIf { deduped.isNotEmpty() },
+            // Al lado de «ya estaban» y no dentro: de una sesión de fuerza que ya está, lo de la copia que aquí no está
+            // tampoco se escribe, y decir de ello que ya estaba sería falso (ver el KDoc del caso).
+            RestoreNotice.StrengthRowsNotApplied(counted.strengthNotAppliedSessions, counted.strengthNotApplied)
+                .takeIf { counted.strengthNotAppliedSessions > 0 },
             // El aviso lleva los modelos **ordenados**, no el conjunto tal como salió del volcado: es
             // lo que se va a enseñar y lo que se va a guardar en la marca, y las dos cosas tienen que
             // salir iguales dos veces con los mismos datos.
@@ -516,6 +542,17 @@ object RestorePlan {
         val textsRelinked: Int,
         val experimentsInProgress: Int,
         val slotsWithMissingSession: Int,
+        /**
+         * Las series, reps y dudas de la fuerza de una sesión que ya está aquí y que también están aquí, por tabla
+         * (`StrengthRestorePlan`).
+         */
+        val strengthAlreadyPresent: Map<String, Int>,
+        /** Las de la fuerza que no tienen dónde colgar, por tabla (`StrengthRestorePlan`). */
+        val strengthOrphans: Map<String, Int>,
+        /** Las de una sesión de fuerza que ya está y que aquí no están, por tabla: no se escriben. */
+        val strengthNotApplied: Map<String, Int>,
+        /** Cuántas sesiones de fuerza que ya estaban traían alguna de [strengthNotApplied]. */
+        val strengthNotAppliedSessions: Int,
     )
 
     /** Lo que se escribirá, y lo que hay que contar de esta restauración con su motivo. */

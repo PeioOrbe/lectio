@@ -189,6 +189,7 @@ class CsvTest : StringSpec({
             lectioSchemaVersion = 11,
             timingSchemaVersion = 1,
             appVersionCode = 42,
+            strengthSchemaVersion = 1,
         )
 
         readme shouldContain "cfg_column_count"
@@ -237,7 +238,7 @@ class CsvTest : StringSpec({
     "el diccionario explica las dos columnas de la lectura de corrido y qué es un trozo leído" {
         // Sin él, `continued_to_end = 0` en una fila vieja se leería como «no llegó al final», y contar
         // filas de sessions.csv daría una sesión de entrenamiento por trozo.
-        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42)
+        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42, 1)
 
         readme shouldContain "continued_to_end"
         readme shouldContain "sitting_id"
@@ -257,7 +258,7 @@ class CsvTest : StringSpec({
         // Una sesión retomada al empezar la tanda conserva su sitting_id, vacío o de otra tanda, aunque se lea
         // encadenada con las siguientes (decisiones de la oleada 5): definir el vacío como «no se leyó
         // encadenada» haría decir al paquete lo contrario de lo que pasó con esa fila (R6).
-        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42)
+        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42, 1)
 
         readme shouldContain "vacío es «no la abrió una tanda»"
         readme shouldNotContain "Vacío es «no se leyó encadenada»"
@@ -267,7 +268,7 @@ class CsvTest : StringSpec({
     }
 
     "el diccionario dice que el cuestionario del libro no es una medida, y lo que no hay que confundir" {
-        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42)
+        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42, 1)
 
         readme shouldContain "book_quizzes.csv"
         readme shouldContain "book_quiz_items.csv"
@@ -284,7 +285,7 @@ class CsvTest : StringSpec({
     "el diccionario explica la lectura en páginas: siempre fuera del análisis, sin WPM pedido ni comprensión" {
         // Sin esto, una fila COMFORT se leería como una lectura del modo 1 más, y su achieved_wpm —con
         // relecturas y pausas dentro— entraría en una media que la app no calcula (G577, P1).
-        val readme = VariableDictionary.readme("2026-10-16T18:00:00Z", 12, 1, 42)
+        val readme = VariableDictionary.readme("2026-10-16T18:00:00Z", 12, 1, 42, 1)
 
         readme shouldContain "## La lectura en páginas: `mode = COMFORT`"
         readme shouldContain "**`excluded_from_analysis` es siempre `1`.** Es la quinta causa de exclusión"
@@ -305,7 +306,7 @@ class CsvTest : StringSpec({
         // de un trozo con su tanda (G580), el tiempo mínimo por página (G581), el tope de una visita (G621) y el
         // cronómetro sin segundo plano (G585). Aquí se vigila que el README diga esos hechos con las cifras de
         // `ComfortRules`, para que cambiar una no deje el paquete diciendo otra.
-        val readme = VariableDictionary.readme("2026-10-16T18:00:00Z", 12, 1, 42)
+        val readme = VariableDictionary.readme("2026-10-16T18:00:00Z", 12, 1, 42, 1)
         val seccion = readme.substringAfter("## La lectura en páginas").substringBefore("\n## ")
         val prosa = seccion.replace(Regex("\\s+"), " ")
 
@@ -329,7 +330,7 @@ class CsvTest : StringSpec({
     "el diccionario explica reread_in_pages y que la tarjeta de retención deja fuera esas sondas" {
         // G596, decisión del usuario: sin la columna explicada, quien replique la curva de retención fuera
         // de la app contaría como memoria de la lectura medida lo que es memoria de una relectura.
-        val readme = VariableDictionary.readme("2026-10-16T18:00:00Z", 12, 1, 42)
+        val readme = VariableDictionary.readme("2026-10-16T18:00:00Z", 12, 1, 42, 1)
 
         readme shouldContain "### `reread_in_pages`"
         readme shouldContain "quédate con `reread_in_pages = 0`"
@@ -343,7 +344,7 @@ class CsvTest : StringSpec({
     }
 
     "el diccionario explica el alcance del cuestionario y las marcas, que no son una medida" {
-        val readme = VariableDictionary.readme("2026-10-16T18:00:00Z", 12, 1, 42)
+        val readme = VariableDictionary.readme("2026-10-16T18:00:00Z", 12, 1, 42, 1)
 
         withClue("el alcance de book_quizzes.csv y qué cuentan sus recuentos en cada uno") {
             readme shouldContain "**`scope` dice de qué es el cuestionario**"
@@ -382,7 +383,7 @@ class CsvTest : StringSpec({
     "el diccionario nombra cada fichero del paquete en su tabla de ficheros" {
         // La tabla del final es lo que se lee para saber cómo se une cada fichero con los demás. Un
         // fichero nuevo que no esté ahí viaja sin decir qué es.
-        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42)
+        val readme = VariableDictionary.readme("2026-09-30T18:00:00Z", 11, 1, 42, 1)
 
         ResearchBundleWriter.TABLES.keys.forEach { fichero ->
             withClue(fichero) { readme shouldContain "| `$fichero` |" }
@@ -392,7 +393,7 @@ class CsvTest : StringSpec({
     "el diccionario no afirma ninguna de las ocho frases prohibidas" {
         // Este texto NO pasa por ForbiddenClaimsTest, que solo recorre los strings.xml y el corpus:
         // una afirmación de más aquí no la vería nadie. Por eso el barrido va en su propio test.
-        val readme = VariableDictionary.readme("2026-09-24T18:00:00Z", 8, 1, 42).lowercase()
+        val readme = VariableDictionary.readme("2026-09-24T18:00:00Z", 8, 1, 42, 1).lowercase()
 
         listOf(
             "palabras por minuto con plena comprensión",
@@ -406,7 +407,7 @@ class CsvTest : StringSpec({
     }
 
     "y dice las tres cosas que un análisis no puede reconstruir solo" {
-        val readme = VariableDictionary.readme("2026-09-24T18:00:00Z", 8, 1, 42)
+        val readme = VariableDictionary.readme("2026-09-24T18:00:00Z", 8, 1, 42, 1)
 
         withClue("la advertencia de timingValid que docs/03 §5 exige") {
             readme shouldContain "timing_valid"
@@ -439,7 +440,7 @@ class CsvTest : StringSpec({
     "y el diccionario dice que un fichero de marcas vacío NO significa que la serie sea continua" {
         // Es la afirmación que P1 prohíbe hacer por omisión (docs/00): la tabla nació con la v9 y un
         // cambio de móvil hecho con el respaldo del sistema no deja marca.
-        val readme = VariableDictionary.readme("2026-09-24T18:00:00Z", 9, 1, 42)
+        val readme = VariableDictionary.readme("2026-09-24T18:00:00Z", 9, 1, 42, 1)
 
         readme shouldContain "discontinuities.csv"
         readme shouldContain "no se registró"

@@ -139,6 +139,13 @@ data class ExportData(
      * del que salieron.
      */
     val summaries: List<TextSummaryRecord> = emptyList(),
+    /**
+     * Las cinco tablas de `strength.db` (fase 12), que es **otra base** con su propia versión: van juntas y no como
+     * listas sueltas, y el volcado las lleva en su propia sección (docs/09 G767). Van a los **dos** ficheros, por el
+     * motivo de siempre: el hecho no está en ningún otro sitio. Al escribir, siempre está, también vacía; lo que
+     * distingue un volcado de antes de la fase es [ParsedBackup.strengthSchemaVersion].
+     */
+    val strength: StrengthExport = StrengthExport(),
 )
 
 /** De dónde salió la exportación: lo que el diccionario y el `schema.json` tienen que decir. */
@@ -148,6 +155,12 @@ data class ExportContext(
     val lectioSchemaVersion: Int,
     val timingSchemaVersion: Int,
     val appVersionCode: Int,
+    /**
+     * La versión de `strength.db` (fase 12). **Sin valor por defecto, a propósito**: es el único origen de la versión
+     * que escriben el volcado, el `README.md` y el `schema.json`, y un valor por defecto dejaría pasar un exportador
+     * que se olvidara de ponerla.
+     */
+    val strengthSchemaVersion: Int,
 )
 
 /**
@@ -194,6 +207,13 @@ object ResearchBundleWriter {
         "book_quiz_items.csv" to BookQuizItemCsv.HEADER,
         "bookmarks.csv" to BookmarkCsv.HEADER,
         "highlights.csv" to HighlightCsv.HEADER,
+        // Los cinco de la fuerza (fase 12), al final como toda columna o fichero nuevo, con los nombres de
+        // [StrengthTables] en `snake_case`.
+        "strength_sessions.csv" to StrengthSessionCsv.HEADER,
+        "strength_sets.csv" to StrengthSetCsv.HEADER,
+        "strength_reps.csv" to StrengthRepCsv.HEADER,
+        "strength_doubts.csv" to StrengthDoubtCsv.HEADER,
+        "body_weights.csv" to BodyWeightCsv.HEADER,
     )
 
     fun entries(
@@ -207,11 +227,17 @@ object ResearchBundleWriter {
                 lectioSchemaVersion = context.lectioSchemaVersion,
                 timingSchemaVersion = context.timingSchemaVersion,
                 appVersionCode = context.appVersionCode,
+                strengthSchemaVersion = context.strengthSchemaVersion,
             ),
         ),
         BundleEntry(
             ResearchBundle.SCHEMA,
-            BundleSchema.json(TABLES, context.lectioSchemaVersion, context.timingSchemaVersion),
+            BundleSchema.json(
+                TABLES,
+                context.lectioSchemaVersion,
+                context.timingSchemaVersion,
+                context.strengthSchemaVersion,
+            ),
         ),
         // Las dos con los pasos y los fragmentos: `read_in_pages_before` se deduce de ellos y no se guarda (G676).
         BundleEntry("sessions.csv", SessionCsv.file(data.sessions, data.steps, data.blocks)),
@@ -248,5 +274,12 @@ object ResearchBundleWriter {
         // no está en ninguna otra tabla. No son una medida, y el diccionario lo dice.
         BundleEntry("bookmarks.csv", BookmarkCsv.file(data.bookmarks)),
         BundleEntry("highlights.csv", HighlightCsv.file(data.highlights)),
+        // Los cinco de la fuerza (fase 12), una tabla de `strength.db` cada uno. Sin columnas derivadas: el porqué,
+        // en `StrengthCsv.kt`.
+        BundleEntry("strength_sessions.csv", StrengthSessionCsv.file(data.strength.sessions)),
+        BundleEntry("strength_sets.csv", StrengthSetCsv.file(data.strength.sets)),
+        BundleEntry("strength_reps.csv", StrengthRepCsv.file(data.strength.reps)),
+        BundleEntry("strength_doubts.csv", StrengthDoubtCsv.file(data.strength.doubts)),
+        BundleEntry("body_weights.csv", BodyWeightCsv.file(data.strength.bodyWeights)),
     )
 }

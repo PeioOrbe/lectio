@@ -68,8 +68,32 @@ sealed interface RestoreNotice {
      * Esas tres tablas tienen clave primaria autogenerada y ningún índice único, así que un `IGNORE`
      * no las distingue: volver a insertarlas duplicaría cada respuesta, cada pulsación y cada
      * muestra, y una comprensión recalculada sobre respuestas duplicadas saldría mal.
+     *
+     * Y, de la fuerza (fase 12), las series, las reps y las dudas de una sesión que ya estaba que **también**
+     * están aquí, comparadas por su clave. Las que la copia traía de esa sesión y aquí no están no van aquí,
+     * aunque tampoco se escriban: son [StrengthRowsNotApplied].
      */
     data class AlreadyPresent(val byTable: Map<String, Int>) : RestoreNotice
+
+    /**
+     * Sesiones de fuerza (fase 12) que **ya estaban aquí** y para las que la copia traía filas suyas que aquí
+     * **no están**: las series y las reps de otra pasada del análisis, las dudas que abrió una corrección, una
+     * pregunta repetida al final. **No se han escrito**: de una sesión que ya está se queda la versión de aquí,
+     * entera, porque una restauración no es una fusión (docs/03 §5, G781), y mezclar dos versiones de la misma
+     * sesión daría una que no es ninguna de las dos.
+     *
+     * [sessions] es cuántas sesiones; [byTable], cuántas filas de cada tabla, con las claves de la fuerza del
+     * volcado (`strengthSets`, `strengthReps`, `strengthDoubts`) y solo las que tienen alguna.
+     *
+     * Quien lo pinte **no puede decir que ya estuvieran**, porque no están —por eso no van en [AlreadyPresent]—,
+     * **ni que la copia sea la más nueva**: puede ser al revés, la de aquí con la pasada definitiva y la copia con
+     * la provisional. Lo que es verdad en los dos sentidos es que la copia traía algo de esas sesiones que aquí no
+     * está y que no se ha escrito.
+     */
+    data class StrengthRowsNotApplied(
+        val sessions: Int,
+        val byTable: Map<String, Int>,
+    ) : RestoreNotice
 
     /**
      * El volcado viene de **otro dispositivo** (docs/10 §25d): el timing y la pantalla ya no son los

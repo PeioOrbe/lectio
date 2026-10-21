@@ -1,0 +1,5 @@
+{
+  "type": "error",
+  "code": "bad_record",
+  "message": "registro 3: el CRC32 no cuadra con el payload"
+}

@@ -1,0 +1,5 @@
+{
+  "type": "error",
+  "code": "storage",
+  "message": "no se pudo escribir live-1.lfz: no queda espacio"
+}

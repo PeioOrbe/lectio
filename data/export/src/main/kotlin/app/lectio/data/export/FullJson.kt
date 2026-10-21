@@ -151,6 +151,9 @@ object FullJson {
                     "lectioSchemaVersion" to JsonPrimitive(context.lectioSchemaVersion),
                     "timingSchemaVersion" to JsonPrimitive(context.timingSchemaVersion),
                     "tables" to tables,
+                    // La fuerza (fase 12), en su propia sección y con su versión, porque es otra base (docs/09
+                    // G767). Va siempre, también vacía: «no hubo ninguno» es distinto de «este fichero no lo sabía».
+                    StrengthJson.KEY to StrengthJson.section(data.strength, context.strengthSchemaVersion),
                 ),
             ),
         )

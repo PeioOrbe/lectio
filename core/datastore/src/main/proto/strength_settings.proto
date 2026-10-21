@@ -1,0 +1,99 @@
+// Los ajustes de la fuerza (fase 12, docs/03 §3): lo que guarda `strength_settings.pb`. Lo lee y lo escribe
+// `DataStoreStrengthSettings`, lo traduce `StrengthSettingsMapper`, y la única fuente de sus valores de fábrica es
+// `app.lectio.core.model.StrengthPreferences`. Aquí no se repite ninguno, tampoco en los comentarios: una segunda
+// copia se separaría de la primera sin que nadie lo notara (G309).
+//
+// **Por qué es un fichero propio y no unos campos más de `UserSettings`** (docs/09 G759). Es una excepción a la
+// convención de `CLAUDE.md` —«los ajustes nuevos van a `UserSettings` y a `SessionConfigSnapshot`»— y se dice como
+// tal. La convención pide un sitio para el ajuste y otro donde se congela, y eso se cumple igual con un par propio:
+// `StrengthPreferences`, que sale de aquí, y `StrengthConfigSnapshot`, que congela cada sesión. Lo que se gana es que
+// los números de campo no choquen: la fase 11 estrena campos en `UserSettings` a la vez que esta, y dos ramas que
+// añaden campos al mismo mensaje en paralelo pueden darle el mismo número a dos cosas distintas. En proto eso no es un
+// conflicto que git enseñe al fusionar, sino un ajuste guardado que se lee como otro: la forma de G433.
+//
+// Las convenciones son las de `user_settings.proto`. Todos los campos son `optional` salvo la lista de discos, y el
+// has-bit es lo que distingue «no está» de «vale 0»: un campo ausente toma el valor de `StrengthPreferences()`, y un
+// ajuste nuevo no obliga a migrar este fichero. Los números se añaden según hagan falta, detrás del último, y no se
+// reutilizan nunca: uno retirado se reserva con `reserved`, y solo uno retirado, porque un número reservado ya no se
+// puede volver a usar jamás.
+//
+// **Una excepción, de antes de que esto existiera en ningún móvil.** La revisión del diseño partió el umbral único de
+// las dudas en tres (G777) y cambió el ancho y el alto del vídeo por sus lados largo y corto (G778). El 2, el 9 y el
+// 10 cambiaron de sentido sin pasar a `reserved` porque ningún fichero fuera de los tests llegó a guardarlos con el
+// sentido viejo: no hay nada que leer mal. Desde la primera versión instalada eso deja de valer, y un campo que cambie
+// de sentido pedirá un número nuevo.
+//
+// El emparejamiento con el PC no tiene números aquí. Dónde se guarda lo decide la capa B (G766), y el token, que es
+// una credencial, no irá en un fichero que viaja en el respaldo, como este (doc. 10 §26c: la clave de una API se
+// cifra).
+//
+// **Nada de este fichero se congela por sí mismo.** Lo que decide el resultado de una sesión es el
+// `StrengthConfigSnapshot` que la sesión guarda al empezar, en `strength.db` (`StrengthPreferences.snapshot()`):
+// cambiar un ajuste aquí no cambia ninguna sesión abierta ni grabada. Del vídeo, además, lo que se congela es lo que
+// de verdad dio la cámara, no lo que se pide aquí (G778).
+//
+// El fichero viaja en el respaldo, como `user_settings.pb`, y si vuelve ilegible se aparta a
+// `strength_settings.pb.corrupt` y se siguen los valores de fábrica (docs/03 §5.1).
+
+syntax = "proto3";
+
+package lectio;
+
+option java_package = "app.lectio.core.datastore";
+option java_multiple_files = true;
+
+message StrengthSettings {
+  // El 14 guardaba el umbral de la carga de la lectura por color (G777), que es otra escala que la de la lectura por
+  // el grosor de la capa C2a. Casi todas las tabletas lo tienen escrito, porque `toProto` escribe todos los campos:
+  // leído aquí, ese número viejo pasaría por el umbral de la lectura nueva. Con un número nuevo (15) ninguna lo
+  // encuentra, y todas toman el de fábrica de `StrengthPreferences` en la sesión siguiente. Reservado para siempre.
+  reserved 14;
+  reserved "load_doubt_threshold";
+
+  // Las series y las dudas (docs/04 §9).
+  optional int32 set_closing_pause_millis = 1;  // una pausa así de larga entre dos reps cierra la serie
+  // Los tres umbrales de las dudas (G777): por debajo de su confianza, lo que dio el detector se pregunta. El de las
+  // reps va en el 13, detrás del 12 y no junto al 2, porque cuando el umbral único se partió en tres los números del 3
+  // al 12 ya estaban dados, y un número dado no se mueve. El de la carga, en el 15 (arriba, por qué no en el 14).
+  optional double exercise_doubt_threshold = 2;
+  optional int32 max_rest_doubts = 3;  // las que se preguntan en los descansos; las demás, al terminar
+  // Cuánto puede moverse el inicio de una serie entre la pasada en vivo y la definitiva para seguir siendo la misma.
+  optional int32 reconciliation_tolerance_millis = 4;
+
+  // La carga.
+  optional double bar_weight_kg = 5;
+  // El inventario de discos. Vacío es el de fábrica (`StrengthPreferences.DEFAULT_DISCS`): un inventario vacío no
+  // lo elige nadie, porque sin discos no se lee ninguna carga.
+  repeated StrengthDisc discs = 6;
+  optional int32 body_weight_validity_days = 7;  // cuántos días vale un peso corporal apuntado
+  optional string one_rm_formula_id = 8;  // con qué se estima el 1RM (`StrengthDefinitions`)
+
+  // La grabación que se pide (G778). El vídeo se pide por sus lados, sin orientación: la orientación la pone la
+  // tableta en el trípode. Dos lados cruzados los ordena `StrengthPreferences.coherent()`, no la traducción.
+  optional int32 video_long_side_px = 9;
+  optional int32 video_short_side_px = 10;
+  optional int32 video_fps = 11;
+  optional int32 video_bitrate_bps = 12;
+
+  optional double rep_doubt_threshold = 13;
+  // El umbral de la carga desde la capa C2a: el de la lectura por el grosor, que vale también para «los mismos
+  // discos». Su valor de fábrica, en `StrengthPreferences`, como todos.
+  optional double load_doubt_threshold_v2 = 15;
+}
+
+// Un peso de disco del inventario: el `DiscSpec` de `:core:model`. Lleva el prefijo porque los mensajes de todos
+// los ficheros del paquete `lectio` comparten nombres, y en Java todos acaban en `app.lectio.core.datastore`: un
+// `Disc` a secas es un nombre que cualquier otro fichero puede querer.
+//
+// Lo que no se ha medido no se escribe, y su ausencia es la única forma de decirlo: un 0 escrito se leería como un
+// color —el 0 es el negro transparente— o como una medida.
+message StrengthDisc {
+  // Sin el peso o sin la cuenta, el disco se descarta al leerlo: rellenar cualquiera de los dos sería inventar un
+  // disco que el usuario no tiene.
+  optional double weight_kg = 1;
+  optional int32 count = 2;  // cuántos hay en total; por lado caben count / 2
+  optional string color_name = 3;  // el nombre que le da el usuario; ausente o "" es sin nombrar
+  optional int32 color_argb = 4;  // el color de su foto; ausente es sin fotografiar
+  optional int32 diameter_mm = 5;  // ausente es sin medir
+  optional int32 thickness_mm = 6;  // ausente es sin medir
+}

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      El SEGUNDO y último módulo del proyecto que puede traer INTERNET (CLAUDE.md, regla 7), detrás de
+      :qgen:remote. Lo pide el enlace con el servicio de la fuerza del PC del usuario (fase 12, G802;
+      pc/fuerza/protocol.md): el directo de la sesión que se graba y la subida de la grabación entera.
+
+      usesCleartextTraffic: el servicio del PC solo habla http, en casa (http://192.168.1.20:11435), y Android
+      bloquea el texto en claro por defecto desde la API 28. Un network_security_config no sabe nombrar rangos
+      de direcciones, así que el permiso vale para toda la app, igual que el de :qgen:remote.
+
+      La barrera de verdad no está aquí, sino en el código: antes de CADA petición y de CADA conexión,
+      OkHttpStrengthPcLink comprueba RemoteEndpoint.isLanHttp —http y un host de la red local por su forma, sin
+      resolver ningún nombre— y, si no lo es, no abre nada. Tampoco usa el proxy del sistema ni sigue
+      redirecciones.
+
+      OkHttp, el cliente de este módulo, también declara INTERNET en el manifiesto de su okhttp-android (con un
+      inicializador de androidx.startup). NetworkPermissionOriginTest, en :app, lo admite solo si este módulo es
+      también origen del permiso: la biblioteca de un módulo de red, nunca una que llegue por otro camino.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application android:usesCleartextTraffic="true" />
+
+</manifest>

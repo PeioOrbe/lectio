@@ -16,6 +16,8 @@ import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.TextSource
 import app.lectio.core.model.UserPreferences
 import app.lectio.data.export.SessionCsv
+import app.lectio.data.export.StrengthBackup
+import app.lectio.data.export.StrengthExport
 import app.lectio.data.library.FileTextRepository
 import app.lectio.domain.BaselineRounds
 import app.lectio.domain.BodyWordMap
@@ -188,7 +190,7 @@ class PagesReadBeforeGatesTest {
     /** `read_in_pages_before` de cada fila de `sessions.csv`, por su `session_id`, con el exportador de verdad. */
     private suspend fun lastColumnOfSessionsCsv(): Map<String, String> {
         val out = ByteArrayOutputStream()
-        RoomDataExporter(db, timingDb, clock, appVersionCode = 1).writeTo(out, ExportFormat.SESSIONS_CSV)
+        RoomDataExporter(db, timingDb, NoStrength, clock, appVersionCode = 1).writeTo(out, ExportFormat.SESSIONS_CSV)
         val lines = String(out.toByteArray(), Charsets.UTF_8).lines().filter { it.isNotEmpty() }
         val column = SessionCsv.HEADER.indexOf("read_in_pages_before")
         lines.first().split(',')[column] shouldBe "read_in_pages_before"
@@ -263,4 +265,20 @@ class PagesReadBeforeGatesTest {
             }
         }
     }
+}
+
+/**
+ * Sin fuerza: esta prueba lee `sessions.csv`, y el exportador pide de dónde sale la fuerza (fase 12) sin valor por
+ * defecto.
+ */
+private object NoStrength : StrengthBackup {
+    override suspend fun read() = StrengthExport()
+
+    override suspend fun sessionIds() = emptySet<String>()
+
+    override suspend fun latestActivityAt(): Instant? = null
+
+    override suspend fun <R> withinTransaction(block: suspend () -> R): R = block()
+
+    override suspend fun write(plan: StrengthExport): Map<String, Int> = error("esta prueba no restaura")
 }

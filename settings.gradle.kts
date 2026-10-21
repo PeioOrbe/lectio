@@ -55,6 +55,9 @@ include(":engine:metrics")
 include(":engine:drills")
 // Fase 2: los limpiadores de la ingesta (docs/05 §3), en Kotlin puro; no estaba en el árbol de docs/02 §3.
 include(":engine:ingest")
+// Fase 12: las reglas de una sesión de fuerza —series, cargas, descansos, dudas, totales— en Kotlin puro
+// (docs/04 §9); no estaba en el árbol de docs/02 §3.
+include(":engine:strength")
 
 // Fase 3: los generadores de preguntas (docs/06). `api` es el contrato y el único que :domain
 // puede nombrar; `remote` y `ondevice` nacen en su fase, si nacen.
@@ -76,6 +79,10 @@ include(":data:ingest-epub")
 // Fase 3: el corpus curado empaquetado en assets (docs/02 §3, docs/06 §2).
 include(":data:corpus")
 include(":data:export")
+// Fase 12: el dueño de strength.db y de los ajustes de la fuerza; la cámara llega en la capa B (docs/09 G775).
+include(":data:strength")
+// Fase 12, capa B: el cliente del servicio del PC de la fuerza, el segundo módulo con INTERNET (docs/09 G802).
+include(":data:strength-remote")
 
 include(":feature:home")
 include(":feature:import")
@@ -95,6 +102,8 @@ include(":feature:drills")
 include(":feature:experiments")
 // Fase 11: el lector cómodo, un libro propio leído en páginas fuera de la medida (G602–G613), el módulo 45.
 include(":feature:bookreader")
+// Fase 12, capa B: las pantallas de la fuerza (docs/07 §11); hasta la capa G, solo en Lectio dev (docs/09 G761).
+include(":feature:strength")
 
 // Fase 3: el validador del JSON del corpus curado (docs/02 §3, docs/06 §2.3). Aplicación de
 // consola en JVM puro: no entra en el APK, y `lectio.quality` impide que nadie la enlace.

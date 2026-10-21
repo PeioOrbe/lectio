@@ -1,6 +1,7 @@
 package app.lectio.data.sessions
 
 import app.lectio.core.database.LectioDatabase
+import app.lectio.core.database.StrengthDatabase
 import app.lectio.core.database.TimingDatabase
 import app.lectio.core.database.entity.DeviceDiscontinuityEntity
 import app.lectio.core.database.entity.InteractionEventEntity
@@ -14,6 +15,7 @@ import app.lectio.data.export.FullJson
 import app.lectio.data.export.ResearchBundle
 import app.lectio.data.export.ResearchBundleWriter
 import app.lectio.data.export.SessionCsv
+import app.lectio.data.export.StrengthBackup
 import app.lectio.data.library.toRecord
 import app.lectio.domain.DataExporter
 import app.lectio.domain.ExportFormat
@@ -45,6 +47,12 @@ import java.time.Clock
 class RoomDataExporter(
     private val lectio: LectioDatabase,
     private val timingDb: TimingDatabase,
+    /**
+     * La fuerza (fase 12), por su puerto y no abriendo `strength.db`: esa base es de `:data:strength` (docs/09 G775).
+     * Sin valor por defecto, a propósito: un exportador construido sin decidir de dónde sale la fuerza no compila, en
+     * vez de escribir una sección vacía que diría «no hubo ninguna».
+     */
+    private val strength: StrengthBackup,
     private val clock: Clock,
     private val appVersionCode: Int,
 ) : DataExporter {
@@ -102,6 +110,8 @@ class RoomDataExporter(
             lectioSchemaVersion = LectioDatabase.VERSION,
             timingSchemaVersion = TimingDatabase.VERSION,
             appVersionCode = appVersionCode,
+            // De la propia base, como las otras dos: es el único origen de la versión de la sección de la fuerza.
+            strengthSchemaVersion = StrengthDatabase.VERSION,
         )
     }
 
@@ -161,6 +171,8 @@ class RoomDataExporter(
             // traductores de `RoomSummaryRepository`. Sin ella, restaurar reenviaría al PC los trozos ya
             // resumidos (docs/10 §145).
             summaries = summaries.allForExport().map { it.toRecord() },
+            // La fuerza (fase 12): las cinco tablas de `strength.db`, que van a los dos ficheros.
+            strength = strength.read(),
         )
     }
 

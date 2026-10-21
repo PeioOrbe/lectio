@@ -64,3 +64,25 @@ jobs:
             **/build/test-results/
             **/build/outputs/roborazzi/
           retention-days: 14
+
+  # El servicio de la fuerza del PC (pc/fuerza, contrato de la capa B de la fase 12, §5.10): sus tests de Python, sin
+  # Gradle. Leen los mismos ejemplos del protocolo que los tests de Kotlin (pc/fuerza/protocol/examples), así que un
+  # cambio en el protocolo tiene que pasar los dos trabajos.
+  pc-fuerza:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: pc/fuerza/requirements.txt
+
+      - name: Instalar las dependencias fijadas
+        run: python -m pip install -r pc/fuerza/requirements.txt
+
+      - name: Probar el servicio de la fuerza
+        run: python -m pytest pc/fuerza -q

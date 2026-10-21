@@ -45,11 +45,13 @@ Son ~35.000 palabras: lee la sección que necesites, no los doce documentos ente
 6. **Cada sesión guarda su configuración congelada.** Si añades un ajuste que
    afecta a la presentación, va también a `SessionConfigSnapshot` con su
    migración y su centinela para las filas antiguas.
-7. **Permiso `INTERNET` solo en `qgen/remote`.** El manifiesto de `app` no lo declara. Lo vigila
-   `NetworkPermissionOriginTest` (`:app`) sobre el informe del fusionado de manifiestos: `INTERNET` y
-   `usesCleartextTraffic` solo pueden llegar de `:qgen:remote`, y ningún `src/main` fuera de él abre
-   conexiones. El texto en claro vale para toda la app, así que lo que impide un `http` fuera de la red
-   local no es el manifiesto sino `RemoteEndpoint`, antes de cada pasada y de cada conexión.
+7. **Permiso `INTERNET` solo en `qgen/remote` y `data/strength-remote`.** El manifiesto de `app` no lo declara. Lo
+   vigila `NetworkPermissionOriginTest` (`:app`) sobre el informe del fusionado de manifiestos: `INTERNET` y
+   `usesCleartextTraffic` solo pueden llegar de `:qgen:remote` (el modelo de Ollama, fase 9) y de
+   `:data:strength-remote` (el servicio de la fuerza del PC, fase 12), y del `okhttp-android` que trae este último;
+   ningún `src/main` fuera de los dos abre conexiones. `CAMERA` solo llega de `:data:strength`
+   (`CameraPermissionOriginTest`). El texto en claro vale para toda la app, así que lo que impide un `http` fuera de
+   la red local no es el manifiesto sino `RemoteEndpoint`, antes de cada pasada y de cada conexión.
 8. **Línea base, transferencia y experimentos solo usan preguntas del corpus
    curado** (`docs/06` §1), nunca preguntas generadas automáticamente.
 9. **Una sesión de Claude instala o actualiza Lectio en el móvil del usuario solo con
@@ -169,7 +171,24 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-**Hoy, 21-10-2026: la fase 11 está hecha.** Es el **lector cómodo, el EPUB y la tableta**, en la rama
+**Hoy, 21-10-2026: la fase 12 entra en `main`, sin cerrar.** Es el **registro de fuerza con cámara**: la tableta en
+un trípode, de frente, graba la banca, la sentadilla y las dominadas; el PC del usuario (`pc/fuerza`, Python) las
+analiza con RTMPose en la gráfica, y la tableta decide las series, las reps, la carga por el grosor de los discos y
+lo dudoso, que pregunta en el descanso. Su propia base, `strength.db` **v1**, y sus ajustes en
+`strength_settings.pb` (G758, G759); cuatro módulos, **46–49** —`:engine:strength`, `:data:strength`,
+`:data:strength-remote` (el segundo con `INTERNET`) y `:feature:strength`—. Hechas las capas **A** (datos), **B**
+(captura y enlace), **D** (la sesión en vivo), **E** (registro, clips y panel), **C1** (el detector sin calibrar) y
+**C2a** (la carga por el grosor), con su revisión. Las decisiones, **G757–G886** en `docs/09` §20 —renumeradas al
+fusionar: la fase empezó en G700 en su rama y chocaba con la 11, que llega a G756 (G760)—; la fase y su criterio, en
+`docs/08` §8. **Lo que falta, y por qué no está:** la **C2**, calibrar el detector y la carga, y la **F**, las diez
+sesiones del criterio, piden **sesiones reales tuyas** grabadas de frente con la tableta a la altura de la cadera; y
+de la **G**, la entrada «Fuerza» en el inicio y la de publicación en la tableta (`instalar.sh`, regla 9), que piden
+la tableta conectada. **Hasta entonces a la fuerza se llega solo en Lectio dev** (el acceso directo «Fuerza» de su
+icono, G761), y el detector se presenta como `uncalibrated/`: ninguna sesión que analice queda definitiva (G849).
+CI entero en local con `main` dentro: **619 suites y 6.187 tests**, 0 fallos, y los 615 de `pc/fuerza`. Antes de grabar: `pc/fuerza/instalar-acceso.ps1` otra vez en el PC (baja ~2 GB del detector), y el diámetro y el
+grosor de cada disco en «Discos y peso corporal».
+
+**El 21-10-2026, antes: la fase 11 está hecha.** Es el **lector cómodo, el EPUB y la tableta**, en la rama
 `fase-11-lector-comodo`, que sale de `main` con `movil-instalacion` dentro (PR #23) y trajo también el PR #24.
 Lo que hay, por capas: **A**, `lectio.db` **v12** —`ReadingMode.COMFORT`, marcadores y subrayados anclados al
 texto, el cuestionario del libro con alcance de capítulo, la serie, la portada y los ajustes del cómodo en el
