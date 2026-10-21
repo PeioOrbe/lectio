@@ -398,7 +398,8 @@
     <string name="strength_log_exercise_confirmed">Ejercicio confirmado</string>
     <string name="strength_log_moment_rest">en el descanso</string>
     <string name="strength_log_moment_end">al terminar</string>
-    <string name="strength_log_moment_log">en el registro</string>
+    <!-- Las dudas que abre el usuario al corregir o confirmar, en «Sesión terminada» o en el registro: lo cierto en las dos es quién. -->
+    <string name="strength_log_moment_log">por ti</string>
     <string name="strength_log_answer">%1$s %2$s: %3$s</string>
     <string name="strength_log_change">%1$s&#160;→&#160;%2$s</string>
     <string name="strength_log_value_unmeasured">sin medir</string>

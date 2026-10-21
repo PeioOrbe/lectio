@@ -338,7 +338,7 @@
     <string name="strength_log_exercise_confirmed">Exercise confirmed</string>
     <string name="strength_log_moment_rest">during the rest</string>
     <string name="strength_log_moment_end">at the end</string>
-    <string name="strength_log_moment_log">in the log</string>
+    <string name="strength_log_moment_log">by you</string>
     <string name="strength_log_answer">%1$s %2$s: %3$s</string>
     <string name="strength_log_change">%1$s&#160;→&#160;%2$s</string>
     <string name="strength_log_value_unmeasured">not measured</string>
