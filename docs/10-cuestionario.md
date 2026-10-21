@@ -1997,7 +1997,7 @@ La cabecera de este documento dice que lo no respondido se implementa con la rec
 
 ## §27 · Fuerza (fase 12)
 
-> Las decisiones que tomaste al encargar la fase 12, el 16-10-2026, en una sesión de preguntas (`docs/encargos/fase-12-fuerza.md`, §2). Ninguna tenía pregunta en este cuestionario, así que van aquí como preguntas nuevas, ya respondidas, con lo que se preguntó y lo que decidiste; no se vuelven a preguntar. Empiezan en la §200 para no chocar con las que pueda añadir la fase 11, que va en paralelo (doc. 09 G703), y la numeración es provisional hasta la capa G. Lo que se sigue de cada una, en doc. 09 §20 (G700 en adelante).
+> Las decisiones que tomaste al encargar la fase 12, el 16-10-2026, en una sesión de preguntas (`docs/encargos/fase-12-fuerza.md`, §2). Ninguna tenía pregunta en este cuestionario, así que van aquí como preguntas nuevas, ya respondidas, con lo que se preguntó y lo que decidiste; no se vuelven a preguntar. Empiezan en la §200 para no chocar con las que pueda añadir la fase 11, que va en paralelo (doc. 09 G703), y la numeración es provisional hasta la capa G. Lo que se sigue de cada una, en doc. 09 §20 (G700 en adelante). La §217 es posterior: la decidiste el 21-10-2026, con la capa C2a.
 
 **200. Dónde vive el registro de fuerza**
 Si el registro del gimnasio es una función de Lectio o una app aparte.
@@ -2028,6 +2028,8 @@ Con qué se graba y desde dónde.
 Qué discos hay y cómo se reconoce la carga en la imagen.
 
 ✅ **Decidido** (16-10-2026): **dos de cada** —5, 10, 15 y 20 kg—: como mucho 20 + 2 × 50 = **120 kg**, cuatro discos por lado. La carga es **siempre simétrica**. Diámetros **distintos, de mayor a menor**, y grosores distintos. **Papel de color pegado** en el canto, con colores que eliges tú, para leer la carga. **La misma barra de 20 kg** en banca y sentadilla, y se recarga dentro del encuadre. **Dominadas solo con el peso corporal.**
+
+✅ **Cambiado el 21-10-2026** (§217): tus discos tienen **todos el mismo diámetro**, no distintos, y la carga se lee **por el grosor**, sin papel de color ni tarjeta de referencia.
 
 **206. El programa**
 Si se apunta antes de grabar lo que se va a hacer.
@@ -2077,12 +2079,17 @@ Qué cifras enseña el panel de la fuerza.
 **215. El criterio de aceptación**
 Cuándo se da por bueno el registro.
 
-✅ **Decidido** (16-10-2026): **en diez sesiones seguidas, como mucho una rep mal por sesión antes de la corrección, y la carga por color sin fallar nunca**. Se mide desde lo que detectó el PC frente a lo que confirmaste o corregiste, no de memoria (doc. 08 §8).
+✅ **Decidido** (16-10-2026): **en diez sesiones seguidas, como mucho una rep mal por sesión antes de la corrección, y la carga por color sin fallar nunca**. Se mide desde lo que detectó el PC frente a lo que confirmaste o corregiste, no de memoria (doc. 08 §8). Desde el 21-10-2026 la carga se lee por el grosor (§217), y el criterio no cambia: ninguna carga mal leída entre las que el detector dio por seguras, contada con `LoadAudit` sobre lo que revises en «Las cargas de hoy» (doc. 04 §9.9).
 
 **216. Las maquetas**
 Cuál de las variantes de cada pantalla se construye (lienzo «Lectio · fuerza», con la tableta en vertical).
 
-✅ **Decidido** (16-10-2026, «Elijo lo que recomiendas»): **en el inicio, la tarjeta «Fuerza»** (A); **durante la serie, el recuento con el ejercicio y la carga** (B); **entre series, el resultado arriba y el descanso abajo** (A); y **el panel por ejercicio** (A). El resto de las pantallas —la sección con el encuadre, el PC y la batería; grabar sin PC; la duda en el descanso; al parar; el registro de una sesión; y los discos, sus colores y el peso corporal—, aprobadas como estaban.
+✅ **Decidido** (16-10-2026, «Elijo lo que recomiendas»): **en el inicio, la tarjeta «Fuerza»** (A); **durante la serie, el recuento con el ejercicio y la carga** (B); **entre series, el resultado arriba y el descanso abajo** (A); y **el panel por ejercicio** (A). El resto de las pantallas —la sección con el encuadre, el PC y la batería; grabar sin PC; la duda en el descanso; al parar; el registro de una sesión; y los discos, sus colores y el peso corporal—, aprobadas como estaban. La de los discos la rehízo la capa C2a sin colores ni foto (§217, doc. 07 §11.10).
+
+**217. La carga sin colores**
+Si la carga se puede leer sin pegar papel de color en los discos.
+
+✅ **Decidido: por el grosor, sin papel ni tarjeta** (21-10-2026). Lo pediste así: «lo de poner colores a los discos me da pereza», «los discos, si los pongo uno encima del otro, son iguales; lo único que cambia es el grosor» y «haz de la mejor forma posible para que detecte el peso de los discos». Así que todos tus discos tienen **el mismo diámetro** —no distintos, como decía la §205— y la carga se lee **por el ancho del canto de cada pila**, con ese diámetro como regla. Lo que te pide: **medir una vez el diámetro y el grosor de cada disco**, en «Discos y peso corporal». Sin calibrar casi nunca estará seguro de una carga nueva, y la preguntará; de que los discos no han cambiado desde la serie anterior se espera, por geometría y sin ninguna sesión real que lo confirme 🟦, que lo esté a menudo, y entonces la arrastra sin preguntar. Lo que se sigue, en doc. 09 G796–G828.
 
 ---
 
