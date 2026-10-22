@@ -463,8 +463,10 @@ private fun ResumeFrame(
  * se quedó, que es un lugar en el libro —«La memoria · página 132 de 300 · 44 %»— porque los dos botones aterrizan
  * en la palabra del marcador y no al principio de un trozo. Un lugar, no un resultado: ningún WPM.
  *
- * Los dos botones son los de la ficha: «Seguir leyendo» abre las páginas y «Entrenar», con su icono, el RSVP de
- * corrido. Van en un [FlowRow] (G672): con la letra grande no caben uno al lado del otro y el segundo baja.
+ * Los dos botones son los de la ficha: «Seguir leyendo» abre las páginas y «Entrenar en RSVP», con su icono, el RSVP
+ * de corrido —«en RSVP» porque «Entrenar» a secas es también la tarjeta del programa, dos tarjetas más arriba, y
+ * llevan a sitios distintos (G903)—. Van en un [FlowRow] (G672): con la letra grande no caben uno al lado del otro
+ * y el segundo baja.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

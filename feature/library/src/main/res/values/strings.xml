@@ -176,9 +176,9 @@
     -->
     <string name="library_continue_reading">Seguir leyendo</string>
     <string name="library_start_reading">Empezar a leer</string>
-    <string name="library_detail_train">Entrenar</string>
-    <string name="library_detail_buttons_note">«Seguir leyendo» abre las páginas del libro; «Entrenar», el RSVP de corrido. Los dos siguen en la misma palabra.</string>
-    <string name="library_detail_buttons_note_start">«Empezar a leer» abre las páginas del libro; «Entrenar», el RSVP de corrido. Los dos empiezan en la misma palabra.</string>
+    <string name="library_detail_train">Entrenar en RSVP</string>
+    <string name="library_detail_buttons_note">«Seguir leyendo» abre las páginas del libro; «Entrenar en RSVP», el RSVP de corrido. Los dos siguen en la misma palabra.</string>
+    <string name="library_detail_buttons_note_start">«Empezar a leer» abre las páginas del libro; «Entrenar en RSVP», el RSVP de corrido. Los dos empiezan en la misma palabra.</string>
     <string name="library_read_in_pages">Leer en páginas</string>
     <string name="library_read">Leer</string>
     <string name="library_chapters">Capítulos</string>

@@ -24,7 +24,7 @@
     -->
     <string name="home_continue_title">Seguir leyendo</string>
     <string name="home_continue_pages">Seguir leyendo</string>
-    <string name="home_continue_train">Entrenar</string>
+    <string name="home_continue_train">Entrenar en RSVP</string>
     <string name="home_continue_chunk">Trozo %1$d de %2$d</string>
     <string name="home_continue_chunk_chapter">%1$s · trozo %2$d de %3$d</string>
     <!--
