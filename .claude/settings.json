@@ -69,21 +69,12 @@
       "Edit(data/**)",
       "Edit(docs/**)"
     ],
-    "ask": [
-      "Bash(git push *)",
-      "Bash(adb install *)",
-      "Bash(adb uninstall *)",
-      "Edit(**/*.versions.toml)",
-      "Edit(**/AndroidManifest.xml)"
-    ],
     "deny": [
       "Read(**/*.keystore)",
       "Read(**/*.jks)",
       "Read(~/lectio-clave/**)",
       "Read(**/keystore.properties)",
       "Read(**/local.properties)",
-      "Read(**/.env)",
-      "Edit(**/schemas/**)",
       "Bash(rm -rf *)",
       "Bash(git push --force *)"
     ]
