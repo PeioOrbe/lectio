@@ -527,8 +527,11 @@ class MotionAnalyzer:
 
     def _around(self, pts: int, read: Callable[[Observation], float | None]) -> float | None:
         """La mediana de lo que `read` da en los fotogramas a `mark_frames` del instante `pts`, el suyo incluido; None
-        si en ninguno hay nada."""
-        span = self._settings.mark_frames * MICROS / self._settings.analysis_fps + 1.0
+        si en ninguno hay nada. La ventana mide medio fotograma más que eso, porque los instantes de los fotogramas de
+        la cámara no van exactos —la sesión larga del usuario los lleva a 66,6–66,8 ms a 15 fps— y con la ventana
+        justa el vecino se quedaba fuera a ratos, y la mediana de dos valores es su media: una marca de arriba se
+        decidía por un fotograma y medio."""
+        span = (self._settings.mark_frames + 0.5) * MICROS / self._settings.analysis_fps
         values = [value for o in self._history if abs(o.pts - pts) <= span for value in (read(o),) if value is not None]
         return statistics.median(values) if values else None
 

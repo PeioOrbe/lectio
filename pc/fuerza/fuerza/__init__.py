@@ -9,7 +9,7 @@ nada a ninguna parte y no toca Ollama. Con `serve --replay`, el modo de prueba (
 eventos de un guion, sin mirar el vídeo: sirve para probarla sin detector y no mide nada.
 """
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 # Lo que contesta `GET /v1/hello` (`protocol.md` §2.2): el nombre distingue este servicio de cualquier otro que
 # escuche en el puerto, y `PROTOCOL` cambia solo cuando un cambio rompe a uno de los dos lados.
