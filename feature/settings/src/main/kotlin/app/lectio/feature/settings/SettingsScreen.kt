@@ -45,6 +45,7 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TimingModeId
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.ui.claim.ClaimNote
+import app.lectio.core.ui.layout.contentSideMargin
 import app.lectio.domain.ExportFormat
 import app.lectio.domain.RestoreNotice
 import app.lectio.domain.RestoreReport
@@ -100,7 +101,7 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = contentSideMargin(16.dp), vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(stringResource(I18nR.string.settings_comparability_note), style = MaterialTheme.typography.bodySmall)
