@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.TextGenre
+import app.lectio.core.ui.layout.contentSideMargin
 import app.lectio.core.ui.text.genreLabel
 
 /**
@@ -72,7 +73,7 @@ private fun PasteForm(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = contentSideMargin(16.dp), vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         run {

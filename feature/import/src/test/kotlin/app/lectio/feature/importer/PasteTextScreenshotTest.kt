@@ -50,6 +50,29 @@ class PasteTextScreenshotTest {
         )
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun formularioConTextoPegadoEnLaTableta() {
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                PasteTextScreen(
+                    state = PasteTextUiState(
+                        title = "Un texto",
+                        text = "La casa es grande. Tiene un jardín con dos árboles.",
+                        approxWords = 10,
+                    ),
+                    onIntent = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/paste_text_tablet.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
     /**
      * Un texto largo pegado: el campo del cuerpo está acotado por arriba, así que rueda por dentro y
      * «Guardar y leer» sigue a la vista. Sin el tope el campo crecía con el texto y el botón quedaba muy
@@ -109,3 +132,6 @@ class PasteTextScreenshotTest {
         }.joinToString(" ")
     }
 }
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

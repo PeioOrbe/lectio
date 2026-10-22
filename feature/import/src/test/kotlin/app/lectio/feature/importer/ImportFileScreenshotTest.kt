@@ -48,6 +48,20 @@ class ImportFileScreenshotTest {
         ),
     )
 
+    /** La misma en la tableta: la rejilla de miniaturas usa el ancho entero, con más páginas por fila (G901). */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun paginasConMiniaturasEnLaTableta() = capture(
+        "import_pages_tablet",
+        ImportStep.Pages(
+            PageSelection.typed(PageSelectionUi(pageCount = 52), "1-3, 5").copy(
+                thumbnailsAvailable = true,
+                // la 6 aún sin dibujar: la rejilla la pide al aparecer
+                thumbnails = (0..4).associateWith(::page),
+            ),
+        ),
+    )
+
     @Test
     fun paginasSinMiniaturasYRangoMalEscrito() = capture(
         "import_pages_no_thumbnails",
@@ -185,3 +199,6 @@ class ImportFileScreenshotTest {
         const val TEXT_GREY = 0xFF8A8A8A
     }
 }
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

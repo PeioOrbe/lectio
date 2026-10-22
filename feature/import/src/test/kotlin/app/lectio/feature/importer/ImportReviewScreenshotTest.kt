@@ -40,6 +40,17 @@ class ImportReviewScreenshotTest {
         )
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun revisionCompletaEnLaTableta() {
+        show(review)
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/import_review_tablet.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
     /** Recalculando tras apagar un limpiador: la barra va con su rótulo (docs/07 §10). */
     @Test
     fun revisionRecalculando() {
@@ -167,3 +178,6 @@ class ImportReviewScreenshotTest {
         const val PHONE = "es-rES-w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav"
     }
 }
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"
