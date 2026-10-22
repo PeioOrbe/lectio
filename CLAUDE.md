@@ -171,6 +171,31 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
+**Hoy, 22-10-2026, más tarde: la C2, segunda entrega — la técnica como medida, sin juzgarla** (G914–G918 en `docs/09`
+§20; las reglas en `docs/04` §9.11; la pantalla en `docs/07` §11.12). El detector rellena los cuatro atributos de cada rep
+que iban a null desde la capa A: **el recorrido y la velocidad media de la subida**, en centímetros solo con **el disco
+de 20 kg en los soportes como escala** (su diámetro de la cabecera sobre la altura en píxeles de sus pilas,
+`DiscReader.mm_per_px`; sin ese disco con su diámetro, null), y **las dos marcas**: arriba en los tres ejercicios
+(sentadilla: la cadera de vuelta a su altura de pie; banca: los brazos extendidos; dominadas: la nariz sobre la línea de
+las muñecas) y abajo solo en las dominadas (los brazos extendidos), null en sentadilla y banca porque de frente no se
+ven. Todas las cifras son 🟦 y entran en el `thresholdsHash`; el servicio pasa a **0.3.1**, desplegado en el PC desde la
+pestaña del terminal, y reanalizó las dos grabaciones: las mismas 39 y 4 reps en los mismos instantes, **ni un
+centímetro** (las cabeceras van sin el diámetro de los discos) y las marcas: en las dominadas, las dos «arriba no» son
+las dos parciales que el usuario contó; en las 25 sentadillas, 20 «sí» y 5 «no» —la primera de cada serie, en la que
+el usuario abre los pies tras salir del rack y la cadera queda más baja que al salir, y la rep partida por un tirón—.
+La tableta no cambia de esquema: `SessionLog` da cada rep con su velocidad y su recorrido (solo con la escala congelada)
+y cada serie con la media del recorrido y cuántas reps llegaron arriba y abajo; en el registro, **«Reps» despliega las
+de una serie** —«Rep 3 · bajada 1,2 s · subida 0,8 s · 41 cm/s · recorrido 52 cm · arriba sí · abajo sin medir»— y
+«N completas» sigue pidiendo las dos marcas, así que en banca y sentadilla se dice «arriba 5 de 5 · abajo sin medir».
+Un defecto que solo las grabaciones reales enseñaron: la ventana de la mediana de cada instante medía un fotograma
+justo y los de la cámara bailan; va a fotograma y medio (0.3.1). **Sin tocar**: las confianzas, su umbral y la
+ventana de la escala del torso (G913). **Los centímetros no se dan por buenos hasta la tercera sesión**, con la
+cámara a la altura de la cadera y el diámetro de los discos en «Discos y peso corporal»: la escala es la del plano de
+los soportes, y quien se aparta de ellos sale algo largo (G914). Probado lo tocado: `pc/fuerza` entero (631 tests),
+`:engine:strength` (245, Kover), `:feature:strength` (231, capturas regrabadas y una nueva), `:data:export` (191),
+`:core:i18n` (17), detekt y ktlint. La tableta sigue con la v5 de publicación: lo de esta entrega llega a ella con la
+próxima instalación.
+
 **Hoy, 22-10-2026, la fuerza: las dos primeras sesiones reales y la C2, primera entrega** (G909–G913 en `docs/09`
 §20; las reglas en `docs/04` §9.10). El usuario grabó dos sesiones con la tableta **en el suelo** y las sentadillas de
 espaldas: el detector de la C1 dio las 25 sentadillas más 8 que no lo eran (sacar y devolver la barra) y ninguna de
