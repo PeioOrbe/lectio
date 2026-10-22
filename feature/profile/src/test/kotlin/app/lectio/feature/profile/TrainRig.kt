@@ -49,7 +49,7 @@ import kotlinx.coroutines.flow.flowOf
  *   alta que ningún barrido había aplicado todavía. Null si no hay ninguna pendiente.
  */
 internal class TrainRig(
-    private val prefs: UserPreferences = UserPreferences(),
+    prefs: UserPreferences = UserPreferences(),
     fatigueStreak: Int = 0,
     private val streakAfterSweep: Int? = null,
 ) {
@@ -59,10 +59,15 @@ internal class TrainRig(
 
     val sessions = TrainSessions(onSweep = { streakAfterSweep?.let { streak = it } })
     private val texts = OneText()
-    private val settings = object : SettingsRepository {
-        override val preferences: Flow<UserPreferences> = flowOf(prefs)
 
-        override suspend fun update(transform: (UserPreferences) -> UserPreferences) = error("no se escribe")
+    /** Los ajustes guardados: «Entrenar» solo escribe el libro elegido. */
+    val stored = MutableStateFlow(prefs)
+    private val settings = object : SettingsRepository {
+        override val preferences: Flow<UserPreferences> = stored
+
+        override suspend fun update(transform: (UserPreferences) -> UserPreferences) {
+            stored.value = transform(stored.value)
+        }
     }
     private val profiles = object : ProfileRepository by untouched<ProfileRepository>() {
         override suspend fun get(id: String): UserProfileRecord =

@@ -129,6 +129,14 @@ data class UserPreferences(
      * cualquier otro. No va a [SessionConfigSnapshot]: la sesión guarda su propio `planKind`.
      */
     val defaultSessionKind: SessionPlanKind = SessionPlanKind.FULL,
+    /**
+     * El texto con que «Entrenar» prefiere entrenar, elegido en su menú; null es «sin elegir», y entonces los
+     * pasos leen el de «Seguir leyendo» como siempre (`PlanTrainingSession`, «El libro elegido»). Es una
+     * preferencia y no una condición: lo que ese texto no pueda dar lo leen otros. Un id que ya no es
+     * candidato —terminado, quitado o reservado— vale lo mismo que null. No va a [SessionConfigSnapshot]: no
+     * cambia cómo se presenta un texto, y cada paso ya guarda el texto y el trozo que leyó.
+     */
+    val trainingTextId: String? = null,
     // --- retención diferida (fase 7, docs/06 §7, docs/10 §93c, §94b, §96d y §141b) ---
     /**
      * Si se programan las sondas de retención **diferidas**: la de 24 h y la de 7 días, las dos que

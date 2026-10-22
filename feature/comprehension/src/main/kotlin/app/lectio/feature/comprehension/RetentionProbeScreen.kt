@@ -23,6 +23,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.ui.layout.contentSideMargin
 import app.lectio.domain.ProbeUnmeasuredReason
 import app.lectio.domain.ProbeUnusableReason
 import app.lectio.domain.RetentionCurvePoint
@@ -56,7 +57,7 @@ fun RetentionProbeScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = contentSideMargin(24.dp), vertical = 16.dp),
         ) {
             when (state) {
                 RetentionProbeUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))

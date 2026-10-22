@@ -196,6 +196,21 @@ los soportes, y quien se aparta de ellos sale algo largo (G914). Probado lo toca
 `:core:i18n` (17), detekt y ktlint. La tableta sigue con la v5 de publicación: lo de esta entrega llega a ella con la
 próxima instalación.
 
+**Hoy, 22-10-2026, al final: los siete flecos del cierre de la fase 11 están arreglados** en `ejercicios-campayo`,
+encima de las pantallas de la tableta y sin instalar en ningún dispositivo: importar y pegar llevan a la **ficha del
+texto** y no al RSVP de corrido, y atrás vuelve a donde se empezó (G902); el botón del RSVP se llama **«Entrenar en
+RSVP»** en la tarjeta de seguir y en la ficha, para no confundirlo con el «Entrenar» del programa (G903); un subrayado
+con nota lleva un punto donde acaba (G904); un título que viene del nombre del fichero pierde los guiones bajos, y la
+portada generada encoge la letra para que quepa su palabra más larga (G905); el epígrafe va sin guiones (G906); tocar
+una hoja, o hacer algo en ella, sujeta la pantalla como tocar la página (G907); y cerrar «Aa» con un cambio que no
+repagina, sin sesión abierta, reinicia la visita (G908). Las decisiones, **G902–G908** en `docs/09` §23; la lista de
+la fase 11 en `docs/08` §8 dice cuál se resolvió y cuál sigue: el renglón justificado que Android encoge. Probado lo
+tocado, en local: los tests de los nueve módulos, detekt y ktlint, y las capturas del inicio, la biblioteca y el lector
+regrabadas por la etiqueta nueva (once PNG), con las del lector cómodo y las de importar sin cambios. **Nada de esto se
+ha visto en la tableta.** La **restauración con una copia diaria real** de la tableta en el emulador **no se hizo**: la
+SM-X620 no estuvo conectada por USB en toda la tarde. Sigue pendiente, y es lo primero al enchufarla: traer
+`Documents/Lectio` con `adb pull` —solo leer, nunca instalar— y restaurar el `lectio-full.json` en el emulador.
+
 **Hoy, 22-10-2026, la fuerza: las dos primeras sesiones reales y la C2, primera entrega** (G909–G913 en `docs/09`
 §20; las reglas en `docs/04` §9.10). El usuario grabó dos sesiones con la tableta **en el suelo** y las sentadillas de
 espaldas: el detector de la C1 dio las 25 sentadillas más 8 que no lo eran (sacar y devolver la barra) y ninguna de
@@ -208,6 +223,20 @@ pantalla. **Sin tocar, a propósito**: las confianzas (0,40–0,65 frente al umb
 sesión con la cámara a la altura de la cadera. Pulido también lo que se vio al conectar: el `README` del servicio
 explica el interruptor de Windows que bloqueaba la wifi («Bloquear todas las conexiones entrantes» de la red privada).
 Probado lo tocado: `pc/fuerza` entero (621 tests), `:feature:strength` y `:data:strength-remote` con detekt y ktlint.
+
+**Hoy, 22-10-2026: las pantallas que no miden usan el ancho de la tableta**, en `ejercicios-campayo` (Lectio 0.5),
+fusionada por avance ese mismo día desde la rama en que se hizo, `claude/vigorous-blackburn-55f737`; **no está en
+`main` ni instalada**.
+Una columna de 720 dp centrada para Ajustes, «Entrenar», el perfil, el anfitrión de la sesión, los cuestionarios, la
+fatiga, los resúmenes, la pestaña de sesiones, el preregistro y el informe, pegar un texto y la revisión de importar;
+dos columnas para el inicio, las tarjetas iguales del panel y la lista de experimentos (`contentSideMargin` y
+`WideGrid` en `:core:ui`, junto al umbral de 700 dp). Nada de lo que mide cambia —el lector RSVP, el modo 1, los
+ejercicios, la calibración, el lector cómodo y la fuerza— y **en el móvil no cambia ni un píxel**: sus capturas no se
+regrabaron y `verifyRoborazziDebug` pasa. Veinte capturas de tableta nuevas; las decisiones, **G897–G901** en `docs/09`
+§22, y las pantallas en `docs/07` §8.6. Probado en el AVD `Lectio_Tableta` con Lectio dev (inicio, panel y Ajustes).
+**Lo que queda:** verlo en la SM-X620 con Lectio dev —no estaba conectada— y llevarlo a la de publicación cuando lo
+decidas (`instalar.sh --nueva-version`, regla 9).
+
 
 **Hoy, 21-10-2026, al final: Lectio 0.3 está instalada en la tableta** (Samsung SM-X620, Android 16), la de
 publicación, con `instalar.sh --nueva-version` desde `main`: `versionCode` 3, sin `DEBUGGABLE`, etiqueta `movil-v3` en

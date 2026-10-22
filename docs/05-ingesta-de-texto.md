@@ -9,8 +9,9 @@ uso (revisión, importación, biblioteca) en `:domain`; las pantallas, en `:feat
 
 **La fase 9 (30-09-2026)** añade a la ingesta dos cosas y le quita una. Añade el **mapa de páginas** de un
 PDF, que se calcula al importar y es lo que deja decir «página 132 de 300» mientras se lee (§5.4), y que lo
-importado y lo pegado **se abran de corrido** (§4.1, doc. 07 §2.8). Le quita el **EPUB**, que el plan le
-asignaba y que salió de él al abrirla, por decisión del usuario (§2.2, doc. 10 §66).
+importado y lo pegado **se abrieran de corrido** (§4.1, doc. 07 §2.8), hasta que el 22-10-2026 pasaron a llevar
+a la **ficha del texto** (doc. 09 G902). Le quita el **EPUB**, que el plan le asignaba y que salió de él al
+abrirla, por decisión del usuario (§2.2, doc. 10 §66).
 
 **La fase 11 (16 a 21-10-2026)**, la del lector cómodo, le devuelve el **EPUB**, en su propio módulo,
 `:data:ingest-epub` (§2.2), y le añade tres cosas. Los **estilos** del texto —la cursiva, la negrita, las
@@ -671,7 +672,7 @@ vez. Se elige desde la biblioteca, en «Añadir» → «Vigilar una carpeta…»
   escaneado, uno con contraseña— sigue saliendo hasta que se descarte. «Descartar todos» los da por vistos
   en una sola escritura.
 - **Importar uno es la importación de siempre**, con su revisión, y acaba como cualquier importación:
-  abriendo lo importado de corrido (§4.1).
+  en la ficha del texto (§4.1, doc. 09 G902).
 - **Elegir otra carpeta** vacía lo visto y suelta el permiso de la anterior, después de guardar la nueva;
   volver a elegir la misma lo conserva. «Dejar de vigilar» vacía las dos cosas y suelta el permiso.
   **Permiso perdido o carpeta borrada son una sola señal**: «Lectio ya no puede leer tu carpeta vigilada»,
@@ -1249,14 +1250,14 @@ Obligatoria antes de empezar a leer. Es lo que separa esta app de un extractor c
   se recalcula o se guarda: con el editor vaciado, o con un documento cuyo cuerpo entero acabe siendo
   título, nota o bibliografía, el botón queda deshabilitado en lugar de fallar al aceptar. Al guardar, si
   el contenido ya estaba en la biblioteca se dice («Ya estaba en tu biblioteca», «Ha vuelto a tu
-  biblioteca») y se abre el lector; volver desde el lector lleva a la ficha del texto, no a la pantalla de
-  importar. **Desde la fase 9 el lector se abre de corrido** (doc. 07 §2.8): lo importado es siempre un
-  texto propio, y el trozo y la palabra los elige el marcador del libro (§5.3), que en un texto nuevo es la
-  primera palabra del primer trozo y en uno que ya estaba es donde se dejó. Hasta la fase 9 se abría el
-  primer trozo suelto, con su resumen y sus preguntas al acabarlo, y el recorrido del criterio de la fase
-  —importar un PDF y leerlo sin decidir a mano cuánto (doc. 08 §8)— se habría quedado sin hacer sin que nada
-  fallara. **Lo mismo al pegar un texto** (§2.4): el lector de corrido sustituye a la pantalla de pegar, y
-  atrás vuelve al inicio. **Guardar va entero** desde la fase 11: la fila, los estilos y la portada se
+  biblioteca») y se abre la **ficha del texto**, que sustituye a la pantalla de importar: atrás desde ella
+  vuelve a donde se empezó a importar, el inicio o la biblioteca (doc. 09 G902, 22-10-2026). Desde la ficha
+  se elige leer en páginas o en RSVP de corrido, y nada se abre ni mueve el marcador sin tocar un botón. De
+  la fase 9 al 22-10-2026 se abría el lector de corrido (doc. 07 §2.8), con el trozo y la palabra que
+  eligiera el marcador del libro (§5.3), y antes de la fase 9, el primer trozo suelto, con su resumen y sus
+  preguntas al acabarlo; el recorrido del criterio de la fase 9 —importar un PDF y leerlo sin decidir a mano
+  cuánto (doc. 08 §8)— sigue a un toque de la ficha. **Lo mismo al pegar un texto** (§2.4): la ficha
+  sustituye a la pantalla de pegar, y atrás vuelve a donde se empezó. **Guardar va entero** desde la fase 11: la fila, los estilos y la portada se
   escriben aunque se salga de la pantalla en ese momento, y si los estilos o la portada fallan, el texto
   queda guardado igual y un aviso lo dice —«no se pudo guardar todo lo que lo acompaña (el formato o la
   portada)»—; importar otra vez el mismo fichero lo vuelve a intentar (doc. 03 §2.1). Una portada que no se

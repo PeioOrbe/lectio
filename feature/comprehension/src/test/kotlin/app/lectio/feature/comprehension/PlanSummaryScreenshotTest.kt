@@ -65,6 +65,13 @@ class PlanSummaryScreenshotTest {
         capture("adjustment_plan_full", full())
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET_TALL)
+    fun laCompletaConElParElCampoVisualCensuradoYLaRetencionEnLaTableta() {
+        capture("adjustment_plan_full_tablet", full())
+    }
+
     @Test
     fun laCompletaConLetraGrande() {
         capture("adjustment_plan_full_large_font", full(), fontScale = LARGE_FONT_SCALE)
@@ -103,3 +110,6 @@ class PlanSummaryScreenshotTest {
         capture("adjustment_plan_short", state)
     }
 }
+
+/** La tableta en vertical, alargada: la de las capturas de la biblioteca. */
+private const val TABLET_TALL = "es-rES-w900dp-h2400dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

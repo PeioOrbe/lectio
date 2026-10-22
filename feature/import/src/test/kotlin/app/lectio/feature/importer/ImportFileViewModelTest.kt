@@ -618,8 +618,8 @@ class ImportFileViewModelTest : StringSpec({
                 importer.saveOutcome = { outcome }
                 val vm = reviewing(importer)
                 vm.onIntent(ImportFileIntent.Start)
-                vm.events.first() shouldBe ImportFileEvent.OpenReader("t1", outcome.firstChunk?.id, notice)
-                vm.review.saving shouldBe true // hasta que se abre el lector: un segundo toque no guarda dos veces
+                vm.events.first() shouldBe ImportFileEvent.Saved("t1", notice)
+                vm.review.saving shouldBe true // hasta que se sale a la ficha: un segundo toque no guarda dos veces
                 // el texto está guardado: no se dice «No se pudo guardar el texto» aunque falte su formato
                 vm.review.failure shouldBe null
             }
@@ -654,7 +654,7 @@ class ImportFileViewModelTest : StringSpec({
             vm.onIntent(ImportFileIntent.ExtractPages)
             marked shouldBe emptyList() // revisar no es importar: cancelar aquí lo deja como nuevo
             vm.onIntent(ImportFileIntent.Start)
-            vm.events.first().shouldBeInstanceOf<ImportFileEvent.OpenReader>()
+            vm.events.first().shouldBeInstanceOf<ImportFileEvent.Saved>()
             marked shouldContainExactly listOf(WATCHED_ID)
         }
         // que no se pueda anotar no deshace lo guardado ni impide abrirlo: se registra
@@ -664,7 +664,7 @@ class ImportFileViewModelTest : StringSpec({
             vm.begin(ImportSamples.URI)
             vm.onIntent(ImportFileIntent.ExtractPages)
             vm.onIntent(ImportFileIntent.Start)
-            vm.events.first() shouldBe ImportFileEvent.OpenReader("t1", null, null)
+            vm.events.first() shouldBe ImportFileEvent.Saved("t1", null)
             vm.review.failure shouldBe null
             warnings.single().message shouldBe "disco lleno"
         }
@@ -681,7 +681,7 @@ class ImportFileViewModelTest : StringSpec({
             vm.onIntent(ImportFileIntent.Picked(OTHER_URI))
             vm.onIntent(ImportFileIntent.ExtractPages)
             vm.onIntent(ImportFileIntent.Start)
-            vm.events.first().shouldBeInstanceOf<ImportFileEvent.OpenReader>()
+            vm.events.first().shouldBeInstanceOf<ImportFileEvent.Saved>()
             importer.saved.size shouldBe 1
             marked shouldBe emptyList()
         }

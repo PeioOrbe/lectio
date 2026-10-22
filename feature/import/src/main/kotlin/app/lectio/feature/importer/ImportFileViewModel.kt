@@ -572,8 +572,8 @@ class ImportFileViewModel internal constructor(
             attempt { importer.save(review, snapshot, form.details(snapshot.suggestedGenre)) }
                 .onSuccess { outcome ->
                     markWatchedSeen()
-                    // sigue en «guardando» mientras se abre el lector: un segundo toque no guarda dos veces
-                    _events.send(ImportFileEvent.OpenReader(outcome.text.id, outcome.firstChunk?.id, notice(outcome)))
+                    // sigue en «guardando» mientras se sale a la ficha: un segundo toque no guarda dos veces
+                    _events.send(ImportFileEvent.Saved(outcome.text.id, notice(outcome)))
                 }.onFailure {
                     updateReview { it.copy(saving = false, failure = ReviewFailure.SAVE) }
                 }

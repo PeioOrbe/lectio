@@ -36,6 +36,7 @@ import app.lectio.core.model.ExperimentMetric
 import app.lectio.core.model.PredictedOutcome
 import app.lectio.core.model.PredictionDirection
 import app.lectio.core.ui.claim.ClaimNote
+import app.lectio.core.ui.layout.contentSideMargin
 import app.lectio.core.ui.text.genreLabel
 import app.lectio.domain.ChunkFitNote
 import app.lectio.domain.ExperimentSlotProblem
@@ -93,7 +94,7 @@ fun RunScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(horizontal = contentSideMargin(16.dp), vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (val content = state.content) {

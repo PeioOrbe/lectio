@@ -165,9 +165,9 @@
     -->
     <string name="library_continue_reading">Continue reading</string>
     <string name="library_start_reading">Start reading</string>
-    <string name="library_detail_train">Train</string>
-    <string name="library_detail_buttons_note">“Continue reading” opens the book’s pages; “Train”, the continuous RSVP. Both pick up at the same word.</string>
-    <string name="library_detail_buttons_note_start">“Start reading” opens the book’s pages; “Train”, the continuous RSVP. Both start at the same word.</string>
+    <string name="library_detail_train">Train in RSVP</string>
+    <string name="library_detail_buttons_note">“Continue reading” opens the book’s pages; “Train in RSVP”, the continuous RSVP. Both pick up at the same word.</string>
+    <string name="library_detail_buttons_note_start">“Start reading” opens the book’s pages; “Train in RSVP”, the continuous RSVP. Both start at the same word.</string>
     <string name="library_read_in_pages">Read in pages</string>
     <string name="library_read">Read</string>
     <string name="library_chapters">Chapters</string>

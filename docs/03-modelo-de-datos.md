@@ -1457,6 +1457,7 @@ message UserSettings {
   // ejercicios y sesiones de entrenamiento (fase 6): NO se congelan en la sesión
   optional int32 eye_distance_cm = 90;     // 0 = sin introducir; 20–80 (doc. 10 §115)
   optional SessionKindProto default_session_kind = 91; // FULL; solo FULL o SHORT
+  optional string training_text_id = 92;   // ausente = sin elegir (22-10-2026, doc. 07 §7)
 
   // retención diferida (fase 7, doc. 06 §7): NO se congelan en la sesión. Del 104 al 109 quedan
   // libres para el resto de la fase 7; libres, no `reserved` (ver abajo)
@@ -1517,6 +1518,8 @@ message NaturalTiming {
 Tampoco se congelan `chunk_min_words` ni `chunk_max_words` (fase 2), y por una razón distinta de las demás: **no cambian la presentación**. El tamaño del trozo decide dónde se corta el texto, no cómo se muestra, y cada segmento guarda ya sus propias palabras (`text_segment.wordCount`), que es lo que el análisis compara. Además, un libro conserva el tamaño con que se troceó mientras tenga trozos leídos (§2.1), así que la sesión no podría prometer que el suyo es el de sus ajustes. Por eso la pantalla de Ajustes tampoco les pone el aviso de comparabilidad (doc. 07 §9).
 
 Ni `eye_distance_cm` ni `default_session_kind` (fase 6) se congelan en la sesión, y por lo mismo: no cambian cómo se presenta un texto. La distancia se guarda en cada resultado de campo visual (`drill_result.eyeDistanceCm`, §2.8) y la sesión guarda su propio `planKind`. `SessionKindProto` sigue el orden de `SessionPlanKind` desplazado por el 0 sin especificar, como los otros enums. `coherent()` deja la distancia en 0 o entre 20 y 80 cm —una negativa no se ha introducido; una fuera del intervalo se acota— y la sesión por defecto en `FULL` o `SHORT`: cualquier otra clase, que «Entrenar» no sabe ofrecer, vuelve a `FULL`. Los límites están en `EyeDistanceLimits` (`:core:model`).
+
+`training_text_id` (22-10-2026) es el libro que se eligió en el menú de «Entrenar» (doc. 07 §7). Tampoco se congela: no cambia la presentación, y cada paso guarda el texto que leyó. **Ausente es «sin elegir»** y no se escribe nunca vacío, porque `""` se leería como un identificador. Un identificador que ya no es candidato no se corrige al leerlo: el plan lo trata como sin elegir, y así un ajuste no cambia por mirar la biblioteca.
 
 **La retención diferida (fase 7, el grupo 100).** Cuatro campos, y ninguno se congela en la sesión, por lo mismo que los dos de arriba: **no cambian cómo se presenta un texto**, y el precedente exacto es el de la fase 6 —la sesión que «Entrenar» ofrece primero y la distancia a la pantalla, en el párrafo anterior y en doc. 07 §9, donde tampoco llevan el aviso de comparabilidad—. Lo que estos cuatro deciden es si **después** se vuelve a medir y a qué hora se avisa, no cómo se leyó; y lo que hace falta para leer una medida de retención dentro de dos años ya está dentro de la medida: cada fila de `retention_probe` (§2.5) guarda su ventana, su `scheduledFor` y su `completedAt`, el retraso sale de esa diferencia y no del nominal (doc. 06 §7), y el plazo nominal de cada ventana vive en `:engine:metrics`, no en un ajuste que se pudiera cambiar. La regla 6 se cumple pensándolo y descartándolo, no callándolo.
 

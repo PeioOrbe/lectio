@@ -15,19 +15,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 /**
  * Importar un fichero (docs/05 §1). Sin [uri], abre al entrar el selector del sistema con PDF, EPUB,
  * texto y Markdown, y cancelarlo vuelve atrás. Con [uri], un fichero compartido desde otra app (§2.4),
- * empieza directamente. Al guardar abre el lector en el primer trozo ([onOpenReader] recibe su
- * `segmentId`, null en un texto sin trozos).
+ * empieza directamente. Al guardar avisa con [onSaved], que recibe el identificador del texto: adónde ir
+ * después lo decide quien navega (la ficha del texto, G902).
  */
 @Composable
 fun ImportFileRoute(
     uri: String?,
-    onOpenReader: (textId: String, segmentId: String?) -> Unit,
+    onSaved: (textId: String) -> Unit,
     onBack: () -> Unit,
     viewModel: ImportFileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val openReader by rememberUpdatedState(onOpenReader)
+    val saved by rememberUpdatedState(onSaved)
     val back by rememberUpdatedState(onBack)
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
@@ -52,9 +52,9 @@ fun ImportFileRoute(
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                is ImportFileEvent.OpenReader -> {
+                is ImportFileEvent.Saved -> {
                     event.notice?.let { Toast.makeText(context, noticeText(it), noticeLength(it)).show() }
-                    openReader(event.textId, event.segmentId)
+                    saved(event.textId)
                 }
             }
         }

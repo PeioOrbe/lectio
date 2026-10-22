@@ -25,6 +25,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.ui.layout.contentSideMargin
 import app.lectio.core.ui.text.levelLabel
 import java.text.NumberFormat
 import java.time.Instant
@@ -62,7 +63,7 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = contentSideMargin(16.dp), vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (state.failed) {

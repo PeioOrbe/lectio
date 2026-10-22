@@ -48,8 +48,9 @@ fun NoteEditorSheet(
     note: String?,
     onSave: (String?) -> Unit,
     onDismiss: () -> Unit,
+    onTouched: () -> Unit = {},
 ) {
-    ToolSheet(onDismiss) {
+    ToolSheet(onDismiss, onTouched) {
         NoteEditorSheetContent(quote, note, onSave, onCancel = onDismiss, autoFocus = true)
     }
 }

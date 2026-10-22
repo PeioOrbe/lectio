@@ -49,12 +49,19 @@ enum class TextFormat(val source: TextSource) {
             }
         }
 
-        /** El título por defecto: el nombre del fichero sin su extensión (`Mi libro.txt` → `Mi libro`). */
+        /**
+         * El título por defecto: el nombre del fichero sin su extensión (`Mi libro.txt` → `Mi libro`), con los
+         * guiones bajos como espacios (`mi_libro.txt` → `mi libro`, G905): un nombre sin espacios se partía por la
+         * mitad en la portada y en la ficha.
+         */
         fun titleOf(fileName: String?): String? {
             val name = fileName?.trim()?.takeIf { it.isNotEmpty() } ?: return null
             val dot = name.lastIndexOf('.')
-            return (if (dot > 0) name.substring(0, dot) else name).trim().takeIf { it.isNotEmpty() }
+            val stem = if (dot > 0) name.substring(0, dot) else name
+            return stem.replace('_', ' ').replace(WHITESPACE, " ").trim().takeIf { it.isNotEmpty() }
         }
+
+        private val WHITESPACE = Regex("\\s+")
 
         /**
          * El nombre de fichero al final del último tramo de una URI, cuando el sistema no dio el suyo.

@@ -25,6 +25,10 @@ import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.ui.claim.ClaimNote
+import app.lectio.core.ui.layout.WIDE_TWO_COLUMN_MAX_WIDTH
+import app.lectio.core.ui.layout.WideGrid
+import app.lectio.core.ui.layout.contentSideMargin
+import app.lectio.core.ui.layout.isWideWindow
 import app.lectio.core.ui.text.DrillThresholdBound
 import app.lectio.core.ui.text.drillThresholdText
 import app.lectio.core.ui.text.drillThresholdValueText
@@ -113,10 +117,11 @@ private fun DashboardTab(
     state: DashboardUiState,
     onIntent: (StatsIntent) -> Unit,
 ) {
+    val wide = isWideWindow()
     LazyColumn(
         Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = contentSideMargin(16.dp, WIDE_TWO_COLUMN_MAX_WIDTH)),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (state.loading) {
@@ -148,9 +153,9 @@ private fun DashboardTab(
             item { Note(stringResource(R.string.stats_dashboard_scope_note)) }
         }
         item { Section(state.heatMap) { CardGenreHeatMap(cells = it, modifier = Modifier.fillMaxWidth()) } }
-        item { Section(state.cards) { ReadingCardsColumn(it) } }
+        item { Section(state.cards) { ReadingCardsColumn(it, wide) } }
         item { Section(state.retention) { CardRetention(card = it, modifier = Modifier.fillMaxWidth()) } }
-        item { Section(state.drills) { DrillCardsColumn(it) } }
+        item { Section(state.drills) { DrillCardsColumn(it, wide) } }
         // «Volumen» sale de la **misma** lectura que las cuatro de arriba, y va última porque es lo que
         // docs/07 §8.2 pide de ella. Por eso no es otra `Section`: un fallo de esa lectura es uno, y dos
         // secciones lo escribían dos veces en la misma pantalla, como si fueran dos cosas que no se
@@ -202,31 +207,44 @@ private fun SustainableSection(card: SustainableSeriesCard?) {
  *
  * Debajo, la etiqueta P2 de la **velocidad efectiva**: tres de estas cuatro la enseñan, es una métrica que se
  * inventa esta app (docs/04 §7.2) y va dicho en la pantalla donde sale, no en la documentación.
+ *
+ * En la tableta van de dos en dos (G900), cada una entera: ninguna separa un WPM de su comprensión (regla 2).
  */
 @Composable
-private fun ReadingCardsColumn(cards: ReadingCards) {
+private fun ReadingCardsColumn(
+    cards: ReadingCards,
+    wide: Boolean,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        CardModeComparison(card = cards.modes, modifier = Modifier.fillMaxWidth())
-        CardFatigueVsSpeed(card = cards.fatigue, modifier = Modifier.fillMaxWidth())
-        CardTransfer(card = cards.transfer, modifier = Modifier.fillMaxWidth())
-        CardBacktracks(card = cards.backtracks, modifier = Modifier.fillMaxWidth())
+        WideGrid(ReadingCard.entries, wide) { card ->
+            when (card) {
+                ReadingCard.MODES -> CardModeComparison(card = cards.modes, modifier = Modifier.fillMaxWidth())
+                ReadingCard.FATIGUE -> CardFatigueVsSpeed(card = cards.fatigue, modifier = Modifier.fillMaxWidth())
+                ReadingCard.TRANSFER -> CardTransfer(card = cards.transfer, modifier = Modifier.fillMaxWidth())
+                ReadingCard.BACKTRACKS -> CardBacktracks(card = cards.backtracks, modifier = Modifier.fillMaxWidth())
+            }
+        }
         ClaimNote(ClaimKind.APP_HYPOTHESIS, stringResource(R.string.stats_effective_note))
     }
 }
+
+/** Las cuatro tarjetas de [ReadingCardsColumn], en el orden de la tabla de docs/07 §8.2. */
+private enum class ReadingCard { MODES, FATIGUE, TRANSFER, BACKTRACKS }
 
 /**
  * La tarjeta «Ejercicios» de cada ejercicio con alguna pasada (docs/07 §8.2). Sin ninguna se dice, y no se
  * deja el hueco: un panel al que le falta una tarjeta no dice que falten datos.
  */
 @Composable
-private fun DrillCardsColumn(cards: List<DrillCard>) {
+private fun DrillCardsColumn(
+    cards: List<DrillCard>,
+    wide: Boolean,
+) {
     if (cards.isEmpty()) {
         Note(stringResource(R.string.stats_dashboard_drills_none))
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        cards.forEach { CardDrill(card = it, modifier = Modifier.fillMaxWidth()) }
-    }
+    WideGrid(cards, wide) { CardDrill(card = it, modifier = Modifier.fillMaxWidth()) }
 }
 
 /**
@@ -317,7 +335,7 @@ private fun SessionsTab(state: StatsUiState) {
     LazyColumn(
         Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = contentSideMargin(16.dp)),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { SummaryCard(state.summary, state.showsEffectiveWpm) }

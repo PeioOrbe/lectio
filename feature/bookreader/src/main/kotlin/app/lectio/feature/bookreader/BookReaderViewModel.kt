@@ -215,6 +215,8 @@ class BookReaderViewModel internal constructor(
 
     @Suppress("CyclomaticComplexMethod") // un caso por intent, sin lógica anidada
     fun onIntent(intent: BookReaderIntent) {
+        // todo lo que hace el lector cuenta como tocar, también dentro de un panel (G907); lo que llega del sistema, no
+        if (intent.resetsScreenHold()) hold()
         when (intent) {
             BookReaderIntent.Next -> turn(forward = true)
             BookReaderIntent.Previous -> turn(forward = false)
@@ -296,7 +298,7 @@ class BookReaderViewModel internal constructor(
         memory.session?.let(r::closeOrphan)
         memory.session = null
         val target = checkNotNull(landings).first(pendingReturn.also { pendingReturn = null }, bodyOffset)
-        d.start(target.anchor, target.shown.span)
+        d.start(target.anchor, target.shown.span, presentation())
         memory.landed = true
         show(target.shown, target.request)
         refreshPace()
@@ -726,6 +728,24 @@ class BookReaderViewModel internal constructor(
             screenHeld = false
             render()
         }
+    }
+
+    /**
+     * Si [this] es algo que hizo el lector —y no lo que le llega al ViewModel del sistema: la ventana, el dispositivo,
+     * el primer o el segundo plano, el foco— y por tanto reinicia el plazo de la pantalla encendida (G620, G907).
+     * El toque de la página ya lo reinicia por su cuenta, en su caso del `when`.
+     */
+    private fun BookReaderIntent.resetsScreenHold(): Boolean = when (this) {
+        is BookReaderIntent.Layout,
+        is BookReaderIntent.Device,
+        is BookReaderIntent.Returned,
+        is BookReaderIntent.Focus,
+        BookReaderIntent.Background,
+        BookReaderIntent.Foreground,
+        BookReaderIntent.Touched,
+        -> false
+
+        else -> true
     }
 
     // ---- lo que se observa ----

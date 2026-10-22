@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.lectio.core.ui.layout.contentSideMargin
 import app.lectio.domain.BookGeneration
 import app.lectio.domain.BookQuizSelection
 import app.lectio.domain.BookQuizUnavailable
@@ -64,7 +65,7 @@ fun BookQuizScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = contentSideMargin(24.dp), vertical = 16.dp),
         ) {
             when (state) {
                 BookQuizUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))

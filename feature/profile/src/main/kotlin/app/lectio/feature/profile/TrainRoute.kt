@@ -51,7 +51,7 @@ fun TrainRoute(
             TrainIntent.OpenLibrary -> onOpenLibrary()
             TrainIntent.ImportFile -> onImportFile()
             TrainIntent.Back -> onBack()
-            is TrainIntent.Choose -> viewModel.onIntent(intent)
+            is TrainIntent.Choose, is TrainIntent.ChooseBook -> viewModel.onIntent(intent)
         }
     }
 }

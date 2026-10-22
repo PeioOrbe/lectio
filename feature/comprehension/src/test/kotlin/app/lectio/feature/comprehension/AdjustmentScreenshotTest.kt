@@ -123,6 +123,26 @@ class AdjustmentScreenshotTest {
         )
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun conLaCurvaLaSostenibleLlevaSuIncertidumbreYElSondeoSeAnunciaEnLaTableta() {
+        capture(
+            "adjustment_curve_tablet",
+            ready(
+                change(
+                    AdjustmentReason.CURVE, before = 420, after = 435, sustainable = Estimate(435, 38),
+                    curveActive = true, observations = 12, probeWpm = 500, fatigue = FatigueAdvice.SHORTEN_SESSION,
+                    plateau = listOf(
+                        PlateauAdvice.Probe,
+                        PlateauAdvice.ChangeLever(Lever.WORDS_PER_FIXATION, 1, 2),
+                        PlateauAdvice.ChangeGenre,
+                    ),
+                ),
+            ),
+        )
+    }
+
     @Test
     fun sinMedirNoSeMueveNadaYSeDice() {
         capture(
@@ -164,3 +184,6 @@ class AdjustmentScreenshotTest {
         )
     }
 }
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

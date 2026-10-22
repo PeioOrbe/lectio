@@ -41,6 +41,13 @@ class BookQuizScreenshotTest {
         capture("book_quiz_answering", BookQuizStates.answering())
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun respondiendoUnoQueSeRetomaEnLaTableta() {
+        capture("book_quiz_tablet", BookQuizStates.answering())
+    }
+
     @Test
     fun respondiendoConLetraGrande() {
         capture("book_quiz_answering_large_font", BookQuizStates.answering(), fontScale = LARGE_FONT_SCALE)
@@ -100,3 +107,6 @@ class BookQuizScreenshotTest {
         const val TALL = "es-rES-w411dp-h3600dp-normal-long-notround-any-420dpi-keyshidden-nonav"
     }
 }
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

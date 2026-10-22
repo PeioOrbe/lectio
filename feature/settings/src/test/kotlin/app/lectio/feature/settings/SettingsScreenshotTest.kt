@@ -62,6 +62,26 @@ class SettingsScreenshotTest {
         )
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun ajustesConLosValoresPorDefectoEnLaTableta() {
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                SettingsScreen(
+                    SettingsUiState(loading = false, expanded = setOf(SettingsSection.SPEED, SettingsSection.TIMING)),
+                    notifications = NotificationAccess.NOT_NEEDED,
+                    onIntent = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/settings_tablet.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
     /**
      * La sección de Entrenamiento entera, en una pantalla alta para que se vea todo lo que tiene: el
      * tamaño del trozo (docs/10 §68d), sin el aviso de comparabilidad —no cambia la presentación— y con
@@ -404,3 +424,6 @@ private val READY_WITH_PROBE = AdvancedUiState(
     savedHost = "192.168.1.20:11434",
     probe = ProbeUiState.Done(ConnectionProbe.Ready(serverVersion = "0.12.3", model = MODEL)),
 )
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

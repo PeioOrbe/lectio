@@ -199,6 +199,34 @@ class HomeScreenshotTest {
         )
     }
 
+    /**
+     * En la tableta (G899): «Entrenar», la sesión para retomar y el libro con el que seguir a la izquierda, las
+     * entradas a la derecha, y los textos recientes debajo, de dos en dos.
+     */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun inicioEnLaTableta() {
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                HomeScreen(
+                    state = continuousState().copy(
+                        recent = listOf(
+                            recent("1", "El aprendizaje rápido", words = 1_240, difficulty = 0.35),
+                            recent("2", "Sobre la memoria", words = 4_800, difficulty = 0.7),
+                            recent("3", "Cómo leemos", words = 9_600, difficulty = 0.55),
+                        ),
+                    ),
+                    onIntent = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/home_tablet.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
     /** Una lectura libre del libro abierta para retomar y la tarjeta de seguir, en la página 132 de 300. */
     private fun continuousState() = HomeUiState(
         loading = false,
@@ -277,6 +305,9 @@ class HomeScreenshotTest {
 
 /** El autor de los textos de las capturas. */
 private const val AUTHOR = "Elena Ruiz"
+
+/** La tableta en vertical, la de las capturas de la biblioteca y del lector cómodo. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"
 
 /** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
 private const val LARGE_FONT_SCALE = 2f

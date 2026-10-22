@@ -83,6 +83,25 @@ class StepQuestionnaireScreenshotTest {
         )
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun correccionDeUnPasoDelParConSuWpmYElRecuentoEnLaTableta() {
+        capture(
+            "comprehension_step_tablet",
+            ComprehensionUiState.Reviewed(
+                items = listOf(
+                    ReviewedItem(question(0), selectedIndex = 0, isCorrect = true, evidence = "la tubería del pozo"),
+                    ReviewedItem(question(2), selectedIndex = 1, isCorrect = false, evidence = null),
+                ),
+                result = result(comprehension = comprehensionOf(correct = 2)),
+                trapFailed = false,
+                step = StepContext(paired = true),
+                tally = Tally(correct = 2, scoring = 3),
+            ),
+        )
+    }
+
     @Test
     fun correccionDeUnasInmediatasSinRetencion() {
         // un trozo de cuatro ítems: 3 + 1, y la retención no se mide
@@ -173,3 +192,6 @@ class StepQuestionnaireScreenshotTest {
         const val LARGE_FONT_SCALE = 2f
     }
 }
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

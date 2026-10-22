@@ -204,6 +204,39 @@ class TrainViewModelTest {
         rig.sessions.created.shouldBeEmpty()
     }
 
+    @Test
+    fun elMenuDelLibroOfreceElTextoYElegirloSeGuardaYVuelveAPlanificarConEl() = runTest(dispatcher) {
+        val rig = TrainRig(prefs = UserPreferences(defaultSessionKind = SessionPlanKind.SHORT))
+        val train = rig.viewModel()
+        train.refresh()
+        advanceUntilIdle()
+        val book = train.uiState.value.book!!
+        book.options.map { it.textId } shouldBe listOf("t")
+        book.options.single().unreadChunks shouldBe 3
+        book.selectedId.shouldBeNull()
+
+        train.onIntent(TrainIntent.ChooseBook("t"))
+        advanceUntilIdle()
+        rig.stored.value.trainingTextId shouldBe "t"
+        train.uiState.value.book?.selected?.title shouldBe "Sobre la memoria"
+        withClue("el único texto lo da todo: ningún paso lee otro") {
+            train.uiState.value.content.shouldBeInstanceOf<TrainContent.Ready>().stepsOutsideBook shouldBe 0
+        }
+
+        train.onIntent(TrainIntent.ChooseBook(null))
+        advanceUntilIdle()
+        rig.stored.value.trainingTextId.shouldBeNull()
+        train.uiState.value.book?.selectedId.shouldBeNull()
+    }
+
+    @Test
+    fun unLibroGuardadoQueYaNoEsCandidatoSePlanificaComoSinElegir() = runTest(dispatcher) {
+        val train = TrainRig(prefs = UserPreferences(trainingTextId = "quitado")).viewModel()
+        train.refresh()
+        advanceUntilIdle()
+        train.uiState.value.book?.selectedId.shouldBeNull()
+    }
+
     private companion object {
         val DEVICE = DeviceContext("test", appVersionCode = 1, displayRefreshHz = 60f, powerSaveActive = false)
     }

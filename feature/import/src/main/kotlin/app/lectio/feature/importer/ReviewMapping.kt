@@ -152,7 +152,8 @@ internal object ReviewMapping {
 
     /**
      * El título con que se abre la revisión: el del documento o, si no trae, el nombre del fichero sin
-     * su extensión.
+     * su extensión y con los guiones bajos como espacios (G905): un nombre sin espacios se partía por la
+     * mitad en la portada y en la ficha, y el título del documento se respeta tal cual.
      */
     fun defaultTitle(
         info: DocumentInfo?,
@@ -161,7 +162,8 @@ internal object ReviewMapping {
         info?.title?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
         val name = ref?.displayName?.trim().orEmpty()
         val dot = name.lastIndexOf('.')
-        return if (dot > 0 && name.length - dot - 1 in 1..MAX_EXTENSION) name.substring(0, dot) else name
+        val stem = if (dot > 0 && name.length - dot - 1 in 1..MAX_EXTENSION) name.substring(0, dot) else name
+        return stem.replace('_', ' ').replace(WHITESPACE, " ").trim()
     }
 
     private const val MAX_EXTENSION = 8

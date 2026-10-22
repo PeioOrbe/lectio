@@ -360,7 +360,7 @@ private const val LARGE_FONT_SCALE = 2f
 /** Los textos de los botones de la ficha, tal como los dice `strings.xml` en español. */
 private const val CONTINUE = "Seguir leyendo"
 private const val START = "Empezar a leer"
-private const val TRAIN = "Entrenar"
+private const val TRAIN = "Entrenar en RSVP"
 private const val READ_IN_PAGES = "Leer en páginas"
 private const val MEASURE = "Leer el trozo con preguntas"
 private const val CONVENTIONAL = "Leer sin ritmo impuesto"

@@ -3,6 +3,7 @@ package app.lectio.feature.bookreader
 import androidx.lifecycle.SavedStateHandle
 import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.HighlightColor
+import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.ui.marks.MarkKey
@@ -168,6 +169,30 @@ class BookReaderViewModelTest : StringSpec({
             before.config.fontSizeSp shouldBe ComfortPreferences().fontSizeSp
             next.sittingId shouldBe before.sittingId
             rig.sessions.blocks.first { it.sessionId == next.id }.startWordIndex shouldBe sameWord
+        }
+    }
+
+    "cerrar «Aa» con un cambio que no repagina, sin sesión abierta, reinicia la visita (G908)" {
+        comfortReaderTest { rig ->
+            val text = rig.importBook()
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.sessions.all.shouldBeEmpty()
+
+            // la página lleva a la vista tiempo de sobra para contar cuando se cambia el tema...
+            rig.now += ComfortReaderRig.READ_NANOS
+            rig.send(vm, BookReaderIntent.OpenSheet(ReaderSheet.Aa))
+            rig.send(vm, BookReaderIntent.ChangeComfort { it.copy(theme = ReaderTheme.DARK) })
+            rig.send(vm, BookReaderIntent.CloseSheet)
+            withClue("el tema no repagina: se sigue pintando con las mismas páginas") { rig.sources shouldHaveSize 1 }
+
+            // ...pero la visita empezó al cerrar «Aa»: pasarla ahora es un salto, y no abre ninguna sesión
+            rig.skipPage(vm)
+            withClue("el tiempo con la presentación de antes no cuenta (G908)") { rig.sessions.all.shouldBeEmpty() }
+
+            // con tiempo desde entonces, la página siguiente sí cuenta
+            rig.readPage(vm)
+            rig.sessions.all shouldHaveSize 1
         }
     }
 
@@ -531,6 +556,27 @@ class BookReaderViewModelTest : StringSpec({
 
             rig.send(vm, BookReaderIntent.Touched)
             vm.reading().screenHeld shouldBe true
+        }
+    }
+
+    "hacer algo dentro de un panel reinicia el plazo de la pantalla encendida, como tocar la página (G907)" {
+        comfortReaderTest { rig ->
+            val text = rig.importBook()
+            val vm = rig.viewModel()
+            rig.open(vm, text.id)
+            rig.send(vm, BookReaderIntent.OpenSheet(ReaderSheet.Search("")))
+
+            advanceTimeBy(SCREEN_HOLD_MILLIS - 1)
+            runCurrent()
+            rig.send(vm, BookReaderIntent.Query("pingüino"))
+            advanceTimeBy(SCREEN_HOLD_MILLIS - 1)
+            runCurrent()
+            withClue("escribir en la búsqueda, con el panel abierto, cuenta como tocar") {
+                vm.reading().screenHeld shouldBe true
+            }
+            advanceTimeBy(2)
+            runCurrent()
+            vm.reading().screenHeld shouldBe false
         }
     }
 

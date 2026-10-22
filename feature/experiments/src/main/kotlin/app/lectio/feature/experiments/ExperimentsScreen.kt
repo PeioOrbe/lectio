@@ -29,6 +29,10 @@ import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.ExperimentAvailability
 import app.lectio.core.model.ExperimentId
 import app.lectio.core.model.ReadingMode
+import app.lectio.core.ui.layout.WIDE_TWO_COLUMN_MAX_WIDTH
+import app.lectio.core.ui.layout.WideGrid
+import app.lectio.core.ui.layout.contentSideMargin
+import app.lectio.core.ui.layout.isWideWindow
 
 /**
  * La lista de experimentos (docs/02 §4, docs/08 §2–§4), sin estado. Arriba, los cinco del catálogo con
@@ -71,7 +75,7 @@ fun ExperimentsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(horizontal = contentSideMargin(16.dp, WIDE_TWO_COLUMN_MAX_WIDTH), vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (val content = state.content) {
@@ -91,7 +95,8 @@ private fun ReadyList(
 ) {
     Text(stringResource(R.string.experiments_intro), style = MaterialTheme.typography.bodyMedium)
     Text(stringResource(R.string.experiments_catalog_title), style = MaterialTheme.typography.titleMedium)
-    content.catalog.forEach { row -> CatalogCard(row, content.running, onIntent) }
+    // en la tableta, los cinco de dos en dos (G900)
+    WideGrid(content.catalog, isWideWindow()) { row -> CatalogCard(row, content.running, onIntent) }
     Text(stringResource(R.string.experiments_runs_title), style = MaterialTheme.typography.titleMedium)
     if (content.runs.isEmpty()) {
         Text(
@@ -100,7 +105,7 @@ private fun ReadyList(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    content.runs.forEach { row -> RunCard(row, onIntent) }
+    if (content.runs.isNotEmpty()) WideGrid(content.runs, isWideWindow()) { row -> RunCard(row, onIntent) }
     TransferSection(content.transfer, state, onIntent)
 }
 

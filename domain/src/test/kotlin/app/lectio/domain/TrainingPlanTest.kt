@@ -505,6 +505,65 @@ class TrainingPlanTest : StringSpec({
         }
     }
 
+    "el libro elegido se lee antes que el de «Seguir leyendo»; sin elegir, o con uno que no vale, como siempre" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 6)
+            h.own("y", chunks = 6, importedAt = Instant.EPOCH.plusSeconds(60))
+            withClue("sin elegir, el importado más recientemente") {
+                h.ready(SessionPlanKind.FULL).segments().filterNotNull() shouldContainExactly
+                    listOf("yk0", "yk1", "yk2", "yk3", "yk4")
+            }
+            h.plan(SessionPlanKind.FULL, bookId = "x").shouldBeInstanceOf<TrainingPlan.Ready>()
+                .segments().filterNotNull() shouldContainExactly listOf("xk0", "xk1", "xk2", "xk3", "xk4")
+            withClue("en la corta sin paso de lectura, el del nivel") {
+                h.plan(SessionPlanKind.SHORT, bookId = "x").shouldBeInstanceOf<TrainingPlan.Ready>()
+                    .levelStep!!.reading!!.segment.id shouldBe "xk0"
+            }
+            withClue("un texto que no está no cambia nada") {
+                h.plan(SessionPlanKind.FULL, bookId = "nada").shouldBeInstanceOf<TrainingPlan.Ready>()
+                    .segments().filterNotNull().first() shouldBe "yk0"
+            }
+        }
+    }
+
+    "lo que el libro elegido no puede dar lo leen los demás textos, y el plan no se queda sin texto" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 2)
+            h.own("y", chunks = 6, importedAt = Instant.EPOCH.plusSeconds(60))
+            val plan = h.plan(SessionPlanKind.FULL, bookId = "x").shouldBeInstanceOf<TrainingPlan.Ready>()
+            plan.segments().filterNotNull().first() shouldBe "xk0"
+            plan.steps.mapNotNull { it.reading?.text?.id }.toSet() shouldBe setOf("x", "y")
+        }
+    }
+
+    "en los niveles 6–9 el texto completo elegido es el del nivel, si cumple" {
+        runTest {
+            val h = TrainingHarness()
+            h.atLevel(6)
+            h.own("x")
+            h.single("w1", words = 700, curated = false)
+            h.single("w2", words = 700, curated = false)
+            h.plan(SessionPlanKind.FULL, bookId = "w2").shouldBeInstanceOf<TrainingPlan.Ready>()
+                .levelStep!!.reading!!.segment.id shouldBe "w2k0"
+            h.plan(SessionPlanKind.FULL, bookId = "w1").shouldBeInstanceOf<TrainingPlan.Ready>()
+                .levelStep!!.reading!!.segment.id shouldBe "w1k0"
+        }
+    }
+
+    "los libros que se pueden elegir: sin reservados ni terminados, los propios antes que los del corpus" {
+        runTest {
+            val h = TrainingHarness()
+            h.single("c")
+            h.own("x", chunks = 1)
+            h.own("y", chunks = 3)
+            h.single("r", reservedFor = CorpusReservation.BASELINE.name)
+            h.sessions.create(TestRecords.session("leído", "x", "xk0", 0, completed = true))
+            h.plan.books().map { it.text.id } shouldContainExactly listOf("y", "c")
+        }
+    }
+
     "PlanProgramSession con reservas: no propone un trozo reservado, y mira antes el texto preferido" {
         runTest {
             val h = TrainingHarness()

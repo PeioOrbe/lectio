@@ -41,14 +41,42 @@ data class SessionChoice(
 )
 
 /**
+ * El menú del libro: con qué texto entrenar (`PlanTrainingSession`, «El libro elegido»). Es una preferencia
+ * que se guarda en Ajustes (`trainingTextId`), y sin elegir los pasos leen el de «Seguir leyendo».
+ *
+ * @property options los textos con que se puede entrenar, en el orden en que se miran sin elegir ninguno.
+ * @property selectedId el elegido; null es «sin elegir», también si el guardado ya no está entre [options].
+ */
+data class BookChoice(
+    val options: List<BookOption>,
+    val selectedId: String?,
+) {
+    val selected: BookOption? get() = options.firstOrNull { it.textId == selectedId }
+}
+
+/**
+ * Un texto del menú del libro.
+ *
+ * @property unreadChunks los trozos que le quedan sin leer, de [chunkCount].
+ */
+data class BookOption(
+    val textId: String,
+    val title: String,
+    val unreadChunks: Int,
+    val chunkCount: Int,
+)
+
+/**
  * La pantalla entera: la elección, que se queda a la vista mientras se vuelve a planificar, y el plan.
  *
  * @property choice null hasta que se leen los ajustes y el perfil.
+ * @property book null hasta que se lee la biblioteca.
  * @property starting «Empezar» está escribiendo la sesión: no se puede tocar otra vez.
  * @property startFailed la sesión no se pudo empezar; se dice y se puede volver a intentar.
  */
 data class TrainUiState(
     val choice: SessionChoice? = null,
+    val book: BookChoice? = null,
     val content: TrainContent = TrainContent.Loading,
     val starting: Boolean = false,
     val startFailed: Boolean = false,
@@ -63,11 +91,14 @@ sealed interface TrainContent {
      *
      * @property leverOutsidePlan la palanca del nivel son los grupos (niveles 2 y 4) y este plan no tiene
      *   paso de grupos, que es donde actúa (G133): la corta. Se dice en vez de darla por aplicada.
+     * @property stepsOutsideBook con un libro elegido, los pasos que leen otro texto porque el elegido no tiene
+     *   lo que piden; 0 sin elegir. Se dice en vez de dejar creer que toda la sesión lee el elegido.
      */
     data class Ready(
         val level: LevelDefinition,
         val steps: List<TrainStep>,
         val leverOutsidePlan: Boolean = false,
+        val stepsOutsideBook: Int = 0,
     ) : TrainContent
 
     /**
@@ -201,6 +232,9 @@ data class StepPace(
 sealed interface TrainIntent {
     /** Elegir la completa o la corta: se vuelve a planificar con esa. */
     data class Choose(val kind: SessionPlanKind) : TrainIntent
+
+    /** Elegir con qué texto entrenar, o null para no elegir: se guarda y se vuelve a planificar. */
+    data class ChooseBook(val textId: String?) : TrainIntent
 
     /** «Empezar»: escribe la sesión con todos sus pasos (`StartTrainingSession`) y va a su anfitrión. */
     data object Start : TrainIntent

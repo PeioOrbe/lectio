@@ -45,6 +45,13 @@ class TrainScreenshotTest {
         capture("train_full", ready(TrainSamples.full(), streak = 0))
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun sesionCompletaConSuPlanEnLaTableta() {
+        capture("train_tablet", ready(TrainSamples.full(), streak = 0))
+    }
+
     @Test
     @Config(qualifiers = TALL)
     fun sesionCortaConUnSondeo() {
@@ -139,6 +146,25 @@ class TrainScreenshotTest {
         )
     }
 
+    /**
+     * Con un libro elegido en el menú que no puede dar el texto completo que pide el nivel 6: el paso del
+     * nivel lee otro, y se dice encima del plan en vez de dejar creer que toda la sesión lee el elegido.
+     */
+    @Test
+    fun unLibroElegidoQueNoDaElTextoDelNivel() {
+        capture(
+            "train_book",
+            TrainUiState(
+                choice = TrainMapping.choice(UserPreferences(), fatigueStreak = 0, chosen = SessionPlanKind.SHORT),
+                book = BookChoice(
+                    options = listOf(BookOption("t", "Sobre la memoria", 5, 8), BookOption("c", "El faro", 1, 1)),
+                    selectedId = "t",
+                ),
+                content = TrainMapping.content(TrainSamples.short(), bookId = "t"),
+            ),
+        )
+    }
+
     private fun ready(
         plan: TrainingPlan.Ready,
         streak: Int,
@@ -197,3 +223,6 @@ internal fun LargeFont(
 
 /** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
 internal const val LARGE_FONT_SCALE = 2f
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

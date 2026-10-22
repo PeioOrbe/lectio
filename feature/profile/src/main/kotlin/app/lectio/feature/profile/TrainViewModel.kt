@@ -73,6 +73,7 @@ class TrainViewModel @Inject constructor(
     fun onIntent(intent: TrainIntent) {
         when (intent) {
             is TrainIntent.Choose -> choose(intent.kind)
+            is TrainIntent.ChooseBook -> chooseBook(intent.textId)
             // los demás los resuelve la ruta: Start necesita el dispositivo, y el resto es navegación
             TrainIntent.Start, TrainIntent.OpenLibrary, TrainIntent.ImportFile, TrainIntent.Back -> Unit
         }
@@ -128,15 +129,35 @@ class TrainViewModel @Inject constructor(
         refresh()
     }
 
+    /**
+     * El libro se guarda en Ajustes, para que siga elegido al volver de la sesión, y se vuelve a planificar
+     * **después** de escribirlo: planificar lee el elegido de las preferencias. El menú cambia en el acto.
+     */
+    private fun chooseBook(textId: String?) {
+        if (textId == _uiState.value.book?.selectedId) return
+        _uiState.update { state -> state.copy(book = state.book?.copy(selectedId = textId)) }
+        viewModelScope.launch {
+            runCatching { settings.update { it.copy(trainingTextId = textId) } }
+                .onFailure { failure ->
+                    if (failure is CancellationException) throw failure
+                    Log.w(TAG, "no se pudo guardar el libro de entrenamiento", failure)
+                }
+            refresh()
+        }
+    }
+
     private suspend fun load() {
         sweepPending()
         val prefs = settings.preferences.first()
         val streak = profiles.get(SessionLifecycle.LOCAL_PROFILE)?.fatigueStreak ?: 0
         val choice = TrainMapping.choice(prefs, streak, chosen)
         _uiState.update { it.copy(choice = choice) }
-        val planned = plan(choice.selected)
+        // un elegido que ya no es candidato —terminado, quitado— planifica igual que sin elegir, así que el
+        // menú, que lo dice, puede leerse después del plan
+        val planned = plan(choice.selected, prefs.trainingTextId)
+        val book = TrainMapping.books(plan.books(), prefs.trainingTextId)
         current = planned as? TrainingPlan.Ready
-        _uiState.update { it.copy(content = TrainMapping.content(planned)) }
+        _uiState.update { it.copy(book = book, content = TrainMapping.content(planned, book.selectedId)) }
     }
 
     /**

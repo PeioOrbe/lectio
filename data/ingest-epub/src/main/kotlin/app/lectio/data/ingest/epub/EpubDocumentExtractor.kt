@@ -177,11 +177,16 @@ class EpubDocumentExtractor internal constructor(
             ?.substringAfterLast(':')
             ?.takeIf { it.isNotBlank() }
 
-    /** El título por defecto: el nombre del fichero sin su extensión (`Mi libro.epub` → `Mi libro`). */
+    /**
+     * El título por defecto: el nombre del fichero sin su extensión (`Mi libro.epub` → `Mi libro`), con los guiones
+     * bajos como espacios (`mi_libro.epub` → `mi libro`, G905): un nombre sin espacios se partía por la mitad en la
+     * portada y en la ficha.
+     */
     private fun titleOf(ref: DocumentRef): String? {
         val name = fileNameOf(ref)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val dot = name.lastIndexOf('.')
-        return (if (dot > 0) name.substring(0, dot) else name).trim().takeIf { it.isNotEmpty() }
+        val stem = if (dot > 0) name.substring(0, dot) else name
+        return stem.replace('_', ' ').replace(WHITESPACE, " ").trim().takeIf { it.isNotEmpty() }
     }
 
     private sealed interface Read<out T> {
@@ -220,3 +225,6 @@ class EpubDocumentExtractor internal constructor(
         }
     }
 }
+
+/** Los blancos seguidos que deja un nombre de fichero con guiones bajos, que el título reduce a uno (G905). */
+private val WHITESPACE = Regex("\\s+")

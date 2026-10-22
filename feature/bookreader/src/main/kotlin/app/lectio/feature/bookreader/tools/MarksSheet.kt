@@ -50,8 +50,9 @@ fun MarksSheet(
     onEditNote: (highlightId: String) -> Unit,
     onDismiss: () -> Unit,
     bookTitle: String? = null,
+    onTouched: () -> Unit = {},
 ) {
-    ToolSheet(onDismiss) {
+    ToolSheet(onDismiss, onTouched) {
         MarksSheetContent(
             marks = marks,
             chapters = chapters,

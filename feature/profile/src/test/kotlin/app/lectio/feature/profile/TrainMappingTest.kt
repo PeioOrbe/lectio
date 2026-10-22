@@ -4,6 +4,7 @@ import app.lectio.core.model.DrillType
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.ChunkPosition
+import app.lectio.domain.LibraryEntry
 import app.lectio.domain.ReadingRequirement
 import app.lectio.domain.TextRequirement
 import app.lectio.domain.TrainingPlan
@@ -43,6 +44,26 @@ class TrainMappingTest : StringSpec({
         steps.map { it.number } shouldBe (1..11).toList()
         steps.map { it.plannedSeconds } shouldContainExactly
             listOf(120L, 180L, 180L, 200L, 40L, 200L, 40L, 180L, 240L, 120L, 60L)
+    }
+
+    "con un libro elegido se cuentan los pasos que leen otro texto; sin elegir, ninguno" {
+        val full = TrainSamples.full()
+        TrainMapping.content(full).shouldBeInstanceOf<TrainContent.Ready>().stepsOutsideBook shouldBe 0
+        TrainMapping.content(full, bookId = "t").shouldBeInstanceOf<TrainContent.Ready>().stepsOutsideBook shouldBe 0
+        TrainMapping.content(full, bookId = "otro").shouldBeInstanceOf<TrainContent.Ready>().stepsOutsideBook shouldBe
+            full.steps.count { it.reading != null }
+    }
+
+    "el menú del libro: cada texto con sus trozos sin leer, y un elegido que no está se queda sin elegir" {
+        val entries = listOf(
+            LibraryEntry(TrainSamples.text("a", "Uno"), chunkCount = 8, chunksRead = 3, lastReadAt = null),
+            LibraryEntry(TrainSamples.text("b", "Dos"), chunkCount = 1, chunksRead = 0, lastReadAt = null),
+        )
+        val book = TrainMapping.books(entries, chosenId = "b")
+        book.options shouldContainExactly listOf(BookOption("a", "Uno", 5, 8), BookOption("b", "Dos", 1, 1))
+        book.selected?.title shouldBe "Dos"
+        TrainMapping.books(entries, chosenId = "quitado").selectedId.shouldBeNull()
+        TrainMapping.books(entries, chosenId = null).selected.shouldBeNull()
     }
 
     "cada paso trae lo suyo: la guía, las palabras del nivel, el ejercicio, cuántas preguntas y de qué paso" {

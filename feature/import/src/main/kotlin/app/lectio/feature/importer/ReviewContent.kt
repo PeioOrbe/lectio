@@ -60,6 +60,7 @@ import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.TextGenre
 import app.lectio.core.ui.claim.ClaimNote
+import app.lectio.core.ui.layout.contentSideMargin
 import app.lectio.core.ui.text.genreLabel
 import app.lectio.engine.ingest.CleanerIds
 
@@ -128,7 +129,7 @@ private fun ReviewList(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = contentSideMargin(16.dp), vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (review.qualityLow) item(key = "quality") { QualityWarning() }
@@ -730,7 +731,7 @@ private fun EditorScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = contentSideMargin(16.dp), vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.import_editor_help), style = MaterialTheme.typography.bodySmall)

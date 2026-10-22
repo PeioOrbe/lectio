@@ -54,10 +54,59 @@ class ComprehensionScreenshotTest {
         )
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun respondiendoUnaPreguntaConSuEscalaDeSeguridadEnLaTableta() {
+        capture(
+            "comprehension_answering_tablet",
+            ComprehensionUiState.Answering(
+                questions = (0 until 7).map { question(it, trap = it == 6) },
+                index = 1,
+                selected = mapOf("set-1#1" to 2),
+                confidence = mapOf("set-1#1" to 3),
+            ),
+        )
+    }
+
     @Test
     fun laCorreccionConLosTresNumerosYLaEvidencia() {
         capture(
             "comprehension_reviewed",
+            ComprehensionUiState.Reviewed(
+                items = listOf(
+                    ReviewedItem(
+                        question = question(0),
+                        selectedIndex = 0,
+                        isCorrect = true,
+                        evidence = "la tubería de un pozo sobresale del suelo",
+                    ),
+                    ReviewedItem(
+                        question = question(1, type = QuestionType.MAIN_IDEA, evidence = null),
+                        selectedIndex = 2,
+                        isCorrect = false,
+                        evidence = null,
+                    ),
+                    ReviewedItem(
+                        question = question(2, trap = true, evidence = null),
+                        selectedIndex = null,
+                        isCorrect = false,
+                        evidence = null,
+                    ),
+                ),
+                result = result(),
+                trapFailed = true,
+                missingTypes = mapOf(QuestionType.INFERENCE to 2),
+            ),
+        )
+    }
+
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun laCorreccionConLosTresNumerosYLaEvidenciaEnLaTableta() {
+        capture(
+            "comprehension_reviewed_tablet",
             ComprehensionUiState.Reviewed(
                 items = listOf(
                     ReviewedItem(
@@ -142,3 +191,6 @@ class ComprehensionScreenshotTest {
         """.trimIndent()
     }
 }
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

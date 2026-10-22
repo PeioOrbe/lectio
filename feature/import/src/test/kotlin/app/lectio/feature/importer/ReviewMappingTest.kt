@@ -198,10 +198,12 @@ class ReviewMappingTest : StringSpec({
         ReviewMapping.preview(ComposedText("", headings)) shouldHaveSize ReviewMapping.PREVIEW_BLOCKS
     }
 
-    "el título por defecto: el del documento, o el nombre del fichero sin su extensión" {
+    "el título por defecto: el del documento, o el nombre del fichero sin su extensión y sin guiones bajos (G905)" {
         listOf(
             Triple("El título", "Libro.pdf", "El título"),
+            Triple("Con_guion_bajo", "Libro.pdf", "Con_guion_bajo"),
             Triple(null, "Informe final.pdf", "Informe final"),
+            Triple(null, "informe_final__v2.pdf", "informe final v2"),
             Triple("  ", "notas.markdown", "notas"),
             Triple(null, "notas", "notas"),
             Triple(null, ".bashrc", ".bashrc"),

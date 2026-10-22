@@ -70,6 +70,26 @@ class FatigueScreenshotTest {
         )
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun rellenaConSubvocalizacionEnUnaSesionRsvpEnLaTableta() {
+        capture(
+            "fatigue_tablet",
+            FatigueUiState.Form(
+                scales = scalesFor(ReadingMode.RSVP),
+                ratings = mapOf(
+                    FatigueScale.VISUAL to 3,
+                    FatigueScale.MENTAL to 5,
+                    FatigueScale.PERCEIVED_DIFFICULTY to 6,
+                    FatigueScale.CONCENTRATION to 7,
+                    FatigueScale.SUBVOCALIZATION to 2,
+                ),
+                note = "Me costó el segundo párrafo.",
+            ),
+        )
+    }
+
     @Test
     fun laCortaPreguntaSoloLaVisualYLaMental() {
         capture("fatigue_short", shortForm())
@@ -86,3 +106,6 @@ class FatigueScreenshotTest {
         ratings = mapOf(FatigueScale.VISUAL to 8),
     )
 }
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

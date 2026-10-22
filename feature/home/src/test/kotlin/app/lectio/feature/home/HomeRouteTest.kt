@@ -6,7 +6,6 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -95,8 +94,8 @@ class HomeRouteTest {
      * dónde está eso en el libro; «Retomar» su lectura libre abierta sigue encadenando. Leídas las 100 primeras
      * palabras del trozo 2, la lectura va por la palabra 600 de 2.500: la tercera página de diez, el 24 %.
      *
-     * «Seguir leyendo» también es el título de la tarjeta, que no se pulsa; «Entrenar» también es la entrada del
-     * programa, arriba del todo, así que el de la tarjeta es el último.
+     * «Seguir leyendo» también es el título de la tarjeta, que no se pulsa; el botón del RSVP se llama «Entrenar en
+     * RSVP» (G903), para que no se confunda con «Entrenar», la entrada del programa, arriba del todo.
      */
     @Test
     fun enUnLibroPropioSeguirLeyendoAbreLasPaginasYEntrenarElRsvpDeCorrido() {
@@ -107,7 +106,7 @@ class HomeRouteTest {
         val pages = hasText("Seguir leyendo") and hasClickAction()
         compose.onNode(hasScrollAction()).performScrollToNode(pages)
         compose.onNode(pages).performClick()
-        compose.onAllNodes(hasText("Entrenar") and hasClickAction()).onLast().performClick()
+        compose.onNode(hasText("Entrenar en RSVP") and hasClickAction()).performClick()
         compose.waitForIdle()
 
         calls.resumed shouldContainExactly listOf(Resumed("s", HalfReadBook.TEXT_ID, continuous = true))

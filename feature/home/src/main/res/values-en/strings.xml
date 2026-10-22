@@ -12,7 +12,7 @@
 
     <string name="home_continue_title">Keep reading</string>
     <string name="home_continue_pages">Keep reading</string>
-    <string name="home_continue_train">Train</string>
+    <string name="home_continue_train">Train in RSVP</string>
     <string name="home_continue_chunk">Chunk %1$d of %2$d</string>
     <string name="home_continue_chunk_chapter">%1$s · chunk %2$d of %3$d</string>
     <plurals name="home_continue_chunks_read">

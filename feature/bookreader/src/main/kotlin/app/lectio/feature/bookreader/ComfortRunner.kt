@@ -224,16 +224,24 @@ internal class ComfortDriver(
 
     private var runPresentation: ComfortPresentation? = null
 
+    /** La presentación con que se pintó la última página de la que supo la máquina; null antes de aterrizar. */
+    private var shownPresentation: ComfortPresentation? = null
+
     /** Desde qué palabra cuenta la página a la vista; null antes del primer aterrizaje. */
     val anchor: Int? get() = state?.anchor
 
-    /** El primer aterrizaje: arranca el cronómetro y la máquina, sin nada abierto (G580). */
+    /**
+     * El primer aterrizaje: arranca el cronómetro y la máquina, sin nada abierto (G580). [presentation] es con la
+     * que se pinta la página en que se aterriza, para saber después si cambió (G908).
+     */
     fun start(
         anchor: Int,
         page: PageSpan,
+        presentation: ComfortPresentation? = null,
     ) {
         clock.startOnce()
         state = ComfortTracker.start(anchor, page, clock.now())
+        shownPresentation = presentation
     }
 
     /** Un evento de la máquina: avanza el estado y manda sus efectos al ejecutor. null antes de aterrizar. */
@@ -251,20 +259,25 @@ internal class ComfortDriver(
             step.effects.any { it is ComfortEffect.Open && it.run == run.id } -> presentation
             else -> runPresentation
         }
+        shownPresentation = presentation
         runner.submit(step.effects, presentation, device)
         return step
     }
 
     /**
      * Si la sesión abierta ya no describe lo que se pinta con [presentation], la guarda y la cierra (G586): la
-     * siguiente pasada abre otra en la misma palabra. Devuelve si la cerró.
+     * siguiente pasada abre otra en la misma palabra. Sin sesión abierta, si lo que se pinta cambió desde la última
+     * página de la que supo la máquina, la visita vuelve a empezar igual (G908): el tiempo que la página estuvo a la
+     * vista con la presentación de antes no cuenta para la sesión que abra la siguiente pasada. Antes solo se miraba
+     * con una sesión abierta, y un cambio de «Aa» que no repagina —el tema— sin sesión dejaba la visita como estaba.
+     * Devuelve si algo cambió.
      */
     fun presentationChanged(
         presentation: ComfortPresentation,
         device: DeviceContext,
     ): Boolean {
-        val opened = runPresentation
-        val changed = opened != null && state?.run != null && presentation.differsFrom(opened)
+        val reference = if (state?.run != null) runPresentation else shownPresentation
+        val changed = reference != null && presentation.differsFrom(reference)
         if (changed) step(ComfortEvent.PresentationChanged(clock.now()), presentation, device)
         return changed
     }
