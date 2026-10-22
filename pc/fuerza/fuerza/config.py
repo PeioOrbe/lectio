@@ -165,6 +165,26 @@ class DetectorSettings:
     # La confianza de una rep es entera cuando su recorrido es esta cantidad de veces el mínimo, y la mitad en el
     # mínimo.
     confident_amplitude_ratio: float = 2.0
+    # --- La técnica como medida (la C2, segunda entrega, 22-10-2026; doc. 04 §9.11): de cada rep, lo que el plano
+    # frontal deja ver, y «sin medir» (null) lo demás. Ninguna de estas cifras está calibrada con una sesión real:
+    # las dos primeras no traen el diámetro de los discos, así que no dan centímetros, y la tercera, con la cámara
+    # a la altura de la cadera, es la que las valida.
+    # `topReached` en la sentadilla: al final de la rep la cadera ha vuelto a menos de esto —en torsos, con la
+    # escala del inicio de la rep— de su nivel de salida, el de pie de antes de bajar. Un bloqueo que se queda a
+    # medias deja la cadera más baja; el vaivén de los puntos y la banda del reposo (`start_band`), menos de la
+    # mitad.
+    squat_top_band: float = 0.1
+    # `topReached` en la banca y `bottomReached` en las dominadas: los brazos extendidos, cuando la distancia del
+    # hombro a la muñeca es al menos esta fracción de la suma de los dos tramos (hombro–codo y codo–muñeca). Un
+    # brazo recto da 1 desde cualquier punto de vista; uno doblado, menos, salvo que se doble hacia la cámara.
+    arm_straight_ratio: float = 0.95
+    # `topReached` en las dominadas: en el giro, la nariz por encima de la línea de las muñecas al menos esto, en
+    # torsos (0: la nariz a la altura de las muñecas, que con la barbilla sobre la barra ya se cumple).
+    pullup_nose_margin: float = 0.0
+    # Cada instante de una rep —el inicio, el giro y el fin— se lee en la mediana de los fotogramas a esta distancia
+    # del suyo (uno a cada lado: tres), para que un punto perdido en un fotograma no decida una marca ni un
+    # recorrido.
+    mark_frames: int = 1
 
     def min_amplitude(self, exercise: str) -> float:
         return {

@@ -84,7 +84,7 @@ RECORDS = [
 TRUNCATED_BY = 7
 
 # La versión del servicio que enseñan hello.json, hello-unauthorized.json y hello-replay.json (`fuerza.__version__`).
-SERVICE_VERSION = "0.2.0"
+SERVICE_VERSION = "0.3.0"
 # En upload-status.json el PC tiene los primeros 64 MiB: el tamaño de un trozo de la subida (contrato §4.4).
 UPLOAD_STATUS_RECEIVED = 64 * 1024 * 1024
 

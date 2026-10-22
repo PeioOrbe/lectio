@@ -22,7 +22,16 @@ el reposo; su giro, el extremo; su fin, el primero ya de vuelta en lo más bajo.
 
 **El ejercicio de una rep** es el voto de sus fotogramas, y su `exerciseConfidence`, la fracción del voto ganador por la
 confianza media de los puntos; su `confidence`, el recorrido respecto al mínimo por la confianza de los puntos de la
-señal y por la fracción de sus fotogramas en que se vio. Los atributos de la técnica, a null: en la C1 no se miden.
+señal y por la fracción de sus fotogramas en que se vio.
+
+**La técnica, como medida y sin juzgarla** (la C2, segunda entrega, 22-10-2026; doc. 04 §9.11). De cada rep, en la
+mediana de los fotogramas alrededor de cada uno de sus tres instantes: **el recorrido**, lo que la señal se aleja del
+inicio al giro, y **la subida**, lo que vuelve del giro al fin —en las dominadas, del inicio al giro—, los dos en
+píxeles de la señal sin escalar; en centímetros solo con la escala que da el lector de los discos (`Rep.to_event`),
+y sin ella a null. Y las marcas, solo si el ejercicio de la rep es el de su señal: **arriba**, en la sentadilla la
+cadera de vuelta a su nivel de salida, en la banca los brazos extendidos al final y en las dominadas la nariz por
+encima de la línea de las muñecas en el giro; **abajo**, en las dominadas los brazos extendidos al final, y en la
+sentadilla y la banca null, porque la profundidad y la barra al pecho no se ven de frente.
 
 **La promesa** (`bound`): ninguna rep que salga después empezará antes. Es lo menos entre el inicio de la rep en curso
 —o el último fotograma en reposo— y el más antiguo del último segundo, que puede abrir un ejercicio nuevo.
@@ -33,16 +42,19 @@ from __future__ import annotations
 import math
 import statistics
 from collections import Counter, deque
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
 
 from ..config import DETECTOR, DetectorSettings
 from .pose import (
     LEFT_ANKLE,
+    LEFT_ELBOW,
     LEFT_HIP,
     LEFT_SHOULDER,
     LEFT_WRIST,
+    NOSE,
     RIGHT_ANKLE,
+    RIGHT_ELBOW,
     RIGHT_HIP,
     RIGHT_SHOULDER,
     RIGHT_WRIST,
@@ -66,7 +78,12 @@ MICROS = 1_000_000
 
 @dataclass(frozen=True)
 class Rep:
-    """Una rep vista: lo que va en un `rep` de `protocol.md` §3.4, con los atributos de la técnica sin medir."""
+    """Una rep vista: lo que va en un `rep` de `protocol.md` §3.4, con lo que se midió de su técnica (el docstring del
+    módulo) y None en lo que no se midió.
+
+    El recorrido y la subida van en píxeles de la señal; los centímetros los pone `to_event` con la escala, que es del
+    lector de los discos y no de aquí.
+    """
 
     start: int
     turn: int
@@ -74,8 +91,15 @@ class Rep:
     exercise: str | None
     exercise_confidence: float
     confidence: float
+    bottom_reached: bool | None = None
+    top_reached: bool | None = None
+    range_px: float | None = None  # lo que la señal se alejó del inicio al giro
+    concentric_px: float | None = None  # lo que volvió en la subida: del giro al fin, o del inicio al giro colgado
+    concentric_micros: int = 0  # lo que duró la subida
 
-    def to_event(self) -> dict[str, object]:
+    def to_event(self, mm_per_px: float | None = None) -> dict[str, object]:
+        """El `rep` del protocolo. Los centímetros, solo con `mm_per_px`, la escala del disco de 20 kg en los soportes
+        (`DiscReader.mm_per_px`); sin ella, a null: una cifra sin escala no está en centímetros."""
         return {
             "type": "rep",
             "startMicros": self.start,
@@ -84,11 +108,24 @@ class Rep:
             "exercise": self.exercise,
             "exerciseConfidence": self.exercise_confidence,
             "confidence": self.confidence,
-            "bottomReached": None,
-            "topReached": None,
-            "meanConcentricVelocityCmPerS": None,
-            "rangeOfMotionCm": None,
+            "bottomReached": self.bottom_reached,
+            "topReached": self.top_reached,
+            "meanConcentricVelocityCmPerS": self.velocity_cm_per_s(mm_per_px),
+            "rangeOfMotionCm": self.range_cm(mm_per_px),
         }
+
+    def range_cm(self, mm_per_px: float | None) -> float | None:
+        """El recorrido en centímetros, con un decimal; None sin escala o sin recorrido medido."""
+        if mm_per_px is None or self.range_px is None or self.range_px <= 0.0:
+            return None
+        return round(self.range_px * mm_per_px / 10.0, 1)
+
+    def velocity_cm_per_s(self, mm_per_px: float | None) -> float | None:
+        """La velocidad media de la subida en cm/s, con un decimal: lo que volvió entre lo que tardó. None sin escala,
+        sin subida medida o con una subida que no duró nada."""
+        if mm_per_px is None or self.concentric_px is None or self.concentric_px <= 0.0 or self.concentric_micros <= 0:
+            return None
+        return round(self.concentric_px * mm_per_px / 10.0 / (self.concentric_micros / MICROS), 1)
 
 
 @dataclass(frozen=True)
@@ -104,6 +141,12 @@ class Observation:
     # con el que se midió (0 sin cuerpo). Para saber, al cerrar una sentadilla, si se hizo con los pies plantados.
     feet: tuple[tuple[float, float] | None, tuple[float, float] | None] = (None, None)
     scale: float = 0.0
+    # La técnica (la C2, segunda entrega): la señal de cada ejercicio en píxeles, sin escalar, con el mismo signo que
+    # `signals`; la altura de la nariz y la de las muñecas; y cuánto de rectos están los brazos (`_arm_straightness`).
+    raw: dict[str, float] = field(default_factory=dict)
+    nose_y: float | None = None
+    wrist_y: float | None = None
+    arms: float | None = None
 
 
 @dataclass(frozen=True)
@@ -116,6 +159,8 @@ class _Body:
     ankle: tuple[float, float] | None
     torso: float
     tilt: float  # grados del tronco respecto a la vertical: 0 de pie, 90 tumbado, 180 cabeza abajo
+    nose: tuple[float, float] | None = None
+    arms: float | None = None  # cuánto de rectos están los brazos, de 0 a 1; None sin ninguno entero
 
 
 def _midpoint(pose: Pose, indices: Iterable[int], min_score: float) -> tuple[float, float] | None:
@@ -143,7 +188,26 @@ def _body(pose: Pose, settings: DetectorSettings) -> _Body | None:
         torso=torso,
         # La y crece hacia abajo: de pie, los hombros están por encima de las caderas y -dy es positivo.
         tilt=math.degrees(math.atan2(abs(dx), -dy)),
+        nose=pose.visible(NOSE, minimum),
+        arms=_arm_straightness(pose, minimum),
     )
+
+
+def _arm_straightness(pose: Pose, min_score: float) -> float | None:
+    """Cuánto de rectos están los brazos que se ven enteros: la distancia del hombro a la muñeca entre la suma de los
+    dos tramos (hombro–codo y codo–muñeca), de 0 a 1. Un brazo recto da 1 desde cualquier punto de vista; uno
+    doblado, menos, salvo que el codo se doble hacia la cámara. La media de los dos, o el que se vea entero; None sin
+    ninguno."""
+    ratios = []
+    for arm in ((LEFT_SHOULDER, LEFT_ELBOW, LEFT_WRIST), (RIGHT_SHOULDER, RIGHT_ELBOW, RIGHT_WRIST)):
+        points = [pose.visible(index, min_score) for index in arm]
+        if any(point is None for point in points):
+            continue
+        shoulder, elbow, wrist = points
+        segments = math.dist(shoulder, elbow) + math.dist(elbow, wrist)  # type: ignore[arg-type]
+        if segments > 0.0:
+            ratios.append(min(1.0, math.dist(shoulder, wrist) / segments))  # type: ignore[arg-type]
+    return statistics.fmean(ratios) if ratios else None
 
 
 class _Window:
@@ -283,17 +347,30 @@ class MotionAnalyzer:
         # La señal de cada ejercicio, solo con su postura: la de las dominadas, colgado (el salto a la barra y la bajada
         # al suelo no son una dominada); la de la sentadilla, con los pies en el suelo y sin estar tumbado, aunque el
         # tronco se incline más de lo «de pie» en el fondo; la de la banca, tumbado.
-        signals: dict[str, float] = {}
+        raw: dict[str, float] = {}
         if not lying and body.tilt < 90.0 and not hanging:
-            signals[SQUAT] = body.hip[1] / scale
+            raw[SQUAT] = body.hip[1]
         if hanging:
-            signals[PULL_UP] = -body.shoulder[1] / scale
+            raw[PULL_UP] = -body.shoulder[1]
         if lying and body.wrist is not None:
-            signals[BENCH_PRESS] = body.wrist[1] / scale
+            raw[BENCH_PRESS] = body.wrist[1]
+        signals = {exercise: value / scale for exercise, value in raw.items()}
         scores = {exercise: pose.mean_score(SIGNAL_POINTS[exercise]) for exercise in signals}
         minimum = settings.keypoint_min_score
         feet = (self._inside(pose.visible(LEFT_ANKLE, minimum)), self._inside(pose.visible(RIGHT_ANKLE, minimum)))
-        return Observation(pts, label, pose.mean_score(BODY_POINTS), signals, scores, feet=feet, scale=scale)
+        return Observation(
+            pts,
+            label,
+            pose.mean_score(BODY_POINTS),
+            signals,
+            scores,
+            feet=feet,
+            scale=scale,
+            raw=raw,
+            nose_y=None if body.nose is None else body.nose[1],
+            wrist_y=None if body.wrist is None else body.wrist[1],
+            arms=body.arms,
+        )
 
     # ------------------------------------------------------------------------- piezas
 
@@ -445,7 +522,58 @@ class MotionAnalyzer:
             exercise=exercise,
             exercise_confidence=round(_unit(exercise_confidence), 3),
             confidence=round(_unit(amplitude * points * coverage), 3),
+            **self._technique(cycle, exercise),
         )
+
+    def _around(self, pts: int, read: Callable[[Observation], float | None]) -> float | None:
+        """La mediana de lo que `read` da en los fotogramas a `mark_frames` del instante `pts`, el suyo incluido; None
+        si en ninguno hay nada."""
+        span = self._settings.mark_frames * MICROS / self._settings.analysis_fps + 1.0
+        values = [value for o in self._history if abs(o.pts - pts) <= span for value in (read(o),) if value is not None]
+        return statistics.median(values) if values else None
+
+    def _technique(self, cycle: _Cycle, exercise: str | None) -> dict[str, object]:
+        """Lo que se mide de la técnica de la rep de `cycle` (el docstring del módulo; `DetectorSettings` dice las
+        cifras y su porqué): el recorrido y la subida en píxeles de la señal, en la mediana de los fotogramas de cada
+        instante, y las marcas de arriba y de abajo, solo si `exercise`, el de la rep por el voto, es el de la señal del
+        ciclo. Lo que no se puede medir es None, nunca adivinado."""
+        settings = self._settings
+        signal = cycle.exercise
+        start = self._around(cycle.start, lambda o: o.raw.get(signal))
+        turn = self._around(cycle.turn, lambda o: o.raw.get(signal))
+        end = self._around(cycle.end, lambda o: o.raw.get(signal))
+        range_px = None if start is None or turn is None else turn - start
+        if signal == PULL_UP:
+            # Colgado, la subida es la ida: del inicio al giro.
+            concentric_px, concentric_micros = range_px, cycle.turn - cycle.start
+        else:
+            concentric_px = None if turn is None or end is None else turn - end
+            concentric_micros = cycle.end - cycle.turn
+        top: bool | None = None
+        bottom: bool | None = None
+        if exercise == signal:
+            if signal == SQUAT:
+                scale = self._around(cycle.start, lambda o: o.scale or None)
+                if start is not None and end is not None and scale:
+                    top = (end - start) / scale <= settings.squat_top_band
+            elif signal == BENCH_PRESS:
+                arms = self._around(cycle.end, lambda o: o.arms)
+                top = None if arms is None else arms >= settings.arm_straight_ratio
+            elif signal == PULL_UP:
+                nose = self._around(cycle.turn, lambda o: o.nose_y)
+                wrists = self._around(cycle.turn, lambda o: o.wrist_y)
+                scale = self._around(cycle.turn, lambda o: o.scale or None)
+                if nose is not None and wrists is not None and scale:
+                    top = nose <= wrists - settings.pullup_nose_margin * scale
+                arms = self._around(cycle.end, lambda o: o.arms)
+                bottom = None if arms is None else arms >= settings.arm_straight_ratio
+        return {
+            "bottom_reached": bottom,
+            "top_reached": top,
+            "range_px": range_px,
+            "concentric_px": concentric_px,
+            "concentric_micros": concentric_micros,
+        }
 
 
 _KEEP = object()

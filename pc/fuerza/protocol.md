@@ -361,7 +361,7 @@ modo de prueba no la hace: nunca recibe subidas (§2.2).
 
 `reason` es un texto en español para el registro, como el `message` de los errores: la tableta no lo interpreta. Un
 evento de `events` se lee con las mismas reglas que en el directo (§3.4): uno malformado no se usa y la sesión no
-puede ser definitiva. Las `rep` del detector llevan los cuatro atributos de la técnica a `null`. Desde la capa C2a
+puede ser definitiva. Las `rep` del detector llevan de la técnica lo que miden (§3.4) y `null` en lo demás. Desde la capa C2a
 puede haber `load` de la lectura por el grosor (§3.4), con los mismos valores que en el directo de una conexión sin
 huecos; una subida que analizó un detector anterior se sirve como quedó hasta que el de ahora la vuelve a analizar,
 cosa que hace al arrancar (arriba).
@@ -464,8 +464,10 @@ igual que en el PC: así han entrado los eventos del detector, que vienen a cont
 gráfica, y el modo de prueba (`README.md` §8)— manda además estos cuatro mensajes. Un PC que no analiza no manda
 ninguno, y la tableta se porta como sin ellos. Ninguno es una conclusión sobre la sesión: el PC dice lo que vio, y la
 serie, el ejercicio de cada serie y la carga los decide la tableta (G780). El detector manda `analyzer`, `rep`,
-`progress` y, desde la capa C2a, `load` de la lectura por el grosor; sus `rep` llevan los cuatro atributos de la técnica
-a `null`: no mide la técnica.
+`progress` y, desde la capa C2a, `load` de la lectura por el grosor; sus `rep` llevan de la técnica **lo que el plano
+frontal deja medir** (desde la C2, segunda entrega, 22-10-2026: el recorrido y la velocidad de la subida con la escala
+del disco de 20 kg en los soportes, y si llegó arriba —y abajo, en las dominadas—) y `null` en lo demás: la mide, no
+la juzga (doc. 04 §9.11).
 
 **`analyzer`**, **el primero** de cada conexión que analiza, en cuanto el PC acepta su cabecera: antes de cualquier
 `rep`, `load` o `progress`.
@@ -504,10 +506,10 @@ decreciente**, también de una conexión a la siguiente: una persona no hace dos
 | `exercise` | texto o `null` | `"BENCH_PRESS"`, `"SQUAT"` o `"PULL_UP"`; `null` si la postura no encaja en ninguno |
 | `exerciseConfidence` | número de 0 a 1 | la confianza en `exercise`; va también con `null`, aunque entonces no la lea nadie |
 | `confidence` | número de 0 a 1 | la confianza en que fue una rep |
-| `bottomReached` | booleano o `null` | llegó abajo: cadera bajo la rodilla, barra al pecho, brazos extendidos; `null`, sin medir |
-| `topReached` | booleano o `null` | llegó arriba: el bloqueo, o la barbilla sobre la barra; `null`, sin medir |
-| `meanConcentricVelocityCmPerS` | número o `null` | la velocidad media de la subida, en cm/s, con la escala del disco de 20 kg; `null`, sin medir |
-| `rangeOfMotionCm` | número o `null` | el recorrido, en cm; `null`, sin medir |
+| `bottomReached` | booleano o `null` | llegó abajo. **Solo en las dominadas**: los brazos extendidos al final de la rep. En banca y sentadilla, `null`: la barra al pecho y la cadera bajo la rodilla no se ven de frente |
+| `topReached` | booleano o `null` | llegó arriba: en la sentadilla, la cadera de vuelta a su nivel de salida al final de la rep; en la banca, los brazos extendidos al final; en las dominadas, la nariz por encima de la línea de las muñecas en el giro. `null`, sin medir: falta el punto que hace falta, o el ejercicio de la rep no es el de su señal |
+| `meanConcentricVelocityCmPerS` | número o `null` | la velocidad media de la subida —del giro al fin; en las dominadas, del inicio al giro—, en cm/s con un decimal, con la escala del disco de 20 kg en la barra quieta en los soportes: su diámetro de la cabecera sobre la altura en píxeles de sus pilas. `null` sin ese disco con su diámetro, sin una barra vista en los soportes o sin subida medida |
+| `rangeOfMotionCm` | número o `null` | el recorrido —lo que la señal se aleja del inicio al giro: la cadera en la sentadilla, las muñecas en la banca, los hombros en las dominadas—, en cm con un decimal y con la misma escala; `null` sin ella |
 
 **`load`**, una lectura de los discos (`LoadReading`), con la barra quieta en los soportes antes de una serie. La de
 antes, por el color (la de los guiones de la capa D):

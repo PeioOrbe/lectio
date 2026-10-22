@@ -67,12 +67,15 @@ def test_each_exercise_gives_its_reps_where_they_are(exercise: str, jitter: floa
         assert rep.turn / 1e6 == pytest.approx(turn, abs=TOLERANCE)
         assert rep.end / 1e6 == pytest.approx(end, abs=TOLERANCE)
         assert 0.5 <= rep.exercise_confidence <= 1.0 and 0.5 <= rep.confidence <= 1.0
-    # Cada una es una `rep` válida de protocol.md §3.4 —lo que aceptaría el constructor del motor—, con la técnica sin
-    # medir en la C1.
+    # Cada una es una `rep` válida de protocol.md §3.4 —lo que aceptaría el constructor del motor—. De la técnica (la C2,
+    # segunda entrega; `test_detector_technique.py`): sin escala, ni recorrido ni velocidad; y las marcas que el plano
+    # frontal deja ver: arriba en los tres —la figura vuelve entera—, y abajo solo en las dominadas, los brazos
+    # extendidos al final.
     events = [rep.to_event() for rep in reps]
     assert len(Script.parse("".join(compact(event) + "\n" for event in events).encode()).events) == len(events)
-    assert all(event[key] is None for event in events for key in
-               ("bottomReached", "topReached", "meanConcentricVelocityCmPerS", "rangeOfMotionCm"))
+    assert all(event["meanConcentricVelocityCmPerS"] is None and event["rangeOfMotionCm"] is None for event in events)
+    marks = {"SQUAT": (None, True), "BENCH_PRESS": (None, True), "PULL_UP": (True, True)}[exercise]
+    assert all((event["bottomReached"], event["topReached"]) == marks for event in events)
 
 
 def test_standing_still_and_nobody_give_no_reps() -> None:

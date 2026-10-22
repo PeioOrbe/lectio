@@ -2,6 +2,10 @@
 (contrato de la capa C1, §2, y de la C2a, §4.2). **Un solo camino** para el directo (`live.py`) y para el fichero subido
 (`filepass.py`): los dos le dan los registros en orden, y lo único que cambia es de dónde salen.
 
+Desde la C2 (segunda entrega) el lector de los discos da además **la escala** con la que cada `rep` lleva en
+centímetros su recorrido y su velocidad (`DiscReader.mm_per_px`, `Rep.to_event`): sin lector, o sin el disco de 20 kg
+con su diámetro, van a null.
+
 `Promise` es la promesa de `protocol.md` §3.4 de una sesión: qué `rep` y qué `load` se pueden mandar y qué `progress`.
 Es de la **sesión**, no de la conexión: el directo de una sesión con varias conexiones la comparte, y la pasada del
 fichero lleva la suya.
@@ -75,7 +79,8 @@ class Pipeline:
 
     def hole(self) -> list[Event]:
         """Un hueco del directo (`gap`): lo de antes que ya volvió sale; lo de a medias, no."""
-        events = [rep.to_event() for rep in self._motion.hole()]
+        scale = self._scale()
+        events = [rep.to_event(scale) for rep in self._motion.hole()]
         if self._discs is not None:
             events += self._discs.hole()
         return events
@@ -83,7 +88,8 @@ class Pipeline:
     def finish(self) -> list[Event]:
         """El final: lo que quede en el decodificador y lo que haya vuelto."""
         events = self._analyze(self._decoder.flush())
-        events += [rep.to_event() for rep in self._motion.finish()]
+        scale = self._scale()
+        events += [rep.to_event(scale) for rep in self._motion.finish()]
         if self._discs is not None:
             events += self._discs.finish()
         return events
@@ -97,6 +103,10 @@ class Pipeline:
         known = [value for value in bounds if value is not None]
         return min(known) if known else None
 
+    def _scale(self) -> float | None:
+        """Los milímetros por píxel de la barra en uso, del lector de los discos; None sin él o sin escala."""
+        return None if self._discs is None else self._discs.mm_per_px()
+
     def _analyze(self, frames: list) -> list[Event]:
         events: list[Event] = []
         for frame in frames:
@@ -104,7 +114,10 @@ class Pipeline:
             self.analyzed += 1
             if seen.pose is not None:
                 self.with_person += 1
-            events += [rep.to_event() for rep in self._motion.feed(frame.pts_micros, seen.pose)]
+            reps = self._motion.feed(frame.pts_micros, seen.pose)
+            if reps:
+                scale = self._scale()
+                events += [rep.to_event(scale) for rep in reps]
             if self._discs is not None:
                 try:
                     events += self._discs.feed(frame, seen)

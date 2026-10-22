@@ -111,6 +111,8 @@ def analyze_upload(
             "analyzed": pipeline.analyzed,
             "withPerson": pipeline.with_person,
             "reps": sum(1 for event in events if event["type"] == "rep"),
+            # Con la escala del disco de 20 kg, y por tanto con su recorrido en centímetros (la C2, segunda entrega).
+            "scaledReps": sum(1 for event in events if event["type"] == "rep" and event["rangeOfMotionCm"] is not None),
             "loads": sum(1 for event in events if event["type"] == "load"),
             "refused": promise.refused,
             "tailBytesIgnored": reader.tail_bytes_ignored,

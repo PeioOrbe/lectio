@@ -170,6 +170,13 @@ class DiscReader:
         self._debug = debug
         self._inventory = Inventory.from_discs(header.discs, settings)
         self._diameter = self._inventory.diameter_mm or settings.fallback_diameter_mm
+        # La regla de los centímetros de cada rep (`mm_per_px`): el diámetro del disco de 20 kg, el mismo que exige la
+        # tableta para enseñar una velocidad (`SessionLog`). Sin él no hay escala, aunque las pilas se busquen con el de
+        # fábrica o con la mediana de los demás: un diámetro supuesto daría una escala supuesta.
+        self._reference_mm = next(
+            (float(disc.diameter_mm) for disc in header.discs or () if disc.weight_kg == 20.0 and disc.diameter_mm),
+            None,
+        )
         self._zones: list[_Zone] = []
         self._candidates: list[_Zone] = []
         self._numbers = 0
@@ -253,6 +260,19 @@ class DiscReader:
             if zone.status != AWAY and zone.last_in_place is not None and not zone.unheld
         ]
         return min(values) if values else None
+
+    def mm_per_px(self) -> float | None:
+        """La escala de la barra en uso (la C2, segunda entrega): los milímetros que mide un píxel a la altura de sus
+        discos, con el diámetro del disco de 20 kg sobre la altura en píxeles de sus pilas tal como se encontraron en
+        los soportes. Con ella `Rep.to_event` pone en centímetros el recorrido y la velocidad de cada rep. None sin un
+        disco de 20 kg con su diámetro en la cabecera, o sin una zona confirmada en uso: sin disco a la vista no hay
+        escala. Es la del plano de los soportes, no el de quien se aparta de ellos (doc. 04 §9.11)."""
+        if self._reference_mm is None or self._current is None:
+            return None
+        zone = next((zone for zone in self._zones if zone.number == self._current), None)
+        if zone is None or zone.height <= 0.0:
+            return None
+        return self._reference_mm / zone.height
 
     # ------------------------------------------------------------------------- la cámara
 
