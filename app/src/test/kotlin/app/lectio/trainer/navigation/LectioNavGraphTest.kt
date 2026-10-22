@@ -1,7 +1,9 @@
 package app.lectio.trainer.navigation
 
 import android.app.Application
+import android.os.Bundle
 import androidx.core.net.toUri
+import androidx.lifecycle.ViewModelStore
 import androidx.navigation.NavGraph
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.ComposeNavigator
@@ -9,6 +11,7 @@ import androidx.navigation.createGraph
 import androidx.navigation.toRoute
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.lectio.feature.bookreader.ReturnedPlace
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -23,7 +26,8 @@ import org.robolectric.annotation.Config
  * destinos de Destinations.kt**, el de arranque es el inicio y la calibración sigue abriéndose por su deep
  * link. Qué pantalla pinta cada uno lo comprueba `NavHostWiringTest`; cómo se mueve la pila en una sesión con
  * plan, `SessionNavigationTest`, y aquí, cómo se llega a leer de corrido (fase 9), que un doble toque en una
- * entrada al lector o al modo 1 no deja dos y que las pantallas entran por esas funciones, leído en el fuente.
+ * entrada al lector o al modo 1 no deja dos y que las pantallas entran por esas funciones, leído en el fuente; y
+ * los puentes del lector en páginas (fase 11): entrar, ir al RSVP, volver de él a la misma palabra y las preguntas.
  *
  * Un destino declarado y sin registrar no se nota hasta que alguien navega a él, y entonces la app se cae:
  * la lista de destinos y la de registros se comparan aquí, las dos sacadas de lo que hay y no de una copia.
@@ -38,6 +42,9 @@ class LectioNavGraphTest {
     fun setUp() {
         nav = NavHostController(ApplicationProvider.getApplicationContext())
         nav.navigatorProvider.addNavigator(ComposeNavigator())
+        // sin él no hay `SavedStateHandle` de las entradas, que es por donde vuelve el RSVP al lector en páginas
+        // (G628); y va antes que el grafo, que ya apila el inicio
+        nav.setViewModelStore(ViewModelStore())
         graph = nav.createGraph(startDestination = Home) { lectioGraph(nav) }
         nav.graph = graph
     }
@@ -148,6 +155,52 @@ class LectioNavGraphTest {
         withClue("BookQuizViewModel lee savedState[\"textId\"]") {
             entry.arguments?.getString("textId") shouldBe "text-9"
         }
+    }
+
+    /**
+     * **Un nuevo de la carpeta vigilada se importa una sola vez y lleva su documento con la clave que lee su modelo**
+     * (G649). `ImportFileViewModel` pide `savedState["watchedDocumentId"]`: renombrar el campo de la ruta compila y la
+     * importación leería null, así que el documento importado seguiría saliendo como nuevo para siempre sin que nada
+     * fallara. Y dos toques en «Importar» no dejan dos importaciones: el segundo reutiliza la entrada.
+     */
+    @Test
+    fun unNuevoDeLaCarpetaSeImportaUnaVezConSuDocumentoConLaClaveQueLeeSuModelo() {
+        nav.navigate(Library())
+        nav.importWatched(WATCHED_URI, WATCHED_DOCUMENT)
+        val first = topId()
+        nav.importWatched(WATCHED_URI, WATCHED_DOCUMENT)
+
+        stack() shouldBe listOf("Home", "Library", "ImportFile")
+        topId() shouldBe first
+        val arguments = checkNotNull(nav.currentBackStackEntry).arguments
+        withClue("ImportFileViewModel lee savedState[\"watchedDocumentId\"]") {
+            arguments?.getString("watchedDocumentId") shouldBe WATCHED_DOCUMENT
+        }
+        arguments?.getString("uri") shouldBe WATCHED_URI
+    }
+
+    /**
+     * **Los enlaces de autor y serie** (G661): la biblioteca abierta en un autor **sustituye** a la de debajo y lleva
+     * el autor con la clave que lee `LibraryViewModel` (`savedState["author"]`); sin biblioteca debajo, se apila.
+     */
+    @Test
+    fun laBibliotecaEnUnAutorSustituyeALaDeDebajoYLlevaSuAutor() {
+        nav.navigate(Library())
+        nav.navigate(TextDetail(TEXT))
+        nav.showInLibrary(author = AUTHOR)
+
+        stack() shouldBe listOf("Home", "Library")
+        withClue("LibraryViewModel lee savedState[\"author\"]") {
+            checkNotNull(nav.currentBackStackEntry).arguments?.getString("author") shouldBe AUTHOR
+        }
+
+        nav.popBackStack<Library>(inclusive = true)
+        nav.navigate(TextDetail(TEXT))
+        nav.showInLibrary(series = SERIES)
+        withClue("sin biblioteca debajo, la del enlace se apila encima de la ficha") {
+            stack() shouldBe listOf("Home", "TextDetail", "Library")
+        }
+        checkNotNull(nav.currentBackStackEntry).arguments?.getString("series") shouldBe SERIES
     }
 
     /**
@@ -309,6 +362,180 @@ class LectioNavGraphTest {
     }
 
     /*
+     * **El lector en páginas y sus puentes** (fase 11, capas-cd §6). Se entra desde la ficha; «Entrenar desde aquí»
+     * abre encima el RSVP de corrido desde una palabra; al pararlo, el RSVP apunta en la entrada de debajo dónde se
+     * quedó (G628) y al volver se aterriza ahí; y las preguntas de un capítulo o del libro se abren encima. Las
+     * entradas que navegan no apilan dos con un doble toque, como las del RSVP.
+     */
+
+    @Test
+    fun leerEnPáginasDosVecesDesdeLaFichaDejaUnSoloLectorEnPáginas() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readInPages(TEXT)
+        val first = topId()
+        nav.readInPages(TEXT)
+
+        withClue("un doble toque en «Leer en páginas» no deja dos lectores con dos tandas") {
+            stack() shouldBe listOf("Home", "TextDetail", "BookReader")
+        }
+        topId() shouldBe first
+        withClue("sin offset aterriza en el marcador: la ruta no lleva ninguno") {
+            checkNotNull(nav.currentBackStackEntry).toRoute<BookReader>() shouldBe BookReader(TEXT)
+        }
+    }
+
+    @Test
+    fun entrenarDesdeAquíApilaUnSoloLectorDeCorridoDesdeEsaPalabraEncimaDeLasPáginas() {
+        nav.readInPages(TEXT)
+        nav.trainFromHere(TEXT, CHUNK, START_WORD)
+        val first = topId()
+        nav.trainFromHere(TEXT, CHUNK, START_WORD)
+
+        withClue("las páginas se quedan debajo, y un doble toque no deja dos RSVP con dos sesiones") {
+            stack() shouldBe listOf("Home", "BookReader", "Reader")
+        }
+        topId() shouldBe first
+        withClue("de corrido, en ese trozo y desde la primera palabra de la página (G627)") {
+            checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe
+                Reader(TEXT, CHUNK, continuous = true, startWord = START_WORD)
+        }
+    }
+
+    /**
+     * **El viaje de vuelta, por la entrada de verdad** (G628): el RSVP apunta al parar, en la `NavBackStackEntry`
+     * de las páginas, el trozo y la palabra; al salir del RSVP esa entrada vuelve arriba —la misma, con su
+     * ViewModel— y lleva el `Bundle` que su destino pasa a la ruta. No el `SavedStateHandle` de Hilt, que es otro.
+     */
+    @Test
+    fun alPararElRsvpDondeSeQuedóLlegaALaEntradaDeLasPáginasAlVolver() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readInPages(TEXT)
+        val pages = topId()
+        nav.trainFromHere(TEXT, CHUNK, START_WORD)
+
+        nav.handBackToPages(CHUNK, STOPPED_WORD)
+        nav.popBackStack()
+
+        val back = checkNotNull(nav.currentBackStackEntry)
+        withClue("atrás desde el RSVP vuelve a las mismas páginas, no a otras") { back.id shouldBe pages }
+        withClue("la entrada de las páginas lleva dónde se paró el RSVP") {
+            returnedIn(back.savedStateHandle.get<Bundle>(PagesReturn.KEY)) shouldBe
+                ReturnedPlace(CHUNK, STOPPED_WORD)
+        }
+    }
+
+    /**
+     * Por qué se apunta **al parar** y no al salir: las preguntas del último capítulo leído **sustituyen** al RSVP
+     * (`popUpTo<Reader>`, la lambda de su destino), y lo apuntado sigue en las páginas, que quedan debajo de las
+     * preguntas. La navegación de la lambda se repite aquí a mano porque la lambda solo corre al pintar la pantalla.
+     */
+    @Test
+    fun loApuntadoSobreviveALasPreguntasDelCapítuloQueSustituyenAlRsvp() {
+        nav.readInPages(TEXT)
+        val pages = topId()
+        nav.trainFromHere(TEXT, CHUNK, START_WORD)
+        nav.handBackToPages(CHUNK, STOPPED_WORD)
+        nav.navigate(BookQuiz(TEXT, CHAPTER)) {
+            popUpTo<Reader> { inclusive = true }
+            launchSingleTop = true
+        }
+
+        stack() shouldBe listOf("Home", "BookReader", "BookQuiz")
+        nav.popBackStack()
+        val back = checkNotNull(nav.currentBackStackEntry)
+        back.id shouldBe pages
+        returnedIn(back.savedStateHandle.get<Bundle>(PagesReturn.KEY)) shouldBe ReturnedPlace(CHUNK, STOPPED_WORD)
+    }
+
+    /**
+     * **«Seguir leyendo» en el RSVP quita lo apuntado** (D15): empieza otra tanda en el mismo lector, y la parada de
+     * antes ya no es dónde está la lectura. Si se sale sin parar la nueva —atrás entre dos trozos, «Volver» en un
+     * error—, las páginas no reciben ningún regreso y aterrizan en el marcador (ajuste 2); antes aterrizaban en la
+     * parada vieja aunque el RSVP hubiera leído más. Si la nueva se para, lo suyo se apunta como siempre.
+     */
+    @Test
+    fun seguirLeyendoEnElRsvpQuitaElRegresoDeLaParadaDeAntes() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readInPages(TEXT)
+        val pages = topId()
+        nav.trainFromHere(TEXT, CHUNK, START_WORD)
+        nav.handBackToPages(CHUNK, STOPPED_WORD)
+
+        nav.withdrawPagesReturn()
+        val below = checkNotNull(nav.previousBackStackEntry)
+        withClue("sin parada nueva no queda ningún regreso en las páginas") {
+            below.id shouldBe pages
+            below.savedStateHandle.contains(PagesReturn.KEY) shouldBe false
+        }
+
+        // la tanda nueva se para más adelante: eso es lo que vuelve
+        nav.handBackToPages(CHUNK, LATER_WORD)
+        nav.popBackStack()
+        val back = checkNotNull(nav.currentBackStackEntry)
+        back.id shouldBe pages
+        returnedIn(back.savedStateHandle.get<Bundle>(PagesReturn.KEY)) shouldBe ReturnedPlace(CHUNK, LATER_WORD)
+    }
+
+    /** Con la ficha debajo, quitar no toca nada suyo: solo el lector en páginas lleva un regreso. */
+    @Test
+    fun conLaFichaDebajoQuitarElRegresoNoTocaSuEntrada() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readContinuously(TEXT)
+        val detail = checkNotNull(nav.previousBackStackEntry)
+        detail.savedStateHandle[PagesReturn.KEY] = PagesReturn.bundleOf(CHUNK, STOPPED_WORD)
+
+        nav.withdrawPagesReturn()
+
+        stack() shouldBe listOf("Home", "TextDetail", "Reader")
+        returnedIn(detail.savedStateHandle.get<Bundle>(PagesReturn.KEY)) shouldBe ReturnedPlace(CHUNK, STOPPED_WORD)
+    }
+
+    /**
+     * **Con la ficha o el inicio debajo no se escribe nada**: el RSVP de corrido de siempre («Seguir leyendo»)
+     * también para, y no hay páginas que lo lean. Lo decide el destino de la entrada de debajo, sin ninguna marca
+     * aparte (capas-cd §0, `EXPECTS_KEY`).
+     */
+    @Test
+    fun conLaFichaOElInicioDebajoParadoElRsvpNoSeApuntaNada() {
+        nav.navigate(TextDetail(TEXT))
+        nav.readContinuously(TEXT)
+        val detail = checkNotNull(nav.previousBackStackEntry)
+        nav.handBackToPages(CHUNK, STOPPED_WORD)
+        withClue("la ficha no es el lector en páginas: no se le apunta nada") {
+            detail.savedStateHandle.contains(PagesReturn.KEY) shouldBe false
+        }
+
+        nav.popBackStack()
+        nav.popBackStack()
+        nav.readContinuously(TEXT)
+        val home = checkNotNull(nav.previousBackStackEntry)
+        nav.handBackToPages(CHUNK, STOPPED_WORD)
+        stack() shouldBe listOf("Home", "Reader")
+        home.savedStateHandle.contains(PagesReturn.KEY) shouldBe false
+    }
+
+    /**
+     * Las preguntas desde las páginas van **encima** y no las sustituyen: atrás vuelve a la misma página. Y unas
+     * solas aunque se toque dos veces, con su capítulo con la clave que lee `BookQuizViewModel`.
+     */
+    @Test
+    fun lasPreguntasDesdeLasPáginasSonUnasSolasEncimaYAtrásVuelveALasPáginas() {
+        nav.readInPages(TEXT)
+        val pages = topId()
+        nav.openQuizOverPages(TEXT, CHAPTER)
+        nav.openQuizOverPages(TEXT, CHAPTER)
+
+        withClue("dos BookQuiz en la pila serían dos cuestionarios del mismo alcance (R6)") {
+            stack() shouldBe listOf("Home", "BookReader", "BookQuiz")
+        }
+        withClue("BookQuizViewModel lee savedState[\"chapterSegmentId\"]") {
+            checkNotNull(nav.currentBackStackEntry).arguments?.getString("chapterSegmentId") shouldBe CHAPTER
+        }
+        nav.popBackStack()
+        topId() shouldBe pages
+    }
+
+    /*
      * **Y las pantallas entran por esas funciones.** Los tests de arriba las llaman directamente, así que no
      * ven si una lambda del grafo vuelve a escribir su propio `navigate(Reader(…))` sin `launchSingleTop`: el
      * doble toque volvería a dejar dos lectores con todo en verde. Lo compilado no lo distingue
@@ -344,16 +571,20 @@ class LectioNavGraphTest {
         }
     }
 
-    /** Las dos guardas de arriba cazan las lambdas de antes del arreglo, en el inicio y en el «Medir» del lector. */
+    /**
+     * Las dos guardas de arriba cazan las lambdas de antes del arreglo, en la ficha y en el «Medir» del lector. La
+     * del trozo era la del inicio hasta que su tarjeta dejó de leer trozo a trozo (G658); la de la ficha es la misma,
+     * y la de la ficha al lado de la biblioteca en la tableta (G659), escrita igual: la mutación cambia las dos.
+     */
     @Test
     fun lasGuardasCazanUnaEntradaQueVuelveASuLambdaDeAntes() {
         val source = navigationSource()
         val chunk = source.mutated(
-            "onReadChunk = navController::readChunk",
-            "onReadChunk = { t, s -> navController.navigate(Reader(t, s)) }",
+            "onRead = navController::readChunk",
+            "onRead = { t, s -> navController.navigate(Reader(t, s)) }",
         )
-        miswired(chunk) shouldBe listOf("Home.onReadChunk")
-        unguardedEntries(chunk).size shouldBe 1
+        miswired(chunk) shouldBe listOf("TextDetail.onRead", "Library.onRead")
+        unguardedEntries(chunk).size shouldBe 2
 
         val measure = source.mutated(
             "onMeasure = navController::readerToQuestions",
@@ -361,6 +592,44 @@ class LectioNavGraphTest {
         )
         miswired(measure) shouldBe listOf("Reader.onMeasure")
         unguardedEntries(measure).size shouldBe 1
+    }
+
+    /**
+     * Lo mismo con las conexiones del lector en páginas (fase 11), cada una escrita a mano como habría salido sin la
+     * tabla. Las que entran al RSVP o a las páginas dejan además una entrada sin proteger; la de vuelta, que no
+     * navega, deja el RSVP sin apuntar nada, y las páginas no sabrían dónde se paró; y la que lo retira (D15), que
+     * tampoco navega, deja en las páginas la parada de antes de «Seguir leyendo». La de las páginas está en la ficha,
+     * en la tarjeta del inicio (G658) y en la ficha al lado de la biblioteca (G659), escrita igual: la mutación cambia
+     * las tres y la guarda caza las tres.
+     */
+    @Test
+    fun lasGuardasCazanLasConexionesDelLectorEnPáginasEscritasAMano() {
+        val source = navigationSource()
+        val pages = source.mutated(
+            "onReadInPages = navController::readInPages",
+            "onReadInPages = { navController.navigate(BookReader(it)) }",
+        )
+        miswired(pages) shouldBe listOf("Home.onReadInPages", "TextDetail.onReadInPages", "Library.onReadInPages")
+        unguardedEntries(pages).size shouldBe 3
+
+        val train = source.mutated(
+            "onTrainFromHere = navController::trainFromHere",
+            "onTrainFromHere = { t, s, w -> navController.navigate(Reader(t, s, continuous = true, startWord = w)) }",
+        )
+        miswired(train) shouldBe listOf("BookReader.onTrainFromHere")
+        unguardedEntries(train).size shouldBe 1
+
+        val quiz = source.mutated(
+            "onOpenQuiz = navController::openQuizOverPages",
+            "onOpenQuiz = { t, c -> navController.navigate(BookQuiz(t, c)) }",
+        )
+        miswired(quiz) shouldBe listOf("BookReader.onOpenQuiz")
+
+        val back = source.mutated("onStoppedAt = navController::handBackToPages", "onStoppedAt = { _, _ -> }")
+        miswired(back) shouldBe listOf("Reader.onStoppedAt")
+
+        val withdraw = source.mutated("onNewSitting = navController::withdrawPagesReturn", "onNewSitting = {}")
+        miswired(withdraw) shouldBe listOf("Reader.onNewSitting")
     }
 
     @Test
@@ -381,6 +650,9 @@ class LectioNavGraphTest {
 
     /** El identificador de la entrada de arriba: si es el mismo, es la misma entrada y el mismo ViewModel. */
     private fun topId(): String = checkNotNull(nav.currentBackStackEntry).id
+
+    /** Lo que el RSVP apuntó en una entrada, o null si no apuntó nada. */
+    private fun returnedIn(bundle: Bundle?): ReturnedPlace? = bundle?.let(PagesReturn::placeOf)
 
     /** Las entradas de [WIRING] que no llaman a su función, como `Destino.argumento`. */
     private fun miswired(source: String): List<String> = WIRING
@@ -479,10 +751,23 @@ class LectioNavGraphTest {
         const val TEXT = "t1"
         const val CHUNK = "k2"
         const val SESSION = "s1"
+        const val CHAPTER = "ch3"
+        const val WATCHED_URI = "content://tree/Libros/document/Libros%2Ftrafalgar.epub"
+        const val WATCHED_DOCUMENT = "Libros/trafalgar.epub"
+        const val AUTHOR = "Benito Pérez Galdós"
+        const val SERIES = "Episodios nacionales"
+
+        /** La primera palabra de la página desde la que se entrena, y la siguiente a la última que vio el RSVP. */
+        const val START_WORD = 37
+        const val STOPPED_WORD = 120
+
+        /** Donde se para la tanda que siguió con «Seguir leyendo»: más adelante que la primera parada. */
+        const val LATER_WORD = 180
 
         /** Cada entrada al lector, al modo 1 o al cuestionario desde una pantalla, con la función que le toca. */
         val WIRING = listOf(
-            Wire("Home", "onReadChunk", "readChunk"),
+            // la tarjeta de seguir del inicio, como la ficha (G658): las páginas y el RSVP de corrido
+            Wire("Home", "onReadInPages", "readInPages"),
             Wire("Home", "onReadContinuously", "readContinuously"),
             Wire("Home", "onResumeSession", "resumeReading"),
             Wire("TextDetail", "onRead", "readChunk"),
@@ -493,9 +778,30 @@ class LectioNavGraphTest {
             Wire("Reader", "onMeasure", "readerToQuestions"),
             Wire("Conventional", "onMeasure", "conventionalToQuestions"),
             Wire("Drills", "onOpenColumnsText", "openColumnsText"),
+            // el lector en páginas y sus puentes (fase 11, capas-cd §6)
+            Wire("TextDetail", "onReadInPages", "readInPages"),
+            Wire("BookReader", "onTrainFromHere", "trainFromHere"),
+            Wire("BookReader", "onOpenQuiz", "openQuizOverPages"),
+            Wire("Reader", "onStoppedAt", "handBackToPages"),
+            Wire("Reader", "onNewSitting", "withdrawPagesReturn"),
+            // la biblioteca (capa E): un nuevo de la carpeta vigilada, una sola importación
+            Wire("Library", "onImportWatched", "importWatched"),
+            // la ficha al lado de la biblioteca en la tableta (G659), con las mismas funciones que la ficha
+            Wire("Library", "onRead", "readChunk"),
+            Wire("Library", "onReadContinuously", "readContinuously"),
+            Wire("Library", "onReadGuided", "readGuided"),
+            Wire("Library", "onReadConventional", "readConventional", listOf("paced = false")),
+            Wire("Library", "onReadPaced", "readConventional", listOf("paced = true")),
+            Wire("Library", "onReadInPages", "readInPages"),
+            // el cuestionario del libro desde las dos fichas, uno solo aunque se toque dos veces (G660)
+            Wire("Library", "onOpenBookQuiz", "openBookQuiz"),
+            Wire("TextDetail", "onOpenBookQuiz", "openBookQuiz"),
+            // los enlaces de autor y serie de la cabecera (G661)
+            Wire("TextDetail", "onShowAuthor", "showInLibrary", listOf("author = ")),
+            Wire("TextDetail", "onShowSeries", "showInLibrary", listOf("series = ")),
         )
 
-        /** Las únicas funciones que pueden navegar a esos tres destinos; `readPastedText` sustituye a pegar. */
+        /** Las únicas funciones que pueden navegar a esos cuatro destinos; `readPastedText` sustituye a pegar. */
         val ENTRY_FUNCTIONS = listOf(
             "readChunk",
             "resumeReading",
@@ -506,9 +812,11 @@ class LectioNavGraphTest {
             "openColumnsText",
             "readerToQuestions",
             "conventionalToQuestions",
+            "readInPages",
+            "trainFromHere",
         )
 
-        val GUARDED_DESTINATION = Regex("""navigate\s*\(\s*(?:Reader|Conventional|Comprehension)\s*\(""")
+        val GUARDED_DESTINATION = Regex("""navigate\s*\(\s*(?:Reader|Conventional|Comprehension|BookReader)\s*\(""")
 
         val SINGLE_TOP = Regex("""launchSingleTop\s*=\s*true""")
     }

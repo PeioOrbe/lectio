@@ -2,10 +2,19 @@ package app.lectio.domain
 
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.QuestionRecord
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SummaryLevel
+import app.lectio.domain.BookQuizSamples.onBook
+import app.lectio.domain.BookQuizSamples.onChapter
+import app.lectio.domain.BookQuizSamples.onChunk
+import app.lectio.domain.BookQuizSamples.question
+import app.lectio.domain.TestRecords.segment
+import app.lectio.domain.TestRecords.session
+import app.lectio.domain.TestRecords.text
+import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +70,8 @@ class FakeBookQuizRepository : BookQuizRepository {
         items: List<BookQuizItemRecord>,
     ) {
         check(quiz.id !in state.value) { "cuestionario repetido: ${quiz.id}" }
+        // como `BookQuizDao.create`: uno de capítulo dice cuál, y uno del libro no nombra ninguno
+        require((quiz.scope == BookQuizScope.CHAPTER) == (quiz.chapterSegmentId != null)) { "alcance incoherente" }
         check(items.all { it.quizId == quiz.id }) { "preguntas de otro cuestionario" }
         check(items.map { it.orderIndex }.toSet().size == items.size) { "posición repetida" }
         check(items.map { it.questionId }.toSet().size == items.size) { "pregunta repetida en ${quiz.id}" }
@@ -71,9 +82,15 @@ class FakeBookQuizRepository : BookQuizRepository {
 
     override suspend fun itemsOf(quizId: String): List<BookQuizItemRecord> = state.value[quizId]?.items.orEmpty()
 
-    override suspend fun openOf(textId: String): BookQuizRecord? = state.value.values
+    /** Por alcance, como `BookQuizDao.openOf` (v12): el del libro no es el de un capítulo, ni al revés. */
+    override suspend fun openOf(
+        textId: String,
+        scope: BookQuizScope,
+        chapterSegmentId: String?,
+    ): BookQuizRecord? = state.value.values
         .map { it.quiz }
         .filter { it.textId == textId && it.completedAt == null }
+        .filter { it.scope == scope && it.chapterSegmentId == chapterSegmentId }
         .maxWithOrNull(compareBy<BookQuizRecord>({ it.createdAt }, { it.id }))
 
     override fun observeSummariesOf(textId: String): Flow<List<BookQuizSummary>> = state.map { all ->
@@ -223,4 +240,114 @@ object BookQuizSamples {
         chunkPosition = null,
         timesAsked = timesAsked,
     )
+}
+
+/**
+ * Un libro propio de tres capítulos para el cuestionario de un capítulo (fase 11, G595, G631 y G633), sin nada
+ * leído y con los casos de uso de verdad sobre los dobles de este fichero:
+ *
+ * - «Uno» (`c0`): `k0` y `k1`, con una pregunta por trozo y una de capítulo;
+ * - «Dos» (`c1`): `k2`, `k3` y `k4`, con dos preguntas por trozo y **cuatro** de capítulo, diez en total: más
+ *   que el tope de 8 y más de capítulo que el tope de 3;
+ * - «Tres» (`c2`): `k5`, con una de trozo y una de capítulo;
+ * - y dos del libro entero.
+ *
+ * Lo pendiente del modelo del PC, en [generation]; por defecto, nada y los ajustes dejando enviar.
+ */
+class ChapterQuizRig {
+    val sessions = FakeSessionRepository()
+    val texts = FakeTextRepository(sessions)
+    val quizzes = FakeBookQuizRepository()
+    val generation = FakeBookGenerationStatus()
+    val clock = MutableClock(Instant.parse("2026-10-17T10:00:00Z"))
+    val seeds = CountingSeeds()
+    val overview = ObserveTextOverview(texts, sessions)
+    val start = StartBookQuiz(overview, quizzes, generation, CountingIds("quiz"), seeds, clock)
+    val complete = CompleteBookQuiz(quizzes, clock)
+    val offers = ObserveBookQuizOffer(overview, quizzes, generation)
+    private var readings = 0
+
+    init {
+        val chapters = listOf(
+            segment("c0", TEXT, SegmentKind.CHAPTER, 0, 0, 2 * CHUNK, "Uno"),
+            segment("c1", TEXT, SegmentKind.CHAPTER, 1, 2 * CHUNK, 5 * CHUNK, "Dos"),
+            segment("c2", TEXT, SegmentKind.CHAPTER, 2, 5 * CHUNK, 6 * CHUNK, "Tres"),
+        )
+        val chunks = (0 until CHUNKS).map { segment("k$it", TEXT, SegmentKind.CHUNK, it, it * CHUNK, (it + 1) * CHUNK) }
+        texts.put(text(TEXT), "x".repeat(CHUNKS * CHUNK), chunks + chapters)
+        quizzes.putQuestions(TEXT, STORED)
+    }
+
+    /** Lee enteros los trozos [chunkIds], cada uno en su sesión, y pasa un minuto. */
+    suspend fun read(vararg chunkIds: String) {
+        chunkIds.forEach {
+            readings++
+            sessions.create(session("s$readings", TEXT, it, 1_000L * readings, completed = true))
+        }
+        clock.advance(Duration.ofMinutes(1))
+    }
+
+    /** Lee enteros todos los trozos menos [except]. */
+    suspend fun readAllBut(vararg except: String) {
+        read(*(0 until CHUNKS).map { "k$it" }.filter { it !in except }.toTypedArray())
+    }
+
+    /**
+     * Un cuestionario [quizId] ya creado del alcance [scope] —el capítulo [chapter] si es de capítulo—, sin
+     * entregar, con los recuentos [chunksRead] de [chunkCount] y con las preguntas [questionIds]: así salen ya
+     * preguntadas una vez en `timesAskedIn`.
+     */
+    @Suppress("LongParameterList") // cada parámetro con su nombre: el test pone solo los suyos
+    suspend fun asked(
+        quizId: String,
+        scope: BookQuizScope,
+        chapter: String?,
+        questionIds: List<String>,
+        chunksRead: Int = 0,
+        chunkCount: Int = 0,
+    ): BookQuizRecord {
+        val quiz = BookQuizRecord(
+            id = quizId, textId = TEXT, seed = 1L, selectionId = "test", createdAt = clock.instant(),
+            completedAt = null, bookFinished = false, chunksRead = chunksRead, chunkCount = chunkCount,
+            chunksPending = 0, scope = scope, chapterSegmentId = chapter,
+        )
+        val items = questionIds.mapIndexed { i, id ->
+            BookQuizItemRecord(
+                quizId = quizId, orderIndex = i, questionId = id, questionSetId = "set-$id", level = SummaryLevel.CHUNK,
+                chapterSegmentId = chapter, chapterOrder = null, chapterLabel = "", evidenceSegmentId = null,
+                type = QuestionType.INFERENCE, stem = "¿$id?", options = listOf("w", "x", "y", "z"),
+                optionOrder = listOf(0, 1, 2, 3), correctIndex = 0, sourceCharStart = null, sourceCharEnd = null,
+            )
+        }
+        quizzes.create(quiz, items)
+        return quiz
+    }
+
+    companion object {
+        const val TEXT = "libro"
+        const val CHUNK = 100
+        const val CHUNKS = 6
+
+        /** Las preguntas de los trozos de «Dos» (`c1`). */
+        val DOS_CHUNKS = listOf("q-k2a", "q-k2b", "q-k3a", "q-k3b", "q-k4a", "q-k4b")
+
+        /** Las de nivel de capítulo de «Dos»: cuatro, una más que el tope del capítulo. */
+        val DOS_CHAPTER = listOf("q-c1a", "q-c1b", "q-c1c", "q-c1d")
+
+        val STORED: List<StoredBookQuestion> = listOf(
+            onChunk(question("q-k0"), "k0"),
+            onChunk(question("q-k1"), "k1"),
+            onChapter(question("q-c0", type = QuestionType.MAIN_IDEA), "c0"),
+        ) + DOS_CHUNKS.map { onChunk(question(it), "k" + it[CHUNK_DIGIT]) } +
+            DOS_CHAPTER.map { onChapter(question(it, type = QuestionType.MAIN_IDEA), "c1") } +
+            listOf(
+                onChunk(question("q-k5"), "k5"),
+                onChapter(question("q-c2"), "c2"),
+                onBook(question("q-b1")),
+                onBook(question("q-b2")),
+            )
+
+        /** La posición de la cifra del trozo en `q-kNx`. */
+        private const val CHUNK_DIGIT = 3
+    }
 }

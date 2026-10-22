@@ -70,11 +70,15 @@ class RoomSessionRepository(
     /**
      * La sesión y los totales del perfil en una transacción de `lectio.db` ([SessionDao.close]) y, en
      * una sesión `READING`, también su paso 0, que pasa a `DONE` con ella ([SessionDao.closeMirrored]).
+     * [addToTotals] va tal cual: lo decide quien cierra (`SessionLifecycle.finish`, G578), no esto.
      */
-    override suspend fun close(closed: SessionRecord): Boolean = if (closed.mirrored) {
-        sessions.closeMirrored(closed.toEntity(), closed.mirror())
+    override suspend fun close(
+        closed: SessionRecord,
+        addToTotals: Boolean,
+    ): Boolean = if (closed.mirrored) {
+        sessions.closeMirrored(closed.toEntity(), addToTotals, closed.mirror())
     } else {
-        sessions.close(closed.toEntity())
+        sessions.close(closed.toEntity(), addToTotals)
     }
 
     override suspend fun get(id: String): SessionRecord? = sessions.get(id)?.toRecord()
@@ -131,6 +135,9 @@ class RoomSessionRepository(
         it.toRecord()
     }
 
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> =
+        sessions.openWithOtherVersion(appVersionCode).map { it.toRecord() }
+
     override fun observeAll(): Flow<List<SessionRecord>> = sessions.observeAll().map { list ->
         list.map { it.toRecord() }
     }
@@ -149,6 +156,14 @@ class RoomSessionRepository(
 
     override fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>> =
         sessions.observeStartedStepsOfText(textId).map { list -> list.map { it.toRecord() } }.distinctUntilChanged()
+
+    /**
+     * El tiempo leído en páginas del texto ([SessionDao.comfortActiveMillisOf]): solo los pasos `COMFORT` ya
+     * cerrados. Cada fragmento guardado toca `session_step` y Room vuelve a emitir; solo pasa una suma que
+     * cambió.
+     */
+    override fun observeComfortActiveMillis(textId: String): Flow<Long> =
+        sessions.comfortActiveMillisOf(textId).distinctUntilChanged()
 
     /**
      * El marcador de «Seguir leyendo» (v11, fase 9): la última palabra del fragmento más reciente, por su

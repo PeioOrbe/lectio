@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    La cámara de la fuerza (fase 12, contrato de la capa B, §4.1 y §6.3). El permiso CAMERA solo puede venir de este
+    módulo: CameraX no lo declara, y `CameraPermissionOriginTest`, en :app, comprueba sobre el informe del fusionado de
+    manifiestos que este es su único origen. La cámara no es obligatoria para instalar Lectio —la fuerza es una sección,
+    no la app—, así que ninguna de las tres que el permiso hace suponer a Google Play se exige: ni la frontal, que es la
+    que se usa, ni la trasera ni el autoenfoque, que Play deduce de CAMERA si no se dice lo contrario.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <uses-feature
+        android:name="android.hardware.camera.front"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
+
+</manifest>

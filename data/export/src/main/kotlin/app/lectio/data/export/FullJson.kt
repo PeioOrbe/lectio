@@ -54,6 +54,11 @@ import kotlinx.serialization.json.encodeToJsonElement
  * `text`, `session` y `session_step` —el mapa de páginas, la continuación terminada y la tanda— no
  * necesitan nada: viajan dentro de sus registros, que son `@Serializable`.
  *
+ * **Y las dos de la v12** (fase 11): `bookmark` y `highlight`, las marcas del lector cómodo, van a los dos
+ * ficheros. No son una medida, pero son del lector y no se pueden rehacer. Las columnas nuevas de `text`
+ * (la serie), de `book_quiz` (el alcance) y de la configuración congelada (el interlineado, el justificado,
+ * los guiones y la animación) viajan dentro de sus registros, como las de la v11.
+ *
  * Restaurar solo con este JSON deja las filas de `text` con un `contentPath`
  * que apunta a un fichero que no está, y la biblioteca enseñaría textos que no se pueden abrir —que
  * es justo lo que docs/03 §5.1 advierte—. Quien restaure tiene que comprobarlo y decirlo; el volcado
@@ -121,6 +126,11 @@ object FullJson {
                 // velocidad sostenible y la meseta, que es lo más irreemplazable que hay.
                 "texts" to array(data.texts),
                 "textSegments" to array(data.textSegments),
+                // Las dos de la v12 (fase 11): las marcas del lector cómodo, a los dos ficheros. **Detrás de
+                // los textos**, que es el orden en que hay que escribirlas: `textId` es clave ajena con
+                // CASCADE, y una marca escrita antes que su texto haría fallar la restauración entera.
+                "bookmarks" to array(data.bookmarks),
+                "highlights" to array(data.highlights),
                 "adaptiveStates" to array(data.adaptiveStates),
                 "adaptiveUpdates" to array(data.adaptiveUpdates),
                 "levels" to array(data.levels),
@@ -141,6 +151,9 @@ object FullJson {
                     "lectioSchemaVersion" to JsonPrimitive(context.lectioSchemaVersion),
                     "timingSchemaVersion" to JsonPrimitive(context.timingSchemaVersion),
                     "tables" to tables,
+                    // La fuerza (fase 12), en su propia sección y con su versión, porque es otra base (docs/09
+                    // G767). Va siempre, también vacía: «no hubo ninguno» es distinto de «este fichero no lo sabía».
+                    StrengthJson.KEY to StrengthJson.section(data.strength, context.strengthSchemaVersion),
                 ),
             ),
         )

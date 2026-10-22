@@ -1,6 +1,7 @@
 package app.lectio.data.sessions
 
 import app.lectio.core.database.LectioDatabase
+import app.lectio.core.database.StrengthDatabase
 import app.lectio.core.database.TimingDatabase
 import app.lectio.core.database.entity.DeviceDiscontinuityEntity
 import app.lectio.core.database.entity.InteractionEventEntity
@@ -14,6 +15,7 @@ import app.lectio.data.export.FullJson
 import app.lectio.data.export.ResearchBundle
 import app.lectio.data.export.ResearchBundleWriter
 import app.lectio.data.export.SessionCsv
+import app.lectio.data.export.StrengthBackup
 import app.lectio.data.library.toRecord
 import app.lectio.domain.DataExporter
 import app.lectio.domain.ExportFormat
@@ -45,6 +47,12 @@ import java.time.Clock
 class RoomDataExporter(
     private val lectio: LectioDatabase,
     private val timingDb: TimingDatabase,
+    /**
+     * La fuerza (fase 12), por su puerto y no abriendo `strength.db`: esa base es de `:data:strength` (docs/09 G775).
+     * Sin valor por defecto, a propósito: un exportador construido sin decidir de dónde sale la fuerza no compila, en
+     * vez de escribir una sección vacía que diría «no hubo ninguna».
+     */
+    private val strength: StrengthBackup,
     private val clock: Clock,
     private val appVersionCode: Int,
 ) : DataExporter {
@@ -68,6 +76,8 @@ class RoomDataExporter(
     private val transferTests get() = lectio.transferDao()
     private val bookQuizzes get() = lectio.bookQuizDao()
     private val summaries get() = lectio.summaryDao()
+    private val bookmarks get() = lectio.bookmarkDao()
+    private val highlights get() = lectio.highlightDao()
 
     override suspend fun writeTo(
         out: OutputStream,
@@ -76,8 +86,15 @@ class RoomDataExporter(
         val context = context()
         when (format) {
             // Solo las sesiones: es el fichero de «ábrelo en una hoja de cálculo», y leer el resto
-            // de las tablas para tirarlas sería trabajo y batería por nada.
-            ExportFormat.SESSIONS_CSV -> out.write(SessionCsv.file(sessions.allForExport().map { it.toRecord() }))
+            // de las tablas para tirarlas sería trabajo y batería por nada. Menos los pasos y los
+            // fragmentos, de los que sale su última columna, `read_in_pages_before` (G676), que no se guarda.
+            ExportFormat.SESSIONS_CSV -> out.write(
+                SessionCsv.file(
+                    sessions = sessions.allForExport().map { it.toRecord() },
+                    steps = sessions.allStepsForExport().map { it.toRecord() },
+                    blocks = blocks.allForExport().map { it.toRecord() },
+                ),
+            )
             ExportFormat.FULL_JSON -> out.write(FullJson.dump(readAll(), context))
             ExportFormat.RESEARCH_BUNDLE ->
                 ResearchBundle.write(out, ResearchBundleWriter.entries(readAll(), context), context.exportedAtMillis)
@@ -93,6 +110,8 @@ class RoomDataExporter(
             lectioSchemaVersion = LectioDatabase.VERSION,
             timingSchemaVersion = TimingDatabase.VERSION,
             appVersionCode = appVersionCode,
+            // De la propia base, como las otras dos: es el único origen de la versión de la sección de la fuerza.
+            strengthSchemaVersion = StrengthDatabase.VERSION,
         )
     }
 
@@ -133,6 +152,11 @@ class RoomDataExporter(
             // son la única copia.
             bookQuizzes = bookQuizzes.allQuizzesForExport().map { it.toRecord() },
             bookQuizItems = bookQuizzes.allItemsForExport().map { it.toRecord() },
+            // Las dos de la v12 (fase 11), con el mismo aviso: sin estas líneas el paquete saldría con dos
+            // cabeceras y cero filas, que se lee como «no se marcó nada», y el volcado perdería las marcas y
+            // las notas del lector. Los traductores son los de `RoomAnnotationRepository`, la única copia.
+            bookmarks = bookmarks.allForExport().map { it.toRecord() },
+            highlights = highlights.allForExport().map { it.toRecord() },
             // Las seis que solo van al volcado. Se leen siempre, también para el paquete, y ahí las
             // ignora `ResearchBundleWriter`: son unos cientos de filas contra las decenas de miles
             // de `presentation_sample`, y partir la lectura en dos caminos es una forma de que uno
@@ -147,6 +171,8 @@ class RoomDataExporter(
             // traductores de `RoomSummaryRepository`. Sin ella, restaurar reenviaría al PC los trozos ya
             // resumidos (docs/10 §145).
             summaries = summaries.allForExport().map { it.toRecord() },
+            // La fuerza (fase 12): las cinco tablas de `strength.db`, que van a los dos ficheros.
+            strength = strength.read(),
         )
     }
 

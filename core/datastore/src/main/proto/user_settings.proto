@@ -11,13 +11,15 @@
 // entrenamiento (docs/10 §68d), en un grupo propio desde el 80. De la fase 6: la distancia de los ojos
 // a la pantalla y la sesión que «Entrenar» ofrece primero, en el grupo 90. De la fase 7: la retención
 // diferida, en el grupo 100. De la fase 9: el modelo del PC, en el grupo 110 (la fase 8 no añadió
-// ningún ajuste).
+// ningún ajuste). De la fase 11: el lector cómodo, en el grupo 120, y la carpeta vigilada, en el 130,
+// porque los nueve del lector cómodo llenan casi toda su decena; el décimo, pasar página o desplazar el
+// texto (lectio.db v13), ocupa el 129, el que quedaba libre en ella.
 //
 // Cómo se eligen los números, para que el siguiente no tenga que adivinarlo: **una decena por fase**
-// —80 la fase 2, 90 la fase 6, 100 la fase 7, 110 la fase 9—, y los números que sobran de la decena
-// se dejan **libres**, nunca `reserved`. Un número `reserved` no se puede volver a usar jamás: es para
-// uno retirado (el 43 y el 44), no para uno que se guarda. Lo que falte de la fase 7 —el recordatorio
-// diario de docs/10 §140b— entra del 104 al 109 sin abrir decena.
+// —80 la fase 2, 90 la fase 6, 100 la fase 7, 110 la fase 9, 120 y 130 la fase 11—, y los números que
+// sobran de la decena se dejan **libres**, nunca `reserved`. Un número `reserved` no se puede volver a
+// usar jamás: es para uno retirado (el 43 y el 44), no para uno que se guarda. Lo que falte de la fase 7
+// —el recordatorio diario de docs/10 §140b— entra del 104 al 109 sin abrir decena.
 //
 // **La exportación diaria de docs/10 §23b no entra aquí**, aunque esta cabecera la contara: su marca
 // no es un ajuste —el lector no la ve ni la cambia— y vive en `export_state.proto`, con su motivo
@@ -182,4 +184,49 @@ message UserSettings {
   optional string remote_llm_model = 111;              // ausente = qwen3.5:9b
   optional string remote_llm_accepted_host = 112;      // "host:puerto" confirmado; ausente = ninguno
   optional int64 remote_llm_accepted_at_millis = 113;  // al confirmar partiendo de apagado; ausente = nunca
+
+  // lector cómodo (fase 11, G589): cómo se ve un libro leído en páginas, a gusto y fuera de la medida.
+  // No son los ajustes del RSVP —el tema, la letra y el tamaño de arriba siguen siendo los de entrenar—
+  // y no tienen sección en Ajustes: se cambian en el panel «Aa» del lector. La sesión cómoda los congela
+  // todos salvo las teclas de volumen (`asComfort`, regla 6). Con el 129 la decena está llena.
+  //
+  // El tema reutiliza ReaderThemeProto; los márgenes y el modo de pasar página van cada uno en su propio
+  // enum con una correspondencia **explícita** en las dos direcciones (PreferencesMapper), nunca por ordinal
+  // (G433). Ausente es el valor de fábrica de UserPreferences, y recortar tamaño, interlineado y letra es de
+  // coherent(), no de aquí.
+  optional ReaderThemeProto comfort_theme = 120;     // SEPIA
+  optional string comfort_font = 121;                // LITERATA
+  optional float comfort_font_size_sp = 122;         // 19; 14–32
+  optional float comfort_line_height_em = 123;       // 1.6; 1.4, 1.6 o 1.8
+  optional ComfortMarginsProto comfort_margins = 124; // MEDIUM
+  optional bool comfort_justified = 125;             // true
+  optional bool comfort_hyphenated = 126;            // true
+  optional bool comfort_page_animation = 127;        // true
+  optional bool comfort_volume_keys = 128;           // false; no se congela: no cambia lo que se ve
+  optional ComfortPageTurnProto comfort_page_turn = 129; // PAGES; SCROLL = desplazamiento continuo (v13)
+
+  // carpeta vigilada (fase 11, G615): no se congela. El URI del árbol tal cual lo dio el sistema, y los
+  // `documentId` de los hijos ya importados o descartados. El permiso persistente lo guarda el sistema y no
+  // viaja en la copia de seguridad, así que un URI aquí no dice que se pueda leer. Del 132 al 139, libres.
+  optional string watched_folder_uri = 130;          // "" = ninguna
+  repeated string watched_folder_seen = 131;         // vacío = nada visto
+}
+
+// Los márgenes del lector cómodo (app.lectio.core.model.ComfortMargins). La correspondencia con el enum de
+// Kotlin está escrita a mano en PreferencesMapper, en las dos direcciones: el orden de aquí no tiene que
+// seguir al de allí, y añadir un valor en cualquiera de los dos no corre los que ya están guardados.
+enum ComfortMarginsProto {
+  COMFORT_MARGINS_UNSPECIFIED = 0;
+  COMFORT_MARGINS_NARROW = 1;
+  COMFORT_MARGINS_MEDIUM = 2;
+  COMFORT_MARGINS_WIDE = 3;
+}
+
+// Cómo avanza el lector cómodo por el texto (app.lectio.core.model.PageTurnMode), con la correspondencia
+// escrita a mano en PreferencesMapper, como la de los márgenes. El sin especificar y un número que no se
+// conoce se leen como el de fábrica, pasar página.
+enum ComfortPageTurnProto {
+  COMFORT_PAGE_TURN_UNSPECIFIED = 0;
+  COMFORT_PAGE_TURN_PAGES = 1;
+  COMFORT_PAGE_TURN_SCROLL = 2;
 }

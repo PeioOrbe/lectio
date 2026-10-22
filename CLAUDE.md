@@ -15,12 +15,12 @@ Son ~35.000 palabras: lee la sección que necesites, no los doce documentos ente
 | `docs/01` | Por característica: 🟩 evidencia, 🟨 propuesta de Campayo, 🟦 hipótesis de la app |
 | `docs/02` | Stack, capas, módulos (§3), subsistema de timing (§2.3), rendimiento (§5), CI (§6), instalar en el móvil (§7) |
 | `docs/03` | Entidades Room, `SessionConfigSnapshot`, ajustes Proto (§3), migraciones (§4), exportación (§5) |
-| `docs/04` | Tokenizador y sílabas, RSVP, ORP, agrupación, dificultad, adaptativo (§6), métricas (§7) |
+| `docs/04` | Tokenizador y sílabas, RSVP, ORP, agrupación, dificultad, adaptativo (§6; las seis causas de exclusión, §6.8), métricas (§7) |
 | `docs/05` | Ingesta PDF/EPUB/TXT/MD, limpiadores, pantalla de revisión, fixtures |
 | `docs/06` | Generadores de preguntas, `QuestionResolver`, corpus curado, retención |
-| `docs/07` | Pantalla de lectura, controles, modos, niveles, sesión, dashboard, ajustes, i18n |
+| `docs/07` | Pantalla de lectura, controles, modos, lector cómodo (§2.9), niveles, sesión, dashboard, biblioteca y tableta (§8.6), ajustes, i18n |
 | `docs/08` | Experimentos, transferencia, tests (§6), verificación de timing (§7), **plan por fases (§8)** |
-| `docs/09` | Dos revisiones (H1–H14, la segunda en §7) y lo que resolvió cada fase: §8 la 1, §9 la 2… §16 la 9; §17 la auditoría, §18 la instalación en el móvil |
+| `docs/09` | Dos revisiones (H1–H14, la segunda en §7) y lo que resolvió cada fase: §8 la 1, §9 la 2… §16 la 9; §17 la auditoría, §18 la instalación en el móvil; §19 la 11 |
 | `docs/10` | Cuestionario de 180 decisiones; las 🔴 bloquean la fase 1 |
 | `docs/11` | Configuración de Claude Code y flujo de trabajo por fases |
 
@@ -45,16 +45,18 @@ Son ~35.000 palabras: lee la sección que necesites, no los doce documentos ente
 6. **Cada sesión guarda su configuración congelada.** Si añades un ajuste que
    afecta a la presentación, va también a `SessionConfigSnapshot` con su
    migración y su centinela para las filas antiguas.
-7. **Permiso `INTERNET` solo en `qgen/remote`.** El manifiesto de `app` no lo declara. Lo vigila
-   `NetworkPermissionOriginTest` (`:app`) sobre el informe del fusionado de manifiestos: `INTERNET` y
-   `usesCleartextTraffic` solo pueden llegar de `:qgen:remote`, y ningún `src/main` fuera de él abre
-   conexiones. El texto en claro vale para toda la app, así que lo que impide un `http` fuera de la red
-   local no es el manifiesto sino `RemoteEndpoint`, antes de cada pasada y de cada conexión.
+7. **Permiso `INTERNET` solo en `qgen/remote` y `data/strength-remote`.** El manifiesto de `app` no lo declara. Lo
+   vigila `NetworkPermissionOriginTest` (`:app`) sobre el informe del fusionado de manifiestos: `INTERNET` y
+   `usesCleartextTraffic` solo pueden llegar de `:qgen:remote` (el modelo de Ollama, fase 9) y de
+   `:data:strength-remote` (el servicio de la fuerza del PC, fase 12), y del `okhttp-android` que trae este último;
+   ningún `src/main` fuera de los dos abre conexiones. `CAMERA` solo llega de `:data:strength`
+   (`CameraPermissionOriginTest`). El texto en claro vale para toda la app, así que lo que impide un `http` fuera de
+   la red local no es el manifiesto sino `RemoteEndpoint`, antes de cada pasada y de cada conexión.
 8. **Línea base, transferencia y experimentos solo usan preguntas del corpus
    curado** (`docs/06` §1), nunca preguntas generadas automáticamente.
 9. **Una sesión de Claude instala o actualiza Lectio en el móvil del usuario solo con
-   `scripts/movil/instalar.sh`.** La regla va de instalar, actualizar, desinstalar o borrar los datos de
-   `app.lectio.trainer` en su móvil: nunca `adb uninstall`, `pm clear` ni el «desinstalar y continuar» de
+   `scripts/movil/instalar.sh`.** Vale igual para su tableta, donde vive Lectio desde la fase 11. La regla va
+   de instalar, actualizar, desinstalar o borrar los datos de `app.lectio.trainer` en su móvil: nunca `adb uninstall`, `pm clear` ni el «desinstalar y continuar» de
    Android Studio, y ese paquete no se instala ahí por ningún otro camino. Lanzar el bloque de calibración o
    leer logcat, como hace `/timing`, no es tocarlo. Android solo actualiza una app con un APK firmado con **la
    misma clave** —hay una sola, y vive fuera del repositorio— y con un `versionCode` que no baje; cuando algo
@@ -89,6 +91,7 @@ scripts/timing/.venv/Scripts/python scripts/timing/timing_check.py selftest   # 
 ./gradlew validateCorpus                 # valida el corpus curado (docs/06 §2.3); -Pcorpus= un fichero
 bash scripts/movil/crear-clave.sh        # la clave de publicación: UNA vez en la vida de la app, y la ejecuta el usuario
 bash scripts/movil/instalar.sh           # instala o actualiza en el móvil la versión de app/build.gradle.kts
+bash scripts/movil/instalar.sh -s <serie>        # en la tableta; con más de un dispositivo conectado, nombrándolo
 bash scripts/movil/instalar.sh --nueva-version   # con código nuevo: sube la versión en un commit propio e instala esa
 ```
 
@@ -157,13 +160,94 @@ en cada `:engine:*`; va explícita porque el CI no ejecuta `check`.
   pareadas que dejan las sesiones, sin preregistro; E queda para después.
 - **Datos:** Auto Backup más exportación diaria · muestras de timing podadas a los 6 meses · sin
   telemetría, los fallos a un fichero local.
+- **Fase 11 (16 y 17-10-2026):** **todo en la tableta** (Galaxy Tab S10 FE+), solo en vertical; el
+  Pixel 7 no entrena más · el lector cómodo, solo para los libros que entrenas, es **una sesión propia
+  fuera de la medida** (§172c) · vuelve el EPUB sin DRM (§66d) · fuera de los lectores, la paleta de las
+  maquetas **sin Material You** (§113c) · el lector cómodo en Sepia y Literata · una página cuenta como
+  leída solo con tiempo (1.000 palabras por minuto como mucho) · la **sexta causa de exclusión** (G676).
 
 Sin decidir: `docs/10` §168–170; §169 y §170 son personales. Los documentos asumen "medición rigurosa"
 y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase 2 (`docs/04` §1.1).
 
 ## Estado
 
-**Hoy, 09-10-2026:** **Lectio está instalada en tu móvil.** `scripts/movil/instalar.sh` hizo la primera
+**Hoy, 21-10-2026, al final: Lectio 0.3 está instalada en la tableta** (Samsung SM-X620, Android 16), la de
+publicación, con `instalar.sh --nueva-version` desde `main`: `versionCode` 3, sin `DEBUGGABLE`, etiqueta `movil-v3` en
+`5e741ac7` y el APK en `~/lectio-copias/apk/lectio-0.3-5e741ac7b.apk`. Fue su **primera instalación** allí —solo
+estaba Lectio dev, que sigue y no comparte datos con ella—. Lleva la lectura entera y la fuerza con su entrada en el
+inicio. Lo tuyo en la tableta, la primera vez: Lectio sin restricciones de batería y fuera de «Apps en suspensión»,
+la verificación de timing (Ajustes → Diagnóstico) y la hora del aviso. El móvil sigue en la 0.2.
+
+**Hoy, 21-10-2026: la fase 12 entra en `main`, sin cerrar.** Es el **registro de fuerza con cámara**: la tableta en
+un trípode, de frente, graba la banca, la sentadilla y las dominadas; el PC del usuario (`pc/fuerza`, Python) las
+analiza con RTMPose en la gráfica, y la tableta decide las series, las reps, la carga por el grosor de los discos y
+lo dudoso, que pregunta en el descanso. Su propia base, `strength.db` **v1**, y sus ajustes en
+`strength_settings.pb` (G758, G759); cuatro módulos, **46–49** —`:engine:strength`, `:data:strength`,
+`:data:strength-remote` (el segundo con `INTERNET`) y `:feature:strength`—. Hechas las capas **A** (datos), **B**
+(captura y enlace), **D** (la sesión en vivo), **E** (registro, clips y panel), **C1** (el detector sin calibrar) y
+**C2a** (la carga por el grosor), con su revisión. Las decisiones, **G757–G886** en `docs/09` §20 —renumeradas al
+fusionar: la fase empezó en G700 en su rama y chocaba con la 11, que llega a G756 (G760)—; la fase y su criterio, en
+`docs/08` §8. **Lo que falta, y por qué no está:** la **C2**, calibrar el detector y la carga, y la **F**, las diez
+sesiones del criterio, piden **sesiones reales tuyas** grabadas de frente con la tableta a la altura de la cadera; y
+de la **G**, la de publicación en la tableta (`instalar.sh`, regla 9), que pide la contraseña de la clave. Desde el 21-10-2026 **la fuerza tiene su entrada en el inicio** (G891), también en la de publicación; el detector
+sigue presentándose como `uncalibrated/`: ninguna sesión que analice queda definitiva (G849).
+CI entero en local con `main` dentro: **619 suites y 6.187 tests**, 0 fallos, y los 615 de `pc/fuerza`. Antes de grabar: `pc/fuerza/instalar-acceso.ps1` otra vez en el PC (baja ~2 GB del detector), y el diámetro y el
+grosor de cada disco en «Discos y peso corporal».
+
+**También el 21-10-2026: los dos arreglos del 07-10-2026 que se habían quedado fuera entran en `main`.** Una
+sesión abierta con otra versión de la app ya no se retoma: se cierra como incompleta, igual que una caducada
+(`fix-retomar-otra-version`, **G571–G572**, que tenían el hueco reservado en `docs/09` §18); y el bloque de
+calibración dice cómo cuenta una sesión que no deja (`fix-calibracion-sin-sesion`). Ninguno cambia el esquema. Al traerlos, los
+tests de la fase 11 que construyen `SessionLifecycle` ganaron la versión instalada, y el doble del lector cómodo,
+la consulta nueva. CI entero en local: **620 suites y 6.199 tests**, 0 fallos.
+
+**El 21-10-2026, antes: la fase 11 está hecha.** Es el **lector cómodo, el EPUB y la tableta**, en la rama
+`fase-11-lector-comodo`, que sale de `main` con `movil-instalacion` dentro (PR #23) y trajo también el PR #24.
+Lo que hay, por capas: **A**, `lectio.db` **v12** —`ReadingMode.COMFORT`, marcadores y subrayados anclados al
+texto, el cuestionario del libro con alcance de capítulo, la serie, la portada y los ajustes del cómodo en el
+Proto y en `SessionConfigSnapshot`—, con su `MIGRATION_11_12` y el `12.json` en git; **B**, el EPUB sin DRM en
+`:data:ingest-epub` (módulo **44**), con Jsoup solo para analizar; **C**, la página rica de `:feature:bookreader`
+(módulo **45**) —cursivas, escenas, citas y epígrafes, justificado y guiones—, aparte del modo 1, que no cambió;
+**D**, el lector cómodo: toques 30/40/30, «Aa», índice, marcas, búsqueda, diccionario sin red, páginas de fin y
+«Entrenar desde aquí», que abre el RSVP de corrido en la página y vuelve a ella en la palabra a la que se llegó;
+**E**, la biblioteca al estilo ReadEra —Libros · Autores · Series · Corpus, estantes y la carpeta vigilada—, la
+ficha con «Seguir leyendo» (páginas) y «Entrenar» (RSVP) y cuatro pestañas, la tarjeta del inicio como la ficha y
+la paleta de las maquetas sin Material You; **F**, la tableta medida —Android 16 (API 36), **900 × 1.440 dp**—, con
+la rejilla y la ficha al lado desde 700 dp; y **G**, el cierre: el CI entero, el barrido de honestidad, el auditor
+de datos, una revisión ligera y el recorrido en el emulador. Las decisiones, **G576–G676** en `docs/09` §19; las
+pantallas, en `docs/07` §2.9 y §8.6; la fase y su criterio, en `docs/08` §8. **Del criterio, cinco de ocho
+cumplidos** —los fixtures EPUB, las puertas de la medida, las marcas en el volcado y el paquete, la v12 y el CI
+entero en verde, **514 suites y 5.230 tests**—, **el 2 con su límite**, **el 6 salvo un paso** y **el 8,
+tuyo**. El recorrido entero, en un emulador de móvil y en uno de tableta, salió sin un cierre, menos abrir el
+cuestionario del capítulo con preguntas, porque Ollama no corría en el PC; la pestaña «Preguntas» sí se vio.
+
+**Lo que de verdad importa de la fase 11, en cuatro cosas:**
+- **Leer en páginas no es una medida, y no se hace pasar por una.** Cada trozo leído es una sesión `COMFORT`
+  fuera de todo lo que mide —el análisis (la quinta causa de exclusión), el adaptativo, los niveles, la
+  transferencia, las estadísticas—, pero mueve el marcador y deja leídos sus trozos. Y deja huella en lo que sí
+  se mide: una lectura medida de un trozo ya empezado en páginas queda fuera del análisis (**la sexta causa,
+  G676**, decisión tuya) y una sonda releída en páginas sale de la tarjeta de retención (G596). Las dos se deducen
+  de las sesiones, sin columna nueva.
+- **Una página solo cuenta como leída con tiempo** (tu regla: como mucho 1.000 palabras por minuto), y nada se
+  escribe hasta la primera que cuenta: abrir, mirar o saltar no mueven el marcador.
+- **Releer no mueve el marcador** (G582), y ese es el límite del criterio 2: con un capítulo sin leer, las
+  páginas aterrizan donde paró el RSVP y la ficha y el inicio dicen lo mismo, visto en el emulador; con uno **ya
+  leído**, las páginas aterrizan bien, pero la ficha y el inicio siguen en el marcador.
+- **La revisión del cierre encontró un defecto grave que ningún test veía**: en la tableta, la ficha de al lado
+  mandaba las acciones del libro anterior con el identificador del nuevo, y podía gastar un texto reservado.
+  Arreglado. El recorrido dejó cuatro arreglos más y límites que `docs/08` §8 escribe: lo importado se abre al
+  momento en el RSVP de corrido, un subrayado con nota no se ve en la página, hay dos «Entrenar» en el inicio y el
+  diálogo de parar el RSVP nombra una lista de trozos que ya no existe.
+
+**Dónde está la rama.** Desde el 17-10-2026 no se sube nada que dispare el CI de GitHub (lo pediste tú), así
+que **la fase no está subida como `fase-*`**: en GitHub, `fase-11-lector-comodo` se quedó en la capa C
+(`2243a3f1`, subida antes de esa petición), y la copia entera está en **`respaldo/fase-11-lector-comodo`**. **El
+PR a `main` está pendiente** de cómo lo quieras abrir, porque un PR dispara el CI. Desde el 17-10-2026, además,
+se prueba solo lo que cambia, sin revisiones por capa ni pruebas de mutación: la capa E y el cierre no tuvieron
+revisión adversarial con refutadores, como las anteriores. **Lo tuyo** está en «Lo que queda, y es tuyo», más
+abajo: lo que era del móvil —la batería, el timing y la hora del aviso— pasa a la tableta, con su instalación.
+
+**El 09-10-2026:** **Lectio está instalada en tu móvil.** `scripts/movil/instalar.sh` hizo la primera
 instalación en tu Pixel 7 —físico, Android 17 (**API 37**), 411 dp de ancho— desde el commit `3bfc60bc` de
 `movil-instalacion`: `app.lectio.trainer` **0.2** (`versionCode` 2), sin la marca `DEBUGGABLE`, con la
 etiqueta `movil-v2` en ese commit y el APK guardado en `~/lectio-copias/apk/lectio-0.2-3bfc60bce.apk`.
@@ -183,10 +267,9 @@ móvil. Todo lo que las fases anteriores dejaron como «probar en tu móvil» **
 hacerse: cambió la causa, no el veredicto. Dos cosas que costó el día y quedan escritas: la contraseña de la
 clave tiene que ser **solo ASCII** (**G573**), porque la que se escribe en el prompt de `keytool` no es la
 cadena que llega por `-storepass:env`, y los dos scripts se lanzan con el bash de Git, porque en PowerShell
-`bash` es el lanzador de WSL (**G575**). Lo tuyo, en orden, en la primera viñeta de «Lo que queda»:
-`git push origin HEAD movil-v2`, que sigue solo en local; Lectio **sin restricciones** de batería, que hoy no
-lo está; la verificación de timing (`docs/08` §7); y la hora del aviso en Ajustes → Entrenamiento, porque el
-permiso del sistema ya está concedido.
+`bash` es el lanzador de WSL (**G575**). Lo que entonces quedaba —`git push origin HEAD movil-v2`, que ya
+está en GitHub; Lectio **sin restricciones** de batería; la verificación de timing (`docs/08` §7); y la hora
+del aviso— **pasó a la tableta** con la fase 11: la primera viñeta de «Lo que queda».
 
 **El 07-10-2026:** se escribió con qué instalar Lectio en tu móvil y actualizarla sin desinstalar nunca, en la rama
 `movil-instalacion`, que sale de `fix-auditoria` (ninguna de las dos está en `main`). Lo que hay: la
@@ -216,6 +299,15 @@ un dispositivo sin autorizar junto a otro, `keytool` que falta, los mensajes nue
 verificación de timing por enlace profundo (se probó con el APK de antes). **Y sin probar aquel día:** las
 preguntas de `crear-clave.sh` en una terminal, una copia diaria escrita por la app de verdad y nada en tu
 móvil. Qué pasó de eso el 09-10-2026 y qué sigue sin pasar, en el párrafo de arriba.
+
+**Y encima, en la rama `fix-retomar-otra-version`** (también del 07-10-2026, sale de `movil-instalacion`;
+**fusionada en `main` el 21-10-2026**):
+**una sesión abierta con otra versión de la app ya no se retoma**, aunque esté dentro de los 30 minutos; se
+cierra como incompleta, igual que una caducada, en `SessionLifecycle.closeExpired`, por donde pasan todos los
+caminos de retomar. Era la tarea aparte de G568: sin ella, lo leído tras actualizar quedaba bajo el número de
+la versión con que se abrió la sesión. Sin cambio de esquema, y el calentamiento, que no miraba ni la ventana,
+ahora la mira. `instalar.sh` deja de avisarlo. CI entero en verde en local: **400 suites y 4.200 tests**, 0
+fallos. Sin probar en un dispositivo. Las decisiones, **G571–G572** al final de `docs/09` §18.
 
 **El 02-10-2026:** la fase 9 sigue siendo la última fase y está hecha. Encima de ella hay una
 **auditoría de la app ya cerrada** con 24 arreglos, en la rama `fix-auditoria`. `main` sigue en el PR
@@ -308,29 +400,40 @@ Lo más grave, y casi todo es de la copia de seguridad:
   prudente también afirma.
 
 **Lo que queda, y es tuyo:**
-- **Lo que queda de instalar en el móvil** (`docs/02` §7). **Hecho el 09-10-2026:** la clave, con
-  `crear-clave.sh` en tu terminal; su huella commiteada (`3bfc60bc`); y la primera instalación de la 2 en tu
-  Pixel 7, con la etiqueta `movil-v2`. **Falta, por orden:** `git push origin HEAD movil-v2`, porque el commit
-  y la etiqueta están solo en local; poner Lectio **sin restricciones** de batería, que hoy no lo está; la
-  verificación de timing (`docs/08` §7), con un bloque de prueba antes y el ahorro de batería general
-  apagado; y la **hora del aviso** en
-  Ajustes → Entrenamiento, porque el permiso del sistema ya está concedido. Guarda fuera del PC
+- **La tableta** (`docs/02` §7; encargo de la fase 11, §6). Desde el 16-10-2026 Lectio vive en ella —ahí se
+  entrena y ahí se lee—, y el Pixel 7 se queda como está, con la 2 instalada, sin abrir y sin entrenar más en él.
+  Lo que aquí era del móvil **pasa a la tableta**, por orden: **instalarla** con
+  `bash scripts/movil/instalar.sh -s <serie>` —será una **primera instalación**, y con el móvil también conectado
+  hay que nombrarla—; Lectio **sin restricciones** de batería y **fuera de «Apps en suspensión»** de One UI, porque
+  si no, la suspensión se lleva las sondas y la copia diaria; la **verificación de timing** allí (`docs/08` §7,
+  habilidad `timing`), obligatoria en un dispositivo nuevo, con un bloque de prueba antes, el ahorro de batería
+  general apagado y su refresco, que está sin medir; y la **hora del aviso** en Ajustes → Entrenamiento. Las
+  series empiezan allí: el móvil no tiene datos, así que no hay nada que restaurar. `movil-v2` ya está en GitHub.
+- **El criterio 8 de la fase 11**: con Lectio ya en la tableta, un capítulo de una novela tuya leído en páginas
+  y en RSVP. Y **el cuestionario del capítulo con Ollama corriendo** en el PC, que es el paso del criterio 6 que no
+  se pudo dar en el emulador.
+- **Lo que la fase 11 dejó para que lo decidas** (`docs/08` §8): que lo importado —también desde la carpeta
+  vigilada— se abra al momento en el RSVP de corrido y mueva el marcador; los dos «Entrenar» del inicio; el
+  diálogo de parar el RSVP, que nombra una lista de trozos que ya no existe; y cómo abrir el PR de la fase a
+  `main`, que dispara el CI de GitHub.
+- **La clave** sigue valiendo para los dos dispositivos. Guarda fuera del PC
   `~/lectio-clave/lectio-release.jks` y, en tu gestor, **la contraseña definitiva: la solo ASCII con la que se
   cambió ese día** (G573), que es la única con la que coinciden el prompt de `keytool`, Gradle e `instalar.sh`
   —el certificado no cambió, así que la huella commiteada sigue valiendo—; de que el `.jks` esté ya fuera del
   PC no hay comprobación. Para actualizar con código nuevo, desde un commit que contenga la última `movil-vN`,
-  `instalar.sh --nueva-version` y después `git push origin HEAD movil-vN`: **eso sigue sin ejercitarse en este
-  móvil** —la actualización probada es la del emulador— y será la primera vez que el camino pase por encima de
-  datos que no se pueden rehacer. Una sesión que dejaste a medias y retomas después de actualizar guarda la
-  versión con que se abrió (G568), y que la app la cierre al retomar si la versión cambió está apuntado como
-  tarea aparte. Y al publicar en Google Play, sube **esta** clave a Play App Signing: con una que genere Google,
+  `instalar.sh --nueva-version` y después `git push origin HEAD movil-vN`; la etiqueta es por versión y no por
+  dispositivo, así que la tableta puede ir por la 3 con el móvil en la 2. **Eso sigue sin ejercitarse en un
+  dispositivo de verdad** —la actualización probada es la del emulador— y será la primera vez que el camino pase
+  por encima de datos que no se pueden rehacer. Una sesión que dejaste a medias antes de actualizar ya no se retoma: la app
+  la cierra como incompleta, igual que una caducada (G571). Y al publicar en Google Play, sube **esta** clave a Play App Signing: con una que genere Google,
   la versión de Play no actualizaría la que instalaste a mano.
 - **A5**, la revisión de los 168 ítems: es lo único que sube el corpus a calidad A y lo único que no
   puede hacer nadie más. Bloquea la línea base y cualquier experimento de la fase 8. Antes de
   empezarla, decidir **H14** (abajo). Detrás va la **ampliación del corpus**: cada experimento pide 24
   textos de calidad A nunca leídos y del mismo género, y hoy hay doce de calidad B en cuatro géneros
   (`docs/corpus/temas-candidatos.md` espera a que taches temas).
-- **Leer un libro en tu móvil contra tu PC** (punto 8 del criterio de la fase 9). En el PC, Ollama
+- **Leer un libro en tu tableta contra tu PC** (punto 8 del criterio de la fase 9, que con la mudanza de la
+  fase 11 pasa del móvil a la tableta). En el PC, Ollama
   tiene que escuchar en la red y no solo en el propio PC —`OLLAMA_HOST=0.0.0.0`, que no es lo que trae
   por defecto— y el **puerto 11434 abierto en el cortafuegos** de Windows. En Ajustes → Avanzado /
   experimental, la IP del PC en tu red (`http://192.168.x.y:11434`), «Probar conexión» y encender
@@ -341,7 +444,7 @@ Lo más grave, y casi todo es de la copia de seguridad:
   producto se aplicaron en su **opción mínima** y cuatro quedan sin tocar: la versión completa de
   `docs/10` §25d —marcar el cambio de móvil al arrancar, cortar las series del panel y proponer
   remedir la línea base—, las «respuestas sospechosas» de `docs/03` §2.3, el refresco que se aplica de
-  forma asíncrona al retomar (se mide en el móvil con el `framePeriodNanos` que ya se guarda, sin
+  forma asíncrona al retomar (se mide en el dispositivo con el `framePeriodNanos` que ya se guarda, sin
   elegir ninguna cifra antes) y una sesión libre cerrada con 0 palabras, que sigue contando en el
   calendario de transferencia.
 

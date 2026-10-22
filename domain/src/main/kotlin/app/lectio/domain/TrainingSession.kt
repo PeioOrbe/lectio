@@ -60,8 +60,9 @@ import kotlinx.coroutines.sync.withLock
  *
  * **Empezar dos veces el mismo plan** —un doble toque en «Empezar»— devuelve la sesión del primero: si
  * hay una sesión con plan abierta de la misma clase, empezada dentro de la ventana de retomar
- * ([SessionLifecycle.RESUME_WINDOW]), cuyos pasos son, todavía sin tocar, los de ese plan, es esa
- * (revisión de la tarea D1a). Una más antigua no se reaprovecha: caducaría a media sesión. Las llamadas
+ * ([SessionLifecycle.RESUME_WINDOW]) con la versión de la app de ahora, cuyos pasos son, todavía sin tocar,
+ * los de ese plan, es esa (revisión de la tarea D1a). Una más antigua no se reaprovecha: caducaría a media
+ * sesión; ni una de otra versión, que no se retoma (`SessionLifecycle.closeExpired`). Las llamadas
  * se atienden de una en una, con un cerrojo, así que el segundo toque la encuentra aunque llegue
  * mientras el primero escribe; para eso la instancia tiene que ser una sola en la app. Sin esto
  * quedaban dos sesiones abiertas: la segunda protegía sus textos hasta caducar, sumaba al perfil una
@@ -77,13 +78,25 @@ class StartTrainingSession(
     suspend operator fun invoke(
         plan: TrainingPlan.Ready,
         device: DeviceContext,
-    ): String = starting.withLock { alreadyStarted(plan) ?: start(plan, device) }
+    ): String = starting.withLock { alreadyStarted(plan, device) ?: start(plan, device) }
 
-    /** La sesión abierta de [plan], si se acaba de empezar y ninguno de sus pasos se ha tocado. */
-    private suspend fun alreadyStarted(plan: TrainingPlan.Ready): String? {
+    /**
+     * La sesión abierta de [plan], si se acaba de empezar, con la versión de la app de ahora, y ninguno de
+     * sus pasos se ha tocado. Una de otra versión no es el mismo toque: la cerrará el anfitrión
+     * ([SessionLifecycle.closeExpired]) antes de dejar hacer nada en ella.
+     */
+    private suspend fun alreadyStarted(
+        plan: TrainingPlan.Ready,
+        device: DeviceContext,
+    ): String? {
         val since = clock.instant().minus(SessionLifecycle.RESUME_WINDOW)
         return sessions.observeAll().first()
-            .filter { it.isOpen && it.planKind == plan.kind && !it.startedAt.isBefore(since) }
+            .filter {
+                it.isOpen &&
+                    it.planKind == plan.kind &&
+                    !it.startedAt.isBefore(since) &&
+                    it.appVersionCode == device.appVersionCode
+            }
             .firstOrNull { open -> sessions.stepsOf(open.id) == plan.steps.map { it.toRecord(open.id) } }
             ?.id
     }
@@ -316,12 +329,14 @@ internal fun abandonedIn(steps: List<SessionStepRecord>): List<SessionStepRecord
  *   pasos y lo junta [measuredBaselineOf].
  * - **La validez**: el timing vale si vale en todos los pasos; la extracción es mala si lo es la de algún
  *   texto de los que lee; el jitter es el mayor de los pasos. La exclusión, con la regla de siempre
- *   ([withExclusion]).
+ *   ([withExclusion]); [readInPagesBefore], la sexta causa (G676), la deduce quien cierra de sus pasos y vale
+ *   si alguna de sus lecturas se había leído antes en páginas, igual que la mala extracción de cualquiera.
  */
 internal fun SessionRecord.closedWithSteps(
     steps: List<SessionStepRecord>,
     endedAt: Instant,
     completed: Boolean,
+    readInPagesBefore: Boolean,
 ): SessionRecord {
     val principal = steps.firstOrNull { it.forLevel }
     return copy(
@@ -342,5 +357,5 @@ internal fun SessionRecord.closedWithSteps(
         timingValid = timingValid && steps.all { it.timingValid },
         timingJitterP95Nanos = maxOf(timingJitterP95Nanos, steps.maxOfOrNull { it.timingJitterP95Nanos } ?: 0L),
         extractionQualityLow = extractionQualityLow || steps.any { it.textId != null && it.extractionQualityLow },
-    ).withExclusion()
+    ).withExclusion(readInPagesBefore)
 }

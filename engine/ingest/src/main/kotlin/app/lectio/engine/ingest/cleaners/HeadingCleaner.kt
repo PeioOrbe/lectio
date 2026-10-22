@@ -66,6 +66,14 @@ data class HeadingConfig(
  * párrafo propio y corto. Las líneas que ya llegan como título (los encabezados de Markdown) se
  * respetan tal cual.
  *
+ * En un documento que marca él mismo sus títulos ([app.lectio.engine.ingest.DocMeta.structured], el EPUB)
+ * no se adivina ninguno: los títulos son los que trae, y el documento sale tal cual. Mirar el patrón ahí
+ * hacía capítulos de lo que el libro no marca como tal —el «1. El problema» de un apartado en un `<p>`, una
+ * frase que empieza por «Capítulo aparte…»— y, con un título de capítulo escrito en un `<p>` que el índice
+ * ya había puesto como título, lo duplicaba en un «Capítulo 1 · Capítulo 1» (revisión de la capa B, B1 y
+ * B3). Un «Bibliografía» en un `<p>` tampoco se hace título, así que esa bibliografía no se aparta sola: el
+ * EPUB que la marca lo hace con su `<h2>`.
+ *
  * Los títulos pasan a [LineRole.HEADING]: dan nombre al segmento y no cuentan como palabras del
  * cuerpo (docs/10 §65b). Un [RemovedSpan] por título: la revisión los enseña como apartados.
  */
@@ -73,6 +81,8 @@ class HeadingCleaner(private val config: HeadingConfig = HeadingConfig()) : Text
     override val id: String = CleanerIds.HEADINGS
 
     override fun clean(doc: DocumentModel): CleanResult {
+        // con estructura propia, los títulos son los que trae: aquí no se adivina ninguno
+        if (doc.meta.structured) return CleanResult(doc)
         val body = BodyFont.of(doc)
         val blocks = if (doc.meta.hasGeometry) geometricBlocks(doc, body) else plainBlocks(doc)
         val largerSizes = blocks.filter { it.larger }.map { bucket(it.size) }.distinct().sortedDescending()

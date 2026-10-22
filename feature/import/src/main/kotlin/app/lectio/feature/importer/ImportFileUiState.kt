@@ -34,13 +34,14 @@ sealed interface ImportStep {
     data class Pages(val selection: PageSelectionUi) : ImportStep
 
     /**
-     * Extrayendo: [done] de [total] páginas (docs/05 §2.1, un PDF grande tarda). Con [cleaning], ya
+     * Extrayendo: [done] de [total] (docs/05 §2.1, un PDF grande tarda), contados en [unit]. Con [cleaning], ya
      * extraído, la cadena de limpiadores y las medidas de la primera revisión.
      */
     data class Extracting(
         val done: Int,
         val total: Int,
         val cleaning: Boolean = false,
+        val unit: ExtractionUnit = ExtractionUnit.PAGES,
     ) : ImportStep
 
     /**
@@ -60,6 +61,18 @@ sealed interface ImportStep {
     data class Review(val review: ReviewUi) : ImportStep
 }
 
+/** En qué cuenta la extracción su progreso: lo que el extractor recorre, con su nombre. */
+enum class ExtractionUnit {
+    /** Las páginas del PDF original. */
+    PAGES,
+
+    /**
+     * Las partes del fichero: los documentos de un EPUB, uno por fichero XHTML, o el texto entero de un TXT.
+     * No son páginas de ningún lector, y decir «12 de 27 páginas» sería falso (revisión de la capa B, B25).
+     */
+    PARTS,
+}
+
 enum class ImportProblem {
     /** Parece escaneado: sin OCR en la fase 2 (docs/10 §60). */
     SCANNED,
@@ -71,6 +84,12 @@ enum class ImportProblem {
     EMPTY,
 
     UNREADABLE,
+
+    /**
+     * Un EPUB con DRM: el extractor lo reconoce y no intenta descifrarlo (G598), y se dice con su propia
+     * frase en vez de con el motivo del puerto, que es una constante en español.
+     */
+    DRM,
 }
 
 /**
@@ -165,7 +184,10 @@ data class ReviewUi(
      * de miles de caracteres en un libro— y copiarlo en el estado por cada tecla congela la pantalla.
      */
     val editor: String? = null,
-    /** Si las páginas significan algo (un PDF): en un TXT todo está en la «página» 1. */
+    /**
+     * Si las páginas significan algo (un PDF de varias): en un TXT todo está en la «página» 1, y un EPUB
+     * no tiene páginas.
+     */
     val showPages: Boolean = false,
     /** Los caracteres del texto que abriría el editor (`ReviewSnapshot.editable`). */
     val editableChars: Int = 0,
@@ -175,6 +197,18 @@ data class ReviewUi(
      * por qué.
      */
     val editorTooLong: Boolean = false,
+    /**
+     * Las cursivas, negritas, citas y cambios de escena que la edición a mano se llevó por delante
+     * (`ReviewSnapshot.lostSpans`, G599): los de los párrafos que se cambiaron. 0 sin editar. Se dice junto
+     * a «Editado a mano», porque el formato solo se ve en la lectura en páginas y no aquí.
+     */
+    val lostStyleSpans: Int = 0,
+    /**
+     * Los que se perdieron porque la edición era demasiado grande para emparejar los párrafos
+     * (`ReviewSnapshot.lostSpansByCap`): siguen en el texto con las mismas palabras, así que no se dicen como
+     * «de los párrafos que editaste», sino con su propia frase (revisión de la capa B, B21 y B27).
+     */
+    val lostStyleSpansByCap: Int = 0,
 ) {
     val titleMissing: Boolean get() = title.isBlank()
 
@@ -238,6 +272,13 @@ data class JoinUi(
 enum class ImportNotice {
     ALREADY_IN_LIBRARY,
     RESTORED,
+
+    /**
+     * El texto está en la biblioteca, pero sus estilos o su portada no se pudieron escribir
+     * (`ImportOutcome.assetsFailed`): no es un fallo del guardado, y volver a importar el mismo fichero lo
+     * intenta otra vez (revisión de la capa B, B26).
+     */
+    ASSETS_NOT_SAVED,
 }
 
 /** Sucesos de una sola vez: los recoge la Route. */

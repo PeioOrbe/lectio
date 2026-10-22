@@ -127,7 +127,7 @@ internal object SessionFixtures {
         fatigue: PlanFatigue = PlanFatigue(),
         savedState: SavedStateHandle = SavedStateHandle(mapOf("sessionId" to SESSION)),
     ): TrainingSessionViewModel {
-        val lifecycle = SessionLifecycle(sessions, CLOCK, IdSource { "id" })
+        val lifecycle = SessionLifecycle(sessions, CLOCK, IdSource { "id" }, installedVersionCode = 1)
         return TrainingSessionViewModel(
             savedState = savedState,
             nextStep = NextStep(sessions),
@@ -180,6 +180,11 @@ internal class PlanSessions(
         return listOfNotNull(session?.takeIf { it.isOpen && lastActivity(it).isBefore(before) })
     }
 
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> {
+        check(!broken) { "la base no abre" }
+        return listOfNotNull(session?.takeIf { it.isOpen && it.appVersionCode != appVersionCode })
+    }
+
     /** El mayor de su comienzo y del final de sus pasos (docs/10 §103). */
     private fun lastActivity(session: SessionRecord): Instant = (
         listOf(session.startedAt) +
@@ -202,7 +207,10 @@ internal class PlanSessions(
     override suspend fun closedWithoutOutcome(): List<SessionRecord> =
         listOfNotNull(session?.takeIf { !it.isOpen && !applied })
 
-    override suspend fun close(closed: SessionRecord): Boolean {
+    override suspend fun close(
+        closed: SessionRecord,
+        addToTotals: Boolean,
+    ): Boolean {
         val wasOpen = session?.isOpen == true
         session = closed
         if (wasOpen) closes++

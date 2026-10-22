@@ -39,11 +39,16 @@ class BookQuizScreenTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
     private var state by mutableStateOf<BookQuizUiState>(BookQuizUiState.Loading)
+    private var subject by mutableStateOf<BookQuizSubject>(BookQuizSubject.Book)
     private val intents = mutableListOf<BookQuizIntent>()
     private var settingsOpened = 0
 
-    private fun show(first: BookQuizUiState) {
+    private fun show(
+        first: BookQuizUiState,
+        of: BookQuizSubject = BookQuizSubject.Book,
+    ) {
         state = first
+        subject = of
         compose.setContent {
             LectioTheme(dynamicColor = false) {
                 BookQuizScreen(
@@ -51,6 +56,7 @@ class BookQuizScreenTest {
                     onIntent = { intents += it },
                     onDone = {},
                     onOpenSettings = { settingsOpened++ },
+                    subject = subject,
                 )
             }
         }
@@ -288,6 +294,59 @@ class BookQuizScreenTest {
                 R.string.book_quiz_unavailable_content_missing,
                 R.string.book_quiz_unavailable_not_sendable,
             )
+        }
+    }
+
+    @Test
+    fun elDeUnCapituloSeTitulaConSuCapituloYDiceLoLeidoDelCapitulo() {
+        show(BookQuizStates.answeringChapter(), of = BookQuizStates.CHAPTER_SUBJECT)
+        compose.onNodeWithText("Preguntas del capítulo «La crecida del río»").assertExists()
+        compose.onAllNodesWithText(context.getString(R.string.book_quiz_title)).fetchSemanticsNodes().shouldBeEmpty()
+        compose.onNodeWithText(context.getString(R.string.book_quiz_not_a_measure)).assertExists()
+        withClue("G631: el capítulo entero, no «lo leído hasta ahora» del libro") {
+            compose.onNodeWithText(context.getString(R.string.book_quiz_scope_chapter)).assertExists()
+        }
+
+        compose.runOnIdle {
+            state = BookQuizStates.waiting(ready = 10, quizSize = 8)
+            subject = BookQuizSubject.Chapter(label = null)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.book_quiz_title_chapter_unnamed)).assertExists()
+        withClue("lo leído del capítulo, y los topes del de capítulo y no los del libro") {
+            compose.onNodeWithText(
+                context.resources.getQuantityString(R.plurals.book_quiz_scope_chapter_read, 12, 5, 12),
+            ).assertExists()
+            compose.onNodeWithText(context.getString(R.string.book_quiz_pick_note_chapter, 8, 3)).assertExists()
+        }
+
+        compose.runOnIdle {
+            state = BookQuizStates.unavailable(BookQuizUnavailable.NOTHING_READ, RemoteModelAccess.READY)
+            subject = BookQuizSubject.Chapter(BookQuizGroupLabel.UntitledStart)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.book_quiz_title_chapter_untitled)).assertExists()
+        withClue("«ningún trozo de este libro» sería falso con otros capítulos leídos") {
+            compose.onNodeWithText(context.getString(R.string.book_quiz_unavailable_nothing_read_chapter))
+                .assertExists()
+            compose.onAllNodesWithText(context.getString(R.string.book_quiz_unavailable_nothing_read))
+                .fetchSemanticsNodes().shouldBeEmpty()
+        }
+    }
+
+    @Test
+    fun enElDeUnCapituloSoloCambianLosMotivosQueHablanDeLoLeido() {
+        BookQuizUnavailable.entries.forEach { reason ->
+            RemoteModelAccess.entries.forEach { access ->
+                val chapter = unavailableRes(reason, access, chapter = true)
+                val book = unavailableRes(reason, access)
+                when (reason) {
+                    BookQuizUnavailable.NOTHING_READ ->
+                        chapter shouldBe R.string.book_quiz_unavailable_nothing_read_chapter
+                    BookQuizUnavailable.NO_QUESTIONS -> chapter shouldBe R.string.book_quiz_unavailable_none_chapter
+                    else -> withClue("$reason habla del texto, de su cola o de Ajustes") { chapter shouldBe book }
+                }
+            }
         }
     }
 

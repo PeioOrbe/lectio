@@ -2,6 +2,7 @@ package app.lectio.feature.home
 
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
+import app.lectio.core.ui.cover.CoverUi
 import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.engine.adaptive.LevelDefinition
 
@@ -58,32 +59,62 @@ data class PlanResumeCard(
 }
 
 /**
- * «Seguir leyendo»: el trozo que toca del texto leído más recientemente sin terminar (docs/10 §70d).
+ * «Seguir leyendo» (docs/10 §70d, G658): el libro propio leído más recientemente sin terminar, con su portada.
  * No es lo mismo que retomar: aquella sesión se quedó abierta, esta empieza una nueva.
  *
- * En un texto propio es **de corrido** (fase 9): el lector sigue por la palabra exacta donde se quedó y
- * encadena los trozos sin resumen ni preguntas, y la tarjeta dice dónde está eso en el libro —capítulo,
- * página y porcentaje— en lugar de qué trozo toca. En uno curado sigue siendo trozo a trozo, porque su
- * primera lectura gasta preguntas que solo sirven como medida (docs/06 §2.5).
+ * Hace lo mismo que la ficha (G652): «Seguir leyendo» abre las **páginas** y «Entrenar», el RSVP **de corrido**,
+ * los dos en el marcador del libro —la palabra exacta donde se quedó—, así que no se le pasa ningún trozo a
+ * ninguno de los dos. La tarjeta dice dónde está eso en el libro: capítulo, página y porcentaje; salvo cuando ese
+ * lugar no es lo leído, y entonces dice lo mismo que la ficha y la lista ([readSoFar], G643).
+ *
+ * **Solo es de textos propios** (G658). Un curado empezado y sin terminar no tiene tarjeta: su primera lectura ya
+ * está gastada, y seguirlo lo volvería a empezar desde la palabra 0 y lo mediría con ventaja (G669). Todo reservado
+ * es curado, así que tampoco sale.
  */
 data class ContinueCard(
     val textId: String,
+    /** El trozo del marcador: lo que la tarjeta dice si no hay [place]. */
     val segmentId: String,
     val title: String,
+    /** El autor tal como se importó; null sin autor. */
+    val author: String?,
     /** El título del capítulo; vacío en un texto sin títulos (docs/10 §65b). */
     val chapter: String,
     /** Desde 1. */
     val chunkNumber: Int,
     val chunkCount: Int,
-    /** «Seguir» lee de corrido: el texto es propio. */
-    val continuous: Boolean = false,
     /**
-     * Dónde sigue la lectura en el libro, con la palabra del marcador. Nunca «terminado»: si hay tarjeta
-     * es que queda algún trozo sin leer. La pantalla lo enseña solo de corrido; trozo a trozo enseña el
-     * trozo, que es lo que se va a leer.
+     * Dónde sigue la lectura en el libro, con la palabra del marcador. Nunca «terminado»: si hay tarjeta es que
+     * queda algún trozo sin leer. Sin él (no debería faltar con un trozo que seguir), la tarjeta dice el trozo.
      */
-    val place: BookPlaceLabel? = null,
+    val place: BookPlaceLabel?,
+    /** La portada (G640): la real si es un EPUB con portada, si no la generada, con el autor corto de pie. */
+    val cover: CoverUi,
+    /**
+     * Lo que la tarjeta dice **en lugar de** [place] cuando el lugar del marcador no es lo leído, con la regla y en
+     * el orden de la ficha y de la lista (G643); null en otro caso, y entonces dice [place].
+     */
+    val readSoFar: ReadSoFar? = null,
 )
+
+/**
+ * Lo leído de un libro cuando el marcador no lo dice (G643, P1). Son los dos casos de la línea de progreso de la
+ * ficha que pueden tener tarjeta de seguir: «Terminado» no, porque un libro terminado no tiene trozo que seguir.
+ */
+sealed interface ReadSoFar {
+    /**
+     * Hay trozos leídos **detrás** del marcador (`readPastSuggestion`): se leyó saltando y la regla de seguir volvió
+     * al primero sin leer, así que su porcentaje sería una posición y no lo leído. «9 de 10 trozos leídos», sin
+     * lugar.
+     */
+    data class Chunks(
+        val read: Int,
+        val of: Int,
+    ) : ReadSoFar
+
+    /** Un texto de la fase 1 leído entero antes de trocearse, sin ningún trozo leído desde entonces. */
+    data object BeforeChunks : ReadSoFar
+}
 
 /** Un texto reciente de la biblioteca: tocarlo abre su ficha, no el lector. */
 data class RecentText(
@@ -94,6 +125,8 @@ data class RecentText(
     val words: Int,
     /** Dificultad compuesta 0..1 (docs/04 §5.3); la pantalla la enseña en tramos. */
     val difficulty: Double,
+    /** La portada pequeña de la fila (G658), con el autor corto de pie. */
+    val cover: CoverUi,
 )
 
 data class HomeUiState(
@@ -132,7 +165,7 @@ sealed interface HomeIntent {
 
     data object OpenLibrary : HomeIntent
 
-    /** Importar un PDF, un TXT o un Markdown (docs/05 §2). */
+    /** Importar un PDF, un EPUB, un TXT o un Markdown (docs/05 §2). */
     data object ImportFile : HomeIntent
 
     data object PasteText : HomeIntent
@@ -140,11 +173,11 @@ sealed interface HomeIntent {
     /** Abre la ficha del texto en la biblioteca. */
     data class OpenText(val textId: String) : HomeIntent
 
-    /**
-     * «Seguir leyendo»: de corrido en un texto propio, desde la palabra del marcador; el trozo que propone
-     * en uno curado (ver [ContinueCard]).
-     */
+    /** «Seguir leyendo» de la tarjeta: las páginas del libro, en el marcador (ver [ContinueCard]). */
     data object ContinueReading : HomeIntent
+
+    /** «Entrenar» de la tarjeta: el RSVP de corrido, en el mismo marcador (ver [ContinueCard]). */
+    data object TrainContinuing : HomeIntent
 
     /** Retoma la sesión sin terminar (docs/10 §103d); de corrido si lo dice [ResumeCard.continuous]. */
     data object Resume : HomeIntent
@@ -165,6 +198,13 @@ sealed interface HomeIntent {
      * G326. Este destino llevaba registrado desde la fase 0 sobre una pantalla vacía.
      */
     data object OpenExperiments : HomeIntent
+
+    /**
+     * «Fuerza»: el registro de banca, sentadilla y dominadas con la cámara de la tableta y el PC (fase 12, docs/07
+     * §11). Es la entrada de la capa G (G764), y la única de la de publicación: hasta entonces solo se llegaba en
+     * Lectio dev, por su acceso directo (G761).
+     */
+    data object OpenStrength : HomeIntent
 
     data object OpenSettings : HomeIntent
 }

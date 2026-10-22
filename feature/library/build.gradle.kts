@@ -9,3 +9,8 @@ plugins {
 android {
     namespace = "app.lectio.feature.library"
 }
+
+dependencies {
+    // el selector de carpetas del sistema (OpenDocumentTree) para la carpeta vigilada y el atrás de la lista
+    implementation(libs.androidx.activity.compose)
+}

@@ -1,0 +1,6 @@
+{
+  "type": "ack",
+  "records": 3,
+  "bytes": 456,
+  "lastPtsMicros": 33333
+}

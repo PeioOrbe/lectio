@@ -2,6 +2,7 @@ package app.lectio.domain
 
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SummaryLevel
@@ -70,7 +71,9 @@ class BookQuizTest : StringSpec({
         rig.pending(chunks = 0, attempted = true)
         rig.start("b").shouldBeInstanceOf<BookQuizStart.Unavailable>().reason shouldBe
             BookQuizUnavailable.NO_QUESTIONS
-        withClue("nada escrito en ningún caso") { rig.quizzes.openOf("b").shouldBeNull() }
+        withClue("nada escrito en ningún caso") {
+            rig.quizzes.openOf("b", BookQuizScope.BOOK, chapterSegmentId = null).shouldBeNull()
+        }
     }
 
     "encendida sin poder enviar pide Ajustes aunque haya cola; sin cola ni intentos, no se ha enviado nada" {
@@ -310,6 +313,57 @@ class BookQuizTest : StringSpec({
         next.quiz.chunksRead shouldBe 2
         next.quiz.seed shouldBe 2L
         rig.quizzes.quiz("quiz1").shouldNotBeNull().completedAt.shouldBeNull()
+    }
+
+    // --- el alcance (v12, G595): esta capa solo sabe hacer el del libro ---
+
+    "uno de capítulo con los mismos recuentos no se retoma como el del libro: se crea el del libro" {
+        val rig = BookQuizRig()
+        rig.quizzes.putQuestions("b", stored)
+        rig.read("k0", "k1")
+        rig.quizzes.chapterQuiz("cap", rig.clock.instant())
+
+        val ready = rig.start("b").shouldBeInstanceOf<BookQuizStart.Ready>()
+        ready.resumed.shouldBeFalse()
+        ready.quiz.scope shouldBe BookQuizScope.BOOK
+        ready.quiz.chapterSegmentId.shouldBeNull()
+        rig.quizzes.openOf("b", BookQuizScope.BOOK, chapterSegmentId = null) shouldBe ready.quiz
+        withClue("el del capítulo sigue como estaba, sin entregar") {
+            rig.quizzes.openOf("b", BookQuizScope.CHAPTER, chapterSegmentId = "c0").shouldNotBeNull().id shouldBe
+                "cap"
+        }
+
+        withClue("y aunque el repositorio lo devolviera al pedir el del libro, el alcance no casa y no se retoma") {
+            val confused = object : BookQuizRepository by rig.quizzes {
+                override suspend fun openOf(
+                    textId: String,
+                    scope: BookQuizScope,
+                    chapterSegmentId: String?,
+                ): BookQuizRecord? = rig.quizzes.openOf(textId, BookQuizScope.CHAPTER, "c0")
+            }
+            val start = StartBookQuiz(rig.overview, confused, rig.generation, CountingIds("otro"), rig.seeds, rig.clock)
+            val again = start("b").shouldBeInstanceOf<BookQuizStart.Ready>()
+            again.resumed.shouldBeFalse()
+            again.quiz.scope shouldBe BookQuizScope.BOOK
+        }
+    }
+
+    "la oferta es la del libro: uno de capítulo no es el empezado ni el último entregado" {
+        val rig = BookQuizRig()
+        rig.quizzes.putQuestions("b", stored)
+        rig.read("k0", "k1")
+        val book = rig.start("b").shouldBeInstanceOf<BookQuizStart.Ready>().quiz
+        rig.clock.advance(Duration.ofMinutes(1))
+        // más reciente que el del libro y con sus mismos recuentos
+        rig.quizzes.chapterQuiz("cap", rig.clock.instant())
+
+        withClue("el empezado del libro sigue siendo el que «Empezar» retoma") {
+            rig.offers("b").first().shouldNotBeNull().openQuiz shouldBe book
+        }
+        rig.complete("cap", emptyList())
+        withClue("y entregar el del capítulo no lo hace el último entregado del libro") {
+            rig.offers("b").first().shouldNotBeNull().lastCompleted.shouldBeNull()
+        }
     }
 
     "con el libro terminado entran las del libro, al final, y cada pregunta enseñada cuenta como preguntada" {
@@ -599,6 +653,29 @@ private class BookQuizRig(
             access = access,
         )
     }
+}
+
+/**
+ * Uno del capítulo «Uno» (`c0`) sin entregar, creado en [at], con los recuentos que tiene el del libro tras
+ * `read("k0", "k1")`: así lo único que lo distingue del del libro es su alcance.
+ */
+private suspend fun FakeBookQuizRepository.chapterQuiz(
+    id: String,
+    at: Instant,
+): BookQuizRecord {
+    val quiz = BookQuizRecord(
+        id = id, textId = "b", seed = 9L, selectionId = "book_quiz_chapter_v1", createdAt = at,
+        completedAt = null, bookFinished = false, chunksRead = 2, chunkCount = 4, chunksPending = 0,
+        scope = BookQuizScope.CHAPTER, chapterSegmentId = "c0",
+    )
+    val item = BookQuizItemRecord(
+        quizId = id, orderIndex = 0, questionId = "q-k0a", questionSetId = "set", level = SummaryLevel.CHUNK,
+        chapterSegmentId = "c0", chapterOrder = 0, chapterLabel = "Uno", evidenceSegmentId = "k0",
+        type = QuestionType.INFERENCE, stem = "¿Por qué?", options = listOf("w", "x", "y", "z"),
+        optionOrder = listOf(0, 1, 2, 3), correctIndex = 0, sourceCharStart = null, sourceCharEnd = null,
+    )
+    create(quiz, listOf(item))
+    return quiz
 }
 
 /** Un cuestionario de [quizId] ya creado, con cuatro preguntas de dos capítulos y del libro. */

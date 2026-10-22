@@ -13,7 +13,12 @@ import kotlinx.serialization.Serializable
  * [orpAbStrategyB], [readerTheme] y [lexiconId] (hueco G4); [anchorColorArgb] y [guideColorArgb]
  * (decisión del 18-09-2026); [maxWpm], [wpmStep], [hapticsEnabled], [sessionMinutes] y
  * [confidenceRatingEnabled] (auditor-datos, 19-09-2026). De la fase 3: [questionsPerBlock] y
- * [optionCount], que son lo que hace falta para volver a calcular una comprensión corregida.
+ * [optionCount], que son lo que hace falta para volver a calcular una comprensión corregida. De la
+ * fase 11 (v12, G588): [lineHeightEm], [justified], [hyphenated] y [pageTurnAnimated], que el lector
+ * cómodo deja elegir y que hasta entonces eran constantes del código sin guardar. Y de la v13:
+ * [continuousScroll], si el lector cómodo desplazó el texto en vez de pasar página. Sin valor por defecto,
+ * como los demás: quien construye un snapshot dice lo que se pintó, y las filas anteriores llevan su
+ * centinela ([LINE_HEIGHT_NOT_RECORDED] y null).
  */
 @Serializable
 data class SessionConfigSnapshot(
@@ -93,6 +98,33 @@ data class SessionConfigSnapshot(
     val questionsPerBlock: Int,
     /** La *k* de la corrección por azar (docs/04 §7.1): sin ella el porcentaje corregido no se repite. */
     val optionCount: Int,
+    // --- la página (fase 11, v12): lo que pinta el renglón además de la letra ---
+    /**
+     * El interlineado **con que se pintó**, en em (G588): 1,3 en el RSVP ([RsvpText.LINE_HEIGHT_EM]),
+     * 1,55 en la página de los modos 1 y 5 ([PagedText.LINE_HEIGHT_EM]) y el que eligió el lector en la
+     * cómoda ([ComfortPreferences.lineHeightEm]). **-1 = no se registró**: las filas anteriores a la v12,
+     * que lo pintaban con esas mismas constantes pero no lo guardaban. El centinela no es «el de
+     * siempre»: deducirlo del modo sería escribir una medida que nadie tomó.
+     */
+    val lineHeightEm: Float,
+    /** Si el texto se pintó justificado. **null = no se registró** (filas anteriores a la v12). */
+    val justified: Boolean?,
+    /** Si se partieron palabras con guion al final del renglón. **null = no se registró** (anteriores a la v12). */
+    val hyphenated: Boolean?,
+    /**
+     * Si el paso de página se animó. Solo lo hace el lector cómodo; el RSVP y la página de los modos 1 y
+     * 5 guardan false, que es lo que hacen. **null = no se registró** (filas anteriores a la v12).
+     */
+    val pageTurnAnimated: Boolean?,
+    // --- cómo se avanza por el texto (v13) ---
+    /**
+     * Si el texto corrió en **desplazamiento continuo** en vez de pasar página: solo puede hacerlo el lector
+     * cómodo, con [ComfortPreferences.pageTurn] en [PageTurnMode.SCROLL]. El RSVP y la página de los modos 1
+     * y 5 guardan false, que es lo que hacen: no desplazan nada. **null = no se registró**: las filas
+     * anteriores a la v13. Las cómodas de entonces pasaban página, porque no había otra forma, pero eso es
+     * deducirlo, y el centinela no deduce (mismo argumento que [lineHeightEm]).
+     */
+    val continuousScroll: Boolean?,
 ) {
     companion object {
         /**
@@ -100,6 +132,7 @@ data class SessionConfigSnapshot(
          * [orpAbSeed] de quien sortea la alternancia; los parámetros de las estrategias que no
          * están en uso se guardan igual, porque definen lo que la sesión *habría* hecho con ellas.
          */
+        @Suppress("LongMethod") // un argumento por campo del snapshot, sin lógica
         fun of(
             prefs: UserPreferences,
             lexiconId: String,
@@ -161,6 +194,26 @@ data class SessionConfigSnapshot(
             confidenceRatingEnabled = prefs.confidenceRatingEnabled,
             questionsPerBlock = prefs.questionsPerBlock,
             optionCount = prefs.optionCount,
+            // lo que pinta el RSVP, que no son ajustes sino constantes del código: una palabra sola no
+            // se justifica, no se parte, no pasa página y no se desplaza
+            lineHeightEm = RsvpText.LINE_HEIGHT_EM,
+            justified = false,
+            hyphenated = false,
+            pageTurnAnimated = false,
+            continuousScroll = false,
         )
+
+        /** El centinela de [lineHeightEm] en las filas anteriores a la v12: no se registró. */
+        const val LINE_HEIGHT_NOT_RECORDED: Float = -1f
     }
+}
+
+/**
+ * La letra del RSVP que no es un ajuste: el interlineado de la palabra, en em del tamaño congelado. Vive
+ * aquí, y no en el lector, por lo mismo que [PagedText]: la pinta `readerTextStyle` (`:feature:reader`) y
+ * la congela [SessionConfigSnapshot.of], y los dos tienen que decir lo mismo desde un solo sitio.
+ */
+object RsvpText {
+    /** El interlineado de la palabra: el tamaño × 1,3. */
+    const val LINE_HEIGHT_EM: Float = 1.3f
 }

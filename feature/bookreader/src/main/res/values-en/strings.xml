@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Comfort reader strings (phase 11, layer D, §5 of its design): the bars, the "Aa" panel, the table of contents, the
+  end pages, the "Not available" screen, the TalkBack actions and the slider description. The tools (selection,
+  note, dictionary, search and marks) live in `strings_tools.xml`. Same keys as values/strings.xml (G624).
+
+  No WPM here, ever (CLAUDE.md, rule 2; G608): reading in pages does not measure comprehension, and the only thing
+  said about pace is how much of the chapter is left, "about", and only when there is data.
+-->
+<resources>
+
+    <!-- Top bar -->
+    <string name="bookreader_bar_back">Back</string>
+    <string name="bookreader_bar_bookmark_add">Bookmark this page</string>
+    <string name="bookreader_bar_bookmark_remove">Remove the bookmark from this page</string>
+    <string name="bookreader_bar_toc">Contents</string>
+    <string name="bookreader_bar_marks">Bookmarks and highlights</string>
+    <string name="bookreader_bar_search">Search the book</string>
+    <string name="bookreader_bar_aa">Aa</string>
+    <string name="bookreader_bar_aa_description">Text and page</string>
+    <string name="bookreader_bar_train">Train from here</string>
+
+    <!-- Bottom bar -->
+    <plurals name="bookreader_bar_pages_left">
+        <item quantity="one">%1$d page left in the chapter</item>
+        <item quantity="other">%1$d pages left in the chapter</item>
+    </plurals>
+    <string name="bookreader_bar_last_page">Last page of the chapter</string>
+    <string name="bookreader_bar_minutes_left">about %1$d min left in the chapter</string>
+    <string name="bookreader_bar_page_of">Page %1$d of %2$d</string>
+    <string name="bookreader_bar_page">Page %1$d</string>
+    <string name="bookreader_bar_percent">%1$d%%</string>
+    <string name="bookreader_bar_slider">Position in the book</string>
+    <string name="bookreader_bar_slider_state">Page %1$d of %2$d of the chapter, %3$d%%</string>
+    <string name="bookreader_bar_slider_state_percent">%1$d%% of the book</string>
+
+    <!-- "Aa" panel -->
+    <string name="bookreader_aa_theme">Theme</string>
+    <string name="bookreader_aa_theme_light">Light</string>
+    <string name="bookreader_aa_theme_sepia">Sepia</string>
+    <string name="bookreader_aa_theme_dark">Dark</string>
+    <string name="bookreader_aa_theme_high_contrast">High contrast</string>
+    <string name="bookreader_aa_font">Typeface</string>
+    <string name="bookreader_aa_font_literata">Literata</string>
+    <string name="bookreader_aa_font_atkinson">Atkinson</string>
+    <string name="bookreader_aa_font_system">System</string>
+    <string name="bookreader_aa_font_atkinson_italic">Atkinson has no italic of its own: a book\'s italics are slanted by the system, not drawn as italics.</string>
+    <string name="bookreader_aa_size">Size</string>
+    <string name="bookreader_aa_size_smaller_glyph">A−</string>
+    <string name="bookreader_aa_size_larger_glyph">A+</string>
+    <string name="bookreader_aa_size_smaller">Smaller text</string>
+    <string name="bookreader_aa_size_larger">Larger text</string>
+    <string name="bookreader_aa_size_value">%1$d</string>
+    <string name="bookreader_aa_size_value_description">Text size: %1$d</string>
+    <string name="bookreader_aa_line_height">Line spacing</string>
+    <string name="bookreader_aa_line_height_value">Line spacing %1$s</string>
+    <string name="bookreader_aa_margins">Margins</string>
+    <string name="bookreader_aa_margins_narrow">Narrow</string>
+    <string name="bookreader_aa_margins_medium">Medium</string>
+    <string name="bookreader_aa_margins_wide">Wide</string>
+    <string name="bookreader_aa_page_turn">Page turning</string>
+    <string name="bookreader_aa_page_turn_pages">Page by page</string>
+    <string name="bookreader_aa_page_turn_scroll">Continuous</string>
+    <string name="bookreader_aa_justified">Justified, with hyphenation</string>
+    <string name="bookreader_aa_no_animation">Turn pages without animation</string>
+    <string name="bookreader_aa_volume_keys">Turn pages with the volume keys</string>
+    <string name="bookreader_aa_volume_keys_hint">Volume down goes to the next page, and volume up to the previous one.</string>
+
+    <!-- Contents -->
+    <string name="bookreader_toc_title">Contents</string>
+    <string name="bookreader_toc_current">You are here</string>
+    <string name="bookreader_toc_read">Read</string>
+    <string name="bookreader_toc_current_read">You are here · Read</string>
+    <string name="bookreader_toc_whole_text">The whole text</string>
+    <string name="bookreader_toc_quiz">Questions (%1$d)</string>
+    <plurals name="bookreader_toc_quiz_description">
+        <item quantity="one">Answer %1$d question about “%2$s”</item>
+        <item quantity="other">Answer %1$d questions about “%2$s”</item>
+    </plurals>
+
+    <!-- End pages -->
+    <string name="bookreader_end_asterism">⁂</string>
+    <string name="bookreader_end_chapter">End of chapter</string>
+    <plurals name="bookreader_end_chapter_questions">
+        <item quantity="one">%1$d question about this chapter</item>
+        <item quantity="other">%1$d questions about this chapter</item>
+    </plurals>
+    <string name="bookreader_end_not_a_measure">A model on your PC writes them. They are not a measurement of comprehension: they don\'t count in your statistics or change your training.</string>
+    <string name="bookreader_end_chapter_quiz">Answer the chapter questions</string>
+    <string name="bookreader_end_keep_reading">Keep reading</string>
+    <string name="bookreader_end_book">The end</string>
+    <string name="bookreader_end_book_finished">You have read the whole book</string>
+    <string name="bookreader_end_book_finished_note">Reading in pages is not a measurement: it doesn\'t count as training or change your level.</string>
+    <string name="bookreader_end_book_reached">You have reached the end</string>
+    <plurals name="bookreader_end_chunks_left">
+        <item quantity="one">%1$d chunk is still unread. The book is not finished until you read it.</item>
+        <item quantity="other">%1$d chunks are still unread. The book is not finished until you read them.</item>
+    </plurals>
+    <string name="bookreader_end_first_unread">Go to the first unread one</string>
+    <string name="bookreader_end_book_quiz">Answer the book questions</string>
+    <string name="bookreader_end_close">Close the book</string>
+
+    <!-- Not available -->
+    <string name="bookreader_unavailable_title">This cannot be read in pages</string>
+    <string name="bookreader_unavailable_not_found">This text no longer exists.</string>
+    <string name="bookreader_unavailable_curated">It is a corpus text: it is read chunk by chunk with its questions, because reading it that way is a measurement, and it does not open in pages.</string>
+    <string name="bookreader_unavailable_removed">This text was removed from the library, and removed texts do not open in pages.</string>
+    <string name="bookreader_unavailable_body_missing">The text of this book is missing from the phone (a restore does not bring it back): import the original again.</string>
+    <string name="bookreader_unavailable_no_chunks">This text has no words to read.</string>
+    <string name="bookreader_unavailable_back">Back</string>
+
+    <!-- Could not open -->
+    <string name="bookreader_failed_title">The book could not be opened</string>
+    <string name="bookreader_failed_reason">Something failed while reading it from the phone or splitting it into pages. Go back and try again.</string>
+
+    <!-- TalkBack -->
+    <string name="bookreader_a11y_next_page">Next page</string>
+    <string name="bookreader_a11y_previous_page">Previous page</string>
+    <string name="bookreader_a11y_show_controls">Show controls</string>
+
+</resources>

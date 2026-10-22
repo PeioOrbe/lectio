@@ -3,6 +3,9 @@ package app.lectio.feature.library
 import app.lectio.core.model.AnswerRecord
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
+import app.lectio.core.model.BookmarkRecord
+import app.lectio.core.model.HighlightColor
+import app.lectio.core.model.HighlightRecord
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
 import app.lectio.core.model.SegmentKind
@@ -13,16 +16,21 @@ import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
 import app.lectio.core.model.UserPreferences
 import app.lectio.core.model.finishedChunk
+import app.lectio.domain.BookmarkRepository
+import app.lectio.domain.HighlightRepository
 import app.lectio.domain.QuestionRepository
 import app.lectio.domain.ScoringAnswer
 import app.lectio.domain.SessionRepository
 import app.lectio.domain.SettingsRepository
+import app.lectio.domain.TextAssetRepository
 import app.lectio.domain.TextReadingSummary
 import app.lectio.domain.TextRepository
 import java.lang.reflect.Proxy
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /**
  * Los puertos del dominio, de mentira, para probar el ViewModel de la ficha.
@@ -130,20 +138,28 @@ internal class FakeTextRepository(
  * Las sesiones de la ficha. Sin [readings], todo falla, como antes. Con ellas, el texto no tiene sesiones en
  * su fila, sus lecturas son [readings] y sus sesiones, [sessions]; sus trozos leídos son los de las lecturas
  * que los dejaron leídos —completadas o continuaciones terminadas (`finishedChunk`, v11)—, como los cuenta
- * Room; y la última palabra leída de cada trozo (`lastWordReadIn`, el marcador de «Seguir leyendo»), la de
- * [lastWords], por el id del trozo, en lugar de sacarla de unos fragmentos que la ficha no lee.
+ * Room; y la última palabra leída de cada trozo (`lastWordReadIn`, el marcador de «Seguir leyendo» y lo que
+ * mira «Medir» para saber si un trozo está empezado), la de [lastWords], por el id del trozo, en lugar de
+ * sacarla de unos fragmentos que la ficha no lee. [comfortMillis] es el tiempo leído en páginas del texto.
  */
 @Suppress("TooManyFunctions") // el puerto los tiene; una implementación de mentira los tiene todos
 internal class FakeSessionRepository(
     private val readings: List<SessionStepRecord>? = null,
     private val sessions: List<SessionRecord> = emptyList(),
     private val lastWords: Map<String, Int> = emptyMap(),
+    private val comfortMillis: Long = 0,
 ) : SessionRepository {
     override suspend fun create(session: SessionRecord) = unused()
 
     override suspend fun update(session: SessionRecord) = unused()
 
-    override suspend fun close(closed: SessionRecord): Boolean = unused()
+    override suspend fun close(
+        closed: SessionRecord,
+        addToTotals: Boolean,
+    ): Boolean = unused()
+
+    override fun observeComfortActiveMillis(textId: String): Flow<Long> =
+        if (readings == null) unused() else flowOf(comfortMillis)
 
     override suspend fun get(id: String): SessionRecord? =
         if (readings == null) unused() else sessions.firstOrNull { it.id == id }
@@ -163,6 +179,8 @@ internal class FakeSessionRepository(
     override suspend fun latestOpenSince(since: Instant): SessionRecord? = unused()
 
     override suspend fun openBefore(before: Instant): List<SessionRecord> = unused()
+
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> = unused()
 
     override fun observeAll(): Flow<List<SessionRecord>> = unused()
 
@@ -246,6 +264,55 @@ internal class FakeQuestionRepository(
         return scoring[sessionId to stepIndex].orEmpty()
     }
 }
+
+/**
+ * Los marcadores de la ficha: los de [bookmarks], al día, y los que se quitan quedan en [removed]. Poner uno no es
+ * de la ficha y falla si alguien lo llama.
+ */
+internal class FakeBookmarkRepository(
+    bookmarks: List<BookmarkRecord> = emptyList(),
+) : BookmarkRepository {
+    private val state = MutableStateFlow(bookmarks)
+    val removed = mutableListOf<String>()
+
+    override fun observeOf(textId: String): Flow<List<BookmarkRecord>> =
+        state.map { all -> all.filter { it.textId == textId } }
+
+    override suspend fun add(bookmark: BookmarkRecord) = unused()
+
+    override suspend fun remove(id: String) {
+        removed += id
+        state.value = state.value.filterNot { it.id == id }
+    }
+}
+
+/** Los subrayados de la ficha, como [FakeBookmarkRepository]: subrayar o cambiar la nota no es de la ficha. */
+internal class FakeHighlightRepository(
+    highlights: List<HighlightRecord> = emptyList(),
+) : HighlightRepository {
+    private val state = MutableStateFlow(highlights)
+    val removed = mutableListOf<String>()
+
+    override fun observeOf(textId: String): Flow<List<HighlightRecord>> =
+        state.map { all -> all.filter { it.textId == textId } }
+
+    override suspend fun add(highlight: HighlightRecord) = unused()
+
+    override suspend fun update(
+        id: String,
+        color: HighlightColor,
+        note: String?,
+        at: Instant,
+    ) = unused()
+
+    override suspend fun remove(id: String) {
+        removed += id
+        state.value = state.value.filterNot { it.id == id }
+    }
+}
+
+/** Los estilos y las portadas: la ficha solo abre el libro para situar las marcas, y estas pruebas no lo piden. */
+internal fun unusedAssets(): TextAssetRepository = unusedPort()
 
 internal class FakeSettingsRepository : SettingsRepository {
     override val preferences: Flow<UserPreferences> get() = unused()

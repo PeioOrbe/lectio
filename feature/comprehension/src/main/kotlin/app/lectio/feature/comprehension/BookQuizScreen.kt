@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import app.lectio.domain.BookGeneration
 import app.lectio.domain.BookQuizSelection
 import app.lectio.domain.BookQuizUnavailable
+import app.lectio.domain.ChapterQuizSelection
 import app.lectio.domain.QueueProblem
 import app.lectio.domain.RemoteModelAccess
 import app.lectio.feature.comprehension.components.QuestionCard
@@ -45,6 +46,10 @@ import app.lectio.feature.comprehension.components.TallyCard
  * tu PC no tiene, a una dirección que no responde como Ollama o al texto que falta en el móvil (R1). La espera
  * solo dice «esperan a que tu PC los procese» si lo pendiente puede llegar solo; si no, dice a qué espera y,
  * cuando se arregla en Ajustes o en el PC, ofrece abrir Ajustes.
+ *
+ * El de un capítulo (fase 11, G595) es la misma pantalla con su [subject]: se titula «Preguntas del capítulo
+ * «X»», dice lo leído **del capítulo** y no del libro, y los motivos que hablan de lo leído lo dicen del
+ * capítulo. Lo pendiente sigue siendo el del libro: la cola no lo cuenta por capítulos.
  */
 @Composable
 fun BookQuizScreen(
@@ -52,6 +57,7 @@ fun BookQuizScreen(
     onIntent: (BookQuizIntent) -> Unit,
     onDone: () -> Unit,
     onOpenSettings: () -> Unit,
+    subject: BookQuizSubject = BookQuizSubject.Book,
 ) {
     Scaffold { padding ->
         Box(
@@ -62,11 +68,11 @@ fun BookQuizScreen(
         ) {
             when (state) {
                 BookQuizUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                is BookQuizUiState.Waiting -> WaitingBody(state, onIntent, onDone, onOpenSettings)
-                is BookQuizUiState.Unavailable -> UnavailableBody(state, onDone, onOpenSettings)
-                is BookQuizUiState.Answering -> AnsweringBody(state, onIntent)
-                is BookQuizUiState.Reviewed -> ReviewedBody(state, onDone)
-                is BookQuizUiState.Failed -> FailedBody(state.failure, onDone)
+                is BookQuizUiState.Waiting -> WaitingBody(state, subject, onIntent, onDone, onOpenSettings)
+                is BookQuizUiState.Unavailable -> UnavailableBody(state, subject, onDone, onOpenSettings)
+                is BookQuizUiState.Answering -> AnsweringBody(state, subject, onIntent)
+                is BookQuizUiState.Reviewed -> ReviewedBody(state, subject, onDone)
+                is BookQuizUiState.Failed -> FailedBody(state.failure, subject, onDone)
             }
         }
     }
@@ -79,6 +85,7 @@ fun BookQuizScreen(
  */
 @Composable
 private fun BookQuizLayout(
+    subject: BookQuizSubject,
     content: @Composable ColumnScope.() -> Unit,
     actions: @Composable ColumnScope.() -> Unit,
 ) {
@@ -89,7 +96,7 @@ private fun BookQuizLayout(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Header()
+            Header(subject)
             content()
         }
         Column(
@@ -102,20 +109,47 @@ private fun BookQuizLayout(
 
 /** El título y la etiqueta honesta, que va en todos los estados: no son una medida. */
 @Composable
-private fun Header() {
+private fun Header(subject: BookQuizSubject) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.book_quiz_title), style = MaterialTheme.typography.headlineSmall)
+        Text(titleText(subject), style = MaterialTheme.typography.headlineSmall)
         Note(stringResource(R.string.book_quiz_not_a_measure))
     }
 }
 
-/** Sobre qué se pregunta: el libro entero o lo leído hasta ahora, con cuántos trozos de cuántos. */
+/**
+ * El título: «Preguntas del libro», o el del capítulo por su título tal como vino; si no lo tiene, lo de antes
+ * del primer título (D12); y sin saber cuál, «Preguntas del capítulo» sin nombrarlo.
+ */
 @Composable
-private fun ScopeLine(scope: BookQuizScope) {
-    val text = if (scope.bookFinished) {
-        stringResource(R.string.book_quiz_scope_book)
-    } else {
-        pluralStringResource(R.plurals.book_quiz_scope_read, scope.chunkCount, scope.chunksRead, scope.chunkCount)
+private fun titleText(subject: BookQuizSubject): String = when (subject) {
+    BookQuizSubject.Book -> stringResource(R.string.book_quiz_title)
+    is BookQuizSubject.Chapter -> when (val label = subject.label) {
+        is BookQuizGroupLabel.Chapter -> stringResource(R.string.book_quiz_title_chapter, label.label)
+        BookQuizGroupLabel.UntitledStart -> stringResource(R.string.book_quiz_title_chapter_untitled)
+        BookQuizGroupLabel.WholeText,
+        BookQuizGroupLabel.WholeBook,
+        null,
+        -> stringResource(R.string.book_quiz_title_chapter_unnamed)
+    }
+}
+
+/**
+ * Sobre qué se pregunta: el libro entero o lo leído hasta ahora, con cuántos trozos de cuántos. En uno de
+ * capítulo, el capítulo entero o lo leído de él (G631): si el libro está terminado no es lo que se pregunta.
+ */
+@Composable
+private fun ScopeLine(
+    scope: BookQuizScope,
+    subject: BookQuizSubject,
+) {
+    val chapter = subject is BookQuizSubject.Chapter
+    val read = scope.chunksRead
+    val count = scope.chunkCount
+    val text = when {
+        chapter && count > 0 && read >= count -> stringResource(R.string.book_quiz_scope_chapter)
+        chapter -> pluralStringResource(R.plurals.book_quiz_scope_chapter_read, count, read, count)
+        scope.bookFinished -> stringResource(R.string.book_quiz_scope_book)
+        else -> pluralStringResource(R.plurals.book_quiz_scope_read, count, read, count)
     }
     Text(text, style = MaterialTheme.typography.bodyMedium)
 }
@@ -129,14 +163,16 @@ private fun Note(text: String) {
 @Composable
 private fun WaitingBody(
     state: BookQuizUiState.Waiting,
+    subject: BookQuizSubject,
     onIntent: (BookQuizIntent) -> Unit,
     onDone: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     BookQuizLayout(
+        subject = subject,
         content = {
-            ScopeLine(state.scope)
-            ReadyLines(state)
+            ScopeLine(state.scope, subject)
+            ReadyLines(state, subject)
             GenerationLines(state)
         },
         actions = {
@@ -165,11 +201,14 @@ private fun WaitingBody(
 }
 
 /**
- * Cuántas hay listas y, si el cuestionario va a tener menos, por qué: los topes de la selección. Así «Empezar
- * con 15» debajo de «40 listas» no parece un error.
+ * Cuántas hay listas y, si el cuestionario va a tener menos, por qué: los topes de la selección —los del
+ * capítulo en uno de capítulo—. Así «Empezar con 15» debajo de «40 listas» no parece un error.
  */
 @Composable
-private fun ReadyLines(state: BookQuizUiState.Waiting) {
+private fun ReadyLines(
+    state: BookQuizUiState.Waiting,
+    subject: BookQuizSubject,
+) {
     Text(
         if (state.ready > 0) {
             pluralStringResource(R.plurals.book_quiz_ready, state.ready, state.ready)
@@ -180,12 +219,20 @@ private fun ReadyLines(state: BookQuizUiState.Waiting) {
     )
     if (state.quizSize in 1 until state.ready) {
         Note(
-            stringResource(
-                R.string.book_quiz_pick_note,
-                BookQuizSelection.TARGET,
-                BookQuizSelection.MAX_CHAPTER_LEVEL,
-                BookQuizSelection.MAX_BOOK,
-            ),
+            if (subject is BookQuizSubject.Chapter) {
+                stringResource(
+                    R.string.book_quiz_pick_note_chapter,
+                    ChapterQuizSelection.TARGET,
+                    ChapterQuizSelection.MAX_CHAPTER_LEVEL,
+                )
+            } else {
+                stringResource(
+                    R.string.book_quiz_pick_note,
+                    BookQuizSelection.TARGET,
+                    BookQuizSelection.MAX_CHAPTER_LEVEL,
+                    BookQuizSelection.MAX_BOOK,
+                )
+            },
         )
     }
 }
@@ -222,7 +269,7 @@ private fun GenerationLines(state: BookQuizUiState.Waiting) {
 
         stalled != null -> {
             Text(
-                reasonText(stalled, generation.access, state.model),
+                reasonText(stalled, generation.access, state.model, chapter = false),
                 style = MaterialTheme.typography.bodyMedium,
             )
             ContentMissingLine(state)
@@ -277,15 +324,17 @@ private fun PendingLines(generation: BookGeneration) {
 @Composable
 private fun UnavailableBody(
     state: BookQuizUiState.Unavailable,
+    subject: BookQuizSubject,
     onDone: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val settings = state.reason.fixedInSettings
     BookQuizLayout(
+        subject = subject,
         content = {
             Text(stringResource(R.string.book_quiz_unavailable_title), style = MaterialTheme.typography.titleMedium)
             Text(
-                reasonText(state.reason, state.generation?.access, state.model),
+                reasonText(state.reason, state.generation?.access, state.model, subject is BookQuizSubject.Chapter),
                 style = MaterialTheme.typography.bodyLarge,
             )
         },
@@ -309,11 +358,13 @@ private fun UnavailableBody(
 @Composable
 private fun AnsweringBody(
     state: BookQuizUiState.Answering,
+    subject: BookQuizSubject,
     onIntent: (BookQuizIntent) -> Unit,
 ) {
     BookQuizLayout(
+        subject = subject,
         content = {
-            ScopeLine(state.scope)
+            ScopeLine(state.scope, subject)
             if (state.resumed) Note(stringResource(R.string.book_quiz_resumed))
             Text(
                 stringResource(R.string.comprehension_question_of, state.index + 1, state.total),
@@ -355,11 +406,13 @@ private fun AnsweringBody(
 @Composable
 private fun ReviewedBody(
     state: BookQuizUiState.Reviewed,
+    subject: BookQuizSubject,
     onDone: () -> Unit,
 ) {
     BookQuizLayout(
+        subject = subject,
         content = {
-            ScopeLine(state.scope)
+            ScopeLine(state.scope, subject)
             TallyCard(
                 tally = Tally(correct = state.correct, scoring = state.asked),
                 achievedWpm = null,
@@ -400,6 +453,7 @@ private fun GroupResult(group: ReviewedGroup) {
 @Composable
 private fun FailedBody(
     failure: StepFailure,
+    subject: BookQuizSubject,
     onDone: () -> Unit,
 ) {
     val text = when (failure) {
@@ -407,6 +461,7 @@ private fun FailedBody(
         StepFailure.SAVE -> R.string.book_quiz_failed_save
     }
     BookQuizLayout(
+        subject = subject,
         content = { Text(stringResource(text), style = MaterialTheme.typography.bodyLarge) },
         actions = {
             Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
@@ -427,15 +482,17 @@ private fun groupLabelText(label: BookQuizGroupLabel): String = when (label) {
 
 /**
  * La frase de un motivo. Solo la del modelo lleva argumento: el modelo de Ajustes, que se nombra dos veces (el
- * modelo que falta y el `ollama pull` que lo trae).
+ * modelo que falta y el `ollama pull` que lo trae). Con [chapter], las que hablan de lo leído lo dicen del
+ * capítulo ([unavailableRes]).
  */
 @Composable
 private fun reasonText(
     reason: BookQuizUnavailable,
     access: RemoteModelAccess?,
     model: String,
+    chapter: Boolean,
 ): String {
-    val res = unavailableRes(reason, access)
+    val res = unavailableRes(reason, access, chapter)
     return if (reason == BookQuizUnavailable.MODEL_MISSING) stringResource(res, model) else stringResource(res)
 }
 
@@ -480,9 +537,29 @@ internal fun lastAttemptRes(problem: QueueProblem?): Int? = when (problem) {
  * (R1): con el móvil cerrando sin enviar lo que no cabía, con el texto sin estar en el móvil, con el modelo que
  * falta o con una dirección que no responde como Ollama, el PC no procesó nada. La de
  * [BookQuizUnavailable.MODEL_MISSING] lleva el modelo como argumento.
+ *
+ * Con [chapter] —el cuestionario de un capítulo (G595)—, las dos que hablan de lo leído lo dicen del capítulo
+ * ([CHAPTER_REASONS]); las demás hablan del texto, de la cola del libro o de Ajustes, y valen igual.
  */
 @StringRes
 internal fun unavailableRes(
+    reason: BookQuizUnavailable,
+    access: RemoteModelAccess?,
+    chapter: Boolean = false,
+): Int = CHAPTER_REASONS[reason]?.takeIf { chapter } ?: bookReasonRes(reason, access)
+
+/**
+ * Las frases que cambian en el cuestionario de un capítulo: «ningún trozo de este libro» sería falso con otros
+ * capítulos leídos, y «no quedó ninguna pregunta utilizable» lo es con preguntas de otros capítulos.
+ */
+private val CHAPTER_REASONS: Map<BookQuizUnavailable, Int> = mapOf(
+    BookQuizUnavailable.NOTHING_READ to R.string.book_quiz_unavailable_nothing_read_chapter,
+    BookQuizUnavailable.NO_QUESTIONS to R.string.book_quiz_unavailable_none_chapter,
+)
+
+/** La frase de cada motivo en el cuestionario del libro (ver [unavailableRes]). */
+@StringRes
+private fun bookReasonRes(
     reason: BookQuizUnavailable,
     access: RemoteModelAccess?,
 ): Int = when (reason) {

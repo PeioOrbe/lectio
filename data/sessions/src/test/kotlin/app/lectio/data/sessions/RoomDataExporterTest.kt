@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
+import app.lectio.core.database.StrengthDatabase
 import app.lectio.core.database.TimingDatabase
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.ExperimentDesign
@@ -16,19 +17,23 @@ import app.lectio.core.model.PredictedOutcome
 import app.lectio.core.model.PredictionDirection
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
+import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TransferTestRecord
 import app.lectio.data.export.BackupParse
 import app.lectio.data.export.BookQuizCsv
 import app.lectio.data.export.BookQuizItemCsv
+import app.lectio.data.export.BookmarkCsv
 import app.lectio.data.export.ExperimentCsv
 import app.lectio.data.export.FullJsonReader
+import app.lectio.data.export.HighlightCsv
 import app.lectio.data.export.ProbeCsv
 import app.lectio.data.export.ResearchBundle
 import app.lectio.data.export.SessionCsv
 import app.lectio.data.export.SlotCsv
 import app.lectio.data.export.TransferCsv
 import app.lectio.data.library.toEntity
+import app.lectio.data.strength.RoomStrengthBackup
 import app.lectio.domain.ExportFormat
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
@@ -64,6 +69,7 @@ import org.robolectric.annotation.Config
 class RoomDataExporterTest {
     private lateinit var db: LectioDatabase
     private lateinit var timingDb: TimingDatabase
+    private lateinit var strengthDb: StrengthDatabase
     private lateinit var exporter: RoomDataExporter
 
     private val ahora = Instant.parse("2026-09-24T18:00:00Z")
@@ -73,26 +79,39 @@ class RoomDataExporterTest {
         val context: Context = ApplicationProvider.getApplicationContext()
         db = Room.inMemoryDatabaseBuilder(context, LectioDatabase::class.java).allowMainThreadQueries().build()
         timingDb = Room.inMemoryDatabaseBuilder(context, TimingDatabase::class.java).allowMainThreadQueries().build()
-        exporter = RoomDataExporter(db, timingDb, Clock.fixed(ahora, ZoneOffset.UTC), appVersionCode = 42)
+        strengthDb = Room.inMemoryDatabaseBuilder(context, StrengthDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        exporter = RoomDataExporter(
+            db,
+            timingDb,
+            RoomStrengthBackup(strengthDb),
+            Clock.fixed(ahora, ZoneOffset.UTC),
+            appVersionCode = 42,
+        )
     }
 
     @After
     fun close() {
         db.close()
         timingDb.close()
+        strengthDb.close()
     }
 
     @Test
-    fun elPaqueteSaleConSusDieciochoTablasAunqueLaBaseEsteVacia() = runTest {
+    fun elPaqueteSaleConSusVeinticincoTablasAunqueLaBaseEsteVacia() = runTest {
         // Recién instalada no hay nada, y eso NO es lo mismo que no exportar: un fichero ausente se
         // lee como «esta versión no exportaba eso» y uno con cabecera y cero filas, como «no hubo».
         //
-        // Dieciocho, no trece: la decimotercera es `discontinuities.csv`, que la v9 añadió a la lista
+        // Veinticinco, no trece: la decimotercera es `discontinuities.csv`, que la v9 añadió a la lista
         // de docs/03 §5 por el motivo que está escrito allí y en el KDoc de `DiscontinuityCsv`; las
         // tres siguientes son las de la v10 —`experiments.csv`, `slots.csv` y `transfers.csv`—, que hasta
-        // la fase 8 estaban prometidas con el aviso de que no viajaban; y las dos últimas, las del
-        // cuestionario del libro de la v11 (fase 9). La cola del modelo del PC (`text_summary`) **no**
-        // está, y tampoco es un olvido: no es una medida y solo va al volcado.
+        // la fase 8 estaban prometidas con el aviso de que no viajaban; las dos siguientes, las del
+        // cuestionario del libro de la v11 (fase 9); las dos siguientes, las marcas del lector cómodo de la
+        // v12 (fase 11); y las cinco últimas, las de la fuerza (fase 12), que salen de `strength.db` por su
+        // puerto: las sesiones, las series, las reps, las dudas y el peso corporal (docs/03 §7). La cola del
+        // modelo del PC (`text_summary`) **no** está, y tampoco es un olvido: no es una medida y solo va al
+        // volcado.
         //
         // El conjunto se escribe entero y a mano, y no se deduce de `ResearchBundleWriter.TABLES`: con
         // la lista del código a los dos lados, añadir un fichero que docs/03 §5 no recoja pasaría sin
@@ -108,6 +127,9 @@ class RoomDataExporterTest {
             "answers.csv", "timing.csv", "drills.csv", "drill_trials.csv", "fatigue.csv", "probes.csv",
             "discontinuities.csv", "experiments.csv", "slots.csv", "transfers.csv",
             "book_quizzes.csv", "book_quiz_items.csv",
+            "bookmarks.csv", "highlights.csv",
+            "strength_sessions.csv", "strength_sets.csv", "strength_reps.csv", "strength_doubts.csv",
+            "body_weights.csv",
         )
         withClue("cada CSV vacío trae su cabecera y ninguna fila") {
             ficheros.getValue("sessions.csv") shouldBe SessionCsv.HEADER.joinToString(",") + "\n"
@@ -163,7 +185,11 @@ class RoomDataExporterTest {
         RoomSummaryRepository(db.summaryDao()).enqueue(listOf(FullBackup.pendingSummary(), FullBackup.doneSummary()))
 
         val volcado = ByteArrayOutputStream().also { exporter.writeTo(it, ExportFormat.FULL_JSON) }
-        val leido = FullJsonReader.parse(String(volcado.toByteArray(), Charsets.UTF_8), LectioDatabase.VERSION)
+        val leido = FullJsonReader.parse(
+            String(volcado.toByteArray(), Charsets.UTF_8),
+            LectioDatabase.VERSION,
+            StrengthDatabase.VERSION,
+        )
 
         leido.shouldBeInstanceOf<BackupParse.Ok>()
         withClue("el cuestionario y sus dos preguntas, con lo respondido y lo que se dejó en blanco") {
@@ -187,6 +213,67 @@ class RoomDataExporterTest {
         }
         withClue("y la cola, en ninguno: no es una medida") {
             ficheros.values.none { "Las mareas suben y bajan" in it } shouldBe true
+        }
+    }
+
+    @Test
+    fun lasMarcasDelLectorLleganAlVolcadoYAlPaquete() = runTest {
+        // Las dos consultas de exportación de la v12 contra el esquema real, con el mismo aviso que las
+        // anteriores: los campos de `ExportData` traen `emptyList()` por defecto, así que una línea que falte
+        // en `readAll()` compila y deja el paquete con dos cabeceras sin filas —«no se marcó nada»— y el
+        // volcado sin las notas del lector.
+        db.textDao().insert(FullBackup.text().toEntity())
+        RoomBookmarkRepository(db.bookmarkDao()).add(FullBackup.bookmark())
+        RoomHighlightRepository(db.highlightDao()).add(FullBackup.highlight())
+
+        val volcado = ByteArrayOutputStream().also { exporter.writeTo(it, ExportFormat.FULL_JSON) }
+        val leido = FullJsonReader.parse(
+            String(volcado.toByteArray(), Charsets.UTF_8),
+            LectioDatabase.VERSION,
+            StrengthDatabase.VERSION,
+        )
+
+        leido.shouldBeInstanceOf<BackupParse.Ok>()
+        leido.backup.data.bookmarks shouldBe listOf(FullBackup.bookmark())
+        leido.backup.data.highlights shouldBe listOf(FullBackup.highlight())
+
+        val paquete = ByteArrayOutputStream().also { exporter.writeTo(it, ExportFormat.RESEARCH_BUNDLE) }
+        val ficheros = leer(paquete.toByteArray())
+        ficheros.getValue("bookmarks.csv") shouldBe BookmarkCsv.file(listOf(FullBackup.bookmark()))
+        ficheros.getValue("highlights.csv") shouldBe HighlightCsv.file(listOf(FullBackup.highlight()))
+    }
+
+    @Test
+    fun laFuerzaSaleDeSuBaseALosDosFicheros() = runTest {
+        // El cableado que olvidar deja mudo, como el de las tablas de la v10: `ExportData.strength` trae una sección
+        // vacía por defecto, así que un exportador que no la leyera escribiría «no hubo ninguna sesión de fuerza».
+        val fuerza = FullBackup.strength()
+        RoomStrengthBackup(strengthDb).write(fuerza)
+
+        val volcado = ByteArrayOutputStream().also { exporter.writeTo(it, ExportFormat.FULL_JSON) }
+        val leido = FullJsonReader.parse(
+            String(volcado.toByteArray(), Charsets.UTF_8),
+            LectioDatabase.VERSION,
+            StrengthDatabase.VERSION,
+        )
+
+        leido.shouldBeInstanceOf<BackupParse.Ok>()
+        withClue("en el volcado, las cinco tablas de la fuerza tal como están en strength.db") {
+            leido.backup.data.strength shouldBe fuerza
+            leido.backup.strengthSchemaVersion shouldBe StrengthDatabase.VERSION
+        }
+        val salidaPaquete = ByteArrayOutputStream().also { exporter.writeTo(it, ExportFormat.RESEARCH_BUNDLE) }
+        val paquete = leer(salidaPaquete.toByteArray())
+        val ficherosDeLaFuerza = listOf(
+            "strength_sessions.csv",
+            "strength_sets.csv",
+            "strength_reps.csv",
+            "strength_doubts.csv",
+            "body_weights.csv",
+        )
+        withClue("y en el paquete, la cabecera y una fila en cada uno de sus cinco ficheros") {
+            ficherosDeLaFuerza.associateWith { paquete.getValue(it).trimEnd('\n').lines().size } shouldBe
+                ficherosDeLaFuerza.associateWith { 2 }
         }
     }
 
@@ -219,6 +306,24 @@ class RoomDataExporterTest {
     }
 
     @Test
+    fun unaSondaReleidaEnPaginasSaleMarcadaEnElPaquete() = runTest {
+        // Hallazgo A9 de la revisión de la capa A (G596). `reread_in_pages` se deduce al exportar de los pasos
+        // y los fragmentos, y el único test de la columna llamaba a `ProbeCsv.file` con sus propias listas: si
+        // el paquete le pasara otros pasos —solo los cerrados, sin los COMFORT— o ningún fragmento, el CI
+        // seguiría en verde y `probes.csv` diría 0 en todas, contra la tarjeta de retención. Aquí va el camino
+        // entero: la base, `RoomDataExporter` y el escritor del paquete. La relectura está a medias a
+        // propósito: una que se quedó abierta también se leyó, si dejó palabras leídas antes de responder.
+        releidaEnElPaquete(ReadingMode.COMFORT) shouldBe "1"
+    }
+
+    @Test
+    fun unaSondaReleidaEnOtroModoNoSaleMarcada() = runTest {
+        // El control del anterior, con todo igual menos el modo: la decisión del 16-10-2026 habla de releer en
+        // páginas, y una relectura en RSVP del mismo trozo no la marca.
+        releidaEnElPaquete(ReadingMode.RSVP) shouldBe "0"
+    }
+
+    @Test
     fun elCsvDeSesionesNoEsElPaquete() = runTest {
         // Es el fichero de «ábrelo en una hoja de cálculo»: una sola tabla, sin comprimir.
         val salida = ByteArrayOutputStream()
@@ -239,6 +344,9 @@ class RoomDataExporterTest {
         val volcado = String(salida.toByteArray(), Charsets.UTF_8)
         volcado shouldContain "\"lectioSchemaVersion\": ${LectioDatabase.VERSION}"
         volcado shouldContain "\"timingSchemaVersion\": ${TimingDatabase.VERSION}"
+        withClue("y la de la fuerza, dentro de su sección (fase 12)") {
+            volcado shouldContain "\"schemaVersion\": ${StrengthDatabase.VERSION}"
+        }
         withClue("y la marca de la exportación es la del reloj inyectado, no la del reloj de pared") {
             volcado shouldContain "\"exportedAt\": \"$ahora\""
         }
@@ -302,10 +410,65 @@ class RoomDataExporterTest {
         matched = true,
     )
 
+    /**
+     * La celda `reread_in_pages` de `probes.csv` tal como sale del paquete, con una base que tiene la lectura
+     * medida de [FullBackup] —la sesión `s1`, su paso 0 sobre `t1-k0` y su fragmento `b1`—, su sonda de 24 h
+     * respondida, y otra sesión **abierta** en [modo] sobre el mismo trozo que empezó una hora después del
+     * final de aquella lectura y antes de la respuesta.
+     */
+    private suspend fun releidaEnElPaquete(modo: ReadingMode): String {
+        val completo = FullBackup.data()
+        val medida = completo.sessions.single()
+        val sonda = completo.probes.single().let {
+            it.copy(completedAt = it.scheduledFor.plusSeconds(HORA), score = 0.5)
+        }
+        val relectura = medida.copy(
+            id = "s-relectura",
+            mode = modo,
+            startedAt = checkNotNull(medida.endedAt).plusSeconds(HORA),
+            endedAt = null,
+            completed = false,
+            continuedToEnd = false,
+            sittingId = null,
+        )
+        db.textDao().insert(FullBackup.text().toEntity())
+        db.textDao().restoreTextSegments(completo.textSegments.map { it.toEntity() })
+        db.sessionDao().restoreSessions(listOf(medida, relectura).map { it.toEntity() })
+        db.sessionDao().restoreSteps((completo.steps + SessionStepRecord.mirrorOf(relectura)).map { it.toEntity() })
+        // el fragmento de la relectura: sin palabras leídas antes de responder no sería una relectura
+        val fragmento = completo.blocks.first().copy(
+            id = "b-relectura",
+            sessionId = relectura.id,
+            orderIndex = 0,
+            mode = modo,
+            startedAt = relectura.startedAt,
+            endedAt = relectura.startedAt.plusSeconds(MINUTO),
+            wordsPresented = PALABRAS_RELEIDAS,
+        )
+        db.blockDao().restoreBlocks((completo.blocks + fragmento).map { it.toEntity() })
+        db.retentionDao().restoreProbes(listOf(sonda.toEntity()))
+        val salida = ByteArrayOutputStream()
+
+        exporter.writeTo(salida, ExportFormat.RESEARCH_BUNDLE)
+
+        val filas = leer(salida.toByteArray()).getValue("probes.csv").trimEnd('\n').lines()
+        filas.size shouldBe 2
+        withClue("es la fila de la sonda respondida, la que tiene algo que una relectura pudiera tocar") {
+            filas[1] shouldContain "p1,s1,b1,HOURS_24,"
+        }
+        return filas[1].split(",").last()
+    }
+
     private fun leer(bytes: ByteArray): Map<String, String> = ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
         generateSequence { zip.nextEntry }
             .map { it.name to zip.readBytes().toString(Charsets.UTF_8) }
             .toList()
             .toMap()
+    }
+
+    private companion object {
+        const val HORA = 3_600L
+        const val MINUTO = 60L
+        const val PALABRAS_RELEIDAS = 120
     }
 }

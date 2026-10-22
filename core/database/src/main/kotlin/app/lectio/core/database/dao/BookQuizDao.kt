@@ -9,6 +9,7 @@ import androidx.room.Transaction
 import app.lectio.core.database.entity.BookQuizEntity
 import app.lectio.core.database.entity.BookQuizItemEntity
 import app.lectio.core.database.entity.QuestionEntity
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.SegmentKind
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -81,7 +82,7 @@ private const val SUMMARIES_OF_TEXT =
  * reescribirlas.
  */
 @Dao
-// Dieciséis funciones: las dos tablas del agregado —el cuestionario y sus preguntas— se crean y se
+// Diecisiete funciones: las dos tablas del agregado —el cuestionario y sus preguntas— se crean y se
 // entregan en una transacción, así que van en un DAO. Partirlo dejaría las consultas de una misma
 // escritura en dos sitios donde buscarlas.
 @Suppress("TooManyFunctions")
@@ -101,6 +102,10 @@ interface BookQuizDao {
     /**
      * El cuestionario con **todas** sus preguntas, o nada: uno a medias no sería el que se eligió con su
      * semilla. Las preguntas tienen que ser suyas; una de otro cuestionario se rechaza antes de escribir.
+     *
+     * Y su alcance tiene que ser coherente (v12, G595): uno de capítulo dice cuál, y uno del libro no nombra
+     * ninguno. Se rechaza antes de escribir porque [openOf] busca por los dos: uno de capítulo sin capítulo
+     * no lo encontraría nadie, y uno del libro con capítulo no saldría como el abierto del libro.
      */
     @Transaction
     suspend fun create(
@@ -108,6 +113,10 @@ interface BookQuizDao {
         items: List<BookQuizItemEntity>,
     ) {
         require(items.all { it.quizId == quiz.id }) { "las preguntas del cuestionario ${quiz.id} tienen que ser suyas" }
+        require((quiz.scope == BookQuizScope.CHAPTER) == (quiz.chapterSegmentId != null)) {
+            "el cuestionario ${quiz.id} es ${quiz.scope} y nombra el capítulo ${quiz.chapterSegmentId}: " +
+                "uno de capítulo dice cuál, y uno del libro no nombra ninguno"
+        }
         insertQuiz(quiz)
         insertItems(items)
     }
@@ -120,26 +129,40 @@ interface BookQuizDao {
     suspend fun itemsOf(quizId: String): List<BookQuizItemEntity>
 
     /**
-     * El más reciente **sin entregar** de un texto, o null. Quien lo retoma compara su alcance con el de
-     * hoy: si se leyó más, crea otro y este se queda sin entregar, que es un hecho y no un borrador.
+     * El más reciente **sin entregar** de un texto **con ese alcance** (v12, G595), o null: el del libro
+     * con [scope] `BOOK` y [chapterSegmentId] nulo, y el de un capítulo con `CHAPTER` y su capítulo. Quien lo
+     * retoma compara lo leído con lo de hoy: si se leyó más, crea otro y este se queda sin entregar, que es
+     * un hecho y no un borrador.
+     *
+     * Sin el alcance, el abierto de un capítulo saldría al pedir el del libro —o el de otro capítulo—, y se
+     * retomarían preguntas que no son de lo que se pide. El capítulo se compara con `IS` y no con `=`, que
+     * con un nulo no casa nunca: así el del libro, cuyo capítulo es nulo, se encuentra igual.
      */
     @Query(
-        "SELECT * FROM book_quiz WHERE textId = :textId AND completedAt IS NULL " +
+        "SELECT * FROM book_quiz WHERE textId = :textId AND scope = :scope " +
+            "AND chapterSegmentId IS :chapterSegmentId AND completedAt IS NULL " +
             "ORDER BY createdAt DESC, id DESC LIMIT 1",
     )
-    suspend fun openOf(textId: String): BookQuizEntity?
+    suspend fun openOf(
+        textId: String,
+        scope: BookQuizScope,
+        chapterSegmentId: String?,
+    ): BookQuizEntity?
 
     /**
      * Los cuestionarios de un texto, el más reciente primero, con su recuento: preguntas y aciertos, nunca
      * un porcentaje (con una a tres preguntas por capítulo fingiría una resolución que no hay). Al día: se
-     * vuelve a emitir al crear o entregar uno.
+     * vuelve a emitir al crear o entregar uno. Salen los del libro y los de capítulo juntos; cada fila lleva
+     * su alcance, y quien los enseña decide si los separa.
      */
     @Query(SUMMARIES_OF_TEXT)
     fun observeSummariesOf(textId: String): Flow<List<BookQuizSummaryRow>>
 
     /**
-     * Cuántas veces salió cada pregunta en los cuestionarios **de este texto**, entregados o no: la
-     * selección pone antes las que nunca se preguntaron. Las que no salieron nunca no tienen fila.
+     * Cuántas veces salió cada pregunta en los cuestionarios **de este texto**, entregados o no y **de los
+     * dos alcances** (v12, G595): la selección pone antes las que nunca se preguntaron, y una pregunta ya
+     * vista en el cuestionario de su capítulo ya está vista para el del libro, y al revés. Las que no
+     * salieron nunca no tienen fila.
      */
     @Query(
         "SELECT i.questionId AS questionId, COUNT(*) AS times FROM book_quiz_item AS i " +
@@ -236,6 +259,24 @@ interface BookQuizDao {
     /** Todas las filas, para el volcado y el paquete de investigación (docs/03 §5), en el orden enseñado. */
     @Query("SELECT * FROM book_quiz_item ORDER BY quizId, orderIndex")
     suspend fun allItemsForExport(): List<BookQuizItemEntity>
+
+    /**
+     * El instante más reciente que escribieron las dos tablas del cuestionario —crear uno, entregarlo y
+     * corregir sus preguntas—, de cualquier texto, o null si no hay ninguno. Es lo que lee la copia diaria
+     * para saber si hubo actividad (docs/10 §24c), y faltaba desde la fase 9: un día en que solo se
+     * respondió el cuestionario de un libro no se copiaba.
+     *
+     * `answeredAt` va además de `completedAt` aunque se escriban en la misma transacción: la de cada
+     * pregunta es la suya si la trae, y puede no coincidir. `MAX` de la unión salta los nulos —uno sin
+     * entregar no tiene `completedAt`—; sin filas, da nulo.
+     */
+    @Query(
+        "SELECT MAX(stamp) FROM (" +
+            "SELECT createdAt AS stamp FROM book_quiz " +
+            "UNION ALL SELECT completedAt AS stamp FROM book_quiz " +
+            "UNION ALL SELECT answeredAt AS stamp FROM book_quiz_item)",
+    )
+    suspend fun lastWrittenAt(): Instant?
 
     /**
      * Inserta desde una copia de seguridad (docs/03 §5). **`IGNORE` y no `REPLACE`**: una fila que vuelve

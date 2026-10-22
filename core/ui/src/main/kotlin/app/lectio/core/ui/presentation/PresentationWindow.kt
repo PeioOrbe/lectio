@@ -48,6 +48,12 @@ import java.util.WeakHashMap
  * guardaría como «el de antes» el modo alto de la otra y lo dejaría pedido fuera del lector. Por eso lo
  * hace la **primera** que entra en una ventana —guarda el modo que había, oculta las barras, enciende la
  * pantalla y pide el modo alto— y lo deshace la **última** que sale; las de en medio no la tocan.
+ *
+ * Desde la fase 11 son **tres cuentas** por ventana y no una (G619): las barras, la pantalla encendida y el
+ * modo de más refresco. Esta toma las tres, con la misma firma y la misma conducta de antes, y es la única
+ * que toma la puerta; el lector cómodo ([ReadingWindowEffects]) toma solo las dos primeras. Con una sola
+ * cuenta, o el RSVP que entra encima del lector cómodo («Entrenar desde aquí») se quedaba sin el modo alto
+ * (G8), o el lector cómodo lo pedía sin presentar nada.
  */
 @Composable
 fun PresentationWindowEffects() {
@@ -57,10 +63,14 @@ fun PresentationWindowEffects() {
         val gate = PresentationGate.process
         gate.enter()
         val window = activity?.window ?: return@DisposableEffect onDispose { gate.exit() }
-        PresentingWindows.enter(window, view, activity)
+        PresentingWindows.holdScreenOn(window)
+        PresentingWindows.holdImmersive(window, view)
+        PresentingWindows.holdHighRefresh(window, activity)
         onDispose {
             try {
-                PresentingWindows.exit(window, view)
+                PresentingWindows.releaseHighRefresh(window)
+                PresentingWindows.releaseImmersive(window, view)
+                PresentingWindows.releaseScreenOn(window)
             } finally {
                 gate.exit()
             }
@@ -69,53 +79,193 @@ fun PresentationWindowEffects() {
 }
 
 /**
- * Cuántas pantallas que presentan tiene compuestas cada ventana, y el modo de pantalla que la ventana
- * tenía antes de la primera: lo que [PresentationWindowEffects] repone al salir la última (R7). Solo lo
- * tocan los efectos de Compose, que corren en el hilo principal, así que no lleva cerrojo.
+ * La ventana del lector cómodo (G587, G619): las barras del sistema ocultas mientras está compuesto y, con
+ * [keepScreenOn], la pantalla encendida. Quien lo lleva decide cuándo soltar la pantalla —el lector cómodo,
+ * tras un rato sin tocar nada (G620)—, y entonces la apaga el sistema como a cualquier otra app.
+ *
+ * **No** toma la puerta de la presentación ([PresentationGate]) ni pide el modo de más refresco: leer en
+ * páginas no presenta con la línea temporal ni mide con ella, así que la cola del PC puede trabajar mientras
+ * (G606) y la pantalla se queda en el modo que tuviera. [PresentationWindowEffects] no cambia por esto (G587).
+ *
+ * Son **dos efectos** y no uno (ajuste 10): el de las barras, con clave en la ventana, y el de la pantalla,
+ * con clave en [keepScreenOn]. Con uno solo con las dos claves, soltar la pantalla desharía y reharía
+ * también el inmersivo, y la salida de la última que lo tenía enseñaría las barras un instante.
+ *
+ * Cuenta con las mismas cuentas por ventana que [PresentationWindowEffects] ([PresentingWindows]): si el
+ * RSVP entra encima o sale, cada cosa la deshace la última pantalla que la tenía, sea cual sea.
+ */
+@Composable
+fun ReadingWindowEffects(keepScreenOn: Boolean) {
+    val activity = LocalActivity.current
+    val view = LocalView.current
+    DisposableEffect(activity, view) {
+        val window = activity?.window ?: return@DisposableEffect onDispose {}
+        PresentingWindows.holdImmersive(window, view)
+        onDispose { PresentingWindows.releaseImmersive(window, view) }
+    }
+    DisposableEffect(activity, keepScreenOn) {
+        val window = activity?.window?.takeIf { keepScreenOn } ?: return@DisposableEffect onDispose {}
+        PresentingWindows.holdScreenOn(window)
+        onDispose { PresentingWindows.releaseScreenOn(window) }
+    }
+}
+
+/**
+ * Cuántas pantallas tienen pedida cada cosa de la ventana —las barras ocultas, la pantalla encendida y el
+ * modo de más refresco (G619)—, y el modo que la ventana tenía antes de que lo pidiera la primera: lo que
+ * se repone al soltarlo la última (R7). Cada cuenta va por su lado: la primera que la sube le hace a la
+ * ventana lo suyo y la última que la baja lo deshace, sin tocar las otras dos. Solo lo tocan los efectos
+ * de Compose, que corren en el hilo principal, así que no lleva cerrojo.
  *
  * Las claves son débiles: una ventana que se destruye con una cuenta pendiente —no debería pasar, porque
  * la composición se desecha antes y cada salida baja la cuenta— no se queda retenida aquí. Un cambio de
- * configuración recrea la actividad y trae otra ventana, que empieza su propia cuenta.
+ * configuración recrea la actividad y trae otra ventana, que empieza sus propias cuentas.
  */
-private object PresentingWindows {
-    /** Lo de una ventana: el modo que tenía antes de la primera pantalla y cuántas presentan ahora. */
-    private class Held(val previousMode: Int) {
-        var count = 1
+internal object PresentingWindows {
+    /** Lo de una ventana: sus tres cuentas y el modo que tenía antes de la primera que pidió el alto. */
+    private class Held {
+        var immersive = 0
+        var screenOn = 0
+        var highRefresh = 0
+        var previousMode = 0
+
+        val idle: Boolean get() = immersive == 0 && screenOn == 0 && highRefresh == 0
     }
 
     private val held = WeakHashMap<Window, Held>()
 
-    /** Una pantalla más que presenta en [window]; solo la primera le hace algo a la ventana. */
-    fun enter(
+    /**
+     * Lo que se le hace a la ventana. Solo lo cambia un test (`ReadingWindowEffectsTest`), por uno que
+     * además apunta qué se hizo y en qué orden: en Robolectric no hay forma fiable de leer si las barras
+     * están a la vista, y lo que hay que ver es que soltar la pantalla no las enseña ni un instante, que el
+     * estado final no diría.
+     */
+    var actions: WindowActions = AndroidWindowActions
+
+    /** Una pantalla más que quiere las barras ocultas en [window]; solo la primera las oculta. */
+    fun holdImmersive(
         window: Window,
         view: View,
+    ) {
+        val h = heldBy(window)
+        h.immersive += 1
+        if (h.immersive == 1) actions.hideBars(window, view)
+    }
+
+    /** Una menos; la última las enseña. */
+    fun releaseImmersive(
+        window: Window,
+        view: View,
+    ) {
+        val h = held[window]?.takeIf { it.immersive > 0 } ?: return
+        h.immersive -= 1
+        if (h.immersive == 0) actions.showBars(window, view)
+        forgetIfIdle(window, h)
+    }
+
+    /** Una pantalla más que quiere la pantalla encendida; solo la primera la enciende. */
+    fun holdScreenOn(window: Window) {
+        val h = heldBy(window)
+        h.screenOn += 1
+        if (h.screenOn == 1) actions.keepScreenOn(window, on = true)
+    }
+
+    /** Una menos; la última deja que se apague. */
+    fun releaseScreenOn(window: Window) {
+        val h = held[window]?.takeIf { it.screenOn > 0 } ?: return
+        h.screenOn -= 1
+        if (h.screenOn == 0) actions.keepScreenOn(window, on = false)
+        forgetIfIdle(window, h)
+    }
+
+    /** Una pantalla más que presenta y quiere el modo alto; la primera guarda el de antes y lo pide. */
+    fun holdHighRefresh(
+        window: Window,
         context: Context,
     ) {
-        val already = held[window]
-        if (already != null) {
-            already.count += 1
-            return
+        val h = heldBy(window)
+        h.highRefresh += 1
+        if (h.highRefresh == 1) {
+            h.previousMode = window.attributes.preferredDisplayModeId
+            actions.preferMode(window, highestRefreshMode(context))
         }
-        held[window] = Held(previousMode = window.attributes.preferredDisplayModeId)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** Una menos; la última repone el modo que había antes de la primera. */
+    fun releaseHighRefresh(window: Window) {
+        val h = held[window]?.takeIf { it.highRefresh > 0 } ?: return
+        h.highRefresh -= 1
+        if (h.highRefresh == 0) actions.preferMode(window, h.previousMode)
+        forgetIfIdle(window, h)
+    }
+
+    private fun heldBy(window: Window): Held = held.getOrPut(window) { Held() }
+
+    private fun forgetIfIdle(
+        window: Window,
+        h: Held,
+    ) {
+        if (h.idle) held.remove(window)
+    }
+}
+
+/** Lo que [PresentingWindows] le hace a una ventana, una cosa por llamada. */
+internal interface WindowActions {
+    fun hideBars(
+        window: Window,
+        view: View,
+    )
+
+    fun showBars(
+        window: Window,
+        view: View,
+    )
+
+    fun keepScreenOn(
+        window: Window,
+        on: Boolean,
+    )
+
+    fun preferMode(
+        window: Window,
+        modeId: Int,
+    )
+}
+
+/** Lo de verdad: las barras por `WindowInsetsControllerCompat`, la pantalla por su bandera y el modo preferido. */
+internal object AndroidWindowActions : WindowActions {
+    override fun hideBars(
+        window: Window,
+        view: View,
+    ) {
         val insets = WindowCompat.getInsetsController(window, view)
         insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         insets.hide(WindowInsetsCompat.Type.systemBars())
-        window.attributes = window.attributes.also { it.preferredDisplayModeId = highestRefreshMode(context) }
     }
 
-    /** Una menos en [window]; la última repone el modo de antes, enseña las barras y deja apagarse la pantalla. */
-    fun exit(
+    override fun showBars(
         window: Window,
         view: View,
     ) {
-        val h = held[window] ?: return
-        h.count -= 1
-        if (h.count > 0) return
-        held.remove(window)
-        window.attributes = window.attributes.also { it.preferredDisplayModeId = h.previousMode }
         WindowCompat.getInsetsController(window, view).show(WindowInsetsCompat.Type.systemBars())
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    override fun keepScreenOn(
+        window: Window,
+        on: Boolean,
+    ) {
+        if (on) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    override fun preferMode(
+        window: Window,
+        modeId: Int,
+    ) {
+        window.attributes = window.attributes.also { it.preferredDisplayModeId = modeId }
     }
 }
 
@@ -140,11 +290,20 @@ private fun highestRefreshMode(context: Context): Int {
  */
 fun deviceContext(context: Context): DeviceContext {
     val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-    val info = context.packageManager.getPackageInfo(context.packageName, 0)
     return DeviceContext(
         deviceModel = DeviceModel.of(Build.MANUFACTURER, Build.MODEL),
-        appVersionCode = PackageInfoCompat.getLongVersionCode(info).toInt(),
+        appVersionCode = installedVersionCode(context),
         displayRefreshHz = ContextCompat.getDisplayOrDefault(context).mode.refreshRate,
         powerSaveActive = power.isPowerSaveMode,
     )
+}
+
+/**
+ * El `versionCode` de la app que corre (docs/02 §7.2): el que [deviceContext] da a cada sesión que se abre
+ * y con el que `SessionLifecycle` decide que una sesión abierta con otro ya no se retoma. Las dos leen de
+ * aquí para que no puedan discrepar.
+ */
+fun installedVersionCode(context: Context): Int {
+    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+    return PackageInfoCompat.getLongVersionCode(info).toInt()
 }

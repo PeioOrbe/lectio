@@ -1,0 +1,30 @@
+# El detector de la fuerza (pc/fuerza/fuerza/detector, contrato de la capa C1 de la fase 12, §2), Python 3.13 en
+# Windows con una gráfica NVIDIA. Aparte de requirements.txt: el CI no lo instala (los tests del detector corren con un
+# modelo de pega), y el servicio sin esto arranca igual y no analiza.
+#
+# Todo fijado, también lo transitivo, y se instala con --no-deps:
+#     pip install --no-deps -r requirements-detector.txt
+# porque rtmlib pide el onnxruntime de CPU, que choca con el de la gráfica, y opencv-contrib-python, que no hace falta.
+# Lo instalan instalar.ps1 (en el .venv del servicio) y quien desarrolla (en pc/fuerza/.venv). Son unos 1,3 GB, casi
+# todo las bibliotecas de CUDA y cuDNN que trae onnxruntime-gpu[cuda,cudnn].
+#
+# Para rehacerlo: pip install "onnxruntime-gpu[cuda,cudnn]==…" "opencv-python==…" numpy tqdm, después
+# pip install --no-deps rtmlib==…, y aquí lo que salga de `pip freeze` que no esté en requirements.txt (packaging y
+# colorama sí, que el servicio instalado no los tiene: requirements.txt solo instala aiohttp y PyAV).
+# opencv-python, en la 4: rtmlib lee constantes de cv2.dnn al importarse, y la 5 rehízo ese módulo.
+colorama==0.4.6 ; sys_platform == "win32"
+flatbuffers==25.12.19
+numpy==2.5.4
+nvidia-cublas==13.8.0.4
+nvidia-cuda-nvrtc==13.4.92
+nvidia-cuda-runtime==13.4.92
+nvidia-cudnn-cu13==9.27.0.42
+nvidia-cufft==12.4.0.43
+nvidia-curand==10.4.4.72
+nvidia-nvjitlink==13.4.92
+onnxruntime-gpu==1.31.0
+opencv-python==4.14.0.94
+packaging==26.3
+protobuf==7.36.2
+rtmlib==0.0.16
+tqdm==4.70.1

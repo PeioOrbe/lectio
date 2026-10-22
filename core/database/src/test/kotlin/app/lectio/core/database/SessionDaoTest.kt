@@ -81,6 +81,22 @@ class SessionDaoTest {
         read.textGenre shouldBe TextGenre.DIVULGACION
         read.textDifficultyScore shouldBe 0.4
         db.sessionDao().observeAll().first().map { it.id } shouldContainExactly listOf("s1")
+
+        // los cuatro campos de la página que estrena la v12 (G588), con un valor y con el otro, también en el
+        // paso: los tres booleanos admiten nulo y no se pueden quedar en «no se registró» por el camino
+        val page = snapshot.copy(lineHeightEm = 1.6f, justified = true, hyphenated = false, pageTurnAnimated = true)
+        val paged = sessionEntity(id = "s2").copy(config = page)
+        db.sessionDao().insertReading(paged)
+        db.sessionDao().get("s2")!!.config shouldBe page
+        db.sessionDao().step("s2", 0)!!.config shouldBe page
+
+        // y el de la v13, el desplazamiento continuo, con sus tres valores: true, false y «no se registró»
+        listOf(true, false, null).forEachIndexed { i, scroll ->
+            val scrolled = page.copy(continuousScroll = scroll)
+            db.sessionDao().insertReading(sessionEntity(id = "s3-$i").copy(config = scrolled))
+            db.sessionDao().get("s3-$i")!!.config shouldBe scrolled
+            db.sessionDao().step("s3-$i", 0)!!.config shouldBe scrolled
+        }
     }
 
     @Test
@@ -428,7 +444,9 @@ class SessionDaoTest {
 
         // la base de estas pruebas nace sin el perfil sembrado
         db.sessionDao().insertReading(open)
-        shouldThrow<IllegalStateException> { db.sessionDao().closeMirrored(closed) { stepZeroOf(closed) } }
+        shouldThrow<IllegalStateException> {
+            db.sessionDao().closeMirrored(closed, addToTotals = true) { stepZeroOf(closed) }
+        }
         db.sessionDao().get("s1") shouldBe open
         db.sessionDao().step("s1", 0) shouldBe stepZeroOf(open)
 
@@ -441,7 +459,7 @@ class SessionDaoTest {
             val dao = seeded.sessionDao()
             dao.insertReading(open)
             val seen = mutableListOf<SessionStepEntity?>()
-            dao.closeMirrored(closed) { previous ->
+            dao.closeMirrored(closed, addToTotals = true) { previous ->
                 seen += previous
                 stepZeroOf(closed)
             }.shouldBeTrue()
@@ -458,20 +476,22 @@ class SessionDaoTest {
 
             // otra vez, con otro cierre: lo guarda con su paso y no suma, porque la fila ya estaba cerrada
             val again = closed.copy(endedAt = ms(9_500))
-            dao.closeMirrored(again) { stepZeroOf(again) }.shouldBeFalse()
+            dao.closeMirrored(again, addToTotals = true) { stepZeroOf(again) }.shouldBeFalse()
             dao.step("s1", 0) shouldBe stepZeroOf(again)
             seeded.profileDao().get("local")!!.totalSessions shouldBe 1
 
             // un espejo que no es el paso 0 de su sesión deshace el cierre entero, también la suma
             dao.insertReading(open.copy(id = "s2"))
             val wrong = closed.copy(id = "s2")
-            shouldThrow<IllegalStateException> { dao.closeMirrored(wrong) { stepZeroOf(wrong).copy(stepIndex = 1) } }
+            shouldThrow<IllegalStateException> {
+                dao.closeMirrored(wrong, addToTotals = true) { stepZeroOf(wrong).copy(stepIndex = 1) }
+            }
             dao.get("s2")!!.endedAt.shouldBeNull()
             seeded.profileDao().get("local")!!.totalSessions shouldBe 1
 
             // el cierre de una sesión con plan no toca sus pasos: los escribe el dominio
             dao.insertWithSteps(fullSessionEntity("f"), listOf(stepEntity("f", 0)))
-            dao.close(fullSessionEntity("f").copy(endedAt = ms(9_000))).shouldBeTrue()
+            dao.close(fullSessionEntity("f").copy(endedAt = ms(9_000)), addToTotals = true).shouldBeTrue()
             dao.stepsOf("f") shouldContainExactly listOf(stepEntity("f", 0))
             seeded.profileDao().get("local")!!.totalSessions shouldBe 2
         } finally {

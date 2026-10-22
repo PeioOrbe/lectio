@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.lectio.domain.TransferCard
 import kotlin.math.roundToInt
@@ -56,15 +57,20 @@ fun CardTransfer(
                 xAxis = { top -> stringResource(R.string.stats_card_transfer_axis_x, top.roundToInt()) },
                 // el tope del eje es una velocidad efectiva y TalkBack lo lee; la comprensión está en el
                 // sector del punto, que no lee, así que el tramo va en la descripción (docs/00 P1)
-                description = stringResource(
-                    R.string.stats_card_transfer_description,
+                description = pluralStringResource(
+                    R.plurals.stats_card_transfer_description,
+                    dots.size,
                     dots.size,
                     dots.count { it.marked },
                     comprehensionRangeText(dots),
                 ),
             )
             ComprehensionDotKey()
-            CardNote(stringResource(R.string.stats_card_transfer_baseline, dots.count { it.marked }))
+            // sin puntos de la línea base no hay cuadro que explicar
+            val baseline = dots.count { it.marked }
+            if (baseline > 0) {
+                CardNote(pluralStringResource(R.plurals.stats_card_transfer_baseline, baseline, baseline))
+            }
         }
         ScoreFormulaNote(card.scoreFormulaId, card.otherScoreFormula, card.unknownScoreFormula)
         if (card.requiresSingleUserNote) CardNote(stringResource(R.string.stats_card_transfer_single_user))

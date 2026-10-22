@@ -265,6 +265,7 @@ class SettingsScreenTest {
                 RestoreNotice.MissingTextBodies(3),
                 RestoreNotice.ProfileNotOverwritten,
                 RestoreNotice.DiscontinuityMarked(Instant.parse("2026-09-25T04:10:00Z")),
+                RestoreNotice.StrengthRowsNotApplied(sessions = 7, byTable = mapOf("strengthReps" to 8)),
             ),
         )
         listOf(
@@ -276,8 +277,36 @@ class SettingsScreenTest {
             "3 texto(s) restaurados sin su cuerpo",
             "El perfil y los niveles de la copia NO se han restaurado",
             "Queda marcada una discontinuidad",
+            "7 sesión(es) de fuerza",
+            "strengthReps 8",
         ).forEach { compose.onNodeWithText(it, substring = true).assertExists() }
         compose.onNodeWithText("RestoreNotice", substring = true).assertDoesNotExist()
+    }
+
+    /**
+     * De una sesión de fuerza que ya estaba, lo que la copia traía y aquí no está no se escribe (una restauración no
+     * es una fusión), y se dice con su propia frase: no es «ya estaban en la base», que sería falso —no están—, y no
+     * dice que la copia sea la más nueva, que puede ser al revés. Dice cuántas sesiones, qué filas y qué versión se
+     * queda.
+     */
+    @Test
+    fun loQueNoSeEscribeDeUnaSesionDeFuerzaQueYaEstabaSeDiceSinDecirQueYaEstaba() {
+        restored(
+            listOf(
+                RestoreNotice.StrengthRowsNotApplied(
+                    sessions = 2,
+                    byTable = mapOf("strengthSets" to 4, "strengthDoubts" to 3),
+                ),
+            ),
+        )
+        compose.onNodeWithText("2 sesión(es) de fuerza ya estaban aquí", substring = true).assertExists()
+        compose.onNodeWithText("strengthDoubts 3 · strengthSets 4", substring = true).assertExists()
+        compose.onNodeWithText("No se han escrito", substring = true).assertExists()
+        compose.onNodeWithText("se queda la versión de aquí", substring = true).assertExists()
+        // Ni la frase de lo que ya estaba —«no es un error: es la prueba de que restaurar no pisa nada»—, ni el caso
+        // vacío, que diría que no se ha dejado nada fuera.
+        compose.onNodeWithText("Ya estaban en la base", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("No se ha dejado nada fuera", substring = true).assertDoesNotExist()
     }
 
     /**

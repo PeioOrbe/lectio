@@ -1,0 +1,502 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  English strings for the strength section (phase 12, layers B, D and E; layer B contract §6.1, G807, layer D
+  contract §6, G817, and layer E contract §5, G825). Same keys as values/strings.xml (TranslationsTest); none of them
+  makes the claims listed in docs/00 §4 (ForbiddenClaimsTest). No strength number without its origin: a doubtful load
+  is «to be confirmed», never «read on the plates»; what nobody answered is «unconfirmed»; what was not measured is not
+  said. «Not analysed» only when there was no analysis. The 1RM is always «estimated», with its formula and the set it
+  comes from, and never a measurement; a tonnage with anything unmeasured is «incomplete», never a smaller number; what
+  does not exist yet is said in the conditional; what the PC reads from the plates is a reading, not a guarantee: a
+  doubtful load is asked, and one carried over from an earlier set says so (layer C2a). The percentages, the free space, the port,
+  the closing pause and the cap of doubts arrive as arguments from the domain and from the session's frozen settings.
+-->
+<resources>
+
+    <string name="strength_title">Strength</string>
+    <string name="strength_open_panel">Panel</string>
+    <string name="strength_viewfinder_label">Front camera · what gets recorded</string>
+    <string name="strength_viewfinder_opening">Opening the camera…</string>
+    <string name="strength_viewfinder_unavailable">The front camera could not be opened.</string>
+    <string name="strength_retry">Try again</string>
+    <string name="strength_camera_denied">Without permission to use the camera, Lectio cannot record the session.</string>
+    <string name="strength_camera_allow">Allow the camera</string>
+    <string name="strength_camera_blocked">Android will not ask again: the camera permission is granted in Lectio\'s settings.</string>
+    <string name="strength_camera_open_settings">Open Lectio\'s settings</string>
+
+    <string name="strength_pc_checking">Checking the PC…</string>
+    <string name="strength_pc_responds">The PC responds</string>
+    <string name="strength_pc_responds_detail">If the link opens when recording starts, the session is sent to it live and, if its service analyses, it counts the reps live.</string>
+    <string name="strength_pc_replay">The PC responds in test mode</string>
+    <string name="strength_pc_replay_detail">It counts what a script says and measures nothing: with it no session is uploaded or tidied up.</string>
+    <string name="strength_pc_unreachable">The PC does not respond</string>
+    <string name="strength_pc_unreachable_detail">It will record anyway, and the recording will be uploaded to it when it responds with this section open.</string>
+    <string name="strength_pc_not_paired">Not paired</string>
+    <string name="strength_pc_not_paired_detail">Without a paired PC, the session is recorded only on the tablet.</string>
+    <string name="strength_pc_wrong_token">Wrong token</string>
+    <string name="strength_pc_wrong_token_detail">The PC responds but does not accept the saved token: it will record without sending it anything.</string>
+    <string name="strength_pc_not_lectio">Not Lectio\'s service</string>
+    <string name="strength_pc_not_lectio_detail">Something else answers at that address: it will record without sending it anything. Check the port in «The PC».</string>
+    <string name="strength_pc_other_protocol">It is another version</string>
+    <string name="strength_pc_other_protocol_detail">The PC service speaks another version of the protocol, and this app speaks version %1$d. The session is recorded on the tablet anyway.</string>
+    <string name="strength_pc_not_local">That address is not on your local network</string>
+    <string name="strength_pc_not_local_detail">Lectio only talks to the PC over http and inside your local network: it will record without sending it anything.</string>
+    <string name="strength_pc_network_rejected">The PC does not accept the tablet\'s network</string>
+    <string name="strength_pc_network_rejected_detail">It is fixed on the PC, by adding it with LECTIO_FUERZA_ALLOW. Meanwhile, it will record without sending it anything.</string>
+    <string name="strength_pc_pair">Pair the PC</string>
+    <string name="strength_pc_review">Check the address and the token</string>
+
+    <string name="strength_battery">Battery at %1$d %%</string>
+    <string name="strength_battery_charging">Battery at %1$d %%, charging</string>
+    <string name="strength_battery_unknown">Battery: the system does not say how much is left</string>
+    <string name="strength_battery_detail">How much a session uses is not measured.</string>
+    <string name="strength_battery_low_detail">Below %1$d %%: plug it in if you can; if not, it records anyway. At %2$d %% and not charging, the recording stops by itself and what was recorded is kept.</string>
+    <string name="strength_storage_low">Less than %1$d GB free. If the tablet fills up, the recording stops and what was recorded up to then is kept.</string>
+
+    <string name="strength_record">Record</string>
+    <string name="strength_record_without_pc">Record without the PC</string>
+    <string name="strength_record_starting">Starting…</string>
+    <string name="strength_record_hint">One tap to start; to stop, press and hold. Nothing is entered before recording.</string>
+    <string name="strength_record_no_camera">Without the camera permission it cannot record.</string>
+    <string name="strength_start_discs_missing">Some plate measurements are missing: without them the PC reads no load and will ask every time you change plates.</string>
+    <string name="strength_start_discs_diameters_differ">The plate diameters are not the same: the PC reads no load and will ask every time you change plates.</string>
+    <string name="strength_start_failed_camera">Could not start: the front camera did not respond.</string>
+    <string name="strength_start_failed_storage">Could not start: the recording could not be written on the tablet.</string>
+    <string name="strength_start_failed">Could not start recording.</string>
+
+    <string name="strength_recent_title">Recent sessions</string>
+    <string name="strength_recent_all">See all</string>
+    <string name="strength_recent_empty">No session has been recorded yet.</string>
+    <string name="strength_recent_error">The sessions could not be read.</string>
+    <string name="strength_row_open">see its log</string>
+    <string name="strength_row_not_analyzed">%1$s · not analysed</string>
+    <string name="strength_row_provisional">%1$s · provisional record</string>
+    <string name="strength_row_definitive">%1$s · definitive record</string>
+    <string name="strength_state_recording">Recording</string>
+    <string name="strength_state_open">Not closed</string>
+    <string name="strength_state_received">Received by the PC</string>
+    <string name="strength_state_nothing_recorded">Nothing was recorded</string>
+    <string name="strength_state_pending">Waiting to upload · %1$s</string>
+    <string name="strength_state_pending_no_size">Waiting to upload</string>
+    <string name="strength_state_uploading">Uploading · %1$s of %2$s</string>
+    <string name="strength_state_lost">Recording lost</string>
+    <string name="strength_state_video_deleted">Recording deleted from the tablet · the clips are on the PC</string>
+    <string name="strength_state_interrupted">Interrupted · %1$s</string>
+
+    <string name="strength_discs_entry">Plates and body weight</string>
+    <string name="strength_discs_entry_detail">Your plates\' measurements and your body weight</string>
+    <string name="strength_pc_entry">The PC</string>
+    <string name="strength_pc_entry_detail">The address and token of Lectio\'s service on the PC</string>
+    <string name="strength_pc_entry_paired">Paired</string>
+    <string name="strength_pc_entry_not_paired">Not paired</string>
+
+    <string name="strength_duration_seconds">%1$d s</string>
+    <string name="strength_duration_minutes">%1$d min</string>
+    <string name="strength_duration_hours">%1$d h %2$02d min</string>
+    <string name="strength_duration_unknown">duration not measured</string>
+    <string name="strength_size_mb">%1$s MB</string>
+    <string name="strength_size_gb">%1$s GB</string>
+
+    <string name="strength_recording">Recording</string>
+    <string name="strength_recording_at">Recording · %1$s</string>
+    <string name="strength_stopping">Stopping the recording…</string>
+    <string name="strength_link_offline">No link with the PC: recording anyway</string>
+    <string name="strength_link_sending">Sending to the PC</string>
+    <string name="strength_link_dropping">The live link with the PC has dropped: recording anyway, and sending again as soon as it can</string>
+    <string name="strength_link_storage_full">The PC has no space left: recording anyway, and the whole recording stays waiting to upload</string>
+    <plurals name="strength_link_gaps">
+        <item quantity="one">The link with the PC has dropped %d time.</item>
+        <item quantity="other">The link with the PC has dropped %d times.</item>
+    </plurals>
+    <string name="strength_live_no_pc">Without the PC there is no live count: it records anyway.</string>
+    <string name="strength_live_no_pc_comeback">If the PC responds again while you record, the count picks up from there.</string>
+    <string name="strength_live_not_counting">The PC stores the recording, but it does not count live yet.</string>
+    <string name="strength_live_waiting">Waiting for the first set: the PC counts the reps live.</string>
+    <string name="strength_live_link_down">With no link to the PC, nothing arrives to count: if it comes back, the count picks up from there.</string>
+    <string name="strength_live_link_down_final">With no link to the PC, nothing arrives to count.</string>
+    <string name="strength_live_detector_changed">The PC started sending another analysis: from then on nothing is counted live, and what was counted up to then stays as it was.</string>
+
+    <string name="strength_set_number">Set %1$d</string>
+    <string name="strength_set_label">Set %1$d · %2$s</string>
+    <string name="strength_set_exercise_to_confirm">Set %1$d · exercise to be confirmed</string>
+    <string name="strength_exercise_bench_press">Bench press</string>
+    <string name="strength_exercise_squat">Squat</string>
+    <string name="strength_exercise_pull_up">Pull-ups</string>
+    <string name="strength_exercise_unknown">exercise not recognised</string>
+    <string name="strength_exercise_unconfirmed">%1$s, unconfirmed</string>
+    <string name="strength_kg">%1$s kg</string>
+    <string name="strength_load_read">read on the plates before starting</string>
+    <string name="strength_load_confirmed">confirmed by you</string>
+    <string name="strength_load_corrected">corrected by you</string>
+    <string name="strength_load_to_confirm">load to be confirmed</string>
+    <string name="strength_load_unmeasured">load not measured</string>
+    <string name="strength_load_body_weight">with your body weight, %1$s</string>
+    <string name="strength_load_body_weight_unknown">body weight not entered</string>
+    <string name="strength_load_carried">the same plates as in set %1$d</string>
+    <string name="strength_load_carried_before">the same plates as before</string>
+    <string name="strength_load_carried_to_confirm">load to confirm: the same plates as in set %1$d</string>
+    <string name="strength_load_carried_unmeasured">load not measured: the same plates as in set %1$d, which was left unmeasured</string>
+
+    <string name="strength_reps">reps</string>
+    <string name="strength_reps_unconfirmed">unconfirmed</string>
+    <plurals name="strength_full_range">
+        <item quantity="one">%d complete</item>
+        <item quantity="other">%d complete</item>
+    </plurals>
+    <string name="strength_rest">Rest</string>
+    <string name="strength_rest_closed_after">The set closed after %1$s without reps</string>
+    <string name="strength_seconds">%1$s s</string>
+    <string name="strength_correct_set">Correct this set</string>
+
+    <string name="strength_question_reps">How many reps?</string>
+    <string name="strength_question_load">What load?</string>
+    <string name="strength_question_exercise">Which exercise was it?</string>
+    <string name="strength_seen_reps">The PC counted %1$d, with low confidence in at least one.</string>
+    <string name="strength_seen_load">The PC saw %1$s.</string>
+    <string name="strength_seen_load_nothing">The PC saw no load it could propose.</string>
+    <string name="strength_seen_exercise">The PC thought it was %1$s, without confidence.</string>
+    <string name="strength_seen_exercise_nothing">The PC did not recognise it with confidence.</string>
+    <string name="strength_load_doubt_no_reading">It did not read the plates with the bar still before this set.</string>
+    <string name="strength_load_doubt_side_unreadable">A side of the bar could not be read.</string>
+    <string name="strength_load_doubt_asymmetric">The two sides did not add up to the same.</string>
+    <string name="strength_load_doubt_not_in_inventory">It saw a plate that is not among yours, or more of a weight than you have.</string>
+    <string name="strength_load_doubt_outer_heavier">It saw a heavier plate outside a lighter one.</string>
+    <string name="strength_load_doubt_too_many_discs">It saw more plates on one side than you have to load it.</string>
+    <string name="strength_load_doubt_card_not_visible">The colour card was not in view.</string>
+    <string name="strength_load_doubt_low_confidence">It was not confident about the reading.</string>
+    <string name="strength_load_doubt_unsure_between">It was not sure between %1$s and %2$s.</string>
+    <string name="strength_load_doubt_contradicts_previous">It looked as if the plates had not changed since the previous set, but it read a different load.</string>
+    <string name="strength_option_other">Other</string>
+    <string name="strength_option_other_unmeasured">or «not measured»</string>
+    <string name="strength_option_choose">Choose</string>
+    <string name="strength_option_choose_note">among the possible ones</string>
+    <string name="strength_option_unmeasured">Not measured</string>
+    <string name="strength_option_unmeasured_note">I do not know</string>
+    <string name="strength_option_none">None</string>
+    <string name="strength_option_none_note">it was not a set</string>
+    <string name="strength_option_counted">what the PC counted</string>
+    <string name="strength_option_seen">what the PC saw</string>
+    <string name="strength_option_current">the current value</string>
+    <string name="strength_option_alternative">also possible</string>
+    <string name="strength_option_previous">as in set %1$d</string>
+    <string name="strength_sets_label">Sets %1$s · %2$s</string>
+    <plurals name="strength_carry_followers">
+        <item quantity="one">It also affects set %1$s, which had the same plates.</item>
+        <item quantity="other">It also affects sets %1$s, which had the same plates.</item>
+    </plurals>
+    <string name="strength_question_unanswered">If you do not answer before the next set, it is asked again at the end.</string>
+    <string name="strength_question_ordinal">Question %1$d of %2$d in this session</string>
+    <string name="strength_question_unreliable">Today there are more than %1$d doubts: the session is marked as unreliable.</string>
+    <string name="strength_question_failed">The answer could not be saved: try again.</string>
+    <string name="strength_picker_accept">Accept</string>
+    <string name="strength_picker_back">Back</string>
+    <string name="strength_picker_less">One fewer</string>
+    <string name="strength_picker_more">One more</string>
+    <string name="strength_correct_question">What are you correcting in set %1$d?</string>
+    <string name="strength_correct_exercise">Exercise</string>
+    <string name="strength_correct_reps">Reps</string>
+    <string name="strength_correct_load">Load</string>
+
+    <string name="strength_failure_camera">The camera stopped giving a picture: the recording is stopping.</string>
+    <string name="strength_failure_storage">The tablet cannot keep writing: the recording is stopping.</string>
+    <string name="strength_back_hint">Back does not stop the recording: to stop it, press and hold the button below.</string>
+    <string name="strength_hold_to_stop">Press and hold to stop</string>
+    <string name="strength_stop_action">Stop the recording</string>
+
+    <string name="strength_stopped_title">Session ended</string>
+    <string name="strength_stopped_missing">This session could not be read.</string>
+    <string name="strength_stopped_reason_battery">It stopped by itself: the battery reached %1$d %% while not charging.</string>
+    <string name="strength_stopped_reason_camera">It stopped by itself: the camera stopped giving a picture.</string>
+    <string name="strength_stopped_reason_storage">It stopped by itself: the tablet could not keep writing.</string>
+    <string name="strength_stopped_reason_process">It did not close in order: the app closed in the middle of the recording, or the camera would not stop.</string>
+    <string name="strength_stopped_pc_title">The recording and the PC</string>
+    <string name="strength_stopped_not_needed">The PC has all of it: it received it live, without gaps, and its copy is identical to the tablet\'s.</string>
+    <string name="strength_stopped_nothing_recorded">Nothing was recorded: the session has no frame, so there is no recording to upload or to keep.</string>
+    <string name="strength_stopped_done">The PC has all of it: it was uploaded and the PC confirmed it is the same as the tablet\'s.</string>
+    <string name="strength_stopped_lost">Recording lost: there is no recording on the tablet to upload.</string>
+    <string name="strength_stopped_pending">The whole recording still has to be uploaded to the PC.</string>
+    <string name="strength_stopped_pending_size">The whole recording still has to be uploaded to the PC: %1$s.</string>
+    <string name="strength_stopped_reason_offline">It was recorded without a link with the PC.</string>
+    <plurals name="strength_stopped_reason_gaps">
+        <item quantity="one">The link with the PC dropped %d time during the session.</item>
+        <item quantity="other">The link with the PC dropped %d times during the session.</item>
+    </plurals>
+    <string name="strength_stopped_reason_unclosed">Since it did not close in order, the PC could not confirm it had all of it.</string>
+    <string name="strength_stopped_reason_unconfirmed">The PC did not confirm in time that it had all of it.</string>
+    <string name="strength_stopped_uploading">Uploading to the PC · %1$s of %2$s</string>
+    <string name="strength_stopped_preparing">Preparing the upload…</string>
+    <string name="strength_stopped_queued">Waiting: the PC is receiving another recording, and they are uploaded one at a time.</string>
+    <string name="strength_stopped_needs_pc">It will be uploaded with the Strength section open and the PC responding.</string>
+    <string name="strength_stopped_needs_real_pc">Nothing is uploaded to the test mode: it will be uploaded with the Strength section open and the PC responding out of test mode.</string>
+    <string name="strength_stopped_last_error">The last upload did not finish: %1$s.</string>
+    <string name="strength_upload_error_network">the PC stopped responding</string>
+    <string name="strength_upload_error_conflict">the PC and the tablet did not agree on how much it had</string>
+    <string name="strength_upload_error_mismatch">what was received did not match the recording, and the PC discarded it to start again</string>
+    <string name="strength_upload_error_no_file">the recording was not on the tablet</string>
+    <string name="strength_upload_error_other">the reason is not known</string>
+    <string name="strength_not_analyzed_note">Not analysed: there was no live analysis. If the whole recording is uploaded to the PC and its service analyses, the PC analyses it on receipt and that analysis gives its sets; until then there are none.</string>
+    <plurals name="strength_stopped_sets">
+        <item quantity="one">%d set</item>
+        <item quantity="other">%d sets</item>
+    </plurals>
+    <string name="strength_stopped_summary">%1$s · %2$s</string>
+    <string name="strength_stopped_summary_exercises">%1$s · %2$s · %3$s</string>
+    <string name="strength_stopped_no_sets">no set was counted live</string>
+    <string name="strength_list_pair">%1$s and %2$s</string>
+    <string name="strength_list_more">%1$s, %2$s</string>
+    <string name="strength_stopped_unreliable">Unreliable session: today there were more than %1$d doubts.</string>
+    <string name="strength_registry_definitive">Today\'s record is definitive</string>
+    <string name="strength_registry_provisional">Today\'s record is provisional</string>
+    <string name="strength_registry_definitive_detail">The PC analysed it live from start to end, without gaps, and has an identical copy of the recording.</string>
+    <string name="strength_registry_replay">It was counted by the PC\'s test mode, which replays a script: it is not a measurement.</string>
+    <string name="strength_registry_uncalibrated">It was analysed by a detector that is not calibrated yet: the record stays provisional and the recording is not deleted.</string>
+    <string name="strength_registry_detector_changed">The PC changed analysis halfway through the session: from then on nothing was counted live.</string>
+    <string name="strength_registry_uploaded">The PC already has the whole recording. If its service analyses, it analyses it on receipt, and with Strength open and the PC responding, that analysis replaces what was counted live; until then the record is provisional.</string>
+    <string name="strength_registry_incomplete">Something the PC sent live could not be used, or its analysis did not reach the end of the recording.</string>
+    <plurals name="strength_questions_title">
+        <item quantity="one">%d question to answer</item>
+        <item quantity="other">%d questions to answer</item>
+    </plurals>
+    <string name="strength_questions_which">Asked here are those that did not fit in the rests, those of the last set and those from a rest that were not answered.</string>
+    <string name="strength_questions_unconfirmed">Whatever you do not answer stays «unconfirmed».</string>
+    <string name="strength_questions_answer_now">Answer them now</string>
+    <plurals name="strength_questions_remaining">
+        <item quantity="one">%d left</item>
+        <item quantity="other">%d left</item>
+    </plurals>
+    <string name="strength_questions_back">Back to the summary</string>
+    <string name="strength_review_title">Today\'s loads</string>
+    <string name="strength_review_title_log">This session\'s loads</string>
+    <string name="strength_review_text">Only you know whether the PC got them right. If you review them, they stay confirmed by you; if not, they stay as the PC gave them. In your first ten sessions, always review them: they are how the detector is checked.</string>
+    <string name="strength_review_text_replay">Only you know whether the PC got them right. If you review them, they stay confirmed by you; if not, they stay as the PC gave them. This session was counted by the PC\'s test mode, which replays a script: reviewing it does not check the detector.</string>
+    <string name="strength_review_confirmed">confirmed by you</string>
+    <string name="strength_review_audit">Loads the detector gave as certain: %1$d. Reviewed by you: %2$d. Not the one it gave: %3$d.</string>
+    <string name="strength_review_ok">They\'re right</string>
+    <string name="strength_review_fix">Correct</string>
+    <string name="strength_review_set">Enter the load</string>
+    <string name="strength_stopped_kept">The recording stays on the tablet until the record is definitive and the PC has the clip of every set; then it is deleted from the tablet.</string>
+    <string name="strength_stopped_kept_replay">The recording stays on the tablet: a test-mode session never becomes definitive, so it is not deleted.</string>
+    <string name="strength_kept_no_sets">Without sets there are no clips to keep, so the recording stays on the tablet.</string>
+    <string name="strength_stopped_video_deleted">The whole recording has already been deleted from the tablet: the record is definitive, and the clip of every set is on the PC.</string>
+    <string name="strength_back_to_strength">Back to Strength</string>
+
+    <string name="strength_sessions_title">All sessions</string>
+    <string name="strength_sessions_intro">Tap a session to see its log: its sets, each with where it comes from, and their clips.</string>
+
+    <string name="strength_log_title">Session log</string>
+    <string name="strength_log_not_found">That session is no longer here.</string>
+    <string name="strength_log_unreadable">This session\'s log cannot be shown: what is written about it does not add up.</string>
+    <string name="strength_log_not_analyzed_short">not analysed</string>
+    <string name="strength_log_no_sets">no sets</string>
+    <string name="strength_log_no_sets_found">The PC found no sets.</string>
+    <string name="strength_log_time_range">%1$s to %2$s</string>
+    <string name="strength_log_time_from">from %1$s</string>
+    <string name="strength_log_definitive">Definitive record</string>
+    <string name="strength_log_provisional">Provisional record: it can still change</string>
+    <string name="strength_log_no_doubts">no doubts from the PC</string>
+    <plurals name="strength_log_doubts">
+        <item quantity="one">%d doubt from the PC</item>
+        <item quantity="other">%d doubts from the PC</item>
+    </plurals>
+    <plurals name="strength_log_doubts_unanswered">
+        <item quantity="one">%d unanswered</item>
+        <item quantity="other">%d unanswered</item>
+    </plurals>
+    <plurals name="strength_log_doubts_pending">
+        <item quantity="one">%d to answer</item>
+        <item quantity="other">%d to answer</item>
+    </plurals>
+    <string name="strength_log_replay">It was counted by the PC\'s test mode, which replays a script: it is not a measurement, and it does not go into the panel.</string>
+    <string name="strength_log_uncalibrated">It was analysed by a detector that is not calibrated yet: the record stays provisional and the recording is not deleted.</string>
+    <string name="strength_log_unreliable">Unreliable session: there were more than %1$d doubts.</string>
+    <string name="strength_log_video_deleted">The whole recording is no longer on the tablet: the clip of every set is on the PC.</string>
+    <string name="strength_log_group_not_sets">What was not a set</string>
+    <string name="strength_log_bar">%1$s bar</string>
+    <string name="strength_log_body_weight">with your body weight, %1$s (entered on %2$s)</string>
+    <string name="strength_log_result_load">%1$s × %2$d</string>
+    <string name="strength_log_result_unmeasured">not measured × %1$d</string>
+    <plurals name="strength_log_result_reps">
+        <item quantity="one">%d rep</item>
+        <item quantity="other">%d reps</item>
+    </plurals>
+    <string name="strength_log_result_not_a_set">It was not a set</string>
+    <string name="strength_log_tempo">down %1$s · up %2$s</string>
+    <string name="strength_log_velocity">%1$s cm/s</string>
+    <string name="strength_log_rest_after">%1$s rest after it</string>
+    <string name="strength_log_no_rest_after">no rest after it</string>
+    <string name="strength_log_read">Read by the PC</string>
+    <string name="strength_log_unconfirmed_exercise">Exercise unconfirmed: it is in no figure of the panel</string>
+    <string name="strength_log_unconfirmed_reps">Reps unconfirmed: it is in no figure of the panel</string>
+    <string name="strength_log_unconfirmed_both">Exercise and reps unconfirmed: it is in no figure of the panel</string>
+    <string name="strength_log_unknown_exercise">Exercise not recognised: it is in no figure of the panel</string>
+    <string name="strength_log_load_unmeasured">Load not measured: its reps count</string>
+    <string name="strength_log_not_a_set">It was not a set: it counts for nothing</string>
+    <string name="strength_log_reps_corrected">Reps corrected</string>
+    <string name="strength_log_reps_confirmed">Reps confirmed</string>
+    <string name="strength_log_load_corrected">Load corrected</string>
+    <string name="strength_log_load_confirmed">Load confirmed</string>
+    <string name="strength_log_exercise_corrected">Exercise corrected</string>
+    <string name="strength_log_exercise_confirmed">Exercise confirmed</string>
+    <string name="strength_log_moment_rest">during the rest</string>
+    <string name="strength_log_moment_end">at the end</string>
+    <string name="strength_log_moment_log">by you</string>
+    <string name="strength_log_answer">%1$s %2$s: %3$s</string>
+    <string name="strength_log_change">%1$s&#160;→&#160;%2$s</string>
+    <string name="strength_log_value_unmeasured">not measured</string>
+    <string name="strength_log_value_not_a_set">not a set</string>
+    <string name="strength_log_value_no_count">not counted</string>
+    <string name="strength_log_value_no_reading">no saved reading</string>
+    <string name="strength_log_value_unrecognised">not recognised</string>
+    <string name="strength_log_discs_no_reading">No reading of the plates is saved for this set.</string>
+    <string name="strength_log_discs_no_side">Neither side of the bar was read.</string>
+    <string name="strength_log_discs_one_side">One side was not read; the other carried %1$s.</string>
+    <string name="strength_log_discs_differ">The two sides did not add up to the same: %1$s and %2$s.</string>
+    <string name="strength_log_discs_match">%1$s per side was read, and the load was not taken as good.</string>
+    <string name="strength_log_discs_none">no plates</string>
+    <string name="strength_log_other_answers">Answers about sets that are no longer here</string>
+    <string name="strength_log_show_clip">Watch clip</string>
+    <string name="strength_log_correct">Correct</string>
+    <string name="strength_log_questions_which">There is no rest left to ask them in. They may come from the analysis of the whole recording, which the PC does after the session —what it found doubtful, and what you answered about a set it does not find at the same moment of the video—, or from a correction made here.</string>
+    <string name="strength_log_questions_back">Back to the record</string>
+    <string name="strength_log_correct_note">What you correct is recorded as yours, with its time; what the PC detected is not erased.</string>
+    <string name="strength_log_note_rest">The rest is the one that follows each set, up to the next one.</string>
+    <string name="strength_log_note_front">Squat depth and the bar touching the chest in the bench press are not measured from the front: they do not appear.</string>
+    <string name="strength_log_note_clips">The clips are on the PC: with it switched off, «Watch clip» says it does not respond.</string>
+    <string name="strength_log_note_clips_pending">This session has no clips yet: they are requested from the PC the next time it responds with Strength open.</string>
+    <string name="strength_log_note_clips_definitive">This session has no clips: they are requested from the PC when its record is definitive.</string>
+    <string name="strength_log_note_clips_replay">Test-mode sessions have no clips: they never become definitive.</string>
+    <string name="strength_log_note_clips_uncalibrated">This session has no clips: it was analysed by a detector that is not calibrated yet, and it does not become definitive.</string>
+    <string name="strength_log_note_clips_lost">This session has no clips, and they can no longer be requested: its recording is not on the tablet, and the PC had nothing to cut them from.</string>
+    <string name="strength_clip_fetching">Asking the PC for the clip…</string>
+    <string name="strength_clip_none">This set has no clip.</string>
+    <string name="strength_clip_not_on_pc">The PC does not have that clip.</string>
+    <string name="strength_clip_unauthorized">The PC does not accept the token: check it in «The PC».</string>
+    <string name="strength_clip_unreachable">The PC does not respond: the clips are on the PC, and they cannot be watched without it.</string>
+    <string name="strength_clip_corrupt">The clip arrived damaged and is not shown: try again.</string>
+    <string name="strength_clip_not_paired">Without a paired PC the clips cannot be watched: they are on the PC.</string>
+    <string name="strength_clip_failed">The clip could not be fetched.</string>
+    <string name="strength_clip_note">The clip lives on the PC: the tablet fetched it only to watch it, and deletes it when you close it.</string>
+    <string name="strength_clip_close">Close the clip</string>
+
+    <string name="strength_panel_title">Strength panel</string>
+    <string name="strength_panel_period">Last %1$d weeks · %2$s to %3$s</string>
+    <string name="strength_panel_error">The panel could not be read.</string>
+    <string name="strength_panel_no_definitive">There is no session with a definitive record in these weeks yet. The best set, the estimated 1RM, the rest and the duration come only from definitive ones; provisional ones are only in the tonnage, as «incomplete».</string>
+    <string name="strength_panel_best_title">Best set of each day</string>
+    <string name="strength_panel_best_subtitle">The one with the most load; with the same load, the one with the most reps. Only from definitive sessions.</string>
+    <string name="strength_panel_best_empty">No definitive %1$s session in these weeks.</string>
+    <string name="strength_panel_best_label">%1$s × %2$d</string>
+    <plurals name="strength_panel_best_description">
+        <item quantity="one">Best set of each day of %2$s: %1$d day with a measured load.</item>
+        <item quantity="other">Best set of each day of %2$s: %1$d days with a measured load.</item>
+    </plurals>
+    <plurals name="strength_panel_best_unknown_days">
+        <item quantity="one">%1$d day of %2$s without any set that can be compared —with a measured load, at least one rep and nothing «unconfirmed»—: it has no point in the chart.</item>
+        <item quantity="other">%1$d days of %2$s without any set that can be compared —with a measured load, at least one rep and nothing «unconfirmed»—: they have no point in the chart.</item>
+    </plurals>
+    <string name="strength_panel_tonnage_title">Tonnage per session</string>
+    <string name="strength_panel_tonnage_subtitle">Load times reps, added up. A session with any unmeasured load, any unconfirmed set or a provisional record gives no number: it says «incomplete».</string>
+    <string name="strength_panel_tonnage_empty">No session with %1$s sets that count in these weeks.</string>
+    <string name="strength_panel_incomplete">incomplete</string>
+    <string name="strength_panel_tonnage_legend">Hatched: incomplete tonnage. It has no number, and its height is not a figure.</string>
+    <plurals name="strength_panel_tonnage_description">
+        <item quantity="one">Tonnage of %2$s in %1$d session. Incomplete, with no number: %3$d.</item>
+        <item quantity="other">Tonnage of %2$s in %1$d sessions. Incomplete, with no number: %3$d.</item>
+    </plurals>
+    <string name="strength_panel_rest_title">Average rest</string>
+    <string name="strength_panel_rest_detail">between consecutive sets of %1$s</string>
+    <string name="strength_panel_rest_empty">it needs a definitive session with two consecutive sets of %1$s</string>
+    <string name="strength_panel_duration_title">Average duration</string>
+    <string name="strength_panel_duration_detail">of the whole session</string>
+    <string name="strength_panel_duration_empty">it needs a definitive session with %1$s</string>
+    <string name="strength_panel_no_data">no data</string>
+    <string name="strength_panel_one_rm_title">Hypothesis · estimated 1RM</string>
+    <string name="strength_panel_one_rm_detail">Estimated with the %1$s formula from %2$s × %3$d, on %4$s: it is an estimate, not a measurement.</string>
+    <string name="strength_panel_one_rm_not_estimated">not estimated</string>
+    <string name="strength_panel_one_rm_reps">The %1$s formula does not estimate with %2$d reps, which are those of the best set (%3$s, on %4$s): no number is given.</string>
+    <string name="strength_panel_one_rm_unknown_formula">This version does not know the formula «%1$s» saved by the best set\'s session: no number is given.</string>
+    <string name="strength_panel_one_rm_empty">it needs a best set with a measured load, from a definitive session</string>
+    <string name="strength_panel_formula_epley">Epley</string>
+    <string name="strength_panel_note">What goes in are the sets the PC read with confidence and the ones you confirmed or corrected; «unconfirmed» ones are in no figure and no chart. The best set, the estimated 1RM, the rest and the duration come only from sessions with a definitive record; provisional ones are only in the tonnage, as «incomplete». Those counted by the PC\'s test mode never go in: they are a script, not a measurement.</string>
+
+    <string name="strength_discs_title">Plates and body weight</string>
+    <string name="strength_discs_intro">The PC measures in the video how wide the plates on each side of the bar are, with the bar resting on the hooks, and compares it with your measurements. Since all your plates have the same diameter, the diameter works as its ruler. It needs the diameter and the thickness of each plate, in centimetres with one decimal: you measure them once, with a tape or a ruler.</string>
+    <plurals name="strength_discs_count">
+        <item quantity="one">%d plate</item>
+        <item quantity="other">%d plates</item>
+    </plurals>
+    <string name="strength_discs_diameter">%1$s cm in diameter</string>
+    <string name="strength_discs_diameter_unknown">diameter not measured</string>
+    <string name="strength_discs_thickness">%1$s cm thick</string>
+    <string name="strength_discs_thickness_unknown">thickness not measured</string>
+    <string name="strength_discs_edit">Edit</string>
+    <string name="strength_discs_check_note">It is a calculation from your measurements to tell which loads will be hard to read, not a guarantee of what the PC reads.</string>
+    <string name="strength_discs_bar_title">The bar</string>
+    <string name="strength_discs_bar_detail">The one added to the plates in bench press and squat.</string>
+    <string name="strength_discs_editing">%1$s plate</string>
+    <string name="strength_discs_diameter_label">Diameter (cm)</string>
+    <string name="strength_discs_thickness_label">Thickness (cm)</string>
+    <string name="strength_discs_thickness_hint">The thickness, at the rim: from one face to the other, on the round edge you see from the front.</string>
+    <string name="strength_discs_same_diameter">Same for all</string>
+    <string name="strength_discs_missing_diameter">The diameter is missing: without it the PC reads no load and will ask every time you change plates.</string>
+    <string name="strength_discs_missing_thickness">The thickness of the %1$s plates is missing: without it the PC reads no load and will ask every time you change plates.</string>
+    <string name="strength_discs_diameters_differ">The diameters are not the same: the PC only reads the load with plates of one diameter, so it will ask every time you change plates.</string>
+    <string name="strength_discs_confusable_title">What the width cannot tell apart</string>
+    <string name="strength_discs_confusable_intro">With your measurements, these loads take up almost the same room on the bar. If the PC cannot see the joint between two plates, they would be asked.</string>
+    <string name="strength_discs_confusable">%1$s and %2$s: one side takes %3$s and %4$s cm</string>
+    <string name="strength_discs_confusable_none">With your measurements, no two loads take up almost the same room on the bar.</string>
+    <string name="strength_discs_empty_hint">Empty: not measured</string>
+    <string name="strength_discs_save">Save</string>
+    <string name="strength_discs_cancel">Cancel</string>
+    <string name="strength_discs_not_cm">Write the centimetres with one decimal at most, or leave it empty if you have not measured it. Nothing was saved.</string>
+    <string name="strength_discs_diameter_range">The diameter has to be between %1$s and %2$s cm: nothing was saved.</string>
+    <string name="strength_discs_thickness_range">The thickness has to be between %1$s and %2$s cm: nothing was saved.</string>
+    <string name="strength_discs_no_such">That plate is no longer in the inventory: nothing was saved.</string>
+    <string name="strength_discs_save_failed">It could not be saved.</string>
+
+    <string name="strength_weight_title">Body weight: %1$s</string>
+    <string name="strength_weight_title_none">Body weight not entered</string>
+    <string name="strength_weight_title_stale">Body weight: none is valid for a session starting now</string>
+    <string name="strength_weight_none_detail">Without it, pull-ups have no load and their tonnage says «incomplete».</string>
+    <plurals name="strength_weight_moment">
+        <item quantity="one">%1$s at %2$s</item>
+        <item quantity="other">%1$s at %2$s</item>
+    </plurals>
+    <string name="strength_weight_current">Entered on %1$s. It is valid for the sessions that start between %2$s and %3$s; outside that, pull-ups say «body weight not entered».</string>
+    <string name="strength_weight_stale">The last one, %1$s, was entered on %2$s: it is valid for the sessions that started between %3$s and %4$s, and one starting now is outside that.</string>
+    <string name="strength_weight_label">Today\'s weight, in kg</string>
+    <string name="strength_weight_record">Record</string>
+    <string name="strength_weight_not_a_number">Write the weight in kilos, for example 72.5.</string>
+    <string name="strength_weight_out_of_range">That weight is not recorded: it has to be between %1$s and %2$s kg. Nothing was saved.</string>
+    <string name="strength_weight_failed">It could not be recorded.</string>
+    <string name="strength_weight_never_rewrites">Recording a new one does not erase the previous one: each session uses the one entered closest to when it starts, within the validity period.</string>
+
+    <string name="strength_pairing_title">The PC</string>
+    <string name="strength_pairing_intro">The address and token of Lectio\'s service running on your PC. They are kept only on this tablet, with the token encrypted, and they do not travel in the backup: after restoring on another tablet you have to pair again.</string>
+    <string name="strength_pairing_address">PC address</string>
+    <string name="strength_pairing_address_hint">With the port; if it is missing, %1$d. For example, 192.168.1.20:%1$d</string>
+    <string name="strength_pairing_token">Token</string>
+    <string name="strength_pairing_token_show">Show</string>
+    <string name="strength_pairing_token_hide">Hide</string>
+    <string name="strength_pairing_test">Test connection</string>
+    <string name="strength_pairing_testing">Testing…</string>
+    <string name="strength_pairing_save">Save</string>
+    <string name="strength_test_responds">The PC responds, and the token is valid.</string>
+    <string name="strength_test_responds_without_token">It is Lectio\'s service. Without a token there is no way to know whether the one you save will be valid: type it and test again.</string>
+    <string name="strength_test_replay">The PC responds in test mode, and the token is valid: it counts what a script says and measures nothing, and with it no session is uploaded or tidied up.</string>
+    <string name="strength_test_replay_without_token">It is Lectio\'s service in test mode: it counts what a script says and measures nothing, and with it no session is uploaded or tidied up. Without a token there is no way to know whether the one you save will be valid.</string>
+    <string name="strength_test_wrong_token">Wrong token: the PC responds but does not accept that token.</string>
+    <string name="strength_test_not_lectio">Not Lectio\'s service: something else answers at that address. Check the port.</string>
+    <string name="strength_test_other_protocol">It is another version: the PC service speaks another version of the protocol.</string>
+    <string name="strength_test_unreachable">The PC does not respond: check that it is on, with the service running and on the same network as the tablet.</string>
+    <string name="strength_test_not_local">That address is not on your local network.</string>
+    <string name="strength_test_network_rejected">The PC does not accept the tablet\'s network: it is fixed on the PC, by adding it with LECTIO_FUERZA_ALLOW.</string>
+    <string name="strength_test_invalid_address">That address cannot be understood.</string>
+    <string name="strength_test_missing_token">The token is missing.</string>
+    <string name="strength_test_save_failed">It could not be saved.</string>
+    <string name="strength_pairing_where_title">Where to see them on the PC</string>
+    <string name="strength_pairing_where_ip">The IP: in a Windows console, «ipconfig» gives it as the «IPv4 Address» of the home connection.</string>
+    <string name="strength_pairing_where_token">The token: the console of Lectio\'s service shows it the first time it starts, and «python -m fuerza token» shows it again.</string>
+
+    <string name="strength_shortcut_short">Strength</string>
+    <string name="strength_shortcut_long">Strength: record a session</string>
+</resources>

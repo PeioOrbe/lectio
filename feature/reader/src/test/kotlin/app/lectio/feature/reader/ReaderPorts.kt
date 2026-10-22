@@ -121,7 +121,8 @@ internal class MemoryTexts : TextRepository by untouched<TextRepository>() {
 /**
  * Las sesiones, con sus fragmentos (G17) a la vista del test. Nada queda pendiente para el adaptativo
  * (`closedWithoutOutcome` vacío): el barrido de `SuggestedStart` no es cosa del lector. Cerrar una
- * sesión ([close]) suma a los totales de [profiles], como la transacción de Room los de `user_profile`.
+ * sesión ([close]) suma a los totales de [profiles] si quien cierra lo pide, como la transacción de Room
+ * los de `user_profile`.
  *
  * Las sesiones con plan (fase 6) guardan sus pasos aparte ([steps]), con las reglas de escritura que
  * comprueba Room ([SessionWriteRules]): un fragmento de un paso que ya no está pendiente, o de una
@@ -183,13 +184,20 @@ internal class MemorySessions(
     }
 
     /**
-     * Como la transacción de Room (`SessionRepository.close`): suma a los totales solo si la fila guardada
-     * seguía abierta —la fila, no el registro que trae quien llama—, y sin fila del perfil no toca nada.
+     * Como la transacción de Room (`SessionDao.closeWith`): suma a los totales solo si la fila guardada
+     * seguía abierta —la fila, no el registro que trae quien llama— **y** [addToTotals] lo pide. Con
+     * [addToTotals] en false —la sesión del lector cómodo (G578)— cierra sin sumar y sin mirar el perfil,
+     * como Room y como el `FakeSessionRepository` del dominio. Si hay que sumar y la sesión es de un perfil
+     * sin fila, [MemoryProfiles.addClosedSession] falla antes de escribir nada, como Room deshace su
+     * transacción.
      */
-    override suspend fun close(closed: SessionRecord): Boolean {
+    override suspend fun close(
+        closed: SessionRecord,
+        addToTotals: Boolean,
+    ): Boolean {
         failIf(Write.CLOSE)
         val wasOpen = sessions.value[closed.id]?.isOpen == true
-        if (wasOpen) profiles.addClosedSession(closed)
+        if (wasOpen && addToTotals) profiles.addClosedSession(closed)
         update(closed)
         return wasOpen
     }
@@ -313,6 +321,9 @@ internal class MemorySessions(
     override suspend fun openBefore(before: Instant): List<SessionRecord> = sessions.value.values
         .filter { it.isOpen && activityOf(it).isBefore(before) }
 
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> = sessions.value.values
+        .filter { it.isOpen && it.appVersionCode != appVersionCode }
+
     /** La última actividad guardada (docs/10 §103): el comienzo, el cierre de un fragmento o el final de un paso. */
     private fun activityOf(session: SessionRecord): Instant {
         val fragments = blocks.filter { it.sessionId == session.id }.map { it.endedAt }
@@ -353,7 +364,8 @@ internal class MemorySettings(initial: UserPreferences) : SettingsRepository by 
 
 /**
  * La fila del perfil sembrada, como la deja la migración a la v6. El lector no la escribe: cerrar una
- * sesión suma a sus totales desde [MemorySessions.close], como en Room, que lo hace en la misma transacción.
+ * sesión con `addToTotals` suma a sus totales desde [MemorySessions.close], como en Room, que lo hace en la
+ * misma transacción; una lectura en páginas cierra sin sumar (G578).
  */
 internal class MemoryProfiles : ProfileRepository by untouched<ProfileRepository>() {
     private var profile = UserProfileRecord(

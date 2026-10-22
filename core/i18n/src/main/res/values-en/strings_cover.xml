@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La portada de un libro y el tramo sin título: los pares de values/strings_cover.xml (G624, G667). -->
+<resources>
+    <string name="cover_description">Cover of “%1$s”</string>
+    <string name="cover_finished">Read</string>
+    <string name="book_untitled_start">Before the first heading</string>
+</resources>

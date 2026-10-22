@@ -10,6 +10,7 @@ import app.lectio.core.database.entity.TextSegmentEntity
 import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookQuizScope
 import app.lectio.core.model.QualityTier
 import app.lectio.core.model.QuestionType
 import app.lectio.core.model.SegmentKind
@@ -106,7 +107,7 @@ class RoomBookQuizRepositoryTest {
         repo.create(cuestionario, preguntas.reversed())
 
         repo.quiz("b1") shouldBe cuestionario
-        repo.openOf(LIBRO) shouldBe cuestionario
+        repo.openOf(LIBRO, BookQuizScope.BOOK, chapterSegmentId = null) shouldBe cuestionario
         withClue("en el orden enseñado, y cada una como se congeló: capítulo, evidencia, nulos incluidos") {
             repo.itemsOf("b1") shouldContainExactly preguntas
         }
@@ -125,6 +126,33 @@ class RoomBookQuizRepositoryTest {
         repo.timesAskedIn("otro-texto") shouldBe emptyMap<String, Int>()
     }
 
+    /**
+     * El alcance de la v12 (G595) va y vuelve: el traductor al registro **compila sin él**, porque el registro
+     * le da `BOOK` y null por defecto, y olvidarlo devolvería como del libro uno de capítulo. Y `openOf` busca
+     * por alcance: el abierto de un capítulo no sale al pedir el del libro, ni el de otro capítulo.
+     */
+    @Test
+    fun elAlcanceDeUnCuestionarioDeCapituloVaYVuelveYOpenOfLoSeparaDelDelLibro() = runTest {
+        val delCapitulo = cuestionario("c1").copy(scope = BookQuizScope.CHAPTER, chapterSegmentId = CAPITULO)
+        repo.create(delCapitulo, preguntasDe("c1"))
+
+        repo.quiz("c1") shouldBe delCapitulo
+        repo.openOf(LIBRO, BookQuizScope.CHAPTER, chapterSegmentId = CAPITULO) shouldBe delCapitulo
+        withClue("pedir el del libro no lo encuentra: es de otro alcance") {
+            repo.openOf(LIBRO, BookQuizScope.BOOK, chapterSegmentId = null).shouldBeNull()
+        }
+        withClue("ni pedir el de otro capítulo") {
+            repo.openOf(LIBRO, BookQuizScope.CHAPTER, chapterSegmentId = "otro-capitulo").shouldBeNull()
+        }
+        withClue("los resúmenes traen los dos alcances, cada uno con el suyo") {
+            repo.create(cuestionario("b1"), preguntasDe("b1"))
+            val alcances = repo.observeSummariesOf(LIBRO).first().map { it.quiz.scope to it.quiz.chapterSegmentId }
+            alcances shouldContainExactlyInAnyOrder
+                listOf(BookQuizScope.CHAPTER to CAPITULO, BookQuizScope.BOOK to null)
+            repo.openOf(LIBRO, BookQuizScope.BOOK, chapterSegmentId = null) shouldBe cuestionario("b1")
+        }
+    }
+
     // --- entregar ---
 
     @Test
@@ -140,7 +168,7 @@ class RoomBookQuizRepositoryTest {
         repo.complete("b1", entregadas, ENTREGADO).shouldBeTrue()
 
         repo.quiz("b1")?.completedAt shouldBe ENTREGADO
-        repo.openOf(LIBRO).shouldBeNull()
+        repo.openOf(LIBRO, BookQuizScope.BOOK, chapterSegmentId = null).shouldBeNull()
         val guardadas = repo.itemsOf("b1")
         withClue("el answeredAt que falta es el de la entrega, y el que llega se respeta") {
             guardadas shouldContainExactly listOf(
@@ -188,7 +216,7 @@ class RoomBookQuizRepositoryTest {
         }
 
         withClue("al volver se ven las mismas preguntas, sin tocar") {
-            repo.openOf(LIBRO) shouldBe cuestionario("b1")
+            repo.openOf(LIBRO, BookQuizScope.BOOK, chapterSegmentId = null) shouldBe cuestionario("b1")
             repo.itemsOf("b1") shouldContainExactly preguntasDe("b1")
         }
     }

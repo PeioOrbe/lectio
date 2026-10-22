@@ -1,4 +1,4 @@
-# 05 — Ingesta de texto: PDF, TXT y Markdown
+# 05 — Ingesta de texto: PDF, EPUB, TXT y Markdown
 
 > Esta es la parte del proyecto que más determina la experiencia diaria y la que más fácilmente se subestima. Un PDF mal limpiado convierte una sesión de entrenamiento en un desfile de `12`, `Capítulo 3`, `concen-` y `tración`. Y como cada uno de esos fragmentos cuenta como palabra, **también corrompe el WPM**.
 
@@ -12,6 +12,13 @@ PDF, que se calcula al importar y es lo que deja decir «página 132 de 300» mi
 importado y lo pegado **se abran de corrido** (§4.1, doc. 07 §2.8). Le quita el **EPUB**, que el plan le
 asignaba y que salió de él al abrirla, por decisión del usuario (§2.2, doc. 10 §66).
 
+**La fase 11 (16 a 21-10-2026)**, la del lector cómodo, le devuelve el **EPUB**, en su propio módulo,
+`:data:ingest-epub` (§2.2), y le añade tres cosas. Los **estilos** del texto —la cursiva, la negrita, las
+citas, los cambios de escena y los títulos de todos los niveles—, que los extractores marcan, los
+limpiadores conservan y la composición entrega aparte del cuerpo, sin tocarlo (§1.1, §1.4), para que el
+lector en páginas los pinte. La **portada** y la **serie** de un EPUB (§2). Y una tercera vía de
+importar, la **carpeta vigilada** (§2.4). La biblioteca y la ficha se rehicieron (§6).
+
 ---
 
 ## 1. Arquitectura del pipeline
@@ -19,9 +26,10 @@ asignaba y que salió de él al abrirla, por decisión del usuario (§2.2, doc. 
 ```
 Fuente ──► Extractor ──► DocumentModel ──► Limpiadores (cadena) ──► Composición ──► Revisión ──► Texto final
               │              │                    │                     │              │         + segmentos
-         :data:ingest-*   líneas con          nueve, en orden,      cuerpo, títulos,  el usuario
-         (PdfBox,         coordenadas,        cada uno con lo       notas y            ve el antes
-          commonmark)     página y fuente     que quitó y cambió    bibliografía       y el después
+         :data:ingest-*   líneas con          nueve, en orden,      cuerpo, títulos,  el usuario  + estilos
+         (PdfBox,         coordenadas,        cada uno con lo       notas,             ve el antes + portada
+          Jsoup,          página, fuente      que quitó y cambió    bibliografía       y el después
+          commonmark)     y estilo                                  y estilos
 ```
 
 La cadena es **inspeccionable y reversible**: cada limpiador puede desactivarse en la pantalla de
@@ -44,7 +52,8 @@ data class DocMeta(
     val title: String? = null,
     val author: String? = null,
     val language: String? = null,        // etiqueta BCP 47, si el formato la declara
-    val hasGeometry: Boolean = true,     // false en TXT y Markdown
+    val hasGeometry: Boolean = true,     // false en TXT, Markdown y EPUB
+    val structured: Boolean = false,     // el formato marca él mismo sus títulos: true en el EPUB (fase 11)
 )
 
 data class Page(
@@ -58,6 +67,8 @@ data class TextLine(
     val role: LineRole = LineRole.BODY,
     val breakAfter: LineBreak = LineBreak.UNDECIDED,
     val headingLevel: Int = 0,           // solo en HEADING; 1 es el nivel más alto
+    val block: LineBlock = LineBlock.NONE,   // la cita en bloque de la línea (fase 11)
+    val sceneBreakBefore: Boolean = false,   // hay un cambio de escena justo antes, sin texto (fase 11)
 )
 
 data class TextRun(
@@ -67,9 +78,11 @@ data class TextRun(
     val fontSize: Float = 0f,
     val fontName: String? = null,
     val isBold: Boolean = false,
+    val isItalic: Boolean = false,          // fase 11
 )
 
 enum class LineRole { BODY, HEADING, FOOTNOTE, BIBLIOGRAPHY }
+enum class LineBlock { NONE, QUOTE }
 enum class LineBreak { UNDECIDED, PARAGRAPH, SPACE, NONE }
 ```
 
@@ -86,6 +99,20 @@ Tres decisiones que el esbozo anterior no tenía y que la implementación necesi
 - Las medidas de una línea son las de su trozo **dominante**, el que más letras y cifras tiene: una
   llamada volada o una palabra en cursiva no cambian su línea base ni su tamaño. Una línea es negrita
   solo si lo son todos sus trozos con letras.
+
+Lo que añadió la fase 11 (G598), para que el lector en páginas pinte el libro como venía:
+
+- **La cursiva es una bandera del trozo** (`isItalic`), como la negrita: la pone el extractor que la sabe
+  —el EPUB, por sus `<em>`, `<i>` y `<cite>`— y **los limpiadores la conservan** al reescribir un trozo.
+  No cambia el texto ni la huella.
+- **La cita en bloque es una bandera de la línea** (`block = QUOTE`), y no de unas palabras: el EPUB la
+  pone en cada línea de un `<blockquote>` o de un epígrafe. Los formatos que no la distinguen dejan `NONE`.
+- **El cambio de escena es una marca de la línea siguiente** (`sceneBreakBefore`) y **no lleva texto**:
+  el separador del original —«* * *», un adorno, un `<hr>`— no se escribe en ninguna línea. Es del
+  principio de un párrafo: quien la pone acaba la línea anterior en fin de párrafo, y si una línea con la
+  marca se quita o se aparta, la marca pasa a la siguiente que se lee (§3.2, §3.3).
+- **`structured`** dice que el formato marca él mismo sus títulos, como el EPUB con sus `<h1>`–`<h6>` y su
+  índice: entonces la cadena no adivina títulos en el cuerpo (§3.7). Es false en PDF, TXT y Markdown.
 
 ### 1.2 El contrato de los limpiadores
 
@@ -175,6 +202,7 @@ data class ComposedText(
     val headings: List<Heading> = emptyList(),
     val footnotes: List<String> = emptyList(),   // apartadas (doc. 10 §63b), una por elemento
     val bibliography: List<String> = emptyList(),// apartada (doc. 10 §64b), una entrada por elemento
+    val styles: TextStyles = TextStyles.EMPTY,   // fase 11: cursiva, negrita, citas, escenas y títulos
 )
 
 data class Heading(val text: String, val level: Int, val bodyOffset: Int)
@@ -199,6 +227,39 @@ data class Heading(val text: String, val level: Int, val bodyOffset: Int)
   líneas vacías se descartan y cuentan como fin de párrafo.
 - **El guion blando (U+00AD) no llega al texto final.** El que acaba una línea se escribe como un guion
   visible «-» y los demás se quitan.
+
+**Los estilos (fase 11, G599)** salen de la composición junto al cuerpo, con offsets exactos sobre él, y
+son lo que se guarda en `texts/{id}.styles` (doc. 03 §2.1). El cuerpo se sigue escribiendo igual: los
+tramos solo se añaden cuando el texto que describen coincide con el cuerpo, así que **ni el cuerpo ni su
+huella cambian** por los estilos. Cómo se calculan:
+
+- **Cursiva y negrita**: un tramo por trozo marcado, sin los espacios de los extremos; dos tramos del mismo
+  tipo se juntan si los separa nada o un solo espacio, y un salto de párrafo los separa siempre. **Solo en un
+  documento sin geometría**, cuyo extractor **declara** el estilo de cada trozo. En un PDF la negrita es una
+  conjetura sacada del nombre y del peso de la fuente, que vale para buscar títulos (§3.7) pero no para
+  pintar —una fuente matemática en negrita no es un énfasis—, así que un PDF no guarda ni cursivas ni
+  negritas: sus estilos son sus títulos. Hoy solo el EPUB las marca: los extractores de TXT y Markdown no
+  ponen ninguna bandera.
+- **Cita** (`QUOTE`): un tramo por párrafo cuyas líneas de cuerpo son todas de cita, de principio a fin
+  del párrafo. Un párrafo con una línea de cita y otra que no lo es no se da por cita: lo que no se sabe no
+  se pinta.
+- **Cambio de escena** (`SCENE_BREAK`): un tramo **vacío** al principio de la primera línea de cuerpo que
+  sigue a la marca, venga la marca de una línea de cuerpo, de una en blanco, de un título o de una nota.
+  Varias seguidas dan una; una sin cuerpo detrás no da nada.
+- **Los títulos**, de todos los niveles, con los mismos offsets que `headings`.
+
+Si la revisión **edita** el cuerpo (§4), los estilos se recolocan **por párrafos** (`StyleRemap`): los
+párrafos idénticos en los dos cuerpos, en el mismo orden, conservan sus tramos desplazados a donde están
+ahora, y los de un párrafo que cambió —aunque sea una letra— se pierden, porque dentro de un párrafo
+editado no se sabe qué palabras siguen siendo las de la cursiva. Qué párrafo es cuál lo decide la
+subsecuencia común más larga, tras quitar lo que coincide al principio y al final, que en una corrección es
+casi todo; si lo que queda en medio pasa del tope de un millón de combinaciones (🟦), no se empareja y sus
+tramos se pierden. El tope se alcanza de verdad: en un poemario con un párrafo por verso basta con tocar el
+primero y el último. La revisión
+dice las dos pérdidas por separado, con su causa (`RemapResult.lostSpans` y `lostByCap`): las marcas de
+formato «de los párrafos que editaste» y las que «no se pudieron recolocar» porque entre el primer cambio
+y el último hay demasiados párrafos. Los títulos de un texto editado son los que escribió el editor, y no
+cuentan como pérdida.
 
 El mismo texto se puede escribir para editarlo a mano y volver a leerlo (`EditableText`): un párrafo por
 línea y los títulos en su propia línea empezando por `#`, uno por nivel (`# Capítulo 3`, `## La
@@ -236,12 +297,23 @@ interface DocumentExtractor {
 }
 
 sealed interface OpenResult { Opened(info: DocumentInfo); PasswordRequired; WrongPassword; Unreadable(reason) }
-sealed interface ExtractResult { Extracted(doc: DocumentModel); PasswordRequired; WrongPassword; Unreadable(reason) }
-data class DocumentInfo(val source: TextSource, val pageCount: Int, val title: String?, val author: String?)
+sealed interface ExtractResult { Extracted(doc: DocumentModel, cover: CoverImage? = null); PasswordRequired; WrongPassword; Unreadable(reason) }
+data class DocumentInfo(
+    val source: TextSource, val pageCount: Int, val title: String?, val author: String?,
+    val series: String? = null, val seriesIndex: Double? = null,   // fase 11; un índice no finito no se admite
+)
+class CoverImage(val bytes: ByteArray, val mimeType: String?)       // la portada tal como viene (fase 11)
+object UnreadableReasons { const val DRM = "el libro está protegido con DRM" }
 ```
 
 `open` y `extract` no comparten documento abierto: la contraseña llega en cada llamada, se pasa a la
 biblioteca y se olvida.
+
+**Lo que añadió la fase 11** al puerto (G592, G593, G598): la **serie** y su número en `DocumentInfo`
+—hoy solo los da el EPUB—, la **portada** en `Extracted`, tal como la trae el fichero —quien importa la
+reduce y la guarda (doc. 03 §2.1); una que no se deja leer no tumba la importación—, y el motivo
+**`UnreadableReasons.DRM`**, que la pantalla de importar reconoce por igualdad y dice con sus palabras:
+«Este EPUB está protegido con DRM, y Lectio no lo abre».
 
 ### 2.1 PDF
 
@@ -312,28 +384,138 @@ cuáles: los motivos se quedan en el registro del sistema (`Log.w("LectioIngest"
 puede avisar «no se pudo leer la página 47» ni proponer excluirla con el selector de §5. Se arreglaría
 añadiendo `failedPages` a `ExtractResult.Extracted`.
 
-### 2.2 EPUB (sin hacer)
+### 2.2 EPUB (fase 11)
 
-**Fuera del plan desde el 30-09-2026.** Estaba asignado a la fase 9, y al abrirla el usuario la redujo a
-leer un libro de corrido y responder sus preguntas (doc. 08 §8): el EPUB salió con el LLM en el dispositivo
-y la promoción a calidad A. No hay extractor de EPUB, ni Jsoup en el catálogo de versiones, y la pantalla de
-importar no lo ofrece. Lo que sigue es el diseño tal como quedó, **sin implementar**, para cuando haga falta:
-la decisión de doc. 10 §66d (un analizador propio) sigue valiendo.
+**Hecho en la fase 11** (G598), en el módulo **44**, `:data:ingest-epub`: `EpubDocumentExtractor`, detrás del
+mismo puerto que los demás. Estuvo fuera del plan desde el 30-09-2026 —salió de la fase 9 con el LLM en el
+dispositivo (doc. 10 §66)— y volvió con el lector cómodo. Lee **EPUB 2 y EPUB 3 sin DRM**, con el
+analizador propio y mínimo que decidió doc. 10 §66d, sin toolkit de lectura: ZIP, el `XmlPullParser` de
+Android para el contenedor, el paquete, el índice NCX y `encryption.xml`, y **Jsoup** para el XHTML de los
+capítulos y el `nav.xhtml`. Jsoup solo analiza bytes que ya están en el ZIP y **no abre ninguna conexión**
+(regla 7; la guarda, en doc. 02 §1.3).
 
-Un EPUB es un ZIP. No hace falta un toolkit de lectura completo:
+Un EPUB es un ZIP. Lo que hace el extractor, en orden:
 
-1. `META-INF/container.xml` → ruta del OPF.
-2. OPF → `<manifest>` (recursos) + `<spine>` (orden de lectura) + `<metadata>` (título, autor, idioma).
-3. `toc.ncx` o `nav.xhtml` → capítulos, que se convierten directamente en segmentos `CHAPTER`.
-4. Cada XHTML del *spine* → Jsoup → texto, respetando `<p>`, `<h1..h6>`, `<blockquote>`, y descartando
-   `<nav>`, `<aside>`, `<figure>` y las notas al pie.
+1. **El fichero.** Se lee por su URI y se copia a la caché, porque `ZipFile` necesita un fichero; la copia
+   se borra al acabar, también si algo falla o se cancela, y las que deja un proceso que murió a medias se
+   borran la siguiente vez que se lee un EPUB, pasada una hora. El EPUB no se guarda (doc. 10 §28a).
+   `canRead` lo reconoce por el tipo `application/epub+zip` o por la extensión `.epub`: basta una de las dos.
+2. `META-INF/container.xml` → la ruta del **OPF**.
+3. **El OPF.** El `<spine>` es el orden de lectura, sin los documentos `linear="no"` y con cada uno una sola
+   vez aunque se repita con otras mayúsculas. El `<metadata>` da:
+   - el **título**, `dc:title`; sin él, el nombre del fichero sin la extensión, como en un TXT;
+   - los **autores**: los `dc:creator` con papel de autor o sin papel, juntados como «A», «A y B» o «A, B y
+     C». Un editor o un traductor no entran, y con más de 20 autores no entra ninguno;
+   - el **idioma**;
+   - la **serie** y su número: los de calibre (`calibre:series`, `calibre:series_index`) o, si no, los de
+     EPUB 3 (`belongs-to-collection` con su `group-position`, mejor si es de tipo `series`). Un número que
+     no es finito se descarta;
+   - y la **portada**: la imagen `cover-image` del manifiesto; si no hay, la que nombra
+     `<meta name="cover">`; si tampoco, la primera imagen con «cover» en su id o en su ruta.
 
-Ventaja enorme sobre el PDF: **la estructura ya está marcada**. Los capítulos, los títulos y los
-párrafos vienen dados y no hay que adivinarlos. Si el usuario puede elegir entre el EPUB y el PDF de un
-libro, la app le recomendará el EPUB.
+   Un título de más de 500 caracteres, un nombre o una serie de más de 200 y un idioma de más de 35 se
+   **descartan**, no se recortan.
+4. **El índice**: el `nav.xhtml` de EPUB 3 —el `<nav>` del índice, no el de `landmarks`— o, si no lo hay o
+   ninguna de sus entradas lleva a un documento del spine, el `toc.ncx` de EPUB 2. Uno roto es como si no
+   estuviera.
+5. **Cada XHTML del spine → Jsoup → líneas**, recorrido sin recursión, para que un capítulo con miles de
+   elementos anidados no desborde la pila:
+   - Un `<p>`, un `<li>` o el texto de un `<div>` son un párrafo cada uno, que va como **una línea** que
+     acaba en fin de párrafo, con un trozo por estilo. `<br>` parte el párrafo: un poema conserva sus
+     versos. Dentro de un título, `<br>` es un espacio.
+   - `<h1>`–`<h6>` son títulos. `<em>`, `<i>` y `<cite>` son cursiva, y `<strong>` y `<b>`, negrita, también
+     por su `style` en línea.
+   - Un `<blockquote>` o un epígrafe —por su `epub:type`, su `role` o su clase `epigraph` o `epigrafe`—
+     marcan como cita sus párrafos.
+   - Un `<hr>` o un párrafo que solo es un adorno, como «* * *», son un cambio de escena, **sin texto**.
+   - No se lee lo que no es prosa: la navegación, los apartes, las figuras, las imágenes, los scripts, lo
+     oculto (`hidden`, `display:none`) y las notas (abajo). De una imagen solo entra, por su texto
+     alternativo, la letra capital de un párrafo y el título que no tiene otro texto. Un `<sup>` de cifras
+     que no es una llamada se escribe en volados («10⁶», «m²»). El guion blando se quita y el espacio de no
+     separación se queda.
+6. **El libro sale en una sola página** (`pageCount = 1`), sin geometría y con `structured = true` (§1.1):
+   la revisión lo trata como un TXT o un Markdown, sin selector de páginas, y el progreso de la extracción
+   cuenta **partes**, una por documento del spine, y no páginas (§4).
 
-El día que entre, entra con él Jsoup, que no está en el catálogo de versiones. Mientras no entre, el mensaje
-del PDF escaneado no manda al usuario a buscar el EPUB (§4): le mandaría a un formato que la app no lee.
+**La estructura ya está marcada**, y es la ventaja sobre el PDF: los capítulos, los títulos y los párrafos
+vienen dados y no hay que adivinarlos, así que la cadena no busca títulos en el cuerpo (§3.7). Lo que hay
+que decidir es cómo se cruza el índice con los títulos del libro:
+
+- **El nivel de un título es el de la entrada del índice que apunta a él**, y el título conserva su propio
+  texto, no la etiqueta del índice. Una entrada busca su título en el **bloque de título** del principio de
+  lo que señala —hasta 3 títulos o párrafos con forma de título, mirando 6 bloques—, o en cualquier sitio del
+  documento si su texto es igual a la etiqueta. Un párrafo con forma de título —12 palabras como mucho, con
+  alguna letra o cifra, sin acabar en puntuación y sin empezar por raya o comillas— que el índice reclama
+  se vuelve título, y los párrafos de delante del título reclamado, también: `<p>2</p><h1>La partida</h1>`
+  da el capítulo «2 · La partida».
+- **Una entrada sin título en el libro** pone su etiqueta como título, salvo que no la siga ningún párrafo
+  antes de un título de su nivel o más alto: es la entrada de una portada, de una página de imagen o de unas
+  notas que no se leen, y junto al título siguiente daría un capítulo «Portada · Capítulo 1».
+- **Los títulos que el índice no nombra** quedan por debajo del más profundo que nombra. Si el índice no
+  decide —si los títulos que dejaría en el suelo son más que los sitios con texto a los que llega, como un
+  índice que solo trae «Portada»—, cada título conserva el nivel de su `<h…>`.
+- **Un subtítulo** —en un `<hgroup>`, o en un `<header>` con un solo título y como mucho 4 bloques cortos—
+  va al nivel de su título, y los dos son el título del capítulo («I · The Beginning»).
+- **La portadilla**: antes del primer texto del libro, el título de un documento sin cuerpo que no va
+  seguido de texto —el título y el autor del libro— baja por debajo del índice, para no juntarse con el
+  primer capítulo.
+- **Un cambio de escena** solo marca la línea siguiente si lo de antes es cuerpo: uno junto a un título no
+  separa nada, y varios seguidos son uno, también de un documento al siguiente.
+
+**Las notas se quitan, no se apartan.** Al revés que en un PDF (§3.8), las notas de un EPUB no llegan a la
+hoja de notas de la ficha. Se quitan las **llamadas** —las `noteref` de EPUB 3; un enlace a un fragmento
+cuyo texto va entre corchetes o es un símbolo; un enlace numérico pegado a una palabra o dentro de un
+`<sup>`, o con clase `fnanchor` o `_idFootnoteAnchor`; y un `<sup>` de cifras o símbolos pegado a una
+palabra, salvo el exponente de una unidad (m², km³)—, y los **cuerpos** de las notas a las que esas
+llamadas apuntan, de como mucho 10 párrafos y sin ninguna llamada dentro. Un documento hecho solo de notas
+no se lee, título incluido.
+
+**El DRM.** Lectio no descifra nada ni lo intenta: un libro con DRM es ilegible con el motivo
+`UnreadableReasons.DRM` (§2). Es DRM si `META-INF/encryption.xml` declara un algoritmo que no es el de
+ofuscar fuentes, o si cifra —con lo que sea, o sin decir con qué— algo que se lee como texto: un documento
+del spine, el índice o el OPF. La ofuscación de fuentes sola no lo es, ni un `rights.xml` con el texto en
+claro, que es una licencia. Como hay DRM que no se declara ahí —el de Kobo—, se miran además los 3
+primeros documentos del spine con contenido: si más de la mitad no parecen texto —no empiezan por `<`, o
+más del 1 % son caracteres de control—, es DRM si el libro trae `META-INF/rights.xml`, `license.lcpl` o
+`sinf.xml`, y si no trae ninguno, es ilegible con otro motivo, «los documentos del libro no son texto», que
+no culpa al DRM.
+
+**Los topes** (`EpubLimits`, todos 🟦, sin medir contra libros reales). La copia, 256 MiB; el ZIP, 10.000
+entradas; cada entrada que se lee —un capítulo, el OPF, el índice o la portada—, 8 MiB descomprimida; todo
+lo que se lee del libro, 64 MiB; y una entrada que pasa de 1 MiB no puede crecer más de 100 veces al
+descomprimirse. Se miran **por los bytes que de verdad salen** al descomprimir, no por lo que declara el
+ZIP, y solo en lo que se lee: un audio o un vídeo dentro del libro no cuentan, y una portada que pasa del
+tope deja el libro sin portada. Pasar cualquier otro es un libro ilegible, con el motivo dicho. Un
+documento del spine que no está en el ZIP se salta —se busca también sin distinguir mayúsculas y en NFC y
+en NFD, porque un EPUB comprimido en macOS guarda las tildes aparte—, y si no está ninguno, el libro es
+ilegible. El DTD de un documento no se descarga ni se expande, y el subconjunto interno de uno se quita
+antes de pasárselo a Jsoup, mirando los primeros 64 KiB.
+
+Al importarlo se guardan la serie, los estilos y la portada (doc. 03 §2.1). El editor de la revisión tiene
+un tope de 60.000 caracteres (§4.1), así que un libro entero no se puede editar a mano. Y desde que el EPUB
+entró, el mensaje del PDF escaneado propone el EPUB sin DRM como alternativa (§4).
+
+**Límites conocidos** (revisión de la capa B):
+
+- **Un poemario, o un EPUB convertido de un PDF con un `<br>` por renglón**, da un párrafo por verso o por
+  renglón, y los versos sin puntuación de cierre cuentan como párrafos abiertos en la calidad de la
+  extracción (§7), que puede bajar del umbral.
+- **Una línea corta de fecha o de lugar sin punto** al principio de un capítulo, en un EPUB cuyo índice solo
+  trae etiquetas, se toma por título; delante de un `<h1>`, da un capítulo como «Madrid, 1936 · Capítulo 1».
+- **Una «Primera parte» en su propia página**, al mismo nivel que sus capítulos en el índice, baja como una
+  portadilla, mientras las partes siguientes se juntan con su primer capítulo («Segunda parte · Capítulo
+  10»).
+- **Una nota marcada con una letra sin corchetes** (`<sup>a</sup>`) no se distingue de un ordinal y se queda
+  en el texto; y de una nota de Gutenberg nombrada por un ancla vacía solo se quita el primer párrafo.
+- **El puerto no dice qué documentos del spine faltaban**, y la revisión no lo avisa, como con las páginas
+  que fallan de un PDF (§2.1).
+- **Un capítulo en UTF-16 con subconjunto interno de DTD** no se arregla.
+- **El árbol de Jsoup de un capítulo no tiene tope de nodos**: un XHTML de 8 MiB de elementos pequeños y
+  distintos pasa los topes de bytes y de compresión.
+- **Un `Error` de memoria al reducir la portada** no se absorbe como «sin portada»: se propaga. Las imágenes
+  que lo harían probable se rechazan antes de descodificarlas.
+- **Una «Bibliografía» escrita en un `<p>`** ya no se aparta sola: en un documento estructurado no se
+  promueven títulos por su nombre (§3.7), y la bibliografía se busca bajo un título (§3.8).
 
 ### 2.3 TXT y Markdown
 
@@ -344,7 +526,9 @@ del PDF escaneado no manda al usuario a buscar el EPUB (§4): le mandaría a un 
 rechaza el fichero solo si ninguno lo dice. El tipo específico de Markdown (`text/markdown`,
 `text/x-markdown`) manda sobre la extensión; si no, manda la extensión (`.md`, `.markdown` →
 Markdown; `.txt` → texto plano), y solo cuando la extensión no dice nada decide el tipo. El MIME se
-recorta en el `;` (`text/plain; charset=ISO-8859-1` vale). No hay olfateo de contenido para elegir el
+recorta en el `;` (`text/plain; charset=ISO-8859-1` vale). **Un `.epub` no es nunca de este módulo**,
+diga lo que diga el tipo (fase 11): algunos gestores de ficheros le dan `text/plain`, y es un ZIP que lee
+`:data:ingest-epub` (§2.2). No hay olfateo de contenido para elegir el
 formato: lo que no es texto lo para la comprobación de bytes nulos, no el nombre. Un fichero de más de
 16 MiB no se importa (un libro entero en texto plano pesa 1 o 2 MB), y tampoco uno con bytes nulos en
 los primeros 8 KiB, que es un binario renombrado. Sin nombre visible, el título sale del último tramo
@@ -432,13 +616,13 @@ Los extractores de TXT y Markdown **deciden todos los saltos** (`PARAGRAPH` o `S
 `UNDECIDED`. Los limpiadores sin geometría —los títulos por patrón (§3.7), las entradas de bibliografía
 (§3.8)— se fían de esos saltos para saber si una línea es un párrafo propio.
 
-### 2.4 Portapapeles y "compartir con"
+### 2.4 Portapapeles, "compartir con" y la carpeta vigilada
 
 Dos filtros en el manifiesto, y cuestan veinte líneas:
 
-- `ACTION_SEND` con `text/plain`, `text/markdown`, `text/x-markdown` y `application/pdf`: se comparte
-  con Lectio desde cualquier app. Si llega texto, va a la pantalla de pegar, ya escrito y avisando de
-  dónde viene («Texto recibido de otra app: revísalo y ponle título antes de guardar»); si llega un
+- `ACTION_SEND` con `text/plain`, `text/markdown`, `text/x-markdown`, `application/pdf` y, desde la fase
+  11, `application/epub+zip`: se comparte con Lectio desde cualquier app. Si llega texto, va a la pantalla
+  de pegar, ya escrito y avisando de dónde viene («Texto recibido de otra app: revísalo y ponle título antes de guardar»); si llega un
   fichero, a la de importar, que empieza directamente por la extracción.
 - `ACTION_PROCESS_TEXT` con `text/plain`: el menú de selección de texto del sistema. Se selecciona
   texto en cualquier app y se entrena con él.
@@ -446,7 +630,8 @@ Dos filtros en el manifiesto, y cuestan veinte líneas:
 Es la vía de entrada más usada en el día a día (doc. 10 §67b). El texto compartido no viaja en la ruta
 de navegación, y el PDF compartido **no se copia**: se extrae mientras dure el permiso de lectura que
 concede el sistema (doc. 10 §28a). No hay filtro de `VIEW`: por ahora no se abre un fichero «con Lectio»
-desde el gestor de archivos, se elige desde la propia pantalla de importar.
+desde el gestor de archivos, se elige desde la propia pantalla de importar o llega por la carpeta vigilada
+(abajo). El selector de la pantalla de importar pide los mismos cinco tipos que el filtro de `SEND`.
 
 El texto pegado y el que se escribe en el editor de la revisión se parten en líneas con el mismo
 reparto (`\r\n`, `\r`, `\n`, el NEL U+0085 y los separadores U+2028 y U+2029) y cada línea pasa por la
@@ -456,6 +641,47 @@ el troceado y el recuento de párrafos. Del texto pegado no se conserva el guion
 pegada es un párrafo, no un renglón cortado. **Aviso:** un texto pegado en la fase 1 que llevara
 tabuladores o esos separadores da otro `contentHash` con esta normalización, así que al volver a
 pegarlo se guardaría como texto nuevo; la v1 de la base de datos no se publicó y se acepta.
+
+**La carpeta vigilada (fase 11, G615 y G648–G651, G673)** es la tercera vía de importar: el usuario elige
+una carpeta del móvil y la biblioteca le avisa de lo nuevo que aparece en ella, sin tener que buscarlo cada
+vez. Se elige desde la biblioteca, en «Añadir» → «Vigilar una carpeta…».
+
+- **Con el selector del sistema y sin permiso de almacenamiento.** Es el Storage Access Framework
+  (`ACTION_OPEN_DOCUMENT_TREE`): la app toma un **permiso persistente de lectura** sobre ese árbol, y nada
+  más. El manifiesto no cambia y no hay red (regla 7). El URI del árbol y lo ya visto se guardan en los
+  ajustes (`watched_folder_uri`, `watched_folder_seen`, doc. 03 §3); el permiso lo guarda el sistema, y
+  **no viaja** en ningún respaldo (doc. 03 §5.1).
+- **Qué se mira.** El árbol por niveles, lo de arriba primero y por nombre dentro de cada carpeta, **hasta
+  3 niveles** —lo de la carpeta elegida es el primero; con tres cabe una biblioteca de Calibre,
+  `Autor/Título/fichero`— y **hasta 2.000 entradas**, carpetas incluidas (cifras 🟦). Lo oculto, lo que
+  empieza por punto, ni sale, ni se recorre, ni cuenta. Si el recorrido se corta en el tope, el aviso lo
+  dice («Se miraron las primeras 2.000 entradas de tu carpeta»), y solo si de verdad quedaba algo detrás.
+  Una subcarpeta que falla a mitad se da por vacía; solo la raíz da la carpeta por perdida.
+- **Qué es nuevo**: un fichero que la importación sabe leer —lo decide `ImportDocument.canRead`, la misma
+  regla que la importación y no una copia: PDF, EPUB, TXT o Markdown— cuyo `documentId` no está entre los
+  vistos.
+- **Cuándo se revisa.** Al entrar en la biblioteca, al elegir o dejar una carpeta y, al volver a ella, solo
+  si han pasado **5 minutos** 🟦 desde la última revisión: el SAF no tiene consulta recursiva, una
+  biblioteca de Calibre son cientos de consultas, y la biblioteca vuelve a primer plano cada vez que se
+  vuelve de una ficha. Fuera del hilo principal, sin trabajo periódico, y una revisión que falla se
+  registra y deja la anterior. Lo que se importa o se descarta sale del aviso sin recorrer otra vez.
+- **Un documento se da por visto al guardar su importación** —también si ya estaba en la biblioteca—,
+  **solo si el fichero guardado es el de la carpeta**, o al descartarlo. Cancelar la revisión, o elegir
+  otro fichero en la pantalla de importar y guardar ese, lo deja como nuevo. Lo que no se puede leer —un PDF
+  escaneado, uno con contraseña— sigue saliendo hasta que se descarte. «Descartar todos» los da por vistos
+  en una sola escritura.
+- **Importar uno es la importación de siempre**, con su revisión, y acaba como cualquier importación:
+  abriendo lo importado de corrido (§4.1).
+- **Elegir otra carpeta** vacía lo visto y suelta el permiso de la anterior, después de guardar la nueva;
+  volver a elegir la misma lo conserva. «Dejar de vigilar» vacía las dos cosas y suelta el permiso.
+  **Permiso perdido o carpeta borrada son una sola señal**: «Lectio ya no puede leer tu carpeta vigilada»,
+  con «Elegir».
+
+La pieza que habla con el sistema, `SafWatchedFolderSource` (`:data:library`), **no tiene test**:
+Robolectric no emula un proveedor de documentos. Lo que sí lo tiene es el recorrido (`FolderWalkTest`) y la
+regla de qué es nuevo (`WatchedFolderTest`). Dos riesgos quedan sin tratar: si un proveedor devolviera el
+URI del árbol escrito de otra forma que el del permiso, la carpeta saldría como perdida aunque se pudiera
+leer; y una carpeta de una nube que todavía está cargando daría en esa revisión una lista incompleta.
 
 ---
 
@@ -554,6 +780,11 @@ Se descartó una quinta regla, «por tramo» sin mínimo de páginas seguidas: s
 «Capítulo #» de los capítulos de cuatro páginas (3 de 5 impares = 60 %) y no veía el desplazamiento de
 la paridad (19-09-2026).
 
+**Quitar una línea no se lleva su cambio de escena** (fase 11): si la línea quitada lleva la marca de §1.1,
+la marca pasa a la siguiente línea que se queda, también de una página a la siguiente (`withoutLines`). En la
+app no se ejercita todavía: solo el EPUB pone la marca, y sin geometría este limpiador devuelve el
+documento tal cual. La prueban los tests de la cadena con documentos marcados a mano (`StyleFlagsTest`).
+
 ### 3.3 Números de página
 
 Una línea es número de página si cumple las cuatro condiciones:
@@ -577,6 +808,9 @@ hasta 3999: así «mil», «vid» o «civil», que solo tienen letras romanas, n
 **Límite conocido.** Con el tope de seis caracteres quedan fuera los romanos largos de los preliminares
 de una edición crítica (`xxxviii` = 38, `clxxxviii` = 188), que no se quitan. Y los pies del tipo
 `12/240`, que no tienen letras ni forma de número, solo los quita §3.2 si se repiten.
+
+Como en §3.2, un número de página que se quita **pasa su cambio de escena** a la línea siguiente que se
+queda (fase 11). Y si no quita nada, devuelve el mismo documento.
 
 ### 3.4 Palabras cortadas por guion
 
@@ -709,6 +943,10 @@ sin dueño, así que el cambio vuelve a aparecer como propuesta.
 `affected` cuenta las uniones aplicadas; `confidence` es la más baja de las que esperan confirmación, o
 1 si no hay ninguna.
 
+**Ninguna unión cruza un cambio de escena ni el paso a una cita o desde ella** (fase 11), igual que no
+cruza un título: las tres son una frontera del flujo (`BodyFlow.boundaryAfter`). Unir ahí pegaría la última
+palabra de una escena a la primera de la siguiente.
+
 ### 3.5 Reconstrucción de párrafos
 
 El problema clásico del PDF: cada renglón es una línea y hay que decidir si el salto es **dentro** de un
@@ -746,8 +984,10 @@ mide junto con las columnas de las páginas cercanas que la contienen, primero l
 hasta 12 páginas de distancia. La cursiva y la negrita de la misma letra, incluidas las de TeX
 (`CMR10`/`CMTI10`), no cuentan como cambio de familia.
 
-Siempre es fin de párrafo la última línea del flujo, la que va antes o después de una línea en blanco y
-la que va antes de un título. Entre dos páginas no hay salto vertical que medir y se decide con el resto
+Siempre es fin de párrafo la última línea del flujo, la que va antes o después de una línea en blanco,
+la que va antes de un título y, desde la fase 11, la que va antes de un cambio de escena o de un cambio de
+bloque —entrar en una cita o salir de ella—, aunque su extractor la hubiera dejado sin decidir: una escena
+o una cita no empiezan a mitad de párrafo. Entre dos páginas no hay salto vertical que medir y se decide con el resto
 de señales, salvo cuando las dos páginas no son seguidas —un rango con huecos—, que es fin de párrafo
 (§3.4, `BodyFlow.pageGapAfter`).
 
@@ -840,6 +1080,13 @@ Sin geometría (TXT, Markdown) solo valen el patrón y el nombre de la bibliogra
 un párrafo propio y corto. Las líneas que ya llegan como título —los encabezados de Markdown— se
 respetan tal cual.
 
+**En un documento estructurado no se adivina ningún título** (fase 11, `DocMeta.structured`): el limpiador
+devuelve el documento tal cual. El EPUB marca sus títulos con `<h1>`–`<h6>` y su índice (§2.2), así que un
+«1. El problema», un «IV.» o un «Capítulo 1» escritos en un `<p>` son párrafos, y los capítulos son los que
+el libro marca. Sin esto, un `<p>` «Capítulo 1» detrás del título del índice daba un capítulo «X · X». La
+contrapartida: una «Bibliografía» escrita en un `<p>` tampoco se toma por título, y §3.8 ya no la aparta
+sola.
+
 Los títulos pasan a `HEADING`: dan nombre al segmento y **no cuentan como palabras del cuerpo** (doc. 10
 §65b). Un título no se lee al mismo ritmo que la prosa. Devuelve un `RemovedSpan` por título, que la
 revisión enseña como apartados.
@@ -900,12 +1147,16 @@ Devuelve un `RemovedSpan` por el título y otro por cada entrada.
 ## 4. Importar y revisar
 
 La importación es una sola pantalla con seis pasos: **elegir** el fichero (el selector del sistema, con
-los cuatro tipos de §2.4), **abrir**lo, pedir la **contraseña** si hace falta, elegir las **páginas** si
+los cinco tipos de §2.4), **abrir**lo, pedir la **contraseña** si hace falta, elegir las **páginas** si
 es un PDF de más de una, **extraer** con su progreso, y **revisar**. Cualquier paso puede acabar en un
 fallo con su mensaje y dos salidas, elegir otro fichero o volver atrás: escaneado, formato no admitido,
-documento sin texto o ilegible. El paso de extraer tiene dos fases con dos barras distintas, una
-determinada por páginas («%d de %d páginas») y una indeterminada mientras se limpia y se mide, porque son
-dos trabajos de duración muy distinta y el usuario merece saber en cuál está.
+documento sin texto o ilegible y, desde la fase 11, un EPUB con DRM, que tiene su propio mensaje. El paso
+de extraer tiene dos fases con dos barras distintas, una determinada —por páginas en un PDF («%d de %d
+páginas») y, desde la fase 11, por **partes** en todo lo demás («12 de 27 partes»: una por documento del
+spine en un EPUB, y una sola en un TXT o un Markdown)— y una indeterminada mientras se limpia y se mide, porque son dos trabajos de
+duración muy distinta y el usuario merece saber en cuál está. Un EPUB no tiene selector de páginas ni dice
+de qué página salió lo quitado. Al PDF escaneado se le propone, desde que el EPUB entró, buscar el libro en
+EPUB sin DRM o en texto.
 
 La **contraseña** se pide en un diálogo con el campo oculto, que no se cierra tocando fuera: «Este PDF
 pide contraseña. Solo sirve para abrirlo ahora: no se guarda en ningún sitio». Y así es: vive en el campo
@@ -990,7 +1241,10 @@ Obligatoria antes de empezar a leer. Es lo que separa esta app de un extractor c
   `EditableText` de §1.4: un párrafo por línea y los títulos en su propia línea empezando por `#`, con una
   línea de ayuda que lo explica dentro del editor. El borrador vive en el propio editor y solo vuelve al
   modelo al guardar; hay «Volver al texto limpio» para deshacerlo. Es también la vía de la **selección
-  libre** (§5): se borra lo que no se quiera leer.
+  libre** (§5): se borra lo que no se quiera leer. El editor no conoce la cursiva: desde la fase 11, al
+  volver de él los estilos se recolocan por párrafos (§1.4), y la revisión dice cuántas marcas de formato
+  se perdieron, en dos avisos con su causa —las de los párrafos editados y las que no se pudieron
+  recolocar—. Volver al texto limpio las devuelve.
 - **Empezar** está disponible solo si hay título y queda algo que guardar (palabras > 0), y no mientras
   se recalcula o se guarda: con el editor vaciado, o con un documento cuyo cuerpo entero acabe siendo
   título, nota o bibliografía, el botón queda deshabilitado en lugar de fallar al aceptar. Al guardar, si
@@ -1002,7 +1256,11 @@ Obligatoria antes de empezar a leer. Es lo que separa esta app de un extractor c
   primer trozo suelto, con su resumen y sus preguntas al acabarlo, y el recorrido del criterio de la fase
   —importar un PDF y leerlo sin decidir a mano cuánto (doc. 08 §8)— se habría quedado sin hacer sin que nada
   fallara. **Lo mismo al pegar un texto** (§2.4): el lector de corrido sustituye a la pantalla de pegar, y
-  atrás vuelve al inicio.
+  atrás vuelve al inicio. **Guardar va entero** desde la fase 11: la fila, los estilos y la portada se
+  escriben aunque se salga de la pantalla en ese momento, y si los estilos o la portada fallan, el texto
+  queda guardado igual y un aviso lo dice —«no se pudo guardar todo lo que lo acompaña (el formato o la
+  portada)»—; importar otra vez el mismo fichero lo vuelve a intentar (doc. 03 §2.1). Una portada que no se
+  deja leer no cuenta como fallo: el libro se queda sin portada.
 
 **Volver a evaluar.** Encender o apagar un limpiador, o aplicar uniones, vuelve a componer el texto desde
 el documento extraído y a evaluar la revisión entera fuera del hilo principal, cancelando la evaluación
@@ -1327,80 +1585,100 @@ línea del lugar se queda con el capítulo y el porcentaje (doc. 07 §2.8).
 
 ## 6. Biblioteca y ficha del texto
 
-La **biblioteca** es una lista con portada generada, título, autor, género, dificultad, progreso y última
-lectura. Sustituye al inicio de la fase 1, que hacía de biblioteca (doc. 07 §8).
+La **biblioteca** y la **ficha de cada texto** son donde acaba lo importado. Nacieron en la fase 2 y **la
+fase 11 las rehizo** (capa E, G614 y G638–G675), al estilo de un lector de libros: lo que sigue es lo que
+deciden con los datos, y cómo se ven, con sus maquetas, es de doc. 07 —el lector en páginas, en su §2.9—.
+La biblioteca sustituye al inicio de la fase 1, que hacía de biblioteca (doc. 07 §8).
 
+**La biblioteca** (G614, G641–G648):
+
+- **Cuatro pestañas**: Libros · Autores · Series · Corpus. **Libros** son los textos propios; los
+  **curados** van a **Corpus**, por género y título, con su estado: sin leer, empezado, o leído, con la
+  comprensión de **su primera lectura** si fue ella la que dejó el trozo leído y, si no, «sin medir». No se
+  abren en páginas. Un reservado lo dice («Para la línea base», «Para la transferencia» o «Reservado»)
+  (G647). En el móvil es una lista y en la tableta una rejilla con la ficha al lado (doc. 02 §7.9, G659).
+- **Tres estantes**, y cada libro en uno solo (G641): **Leídos**, con todos sus trozos leídos; **Leyendo**,
+  sin terminar y con alguna lectura empezada —también en páginas— o leído entero antes de tener trozos; y
+  **Por leer**, el resto. Salen de datos que ya existían, sin columna nueva. En el móvil son tres chips con
+  su cuenta, y por defecto «Leyendo» si hay alguno; en la tableta, cuatro sin cuenta, con «Todos» por
+  defecto; mientras se busca, todos (G642). Sustituyen al filtro «sin terminar», que desaparece.
 - **Búsqueda por título y autor** (doc. 10 §72a), sin mayúsculas ni tildes: se normaliza a NFD y se quitan
   las marcas, así que «espana» encuentra «España». Con varias palabras, todas tienen que aparecer, en
-  cualquier orden. La búsqueda en el texto completo con una tabla virtual de SQLite queda para cuando haya
-  más de treinta textos.
-- **Filtros** por género (varios a la vez) y por un tramo de dificultad (uno solo, porque el filtro guarda
-  un solo intervalo), más «sin terminar», que incluye los textos sin trocear. «Tiene preguntas» entra con
-  la fase 3. Los tramos de dificultad cortan en 0,35 y 0,6, los mismos que las etiquetas de `:core:ui`,
-  para que el filtro y la etiqueta de cada texto no se contradigan: filtrar «fácil» y ver «Media» escrito
-  al lado sería un error de la app, no del usuario.
+  cualquier orden. La consulta se retrasa 150 ms mientras se escribe, y «Ningún libro coincide» se decide
+  con lo que sacó la lista, no con lo que se escribió. La búsqueda en el texto completo con una tabla
+  virtual de SQLite queda para cuando haya más de treinta textos.
+- **Filtros** por género (varios a la vez) y por un tramo de dificultad, en la hoja «Filtrar». Los tramos
+  cortan en 0,35 y 0,6, los mismos que las etiquetas de `:core:ui`, para que el filtro y la etiqueta de un
+  texto no se contradigan.
 - **Orden**: la última lectura o, si no hay, la fecha de importación, la más reciente primero, y a
-  igualdad, por título. No hay control de ordenación: con la búsqueda y los filtros, un selector más
-  sería un ajuste que nadie toca.
-- **Progreso** por trozos: «4 de 12 trozos», «Terminado» o «Sin trocear todavía», contando los **pasos**
-  que dejaron leído un trozo —completo, o terminado por una continuación desde la fase 9— y no las filas de
-  sesión (§5.3, doc. 03 §2.1). La lista no enseña el porcentaje del libro: es de la ficha, del inicio y del
-  lector. La última lectura es la del último
-  paso que empezó a leerlo, sea de una lectura de un texto o de una sesión con plan, y se
-  cuenta en días mientras es reciente («Leído hoy», «Leído hace 3 días») y con su fecha a partir de 30.
-  Un texto **leído entero antes de que hubiera trozos** (fase 1) no está terminado: ningún trozo está
-  leído, y releerlo por trozos sigue pendiente. El dominio lo distingue de un texto que nadie ha abierto
-  (doc. 03 §2.1), para que el filtro «sin terminar» diga la verdad en los dos casos.
-- **Portada** generada del hash del título normalizado sobre una paleta de cuatro pares de Material 3
-  (contenedor y su color encima), con la inicial encima: el mismo título da el mismo color en cualquier
-  dispositivo, y la inicial contrasta con su fondo por construcción.
-- Lo que el usuario escribe y los filtros que toca se pintan al instante, sin esperar a la consulta; la
-  lista va detrás, con la consulta retrasada 150 ms mientras se escribe. El estado lleva las dos cosas: lo
-  elegido y lo que sacó la lista, y «Ningún texto coincide» se decide con lo segundo, porque con lo primero
-  la pantalla lo diría antes de haber buscado.
-- **Deduplicación por `contentHash`**: reimportar el mismo PDF no crea un duplicado y conserva las
-  preguntas ya generadas (doc. 06). Si el texto estaba quitado de la biblioteca, vuelve a ella con sus
-  trozos y sus sesiones.
+  igualdad, por título. No hay control de ordenación.
+- **Lo que dice cada fila** (G643, G644), con la misma fuente y la misma regla que la ficha y el inicio
+  (`ObserveBookProgress`), para que las tres digan lo mismo. Con trozos leídos detrás del marcador, «N de M
+  trozos», sin barra: un porcentaje sería la posición del marcador y no lo leído (P1). Si no, «Cap. N de M»
+  —un ordinal entre los capítulos con título, no la etiqueta—, o el porcentaje si no hay capítulos con
+  título; «Por leer»; y en «Leídos», «Última lectura en sept.». Leyendo, además, cuándo: «Hoy», «Ayer»,
+  «Hace 4 días» o la fecha. La barra de la portada es el porcentaje de la ficha, y solo sale leyendo y sin
+  trozos leídos detrás. **La lista ya no enseña la dificultad** ni, fuera de ese caso, «N de M trozos»
+  (G645): la dificultad sigue en el filtro y en la ficha. «Sin serie» sale solo en un EPUB sin serie: un PDF
+  o un texto pegado no tienen dónde decirla (doc. 03 §2.1).
+- **Autores y series** (G646): un autor es la cadena entera normalizada, sin partir «A, B y C» —partir
+  por las comas rompería «Alas, Leopoldo»—, nombrado con su grafía más frecuente; un libro sin autor no sale
+  en «Autores». Una serie, igual, con sus libros por número —los que no lo tienen, al final— y luego por
+  título.
+- **La portada** (G640, G666): la real, la de un EPUB (doc. 03 §2.1), recortada a 2:3, o una generada con
+  uno de ocho colores fijos, elegido por el título como antes —el mismo título da el mismo color en
+  cualquier dispositivo—, el título en Literata negrita y, debajo, el autor corto. El texto de la portada
+  es una imagen y no sigue la escala de letra del sistema. Las reales solo se buscan para un EPUB propio,
+  fuera del hilo principal y una vez por `contentHash`.
+- **La carpeta vigilada** avisa en «Libros» de lo nuevo que hay en ella (§2.4).
+- **Deduplicación por `contentHash`**: reimportar el mismo documento no crea un duplicado, conserva las
+  preguntas ya generadas (doc. 06) y repone el cuerpo, los estilos y la portada que falten (doc. 03 §2.1,
+  §5.1). Si el texto estaba quitado de la biblioteca, vuelve a ella con sus trozos y sus sesiones.
 
-La **ficha de cada texto** es desde la fase 2 la que decide por qué trozo se lee. Trae:
+**La ficha** (G652–G656, G663, G668–G670). La ficha de un texto propio con trozos lleva:
 
-- la cabecera con el título, el autor, el género (con su selector y, mientras lo propuso la app, su línea
-  de explicación), el origen, las palabras, la dificultad y el progreso, y el aviso de calidad de §7 si la
-  puntuación es baja, esta vez con la cifra en porcentaje redondeado, que es como se lee mejor una sola
-  vez: «La extracción de este documento parece de baja calidad (61 %)»;
-- **Seguir** («Capítulo · trozo N de M») y **Repetir el trozo N** (§5.3), o «Terminado» cuando lo está.
-  La línea que acompaña a repetir dice lo que se sabe y nada más: «Repetir un trozo no cuenta como trozo
-  nuevo: el progreso no cambia». La versión anterior decía que servía para ver qué recuerdas, y sin
-  preguntas no hay retención medida (doc. 00 P1; corregido el 20-09-2026);
-- **en un texto propio, desde la fase 9, seguir va de corrido** (doc. 07 §2.8): el botón principal es
-  **«Seguir leyendo»** —«Empezar a leer» si nunca se empezó a leer— y no nombra ningún trozo,
-  porque el trozo y la palabra los elige el lector por el marcador (§5.3). Debajo, **dónde está eso en el
-  libro**, con la palabra del marcador —«La memoria · página 132 de 300 · 44 %», con lo que se sepa: sin
-  mapa de páginas (§5.4), capítulo y porcentaje—, y una nota que dice qué significa leer así: «De corrido:
-  al acabar un trozo empieza el siguiente, sin resumen ni preguntas entre uno y otro. Para medir la
-  comprensión, abre un trozo de la lista». La línea del lugar **no sale con trozos leídos detrás del de
-  seguir**: si se leyó saltando y *seguir* volvió al primero sin leer, el porcentaje es la posición de ese
-  trozo y no lo leído, y bajo la cabecera del progreso «Vas por el 4 %» con nueve de diez trozos leídos se
-  leería como avance (P1). Repetir, el modo 1, el marcapasos y el modo 5 siguen sobre un trozo, con sus
-  preguntas: medir sigue a un toque. En un texto **curado** no cambia nada: su primera lectura gasta
-  variantes que solo sirven como medida (doc. 06 §2.5), y se lee trozo a trozo;
-- en un texto que puede ir al modelo del PC, la tarjeta **«Preguntas del libro»** (fase 9): cuántas hay
-  listas, qué falta y a qué espera, el último resultado y la entrada al cuestionario del libro **cuando
-  quieras**. Qué dice y cuándo sale, en doc. 07 §8.5;
-- los **capítulos desplegables** con sus trozos y su marca de leído. Un capítulo es desplegable cuando
-  tiene título: el tramo anterior al primero —el prólogo, la dedicatoria— no tiene cabecera que tocar, así
-  que sus trozos se enseñan siempre, igual que en un texto sin capítulos;
-- las **notas al pie** apartadas al importar, en una hoja aparte que rueda, porque un PDF académico deja
-  cientos: «Se apartaron al importar: se consultan aquí y no entran en la lectura ni en el recuento de
-  palabras». La **bibliografía** apartada se guarda igual y la ficha ya sabe cuántas entradas tiene
-  (doc. 03 §2.1); enseñarla en su hoja, como las notas, está pendiente;
-- **Quitar de la biblioteca**, con su diálogo, que dice lo que va a pasar antes de que pase: «Sale de la
-  biblioteca. Si tiene sesiones, su ficha se conserva para que el histórico pueda decir qué leíste; si no
-  tiene ninguna, se borra entera con su texto». Después, la ficha se queda en un estado terminal con el
-  mensaje —«Se quitó de la biblioteca. Tus sesiones se conservan» o «Se borró»— y un botón para volver a
-  la biblioteca, en lugar de un aviso flotante que moriría al navegar atrás. En los curados la acción no
-  aparece (doc. 03 §2.1);
-- un texto sin trozos (fase 1) muestra «Leer», que lo trocea y abre el primero.
+- **La cabecera**: la portada; el título; el autor y la serie, que llevan a su grupo de la biblioteca; el
+  formato, las palabras y los capítulos; el género, que abre su selector, con su línea de «propuesto por la
+  app» mientras lo sea, y la dificultad con su nota 🟦 (P2, G675); y el aviso de calidad de §7 si la
+  puntuación es baja, con la cifra en porcentaje redondeado: «La extracción de este documento parece de
+  baja calidad (61 %)». Debajo, la línea de progreso: el capítulo —o la página, en un PDF con mapa de páginas
+  (§5.4)— y el porcentaje, «Terminado», o «9 de 10 trozos leídos» si hay trozos leídos detrás del marcador.
+  Sin ninguna lectura, no sale.
+- **Dos botones, en el marcador del libro** (§5.3): **«Seguir leyendo»** —«Empezar a leer» si nunca se
+  empezó— abre las **páginas**, el lector cómodo, y **«Entrenar»**, el RSVP **de corrido** (doc. 07 §2.8).
+  Ninguno nombra un trozo. Con el libro terminado queda «Leer en páginas», que abre en la página final; un
+  texto sin trozos (fase 1) sigue con «Leer», que lo trocea y abre el primero.
+- **Cuatro pestañas**: **Capítulos** · **Marcas** · **Preguntas** · **Medir**.
+  - **Capítulos**: cada uno con «Leído» si lo están todos sus trozos, o «Estás aquí» si es el del marcador;
+    lo anterior al primer título se llama «Antes del primer título», como en el índice del lector. Tocar
+    uno abre las páginas en su comienzo: abrirlo no cambia dónde se sigue, y leer allí algo que no se había
+    leído, sí. Al pie, el **tiempo leído en páginas** de ese texto —«Leído en páginas: 3 h 10 min»—, con la
+    nota de que leer en páginas no es una medida; con cero no sale, porque cero no es «no se ha leído así»
+    sino que no hay ninguna lectura en páginas cerrada. Nunca palabras ni WPM (regla 2).
+  - **Marcas**: los marcadores y los subrayados del libro (doc. 03 §2.1), con la misma lista que la hoja
+    del lector; tocar una abre las páginas en ella, y se puede quitar. La nota se edita en el lector.
+  - **Preguntas**: la tarjeta **«Preguntas del libro»** de la fase 9 (doc. 07 §8.5), o por qué no la hay.
+  - **Medir** (G669): propone el **primer trozo sin ninguna palabra leída** —ni en el RSVP ni en páginas—,
+    desde el del marcador hacia delante y, si detrás no queda ninguno, desde el principio, con «Leer el
+    trozo con preguntas»; y si el del marcador ya estaba empezado, lo dice («El trozo 3 ya lo empezaste:
+    leído ahora no sería una primera lectura…»). El modo 1, el marcapasos y el modo 5 van sobre ese mismo
+    trozo, y «Repetir el trozo N» sigue, con su nota. Debajo, las **lecturas** de ese texto, cada una con
+    su comprensión o «sin medir»; las de páginas no salen.
+- **En el menú ⋮**: cambiar el género, las **notas al pie** y la **bibliografía** apartadas al importar,
+  cada una en su hoja —«Se apartaron al importar: se consultan aquí y no entran en la lectura ni en el
+  recuento de palabras»—, y **Quitar de la biblioteca**, con su diálogo, que dice lo que va a pasar antes
+  de que pase: «Sale de la biblioteca. Si tiene sesiones, su ficha se conserva para que el histórico pueda
+  decir qué leíste; si no tiene ninguna, se borra entera con su texto». Después, la ficha se queda en un
+  estado terminal con su mensaje y un botón para volver a la biblioteca. En los curados no aparece (doc. 03
+  §2.1).
+- **Se fue la lista de trozos** de la fase 2 (G652, G664): ya no se abre un trozo cualquiera; lo que se
+  mide lo propone «Medir».
+
+**Un curado no tiene pestañas** (G653): la cabecera, lo de «Medir» y sus lecturas, y se lee trozo a trozo,
+porque su primera lectura gasta variantes que solo sirven como medida (doc. 06 §2.5); ni se abre en páginas
+ni sale en la tarjeta de seguir del inicio (G658). **Un texto reservado no ofrece ninguna lectura** (G668):
+la cabecera, una frase que dice para qué está reservado y sus lecturas, si las tiene. Leer un reservado de
+la línea base una vez lo saca para siempre de esa medida.
 
 **En ninguna de las dos pantallas aparece un WPM**: no hay comprensión medida que lo acompañe (doc. 00 P1).
 El lugar en el libro es un lugar y no un resultado, y el cuestionario del libro se cuenta en aciertos, nunca
@@ -1435,7 +1713,7 @@ cambiarlo; elegir cualquiera, aunque sea el mismo, lo pasa a `USER`.
 ## 7. Fixtures y calidad de la extracción
 
 Los fixtures de PDF están en `data/ingest-pdf/src/test/resources/fixtures/` y los de texto en
-`data/ingest-text/src/test/resources/fixtures/`, cada uno con su resultado esperado.
+`data/ingest-text/src/test/resources/fixtures/`, cada uno con su resultado esperado; los de EPUB, abajo.
 
 | Fixture | Qué pone a prueba |
 |---|---|
@@ -1483,6 +1761,46 @@ Tres tests los usan, y son de regresión, no de opinión:
   de progreso que lanza, y los tres cifrados de contraseña.
 
 Cuando un limpiador cambia, el diff muestra exactamente qué se ha roto.
+
+**Los fixtures de EPUB (fase 11)** están en `data/ingest-epub/src/test/resources/fixtures/`, cada uno con su
+`.expected.txt`, en el formato de `EditableText`, y su `.expected-styles.txt`, en el de `TextStylesCodec`
+(doc. 03 §2.1), con offsets del cuerpo. Su texto es de dominio público, a veces adaptado:
+
+| Fixture | Qué pone a prueba |
+|---|---|
+| `epub3-capitulos.epub` | §2.2 y §1.4. EPUB 3 con el `nav.xhtml` en el spine y un `nav` de `landmarks` que no es el índice. Tres capítulos (Cervantes, Galdós, Bécquer) con `<h1>`, subtítulos en cursiva, `em`, `strong` e `i` dentro de los párrafos, un `<hr>` como cambio de escena, un epígrafe en `<blockquote>` y un `<h2>` al que se llega por fragmento; las tres formas en que una entrada del índice encuentra su título; un documento `linear="no"` que no se lee. Serie de calibre con número 2, tres autores, y una `cover-image` que no es la primera imagen y gana a un `<meta name="cover">` viejo |
+| `epub2-ncx.epub` | EPUB 2 cuyo `toc.ncx` lleva el DOCTYPE de NISO, que no se descarga. Capítulos sin `<h…>`, así que los títulos salen del NCX; un nombre de fichero con `%20`; un «* * *» que es un cambio de escena sin texto; un editor que no entra entre los autores; idioma `es-ES`; y la portada por `<meta name="cover">`, que tampoco es la primera imagen |
+| `epub-notas.epub` | Las notas: llamadas de tres formas, un `<aside>`, un fichero de notas al final del spine, una figura, un script y párrafos ocultos y con `display:none`. Nada de eso se lee. Sin portada |
+| `epub-drm.epub` | Un capítulo cifrado con AES y el `rights.xml` de Adobe, junto a una fuente solo ofuscada: ilegible, con el motivo del DRM |
+
+**Se escriben, no se descargan.** Los genera `FixtureGenerator` (`src/test`) desde sus fuentes, en
+`fixtures/source/`, con un ZIP escrito a mano —todo almacenado, sin descriptores ni campos extra, nombres en
+UTF-8 y fecha fija—, así que la salida es la misma byte a byte. Se regeneran con
+
+```bash
+./gradlew :data:ingest-epub:testDebugUnitTest --tests '*FixtureGenerator*' -Plectio.regenerateFixtures
+```
+
+Tres tests los usan, como los de PDF:
+
+- **Los `.epub` son los del generador** (`FixturesMatchSourceTest`): cada uno tiene exactamente las
+  entradas que el generador produce de su fuente, en orden y byte a byte, con `mimetype` la primera y sin
+  comprimir. Tras cambiar una fuente hay que regenerar, o este test se pone en rojo.
+- **Los `.expected` describen su fuente** (`FixturesMatchExpectedTest`): el cuerpo de cada `.expected.txt`
+  es, letra a letra, el texto visible del XHTML de su fuente, leído con Jsoup por su cuenta y sin nada del
+  extractor, **menos lo marcado con `data-fuera`**; y cada título del esperado es un título de la fuente o
+  una etiqueta del índice, y están todos, en orden. Quien añada un fixture tiene que marcar con
+  `data-fuera=""` lo que no se lee.
+- **La cadena entera** (`EpubFixturesTest`, con Robolectric, que pone el `XmlPullParser` de Android): el
+  extractor con `DocumentComposer`, y otra vez por la revisión de la app con los nueve limpiadores, dan
+  exactamente los dos esperados de cada fixture; y además los capítulos de `SegmentPlanner` y las portadas.
+  Si falla, deja lo que salió en `build/ingest-epub/`.
+
+Además hay tests de cada pieza: en JVM, los de la conversión del HTML y las reglas del índice
+(`XhtmlReaderTest`, `BookLinesTest`, `HtmlTextTest`, `TocBranchesTest`), los del ZIP y sus topes
+(`EpubArchiveTest`, `EpubPathsTest`) y el olfateo de texto (`TextSnifferTest`); con Robolectric, los que
+tocan el analizador de XML (`EpubDocumentExtractorTest`, `EpubExtractorGuardsTest`, `EpubDrmTest`,
+`OpfPackageTest`, `EpubBookTest`).
 
 ### Métrica de calidad de la extracción
 

@@ -29,6 +29,7 @@ class ResearchBundleTest : StringSpec({
         lectioSchemaVersion = 8,
         timingSchemaVersion = 1,
         appVersionCode = 42,
+        strengthSchemaVersion = 1,
     )
 
     /** Lee el `.zip` de vuelta: nombre → contenido, en el orden en que están dentro. */
@@ -139,6 +140,42 @@ class ResearchBundleTest : StringSpec({
         withClue("ningún fichero de resúmenes, y el texto del resumen en ninguno") {
             files.keys.none { "summar" in it } shouldBe true
             files.values.none { "Las mareas suben y bajan" in it } shouldBe true
+        }
+    }
+
+    "las marcas del lector viajan con su cabecera y sin filas cuando no hay ninguna" {
+        // Las dos de la v12 (fase 11). Sin haber leído nada en páginas es la verdad, y tiene que distinguirse
+        // de «esta versión no las exportaba».
+        val files = read(pack()).toMap()
+
+        files.getValue("bookmarks.csv") shouldBe BookmarkCsv.HEADER.joinToString(",") + "\n"
+        files.getValue("highlights.csv") shouldBe HighlightCsv.HEADER.joinToString(",") + "\n"
+        withClue("y el diccionario las nombra y dice que no son una medida") {
+            files.getValue(ResearchBundle.README) shouldContain "bookmarks.csv"
+            files.getValue(ResearchBundle.README) shouldContain "highlights.csv"
+            files.getValue(ResearchBundle.README) shouldContain "Marcadores y subrayados (no son una medida)"
+        }
+    }
+
+    "con marcas, sus dos ficheros traen sus filas, y el esquema declara las columnas nuevas al final" {
+        val datos = ExportData(
+            bookmarks = listOf(FullExport.bookmark()),
+            highlights = listOf(FullExport.highlight(), FullExport.highlight().copy(id = "h2", note = null)),
+        )
+
+        val files = read(pack(datos)).toMap()
+
+        files.getValue("bookmarks.csv").lines().first() shouldBe BookmarkCsv.HEADER.joinToString(",")
+        files.getValue("bookmarks.csv").trimEnd('\n').lines().size shouldBe 2
+        withClue("la cita del subrayado lleva un salto de línea y va entera, entre comillas, en su celda") {
+            files.getValue("highlights.csv") shouldContain "\"La Luna tira del agua,\ndos veces al día.\""
+        }
+        withClue("las columnas nuevas de las sondas y del cuestionario están en el esquema, al final") {
+            val schema = Json.parseToJsonElement(files.getValue(ResearchBundle.SCHEMA))
+                .jsonObject.getValue("tables").jsonObject
+            schema.getValue("probes.csv").jsonArray.map { it.jsonPrimitive.content }.last() shouldBe "reread_in_pages"
+            schema.getValue("book_quizzes.csv").jsonArray.map { it.jsonPrimitive.content }.takeLast(2) shouldBe
+                listOf("scope", "chapter_segment_id")
         }
     }
 

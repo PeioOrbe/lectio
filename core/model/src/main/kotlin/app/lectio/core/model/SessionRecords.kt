@@ -347,7 +347,9 @@ data class SessionStepRecord(
          * su propio tipo; el modo 5 y el modo 1 como texto real (`ReaderViewModel.kindFor`,
          * `RecordConventionalBlock`)— extendida a los modos que todavía no escriben ninguno: el 6
          * es el campo visual y el 8 unas preguntas. La migración 6 → 7 usa la misma tabla, en SQL,
-         * para las sesiones sin fragmentos; `MigrationTest` comprueba que coinciden.
+         * para las sesiones sin fragmentos; `MigrationTest` comprueba que coinciden. La lectura en
+         * páginas del lector cómodo ([ReadingMode.COMFORT], fase 11) es texto real, que es también lo
+         * que le da el `ELSE` de esa tabla.
          */
         fun kindFor(mode: ReadingMode): BlockKind = when (mode) {
             ReadingMode.RSVP -> BlockKind.RSVP
@@ -361,6 +363,7 @@ data class SessionStepRecord(
             ReadingMode.ADAPTIVE,
             ReadingMode.SKIMMING,
             ReadingMode.CONVENTIONAL_PACED,
+            ReadingMode.COMFORT,
             -> BlockKind.REAL_TEXT
         }
 

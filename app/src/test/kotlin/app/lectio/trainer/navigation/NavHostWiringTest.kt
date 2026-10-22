@@ -92,6 +92,9 @@ private val SCREENS = listOf(
     // pregunta, la corrección y el recorte de la evidencia; y es otra pantalla porque no es una medida y no
     // escribe en ninguna sesión
     Screen("BookQuiz", "app.lectio.feature.comprehension.BookQuizRouteKt", "BookQuizRoute"),
+    // el lector en páginas (fase 11), en :feature:bookreader, el módulo 45: no es una condición de lectura ni
+    // una medida, así que no vive en :feature:reader, y su aislamiento lo vigila BookReaderIsolationTest
+    Screen("BookReader", "app.lectio.feature.bookreader.BookReaderRouteKt", "BookReaderRoute"),
     Screen("Settings", "app.lectio.feature.settings.SettingsRouteKt", "SettingsRoute"),
     Screen("Stats", "app.lectio.feature.stats.StatsRouteKt", "StatsRoute"),
     Screen("Profile", "app.lectio.feature.profile.ProfileRouteKt", "ProfileRoute"),
@@ -107,6 +110,18 @@ private val SCREENS = listOf(
     Screen("Experiments", "app.lectio.feature.experiments.ExperimentsRouteKt", "ExperimentsRoute"),
     Screen("ExperimentSetup", "app.lectio.feature.experiments.SetupRouteKt", "SetupRoute"),
     Screen("ExperimentRun", "app.lectio.feature.experiments.RunRouteKt", "RunRoute"),
+    // los cuatro de la fuerza (fase 12, capa B), en :feature:strength, el módulo 49 (provisional, G760); los
+    // registra StrengthNavigation.kt dentro de `lectioGraph`
+    Screen("Strength", "app.lectio.feature.strength.StrengthRouteKt", "StrengthRoute"),
+    Screen("StrengthRecording", "app.lectio.feature.strength.RecordingRouteKt", "RecordingRoute"),
+    Screen("StrengthStopped", "app.lectio.feature.strength.StoppedRouteKt", "StoppedRoute"),
+    Screen("StrengthPairing", "app.lectio.feature.strength.PairingRouteKt", "PairingRoute"),
+    // y los cuatro de lo que queda de una sesión (capa E, G825), en el mismo módulo: el panel no va a :feature:stats,
+    // que la fase 11 rehace (G763)
+    Screen("StrengthSessions", "app.lectio.feature.strength.SessionsRouteKt", "SessionsRoute"),
+    Screen("StrengthSessionLog", "app.lectio.feature.strength.SessionLogRouteKt", "SessionLogRoute"),
+    Screen("StrengthPanel", "app.lectio.feature.strength.StrengthPanelRouteKt", "StrengthPanelRoute"),
+    Screen("StrengthDiscs", "app.lectio.feature.strength.DiscsRouteKt", "DiscsRoute"),
 )
 
 /**

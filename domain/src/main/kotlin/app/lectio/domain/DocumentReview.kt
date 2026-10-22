@@ -1,5 +1,6 @@
 package app.lectio.domain
 
+import app.lectio.core.model.StyledHeading
 import app.lectio.core.model.TextGenre
 import app.lectio.engine.difficulty.TextMetrics
 import app.lectio.engine.difficulty.difficultyScore
@@ -13,6 +14,7 @@ import app.lectio.engine.ingest.EditableText
 import app.lectio.engine.ingest.ExtractionQuality
 import app.lectio.engine.ingest.ExtractionQualityReport
 import app.lectio.engine.ingest.PipelineResult
+import app.lectio.engine.ingest.StyleRemap
 import app.lectio.engine.ingest.cleaners.CharacterNormalizer
 import app.lectio.engine.tokenizer.LanguageProfile
 import app.lectio.engine.tokenizer.Tokenizer
@@ -44,7 +46,9 @@ data class ReviewSnapshot(
     val pipeline: PipelineResult,
     /**
      * El texto que se guardaría: el de la cadena o, si hay [ReviewChoices.editedText], el editado,
-     * con las notas y la bibliografía de la cadena.
+     * con las notas y la bibliografía de la cadena. Sus estilos (`ComposedText.styles`, G599) son los
+     * que se guardan con él: los de la cadena tal cual o, editado, los que sobreviven a la edición
+     * ([lostSpans]).
      */
     val composed: ComposedText,
     /** [composed] en el formato del editor, para abrirlo. */
@@ -60,6 +64,23 @@ data class ReviewSnapshot(
     val plan: SegmentPlan,
     /** Uniones dudosas sin aplicar (confianza < 0,7 y sin decisión): el «⚠ N uniones dudosas». */
     val pendingJoins: List<ChangedSpan>,
+    /**
+     * Cuántos tramos de estilo de la cadena —cursivas, negritas, citas y cambios de escena— se han
+     * perdido al editar a mano (G599): los de los párrafos que la edición cambió o quitó, que no se
+     * pueden recolocar. 0 sin texto editado. La revisión lo dice, porque sin esto se perderían sin que
+     * nadie lo viera: el formato solo se pinta en la lectura en páginas, no en la revisión.
+     *
+     * Los títulos no cuentan: el editor los escribe como líneas `#`, así que los del texto editado son
+     * los que quedan en él, y no se pierde ninguno que el usuario no haya quitado.
+     */
+    val lostSpans: Int = 0,
+    /**
+     * Los tramos que se perdieron al editar sin que se pueda decir que la edición los tocó: la edición era
+     * demasiado grande para emparejar los párrafos (`RemapResult.lostByCap`), y los suyos siguen en el texto
+     * editado con las mismas palabras. No se solapan con [lostSpans], y la revisión los dice aparte, sin
+     * achacarlos a los párrafos editados (revisión de la capa B, B21 y B27). 0 sin texto editado.
+     */
+    val lostSpansByCap: Int = 0,
 ) {
     /**
      * Si hay algo que guardar: la precondición de `ImportDocument.save`, que la pantalla comprueba
@@ -76,6 +97,13 @@ data class ReviewSnapshot(
  * ([StandardCleaning]), compone el texto, lo mide y lo trocea. Es Kotlin puro y no guarda nada: lo
  * guarda `ImportDocument.save`.
  *
+ * Los estilos salen de componer (G599) y no se tocan mientras el texto sea el de la cadena. Con el
+ * texto editado a mano, sus offsets ya no apuntan a lo mismo: se recolocan por párrafos con
+ * `StyleRemap` —los de un párrafo idéntico en los dos textos se desplazan, los de uno cambiado se
+ * pierden y se cuentan en [ReviewSnapshot.lostSpans], y los que no se pudieron emparejar porque la
+ * edición era demasiado grande, aparte, en [ReviewSnapshot.lostSpansByCap]— y los títulos son los que el
+ * editor dejó, que son los que dan los capítulos.
+ *
  * [evaluate] es CPU pura y puede tardar en un libro entero: quien lo llama lo hace fuera del hilo
  * principal. Todo lo que hace es lineal en el tamaño del documento (la cadena, la composición, el
  * tokenizador, las medidas y el troceado), y la cadena de la última llamada se reutiliza si solo
@@ -87,6 +115,7 @@ data class ReviewSnapshot(
  * sirven a nadie. La etapa más larga que no se puede interrumpir es la cadena de limpiadores, que son
  * funciones puras del motor; el troceado sí se interrumpe segmento a segmento ([SegmentPlanner]).
  */
+@Suppress("LongParameterList") // lo que trajo el extractor y lo que eligió quien importa, cada uno por su nombre
 class DocumentReview(
     val extracted: DocumentModel,
     /** Lo que se sabía del fichero al abrirlo; null en un texto que no viene de un fichero. */
@@ -96,6 +125,11 @@ class DocumentReview(
     val pages: Set<Int>?,
     private val profile: LanguageProfile,
     private val chunkConfig: ChunkConfig,
+    /**
+     * La portada que trajo el extractor (G593), tal como venía en el libro; null si no trajo ninguna. La
+     * revisión no la mira: la guarda `ImportDocument.save` con el texto.
+     */
+    val cover: CoverImage? = null,
 ) {
     /** La cadena de la última evaluación, con las decisiones que la produjeron. */
     @Volatile
@@ -105,11 +139,8 @@ class DocumentReview(
         val pipeline = pipelineFor(choices)
         currentCoroutineContext().ensureActive()
         val fromPipeline = DocumentComposer.compose(pipeline.cleaned)
-        val composed = choices.editedText?.let { edited ->
-            // el editor no pasa por la cadena: lo que se escribe a mano se normaliza igual (§3.1)
-            EditableText.parse(normalizeLines(edited))
-                .copy(footnotes = fromPipeline.footnotes, bibliography = fromPipeline.bibliography)
-        } ?: fromPipeline
+        val edited = choices.editedText?.let { editedComposition(it, fromPipeline) }
+        val composed = edited?.composed ?: fromPipeline
         currentCoroutineContext().ensureActive()
         val body = composed.body
         val tokens = Tokenizer(profile).tokenize(body)
@@ -130,6 +161,8 @@ class DocumentReview(
             plan = SegmentPlanner.plan(composed, tokens, profile.lexicon, chunkConfig),
             pendingJoins = pipeline.step(CleanerIds.HYPHENATION)?.result?.changed.orEmpty()
                 .filter { !it.applied && it.key !in choices.hyphenDecisions },
+            lostSpans = edited?.lostSpans ?: 0,
+            lostSpansByCap = edited?.lostByCap ?: 0,
         )
     }
 
@@ -147,7 +180,44 @@ class DocumentReview(
         val result: PipelineResult,
     )
 
+    /**
+     * El texto editado ya compuesto, con sus estilos, y cuántos tramos de la cadena se perdieron: por la
+     * edición ([lostSpans]) y por el tope del emparejamiento ([lostByCap]).
+     */
+    private class EditedComposition(
+        val composed: ComposedText,
+        val lostSpans: Int,
+        val lostByCap: Int,
+    )
+
     private companion object {
+        /**
+         * El texto editado a mano, con las notas y la bibliografía de la cadena, que no pasan por el editor,
+         * y con los estilos de la cadena que sobreviven a la edición.
+         *
+         * Los tramos se recolocan con [StyleRemap] sin los títulos, para que [EditedComposition.lostSpans]
+         * cuente solo cursivas, negritas, citas y cambios de escena; los títulos son los del texto editado,
+         * que el editor escribe como líneas `#`. Recolocar los de la cadena daría uno que el usuario borró
+         * —si el párrafo que lo sigue es idéntico— o tiraría uno que dejó —si lo cambió—, y los capítulos,
+         * que salen de los títulos del texto editado, no casarían con los del lector.
+         */
+        fun editedComposition(
+            edited: String,
+            fromPipeline: ComposedText,
+        ): EditedComposition {
+            // el editor no pasa por la cadena: lo que se escribe a mano se normaliza igual (§3.1)
+            val parsed = EditableText.parse(normalizeLines(edited))
+            val spansOnly = fromPipeline.styles.copy(headings = emptyList())
+            val remap = StyleRemap.remap(spansOnly, fromPipeline.body, parsed.body)
+            val headings = parsed.headings.mapNotNull { StyledHeading.orNull(it.text, it.level, it.bodyOffset) }
+            val composed = parsed.copy(
+                footnotes = fromPipeline.footnotes,
+                bibliography = fromPipeline.bibliography,
+                styles = remap.styles.copy(headings = headings),
+            )
+            return EditedComposition(composed, remap.lostSpans, remap.lostByCap)
+        }
+
         /**
          * Cada línea del texto editado por [CharacterNormalizer], como la cadena hace con cada línea
          * del documento. Son párrafos y no renglones cortados: el guion blando final no se conserva.

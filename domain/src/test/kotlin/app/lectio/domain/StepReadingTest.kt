@@ -205,7 +205,7 @@ class StepReadingTest : StringSpec({
 
             val leaving = StepWorld()
             val closed = StepPlans.session().copy(endedAt = leaving.clock.instant())
-            leaving.lateFragment { leaving.sessions.close(closed) }
+            leaving.lateFragment { leaving.sessions.close(closed, addToTotals = true) }
             withClue("la sesión sigue cerrada: si se reabriera, el barrido la sumaría otra vez al perfil") {
                 leaving.sessions.get(StepPlans.SESSION) shouldBe closed
             }
@@ -426,6 +426,16 @@ class StepReadingTest : StringSpec({
             jittery.sessions.updateStep(jittery.step(StepPlans.RSVP).copy(timingValid = false))
             withClue("un paso con el timing no válido queda fuera aunque se leyera entero") {
                 jittery.completeStep()(StepPlans.SESSION, StepPlans.RSVP, completed = true).excludedFromAnalysis
+                    .shouldBeTrue()
+            }
+
+            val inPages = StepWorld()
+            inPages.plan()
+            inPages.read(StepPlans.RSVP)
+            // ningún plan programa hoy un paso en páginas, pero la regla es una sola con la de la sesión
+            inPages.sessions.updateStep(inPages.step(StepPlans.RSVP).copy(mode = ReadingMode.COMFORT))
+            withClue("un paso en páginas queda fuera aunque se leyera entero y válido: no es una medida (G577)") {
+                inPages.completeStep()(StepPlans.SESSION, StepPlans.RSVP, completed = true).excludedFromAnalysis
                     .shouldBeTrue()
             }
 

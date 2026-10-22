@@ -21,6 +21,10 @@ import java.time.Instant
  * editor, las páginas elegidas— no se guardaba, y es irrecuperable porque el fichero original no se
  * copia (docs/10 §28a). Con las dos fórmulas que lo miden va su identificador, como con `lexiconId`:
  * las dos son conjeturas que van a recalibrarse ([app.lectio.core.model.ImportProvenance]).
+ *
+ * Versión 12 (fase 11): la serie de un EPUB, [series] y [seriesIndex]. Las marcas y los subrayados
+ * cuelgan del texto en sus propias tablas ([BookmarkEntity], [HighlightEntity]), y los estilos van con
+ * el cuerpo en `filesDir`, no aquí (G591).
  */
 @Entity(
     tableName = "text",
@@ -133,4 +137,15 @@ data class TextEntity(
      * que tuvieron páginas y no se sabe cuáles. Sin `defaultValue`, como las columnas de la v3.
      */
     val pageMap: String? = null,
+
+    // --- serie (v12, fase 11) ---
+    /**
+     * La serie del libro tal como la declara su EPUB; null = sin serie conocida (G592). En las filas
+     * anteriores a la v12 el nulo es **el hecho** y no un centinela que esconda un valor: hasta la v12
+     * ninguna importación leía series, así que de ningún texto se conocía. Sin `defaultValue`, como
+     * [pageMap].
+     */
+    val series: String? = null,
+    /** El número dentro de [series] (1, 2, 2,5…); null sin serie o si el libro no lo dice. */
+    val seriesIndex: Double? = null,
 )

@@ -3,7 +3,7 @@
 # repositorios el 17-09-2026; ninguna está puesta de memoria.
 #
 # Regla: aquí solo entra lo que algún módulo usa ya o va a usar en la fase en curso. Lo
-# que necesiten fases posteriores —Jsoup (fase 9, con el EPUB), MediaPipe (fase 9)— entra
+# que necesiten fases posteriores —MediaPipe (fase 9), que no llegó a entrar— entra
 # en su fase, con la versión que sea estable ese día.
 #
 # Una sola excepción, y va dicha donde está: **Vico** entró en la fase 7 para el dashboard y
@@ -18,14 +18,14 @@
 
 # ── Build ────────────────────────────────────────────────────────────────────────────
 agp = "9.4.1"
-kotlin = "2.4.20"
+kotlin = "2.4.21"
 ksp = "2.3.12"
 hilt = "2.60.1"
 protobufPlugin = "0.10.0"
-androidJunit5 = "2.0.1"
+androidJunit5 = "2.0.2"
 detekt = "1.23.8"
 ktlint = "14.2.0"
-kover = "0.9.9"
+kover = "0.9.11"
 roborazzi = "1.75.0"
 
 # ── Plataforma (docs/10 §7a: minSdk 26) ──────────────────────────────────────────────
@@ -52,18 +52,34 @@ androidxHilt = "1.4.0"
 # WorkManager (fase 7): las sondas de retención de docs/06 §7 son citas a 24 h y 7 días, y eso
 # es trabajo diferido del sistema, no una corrutina que muere con el proceso.
 androidxWork = "2.12.0"
+# CameraX (fase 12, comprobada en Google Maven el 16-10-2026): la cámara frontal de la tableta para el
+# registro de fuerza (docs/09 G800). Todo el grupo `androidx.camera` se publica junto: una sola clave.
+androidxCamera = "1.6.2"
 
 # ── Kotlin y kotlinx ─────────────────────────────────────────────────────────────────
 coroutines = "1.11.0"
 serialization = "1.11.0"
 datetime = "0.8.0"
+
+# ── Red (fase 12, comprobada en Maven Central el 16-10-2026) ─────────────────────────
+# OkHttp, el cliente del servicio del PC de la fuerza: WebSocket y peticiones (docs/09 G802). Solo lo
+# usa :data:strength-remote, y su `okhttp-android` trae su propio INTERNET, que la guarda de la regla 7
+# admite solo junto a ese módulo (NetworkPermissionOriginTest). Apache-2.0; lleva dentro la lista de
+# sufijos públicos, MPL-2.0 (THIRD_PARTY.md).
+okhttp = "5.5.0"
 protobuf = "4.36.2"
 
 # ── Ingesta (fase 2, comprobadas en Maven Central el 19-09-2026) ─────────────────────
 # PdfBox-Android: la última es de enero de 2023, sobre PDFBox 2.0.27 (docs/10 §59d). Apache-2.0.
 pdfboxAndroid = "2.0.27.0"
-# commonmark-java, para el Markdown (docs/05 §2.3). BSD-2-Clause. Jsoup no entra hasta el EPUB (fase 9).
-commonmark = "0.30.0"
+# commonmark-java, para el Markdown (docs/05 §2.3). BSD-2-Clause.
+commonmark = "0.30.1"
+# Jsoup (fase 11, comprobada en Maven Central el 16-10-2026), para el XHTML de los EPUB: lo que se lee de
+# un capítulo, sus cursivas y sus citas (docs/05 §2.2, G598, G600). MIT. La 1.21.1 y no la última (1.23.2)
+# porque es la que fija G600. Solo la usa :data:ingest-epub, y solo para analizar bytes del ZIP: sabe abrir
+# conexiones, y la guarda de NetworkPermissionOriginTest vigila que nadie lo haga (regla 7). Su única
+# dependencia, jspecify, es `provided`: no viaja en el APK.
+jsoup = "1.21.1"
 
 # ── Gráficos (fase 7, comprobada en Maven Central el 25-09-2026) ─────────────────────
 # **SIN USAR desde el 26-09-2026, y ningún módulo la declara.** Entró el 25-09-2026 para el
@@ -127,6 +143,13 @@ protobuf-protoc = { module = "com.google.protobuf:protoc", version.ref = "protob
 
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "androidxWork" }
 
+# La cámara de la fuerza (fase 12): el núcleo y su implementación sobre Camera2 en :data:strength; el
+# encuadre de Compose (`CameraXViewfinder`) en :feature:strength.
+androidx-camera-core = { module = "androidx.camera:camera-core", version.ref = "androidxCamera" }
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "androidxCamera" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "androidxCamera" }
+androidx-camera-compose = { module = "androidx.camera:camera-compose", version.ref = "androidxCamera" }
+
 # ── Inyección de dependencias (docs/10 §16a) ─────────────────────────────────────────
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
@@ -148,6 +171,11 @@ pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbo
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 commonmark-ext-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
 commonmark-ext-yaml-front-matter = { module = "org.commonmark:commonmark-ext-yaml-front-matter", version.ref = "commonmark" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+
+# ── Red (fase 12) ─────────────────────────────────────────────
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }
 
 # ── Gráficos ─────────────────────────────────────────────────────────────────────────
 # Sin usar desde el 26-09-2026: ningún `build.gradle.kts` la declara. El motivo, arriba con su

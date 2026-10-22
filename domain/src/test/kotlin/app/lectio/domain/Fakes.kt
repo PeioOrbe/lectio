@@ -7,6 +7,7 @@ import app.lectio.core.model.BlockSegmentRecord
 import app.lectio.core.model.DelayBucket
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.PresentationSampleRecord
+import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
 import app.lectio.core.model.SegmentKind
 import app.lectio.core.model.SessionOrigin
@@ -227,12 +228,17 @@ class FakeSessionRepository(
     }
 
     /**
-     * Como la transacción de Room: decide la fila guardada, y sin fila del perfil no se toca nada. Pasa
-     * por [update], que escribe también el paso 0 de una `READING`, como `SessionDao.closeMirrored`.
+     * Como la transacción de Room: decide la fila guardada, y si hay que sumar y no hay fila del perfil no
+     * se toca nada. Con [addToTotals] en false —la sesión del lector cómodo (G578)— cierra sin sumar y no
+     * mira el perfil, como `SessionDao.closeWith`. Pasa por [update], que escribe también el paso 0 de una
+     * `READING`, como `SessionDao.closeMirrored`.
      */
-    override suspend fun close(closed: SessionRecord): Boolean {
+    override suspend fun close(
+        closed: SessionRecord,
+        addToTotals: Boolean,
+    ): Boolean {
         val wasOpen = sessions.value[closed.id]?.isOpen == true
-        if (wasOpen) profiles.addClosedSession(closed)
+        if (wasOpen && addToTotals) profiles.addClosedSession(closed)
         update(closed)
         return wasOpen
     }
@@ -266,6 +272,9 @@ class FakeSessionRepository(
     override suspend fun openBefore(before: Instant): List<SessionRecord> =
         sessions.value.values.filter { it.isOpen && lastActivity(it).isBefore(before) }
 
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> =
+        sessions.value.values.filter { it.isOpen && it.appVersionCode != appVersionCode }
+
     override fun observeAll(): Flow<List<SessionRecord>> =
         sessions.map { it.values.sortedByDescending { s -> s.startedAt } }
 
@@ -273,9 +282,12 @@ class FakeSessionRepository(
         .filter { it.plannedBy == SessionOrigin.LEVEL_PROGRAM && it.levelId == levelId }
         .sortedBy { it.startedAt }
 
+    /** Como la consulta de Room desde la v12: sin las del lector cómodo, que nunca dejan ajuste (G578). */
     override suspend fun closedWithoutOutcome(): List<SessionRecord> {
         val applied = adaptive?.allUpdates().orEmpty().map { it.sessionId }.toSet()
-        return sessions.value.values.filter { !it.isOpen && it.id !in applied }.sortedBy { it.startedAt }
+        return sessions.value.values
+            .filter { !it.isOpen && it.id !in applied && it.mode != ReadingMode.COMFORT }
+            .sortedBy { it.startedAt }
     }
 
     override fun observeOfText(textId: String): Flow<List<SessionRecord>> = sessions.map { all ->
@@ -291,6 +303,13 @@ class FakeSessionRepository(
     override fun observeReadingsOf(textId: String): Flow<List<SessionStepRecord>> = steps.map { all ->
         all.values.filter { it.textId == textId && it.startedAt != null }
             .sortedWith(compareByDescending<SessionStepRecord> { it.startedAt }.thenByDescending { it.stepIndex })
+    }.distinctUntilChanged()
+
+    /** Como `SessionDao.comfortActiveMillisOf`: el tiempo activo de los pasos `COMFORT` del texto ya `DONE`. */
+    override fun observeComfortActiveMillis(textId: String): Flow<Long> = steps.map { all ->
+        all.values
+            .filter { it.textId == textId && it.mode == ReadingMode.COMFORT && it.status == StepStatus.DONE }
+            .sumOf { it.activeMillis }
     }.distinctUntilChanged()
 
     /**

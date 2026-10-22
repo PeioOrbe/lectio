@@ -15,57 +15,144 @@
 <resources>
 
     <!--
-      Los glifos de los controles son recursos, como los de los ajustes (`settings_chevron_open`):
-      no hay biblioteca de iconos en el proyecto y una cadena literal en la interfaz no pasa la
-      revisión. Su descripción para TalkBack va aparte (docs/07 §10).
+      La lista (docs/05 §6, capa E de la fase 11, las maquetas «Biblioteca en lista» y «El corpus aparte»). Dice
+      dónde va cada libro, que es un sitio y no un resultado: ningún WPM (CLAUDE.md, regla 2).
     -->
-    <string name="library_glyph_clear">×</string>
-    <string name="library_glyph_read">✓</string>
-
-    <!-- lista (docs/05 §6) -->
+    <string name="library_tab_books">Libros</string>
+    <string name="library_tab_authors">Autores</string>
+    <string name="library_tab_series">Series</string>
+    <string name="library_tab_corpus">Corpus</string>
     <string name="library_search">Buscar por título o autor</string>
+    <string name="library_search_open">Buscar</string>
+    <string name="library_search_close">Cerrar la búsqueda</string>
     <string name="library_search_clear">Borrar la búsqueda</string>
-    <string name="library_filters_show">Filtros</string>
-    <string name="library_filters_hide">Ocultar los filtros</string>
-    <string name="library_filter_unfinished">Sin terminar</string>
+    <!-- El campo de búsqueda de la tableta, en la barra (G662): la lupa ya dice que es una búsqueda. -->
+    <string name="library_search_short">Título o autor</string>
+    <!-- La ficha al lado, en la tableta, sin ningún libro elegido (G659). -->
+    <string name="library_pick_book">Elige un libro</string>
+    <!-- «Filtrar» (G662): géneros y dificultad, sin orden; los estantes son los chips. -->
+    <string name="library_filter">Filtrar</string>
+    <string name="library_filter_active">Filtrar (hay filtros puestos)</string>
     <string name="library_filters_clear">Quitar los filtros</string>
     <string name="library_filters_genres">Géneros</string>
     <string name="library_filters_difficulty">Dificultad</string>
-    <string name="library_empty">La biblioteca está vacía. Importa un archivo o pega un texto para empezar a leer.</string>
-    <string name="library_no_matches">Ningún texto coincide.</string>
-    <string name="library_add">Añadir un texto</string>
-    <string name="library_import_file">Importar un archivo</string>
-    <string name="library_paste_text">Pegar un texto</string>
+
+    <!-- Los estantes (G641, G642): en el móvil con su cuenta, en la tableta sin ella y con «Todos». -->
+    <string name="library_shelf_reading">Leyendo</string>
+    <string name="library_shelf_to_read">Por leer</string>
+    <string name="library_shelf_read">Leídos</string>
+    <string name="library_shelf_all">Todos</string>
+    <string name="library_shelf_count">%1$s · %2$d</string>
+
+    <!--
+      Dónde va cada libro (G643), con la misma regla que la ficha: el capítulo como ordinal entre los que tienen
+      título, o el porcentaje del marcador; con trozos leídos detrás del marcador, cuántos trozos (library_progress) y
+      no un sitio. De un libro leído, el mes de su última lectura, que no es el día en que se terminó.
+    -->
+    <string name="library_where_chapter">Cap. %1$d de %2$d</string>
+    <string name="library_where_chapter_spoken">Capítulo %1$d de %2$d</string>
+    <string name="library_where_finished">Última lectura en %1$s</string>
+    <string name="library_where_read">Leído</string>
+    <string name="library_when_today">Hoy</string>
+    <string name="library_when_yesterday">Ayer</string>
+    <plurals name="library_when_days">
+        <item quantity="one">Hace %d día</item>
+        <item quantity="other">Hace %d días</item>
+    </plurals>
+    <!-- «Sin serie» solo en un EPUB (G645): un PDF o un texto pegado no tienen dónde decirla (G592). -->
+    <string name="library_no_series">Sin serie</string>
     <string name="library_finished">Terminado</string>
-    <string name="library_no_chunks">Sin trocear todavía</string>
     <!--
       Un texto de la fase 1 leído de una vez: tiene una sesión completada sin trozo. Decirlo así, y
-      no «0 de N trozos» ni «Sin terminar», es lo que pide el dominio (`readWholeBeforeChunks`).
+      no «0 de N trozos», es lo que pide el dominio (`readWholeBeforeChunks`).
     -->
     <string name="library_read_before_chunks">Leído entero antes de que existieran los trozos</string>
-    <string name="library_read_before_chunks_hint">Se leyó de una vez, cuando la app no troceaba los textos. Ningún trozo cuenta como leído todavía, así que sigue apareciendo entre los que están sin terminar.</string>
-    <string name="library_last_read_today">Leído hoy</string>
-    <string name="library_last_read_date">Leído el %1$s</string>
-    <string name="library_never_read">Sin leer</string>
-    <string name="library_cover">Portada de «%1$s»</string>
-    <string name="library_difficulty">Dificultad: %1$s</string>
-    <plurals name="library_last_read_days">
-        <item quantity="one">Leído hace %d día</item>
-        <item quantity="other">Leído hace %d días</item>
-    </plurals>
     <!-- Concuerda con el total, que es el que manda: «0 de 1 trozo», «4 de 12 trozos». -->
     <plurals name="library_progress">
         <item quantity="one">%1$d de %2$d trozo</item>
         <item quantity="other">%1$d de %2$d trozos</item>
     </plurals>
 
+    <!-- «Autores» y «Series» (G646): un grupo se abre dentro de su pestaña. -->
+    <plurals name="library_book_count">
+        <item quantity="one">%d libro</item>
+        <item quantity="other">%d libros</item>
+    </plurals>
+    <string name="library_group_back">Volver a %1$s</string>
+
+    <!--
+      «Corpus» (G647): la comprensión es la de la primera lectura, y solo si fue ella la que terminó el texto; si no,
+      «sin medir». Un reservado (G668) dice para qué medida y no se mide desde aquí (regla 8). «Medir» solo en uno sin
+      empezar: en uno empezado o leído, la ficha ya no propone ninguna primera lectura, y el botón dice «Ver».
+    -->
+    <string name="library_corpus_intro">Los textos con los que se mide. Se leen trozo a trozo, con sus preguntas, y no se abren en páginas. La cifra de cada uno es la comprensión de su primera lectura.</string>
+    <string name="library_corpus_meta">%1$s · %2$s</string>
+    <string name="library_corpus_unread">sin leer</string>
+    <string name="library_corpus_started">empezado</string>
+    <string name="library_corpus_read">leído · comprensión %1$s</string>
+    <string name="library_corpus_reserved">reservado</string>
+    <string name="library_corpus_for_baseline">Para la línea base</string>
+    <string name="library_corpus_for_transfer">Para la transferencia</string>
+    <string name="library_corpus_for_unknown">Reservado</string>
+    <string name="library_corpus_measure">Medir</string>
+    <string name="library_corpus_open">Ver</string>
+
+    <!-- Los vacíos van dentro de su pestaña (G674): las pestañas siguen y el corpus se puede abrir. -->
+    <string name="library_empty">Todavía no hay ningún libro tuyo. Importa un archivo, pega un texto o vigila una carpeta de este dispositivo.</string>
+    <string name="library_empty_shelf">Ningún libro en «%1$s».</string>
+    <string name="library_no_matches_books">Ningún libro coincide.</string>
+    <string name="library_no_matches_authors">Ningún autor coincide.</string>
+    <string name="library_no_matches_series">Ninguna serie coincide.</string>
+    <string name="library_no_matches_corpus">Ningún texto del corpus coincide.</string>
+    <string name="library_no_authors">Ningún libro tiene autor.</string>
+    <string name="library_no_series_any">Ningún libro tiene serie.</string>
+
+    <!-- «Añadir» -->
+    <string name="library_add">Añadir</string>
+    <string name="library_add_title">Añadir a la biblioteca</string>
+    <string name="library_import_file">Importar un archivo</string>
+    <string name="library_paste_text">Pegar un texto</string>
+
+    <!--
+      La carpeta vigilada (G615, G648–G651): se elige con el selector del sistema y solo se lee, sin red ni permiso de
+      almacenamiento (regla 7). Se mira al abrir la biblioteca y, al volver a ella, si hace un rato de la última vez
+      (G673). Nada se importa sin pedirlo, y todo pasa por la revisión. El tope de library_watched_truncated es el de
+      FolderWalk.MAX_ENTRIES en :data:library: si cambia allí, cambia aquí.
+    -->
+    <string name="library_watch_folder">Vigilar una carpeta…</string>
+    <string name="library_watch_change">Cambiar la carpeta vigilada («%1$s»)</string>
+    <string name="library_watch_change_unnamed">Cambiar la carpeta vigilada</string>
+    <string name="library_watch_forget">Dejar de vigilar</string>
+    <string name="library_watch_hint">Lectio mira la carpeta al abrir la biblioteca y avisa de los libros nuevos. No importa ninguno hasta que se lo pidas.</string>
+    <plurals name="library_watched_fresh">
+        <item quantity="one">%1$d libro nuevo en «%2$s»</item>
+        <item quantity="other">%1$d libros nuevos en «%2$s»</item>
+    </plurals>
+    <string name="library_watched_fresh_note">Tu carpeta vigilada. Se importan pasando por la revisión.</string>
+    <string name="library_watched_truncated">Se miraron las primeras 2.000 entradas de tu carpeta.</string>
+    <string name="library_watched_view">Ver</string>
+    <string name="library_watched_lost">Lectio ya no puede leer tu carpeta vigilada</string>
+    <string name="library_watched_lost_note">Elígela otra vez para seguir vigilándola.</string>
+    <string name="library_watched_choose_again">Elegir</string>
+    <string name="library_watched_sheet_title">Libros nuevos en tu carpeta</string>
+    <string name="library_watched_sheet_note">Descartar uno lo quita de este aviso; el archivo sigue en tu carpeta.</string>
+    <string name="library_watched_none">No queda ningún libro nuevo.</string>
+    <string name="library_watched_import">Importar</string>
+    <string name="library_watched_dismiss">Descartar</string>
+    <string name="library_watched_dismiss_all">Descartar todos</string>
+    <string name="library_folder_refused">El sistema no dio permiso para leer esa carpeta, así que no se vigila.</string>
+    <string name="library_folder_failed">No se pudo guardar el cambio de la carpeta vigilada.</string>
+    <string name="library_folder_no_picker">Este móvil no tiene un selector de carpetas con el que elegirla.</string>
+    <string name="library_watched_not_saved">No se pudo guardar que lo descartaste: sigue en el aviso.</string>
+
     <!-- ficha del texto (docs/05 §6, docs/10 §70d) -->
     <string name="library_detail_missing">Ese texto ya no está en la biblioteca.</string>
     <string name="library_detail_failed">No se pudo abrir la ficha de este texto.</string>
     <string name="library_detail_genre">Género</string>
-    <string name="library_detail_genre_value">Género: %1$s</string>
-    <string name="library_detail_source_value">Origen: %1$s</string>
     <string name="library_detail_genre_change">Cambiar el género</string>
+    <!-- Los enlaces de la cabecera (G661), dichos a TalkBack: llevan a la biblioteca en ese autor o esa serie. -->
+    <string name="library_detail_author_link">Ver sus libros en la biblioteca</string>
+    <string name="library_detail_series_link">Ver la serie en la biblioteca</string>
     <string name="library_detail_genre_suggested">Lo propuso la app a partir de las medidas del texto. Si eliges uno, se guarda como tuyo.</string>
     <string name="library_source_pasted">Pegado</string>
     <string name="library_source_txt">TXT</string>
@@ -79,25 +166,22 @@
       importación, y con una copia por módulo el mismo aviso de docs/05 §7 tenía dos redacciones
       distintas en inglés y la cifra en dos unidades.
     -->
-    <string name="library_continue_in_chapter">Seguir: %1$s · trozo %2$d de %3$d</string>
-    <string name="library_continue">Seguir: trozo %1$d de %2$d</string>
     <string name="library_repeat">Repetir el trozo %1$d</string>
     <string name="library_repeat_hint">Repetir un trozo no cuenta como trozo nuevo: el progreso no cambia.</string>
     <!--
-      Leer de corrido (fase 9), solo en un texto propio: «Seguir leyendo» no nombra ningún trozo porque el
-      lector lo elige por el marcador, y debajo va el lugar del libro (book_place_*, en :core:i18n). Es un
-      lugar, no un resultado: ningún WPM.
+      Los dos botones de un texto propio (capa E de la fase 11, G652): «Seguir leyendo» abre las páginas y
+      «Entrenar», el RSVP de corrido, los dos en el marcador; ninguno nombra un trozo. Con el libro terminado
+      queda «Leer en páginas», que abre en «Fin» (G663). Leer en páginas no es una condición de lectura ni una
+      medida (G577), así que no enseña ningún WPM.
     -->
     <string name="library_continue_reading">Seguir leyendo</string>
     <string name="library_start_reading">Empezar a leer</string>
-    <string name="library_continue_reading_hint">De corrido: al acabar un trozo empieza el siguiente, sin resumen ni preguntas entre uno y otro. Para medir la comprensión, abre un trozo de la lista.</string>
+    <string name="library_detail_train">Entrenar</string>
+    <string name="library_detail_buttons_note">«Seguir leyendo» abre las páginas del libro; «Entrenar», el RSVP de corrido. Los dos siguen en la misma palabra.</string>
+    <string name="library_detail_buttons_note_start">«Empezar a leer» abre las páginas del libro; «Entrenar», el RSVP de corrido. Los dos empiezan en la misma palabra.</string>
+    <string name="library_read_in_pages">Leer en páginas</string>
     <string name="library_read">Leer</string>
     <string name="library_chapters">Capítulos</string>
-    <string name="library_chunks">Trozos</string>
-    <string name="library_chunk">Trozo %1$d</string>
-    <string name="library_chunk_read">Leído</string>
-    <string name="library_expand">Desplegar «%1$s»</string>
-    <string name="library_collapse">Plegar «%1$s»</string>
     <string name="library_notes">Notas al pie (%1$d)</string>
     <string name="library_notes_hint">Se apartaron al importar: se consultan aquí y no entran en la lectura ni en el recuento de palabras.</string>
     <string name="library_notes_empty">No hay ninguna nota guardada de este texto.</string>
@@ -117,6 +201,88 @@
     <string name="library_back_to_library">Volver a la biblioteca</string>
 
     <!--
+      La cabecera de la ficha (G652, G675): «EPUB · 48.300 palabras · 18 capítulos» y «Narrativa · Media». El punto
+      medio separa datos en una línea, como en el resto de la app. El género es el enlace al selector y la dificultad
+      lleva debajo su nota 🟦 (difficulty_composite_note, en :core:i18n).
+    -->
+    <string name="library_detail_more">Más opciones</string>
+    <string name="library_detail_facts">%1$s · %2$s</string>
+    <string name="library_detail_facts_chapters">%1$s · %2$s · %3$s</string>
+    <plurals name="library_detail_chapter_count">
+        <item quantity="one">%d capítulo</item>
+        <item quantity="other">%d capítulos</item>
+    </plurals>
+    <string name="library_detail_series_index">%1$s · %2$s</string>
+    <string name="library_detail_difficulty_after">· %1$s</string>
+    <!--
+      La línea de progreso bajo la cabecera (G643): el capítulo o la página del lugar a la izquierda y su porcentaje a
+      la derecha. Es un sitio del libro, por palabras, y no un resultado: ningún WPM. Con trozos leídos detrás del
+      marcador, lo leído en trozos y no el sitio (P1). Concuerda con el total, como library_progress.
+    -->
+    <string name="library_detail_place_page">Página %1$d de %2$d</string>
+    <string name="library_detail_percent">%1$d&#160;%%</string>
+    <plurals name="library_detail_chunks_read">
+        <item quantity="one">%1$d de %2$d trozo leído</item>
+        <item quantity="other">%1$d de %2$d trozos leídos</item>
+    </plurals>
+
+    <!-- Las pestañas de un texto propio troceado (G653): siempre las cuatro y en este orden. -->
+    <string name="library_detail_tab_marks">Marcas · %1$d</string>
+    <string name="library_detail_tab_marks_plain">Marcas</string>
+    <string name="library_detail_tab_questions">Preguntas</string>
+    <string name="library_detail_tab_measure">Medir</string>
+
+    <!--
+      «Capítulos» (G654): abrir uno es un salto en las páginas, que no cambia dónde sigues; leer allí algo que no se
+      había leído, sí. El tramo
+      sin título se llama como en el índice del lector (book_untitled_start, en :core:i18n). El tiempo leído en
+      páginas (G656) es tiempo y nunca palabras ni una velocidad (regla 2), hacia abajo, y con cero no sale.
+    -->
+    <string name="library_chapter_read">Leído</string>
+    <string name="library_chapter_here">Estás aquí</string>
+    <string name="library_chapter_open">Abrir en páginas</string>
+    <string name="library_chapters_note">Abrir un capítulo no cambia dónde sigues; leer allí algo que no habías leído, sí. «Seguir leyendo» vuelve adonde lo dejaste.</string>
+    <string name="library_chapters_none">Este texto no tiene capítulos con título.</string>
+    <string name="library_pages_time">Leído en páginas: %1$s</string>
+    <string name="library_pages_time_note">Leer en páginas no es una medida: no cuenta como entrenamiento ni mueve tu nivel.</string>
+    <string name="library_duration_under_minute">menos de 1 min</string>
+    <string name="library_duration_minutes">%1$d min</string>
+    <string name="library_duration_hours">%1$d h</string>
+    <string name="library_duration_hours_minutes">%1$d h %2$d min</string>
+
+    <!-- «Marcas» (G655): las filas son las del lector; sin el cuerpo no se inventan sitios. -->
+    <string name="library_marks_body_missing">Falta el texto del libro en el móvil: reimpórtalo para ver dónde está cada marca.</string>
+    <string name="library_marks_unreadable">No se pudieron leer las marcas de este libro.</string>
+
+    <!--
+      «Preguntas» (G670): con la oferta leída y sin tarjeta que enseñar, la primera si la función está apagada y la
+      segunda si el texto no se envía al modelo (uno quitado), que no dice «apagada» porque encenderla no cambiaría
+      nada; si la oferta no se pudo leer, la tercera, que no dice que no haya.
+    -->
+    <string name="library_questions_off">Sin preguntas del libro. Las escribe un modelo en tu PC, y la función está apagada: se enciende en Ajustes → Avanzado / experimental.</string>
+    <string name="library_questions_not_eligible">Sin preguntas del libro: este texto no se envía al modelo de tu PC.</string>
+    <string name="library_questions_unreadable">No se pudo leer si hay preguntas del libro.</string>
+
+    <!--
+      «Medir» (G665, G669): lo que se mide es un trozo que nadie ha empezado; el del marcador, si ya tiene palabras
+      leídas, no daría una primera lectura, y se dice; si lo empezado fue en páginas, además quedaría fuera del
+      análisis (G676). «Puede mover» y no «mueve»: una lectura incompleta, con el timing
+      inválido, con la extracción baja o con el ahorro de batería no mueve nada.
+    -->
+    <string name="library_measure_intro">Medir es leer un trozo que aún no has empezado y responder sus preguntas: esa lectura sí sale en tus estadísticas y puede mover tu entrenamiento.</string>
+    <string name="library_measure_target">Trozo %1$d de %2$d</string>
+    <string name="library_measure_target_in_chapter">%1$s · trozo %2$d de %3$d</string>
+    <string name="library_measure_read">Leer el trozo con preguntas</string>
+    <string name="library_measure_started">El trozo %1$d ya lo empezaste: leído ahora no sería una primera lectura, y si lo empezaste en páginas quedaría fuera del análisis.</string>
+    <string name="library_measure_none">No queda ningún trozo sin empezar.</string>
+    <string name="library_measure_unknown">No se pudo mirar qué trozos están sin empezar.</string>
+
+    <!-- Un texto reservado (G668) no ofrece ninguna lectura: leerlo una vez lo gasta para su medida. -->
+    <string name="library_reserved_baseline">Reservado para la línea base: se lee al hacerla, desde Perfil. Abrirlo antes lo gastaría para esa medida.</string>
+    <string name="library_reserved_transfer">Reservado para la prueba de transferencia: se lee cuando toque esa prueba.</string>
+    <string name="library_reserved_unknown">Reservado para una medida: no se lee desde aquí.</string>
+
+    <!--
       Lo que no salió. Una acción que falla se dice y se puede repetir: sin aviso, el usuario solo
       ve un botón que no hace nada.
     -->
@@ -125,11 +291,12 @@
     <string name="library_error_genre">No se pudo guardar el género.</string>
     <string name="library_error_notes">No se pudieron abrir las notas al pie.</string>
     <string name="library_error_bibliography">No se pudo abrir la bibliografía.</string>
+    <string name="library_error_mark">No se pudo quitar la marca.</string>
     <string name="library_read_conventional">Leer sin ritmo impuesto</string>
     <string name="library_read_conventional_hint">Texto normal, cronometrado. Es la condición de control con la que se comparan los demás modos. Desliza para pasar la página, y toca la pantalla cuando tengas que releer algo: la aplicación lo anota.</string>
     <string name="library_read_paced">Leer con marcapasos</string>
     <string name="library_read_paced_hint">Texto normal con un resalte que avanza por los renglones a tu velocidad de partida; puedes seguirlo o no. Si ayuda o no es algo que la aplicación no da por hecho: se guarda como una condición aparte, no como lectura de control.</string>
-    <string name="library_read_guided">Leer con fijaciones guiadas</string>
+    <string name="library_read_guided">Fijaciones guiadas</string>
     <string name="library_read_guided_hint">Texto normal con una zona que avanza por cada renglón, para fijar la mirada en ella. Es una propuesta del método de Campayo: la aplicación mide con qué comprensión lo lees.</string>
 
     <!-- las lecturas de un texto (fase 6): los pasos que lo leyeron, de cualquier sesión, cada uno con su
@@ -142,16 +309,22 @@
     <string name="library_reading_plan_full">Sesión completa</string>
     <string name="library_reading_plan_short">Sesión corta</string>
     <string name="library_reading_plan_baseline">Línea base</string>
-    <string name="library_reading_percent">Comprensión: %1$d %%</string>
-    <string name="library_reading_count">Comprensión: %1$d de %2$d</string>
-    <string name="library_reading_not_measured">Comprensión: sin medir</string>
     <string name="library_reading_unfinished">%1$s · sin terminar</string>
+    <string name="library_reading_comprehension">Comprensión: %1$s</string>
+    <!--
+      La cifra de una comprensión, sola, para ponerla detrás de lo que diga cada pantalla (la ficha y el corpus,
+      G647): la misma lectura no se dice de dos maneras. Con menos ítems de los que hacen una medida, el recuento.
+    -->
+    <string name="library_score_not_measured">sin medir</string>
+    <string name="library_score_percent">%1$d&#160;%%</string>
+    <string name="library_score_count">%1$d de %2$d</string>
     <string name="library_mode_conventional">Lectura convencional</string>
     <string name="library_mode_conventional_paced">Convencional con marcapasos</string>
     <string name="library_mode_rsvp">RSVP</string>
     <string name="library_mode_rsvp_orp">RSVP con ORP</string>
     <string name="library_mode_chunked">Grupos de palabras</string>
     <string name="library_mode_guided">Fijaciones guiadas</string>
+    <string name="library_mode_comfort">Lectura en páginas</string>
     <string name="library_mode_other">Otro modo</string>
 
     <!--

@@ -124,6 +124,31 @@ class ExperimentReportTest : StringSpec({
         }
     }
 
+    // G588: un experimento que atraviesa la v12 tiene lecturas que no registraron el interlineado, el
+    // justificado, los guiones ni la animación, y otras que sí. Eso no es una configuración distinta.
+    "una lectura anterior a la v12 no diverge por lo que no registró, y un ajuste movido después sí" {
+        val report = reportOf(
+            first = listOf(
+                Reading(400.0, 0.9, beforeV12 = true),
+                Reading(410.0, 0.9),
+                Reading(405.0, 0.9, fontSizeSp = 30),
+            ),
+            second = listOf(Reading(380.0, 0.9, beforeV12 = true), Reading(390.0, 0.9)),
+        )
+        withClue("la primera del brazo es de la v11: la de hoy con los mismos ajustes no diverge, la de la letra sí") {
+            report.configDivergence.divergentFirst shouldBe 1
+        }
+        report.configDivergence.divergentSecond shouldBe 0
+    }
+
+    "la semilla de la alternancia del ORP no es otra configuración: la regla es la del aviso" {
+        val report = reportOf(
+            first = listOf(Reading(400.0, 0.9, orpAbSeed = 1L), Reading(410.0, 0.9, orpAbSeed = 2L)),
+            second = listOf(Reading(380.0, 0.9)),
+        )
+        report.configDivergence.any.shouldBeFalse()
+    }
+
     // docs/09 G63 y G93: el informe dice que no filtra por la precondición del modo agrupado, y solo
     // cuando algún brazo agrupa. Con B —modo 2 contra modo 1— la nota no existe.
     "la nota de la precondición del modo agrupado sale solo si algún brazo agrupa" {
@@ -256,6 +281,8 @@ class ExperimentReportTest : StringSpec({
  * @property framePeriodNanos el periodo medido en el fragmento de la lectura; null es un fragmento que no
  *   lo midió.
  * @property refreshHz el refresco que declaró el paso; null es un paso que no lo anotó.
+ * @property beforeV12 una lectura guardada antes de la v12, con los cuatro campos de G588 sin registrar.
+ * @property orpAbSeed la semilla de la alternancia del ORP que congeló el paso.
  */
 private data class Reading(
     val effective: Double,
@@ -268,6 +295,8 @@ private data class Reading(
     val chunkTimingId: String = ChunkingDefaults.TIMING_FIXED_PLUS_LINEAR,
     val framePeriodNanos: Long? = null,
     val refreshHz: Float? = null,
+    val beforeV12: Boolean = false,
+    val orpAbSeed: Long? = null,
 )
 
 private const val FIRST_ARM = "RSVP"
@@ -392,6 +421,16 @@ private fun fragmentOf(
 private fun modeOf(arm: String): ReadingMode =
     if (arm == SECOND_ARM) ReadingMode.CONVENTIONAL else ReadingMode.valueOf(arm)
 
+/** La configuración que congeló el paso de [reading], con su forma de antes de la v12 si lo es. */
+private fun configOf(reading: Reading): SessionConfigSnapshot {
+    val today = SessionConfigSnapshot.of(
+        UserPreferences(fontSizeSp = reading.fontSizeSp.toFloat(), chunkTimingId = reading.chunkTimingId),
+        "NONE",
+        orpAbSeed = reading.orpAbSeed,
+    )
+    return if (reading.beforeV12) TestRecords.recordedBeforeV12(today) else today
+}
+
 private fun stepOf(
     id: String,
     arm: String,
@@ -406,11 +445,7 @@ private fun stepOf(
     segmentId = "s-$id",
     textGenre = TextGenre.DIVULGACION,
     textDifficultyScore = 0.5,
-    config = SessionConfigSnapshot.of(
-        UserPreferences(fontSizeSp = reading.fontSizeSp.toFloat(), chunkTimingId = reading.chunkTimingId),
-        "NONE",
-        orpAbSeed = null,
-    ),
+    config = configOf(reading),
     displayRefreshHz = reading.refreshHz,
     startedAt = Instant.ofEpochMilli(1_000L),
     completedAt = Instant.ofEpochMilli(61_000L),

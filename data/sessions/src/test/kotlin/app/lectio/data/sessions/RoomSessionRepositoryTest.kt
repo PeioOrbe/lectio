@@ -33,10 +33,12 @@ import app.lectio.core.model.UserPreferences
 import app.lectio.domain.RecordBlock
 import app.lectio.domain.TextReadingSummary
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
@@ -135,7 +137,7 @@ class RoomSessionRepositoryTest {
         // esta base nace sin el perfil sembrado: cerrar falla y la sesión se queda abierta
         repository.create(session)
         val closed = session.copy(endedAt = Instant.ofEpochMilli(9_000), activeMillis = 90_000, wordsPresented = 500)
-        runCatching { repository.close(closed) }.isFailure.shouldBeTrue()
+        runCatching { repository.close(closed, addToTotals = true) }.isFailure.shouldBeTrue()
         repository.get("s1")!!.isOpen.shouldBeTrue()
 
         val context: Context = ApplicationProvider.getApplicationContext()
@@ -146,7 +148,7 @@ class RoomSessionRepositoryTest {
         try {
             val sessions = RoomSessionRepository(seeded.sessionDao(), seeded.blockDao(), timingDb.timingDao())
             sessions.create(session)
-            sessions.close(closed).shouldBeTrue()
+            sessions.close(closed, addToTotals = true).shouldBeTrue()
             sessions.get("s1") shouldBe closed
             seeded.profileDao().get("local")!!.let {
                 it.totalSessions shouldBe 1
@@ -154,12 +156,66 @@ class RoomSessionRepositoryTest {
                 it.totalWordsProcessed shouldBe 500
             }
             // otra vez, y con el registro de antes del cierre: lo decide la fila, que ya está cerrada
-            sessions.close(closed).shouldBeFalse()
-            sessions.close(session.copy(endedAt = Instant.ofEpochMilli(9_500))).shouldBeFalse()
+            sessions.close(closed, addToTotals = true).shouldBeFalse()
+            sessions.close(session.copy(endedAt = Instant.ofEpochMilli(9_500)), addToTotals = true).shouldBeFalse()
             seeded.profileDao().get("local")!!.totalSessions shouldBe 1
         } finally {
             seeded.close()
         }
+    }
+
+    /**
+     * Una sesión que no suma —la del lector cómodo, G578— se cierra igual, con su paso 0, y **no toca el
+     * perfil**: ni lo suma ni lo necesita. Lo decide quien cierra (`SessionLifecycle.finish`), y el
+     * repositorio pasa esa decisión tal cual a la transacción; si la ignorara y sumara siempre, el perfil de
+     * la base sembrada no se quedaría en cero.
+     */
+    @Test
+    fun cerrarSinSumarCierraLaSesionYSuPasoCeroYNoTocaElPerfil() = runTest {
+        val open = ofText("pag", "t1", segmentId = "c0")
+            .copy(mode = ReadingMode.COMFORT, activeMillis = 120_000, wordsPresented = 600)
+        val closed = open.copy(endedAt = Instant.ofEpochMilli(9_000), completed = true)
+        // esta base nace sin el perfil sembrado, y no sumar no lo necesita
+        repository.create(open)
+        repository.close(closed, addToTotals = false).shouldBeTrue()
+        repository.get("pag") shouldBe closed
+        repository.step("pag", 0)!!.status shouldBe StepStatus.DONE
+
+        withSeededDatabase { sessions, seeded ->
+            sessions.create(open)
+            sessions.close(closed, addToTotals = false).shouldBeTrue()
+            seeded.profileDao().get("local")!!.let {
+                it.totalSessions shouldBe 0
+                it.totalActiveMillis shouldBe 0
+                it.totalWordsProcessed shouldBe 0
+            }
+            // y lo que sí cuenta de una lectura en páginas, el trozo leído, sigue contando
+            sessions.observeCompletedSegmentIds("t1").first() shouldBe setOf("c0")
+        }
+    }
+
+    /**
+     * El tiempo leído en páginas de un texto (G578, la ficha): el de sus pasos del lector cómodo **ya
+     * cerrados**, y nada de otro modo, de otro texto ni de una sesión abierta. Es tiempo, y nunca un WPM.
+     */
+    @Test
+    fun elTiempoEnPaginasSumaSoloLasCerradasDelLectorComodoDeEseTexto() = runTest {
+        repository.observeComfortActiveMillis("t1").first() shouldBe 0L
+        val first = ofText("p1", "t1", segmentId = "c0").copy(mode = ReadingMode.COMFORT, activeMillis = 60_000)
+        val second = ofText("p2", "t1", segmentId = "c1", startedAt = 2_000)
+            .copy(mode = ReadingMode.COMFORT, activeMillis = 30_000)
+        val stillOpen = ofText("p3", "t1", segmentId = "c2", startedAt = 3_000)
+            .copy(mode = ReadingMode.COMFORT, activeMillis = 45_000)
+        val rsvp = ofText("r1", "t1", segmentId = "c0", startedAt = 4_000).copy(activeMillis = 90_000)
+        val otherText = ofText("p4", "t2", segmentId = "d0", startedAt = 5_000)
+            .copy(mode = ReadingMode.COMFORT, activeMillis = 15_000)
+        listOf(first, second, stillOpen, rsvp, otherText).forEach { repository.create(it) }
+        listOf(first, second, rsvp, otherText).forEach {
+            repository.close(it.copy(endedAt = Instant.ofEpochMilli(9_000)), addToTotals = false)
+        }
+
+        repository.observeComfortActiveMillis("t1").first() shouldBe 90_000L
+        repository.observeComfortActiveMillis("t2").first() shouldBe 15_000L
     }
 
     @Test
@@ -171,6 +227,20 @@ class RoomSessionRepositoryTest {
         repository.update(session.copy(endedAt = Instant.ofEpochMilli(3_000), completed = false))
         repository.latestOpenSince(Instant.ofEpochMilli(0)).shouldBeNull()
         repository.openBefore(Instant.ofEpochMilli(9_000)).shouldBe(emptyList())
+    }
+
+    @Test
+    fun abiertasConOtraVersionDeLaApp() = runTest {
+        // docs/02 §7.2: una sesión abierta con otra versión ya no se retoma, tenga la actividad que tenga
+        repository.create(session.copy(id = "vieja", appVersionCode = 3))
+        repository.create(session.copy(id = "actual", appVersionCode = 4))
+        repository.create(session.copy(id = "cerrada", appVersionCode = 3))
+        repository.update(session.copy(id = "cerrada", appVersionCode = 3, endedAt = Instant.ofEpochMilli(3_000)))
+        repository.openWithOtherVersion(4).map { it.id } shouldContainExactly listOf("vieja")
+        withClue("una más nueva que la instalada tampoco es la de ahora") {
+            repository.openWithOtherVersion(2).map { it.id } shouldContainExactlyInAnyOrder listOf("vieja", "actual")
+        }
+        repository.openWithOtherVersion(3).map { it.id } shouldContainExactly listOf("actual")
     }
 
     @Test
@@ -376,7 +446,7 @@ class RoomSessionRepositoryTest {
                         )
                         Via.UPDATE -> repository.update(current)
                         Via.CLOSE -> {
-                            repository.close(current) shouldBe wasOpen
+                            repository.close(current, addToTotals = true) shouldBe wasOpen
                             if (wasOpen) summed++
                         }
                     }
@@ -407,7 +477,7 @@ class RoomSessionRepositoryTest {
 
         // esta base nace sin el perfil sembrado
         repository.create(open)
-        runCatching { repository.close(closed) }.isFailure.shouldBeTrue()
+        runCatching { repository.close(closed, addToTotals = true) }.isFailure.shouldBeTrue()
         repository.get("r") shouldBe open
         repository.step("r", 0)!!.shouldMirror(open)
         repository.observeCompletedSegmentIds("t1").first().shouldBeEmpty()
@@ -415,7 +485,7 @@ class RoomSessionRepositoryTest {
         withSeededDatabase { sessions, seeded ->
             sessions.create(open)
             sessions.latestOpenSince(Instant.ofEpochMilli(0))!!.id shouldBe "r"
-            sessions.close(closed).shouldBeTrue()
+            sessions.close(closed, addToTotals = true).shouldBeTrue()
             sessions.step("r", 0)!!.let {
                 it.shouldMirror(closed)
                 it.status shouldBe StepStatus.DONE
@@ -427,7 +497,7 @@ class RoomSessionRepositoryTest {
             seeded.profileDao().get("local")!!.totalSessions shouldBe 1
 
             sessions.createWithSteps(full, planSteps)
-            sessions.close(full.copy(endedAt = Instant.ofEpochMilli(9_000))).shouldBeTrue()
+            sessions.close(full.copy(endedAt = Instant.ofEpochMilli(9_000)), addToTotals = true).shouldBeTrue()
             sessions.stepsOf("f") shouldBe planSteps
             seeded.profileDao().get("local")!!.totalSessions shouldBe 2
         }
@@ -647,7 +717,7 @@ class RoomSessionRepositoryTest {
             sessions.step("cont", 0)!!.shouldMirror(open)
             sessions.observeCompletedSegmentIds("t1").first().shouldBeEmpty()
 
-            sessions.close(closed).shouldBeTrue()
+            sessions.close(closed, addToTotals = true).shouldBeTrue()
             sessions.get("cont") shouldBe closed
             sessions.step("cont", 0)!!.let {
                 it.shouldMirror(closed)

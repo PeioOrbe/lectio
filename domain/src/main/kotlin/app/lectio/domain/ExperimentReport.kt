@@ -110,7 +110,10 @@ data class ExperimentRow(
  * fijación—, y de que ningún otro ajuste se moviera a mitad se encarga esto: **detección, no prevención**.
  * No dice qué campo cambió y no excluye nada; dice cuántas veces la condición no fue la misma, que es lo
  * que hay que saber antes de creerse una diferencia. Con `divergent = 0` no se afirma que todo fuera igual
- * en lo que el snapshot no guarda: el tamaño de la pantalla o el brillo no están ahí.
+ * en lo que el snapshot no guarda: el tamaño de la pantalla o el brillo no están ahí. Tampoco en lo que una
+ * lectura anterior a la v12 no registró —el interlineado, el justificado, los guiones y la animación del
+ * paso de página (G588)—: se compara con [sameConditionAs], que eso no lo cuenta ni como igual ni como
+ * distinto.
  */
 data class ConfigDivergence(
     val divergentFirst: Int = 0,
@@ -345,7 +348,11 @@ private fun ExperimentMetric.comparableBetween(arms: List<String>): Boolean =
     this != ExperimentMetric.BACKTRACKS_PER_100_WORDS ||
         arms.none { it == ReadingMode.CONVENTIONAL.name || it == ReadingMode.CONVENTIONAL_PACED.name }
 
-/** Cuántas lecturas de cada brazo se presentaron con otra configuración que la primera de su brazo. */
+/**
+ * Cuántas lecturas de cada brazo se presentaron con otra configuración que la primera de su brazo, con la
+ * regla del aviso de antes de empezar ([sameConditionAs]): ni la semilla del ORP ni un campo que una de
+ * las dos no registró cuentan como diferencia.
+ */
 private fun divergenceOf(
     first: List<DashboardReading.Measured>,
     second: List<DashboardReading.Measured>,
@@ -355,7 +362,7 @@ private fun divergenceOf(
     fun divergent(readings: List<DashboardReading.Measured>): Int {
         val configs = readings.mapNotNull { byKey[it.context.sessionId to it.context.stepIndex]?.config }
         val reference: SessionConfigSnapshot = configs.firstOrNull() ?: return 0
-        return configs.count { it != reference }
+        return configs.count { !it.sameConditionAs(reference) }
     }
     return ConfigDivergence(divergent(first), divergent(second))
 }

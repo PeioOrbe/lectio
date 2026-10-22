@@ -164,7 +164,9 @@ class BaselineRounds(private val sessions: SessionRepository) {
 
     /**
      * Si se entrenó entre [from] y [to]: alguna sesión libre o del programa empezada en medio. La línea
-     * base, los experimentos y la transferencia no son entrenamiento y no contaminan.
+     * base, los experimentos y la transferencia no son entrenamiento y no contaminan, y tampoco leer un
+     * libro en páginas (G578): es una sesión libre y no es práctica de nada que la línea base mida. La
+     * regla es [isTraining], la misma que cuenta las sesiones del calendario de transferencia.
      *
      * [to] es la segunda ronda cuando ya está medida y «ahora» mientras no lo esté: lo que el efecto de
      * práctica de docs/10 §85b necesita es lo que se entrenó **entre las dos medidas**, y ese hecho no
@@ -175,7 +177,7 @@ class BaselineRounds(private val sessions: SessionRepository) {
         from: Instant,
         to: Instant,
     ): Boolean = sessions.observeAll().first().any {
-        it.plannedBy in TRAINING_SESSION_ORIGINS &&
+        it.isTraining &&
             it.startedAt.isAfter(from) &&
             it.startedAt.isBefore(to)
     }

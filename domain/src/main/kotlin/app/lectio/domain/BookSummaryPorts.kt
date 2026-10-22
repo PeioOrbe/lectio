@@ -207,8 +207,11 @@ fun interface SummaryQueueRunner {
 }
 
 /**
- * Meter en la cola lo que se ha leído. Lo implementa `EnqueueBookSummaries`, y lo llaman la puerta de la
- * cola (`SummaryQueueGate`) al arrancar la app y cada vez que la presentación se libera.
+ * Meter en la cola lo que se ha leído. Lo implementa `EnqueueBookSummaries`. Lo llaman dos: la puerta de la
+ * cola (`SummaryQueueGate`), al arrancar la app y cada vez que la presentación se libera, con
+ * [enqueueTouchedSince] y [enqueueAllInPipeline]; y el lector en páginas (`ComfortSessions`), con
+ * [enqueueRead] al cerrar cada trozo leído entero (fase 11, G606), porque no toma la puerta de la
+ * presentación y su liberación no lo encontraría.
  *
  * Los tres devuelven **cuántas filas nuevas** escribieron, y los tres son idempotentes: lo que ya tiene
  * fila no se vuelve a encolar (ver [SummaryRepository.enqueue]). Ninguno envía nada: solo escriben filas

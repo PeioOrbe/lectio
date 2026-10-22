@@ -1,12 +1,16 @@
 package app.lectio.domain
 
+import app.lectio.core.model.BlockKind
+import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.RetentionProbeRecord
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepSkipReason
 import app.lectio.core.model.StepStatus
 import app.lectio.engine.metrics.RetentionGroup
 import app.lectio.engine.metrics.RetentionWindows
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
@@ -525,6 +529,86 @@ class DashboardRetentionTest : StringSpec({
         }
     }
 
+    "una sonda respondida tras releer su trozo en páginas no es un punto, y el censo la cuenta aparte (G596)" {
+        runTest {
+            val world = RetentionWorld()
+            world.reading("a", readAtMillis = 0, segmentId = "s-a")
+            world.reading("b", readAtMillis = 0, segmentId = "s-b")
+            world.reading("c", readAtMillis = 0, segmentId = "s-c", excluded = true)
+            val cita = READ_END + DAY_MILLIS
+            listOf("a" to 0.9, "b" to 0.4, "c" to 0.7).forEach { (session, score) ->
+                world.probe(
+                    id = "sonda-$session",
+                    sessionId = session,
+                    bucket = DelayBucket.HOURS_24,
+                    scheduledForMillis = cita,
+                    completedAtMillis = cita,
+                    score = score,
+                )
+            }
+            val asOf = cita + DAY_MILLIS
+
+            withClue("control: sin relecturas, la tarjeta no dice ninguna") {
+                world.card(asOfMillis = asOf).window(DelayBucket.HOURS_24).census.rereadInPages shouldBe 0
+            }
+            withClue("ni con una lectura en páginas de su trozo abierta sin ninguna palabra guardada") {
+                world.comfortRead("pag-vacia", segmentId = "s-b", atMillis = READ_END + HOUR_MILLIS, savedWords = false)
+                world.card(asOfMillis = asOf).window(DelayBucket.HOURS_24).census.rereadInPages shouldBe 0
+            }
+            // los trozos de a y de c se releen en páginas entre la lectura y la respuesta; el de b, no
+            world.comfortRead("pag-a", segmentId = "s-a", atMillis = READ_END + HOUR_MILLIS)
+            world.comfortRead("pag-c", segmentId = "s-c", atMillis = READ_END + HOUR_MILLIS)
+            // y uno del trozo de b, pero después de responder: ese ya no ensucia nada
+            world.comfortRead("pag-tarde", segmentId = "s-b", atMillis = cita + HOUR_MILLIS)
+
+            val window = world.card(asOfMillis = asOf).window(DelayBucket.HOURS_24)
+            withClue("la de a sale de la curva; la de c ya no estaba en el análisis") {
+                window.points.map { it.probeId } shouldBe listOf("sonda-b")
+            }
+            window.census.requested shouldBe 3
+            window.census.answered shouldBe 1
+            window.census.excludedFromAnalysis shouldBe 1
+            withClue("se cuenta solo la que estaba en el análisis: una sonda no sale dos veces") {
+                window.census.rereadInPages shouldBe 1
+            }
+        }
+    }
+
+    // G596 en el caso normal en producción: las sondas que escriben el cuestionario libre y los pasos de una
+    // sesión con plan nombran su fragmento, y la tarjeta tiene que ir a buscarlo para saber qué trozo se leyó.
+    "una sonda que nombra su fragmento también sale de la curva si su trozo se releyó en páginas (G596)" {
+        runTest {
+            val world = RetentionWorld()
+            // la lectura medida es la del paso 1, sobre s1; el paso 0 lee s0
+            world.planWithFragment(PLAN_SESSION, fragmentId = "frag", stepIndex = 1)
+            val cita = READ_END + DAY_MILLIS
+            world.probe(
+                id = "sonda-plan",
+                sessionId = PLAN_SESSION,
+                bucket = DelayBucket.HOURS_24,
+                scheduledForMillis = cita,
+                completedAtMillis = cita,
+                score = 0.9,
+                blockId = "frag",
+            )
+            val asOf = cita + DAY_MILLIS
+
+            withClue("control: releer en páginas el trozo del paso 0, que no es el de su fragmento, no la saca") {
+                world.comfortRead("pag-s0", segmentId = "s0", atMillis = READ_END + HOUR_MILLIS)
+                val points = world.card(asOfMillis = asOf).window(DelayBucket.HOURS_24).points
+                points.map { it.probeId } shouldBe listOf("sonda-plan")
+            }
+            world.comfortRead("pag-s1", segmentId = "s1", atMillis = READ_END + HOUR_MILLIS)
+
+            val window = world.card(asOfMillis = asOf).window(DelayBucket.HOURS_24)
+            withClue("releído el trozo de su fragmento, sale de la curva y el censo lo dice") {
+                window.points.shouldBeEmpty()
+                window.census.requested shouldBe 1
+                window.census.rereadInPages shouldBe 1
+            }
+        }
+    }
+
     "un censo pedido sin límite positivo no se sirve" {
         runTest {
             val world = RetentionWorld()
@@ -675,10 +759,38 @@ private class RetentionWorld {
         id: String,
         readAtMillis: Long,
         excluded: Boolean = false,
+        segmentId: String = "s1",
     ) {
         val session = DashboardFixtures.freeSession(id, atMillis = readAtMillis, excluded = excluded)
+            .copy(segmentId = segmentId)
         sessions.create(session)
         steps += SessionStepRecord.mirrorOf(session)
+    }
+
+    /**
+     * Una lectura en páginas de [segmentId] que empezó en [atMillis] (G596): su paso 0 —el espejo de una
+     * sesión del lector cómodo— y, si [savedWords], un fragmento con palabras guardado en ese instante, que es
+     * todo lo que la tarjeta mira de ella. Abierta, porque una relectura que se quedó a medias también se leyó;
+     * sin fragmento es la que dejó un proceso que murió antes del primer guardado, que no leyó nada.
+     */
+    fun comfortRead(
+        id: String,
+        segmentId: String,
+        atMillis: Long,
+        savedWords: Boolean = true,
+    ) {
+        val session = DashboardFixtures.freeSession(id, atMillis = atMillis, mode = ReadingMode.COMFORT)
+            .copy(segmentId = segmentId, endedAt = null, completed = false)
+        steps += SessionStepRecord.mirrorOf(session)
+        if (savedWords) {
+            sessions.blocks += fragmentOf("b-$id", sessionId = id, stepIndex = SessionStepRecord.MIRROR_STEP).copy(
+                kind = BlockKind.REAL_TEXT,
+                mode = ReadingMode.COMFORT,
+                startedAt = Instant.ofEpochMilli(atMillis),
+                endedAt = Instant.ofEpochMilli(atMillis),
+                nominalWpm = 0,
+            )
+        }
     }
 
     /**
@@ -723,6 +835,21 @@ private class RetentionWorld {
         }
     }
 
+    /**
+     * Una sesión con plan cerrada cuyos pasos 0 y 1 leen `s0` y `s1` (`DashboardFixtures.readingStep` nombra
+     * el trozo por el paso), con un fragmento [fragmentId] del paso [stepIndex] guardado en las sesiones, que
+     * es donde la tarjeta lo busca: lo que nombra una sonda de una sesión con plan (`ProbeOrigin.blockId`).
+     */
+    suspend fun planWithFragment(
+        id: String,
+        fragmentId: String,
+        stepIndex: Int,
+    ) {
+        withSteps(id, listOf(0, 1).map { DashboardFixtures.readingStep(id, stepIndex = it, atMillis = 0) })
+        sessions.blocks += fragmentOf(fragmentId, sessionId = id, stepIndex = stepIndex)
+    }
+
+    /** [blockId] es el fragmento que nombra la sonda; null, una de una sesión de un texto que no lo nombra. */
     @Suppress("LongParameterList") // los campos de la sonda que el censo mira, cada uno con su nombre
     fun probe(
         id: String,
@@ -732,6 +859,7 @@ private class RetentionWorld {
         completedAtMillis: Long? = null,
         score: Double? = null,
         notifiedAtMillis: Long? = null,
+        blockId: String? = null,
     ) {
         probes += DashboardFixtures.probe(
             id = id,
@@ -741,6 +869,21 @@ private class RetentionWorld {
             completedAtMillis = completedAtMillis,
             score = score,
             notifiedAtMillis = notifiedAtMillis,
-        )
+        ).copy(originBlockId = blockId)
     }
 }
+
+/** Un fragmento del paso [stepIndex] de [sessionId], terminado en el fin de la lectura de estas pruebas. */
+private fun fragmentOf(
+    id: String,
+    sessionId: String,
+    stepIndex: Int,
+): BlockRecord = BlockRecord(
+    id = id, sessionId = sessionId, orderIndex = 0, kind = BlockKind.RSVP, mode = ReadingMode.RSVP,
+    startedAt = Instant.ofEpochMilli(0), endedAt = Instant.ofEpochMilli(READ_END),
+    nominalWpm = 400, achievedWpm = 400.0, wordsPresented = 10, charsPresented = 50,
+    syllablesPresented = 20, itemsPresented = 10, activeMillis = READ_END, nominalMillis = READ_END,
+    backtrackCount = 0, timingErrorMeanNanos = 0, timingJitterP95Nanos = 0, timingValid = true,
+    timingErrorSignedNanos = 0, timingEventCount = 9, comprehension = null, comprehensionCorrected = null,
+    accuracy = null, startWordIndex = 0, endWordIndex = 9, stepIndex = stepIndex,
+)

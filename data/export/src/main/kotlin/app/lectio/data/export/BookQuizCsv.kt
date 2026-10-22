@@ -17,9 +17,14 @@ import app.lectio.core.model.BookQuizRecord
  * una medida (docs/06 §1). Por eso aquí no hay ninguna comprensión ni ningún WPM, y ninguna columna
  * de `sessions.csv` cambia por un cuestionario del libro.
  *
- * Las cuatro columnas del final son **el alcance congelado** al crearlo —lo que se había leído cuando
- * se eligieron las preguntas—. `completed_at` vacío es «no se entregó», un hecho y no un dato que
- * falte: uno empezado y no entregado se queda así para siempre cuando se lee más y se crea otro.
+ * Las cuatro columnas que siguen a `completed_at` son **el alcance congelado** al crearlo —lo que se había
+ * leído cuando se eligieron las preguntas—. `completed_at` vacío es «no se entregó», un hecho y no un dato
+ * que falte: uno empezado y no entregado se queda así para siempre cuando se lee más y se crea otro.
+ *
+ * Las dos últimas son de la v12 (fase 11, G595), **al final** para no mover ninguna de las que ya leen los
+ * scripts: `scope` dice si pregunta por el libro (`BOOK`) o por un capítulo (`CHAPTER`), y
+ * `chapter_segment_id`, por cuál; vacío en uno del libro. Las filas anteriores a la v12 dan `BOOK`, que es
+ * el hecho: la fase 9 solo sabía hacer el del libro. También son parte del alcance congelado.
  */
 object BookQuizCsv {
     val HEADER = listOf(
@@ -33,6 +38,8 @@ object BookQuizCsv {
         "chunks_read",
         "chunk_count",
         "chunks_pending",
+        "scope",
+        "chapter_segment_id",
     )
 
     fun row(quiz: BookQuizRecord): List<String> = CsvRow()
@@ -46,6 +53,9 @@ object BookQuizCsv {
         .int(quiz.chunksRead)
         .int(quiz.chunkCount)
         .int(quiz.chunksPending)
+        // Las dos de la v12, al final. Ver el KDoc.
+        .text(quiz.scope.name)
+        .text(quiz.chapterSegmentId)
         .build()
 
     fun file(quizzes: List<BookQuizRecord>): String = Csv.file(HEADER, quizzes.map { row(it) })

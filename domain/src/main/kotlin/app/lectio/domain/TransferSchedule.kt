@@ -1,5 +1,6 @@
 package app.lectio.domain
 
+import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
 import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionStepRecord
@@ -81,12 +82,30 @@ enum class TransferProbe(
  * tarjeta del panel (`transferOf`) lee de aquí desde la fase 9 y ya no tiene su copia privada del par.
  * `BaselineRounds.contaminatedBetween` también lee el conjunto de aquí; allí la tanda de corrido no pesa,
  * porque pregunta **si** se entrenó entre dos medidas y no cuánto.
+ *
+ * El origen no basta desde la fase 11: una sesión del lector cómodo también es `FREE` y **no entrena**
+ * (G578). Lo que decide si una sesión es entrenamiento es [isTraining], que mira las dos cosas.
  */
 val TRAINING_SESSION_ORIGINS: Set<SessionOrigin> = setOf(SessionOrigin.FREE, SessionOrigin.LEVEL_PROGRAM)
 
 /**
- * Cuántas sesiones de entrenamiento **cerradas** hay en [sessions] ([TRAINING_SESSION_ORIGINS]), con
- * **una tanda de lectura de corrido contada como una sola**.
+ * Si la sesión cuenta como **entrenamiento** en el eje de docs/08 §4.1 y §4.3: la planificó quien entrena o
+ * el programa del nivel ([TRAINING_SESSION_ORIGINS]) y **no es una lectura en páginas**
+ * ([ReadingMode.COMFORT], G578). Leer un libro a gusto no mueve el calendario de las pruebas de
+ * transferencia ni contamina la línea base: sin esta segunda mitad, una tarde leyendo en páginas —una
+ * sesión `FREE` por trozo— dispararía la ronda de las 10 sesiones y haría pasar por efecto de práctica lo
+ * que no se entrenó.
+ *
+ * Es la única regla de las dos puertas ([trainingSessionsIn] y `BaselineRounds.contaminatedBetween`), para
+ * que no puedan discrepar.
+ */
+val SessionRecord.isTraining: Boolean
+    get() = plannedBy in TRAINING_SESSION_ORIGINS && mode != ReadingMode.COMFORT
+
+/**
+ * Cuántas sesiones de entrenamiento **cerradas** hay en [sessions] ([isTraining]: ni la línea base, ni los
+ * experimentos, ni las pruebas, ni las lecturas en páginas), con **una tanda de lectura de corrido contada
+ * como una sola**.
  *
  * Solo cerradas: una sesión abierta todavía puede abandonarse, y una prueba programada por una sesión a
  * medias se adelantaría a su hito.
@@ -104,7 +123,7 @@ val TRAINING_SESSION_ORIGINS: Set<SessionOrigin> = setOf(SessionOrigin.FREE, Ses
  * cerrados la dejaría fuera del recuento mientras esa fila siga abierta.
  */
 fun trainingSessionsIn(sessions: List<SessionRecord>): Int = sessions
-    .filter { !it.isOpen && it.plannedBy in TRAINING_SESSION_ORIGINS }
+    .filter { !it.isOpen && it.isTraining }
     .distinctBy { it.sittingId ?: it.id }
     .size
 

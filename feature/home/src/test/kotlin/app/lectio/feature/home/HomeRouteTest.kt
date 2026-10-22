@@ -1,12 +1,17 @@
 package app.lectio.feature.home
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -26,8 +31,10 @@ import org.robolectric.annotation.Config
  * rueda con ella, así que sigue estando donde estaba. Que esté siempre a un toque es justo lo que la
  * entrada viene a arreglar (docs/07 §8).
  *
- * Y las dos que sí van al lector (fase 9): «Seguir» y «Retomar» de un libro propio leen de corrido, y los
- * de uno curado, trozo a trozo. Sobre [HalfReadBook], con su sesión abierta para retomar.
+ * Y las que sí van a leer: la tarjeta de seguir de un libro propio, como la ficha (G658) —«Seguir leyendo» a las
+ * páginas y «Entrenar» al RSVP de corrido—, y «Retomar», que de un libro propio sigue de corrido y de uno curado
+ * va trozo a trozo; un curado empezado no tiene tarjeta de seguir. Sobre [HalfReadBook], con su sesión abierta
+ * para retomar.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "es-rES-w411dp-h891dp")
@@ -52,7 +59,7 @@ class HomeRouteTest {
                 onImportFile = {},
                 onPasteText = {},
                 onOpenText = {},
-                onReadChunk = { _, _ -> },
+                onReadInPages = {},
                 onReadContinuously = {},
                 onResumeSession = { sessionId, _, _ -> readings += sessionId },
                 onOpenSettings = {},
@@ -60,6 +67,7 @@ class HomeRouteTest {
                 onOpenDrills = { drills++ },
                 onOpenStats = { stats++ },
                 onOpenExperiments = { experiments++ },
+                onOpenStrength = {},
                 viewModel = viewModel,
             )
         }
@@ -82,42 +90,49 @@ class HomeRouteTest {
     }
 
     /**
-     * Un libro propio (fase 9): «Seguir» lee de corrido con solo el texto —el lector elige el trozo y la
-     * palabra por el marcador— y la tarjeta dice dónde está eso en el libro; «Retomar» su lectura libre
-     * abierta sigue encadenando. Leídas las 100 primeras palabras del trozo 2, la lectura va por la palabra
-     * 600 de 2.500: la tercera página de diez, el 24 %.
+     * Un libro propio (G658): la tarjeta hace lo mismo que la ficha. «Seguir leyendo» abre las páginas y
+     * «Entrenar», el RSVP de corrido, los dos con solo el texto —aterrizan en el marcador—, y la tarjeta dice
+     * dónde está eso en el libro; «Retomar» su lectura libre abierta sigue encadenando. Leídas las 100 primeras
+     * palabras del trozo 2, la lectura va por la palabra 600 de 2.500: la tercera página de diez, el 24 %.
+     *
+     * «Seguir leyendo» también es el título de la tarjeta, que no se pulsa; «Entrenar» también es la entrada del
+     * programa, arriba del todo, así que el de la tarjeta es el último.
      */
     @Test
-    fun enUnLibroPropioSeguirYRetomarLeenDeCorrido() {
+    fun enUnLibroPropioSeguirLeyendoAbreLasPaginasYEntrenarElRsvpDeCorrido() {
         val calls = show(curated = false)
 
         compose.onNodeWithText("${HalfReadBook.CHAPTER} · página 3 de 10 · 24$NBSP%").assertExists()
         compose.onNodeWithText("Retomar").performClick()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Seguir"))
-        compose.onNodeWithText("Seguir").performClick()
+        val pages = hasText("Seguir leyendo") and hasClickAction()
+        compose.onNode(hasScrollAction()).performScrollToNode(pages)
+        compose.onNode(pages).performClick()
+        compose.onAllNodes(hasText("Entrenar") and hasClickAction()).onLast().performClick()
         compose.waitForIdle()
 
         calls.resumed shouldContainExactly listOf(Resumed("s", HalfReadBook.TEXT_ID, continuous = true))
+        calls.pages shouldContainExactly listOf(HalfReadBook.TEXT_ID)
         calls.continuous shouldContainExactly listOf(HalfReadBook.TEXT_ID)
-        calls.chunks.shouldBeEmpty()
     }
 
     /**
-     * Un texto curado se sigue leyendo trozo a trozo (docs/06 §2.5): «Seguir» abre el trozo que propone la
-     * tarjeta, que dice qué trozo es y no un lugar en el libro, y «Retomar» no encadena.
+     * Un texto curado empezado no tiene tarjeta de seguir (G658): su primera lectura ya está gastada y seguirlo la
+     * volvería a medir con ventaja (G669). «Retomar» la sesión que quedó abierta sigue ahí, trozo a trozo.
      */
     @Test
-    fun enUnTextoCuradoSeguirYRetomarVanTrozoATrozo() {
+    fun unTextoCuradoEmpezadoNoTieneTarjetaDeSeguirYRetomarVaTrozoATrozo() {
         val calls = show(curated = true)
 
-        compose.onNodeWithText("${HalfReadBook.CHAPTER} · trozo 2 de 5").assertExists()
+        // arriba del todo, donde iría la tarjeta, sin rodar nada todavía
+        compose.onAllNodesWithText("Seguir leyendo").assertCountEquals(0)
         compose.onNodeWithText("Retomar").performClick()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Seguir"))
-        compose.onNodeWithText("Seguir").performClick()
+        withClue("la biblioteca ya había llegado: el curado está entre los recientes") {
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Textos recientes"))
+        }
         compose.waitForIdle()
 
         calls.resumed shouldContainExactly listOf(Resumed("s", HalfReadBook.TEXT_ID, continuous = false))
-        calls.chunks shouldContainExactly listOf(HalfReadBook.TEXT_ID to "k1")
+        calls.pages.shouldBeEmpty()
         calls.continuous.shouldBeEmpty()
     }
 
@@ -134,7 +149,7 @@ class HomeRouteTest {
                 onImportFile = {},
                 onPasteText = {},
                 onOpenText = {},
-                onReadChunk = { textId, segmentId -> calls.chunks += textId to segmentId },
+                onReadInPages = { textId -> calls.pages += textId },
                 onReadContinuously = { textId -> calls.continuous += textId },
                 onResumeSession = { sessionId, textId, continuous ->
                     calls.resumed += Resumed(sessionId, textId, continuous)
@@ -144,6 +159,7 @@ class HomeRouteTest {
                 onOpenDrills = {},
                 onOpenStats = {},
                 onOpenExperiments = {},
+                onOpenStrength = {},
                 viewModel = viewModel,
             )
         }
@@ -151,9 +167,9 @@ class HomeRouteTest {
         return calls
     }
 
-    /** Las tres salidas al lector, en el orden en que llegan. */
+    /** Las tres salidas a leer, en el orden en que llegan. */
     private class ReaderCalls {
-        val chunks = mutableListOf<Pair<String, String>>()
+        val pages = mutableListOf<String>()
         val continuous = mutableListOf<String>()
         val resumed = mutableListOf<Resumed>()
     }

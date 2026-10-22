@@ -16,7 +16,10 @@ object PagedText {
     /** El tamaño de la letra, en sp. */
     const val FONT_SP: Int = 18
 
-    /** El interlineado, en em: solo lo usa el estilo; la configuración congelada no lo guarda. */
+    /**
+     * El interlineado, en em. Lo usa el estilo, y desde la v12 (fase 11, G588) la configuración congelada
+     * lo guarda también ([asPaged]): antes de la v12 no se guardaba, y esas filas dicen «no se registró».
+     */
     const val LINE_HEIGHT_EM: Double = 1.55
 
     /** El espaciado del cuerpo de texto de la app (0,5 sp a 18 sp) en em, que es como lo guarda la sesión. */
@@ -33,6 +36,11 @@ object PagedText {
  * La guía central tampoco existe sobre una página, ni las palabras por fijación del modo 4: las zonas
  * de una página las decide `fixationsPerLine`. Lo encontró la revisión de la fase 4.
  *
+ * Desde la v12 (fase 11, G588) congela también el interlineado de la página y los tres de la página
+ * rica a false: `pagedTextStyle` no justifica, no parte palabras y la página del modo 1 no anima su
+ * paso, comprobado en el código al añadirlos. Si algún día lo hiciera, esto tiene que cambiar con él. Y
+ * desde la v13, el desplazamiento continuo, también a false: la página de los modos 1 y 5 pasa página.
+ *
  * Que cambiar cualquiera de estos campos en Ajustes no reabra una lectura sobre página depende de que
  * se comparen los dos snapshots ya pasados por aquí (`ReaderPresentation.reopensAfterSettings`). El
  * programa de niveles vuelve a poner **después** su guía y sus palabras por fijación
@@ -45,4 +53,9 @@ fun SessionConfigSnapshot.asPaged(): SessionConfigSnapshot = copy(
     letterSpacingEm = PagedText.LETTER_SPACING_EM,
     centerGuideVisible = false,
     wordsPerFixation = FixationLimits.MIN_WORDS_PER_FIXATION,
+    lineHeightEm = PagedText.LINE_HEIGHT_EM.toFloat(),
+    justified = false,
+    hyphenated = false,
+    pageTurnAnimated = false,
+    continuousScroll = false,
 )

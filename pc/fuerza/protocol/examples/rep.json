@@ -1,0 +1,13 @@
+{
+  "type": "rep",
+  "startMicros": 12000000,
+  "turnMicros": 13900000,
+  "endMicros": 15100000,
+  "exercise": "SQUAT",
+  "exerciseConfidence": 0.97,
+  "confidence": 0.95,
+  "bottomReached": null,
+  "topReached": true,
+  "meanConcentricVelocityCmPerS": 41.5,
+  "rangeOfMotionCm": null
+}

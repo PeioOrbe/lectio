@@ -12,6 +12,7 @@ import app.lectio.domain.ApplySessionOutcome
 import app.lectio.domain.BookGeneration
 import app.lectio.domain.BookGenerationStatus
 import app.lectio.domain.BookProgress
+import app.lectio.domain.BookQuizRepository
 import app.lectio.domain.CompleteReadingStep
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.EnsureSegments
@@ -89,7 +90,18 @@ internal class ReaderRig(
     private val sessionIds = CountingIds("s")
     private val blockIds = CountingIds("b")
     private val textIds = CountingIds("t")
-    private val lifecycle = SessionLifecycle(sessions, clock, sessionIds)
+
+    /** El `versionCode` de la app que corre: el de [device] y el que el ciclo de vida da por instalado. */
+    private var installedVersion = 1
+
+    /**
+     * Instala encima la versión [versionCode]: lo que vea un lector creado después, con [viewModel], como
+     * tras matar Android el proceso al actualizar. Las sesiones ya guardadas conservan la suya.
+     */
+    fun updateApp(versionCode: Int) {
+        installedVersion = versionCode
+        device = device.copy(appVersionCode = versionCode)
+    }
 
     /** Empieza sesiones con plan como «Entrenar» (`StartTrainingSession`), con los ids de las demás. */
     val startTraining = StartTrainingSession(sessions, clock, sessionIds)
@@ -111,6 +123,12 @@ internal class ReaderRig(
      * nada pendiente: lo que decide la oferta del cuestionario del libro en el resumen de la tanda.
      */
     var remoteAccess: RemoteModelAccess = RemoteModelAccess.OFF
+
+    /**
+     * Las preguntas del libro y los cuestionarios que lee la oferta (`ObserveBookQuizOffer`): ninguno por
+     * defecto. Un test que las necesita —las de un capítulo, fase 11— pone las suyas antes de [viewModel].
+     */
+    var bookQuizzes: BookQuizRepository = NoBookQuizzes()
 
     private val segmentIds = CountingIds("k")
 
@@ -141,6 +159,7 @@ internal class ReaderRig(
         )
         val prepareReading = PrepareReading(texts, settings, profile, SeedSource { SEED })
         val overview = ObserveTextOverview(texts, sessions)
+        val lifecycle = SessionLifecycle(sessions, clock, sessionIds, installedVersion)
         val use = ReaderUseCases(
             prepareReading = prepareReading,
             lifecycle = lifecycle,
@@ -159,7 +178,7 @@ internal class ReaderRig(
             bookProgress = ObserveBookProgress(overview, sessions),
             bookQuizOffer = ObserveBookQuizOffer(
                 overview,
-                NoBookQuizzes(),
+                bookQuizzes,
                 BookGenerationStatus { flowOf(BookGeneration.idle(remoteAccess)) },
             ),
         )
@@ -224,7 +243,10 @@ internal class ReaderRig(
     suspend fun progressOf(textId: String): BookProgress? =
         ObserveBookProgress(ObserveTextOverview(texts, sessions), sessions)(textId).first()
 
-    /** Lo que hace la ruta al abrir el lector: arrancar, esperar el material, medirlo. */
+    /**
+     * Lo que hace la ruta al abrir el lector: arrancar, esperar el material, medirlo. Con [startWord], como
+     * «Entrenar desde aquí» en el lector en páginas (fase 11).
+     */
     @Suppress("LongParameterList") // los argumentos de la ruta del lector, uno a uno
     fun open(
         vm: ReaderViewModel,
@@ -234,8 +256,9 @@ internal class ReaderRig(
         guided: Boolean = false,
         levelId: Int? = null,
         continuous: Boolean = false,
+        startWord: Int? = null,
     ) {
-        vm.start(textId, segmentId, sessionId, guided, levelId, continuous = continuous)
+        vm.start(textId, segmentId, sessionId, guided, levelId, continuous = continuous, startWord = startWord)
         settle()
         compile(vm)
     }

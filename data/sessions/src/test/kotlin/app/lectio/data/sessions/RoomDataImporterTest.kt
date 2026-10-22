@@ -6,6 +6,7 @@ import androidx.room.RoomDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.lectio.core.database.LectioDatabase
+import app.lectio.core.database.StrengthDatabase
 import app.lectio.core.database.TimingDatabase
 import app.lectio.core.database.entity.DeviceDiscontinuityEntity
 import app.lectio.core.model.AdaptiveBucket
@@ -16,9 +17,17 @@ import app.lectio.core.model.AssignedBy
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.BlockRecord
 import app.lectio.core.model.BlockSegmentRecord
+import app.lectio.core.model.BodyWeightRecord
 import app.lectio.core.model.BookQuizItemRecord
 import app.lectio.core.model.BookQuizRecord
+import app.lectio.core.model.BookQuizScope
+import app.lectio.core.model.BookmarkRecord
+import app.lectio.core.model.CaptureFormat
 import app.lectio.core.model.DelayBucket
+import app.lectio.core.model.DoubtKind
+import app.lectio.core.model.DoubtMoment
+import app.lectio.core.model.DoubtOutcome
+import app.lectio.core.model.DoubtRaisedBy
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillTrialRecord
 import app.lectio.core.model.DrillType
@@ -29,11 +38,15 @@ import app.lectio.core.model.ExperimentRunRecord
 import app.lectio.core.model.ExperimentSlotRecord
 import app.lectio.core.model.EyeDistanceMethod
 import app.lectio.core.model.FatigueReportRecord
+import app.lectio.core.model.FieldOrigin
 import app.lectio.core.model.GenreFamily
+import app.lectio.core.model.HighlightColor
+import app.lectio.core.model.HighlightRecord
 import app.lectio.core.model.ImportProvenance
 import app.lectio.core.model.InteractionRecord
 import app.lectio.core.model.InteractionType
 import app.lectio.core.model.LevelProgressRecord
+import app.lectio.core.model.LoadOrigin
 import app.lectio.core.model.ModeFamily
 import app.lectio.core.model.PredictedOutcome
 import app.lectio.core.model.PredictionDirection
@@ -52,6 +65,16 @@ import app.lectio.core.model.SessionRecord
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.SessionStepRecord
 import app.lectio.core.model.StepStatus
+import app.lectio.core.model.StrengthDoubtRecord
+import app.lectio.core.model.StrengthEndReason
+import app.lectio.core.model.StrengthExercise
+import app.lectio.core.model.StrengthLinkMode
+import app.lectio.core.model.StrengthPreferences
+import app.lectio.core.model.StrengthRegistryState
+import app.lectio.core.model.StrengthRepRecord
+import app.lectio.core.model.StrengthSessionRecord
+import app.lectio.core.model.StrengthSetRecord
+import app.lectio.core.model.StrengthUploadState
 import app.lectio.core.model.SummaryLevel
 import app.lectio.core.model.SummaryStatus
 import app.lectio.core.model.TextGenre
@@ -68,7 +91,11 @@ import app.lectio.data.export.ExportContext
 import app.lectio.data.export.ExportData
 import app.lectio.data.export.FullJson
 import app.lectio.data.export.FullJsonReader
+import app.lectio.data.export.StrengthBackup
+import app.lectio.data.export.StrengthExport
+import app.lectio.data.export.StrengthTables
 import app.lectio.data.library.toEntity
+import app.lectio.data.strength.RoomStrengthBackup
 import app.lectio.domain.DataImporter
 import app.lectio.domain.ExportFormat
 import app.lectio.domain.RestoreNotice
@@ -119,6 +146,14 @@ class RoomDataImporterTest {
     private lateinit var destinoTiming: TimingDatabase
     private lateinit var otroDestino: LectioDatabase
 
+    /** Las tres `strength.db` de la fuerza (fase 12), una por cada base de la lectura, y su puerto de verdad. */
+    private lateinit var origenFuerzaDb: StrengthDatabase
+    private lateinit var destinoFuerzaDb: StrengthDatabase
+    private lateinit var otroDestinoFuerzaDb: StrengthDatabase
+    private lateinit var fuerzaOrigen: RoomStrengthBackup
+    private lateinit var fuerzaDestino: RoomStrengthBackup
+    private lateinit var fuerzaOtroDestino: RoomStrengthBackup
+
     private val ahora = Instant.parse("2026-09-25T09:00:00Z")
 
     /** El reloj de la exportación y el de la marca de discontinuidad: fijo, para poder compararla. */
@@ -132,6 +167,12 @@ class RoomDataImporterTest {
         destino = enMemoria(context, LectioDatabase::class.java)
         destinoTiming = enMemoria(context, TimingDatabase::class.java)
         otroDestino = enMemoria(context, LectioDatabase::class.java)
+        origenFuerzaDb = enMemoria(context, StrengthDatabase::class.java)
+        destinoFuerzaDb = enMemoria(context, StrengthDatabase::class.java)
+        otroDestinoFuerzaDb = enMemoria(context, StrengthDatabase::class.java)
+        fuerzaOrigen = RoomStrengthBackup(origenFuerzaDb)
+        fuerzaDestino = RoomStrengthBackup(destinoFuerzaDb)
+        fuerzaOtroDestino = RoomStrengthBackup(otroDestinoFuerzaDb)
     }
 
     @After
@@ -141,6 +182,9 @@ class RoomDataImporterTest {
         destino.close()
         destinoTiming.close()
         otroDestino.close()
+        origenFuerzaDb.close()
+        destinoFuerzaDb.close()
+        otroDestinoFuerzaDb.close()
     }
 
     @Test
@@ -183,11 +227,13 @@ class RoomDataImporterTest {
         // Las columnas cambian entre versiones: leerlo dejaría campos a su valor por defecto sin
         // avisar, y un valor por defecto en una medida es indistinguible de una medida.
         //
-        // Dos versiones atrás y no una: la anterior, la v10, se acepta desde la fase 9 con su subida
-        // explícita (`unVolcadoDeLaV10SeRestauraConLaMismaSubidaQueLaMigracion`). Las demás, no.
+        // La v9, y no una de las tres anteriores: la v10 se acepta desde la fase 9, la v11 desde la 11 y la v12
+        // desde la v13, cada una con su subida explícita (`unVolcadoDeLaV10…`, `unVolcadoDeLaV11…` y
+        // `unVolcadoDeLaV12…`). Las demás, no. Va escrita y no restada de `VERSION`: la resta que había
+        // (`VERSION - 2`) cae desde la v12 en la v10, que se acepta, y el test dejaba de probar lo que dice.
         val deOtraVersion = volcado().replace(
             "\"lectioSchemaVersion\": ${LectioDatabase.VERSION}",
-            "\"lectioSchemaVersion\": ${LectioDatabase.VERSION - 2}",
+            "\"lectioSchemaVersion\": 9",
         )
 
         val error = shouldThrow<BackupRefusedException> { importer().restore(deOtraVersion) }
@@ -205,7 +251,8 @@ class RoomDataImporterTest {
         val pegado = texto().copy(id = "t2", contentHash = "h2", contentPath = "texts/t2.txt")
         val json = comoV10(volcadoDe(ExportData(texts = listOf(pdf, pegado), sessions = listOf(sesion()))))
 
-        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo).restore(json)
+        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo)
+            .restore(json)
 
         informe.written["texts"] shouldBe 2
         informe.written["sessions"] shouldBe 1
@@ -221,6 +268,160 @@ class RoomDataImporterTest {
     }
 
     @Test
+    fun unVolcadoDeLaV11SeRestauraConLaMismaSubidaQueLaMigracion() = runTest {
+        // Lo que entra en la base es lo mismo que habría dejado MIGRATION_11_12 sobre esas filas: ninguna
+        // serie, todos los cuestionarios del libro, y la página congelada de cada sesión y de cada paso con
+        // su centinela de «no se registró» —que la subida tiene que escribir en el JSON antes de leerlo,
+        // porque la configuración congelada no tiene valores por defecto—.
+        val completo = FullBackup.data()
+        val json = comoV11(volcadoDe(completo))
+
+        val informe =
+            RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo).restore(json)
+
+        informe.written["texts"] shouldBe 1
+        informe.written["sessions"] shouldBe 1
+        informe.written["steps"] shouldBe 1
+        withClue("sin serie conocida, que es el hecho") {
+            destino.textDao().allForExport().map { it.series to it.seriesIndex } shouldBe listOf(null to null)
+        }
+        withClue("los dos cuestionarios, del libro: no existía el de capítulo") {
+            destino.bookQuizDao().allQuizzesForExport().map { it.scope to it.chapterSegmentId } shouldBe
+                listOf(BookQuizScope.BOOK to null, BookQuizScope.BOOK to null)
+        }
+        withClue("la sesión y su paso, con la página sin registrar y el resto de su configuración intacto") {
+            val sesion = destino.sessionDao().allForExport().single().config
+            val paso = destino.sessionDao().allStepsForExport().single().config
+            listOf(sesion, paso).forEach { config ->
+                config.lineHeightEm shouldBe SessionConfigSnapshot.LINE_HEIGHT_NOT_RECORDED
+                listOf(config.justified, config.hyphenated, config.pageTurnAnimated) shouldBe listOf(null, null, null)
+                config.continuousScroll shouldBe null
+            }
+            sesion.fontSizeSp shouldBe completo.sessions.single().config.fontSizeSp
+        }
+        withClue("y ninguna marca: antes de la v12 no se podía marcar") {
+            destino.bookmarkDao().allForExport() shouldBe emptyList()
+            destino.highlightDao().allForExport() shouldBe emptyList()
+        }
+    }
+
+    @Test
+    fun unVolcadoDeLaV12SeRestauraConLaMismaSubidaQueLaMigracion() = runTest {
+        // Lo que entra en la base es lo mismo que habría dejado MIGRATION_12_13 sobre esas filas: el
+        // desplazamiento continuo de cada sesión y de cada paso en nulo, «no se registró», y la página que la
+        // v12 sí registraba, tal cual.
+        val completo = FullBackup.data()
+        val conPagina = completo.copy(
+            sessions = completo.sessions.map { it.copy(config = it.config.copy(justified = true)) },
+        )
+        val json = comoV12(volcadoDe(conPagina))
+
+        val informe =
+            RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo).restore(json)
+
+        informe.written["sessions"] shouldBe 1
+        informe.written["steps"] shouldBe 1
+        val sesion = destino.sessionDao().allForExport().single().config
+        val paso = destino.sessionDao().allStepsForExport().single().config
+        withClue("el desplazamiento continuo, sin registrar en la sesión y en su paso") {
+            listOf(sesion, paso).map { it.continuousScroll } shouldBe listOf(null, null)
+        }
+        withClue("y lo que registró la v12, intacto") {
+            sesion shouldBe conPagina.sessions.single().config.copy(continuousScroll = null)
+            sesion.justified shouldBe true
+        }
+    }
+
+    @Test
+    fun lasMarcasDeUnTextoEnlazadoEntranColgandoDelDeAquiYElCuestionarioDeCapituloConSuCapitulo() = runTest {
+        // G594 y la crítica 7 de la fase 11. Una instalación nueva tiene el texto como A, con su trozo A0; la
+        // copia lo nombra B, con B0. Las marcas tienen que entrar colgando de A —su clave ajena lo exige: si
+        // apuntaran a B la transacción entera fallaría— y el cuestionario del capítulo B0 tiene que nombrar
+        // A0, o no se encontraría nunca como el abierto de ese capítulo.
+        val aqui = texto().copy(id = "A", contentHash = "h-cur", contentPath = "texts/A.txt")
+        destino.textDao().insert(aqui.toEntity())
+        destino.textDao().restoreTextSegments(listOf(trozo(id = "A0", textId = "A").toEntity()))
+        val copia = ExportData(
+            texts = listOf(aqui.copy(id = "B", contentPath = "texts/B.txt")),
+            textSegments = listOf(trozo(id = "B0", textId = "B")),
+            bookQuizzes = listOf(FullBackup.chapterQuiz().copy(textId = "B", chapterSegmentId = "B0")),
+            bookmarks = listOf(FullBackup.bookmark().copy(textId = "B")),
+            highlights = listOf(FullBackup.highlight().copy(textId = "B")),
+        )
+
+        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo)
+            .restore(volcadoDe(copia))
+
+        informe.written["bookmarks"] shouldBe 1
+        informe.written["highlights"] shouldBe 1
+        informe.notices.filterIsInstance<RestoreNotice.TextsRelinked>().single().count shouldBe 1
+        destino.bookmarkDao().allForExport().map { it.textId to it.bodyOffset } shouldBe
+            listOf("A" to FullBackup.bookmark().bodyOffset)
+        destino.highlightDao().allForExport().map { it.textId to it.note } shouldBe
+            listOf("A" to FullBackup.highlight().note)
+        destino.bookQuizDao().allQuizzesForExport().map { Triple(it.textId, it.scope, it.chapterSegmentId) } shouldBe
+            listOf(Triple("A", BookQuizScope.CHAPTER, "A0"))
+    }
+
+    @Test
+    fun lasMarcasDeUnTextoQueNoSePuedeEnlazarEntranColgandoDelDeAquiConSuContenido() = runTest {
+        // Hallazgo A2 de la revisión de la capa A. El mismo libro está aquí como A, troceado de otra forma (su
+        // trozo A0 no coincide con el B0 de la copia), así que B no se enlaza y lo que nombra sus trozos se cae.
+        // Las marcas no nombran ningún trozo: su ancla es un offset del cuerpo, que es el mismo porque el
+        // contenido es el mismo. Tienen que entrar colgando de A —la clave ajena rechazaría B— con sus notas.
+        val aqui = texto().copy(id = "A", contentHash = "h-cur", contentPath = "texts/A.txt")
+        destino.textDao().insert(aqui.toEntity())
+        destino.textDao().restoreTextSegments(
+            listOf(trozo(id = "A0", textId = "A").copy(contentHash = "h-cur-otro-troceo").toEntity()),
+        )
+        val copia = ExportData(
+            texts = listOf(aqui.copy(id = "B", contentPath = "texts/B.txt")),
+            textSegments = listOf(trozo(id = "B0", textId = "B")),
+            sessions = listOf(sesion().copy(textId = "B", segmentId = "B0")),
+            bookmarks = listOf(FullBackup.bookmark().copy(textId = "B")),
+            highlights = listOf(FullBackup.highlight().copy(textId = "B")),
+        )
+
+        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo)
+            .restore(volcadoDe(copia))
+
+        withClue("B no se enlaza: sus trozos no coinciden, y la sesión que nombra B0 se queda fuera") {
+            informe.notices.filterIsInstance<RestoreNotice.DuplicateTexts>().single().count shouldBe 1
+            informe.notices.filterIsInstance<RestoreNotice.TextsRelinked>() shouldBe emptyList()
+            informe.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable shouldBe
+                mapOf("sessions" to 1, "textSegments" to 1)
+            destino.sessionDao().allForExport() shouldBe emptyList()
+        }
+        informe.written["bookmarks"] shouldBe 1
+        informe.written["highlights"] shouldBe 1
+        withClue("las marcas cuelgan de A con su ancla, su cita y su nota intactas") {
+            destino.bookmarkDao().allForExport().map { it.toRecord() } shouldBe
+                listOf(FullBackup.bookmark().copy(textId = "A"))
+            destino.highlightDao().allForExport().map { it.toRecord() } shouldBe
+                listOf(FullBackup.highlight().copy(textId = "A"))
+        }
+    }
+
+    @Test
+    fun unaMarcaSinSuTextoNoEntraNiTumbaLaRestauracionYSeCuenta() = runTest {
+        // La clave ajena rechazaría una marca cuyo texto no está, y un `IGNORE` no alcanza a las claves
+        // ajenas: si el plan la dejara pasar, la transacción entera fallaría y no entraría nada.
+        val copia = ExportData(
+            sessions = listOf(sesion().copy(textId = null)),
+            bookmarks = listOf(FullBackup.bookmark()),
+            highlights = listOf(FullBackup.highlight()),
+        )
+
+        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo)
+            .restore(volcadoDe(copia))
+
+        informe.written["sessions"] shouldBe 1
+        informe.notices.filterIsInstance<RestoreNotice.Orphans>().single().byTable shouldBe
+            mapOf("bookmarks" to 1, "highlights" to 1)
+        destino.bookmarkDao().allForExport() shouldBe emptyList()
+    }
+
+    @Test
     fun elViajeEnteroConservaTodasLasListas() = runTest {
         // El test de ida y vuelta de la v11, y el que cierra el agujero de los «consumidores olvidados»:
         // un campo nuevo de `ExportData` tiene que pasar por seis sitios —el exportador, el volcado, el
@@ -229,23 +430,28 @@ class RoomDataImporterTest {
         // se compara con lo que entró en la primera.
         val completo = FullBackup.data()
         withClue("el volcado de prueba no deja ninguna lista vacía: una lista nueva sin fila aquí sale en rojo") {
-            FullBackup.listsOf(completo).filterValues { it.isEmpty() }.keys shouldBe emptySet()
+            FullBackup.tablesOf(completo).filterValues { it.isEmpty() }.keys shouldBe emptySet()
         }
-        val importador = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo)
+        val importador = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo)
 
         val primera = importador.restore(volcadoDe(completo))
 
         withClue("se escribe cada tabla —las preguntas, en dos: conjuntos e ítems— y no se avisa de nada") {
-            primera.written.keys shouldBe FullBackup.listsOf(completo).keys + "questionSets"
+            primera.written.keys shouldBe FullBackup.tablesOf(completo).keys + "questionSets"
             primera.notices shouldBe emptyList()
         }
         val salida = ByteArrayOutputStream()
-        RoomDataExporter(destino, destinoTiming, relojFijo, appVersionCode = 42).writeTo(salida, ExportFormat.FULL_JSON)
-        val vuelta = FullJsonReader.parse(String(salida.toByteArray(), Charsets.UTF_8), LectioDatabase.VERSION)
+        RoomDataExporter(destino, destinoTiming, fuerzaDestino, relojFijo, appVersionCode = 42)
+            .writeTo(salida, ExportFormat.FULL_JSON)
+        val vuelta = FullJsonReader.parse(
+            String(salida.toByteArray(), Charsets.UTF_8),
+            LectioDatabase.VERSION,
+            StrengthDatabase.VERSION,
+        )
         vuelta.shouldBeInstanceOf<BackupParse.Ok>()
-        FullBackup.listsOf(vuelta.backup.data).forEach { (lista, filas) ->
+        FullBackup.tablesOf(vuelta.backup.data).forEach { (lista, filas) ->
             withClue("lo que vuelve a salir de $lista") {
-                filas.toList() shouldContainExactlyInAnyOrder FullBackup.listsOf(completo).getValue(lista).toList()
+                filas.toList() shouldContainExactlyInAnyOrder FullBackup.tablesOf(completo).getValue(lista).toList()
             }
         }
 
@@ -292,7 +498,7 @@ class RoomDataImporterTest {
             ),
         )
 
-        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo)
+        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo)
             .restore(volcadoDe(copiaVieja))
 
         informe.totalWritten shouldBe 0
@@ -318,7 +524,8 @@ class RoomDataImporterTest {
         val json = volcado()
 
         val conCuerpo = importer().restore(json)
-        val sinCuerpo = RoomDataImporter(otroDestino, destinoTiming, SinCuerpos, "Pixel 8").restore(json)
+        val sinCuerpo = RoomDataImporter(otroDestino, destinoTiming, fuerzaOtroDestino, SinCuerpos, "Pixel 8")
+            .restore(json)
 
         withClue("con el fichero en el disco no hay nada que avisar") {
             conCuerpo.notices.filterIsInstance<RestoreNotice.MissingTextBodies>() shouldBe emptyList()
@@ -349,7 +556,8 @@ class RoomDataImporterTest {
             ),
         )
 
-        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo).restore(json)
+        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo)
+            .restore(json)
 
         informe.written["discontinuities"] shouldBe 1
         withClue("y en la base quedan LAS DOS: la de hace meses y la de esta restauración") {
@@ -383,7 +591,7 @@ class RoomDataImporterTest {
                 discontinuities = listOf(corteViejo),
             ),
         )
-        val importador = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo)
+        val importador = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo)
 
         importador.restore(json)
         val segunda = importador.restore(json)
@@ -457,7 +665,7 @@ class RoomDataImporterTest {
             ),
         )
 
-        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo)
+        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo)
             .restore(volcadoDe(copia))
 
         withClue("se dice que se enlazó, y no que se perdiera nada") {
@@ -495,7 +703,8 @@ class RoomDataImporterTest {
         destino.sessionDao().insert(sesion(device = "Google Pixel 6").toEntity())
         val json = volcadoDe(ExportData(texts = listOf(texto()), sessions = listOf(sesion(device = "Google Pixel 6"))))
 
-        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Google Pixel 9", relojFijo).restore(json)
+        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Google Pixel 9", relojFijo)
+            .restore(json)
 
         informe.written["sessions"] shouldBe null
         informe.notices.filterIsInstance<RestoreNotice.DiscontinuityMarked>().single().at shouldBe ahora
@@ -507,7 +716,8 @@ class RoomDataImporterTest {
 
         // Y restaurar otra vez el mismo fichero, más tarde, no marca otro corte: ya hay uno hacia este móvil.
         val masTarde = Clock.fixed(ahora.plusSeconds(3_600), ZoneOffset.UTC)
-        val segunda = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Google Pixel 9", masTarde).restore(json)
+        val segunda = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Google Pixel 9", masTarde)
+            .restore(json)
 
         segunda.notices.filterIsInstance<RestoreNotice.DiscontinuityNotMarked>().size shouldBe 1
         segunda.notices.filterIsInstance<RestoreNotice.DiscontinuityMarked>() shouldBe emptyList()
@@ -531,7 +741,8 @@ class RoomDataImporterTest {
         )
         val json = volcadoDe(ExportData(texts = listOf(texto()), sessions = listOf(sesion(device = "Google Pixel 6"))))
 
-        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Google Pixel 9", relojFijo).restore(json)
+        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Google Pixel 9", relojFijo)
+            .restore(json)
 
         informe.written["sessions"] shouldBe null
         informe.notices.filterIsInstance<RestoreNotice.DiscontinuityMarked>().single().at shouldBe ahora
@@ -557,7 +768,8 @@ class RoomDataImporterTest {
         )
         val json = volcadoDe(ExportData(texts = listOf(texto()), sessions = listOf(sesion(device = "Google Pixel 6"))))
 
-        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Google Pixel 9", relojFijo).restore(json)
+        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Google Pixel 9", relojFijo)
+            .restore(json)
 
         informe.written["sessions"] shouldBe 1
         informe.notices.filterIsInstance<RestoreNotice.DiscontinuityMarked>().single().at shouldBe ahora
@@ -572,7 +784,8 @@ class RoomDataImporterTest {
         // igual en el volcado y aquí: ni «otro dispositivo» ni ninguna marca.
         val json = volcadoDe(ExportData(texts = listOf(texto()), sessions = listOf(sesion(device = "Google Pixel 7"))))
 
-        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Google Pixel 7", relojFijo).restore(json)
+        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Google Pixel 7", relojFijo)
+            .restore(json)
 
         informe.notices.filterIsInstance<RestoreNotice.DifferentDevice>() shouldBe emptyList()
         informe.notices.filterIsInstance<RestoreNotice.DiscontinuityMarked>() shouldBe emptyList()
@@ -598,7 +811,8 @@ class RoomDataImporterTest {
             ),
         )
 
-        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo).restore(json)
+        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo)
+            .restore(json)
 
         informe.written["experiments"] shouldBe 1
         informe.written["experimentSlots"] shouldBe 1
@@ -623,7 +837,8 @@ class RoomDataImporterTest {
         RoomExperimentRepository(destino.experimentDao()).preregister(experimento(), emptyList())
         val json = volcadoDe(ExportData(experimentSlots = listOf(plaza())))
 
-        val informe = RoomDataImporter(destino, destinoTiming, ConCuerpos, "Pixel 8", relojFijo).restore(json)
+        val informe = RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo)
+            .restore(json)
 
         informe.written["experimentSlots"] shouldBe 1
         withClue("y no se cuenta como huérfana, que es lo que diría si su experimento no contara") {
@@ -635,6 +850,113 @@ class RoomDataImporterTest {
         }
     }
 
+    @Test
+    fun siLaEscrituraDeLaLecturaFallaLaDeLaFuerzaSeDeshace() = runTest {
+        // G768: la fuerza se escribe primero y la lectura **dentro** de su transacción. Un reloj que lanza al marcar
+        // el cambio de móvil hace caer la transacción de la lectura después de haber escrito sus filas, y con ella
+        // tiene que caer la de la fuerza, que ya había escrito las suyas: si no, la fuerza quedaría restaurada y la
+        // lectura no, y el informe diría que no se escribió nada.
+        val completo = FullBackup.data()
+        val importador =
+            RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Google Pixel 9", RelojRoto)
+
+        val error = shouldThrow<IllegalStateException> { importador.restore(volcadoDe(completo)) }
+
+        error.message shouldContain "reloj roto"
+        withClue("la lectura no dejó nada: su transacción se deshizo") {
+            destino.sessionDao().allForExport() shouldBe emptyList()
+            destino.textDao().allForExport() shouldBe emptyList()
+        }
+        withClue("y la fuerza tampoco, aunque se escribió antes: la transacción de la lectura iba dentro de la suya") {
+            FullBackup.strengthListsOf(fuerzaDestino.read()).filterValues { it.isNotEmpty() } shouldBe emptyMap()
+        }
+    }
+
+    @Test
+    fun siLaEscrituraDeLaFuerzaFallaLaLecturaNoEmpieza() = runTest {
+        // El otro lado de G768: la fuerza va primero, así que si lanza, la lectura no llega a escribir nada.
+        val completo = FullBackup.data()
+        val fuerzaQueFalla = object : StrengthBackup by fuerzaDestino {
+            override suspend fun write(plan: StrengthExport): Map<String, Int> {
+                fuerzaDestino.write(plan)
+                error("la fuerza no cabe")
+            }
+        }
+        val importador = RoomDataImporter(destino, destinoTiming, fuerzaQueFalla, ConCuerpos, "Pixel 8", relojFijo)
+
+        val error = shouldThrow<IllegalStateException> { importador.restore(volcadoDe(completo)) }
+
+        error.message shouldContain "la fuerza no cabe"
+        withClue("lo que la fuerza llegó a escribir se deshizo con su transacción") {
+            FullBackup.strengthListsOf(fuerzaDestino.read()).filterValues { it.isNotEmpty() } shouldBe emptyMap()
+        }
+        withClue("y la lectura no empezó") {
+            destino.sessionDao().allForExport() shouldBe emptyList()
+        }
+    }
+
+    @Test
+    fun loDeUnaSesionDeFuerzaQueYaEstaYTambienEstaAquiCuentaComoYaPresenteYNoComoHuerfano() = runTest {
+        // La línea de `existingKeys` que pasa lo que la fuerza ya tiene: no hay guarda de compilación que la exija
+        // (`ExistingKeys` le da valor por defecto vacío), así que sin ella la serie, la rep y la duda de una sesión que
+        // ya está saldrían como huérfanas —«se ha perdido algo»— cuando no se ha perdido nada. Y con solo las sesiones,
+        // como filas que la copia trae y aquí no están, cuando sí están.
+        val fuerza = FullBackup.strength()
+        fuerzaDestino.write(fuerza.copy(bodyWeights = emptyList()))
+        val json = volcadoDe(ExportData(strength = fuerza))
+
+        val informe = importer().restore(json)
+
+        withClue("la sesión ya estaba: la salta el IGNORE") {
+            informe.written[StrengthTables.SESSIONS] shouldBe null
+            informe.skipped[StrengthTables.SESSIONS] shouldBe 1
+        }
+        withClue("lo suyo de la copia también está aquí: ya presente, fila a fila") {
+            informe.notices.filterIsInstance<RestoreNotice.AlreadyPresent>().single().byTable shouldBe mapOf(
+                StrengthTables.SETS to 1,
+                StrengthTables.REPS to 1,
+                StrengthTables.DOUBTS to 1,
+            )
+            informe.notices.filterIsInstance<RestoreNotice.StrengthRowsNotApplied>() shouldBe emptyList()
+            informe.notices.filterIsInstance<RestoreNotice.Orphans>() shouldBe emptyList()
+        }
+        withClue("y el peso corporal, que no cuelga de nada, entra") {
+            informe.written[StrengthTables.BODY_WEIGHTS] shouldBe 1
+        }
+    }
+
+    @Test
+    fun loDeUnaSesionDeFuerzaQueYaEstaYAquiNoEstaNoSeEscribeYSeDiceSinDecirQueYaEstaba() = runTest {
+        // Una restauración no es una fusión: de una sesión que ya está se queda la versión de aquí, y lo que la copia
+        // traía de ella y aquí no está —aquí, una sesión sin series; en la copia, su serie, su rep y su duda— no se
+        // escribe. Antes se contaba como «ya estaban en la base», que es falso: no están. Ahora tiene su propio aviso.
+        val fuerza = FullBackup.strength()
+        fuerzaDestino.write(StrengthExport(sessions = fuerza.sessions))
+        val json = volcadoDe(ExportData(strength = fuerza))
+
+        val informe = importer().restore(json)
+
+        withClue("nada de lo suyo se escribe: se queda la versión de aquí") {
+            val aqui = fuerzaDestino.read()
+            aqui.sets shouldBe emptyList()
+            aqui.reps shouldBe emptyList()
+            aqui.doubts shouldBe emptyList()
+        }
+        withClue("y se dice como lo que es, con su sesión y sus filas, y no como ya presente ni como huérfano") {
+            informe.notices.filterIsInstance<RestoreNotice.StrengthRowsNotApplied>().single() shouldBe
+                RestoreNotice.StrengthRowsNotApplied(
+                    sessions = 1,
+                    byTable = mapOf(
+                        StrengthTables.SETS to 1,
+                        StrengthTables.REPS to 1,
+                        StrengthTables.DOUBTS to 1,
+                    ),
+                )
+            informe.notices.filterIsInstance<RestoreNotice.AlreadyPresent>() shouldBe emptyList()
+            informe.notices.filterIsInstance<RestoreNotice.Orphans>() shouldBe emptyList()
+        }
+    }
+
     private fun <T : RoomDatabase> enMemoria(
         context: Context,
         clase: Class<T>,
@@ -642,7 +964,7 @@ class RoomDataImporterTest {
 
     private suspend fun volcado(): String {
         val salida = ByteArrayOutputStream()
-        RoomDataExporter(origen, origenTiming, relojFijo, appVersionCode = 42)
+        RoomDataExporter(origen, origenTiming, fuerzaOrigen, relojFijo, appVersionCode = 42)
             .writeTo(salida, ExportFormat.FULL_JSON)
         return String(salida.toByteArray(), Charsets.UTF_8)
     }
@@ -659,35 +981,94 @@ class RoomDataImporterTest {
             lectioSchemaVersion = LectioDatabase.VERSION,
             timingSchemaVersion = TimingDatabase.VERSION,
             appVersionCode = 42,
+            strengthSchemaVersion = StrengthDatabase.VERSION,
         ),
     )
 
     /**
-     * Un volcado de la v11 convertido en el que habría escrito la v10: sin las columnas ni las tablas que
-     * la v10 no tenía y con su versión. Es la forma fiel de fabricarlo, porque los registros de la v10 son
-     * los de la v11 menos eso, y el escritor escribe siempre todos los campos (`encodeDefaults`).
+     * Un volcado de hoy convertido en el que habría escrito la v10: primero en el de la v11 ([comoV11]) y
+     * después sin las columnas ni las tablas que la v10 no tenía, con su versión. Tampoco lleva la sección de
+     * la fuerza, que llegó con la v11 (fase 12): un fichero de la v10 que la trajera se rechaza
+     * (`FullJsonReaderTest`, en `:data:export`).
      */
-    private fun comoV10(json: String): String {
-        val columnasNuevas = mapOf(
+    private fun comoV10(json: String): String = comoVersion(
+        comoV11(json),
+        version = 10,
+        columnas = mapOf(
             "texts" to setOf("pageMap"),
             "sessions" to setOf("continuedToEnd", "sittingId"),
             "steps" to setOf("continuedToEnd", "sittingId"),
-        )
+        ),
+        tablas = setOf("summaries", "bookQuizzes", "bookQuizItems"),
+    )
+
+    /**
+     * Un volcado de hoy convertido en el que habría escrito la v12: sin el desplazamiento continuo dentro de la
+     * configuración congelada de cada sesión y de cada paso, y con su versión.
+     */
+    private fun comoV12(json: String): String = comoVersion(
+        json,
+        version = 12,
+        columnas = emptyMap(),
+        tablas = emptySet(),
+        config = setOf("continuousScroll"),
+    )
+
+    /**
+     * Un volcado de hoy convertido en el que habría escrito la v11: primero en el de la v12 ([comoV12]), y
+     * después sin las columnas ni las tablas que la v11 no tenía, sin las cuatro claves de la página dentro de
+     * la configuración congelada de cada sesión y de cada paso, y con su versión. Es la forma fiel de
+     * fabricarlo, porque los registros de la v11 son los de hoy menos eso, y el escritor escribe siempre todos
+     * los campos (`encodeDefaults`).
+     */
+    private fun comoV11(json: String): String = comoVersion(
+        comoV12(json),
+        version = 11,
+        columnas = mapOf(
+            "texts" to setOf("series", "seriesIndex"),
+            "bookQuizzes" to setOf("scope", "chapterSegmentId"),
+        ),
+        tablas = setOf("bookmarks", "highlights"),
+        config = setOf("lineHeightEm", "justified", "hyphenated", "pageTurnAnimated"),
+    )
+
+    /**
+     * [json] sin las [columnas] ni las [tablas] que la versión [version] no tenía, sin las claves de [config]
+     * dentro del `config` de cada fila que lo lleve, y con esa versión.
+     */
+    private fun comoVersion(
+        json: String,
+        version: Int,
+        columnas: Map<String, Set<String>>,
+        tablas: Set<String>,
+        config: Set<String> = emptySet(),
+    ): String {
         val raiz = Json.parseToJsonElement(json).jsonObject
-        val tablas = raiz.getValue("tables").jsonObject
-            .filterKeys { it !in setOf("summaries", "bookQuizzes", "bookQuizItems") }
+        val nuevas = raiz.getValue("tables").jsonObject
+            .filterKeys { it !in tablas }
             .mapValues { (tabla, filas) ->
-                val fuera = columnasNuevas[tabla] ?: return@mapValues filas
-                JsonArray(filas.jsonArray.map { fila -> JsonObject(fila.jsonObject.filterKeys { it !in fuera }) })
+                val fuera = columnas[tabla].orEmpty()
+                JsonArray(
+                    filas.jsonArray.map { fila ->
+                        val sin = fila.jsonObject.filterKeys { it !in fuera }
+                        val cfg = sin["config"] as? JsonObject ?: return@map JsonObject(sin)
+                        JsonObject(sin + ("config" to JsonObject(cfg.filterKeys { it !in config })))
+                    },
+                )
             }
         return Json.encodeToString(
             JsonObject.serializer(),
-            JsonObject(raiz + ("tables" to JsonObject(tablas)) + ("lectioSchemaVersion" to JsonPrimitive(10))),
+            JsonObject(
+                // Uno de la v10 no podía traer la sección de la fuerza, que llegó con la v11 (fase 12).
+                raiz.filterKeys { version >= 11 || it != "strength" } +
+                    ("tables" to JsonObject(nuevas)) +
+                    ("lectioSchemaVersion" to JsonPrimitive(version)),
+            ),
         )
     }
 
     private fun importer(cuerpos: TextBodyStore = ConCuerpos): DataImporter =
-        RoomDataImporter(destino, destinoTiming, cuerpos, currentDevice = "Pixel 8")
+        RoomDataImporter(destino, destinoTiming, fuerzaDestino, cuerpos, currentDevice = "Pixel 8")
 
     /** El mínimo que se sostiene: un texto, una sesión que lo leyó y una sonda de esa sesión. */
     private suspend fun sembrar() {
@@ -895,13 +1276,23 @@ class RoomDataImporterTest {
     private object SinCuerpos : TextBodyStore {
         override suspend fun hasBody(contentPath: String) = false
     }
+
+    /** Un reloj que lanza al pedirle la hora: la marca del cambio de móvil es lo último que escribe la lectura. */
+    private object RelojRoto : Clock() {
+        override fun getZone(): ZoneOffset = ZoneOffset.UTC
+
+        override fun withZone(zone: java.time.ZoneId?): Clock = this
+
+        override fun instant(): Instant = error("reloj roto")
+    }
 }
 
 /**
  * Una copia con **al menos una fila en cada lista** de [ExportData], todas colgando de lo que deben —un
- * texto PDF `t1` con su mapa de páginas, la sesión `s1` que lo leyó de corrido, su fragmento `b1`, el
- * conjunto `qs1`, el ejercicio `d1`, el experimento `e1` y el cuestionario del libro `bq1`— y válida
- * contra las claves ajenas y los índices únicos de la base, así que se restaura entera.
+ * texto PDF `t1` con su mapa de páginas y su serie, la sesión `s1` que lo leyó de corrido, su fragmento
+ * `b1`, el conjunto `qs1`, el ejercicio `d1`, el experimento `e1`, el cuestionario del libro `bq1` y el de
+ * su capítulo `bq2`, y un marcador y un subrayado del texto— y válida contra las claves ajenas y los índices
+ * únicos de la base, así que se restaura entera.
  *
  * Es la misma que `FullExport` de `:data:export`, que no se ve desde aquí: los tests de un módulo no
  * comparten fuentes con los de otro. Los instantes van en segundos enteros porque la base los guarda
@@ -912,13 +1303,41 @@ internal object FullBackup {
     private val T0 = Instant.parse("2026-09-28T10:00:00Z")
     private val BUCKET = AdaptiveBucket("local", ModeFamily.WORD_BY_WORD, GenreFamily.INFORMATIVE)
 
-    /** Cada lista de [data] por el nombre de su campo, que es el de su tabla en el volcado y en el informe. */
+    /**
+     * Cada lista de [data] por el nombre de su campo, que es el de su tabla en el volcado y en el informe. **Solo
+     * las listas**: la fuerza (fase 12) es otra base y va en su propio campo, [ExportData.strength], que se cuenta
+     * aparte con [strengthListsOf]. Un campo de [ExportData] que no sea ni una lista ni la fuerza no se ve aquí, y
+     * lo vigila `FullJsonTest` en `:data:export` (`nonListFieldsOf`).
+     */
     fun listsOf(data: ExportData): Map<String, List<*>> = ExportData::class.java.declaredFields
         .filterNot { Modifier.isStatic(it.modifiers) || it.isSynthetic }
+        .filter { List::class.java.isAssignableFrom(it.type) }
         .associate { field ->
             field.isAccessible = true
             field.name to (field.get(data) as List<*>)
         }
+
+    /** El nombre de su tabla en el informe y en la sección del volcado, por el del campo de [StrengthExport]. */
+    private val STRENGTH_TABLE_OF_FIELD: Map<String, String> = mapOf(
+        "sessions" to StrengthTables.SESSIONS,
+        "sets" to StrengthTables.SETS,
+        "reps" to StrengthTables.REPS,
+        "doubts" to StrengthTables.DOUBTS,
+        "bodyWeights" to StrengthTables.BODY_WEIGHTS,
+    )
+
+    /** Cada lista de la fuerza por el nombre de **su tabla**, que es la clave con que la cuenta el informe. */
+    fun strengthListsOf(data: StrengthExport): Map<String, List<*>> = StrengthExport::class.java.declaredFields
+        .filterNot { Modifier.isStatic(it.modifiers) || it.isSynthetic }
+        .associate { field ->
+            field.isAccessible = true
+            val table = STRENGTH_TABLE_OF_FIELD[field.name]
+                ?: error("el campo ${field.name} de StrengthExport no tiene tabla en el informe: añádelo aquí")
+            table to (field.get(data) as List<*>)
+        }
+
+    /** Todas las tablas de la copia, de la lectura y de la fuerza, por el nombre con que las cuenta el informe. */
+    fun tablesOf(data: ExportData): Map<String, List<*>> = listsOf(data) + strengthListsOf(data.strength)
 
     @Suppress("LongMethod") // una fila por tabla: el sentido de la copia es que no falte ninguna
     fun data(): ExportData = ExportData(
@@ -1058,8 +1477,10 @@ internal object FullBackup {
                 referenceSegmentId = null, difficultyDelta = null, lengthRatio = null, matched = null,
             ),
         ),
-        bookQuizzes = listOf(bookQuiz()),
+        bookQuizzes = listOf(bookQuiz(), chapterQuiz()),
         bookQuizItems = listOf(answeredItem(), blankItem()),
+        bookmarks = listOf(bookmark()),
+        highlights = listOf(highlight()),
         adaptiveStates = listOf(
             AdaptiveStateRecord(
                 bucket = BUCKET, priorAsymptote = 0.9, priorW50 = 520.0, priorSlope = 0.012, w50 = 505.5,
@@ -1101,9 +1522,104 @@ internal object FullBackup {
             ),
         ),
         summaries = listOf(pendingSummary(), doneSummary()),
+        strength = strength(),
     )
 
-    /** Un PDF importado desde la v11: tiene su mapa de páginas, que es lo que la columna nueva guarda. */
+    /**
+     * Una fila en cada lista de la fuerza (fase 12), coherentes entre sí: la serie y la duda cuelgan de la sesión
+     * `fs1` y la rep de la serie, así que se restauran todas. Con nulos donde la tabla los admite, para que un nulo
+     * que vuelva como otra cosa se vea. Es la misma que `FullExport.strength()` de `:data:export`. El móvil de la
+     * sesión de fuerza no es el de las sesiones de lectura a propósito: la fuerza no cuenta para el cambio de
+     * dispositivo (G794).
+     */
+    @Suppress("LongMethod") // una fila por tabla, con todos sus campos
+    fun strength(): StrengthExport {
+        val capture = CaptureFormat(1080, 1920, 30, 8_000_000, StrengthPreferences.FRONT_LENS)
+        val session = StrengthSessionRecord(
+            id = "fs1",
+            startedAt = T0,
+            endedAt = T0.plusSeconds(2_460),
+            endReason = StrengthEndReason.USER_STOPPED,
+            recordedDurationMicros = 2_460_000_000,
+            linkMode = StrengthLinkMode.LIVE,
+            liveGapCount = 0,
+            registryState = StrengthRegistryState.DEFINITIVE,
+            definitiveAt = T0.plusSeconds(2_470),
+            analyzerId = "fuerza-0.1+pose-x",
+            analyzerThresholdsHash = "h-umbrales",
+            unreliable = false,
+            uploadState = StrengthUploadState.NOT_NEEDED,
+            uploadAttempts = 0,
+            uploadLastError = null,
+            uploadLastAttemptAt = null,
+            videoFileName = null,
+            videoDeletedAt = T0.plusSeconds(2_480),
+            deviceModel = "samsung SM-X620",
+            appVersionCode = 3,
+            config = StrengthPreferences().snapshot(capture),
+        )
+        val set = StrengthSetRecord(
+            id = "fset1",
+            sessionId = "fs1",
+            orderIndex = 0,
+            exercise = StrengthExercise.SQUAT,
+            exerciseOrigin = FieldOrigin.DETECTED,
+            exerciseConfidence = 0.97,
+            startMicros = 12_000_000,
+            endMicros = 31_500_000,
+            detectedRepCount = 6,
+            repCount = 5,
+            repCountOrigin = FieldOrigin.CORRECTED,
+            repCountConfidence = 0.61,
+            loadKg = 100.0,
+            loadOrigin = LoadOrigin.DETECTED,
+            detectedLoadKg = 100.0,
+            loadConfidence = 0.93,
+            discsRead = "20+20|20+20",
+            clipName = "fs1-0.mp4",
+            clipSha256 = "ab12",
+        )
+        val rep = StrengthRepRecord(
+            setId = "fset1",
+            repIndex = 0,
+            startMicros = 12_000_000,
+            turnMicros = 13_900_000,
+            endMicros = 15_100_000,
+            confidence = 0.95,
+            bottomReached = null,
+            topReached = true,
+            meanConcentricVelocityCmPerS = 41.5,
+            rangeOfMotionCm = null,
+        )
+        val doubt = StrengthDoubtRecord(
+            id = "fd1",
+            sessionId = "fs1",
+            setId = "fset1",
+            setStartMicros = 12_000_000,
+            kind = DoubtKind.REPS,
+            raisedBy = DoubtRaisedBy.DETECTOR,
+            moment = DoubtMoment.REST,
+            confidence = 0.61,
+            detected = "6",
+            answer = "5",
+            outcome = DoubtOutcome.CORRECTED,
+            askedAt = T0.plusSeconds(40),
+            answeredAt = T0.plusSeconds(55),
+            reaskOf = null,
+        )
+        return StrengthExport(
+            sessions = listOf(session),
+            sets = listOf(set),
+            reps = listOf(rep),
+            doubts = listOf(doubt),
+            bodyWeights = listOf(BodyWeightRecord(id = "bw1", recordedAt = T0.minusSeconds(3_600), kg = 72.5)),
+        )
+    }
+
+    /**
+     * Un PDF importado desde la v11: tiene su mapa de páginas, que es lo que la columna nueva guarda. Y una
+     * serie, de la v12, para que el viaje de ida y vuelta la compruebe con un valor y no con el nulo de siempre.
+     */
     fun text() = TextRecord(
         id = "t1",
         title = "El libro de las mareas",
@@ -1135,6 +1651,8 @@ internal object FullBackup {
         reservedFor = "NONE",
         sourcePageCount = 2,
         pageMap = "pm1:0,0;1,431",
+        series = "Las mareas del norte",
+        seriesIndex = 2.0,
     )
 
     private fun segment(
@@ -1268,6 +1786,44 @@ internal object FullBackup {
         chunksRead = 1,
         chunkCount = 2,
         chunksPending = 0,
+    )
+
+    /** El del capítulo `t1-c0` (v12, G595), sin entregar y sin preguntas. */
+    fun chapterQuiz() = BookQuizRecord(
+        id = "bq2",
+        textId = "t1",
+        seed = 42L,
+        selectionId = "book_quiz_chapter_v1",
+        createdAt = T0.plusSeconds(5_400),
+        completedAt = null,
+        bookFinished = false,
+        chunksRead = 1,
+        chunkCount = 1,
+        chunksPending = 0,
+        scope = BookQuizScope.CHAPTER,
+        chapterSegmentId = "t1-c0",
+    )
+
+    /** Un marcador del texto `t1`. */
+    fun bookmark() = BookmarkRecord(
+        id = "m1",
+        textId = "t1",
+        bodyOffset = 431,
+        quote = "—¿Y si la marea no vuelve? —preguntó, «por si acaso».",
+        createdAt = T0.plusSeconds(3_700),
+    )
+
+    /** Un subrayado verde del texto `t1`, con su nota y cambiado después de hacerlo. */
+    fun highlight() = HighlightRecord(
+        id = "h1",
+        textId = "t1",
+        startOffset = 120,
+        endOffset = 240,
+        quote = "La Luna tira del agua,\ndos veces al día.",
+        color = HighlightColor.GREEN,
+        note = "Vuelve en el capítulo 7, \"la marea\".",
+        createdAt = T0.plusSeconds(3_650),
+        updatedAt = T0.plusSeconds(3_800),
     )
 
     /** De trozo, con su evidencia, respondida y acertada; las opciones en el orden en que se enseñaron. */

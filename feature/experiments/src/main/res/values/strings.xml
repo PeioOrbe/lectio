@@ -45,6 +45,7 @@
     <string name="experiments_mode_rsvp_orp">RSVP con ORP (modo 3)</string>
     <string name="experiments_mode_chunked">grupos de palabras (modo 4)</string>
     <string name="experiments_mode_guided">fijaciones guiadas (modo 5)</string>
+    <string name="experiments_mode_comfort">lectura en páginas (no se mide)</string>
     <!-- Una condición guardada por una versión de la app que esta ya no conoce: se dice tal cual. -->
     <string name="experiments_mode_unknown">un modo que esta versión no conoce (%1$s)</string>
 

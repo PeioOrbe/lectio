@@ -49,11 +49,9 @@ class DifficultyNoteTest : StringSpec({
             "subordination" to ("subordinación" to "subordination"),
         )
 
-        fun note(values: String): String {
-            val file = StringResources.files().single {
-                StringResources.moduleOf(it) == "core/i18n" && it.parentFile?.name == values
-            }
-            return StringResources.stringsIn(file).getValue("difficulty_composite_note")
-        }
+        /** La nota en ese idioma, en el fichero de cadenas de `:core:i18n` que la tenga (G624: puede haber varios). */
+        fun note(values: String): String = StringResources.files()
+            .filter { StringResources.moduleOf(it) == "core/i18n" && it.parentFile?.name == values }
+            .firstNotNullOf { StringResources.stringsIn(it)["difficulty_composite_note"] }
     }
 }

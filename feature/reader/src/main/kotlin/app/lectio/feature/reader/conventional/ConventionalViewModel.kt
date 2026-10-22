@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.ReaderTheme
 import app.lectio.core.model.SessionOrigin
+import app.lectio.core.ui.reading.ReadingStopwatch
 import app.lectio.domain.AbandonTrainingSession
 import app.lectio.domain.ConventionalColumns
 import app.lectio.domain.ConventionalReading

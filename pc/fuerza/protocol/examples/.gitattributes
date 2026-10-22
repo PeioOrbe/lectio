@@ -1,0 +1,5 @@
+# Los ejemplos se comparan byte a byte en los dos lados (tests/test_examples.py y los de Kotlin): que Git no
+# toque ni un byte. El .lfz ya lo detectaría como binario por sus ceros, pero mejor decirlo.
+*.lfz binary
+*.json text eol=lf
+*.jsonl text eol=lf

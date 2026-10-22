@@ -81,6 +81,7 @@ object BundleSchema {
         tables: Map<String, List<String>>,
         lectioSchemaVersion: Int,
         timingSchemaVersion: Int,
+        strengthSchemaVersion: Int,
     ): String {
         val cuerpo = tables.toSortedMap().entries.joinToString(",\n") { (file, columns) ->
             val cols = columns.joinToString(", ") { "\"${it}\"" }
@@ -91,6 +92,7 @@ object BundleSchema {
             |  "describes": "los ficheros de este paquete, no el esquema de lectio.db",
             |  "lectioSchemaVersion": $lectioSchemaVersion,
             |  "timingSchemaVersion": $timingSchemaVersion,
+            |  "strengthSchemaVersion": $strengthSchemaVersion,
             |  "tables": {
             |$cuerpo
             |  }

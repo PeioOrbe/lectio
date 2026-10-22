@@ -52,14 +52,21 @@ data class SummaryQueueOutcome(
  * la cola es una **consecuencia** de los ajustes, no de quién los tocó, y así ni Ajustes ni el lector tienen
  * que acordarse de llamar a nadie.
  *
- * **Es quien encola lo leído.** El lector no sabe que existe una cola (no depende del área 2) y no encola
- * nada al cerrar un trozo; lo encuentra esta puerta **al soltarse la presentación**: con la función lista,
+ * **Es quien encola lo leído.** El lector de entrenamiento no sabe que existe una cola (no depende del área 2)
+ * y no encola nada al cerrar un trozo; lo encuentra esta puerta **al soltarse la presentación**: con la función lista,
  * primero [BookSummaryEnqueuer.enqueueTouchedSince] con el instante en que se confirmó el aviso de docs/10
  * §147b —es lo único que ve el primer trozo de un libro nuevo, que todavía no tiene filas—, después
  * [BookSummaryEnqueuer.enqueueAllInPipeline] —los capítulos y el libro que se quedaron sin encolar, sin
  * rellenar trozos (R3 de la revisión de la fase 9)— y después [SummaryQueueScheduler.kick]. Cubre así también
  * los pasos de las sesiones con plan, que no pasan por el lector libre, y un proceso que murió antes de
  * encolar: la siguiente liberación o el siguiente arranque los encuentran.
+ *
+ * **La lectura en páginas es la excepción** (fase 11, G606): el lector cómodo **no toma la puerta** —no
+ * presenta nada al ritmo de ningún reloj, y tomarla pararía la cola mientras se lee a gusto—, así que esta
+ * puerta no se suelta al terminar sus trozos y no los encontraría hasta la siguiente lectura de entrenamiento
+ * o el siguiente arranque. Por eso ahí encola el propio lector: `ComfortSessions` llama a
+ * [BookSummaryEnqueuer.enqueueRead] al cerrar cada sesión cómoda que deja su trozo leído entero, y eso
+ * despierta la cola si se puede enviar y nadie presenta. Esta puerta no cambia por ello.
  *
  * **Un fallo no la mata** (R5 de la revisión de la fase 9): una excepción que no sea una cancelación en una
  * pasada —la base llena al encolar, WorkManager al despertar la cola o al quitar el trabajo— se da a

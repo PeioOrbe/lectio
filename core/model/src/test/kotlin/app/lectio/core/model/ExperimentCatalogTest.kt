@@ -67,7 +67,8 @@ class ExperimentCatalogTest : StringSpec({
     // texto ya leído y la sesión compuesta, cuyos pasos llevan cada uno su modo—; SPEED_TEST sí lee, pero
     // es la prueba de velocidad **sin preguntas** (docs/07 §3), así que como brazo pondría un WPM en el
     // informe sin comprensión al lado (CLAUDE.md, regla 2); y SKIMMING se lee en diagonal a propósito y su
-    // medida es «tiempo hasta localizar información», no comprensión (docs/01 §3, docs/10 §171).
+    // medida es «tiempo hasta localizar información», no comprensión (docs/01 §3, docs/10 §171). COMFORT
+    // (fase 11) es la lectura en páginas del lector cómodo: a gusto, sin preguntas y fuera de la medida.
     "ningún brazo repite modo ni es un modo que no lee un texto con comprensión" {
         val nonReadingModes = listOf(
             ReadingMode.PERIPHERAL_DRILL,
@@ -75,6 +76,7 @@ class ExperimentCatalogTest : StringSpec({
             ReadingMode.ADAPTIVE,
             ReadingMode.SPEED_TEST,
             ReadingMode.SKIMMING,
+            ReadingMode.COMFORT,
         )
         ExperimentCatalog.ALL.forEach { template ->
             withClue(template.id) {

@@ -63,4 +63,6 @@ internal fun cardReadingModeLabel(
     ReadingMode.COMPREHENSION_TEST -> R.string.stats_mode_comprehension_test
     ReadingMode.ADAPTIVE -> R.string.stats_mode_adaptive
     ReadingMode.SKIMMING -> R.string.stats_mode_skimming
+    // sin familia y fuera del panel (G578): no llega a ninguna tarjeta, y si llegara no se llamaría como otra
+    ReadingMode.COMFORT -> R.string.stats_mode_comfort
 }

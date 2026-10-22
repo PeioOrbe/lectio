@@ -18,6 +18,7 @@ import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.domain.AdaptiveRepository
 import app.lectio.domain.ApplyPendingOutcomes
 import app.lectio.domain.ApplySessionOutcome
+import app.lectio.domain.CoverLookup
 import app.lectio.domain.FatigueRepository
 import app.lectio.domain.IdSource
 import app.lectio.domain.LevelRepository
@@ -119,7 +120,8 @@ class HomeViewModelTest {
         viewModel(sessions).onResumed()
         advanceUntilIdle()
 
-        sessions.calls shouldContainExactly listOf("openBefore", "latestOpenSince", "closedWithoutOutcome")
+        sessions.calls shouldContainExactly
+            listOf("openBefore", "openWithOtherVersion", "latestOpenSince", "closedWithoutOutcome")
     }
 
     @Test
@@ -198,7 +200,6 @@ class HomeViewModelTest {
 
         val card = home.uiState.value.continueReading.shouldNotBeNull()
         card.segmentId shouldBe "k1"
-        card.continuous shouldBe true
         card.place shouldBe
             BookPlaceLabel(HalfReadBook.CHAPTER, page = 3, pageCount = 10, percent = 24, finished = false)
 
@@ -321,13 +322,15 @@ class HomeViewModelTest {
 
 /**
  * El inicio con los casos de uso de verdad sobre los puertos de mentira; el barrido corre en [sweepDispatcher].
- * Sin [texts], la biblioteca está vacía y no hay nada que seguir.
+ * Sin [texts], la biblioteca está vacía y no hay nada que seguir. Sin [covers], ningún texto tiene portada real
+ * y todas son la generada.
  */
 internal fun homeViewModel(
     sessions: HomeSessions,
     sweepDispatcher: CoroutineDispatcher,
     texts: HomeTexts = HomeTexts(),
     profiles: HomeProfiles = HomeProfiles(),
+    covers: CoverLookup = CoverLookup { null },
 ): HomeViewModel {
     val clock = Clock.fixed(Instant.parse("2026-09-21T09:00:00Z"), ZoneOffset.UTC)
     val ids = IdSource { "id" }
@@ -340,9 +343,10 @@ internal fun homeViewModel(
         observeBookProgress = ObserveBookProgress(ObserveTextOverview(texts, sessions), sessions),
         profiles = profiles,
         levelTable = LevelTable(),
-        lifecycle = SessionLifecycle(sessions, clock, ids),
+        lifecycle = SessionLifecycle(sessions, clock, ids, installedVersionCode = 1),
         nextStep = NextStep(sessions),
         applyPending = ApplyPendingOutcomes(sessions, apply),
+        covers = covers,
         sweepDispatcher = sweepDispatcher,
     )
 }
@@ -411,7 +415,15 @@ internal class HomeSessions(
         return expired
     }
 
-    override suspend fun close(closed: SessionRecord): Boolean {
+    override suspend fun openWithOtherVersion(appVersionCode: Int): List<SessionRecord> {
+        calls += "openWithOtherVersion"
+        return listOfNotNull(open?.takeIf { it.isOpen && it.appVersionCode != appVersionCode })
+    }
+
+    override suspend fun close(
+        closed: SessionRecord,
+        addToTotals: Boolean,
+    ): Boolean {
         calls += "close"
         throw closeFailure
     }

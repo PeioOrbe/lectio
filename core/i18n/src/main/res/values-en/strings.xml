@@ -154,6 +154,9 @@
     <string name="reader_calibration_title">Calibration block finished</string>
     <string name="reader_calibration_mean_error">Mean onset error: %.2f frames (the criterion asks for under 1).</string>
     <string name="reader_calibration_logcat">The full item-by-item report is in logcat under the LectioTiming tag. How to compare it with the 240 fps recording: docs/timing-verification.md.</string>
+    <!-- the calibration block leaves no session (docs/timing-verification.md): its notices cannot speak of one -->
+    <string name="reader_calibration_timing_invalid">Timing not valid: p95 jitter of %.2f frames, above 1.5.</string>
+    <string name="reader_calibration_warning_power_save">Battery saver is on. It limits the screen refresh rate and spoils the measurement: turn it off before verifying the timing.</string>
     <string name="reader_error_not_found">That text no longer exists.</string>
     <string name="reader_error_empty">The text has no words.</string>
     <!-- settings (docs/07 §9): sections 1, 2, 3 and 5 -->

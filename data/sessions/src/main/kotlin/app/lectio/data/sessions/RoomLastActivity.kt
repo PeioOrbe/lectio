@@ -22,6 +22,17 @@ import java.time.Instant
  * | `fatigue_report` | `recordedAt` | la fatiga rellenada al acabar |
  * | `adaptive_update` | `recordedAt` | el barrido de pendientes puede correr otro día (G124) |
  * | `text` | `lastOpenedAt`, `removedAt`, y `importedAt` **solo si no es curado** | ver abajo |
+ * | `book_quiz` | `createdAt`, `completedAt` | el cuestionario de un libro, que no es una sesión (fase 9) |
+ * | `book_quiz_item` | `answeredAt` | la corrección de cada pregunta, con su propio instante |
+ * | `bookmark` | `createdAt` | un marcador del lector cómodo (v12) |
+ * | `highlight` | `createdAt`, `updatedAt` | un subrayado, y cambiarle el color o la nota (v12) |
+ *
+ * **Las cuatro últimas faltaban, y las cuatro dejaban un día sin copiar.** El cuestionario del libro
+ * desde la fase 9: responderlo no escribe ninguna sesión, a propósito —no es una medida—, así que un día
+ * en que solo se hizo eso no tenía «actividad». Y las marcas del lector cómodo (fase 11, G594), por lo
+ * mismo: subrayar o escribir una nota sin pasar ninguna página no abre ninguna sesión. Son datos que no
+ * se pueden rehacer, y la copia diaria existe para ellos tanto como para las sesiones. Quitar un marcador
+ * o un subrayado **no** deja fecha —la fila se borra—, y es lo único de ellas que no se ve desde aquí.
  *
  * **`retention_probe.scheduledFor` queda fuera a propósito**: es una cita futura, un plan, no un dato
  * escrito hoy. Contarlo diría que hubo actividad mañana. La inserción de la sonda sí es de hoy, y va
@@ -48,11 +59,12 @@ import java.time.Instant
  *   puede ver desde aquí. Poder verlo sería añadir una columna, o sea otra versión del esquema, y eso
  *   no es de esta pieza. Dicho en voz alta porque es lo único que de verdad falta.
  *
- * **Y el coste, dicho sin adornos:** esto **lee las nueve tablas enteras** con las consultas de
- * exportación que ya existen, porque en los DAO no hay ninguna de `MAX`. Lo que lo sustituiría es una
- * consulta por tabla —`SELECT MAX(answeredAt) FROM answer`, y así— o una sola con `UNION ALL`; con
- * `lectio.db` de meses son miles de filas leídas una vez al día, no en el bucle de nada. Si esto se
- * llamara desde una pantalla, habría que escribir esas consultas antes.
+ * **Y el coste, dicho sin adornos:** esto **lee nueve tablas enteras** con las consultas de exportación
+ * que ya existían, porque en sus DAO no hay ninguna de `MAX`. Las cuatro de la tabla de arriba que llegaron
+ * después ya entran con la suya (`lastWrittenAt`), que lee un solo valor; las nueve primeras se quedan como
+ * estaban, porque cambiarlas no es de esta pieza. Con `lectio.db` de meses son miles de filas leídas una vez
+ * al día, no en el bucle de nada. Si esto se llamara desde una pantalla, habría que escribir antes las
+ * consultas que faltan.
  */
 class RoomLastActivity(private val lectio: LectioDatabase) : LastActivitySource {
     override suspend fun lastActivityAt(): Instant? {
@@ -80,6 +92,11 @@ class RoomLastActivity(private val lectio: LectioDatabase) : LastActivitySource 
             stamps += it.lastOpenedAt
             stamps += it.removedAt
         }
+        // Lo que no abre ninguna sesión: el cuestionario del libro y las marcas del lector cómodo. Cada DAO da
+        // ya su máximo, nulos fuera; null si su tabla está vacía.
+        stamps += lectio.bookQuizDao().lastWrittenAt()
+        stamps += lectio.bookmarkDao().lastWrittenAt()
+        stamps += lectio.highlightDao().lastWrittenAt()
         // `maxOrNull` de una lista vacía es null, y aquí null significa «no hay ningún dato»: no es un
         // cero ni el epoch (docs/00 P1). `DecideDailyExport` lo lee como «recién instalada».
         return stamps.filterNotNull().maxOrNull()

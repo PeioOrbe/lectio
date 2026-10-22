@@ -118,4 +118,6 @@ internal fun modeLabel(mode: ReadingMode): Int = when (mode) {
     ReadingMode.COMPREHENSION_TEST -> R.string.adjustment_mode_comprehension_test
     ReadingMode.ADAPTIVE -> R.string.adjustment_mode_adaptive
     ReadingMode.SKIMMING -> R.string.adjustment_mode_skimming
+    // ningún plan lee en páginas (G576): el nombre está para que un modo nuevo no compile sin el suyo
+    ReadingMode.COMFORT -> R.string.adjustment_mode_comfort
 }

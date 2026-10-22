@@ -40,6 +40,13 @@ class PlanSummaryTextsTest : StringSpec({
 
     val wpmLine = R.string.plan_step_wpm
 
+    "cada modo se llama distinto, también la lectura en páginas (G576)" {
+        // Ningún plan lee en páginas; el nombre está para que no se lea como otro modo si llegara uno.
+        val labels = ReadingMode.entries.map { modeLabel(it) }
+        labels.distinct() shouldHaveSize labels.size
+        modeLabel(ReadingMode.COMFORT) shouldBe R.string.adjustment_mode_comfort
+    }
+
     "la cabecera dice la clase de sesión y el nivel" {
         planHeaderLine(SessionPlanKind.FULL, 3) shouldBe
             UiLine(R.string.plan_header_level, listOf(UiLine(R.string.plan_kind_full), 3))

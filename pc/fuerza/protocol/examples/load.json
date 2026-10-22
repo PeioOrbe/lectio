@@ -1,0 +1,14 @@
+{
+  "type": "load",
+  "atMicros": 11000000,
+  "leftKg": [
+    20.0,
+    10.0
+  ],
+  "rightKg": [
+    20.0,
+    10.0
+  ],
+  "confidence": 0.93,
+  "referenceCardVisible": true
+}

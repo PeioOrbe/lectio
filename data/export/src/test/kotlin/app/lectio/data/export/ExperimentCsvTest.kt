@@ -36,6 +36,7 @@ class ExperimentCsvTest : StringSpec({
         lectioSchemaVersion = 10,
         timingSchemaVersion = 1,
         appVersionCode = 42,
+        strengthSchemaVersion = 1,
     )
 
     val prediccion = PredictedOutcome(
@@ -309,7 +310,7 @@ class ExperimentCsvTest : StringSpec({
     "el diccionario dice qué no se puede deducir de los tres ficheros" {
         // Un CSV de veintidós columnas es inútil dentro de seis meses: lo que no está en el README no
         // está en ningún sitio, porque el paquete no trae la tabla de trozos ni los resultados.
-        val readme = VariableDictionary.readme("2026-10-01T18:00:00Z", 10, 1, 42)
+        val readme = VariableDictionary.readme("2026-10-01T18:00:00Z", 10, 1, 42, 1)
 
         withClue("que la predicción estructurada es lo que permite comprobar el veredicto") {
             readme shouldContain "pred_minimum_difference"

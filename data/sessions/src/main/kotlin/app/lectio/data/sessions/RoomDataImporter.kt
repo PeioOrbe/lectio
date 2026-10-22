@@ -2,6 +2,7 @@ package app.lectio.data.sessions
 
 import androidx.room.withTransaction
 import app.lectio.core.database.LectioDatabase
+import app.lectio.core.database.StrengthDatabase
 import app.lectio.core.database.TimingDatabase
 import app.lectio.core.database.entity.DeviceDiscontinuityEntity
 import app.lectio.data.export.BackupParse
@@ -11,6 +12,8 @@ import app.lectio.data.export.ExistingKeys
 import app.lectio.data.export.ExportData
 import app.lectio.data.export.FullJsonReader
 import app.lectio.data.export.RestorePlan
+import app.lectio.data.export.StrengthBackup
+import app.lectio.data.export.StrengthTables
 import app.lectio.data.export.textSegmentKey
 import app.lectio.data.library.toEntity
 import app.lectio.domain.DataImporter
@@ -28,22 +31,30 @@ import java.time.Instant
  * con la mitad de las sesiones y sin sus respuestas, las medias salen mal y nadie sabría por qué. Si
  * algo falla, no se escribe nada.
  *
+ * **`strength.db` va en su propia transacción, que envuelve la de `lectio.db`** (fase 12, docs/09 G768): primero se
+ * escribe la fuerza y la lectura va la última, dentro. Si la de la lectura lanza, la de la fuerza se deshace; si la de
+ * la fuerza lanza, la de la lectura no llega a empezar. Así «no se ha escrito nada» sigue siendo verdad si algo falla.
+ * Queda una ventana —entre el `commit` de la lectura y el de la fuerza— que solo cerraría una transacción entre dos
+ * ficheros, y se dice.
+ *
  * **`timing.db` no puede ir dentro**, y eso hay que decirlo: es otro fichero y Room no abarca las dos
  * en una transacción. Las muestras se escriben después, y si fallaran quedaría `lectio.db` restaurada
  * sin ellas. Es la pérdida menos grave que hay —las muestras son el volumen y no son irreemplazables,
  * porque los agregados de cada fragmento están en `lectio.db` (docs/03 §5.1)— y por eso van últimas.
  *
  * **El orden importa** y no es el de las tablas: lo fijan las claves ajenas. Primero los textos y sus
- * trozos, porque de ellos cuelgan las sesiones; luego los conjuntos de preguntas antes que sus ítems
+ * trozos, porque de ellos cuelgan las sesiones y **las marcas del lector cómodo** (v12), que van justo
+ * detrás porque su `textId` es clave ajena con CASCADE; luego los conjuntos de preguntas antes que sus ítems
  * y que las respuestas; detrás de ellos la cola del modelo del PC y **los cuestionarios del libro antes
  * que sus preguntas**, porque `book_quiz_item.quizId` es clave ajena con CASCADE; **los experimentos
  * antes que sus plazas**, por lo mismo con `experiment_slot.runId`; y al final el estado del
  * adaptativo, los niveles y el perfil, que no cuelgan de nada.
  *
- * **Un volcado de la v10 también entra** (fase 9): `FullJsonReader` lo sube a la v11 con los mismos
- * valores que la migración de la base —`pageMap` a `"UNKNOWN"` en los PDF, ninguna continuación
- * terminada, ninguna tanda y las tablas nuevas vacías— y aquí llega como uno de la v11. Cualquier otra
- * versión se sigue rechazando.
+ * **Un volcado de la v10 o de la v11 también entra** (fases 9 y 11): `FullJsonReader` lo sube, salto a
+ * salto, con los mismos valores que las migraciones de la base —`pageMap` a `"UNKNOWN"` en los PDF, ninguna
+ * continuación terminada, ninguna tanda, ninguna serie, todos los cuestionarios del libro, la configuración
+ * congelada con su centinela de «no se registró» y las tablas nuevas vacías— y aquí llega como uno de la
+ * v12. Cualquier otra versión se sigue rechazando.
  *
  * **Y escribe una fila que no viene del volcado**: la marca de discontinuidad por cambio de
  * dispositivo (docs/10 §25d), cuando el volcado trae sesiones de otro móvil. Ver [markDiscontinuity].
@@ -63,13 +74,15 @@ import java.time.Instant
 class RoomDataImporter(
     private val lectio: LectioDatabase,
     private val timingDb: TimingDatabase,
+    /** La fuerza (fase 12), por su puerto: `strength.db` es de `:data:strength` (G775). Sin valor por defecto. */
+    private val strength: StrengthBackup,
     private val bodies: TextBodyStore,
     private val currentDevice: String,
     private val clock: Clock = Clock.systemUTC(),
 ) : DataImporter {
 
     override suspend fun restore(json: String): RestoreReport {
-        val parsed = FullJsonReader.parse(json, LectioDatabase.VERSION)
+        val parsed = FullJsonReader.parse(json, LectioDatabase.VERSION, StrengthDatabase.VERSION)
         if (parsed is BackupParse.Failed) throw BackupRefusedException(parsed.refusal)
         val backup = (parsed as BackupParse.Ok).backup.data
         val planned = RestorePlan.of(backup, existingKeys(), currentDevice)
@@ -121,18 +134,62 @@ class RoomDataImporter(
             // Lo mismo con el cuestionario del libro (v11): una pregunta entra si su cuestionario va a
             // estar, y «ya estaba» cuenta. Tampoco hay guarda que obligue a pasar esta línea.
             bookQuizIds = lectio.bookQuizDao().allQuizzesForExport().map { it.id }.toSet(),
+            // Lo que la fuerza ya tiene (fase 12): sus sesiones, porque todo lo de una sesión entra con ella y solo con
+            // ella; y sus series, reps y dudas, porque de una sesión que ya está, lo de la copia que también está aquí
+            // es «ya presente» y lo que no, no se escribe y se dice aparte. Sin esta línea lo de una sesión que ya está
+            // saldría como huérfano; con solo las sesiones, todo lo suyo como no escrito aunque estuviera. Tampoco hay
+            // guarda de compilación: la vigilan dos tests de `RoomDataImporterTest`.
+            strength = strength.keys(),
         )
     }
 
     /**
      * Escribe y cuenta. Cada inserción devuelve un `rowId` por fila y **-1 por cada una que ya
      * estaba**, así que las escritas se cuentan sin leer la tabla antes ni fiarse de nada.
+     *
+     * Tres bases y tres pasos, en este orden (G768): la fuerza, y dentro de su transacción la de la lectura
+     * ([writeLectio]); y después, fuera de las dos, las muestras de `timing.db`.
      */
-    @Suppress("LongMethod") // una línea por tabla, y el ORDEN entre ellas es el contrato
     private suspend fun write(
         data: ExportData,
         deviceChange: RestoreNotice.DifferentDevice?,
     ): Written {
+        var estado = StateWrite(emptyMap(), skippedBecauseInUse = false)
+        var marcado: Instant? = null
+        var cuentasFuerza: Map<String, Int> = emptyMap()
+        // La fuerza primero y la lectura la última, **dentro** de la transacción de la fuerza (G768): si la de la
+        // lectura lanza, la de la fuerza se deshace con ella.
+        val enBase = strength.withinTransaction {
+            cuentasFuerza = strength.write(data.strength)
+            writeLectio(data, deviceChange) { stateWrite, marca ->
+                estado = stateWrite
+                marcado = marca
+            }
+        }
+        // Fuera de la transacción a la fuerza: `timing.db` es otro fichero. Ver el KDoc de la clase.
+        // La fecha de poda de cada muestra es el `endedAt` de su fragmento: el volcado no la trae
+        // porque no es un dato de la presentación, y así se recupera exacta en vez de inventarse.
+        val finDeFragmento = data.blocks.associate { it.id to it.endedAt }
+        val timing = timingDb.timingDao()
+            .restoreSamples(
+                data.timing.mapNotNull { muestra ->
+                    finDeFragmento[muestra.blockId]?.let { muestra.toRestoredEntity(it) }
+                },
+            )
+            .inserted()
+        return Written(enBase + ("timing" to timing) + cuentasFuerza, estado.skippedBecauseInUse, marcado)
+    }
+
+    /**
+     * La transacción de `lectio.db`, tal como era antes de la fase 12; ahora la llama [write] dentro de la de la
+     * fuerza. Devuelve los recuentos por tabla y le pasa a [report] lo que hay que contar del estado y de la marca.
+     */
+    @Suppress("LongMethod") // una línea por tabla, y el ORDEN entre ellas es el contrato
+    private suspend fun writeLectio(
+        data: ExportData,
+        deviceChange: RestoreNotice.DifferentDevice?,
+        report: (StateWrite, Instant?) -> Unit,
+    ): Map<String, Int> {
         var estado = StateWrite(emptyMap(), skippedBecauseInUse = false)
         var marcado: Instant? = null
         val enBase = lectio.withTransaction {
@@ -144,6 +201,14 @@ class RoomDataImporter(
             val cuentas = mapOf(
                 "texts" to texts.restoreTexts(data.texts.map { it.toEntity() }).inserted(),
                 "textSegments" to texts.restoreTextSegments(data.textSegments.map { it.toEntity() }).inserted(),
+                // **Detrás de los textos, y este orden es el contrato**: `textId` es clave ajena con CASCADE, y
+                // un `IGNORE` no alcanza a las claves ajenas, así que una marca escrita antes que su texto
+                // haría fallar la transacción entera. `RestorePlan` ya dejó fuera las que se quedan sin él. Y
+                // `IGNORE` en las dos: un color o una nota cambiados aquí no vuelven a como estaban en la copia.
+                "bookmarks" to lectio.bookmarkDao().restoreBookmarks(data.bookmarks.map { it.toEntity() }).inserted(),
+                "highlights" to lectio.highlightDao()
+                    .restoreHighlights(data.highlights.map { it.toEntity() })
+                    .inserted(),
                 "questionSets" to questions.restoreSets(
                     data.questions.map { it.second }.distinctBy { it.id }.map { it.toEntity() },
                 ).inserted(),
@@ -213,18 +278,8 @@ class RoomDataImporter(
             marcado = markDiscontinuity(deviceChange, cuentas["sessions"] ?: 0)
             cuentas
         }
-        // Fuera de la transacción a la fuerza: `timing.db` es otro fichero. Ver el KDoc de la clase.
-        // La fecha de poda de cada muestra es el `endedAt` de su fragmento: el volcado no la trae
-        // porque no es un dato de la presentación, y así se recupera exacta en vez de inventarse.
-        val finDeFragmento = data.blocks.associate { it.id to it.endedAt }
-        val timing = timingDb.timingDao()
-            .restoreSamples(
-                data.timing.mapNotNull { muestra ->
-                    finDeFragmento[muestra.blockId]?.let { muestra.toRestoredEntity(it) }
-                },
-            )
-            .inserted()
-        return Written(enBase + ("timing" to timing), estado.skippedBecauseInUse, marcado)
+        report(estado, marcado)
+        return enBase
     }
 
     /**
@@ -373,10 +428,20 @@ class RoomDataImporter(
         "summaries" to data.summaries.size,
         "bookQuizzes" to data.bookQuizzes.size,
         "bookQuizItems" to data.bookQuizItems.size,
+        // Las dos de la v12, con las mismas claves que `write` y que `Orphans.byTable`.
+        "bookmarks" to data.bookmarks.size,
+        "highlights" to data.highlights.size,
         "adaptiveStates" to data.adaptiveStates.size,
         "adaptiveUpdates" to data.adaptiveUpdates.size,
         "levels" to data.levels.size,
         "profiles" to data.profiles.size,
+        // Las cinco de la fuerza (fase 12), con las claves de `StrengthTables`, que son las mismas en `write`, en
+        // `Orphans` y en `AlreadyPresent`.
+        StrengthTables.SESSIONS to data.strength.sessions.size,
+        StrengthTables.SETS to data.strength.sets.size,
+        StrengthTables.REPS to data.strength.reps.size,
+        StrengthTables.DOUBTS to data.strength.doubts.size,
+        StrengthTables.BODY_WEIGHTS to data.strength.bodyWeights.size,
     ).mapValues { (tabla, traidas) -> traidas - (written[tabla] ?: 0) }
 
     /**

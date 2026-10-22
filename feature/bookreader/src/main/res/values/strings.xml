@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cadenas del lector cómodo (fase 11, capa D, §5 de su diseño): las barras, el panel «Aa», el índice, las páginas
+  de fin, la pantalla «No disponible», las acciones de TalkBack y la descripción del deslizador. Las de las
+  herramientas (selección, nota, diccionario, búsqueda y marcas) van aparte, en `strings_tools.xml`. Todas llevan
+  el prefijo `bookreader_` (docs/07 §10); estas, además, uno de su parte (`bookreader_bar_`, `bookreader_aa_`,
+  `bookreader_toc_`, `bookreader_end_`, `bookreader_unavailable_`, `bookreader_a11y_`), para que ninguna choque
+  con una de `strings_tools.xml`: Android junta los dos ficheros y un nombre repetido no compila.
+
+  Cada <string> y cada <plurals> existe también en values-en: TranslationsTest empareja este fichero con el suyo
+  (G624), y ForbiddenClaimsTest lee estas cadenas como las de cualquier otro módulo, también las formas de cada
+  <plurals>.
+
+  Aquí no aparece ningún WPM, nunca (CLAUDE.md, regla 2; G608): leer en páginas no mide comprensión, y lo único
+  que se dice del ritmo es cuánto queda del capítulo, «aprox.», y solo cuando hay datos. Lo que el lector cómodo
+  no mide se dice («no es una medida»), y lo que no está leído se cuenta en trozos, sin adornarlo.
+-->
+<resources>
+
+    <!-- La barra de arriba (§5): atrás, el título y el capítulo, el marcador, y la segunda fila (o la misma en
+         tableta) con el índice, las marcas, buscar, «Aa» y «Entrenar desde aquí». Lo que dice cada icono va en su
+         descripción para TalkBack. -->
+    <string name="bookreader_bar_back">Volver</string>
+    <string name="bookreader_bar_bookmark_add">Poner un marcador en esta página</string>
+    <string name="bookreader_bar_bookmark_remove">Quitar el marcador de esta página</string>
+    <string name="bookreader_bar_toc">Índice</string>
+    <string name="bookreader_bar_marks">Marcadores y subrayados</string>
+    <string name="bookreader_bar_search">Buscar en el libro</string>
+    <!-- El glifo del botón del panel «Aa», que es como lo llama la maqueta; lo que hace, en su descripción. -->
+    <string name="bookreader_bar_aa">Aa</string>
+    <string name="bookreader_bar_aa_description">Letra y página</string>
+    <string name="bookreader_bar_train">Entrenar desde aquí</string>
+
+    <!-- La barra de abajo (§5, G607 y G608). «Página X de Y» es del capítulo y el porcentaje del libro. «aprox. N
+         min» sale solo con datos del ritmo de este libro en páginas y nunca como velocidad. -->
+    <plurals name="bookreader_bar_pages_left">
+        <item quantity="one">Queda %1$d página del capítulo</item>
+        <item quantity="other">Quedan %1$d páginas del capítulo</item>
+    </plurals>
+    <string name="bookreader_bar_last_page">Última página del capítulo</string>
+    <string name="bookreader_bar_minutes_left">quedan aprox. %1$d min del capítulo</string>
+    <string name="bookreader_bar_page_of">Página %1$d de %2$d</string>
+    <string name="bookreader_bar_page">Página %1$d</string>
+    <string name="bookreader_bar_percent">%1$d %%</string>
+    <string name="bookreader_bar_slider">Posición en el libro</string>
+    <!-- Lo que TalkBack dice del deslizador (stateDescription): con el capítulo cortado entero, y si no, solo el
+         porcentaje del libro. -->
+    <string name="bookreader_bar_slider_state">Página %1$d de %2$d del capítulo, %3$d %%</string>
+    <string name="bookreader_bar_slider_state_percent">%1$d %% del libro</string>
+
+    <!-- El panel «Aa» (§5, G586 y G589). Se aplica en vivo. Las teclas de volumen no cambian lo que se ve. -->
+    <string name="bookreader_aa_theme">Tema</string>
+    <string name="bookreader_aa_theme_light">Claro</string>
+    <string name="bookreader_aa_theme_sepia">Sepia</string>
+    <string name="bookreader_aa_theme_dark">Oscuro</string>
+    <string name="bookreader_aa_theme_high_contrast">Alto contraste</string>
+    <string name="bookreader_aa_font">Letra</string>
+    <string name="bookreader_aa_font_literata">Literata</string>
+    <string name="bookreader_aa_font_atkinson">Atkinson</string>
+    <string name="bookreader_aa_font_system">Sistema</string>
+    <!-- G590: Atkinson Hyperlegible Next no trae cursiva, y con ella la de un libro sale inclinada por el sistema. -->
+    <string name="bookreader_aa_font_atkinson_italic">Atkinson no tiene cursiva propia: la cursiva de los libros sale inclinada por el sistema, no dibujada para serlo.</string>
+    <string name="bookreader_aa_size">Tamaño</string>
+    <string name="bookreader_aa_size_smaller_glyph">A−</string>
+    <string name="bookreader_aa_size_larger_glyph">A+</string>
+    <string name="bookreader_aa_size_smaller">Letra más pequeña</string>
+    <string name="bookreader_aa_size_larger">Letra más grande</string>
+    <string name="bookreader_aa_size_value">%1$d</string>
+    <string name="bookreader_aa_size_value_description">Tamaño de letra: %1$d</string>
+    <string name="bookreader_aa_line_height">Interlineado</string>
+    <string name="bookreader_aa_line_height_value">Interlineado %1$s</string>
+    <string name="bookreader_aa_margins">Márgenes</string>
+    <string name="bookreader_aa_margins_narrow">Estrechos</string>
+    <string name="bookreader_aa_margins_medium">Medios</string>
+    <string name="bookreader_aa_margins_wide">Anchos</string>
+    <!-- El desplazamiento continuo (petición del usuario, 21-10-2026): deslizar la página en vertical. -->
+    <string name="bookreader_aa_page_turn">Pasar página</string>
+    <string name="bookreader_aa_page_turn_pages">Por páginas</string>
+    <string name="bookreader_aa_page_turn_scroll">Continuo</string>
+    <string name="bookreader_aa_justified">Justificado, con guiones</string>
+    <string name="bookreader_aa_no_animation">Pasar página sin animación</string>
+    <string name="bookreader_aa_volume_keys">Pasar página con el volumen</string>
+    <string name="bookreader_aa_volume_keys_hint">Bajar el volumen pasa a la página siguiente, y subirlo, a la anterior.</string>
+
+    <!-- El índice (§5 y ajuste 8): los capítulos, el actual marcado, los leídos enteros, y las preguntas del
+         capítulo solo cuando están listas. -->
+    <string name="bookreader_toc_title">Índice</string>
+    <string name="bookreader_toc_current">Estás aquí</string>
+    <string name="bookreader_toc_read">Leído</string>
+    <string name="bookreader_toc_current_read">Estás aquí · Leído</string>
+    <string name="bookreader_toc_whole_text">El texto entero</string>
+    <string name="bookreader_toc_quiz">Preguntas (%1$d)</string>
+    <plurals name="bookreader_toc_quiz_description">
+        <item quantity="one">Responder %1$d pregunta de «%2$s»</item>
+        <item quantity="other">Responder %1$d preguntas de «%2$s»</item>
+    </plurals>
+
+    <!-- Las páginas de fin (§5, G583, G609 y G632). Las preguntas las escribe el modelo del PC y no son una medida,
+         como dice el cuestionario del libro. -->
+    <string name="bookreader_end_asterism">⁂</string>
+    <string name="bookreader_end_chapter">Fin del capítulo</string>
+    <plurals name="bookreader_end_chapter_questions">
+        <item quantity="one">%1$d pregunta de este capítulo</item>
+        <item quantity="other">%1$d preguntas de este capítulo</item>
+    </plurals>
+    <string name="bookreader_end_not_a_measure">Las escribe un modelo en tu PC. No son una medida de comprensión: no cuentan en tus estadísticas ni cambian tu entrenamiento.</string>
+    <string name="bookreader_end_chapter_quiz">Responder las preguntas del capítulo</string>
+    <string name="bookreader_end_keep_reading">Seguir leyendo</string>
+    <string name="bookreader_end_book">Fin</string>
+    <string name="bookreader_end_book_finished">Has leído el libro entero</string>
+    <!-- No dice que no salga en las estadísticas: releer en páginas un trozo con una sonda de retención pendiente la
+         saca de la curva, y la tarjeta de retención lo cuenta (G596). -->
+    <string name="bookreader_end_book_finished_note">Leer en páginas no es una medida: no cuenta como entrenamiento ni mueve tu nivel.</string>
+    <string name="bookreader_end_book_reached">Has llegado al final</string>
+    <plurals name="bookreader_end_chunks_left">
+        <item quantity="one">Queda %1$d trozo sin leer. El libro no está terminado hasta leerlo.</item>
+        <item quantity="other">Quedan %1$d trozos sin leer. El libro no está terminado hasta leerlos.</item>
+    </plurals>
+    <string name="bookreader_end_first_unread">Ir al primero sin leer</string>
+    <string name="bookreader_end_book_quiz">Responder las preguntas del libro</string>
+    <string name="bookreader_end_close">Cerrar el libro</string>
+
+    <!-- «No disponible» (§5 y ajuste 7): el lector no abre el texto, dice por qué con su frase y vuelve. No escribe
+         nada. Un motivo por cada `ComfortUnavailable`, porque cada uno se arregla en un sitio distinto (P1). -->
+    <string name="bookreader_unavailable_title">No se puede leer en páginas</string>
+    <string name="bookreader_unavailable_not_found">Este texto ya no existe.</string>
+    <string name="bookreader_unavailable_curated">Es un texto del corpus: se lee trozo a trozo con sus preguntas, porque leerlo así es una medida, y no se abre en páginas.</string>
+    <string name="bookreader_unavailable_removed">Este texto se quitó de la biblioteca, y lo quitado no se abre en páginas.</string>
+    <string name="bookreader_unavailable_body_missing">Falta el texto de este libro en el móvil (una restauración no lo trae): vuelve a importar el original.</string>
+    <string name="bookreader_unavailable_no_chunks">Este texto no tiene ninguna palabra que leer.</string>
+    <string name="bookreader_unavailable_back">Volver</string>
+
+    <!-- «No se pudo abrir»: abrir el libro o cortar su primera página falló. Se dice, en vez de dejar la pantalla en
+         blanco, sin decir por qué —no se sabe— ni prometer que la próxima vez saldrá bien. Vuelve con
+         bookreader_unavailable_back. -->
+    <string name="bookreader_failed_title">No se pudo abrir el libro</string>
+    <string name="bookreader_failed_reason">Algo falló al leerlo del móvil o al cortarlo en páginas. Vuelve e inténtalo otra vez.</string>
+
+    <!-- TalkBack (§5): la página es un nodo con su texto y tres acciones propias. -->
+    <string name="bookreader_a11y_next_page">Página siguiente</string>
+    <string name="bookreader_a11y_previous_page">Página anterior</string>
+    <string name="bookreader_a11y_show_controls">Mostrar controles</string>
+
+</resources>

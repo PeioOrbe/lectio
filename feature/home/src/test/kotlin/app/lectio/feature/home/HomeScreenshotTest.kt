@@ -12,6 +12,8 @@ import app.lectio.core.designsystem.theme.LectioTheme
 import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.TextGenre
 import app.lectio.core.testing.LectioScreenshots
+import app.lectio.core.ui.cover.CoverArt
+import app.lectio.core.ui.cover.CoverUi
 import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.engine.adaptive.LevelTable
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -25,10 +27,12 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Capturas de la pantalla de inicio (docs/10 §156b): «Entrenar» con su nivel, la sesión que se puede
- * retomar —una lectura de un texto o una sesión con plan—, el trozo con el que seguir, las entradas y los
- * textos recientes; el inicio recién instalado, sin textos y en el nivel 1; un libro propio que sigue de
- * corrido, con su lugar en el libro (fase 9); y con la letra al 200 %, con el perfil, las estadísticas y los
- * ajustes recogidos en «⋮» y su menú abierto. Ningún WPM en ninguna (docs/07 §8).
+ * retomar —una lectura de un texto o una sesión con plan—, el libro propio con el que seguir, con su portada, su
+ * lugar en el libro y los dos botones de la ficha (G658), las entradas y los textos recientes con su portada
+ * pequeña; el inicio recién instalado, sin textos y en el nivel 1; y con la letra al 200 %, con el perfil, las
+ * estadísticas y los ajustes recogidos en «⋮» y su menú abierto, y los dos botones de la tarjeta uno debajo del
+ * otro (G672). Ningún WPM en ninguna (docs/07 §8). Solo portadas generadas: la real se descodifica en
+ * `Dispatchers.IO` y la captura podría salir antes o después de que llegue (G666).
  * Roborazzi las compara con `src/test/screenshots`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -52,13 +56,17 @@ class HomeScreenshotTest {
                             title = "El aprendizaje rápido",
                             wordsRead = 380,
                         ),
-                        continueReading = ContinueCard(
-                            textId = "2",
+                        continueReading = continueCard(
                             segmentId = "k1",
-                            title = "Sobre la memoria",
-                            chapter = "Capítulo 3",
                             chunkNumber = 2,
                             chunkCount = 5,
+                            place = BookPlaceLabel(
+                                "Capítulo 3",
+                                page = 41,
+                                pageCount = 180,
+                                percent = 22,
+                                finished = false,
+                            ),
                         ),
                         recent = listOf(
                             recent("1", "El aprendizaje rápido", words = 1_240, difficulty = 0.35),
@@ -152,8 +160,9 @@ class HomeScreenshotTest {
     }
 
     /**
-     * Un libro propio a medias (fase 9): «Seguir leyendo» lee de corrido y la tarjeta dice el lugar del
-     * libro por el que sigue —capítulo, página y porcentaje— en lugar del trozo. Un lugar, sin WPM.
+     * Un libro propio a medias (G658): la tarjeta lleva la portada, dice el lugar del libro por el que sigue
+     * —capítulo, página y porcentaje— y ofrece «Seguir leyendo» (las páginas) y «Entrenar» (el RSVP de corrido).
+     * Un lugar, sin WPM.
      */
     @Test
     fun inicioConUnLibroQueSigueDeCorrido() {
@@ -169,7 +178,10 @@ class HomeScreenshotTest {
         )
     }
 
-    /** Lo mismo con la letra al 200 % (docs/07 §10): la línea del lugar es más larga que la del trozo. */
+    /**
+     * Lo mismo con la letra al 200 % (docs/07 §10, G672): la línea del lugar es larga y los dos botones no caben
+     * uno al lado del otro, así que «Entrenar» baja. La portada no crece con la letra: es una imagen.
+     */
     @Test
     fun inicioConUnLibroQueSigueDeCorridoYLetraGrande() {
         compose.setContent {
@@ -187,7 +199,7 @@ class HomeScreenshotTest {
         )
     }
 
-    /** Una lectura libre del libro abierta para retomar y la tarjeta de seguir de corrido, en la página 132 de 300. */
+    /** Una lectura libre del libro abierta para retomar y la tarjeta de seguir, en la página 132 de 300. */
     private fun continuousState() = HomeUiState(
         loading = false,
         train = TrainCard(LevelTable()[3]),
@@ -198,14 +210,10 @@ class HomeScreenshotTest {
             wordsRead = 380,
             continuous = true,
         ),
-        continueReading = ContinueCard(
-            textId = "2",
+        continueReading = continueCard(
             segmentId = "k14",
-            title = "Sobre la memoria",
-            chapter = "Parte I · La memoria de trabajo",
             chunkNumber = 15,
             chunkCount = 34,
-            continuous = true,
             place = BookPlaceLabel(
                 chapter = "Parte I · La memoria de trabajo",
                 page = 132,
@@ -221,15 +229,31 @@ class HomeScreenshotTest {
         loading = false,
         train = TrainCard(LevelTable()[2]),
         resumePlan = PlanResumeCard(sessionId = "p", kind = SessionPlanKind.FULL, nextStep = 5, stepCount = 11),
-        continueReading = ContinueCard(
-            textId = "2",
+        continueReading = continueCard(
             segmentId = "k4",
-            title = "Sobre la memoria",
-            chapter = "Capítulo 3",
             chunkNumber = 5,
             chunkCount = 8,
+            place = BookPlaceLabel("Capítulo 3", page = null, pageCount = null, percent = 56, finished = false),
         ),
         recent = listOf(recent("2", "Sobre la memoria", words = 4_800, difficulty = 0.7)),
+    )
+
+    /** La tarjeta de seguir de «Sobre la memoria», de Elena Ruiz, en [place]: el trozo, solo para ser completa. */
+    private fun continueCard(
+        segmentId: String,
+        chunkNumber: Int,
+        chunkCount: Int,
+        place: BookPlaceLabel,
+    ) = ContinueCard(
+        textId = "2",
+        segmentId = segmentId,
+        title = "Sobre la memoria",
+        author = AUTHOR,
+        chapter = place.chapter,
+        chunkNumber = chunkNumber,
+        chunkCount = chunkCount,
+        place = place,
+        cover = cover("Sobre la memoria"),
     )
 
     private fun recent(
@@ -240,12 +264,19 @@ class HomeScreenshotTest {
     ) = RecentText(
         textId = id,
         title = title,
-        author = "Autor",
+        author = AUTHOR,
         genre = TextGenre.DIVULGACION,
         words = words,
         difficulty = difficulty,
+        cover = cover(title),
     )
+
+    /** La portada generada, como la arma `HomeMapping`: el autor corto de pie y sin imagen. */
+    private fun cover(title: String) = CoverUi(title, caption = CoverArt.shortAuthor(AUTHOR), imagePath = null)
 }
+
+/** El autor de los textos de las capturas. */
+private const val AUTHOR = "Elena Ruiz"
 
 /** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
 private const val LARGE_FONT_SCALE = 2f
