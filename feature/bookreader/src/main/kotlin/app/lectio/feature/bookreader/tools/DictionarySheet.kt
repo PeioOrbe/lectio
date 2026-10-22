@@ -45,8 +45,9 @@ fun DictionarySheet(
     onPick: (ProcessTextApp) -> Unit,
     onWeb: () -> Unit,
     onDismiss: () -> Unit,
+    onTouched: () -> Unit = {},
 ) {
-    ToolSheet(onDismiss) { DictionarySheetContent(word, apps, onPick, onWeb) }
+    ToolSheet(onDismiss, onTouched) { DictionarySheetContent(word, apps, onPick, onWeb) }
 }
 
 /**

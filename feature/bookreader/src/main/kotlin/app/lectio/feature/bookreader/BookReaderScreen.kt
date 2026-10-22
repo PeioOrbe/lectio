@@ -274,6 +274,8 @@ private fun ReaderSheets(
     onQuery: (String) -> Unit,
 ) {
     val close = { act(BookReaderIntent.CloseSheet) }
+    // un toque dentro de la hoja, que es otra ventana, reinicia el plazo de la pantalla encendida (G907)
+    val touched = { act(BookReaderIntent.Touched) }
     val jump = { bodyOffset: Int ->
         act(BookReaderIntent.CloseSheet)
         act(BookReaderIntent.JumpToOffset(bodyOffset))
@@ -284,6 +286,7 @@ private fun ReaderSheets(
             comfort = state.comfort,
             onChange = { change -> act(BookReaderIntent.ChangeComfort(change)) },
             onDismiss = close,
+            onTouched = touched,
         )
         ReaderSheet.Toc -> TocSheet(
             chapters = state.chapters,
@@ -301,6 +304,7 @@ private fun ReaderSheets(
             cover = state.cover,
             title = state.title,
             author = state.author,
+            onTouched = touched,
         )
         ReaderSheet.Marks -> MarksSheet(
             marks = state.marks,
@@ -315,6 +319,7 @@ private fun ReaderSheets(
             },
             onDismiss = close,
             bookTitle = state.title,
+            onTouched = touched,
         )
         is ReaderSheet.Search -> SearchSheet(
             query = sheet.query,
@@ -327,8 +332,9 @@ private fun ReaderSheets(
                 act(BookReaderIntent.JumpToHit(it.start, it.end))
             },
             onDismiss = close,
+            onTouched = touched,
         )
-        is ReaderSheet.Dictionary -> DictionaryFor(sheet.word, close)
+        is ReaderSheet.Dictionary -> DictionaryFor(sheet.word, close, touched)
         is ReaderSheet.Note -> NoteFor(sheet, state, act, close)
     }
 }
@@ -342,11 +348,13 @@ private fun ReaderSheets(
 private fun DictionaryFor(
     word: String,
     onClose: () -> Unit,
+    onTouched: () -> Unit,
 ) {
     val context = LocalContext.current
     DictionarySheet(
         word = word,
         apps = rememberProcessTextApps(),
+        onTouched = onTouched,
         onWeb = {
             if (WebMeaning.open(context, word)) onClose() else toast(context, R.string.tools_web_failed)
         },
@@ -379,6 +387,7 @@ private fun NoteFor(
         note = existing?.note,
         onSave = { act(BookReaderIntent.SaveNote(it)) },
         onDismiss = onClose,
+        onTouched = { act(BookReaderIntent.Touched) },
     )
 }
 

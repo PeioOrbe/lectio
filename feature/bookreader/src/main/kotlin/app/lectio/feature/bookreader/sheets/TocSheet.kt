@@ -83,10 +83,13 @@ fun TocSheet(
     cover: CoverUi?,
     title: String,
     author: String?,
+    onTouched: () -> Unit = {},
 ) {
     val chrome = comfortChrome()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        // cada toque dentro reinicia el plazo de la pantalla encendida, como en la página (G907)
+        modifier = Modifier.notifiesTouch(onTouched),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         sheetMaxWidth = SHEET_MAX_WIDTH,
         containerColor = chrome.sheet,

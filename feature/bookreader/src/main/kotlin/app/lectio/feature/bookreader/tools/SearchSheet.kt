@@ -63,8 +63,9 @@ fun SearchSheet(
     onQuery: (String) -> Unit,
     onPick: (SearchHit) -> Unit,
     onDismiss: () -> Unit,
+    onTouched: () -> Unit = {},
 ) {
-    ToolSheet(onDismiss) {
+    ToolSheet(onDismiss, onTouched) {
         SearchSheetContent(query, hits, searchedFor, chapters, onQuery, onPick, autoFocus = query.isBlank())
     }
 }

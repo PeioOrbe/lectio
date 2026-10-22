@@ -22,6 +22,7 @@ import app.lectio.core.designsystem.theme.LiterataFontFamily
 import app.lectio.core.model.HighlightColor
 import app.lectio.core.model.ReaderTheme
 import app.lectio.feature.bookreader.page.highlightColor
+import app.lectio.feature.bookreader.sheets.notifiesTouch
 
 // Lo que comparten las herramientas del lector cómodo (§5 «Herramientas»): la hoja que las lleva, los dos tonos
 // del texto dentro de ella y la cita del libro. Todas viven dentro de `LectioReaderTheme(comfort.theme)`, así que
@@ -29,16 +30,19 @@ import app.lectio.feature.bookreader.page.highlightColor
 
 /**
  * La hoja de una herramienta: deslizante desde abajo, abierta del todo y del color de la página. Material pondría
- * los de su esquema de base, que el del lector no fija (un malva sobre el sepia).
+ * los de su esquema de base, que el del lector no fija (un malva sobre el sepia). [onTouched] recibe cada toque
+ * dentro de la hoja, que es otra ventana y no los ve la pantalla del lector (G907).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ToolSheet(
     onDismiss: () -> Unit,
+    onTouched: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        modifier = Modifier.notifiesTouch(onTouched),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
