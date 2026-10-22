@@ -171,6 +171,18 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
+**Hoy, 22-10-2026: las pantallas que no miden usan el ancho de la tableta**, en la rama
+`claude/vigorous-blackburn-55f737`, que sale de `ejercicios-campayo` (Lectio 0.5) y **no está en `main` ni instalada**.
+Una columna de 720 dp centrada para Ajustes, «Entrenar», el perfil, el anfitrión de la sesión, los cuestionarios, la
+fatiga, los resúmenes, la pestaña de sesiones, el preregistro y el informe, pegar un texto y la revisión de importar;
+dos columnas para el inicio, las tarjetas iguales del panel y la lista de experimentos (`contentSideMargin` y
+`WideGrid` en `:core:ui`, junto al umbral de 700 dp). Nada de lo que mide cambia —el lector RSVP, el modo 1, los
+ejercicios, la calibración, el lector cómodo y la fuerza— y **en el móvil no cambia ni un píxel**: sus capturas no se
+regrabaron y `verifyRoborazziDebug` pasa. Veinte capturas de tableta nuevas; las decisiones, **G897–G901** en `docs/09`
+§22, y las pantallas en `docs/07` §8.6. Probado en el AVD `Lectio_Tableta` con Lectio dev (inicio, panel y Ajustes).
+**Lo que queda:** verlo en la SM-X620 con Lectio dev —no estaba conectada— y llevarlo a la de publicación cuando lo
+decidas (`instalar.sh --nueva-version`, regla 9).
+
 **Hoy, 21-10-2026, al final: Lectio 0.3 está instalada en la tableta** (Samsung SM-X620, Android 16), la de
 publicación, con `instalar.sh --nueva-version` desde `main`: `versionCode` 3, sin `DEBUGGABLE`, etiqueta `movil-v3` en
 `5e741ac7` y el APK en `~/lectio-copias/apk/lectio-0.3-5e741ac7b.apk`. Fue su **primera instalación** allí —solo
