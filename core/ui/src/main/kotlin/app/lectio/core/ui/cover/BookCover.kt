@@ -27,9 +27,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -106,7 +108,7 @@ fun BookCover(
                 if (width < THUMBNAIL_MAX_WIDTH) {
                     InitialFace(cover, width)
                 } else {
-                    GeneratedFace(cover, metrics, finished, clearOfBadge = format != null)
+                    GeneratedFace(cover, metrics, width, finished, clearOfBadge = format != null)
                 }
             }
             if (format != null) FormatBadge(format, metrics, Modifier.align(Alignment.TopEnd))
@@ -138,14 +140,16 @@ private fun InitialFace(
 }
 
 /**
- * La cara de la portada generada: el título arriba, que se corta con «…» si no cabe, y el pie abajo. Con
- * [clearOfBadge], el título empieza debajo de la insignia del formato: a su lado, un título de una palabra larga
- * («La Regenta», «Los pazos de») pasaba por debajo de ella.
+ * La cara de la portada generada: el título arriba, que se corta con «…» si no cabe y con la letra encogida si una
+ * palabra sola no cabe en el ancho ([fitLongestWord], G905), y el pie abajo. Con [clearOfBadge], el título empieza
+ * debajo de la insignia del formato: a su lado, un título de una palabra larga («La Regenta», «Los pazos de»)
+ * pasaba por debajo de ella.
  */
 @Composable
 private fun GeneratedFace(
     cover: CoverUi,
     metrics: CoverMetrics,
+    width: Dp,
     finished: Boolean,
     clearOfBadge: Boolean,
 ) {
@@ -164,9 +168,10 @@ private fun GeneratedFace(
                 bottom = if (finished) metrics.band + metrics.gap else metrics.bottom,
             ),
     ) {
+        val title = coverText(LiterataFontFamily, FontWeight.Bold, metrics.title, CoverArt.PAPER, TITLE_LINE_HEIGHT)
         Text(
             cover.title,
-            style = coverText(LiterataFontFamily, FontWeight.Bold, metrics.title, CoverArt.PAPER, TITLE_LINE_HEIGHT),
+            style = fitLongestWord(cover.title, title, available = width - metrics.side * 2),
             maxLines = TITLE_MAX_LINES,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -180,6 +185,34 @@ private fun GeneratedFace(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/**
+ * [style] con la letra encogida lo justo para que la palabra más larga de [title] quepa en [available] (G905):
+ * Android parte por la mitad una palabra más ancha que el renglón («Trafalg / ar»), y un título sin espacios —el
+ * nombre de un fichero— se partía así en la portada. Se mide la palabra sola, sin partir; si cabe, el estilo es el
+ * de siempre, y ninguna portada de antes cambia. Por debajo de [TITLE_MIN_SCALE] no se encoge más: una palabra que
+ * no cabe ni así se parte, que es mejor que una letra ilegible.
+ */
+@Composable
+private fun fitLongestWord(
+    title: String,
+    style: TextStyle,
+    available: Dp,
+): TextStyle {
+    val longest = title.split(WHITESPACE).maxByOrNull { it.length }.orEmpty()
+    val availablePx = with(LocalDensity.current) { available.toPx() }
+    val measurer = rememberTextMeasurer()
+    val widthPx = if (longest.isEmpty() || availablePx <= 0f) {
+        0f
+    } else {
+        measurer.measure(AnnotatedString(longest), style, softWrap = false, maxLines = 1).size.width.toFloat()
+    }
+    return if (widthPx <= availablePx) {
+        style
+    } else {
+        style.copy(fontSize = style.fontSize * (availablePx / widthPx).coerceAtLeast(TITLE_MIN_SCALE))
     }
 }
 
@@ -324,6 +357,11 @@ private const val COVER_RATIO = 2f / 3f
 private val FALLBACK_WIDTH = 64.dp
 
 private const val TITLE_MAX_LINES = 5
+
+/** Hasta dónde se encoge la letra del título para que quepa su palabra más larga ([fitLongestWord]). 🟦 */
+private const val TITLE_MIN_SCALE = 0.5f
+
+private val WHITESPACE = Regex("\\s+")
 
 /** Por debajo de este ancho la portada generada lleva solo la inicial ([InitialFace]). 🟦 */
 private val THUMBNAIL_MAX_WIDTH = 56.dp
