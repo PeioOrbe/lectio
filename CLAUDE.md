@@ -180,8 +180,8 @@ misma firma, la versión 5 → 6, y `adb install -r`; el APK está en `~/lectio-
 y lo exportado a mano tampoco. Es la primera actualización de publicación sobre datos reales de la tableta (las
 sesiones de fuerza del 22-10). Fue la primera vez que `--nueva-version` pasa por encima de datos que no se pueden
 rehacer en un dispositivo de verdad, y la tableta dice `versionCode=6`. `main` avanzó a este commit, con esta nota
-encima, por avance rápido el mismo día, sin subir nada a GitHub (`git push origin HEAD movil-v6` sigue pendiente,
-y la punta lleva `[skip ci]`); la rama `ejercicios-campayo` queda por detrás.
+encima, por avance rápido el mismo día, y **subido a GitHub con la etiqueta** (`main` en `7e6d1522`, con `[skip ci]`
+en la punta: ninguna pasada del CI); la rama `ejercicios-campayo` queda por detrás.
 
 **Hoy, 22-10-2026, más tarde: la C2, segunda entrega — la técnica como medida, sin juzgarla** (G914–G918 en `docs/09`
 §20; las reglas en `docs/04` §9.11; la pantalla en `docs/07` §11.12). El detector rellena los cuatro atributos de cada rep
