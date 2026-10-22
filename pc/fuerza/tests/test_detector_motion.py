@@ -107,6 +107,20 @@ def test_a_change_of_exercise_closes_one_and_opens_the_other_in_order() -> None:
     assert [rep.start for rep in reps] == sorted(rep.start for rep in reps)
 
 
+def test_squats_then_pull_ups_then_squats_again_each_with_its_own_exercise() -> None:
+    # Intercalar: una serie de sentadilla, otra de dominadas y otra de sentadilla, con su descanso entre medias (el
+    # usuario, 22-10-2026). Cada rep sale con su ejercicio y en orden, y las sentadillas de después siguen siéndolo
+    # aunque el suelo se asentara antes de colgarse y las dominadas no lo muevan.
+    script = synthetic.squats(4)
+    script.hold(20.0, synthetic.standing(hands="down"))
+    script.segments += synthetic.pull_ups(3).segments
+    script.hold(20.0, synthetic.standing(hands="down"))
+    script.segments += synthetic.squats(5).segments
+    reps, _ = run(script, jitter=0.01)
+    assert [rep.exercise for rep in reps] == ["SQUAT"] * 4 + ["PULL_UP"] * 3 + ["SQUAT"] * 5
+    assert [rep.start for rep in reps] == sorted(rep.start for rep in reps)
+
+
 def _squats_at(script: synthetic.Script, count: int, lift: float) -> synthetic.Script:
     script.hold(3.0, synthetic.standing(lift=lift))
     for _ in range(count):
