@@ -22,6 +22,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lectio.core.i18n.R as I18nR
+import app.lectio.core.ui.layout.contentSideMargin
 import app.lectio.feature.comprehension.components.BlockResultCard
 import app.lectio.feature.comprehension.components.ConfidenceRow
 import app.lectio.feature.comprehension.components.QuestionCard
@@ -50,7 +51,7 @@ fun ComprehensionScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = contentSideMargin(24.dp), vertical = 16.dp),
         ) {
             when (state) {
                 // Gone no se queda en pantalla: la ruta vuelve al anfitrión en cuanto llega

@@ -113,6 +113,26 @@ class RetentionProbeScreenshotTest {
         )
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun sinVarianteParalelaEsSinMedirYSeVeComoUnResultadoEnLaTableta() {
+        // El caso de los doce textos del corpus del MVP: traen la A y la B, y la C no está escrita.
+        capture(
+            "retention_probe_tablet",
+            RetentionProbeUiState.Unmeasured(
+                // Sin responder: el retraso se dice como una cuenta que sigue corriendo, nunca como
+                // «respondida hace 7 días» debajo de «Comprensión no medida» (docs/00 P1).
+                context = ProbeContext(
+                    textTitle = null,
+                    bucket = DelayBucket.DAYS_7,
+                    delay = ProbeDelay.SoFar(Duration.ofDays(7)),
+                ),
+                reason = ProbeUnmeasuredReason.NO_PARALLEL_VARIANT,
+            ),
+        )
+    }
+
     @Test
     fun faltaUnaFilaNoEsSinMedirYSeDiceConOtroTítulo() {
         capture(
@@ -127,3 +147,6 @@ class RetentionProbeScreenshotTest {
         delay = delay,
     )
 }
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"
