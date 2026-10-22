@@ -227,10 +227,10 @@ class RoomDataImporterTest {
         // Las columnas cambian entre versiones: leerlo dejaría campos a su valor por defecto sin
         // avisar, y un valor por defecto en una medida es indistinguible de una medida.
         //
-        // La v9, y no una de las dos anteriores: la v10 se acepta desde la fase 9 y la v11 desde la 11, cada
-        // una con su subida explícita (`unVolcadoDeLaV10…` y `unVolcadoDeLaV11SeRestauraConLaMismaSubida…`).
-        // Las demás, no. Va escrita y no restada de `VERSION`: la resta que había (`VERSION - 2`) cae desde
-        // la v12 en la v10, que se acepta, y el test dejaba de probar lo que dice.
+        // La v9, y no una de las tres anteriores: la v10 se acepta desde la fase 9, la v11 desde la 11 y la v12
+        // desde la v13, cada una con su subida explícita (`unVolcadoDeLaV10…`, `unVolcadoDeLaV11…` y
+        // `unVolcadoDeLaV12…`). Las demás, no. Va escrita y no restada de `VERSION`: la resta que había
+        // (`VERSION - 2`) cae desde la v12 en la v10, que se acepta, y el test dejaba de probar lo que dice.
         val deOtraVersion = volcado().replace(
             "\"lectioSchemaVersion\": ${LectioDatabase.VERSION}",
             "\"lectioSchemaVersion\": 9",
@@ -295,12 +295,40 @@ class RoomDataImporterTest {
             listOf(sesion, paso).forEach { config ->
                 config.lineHeightEm shouldBe SessionConfigSnapshot.LINE_HEIGHT_NOT_RECORDED
                 listOf(config.justified, config.hyphenated, config.pageTurnAnimated) shouldBe listOf(null, null, null)
+                config.continuousScroll shouldBe null
             }
             sesion.fontSizeSp shouldBe completo.sessions.single().config.fontSizeSp
         }
         withClue("y ninguna marca: antes de la v12 no se podía marcar") {
             destino.bookmarkDao().allForExport() shouldBe emptyList()
             destino.highlightDao().allForExport() shouldBe emptyList()
+        }
+    }
+
+    @Test
+    fun unVolcadoDeLaV12SeRestauraConLaMismaSubidaQueLaMigracion() = runTest {
+        // Lo que entra en la base es lo mismo que habría dejado MIGRATION_12_13 sobre esas filas: el
+        // desplazamiento continuo de cada sesión y de cada paso en nulo, «no se registró», y la página que la
+        // v12 sí registraba, tal cual.
+        val completo = FullBackup.data()
+        val conPagina = completo.copy(
+            sessions = completo.sessions.map { it.copy(config = it.config.copy(justified = true)) },
+        )
+        val json = comoV12(volcadoDe(conPagina))
+
+        val informe =
+            RoomDataImporter(destino, destinoTiming, fuerzaDestino, ConCuerpos, "Pixel 8", relojFijo).restore(json)
+
+        informe.written["sessions"] shouldBe 1
+        informe.written["steps"] shouldBe 1
+        val sesion = destino.sessionDao().allForExport().single().config
+        val paso = destino.sessionDao().allStepsForExport().single().config
+        withClue("el desplazamiento continuo, sin registrar en la sesión y en su paso") {
+            listOf(sesion, paso).map { it.continuousScroll } shouldBe listOf(null, null)
+        }
+        withClue("y lo que registró la v12, intacto") {
+            sesion shouldBe conPagina.sessions.single().config.copy(continuousScroll = null)
+            sesion.justified shouldBe true
         }
     }
 
@@ -975,13 +1003,26 @@ class RoomDataImporterTest {
     )
 
     /**
-     * Un volcado de hoy convertido en el que habría escrito la v11: sin las columnas ni las tablas que la v11
-     * no tenía, sin las cuatro claves de la página dentro de la configuración congelada de cada sesión y de
-     * cada paso, y con su versión. Es la forma fiel de fabricarlo, porque los registros de la v11 son los de
-     * la v12 menos eso, y el escritor escribe siempre todos los campos (`encodeDefaults`).
+     * Un volcado de hoy convertido en el que habría escrito la v12: sin el desplazamiento continuo dentro de la
+     * configuración congelada de cada sesión y de cada paso, y con su versión.
+     */
+    private fun comoV12(json: String): String = comoVersion(
+        json,
+        version = 12,
+        columnas = emptyMap(),
+        tablas = emptySet(),
+        config = setOf("continuousScroll"),
+    )
+
+    /**
+     * Un volcado de hoy convertido en el que habría escrito la v11: primero en el de la v12 ([comoV12]), y
+     * después sin las columnas ni las tablas que la v11 no tenía, sin las cuatro claves de la página dentro de
+     * la configuración congelada de cada sesión y de cada paso, y con su versión. Es la forma fiel de
+     * fabricarlo, porque los registros de la v11 son los de hoy menos eso, y el escritor escribe siempre todos
+     * los campos (`encodeDefaults`).
      */
     private fun comoV11(json: String): String = comoVersion(
-        json,
+        comoV12(json),
         version = 11,
         columnas = mapOf(
             "texts" to setOf("series", "seriesIndex"),

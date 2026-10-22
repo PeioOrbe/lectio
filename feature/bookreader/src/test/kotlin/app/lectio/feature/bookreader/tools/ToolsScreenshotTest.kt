@@ -125,6 +125,7 @@ class ToolsScreenshotTest {
                     onDictionary = {},
                     onCopy = {},
                     onSearch = {},
+                    onWebMeaning = {},
                 )
             }
         }
@@ -137,12 +138,14 @@ class ToolsScreenshotTest {
             app("org.example.translator", "Traductor", 0xFF4C7EC2.toInt()),
             app("org.example.encyclopedia", "Enciclopedia", 0xFF5CA36B.toInt()),
         )
-        capture("dictionary") { SheetOverPage { DictionarySheetContent(SELECTED, apps, onPick = {}) } }
+        capture("dictionary") { SheetOverPage { DictionarySheetContent(SELECTED, apps, onPick = {}, onWeb = {}) } }
     }
 
     @Test
     fun diccionarioSinApps() {
-        capture("dictionary_empty") { SheetOverPage { DictionarySheetContent(SELECTED, emptyList(), onPick = {}) } }
+        capture("dictionary_empty") {
+            SheetOverPage { DictionarySheetContent(SELECTED, emptyList(), onPick = {}, onWeb = {}) }
+        }
     }
 
     @Test

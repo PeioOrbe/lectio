@@ -26,10 +26,15 @@ data class ComfortPresentation(
     /**
      * Si la sesión abierta con [o] ya no describe lo que se pinta con esto, y hay que cerrarla y abrir otra en la
      * misma palabra (G586). **Las teclas de volumen no cuentan**: cambian cómo se pasa la página, no lo que se ve,
-     * y no van al snapshot.
+     * y no van al snapshot. **Ni el interruptor de la animación en desplazamiento continuo** (v13): no hay paso
+     * de página que animar, y el snapshot congela lo mismo con él encendido que apagado
+     * ([ComfortPreferences.animatesPageTurns]).
      */
-    fun differsFrom(o: ComfortPresentation): Boolean =
-        copy(comfort = comfort.copy(volumeKeys = false)) != o.copy(comfort = o.comfort.copy(volumeKeys = false))
+    fun differsFrom(o: ComfortPresentation): Boolean = painted() != o.painted()
+
+    /** Esto con lo que no se congela igualado: sin las teclas de volumen y con la animación que de verdad se ve. */
+    private fun painted(): ComfortPresentation =
+        copy(comfort = comfort.copy(volumeKeys = false, pageAnimation = comfort.animatesPageTurns))
 }
 
 /**

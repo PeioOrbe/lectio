@@ -31,6 +31,9 @@ class ComfortPreferencesTest : StringSpec({
         comfort.hyphenated shouldBe true
         comfort.pageAnimation shouldBe true
         comfort.volumeKeys shouldBe false
+        withClue("y se pasa página: el desplazamiento continuo hay que elegirlo") {
+            comfort.pageTurn shouldBe PageTurnMode.PAGES
+        }
         withClue("los valores de fábrica ya son coherentes") {
             UserPreferences().coherent() shouldBe UserPreferences()
         }
@@ -141,6 +144,7 @@ class ComfortPreferencesTest : StringSpec({
                     margins = margins,
                     justified = false,
                     hyphenated = false,
+                    pageTurn = PageTurnMode.SCROLL,
                     pageAnimation = false,
                     volumeKeys = true,
                 )

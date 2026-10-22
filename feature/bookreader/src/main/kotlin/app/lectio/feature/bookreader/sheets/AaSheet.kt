@@ -51,6 +51,7 @@ import app.lectio.core.model.ComfortLimits
 import app.lectio.core.model.ComfortMargins
 import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.FontFamilyId
+import app.lectio.core.model.PageTurnMode
 import app.lectio.core.model.ReaderTheme
 import app.lectio.feature.bookreader.R
 import app.lectio.feature.bookreader.bars.ComfortChrome
@@ -81,7 +82,8 @@ import kotlin.math.roundToInt
  *   [ComfortLimits.LINE_HEIGHTS], escrito con la coma o el punto del idioma; los márgenes, uno de [ComfortMargins].
  * - «Justificado, con guiones» es un solo interruptor para los dos ajustes ([ComfortPreferences.justified] y
  *   [ComfortPreferences.hyphenated]), como en la maqueta: encendido si están los dos, y al tocarlo los pone los dos
- *   igual. «Pasar página sin animación» es el contrario de [ComfortPreferences.pageAnimation].
+ *   igual. «Pasar página sin animación» es el contrario de [ComfortPreferences.pageAnimation], y solo sale pasando
+ *   página: con el desplazamiento continuo ([ComfortPreferences.pageTurn]) no hay paso que animar.
  *
  * Cada control ocupa al menos 48 dp. El panel sigue la escala de letra del sistema y rueda si no cabe. En la tableta
  * no pasa de 560 dp de ancho.
@@ -159,6 +161,14 @@ internal fun AaSheetContent(
                 chrome = chrome,
                 onSelect = { margins -> onChange { it.copy(margins = margins) } },
             ) { margins, color -> SegmentText(marginsName(margins), color) }
+        }
+        Section(stringResource(R.string.bookreader_aa_page_turn), chrome) {
+            Segmented(
+                options = PageTurnMode.entries,
+                selected = comfort.pageTurn,
+                chrome = chrome,
+                onSelect = { mode -> onChange { it.copy(pageTurn = mode) } },
+            ) { mode, color -> SegmentText(pageTurnName(mode), color) }
         }
         Switches(comfort, chrome, onChange)
     }
@@ -399,12 +409,15 @@ private fun Switches(
             checked = comfort.justified && comfort.hyphenated,
             chrome = chrome,
         ) { _ -> onChange(::toggledJustified) }
-        HorizontalDivider(color = chrome.outline)
-        SwitchRow(
-            label = stringResource(R.string.bookreader_aa_no_animation),
-            checked = !comfort.pageAnimation,
-            chrome = chrome,
-        ) { _ -> onChange { it.copy(pageAnimation = !it.pageAnimation) } }
+        // desplazando no se pasa ninguna página: la animación no haría nada, y no se ofrece
+        if (comfort.pageTurn == PageTurnMode.PAGES) {
+            HorizontalDivider(color = chrome.outline)
+            SwitchRow(
+                label = stringResource(R.string.bookreader_aa_no_animation),
+                checked = !comfort.pageAnimation,
+                chrome = chrome,
+            ) { _ -> onChange { it.copy(pageAnimation = !it.pageAnimation) } }
+        }
         HorizontalDivider(color = chrome.outline)
         SwitchRow(
             label = stringResource(R.string.bookreader_aa_volume_keys),
@@ -483,6 +496,14 @@ private fun fontName(font: String): String = stringResource(
 )
 
 /** El nombre de unos márgenes en el panel. */
+@Composable
+private fun pageTurnName(mode: PageTurnMode): String = stringResource(
+    when (mode) {
+        PageTurnMode.PAGES -> R.string.bookreader_aa_page_turn_pages
+        PageTurnMode.SCROLL -> R.string.bookreader_aa_page_turn_scroll
+    },
+)
+
 @Composable
 private fun marginsName(margins: ComfortMargins): String = stringResource(
     when (margins) {

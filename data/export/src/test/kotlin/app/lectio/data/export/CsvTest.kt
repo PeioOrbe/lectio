@@ -165,6 +165,29 @@ class CsvTest : StringSpec({
         }
     }
 
+    "el desplazamiento continuo va en el bloque cfg_*, junto a las columnas: 1, 0, y vacío si no se registró" {
+        // v13. Dos lecturas en páginas con el mismo modo y el mismo nominal_wpm —el 0 de una lectura sin
+        // velocidad pedida—, una pasando página y otra desplazando el texto, no son la misma lectura, y nada
+        // más en el paquete lo dice. Una fila anterior a la v13 no lo registró: vacío, que no es el 0 de una
+        // que pasó página (docs/00 P1).
+        val base = sesion().copy(mode = ReadingMode.COMFORT, nominalWpm = 0)
+        val desplazada = base.copy(config = base.config.copy(continuousScroll = true))
+        val enPaginas = base.copy(config = base.config.copy(continuousScroll = false))
+        val deAntes = base.copy(config = base.config.copy(continuousScroll = null))
+
+        val c = SessionCsv.HEADER.indexOf("cfg_continuous_scroll")
+        c shouldBe SessionCsv.HEADER.indexOf("cfg_column_count") + 1
+        SessionCsv.row(desplazada, false)[c] shouldBe "1"
+        SessionCsv.row(enPaginas, false)[c] shouldBe "0"
+        SessionCsv.row(deAntes, false)[c] shouldBe ""
+        withClue("y en steps.csv, el del paso, en la misma posición del bloque") {
+            val paso = SessionStepRecord.mirrorOf(desplazada)
+            val enPaso = StepCsv.HEADER.indexOf("cfg_continuous_scroll")
+            StepCsv.row(paso, false)[enPaso] shouldBe "1"
+            StepCsv.row(paso.copy(config = paso.config.copy(continuousScroll = null)), false)[enPaso] shouldBe ""
+        }
+    }
+
     "una proporción de ORP que no se usó deja la celda vacía, nunca un cero" {
         // La regla de CsvRow.number en el bloque nuevo: sin estrategia proporcional no hay proporción
         // que mirar, y un 0 diría que el ancla estaba en el primer carácter (docs/00 P1).

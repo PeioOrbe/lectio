@@ -567,11 +567,21 @@ class ExperimentSessionTest : StringSpec({
         withClue("contra la página de los modos 1 y 5, que pinta con otro interlineado, tampoco se sabe distinta") {
             beforeV12.sameConditionAs(today.copy(lineHeightEm = paged)).shouldBeTrue()
         }
-        withClue("con los dos registrados, cada uno de los cuatro campos cuenta") {
+        withClue("con los dos registrados, cada uno de los cinco campos cuenta") {
             today.sameConditionAs(today.copy(lineHeightEm = paged)).shouldBeFalse()
             today.sameConditionAs(today.copy(justified = true)).shouldBeFalse()
             today.sameConditionAs(today.copy(hyphenated = true)).shouldBeFalse()
             today.sameConditionAs(today.copy(pageTurnAnimated = true)).shouldBeFalse()
+            today.sameConditionAs(today.copy(continuousScroll = true)).shouldBeFalse()
+        }
+        withClue("una fila de la v12 no registró el desplazamiento: no se sabe distinta de una que desplazó") {
+            val beforeV13 = TestRecords.recordedBeforeV13(today)
+            beforeV13.sameConditionAs(today).shouldBeTrue()
+            beforeV13.sameConditionAs(today.copy(continuousScroll = true)).shouldBeTrue()
+            today.copy(continuousScroll = true).sameConditionAs(beforeV13).shouldBeTrue()
+            withClue("y lo que la v12 sí registró sigue contando") {
+                beforeV13.sameConditionAs(today.copy(justified = true)).shouldBeFalse()
+            }
         }
         withClue("y un campo de antes de la v12 sigue contando contra una fila de la v11") {
             beforeV12.sameConditionAs(today.copy(fontSizeSp = today.fontSizeSp + 6f)).shouldBeFalse()

@@ -203,7 +203,7 @@ object VariableDictionary {
         |
         |Cada sesión y cada paso guardan una copia inmutable de todo lo que influyó en cómo se presentó
         |el texto, y **no cambia aunque se cambien los ajustes después**. De esa copia van al final de
-        |`sessions.csv` y de `steps.csv` once columnas: las que deciden **a qué condición pertenece la
+        |`sessions.csv` y de `steps.csv` doce columnas: las que deciden **a qué condición pertenece la
         |fila** y que no se deducen de ninguna otra. El resto de la copia —la letra, el tema, los
         |colores, los márgenes y los parámetros de la temporización natural— está en
         |`lectio-full.json`, el otro fichero de la exportación.
@@ -221,6 +221,12 @@ object VariableDictionary {
         |
         |El resto, por lo que separan:
         |
+        |- **`cfg_continuous_scroll`**: `1` si el texto corrió en desplazamiento continuo, sin páginas, y
+        |  `0` si no. Solo puede ser `1` en una fila `mode = COMFORT`, la lectura en páginas, cuando se eligió
+        |  desplazar en vez de pasar página; el RSVP y la página de los modos 1 y 5 dan `0`, que es lo que
+        |  hacen. Va **vacía** en las filas anteriores a la versión 13 de `lectio.db`, que no lo registraban:
+        |  es «no se sabe», no un `0`. Las de `COMFORT` de entonces pasaban página, porque no había otra
+        |  forma, pero eso es deducirlo, y aquí no se deduce.
         |- **`cfg_timing_mode`**: `NATURAL` (cada palabra dura según su longitud y su puntuación) o
         |  `CONSTANT` (todas lo mismo), que es una condición de control. Dos filas del mismo modo al
         |  mismo `nominal_wpm` con distinto valor aquí no presentaron lo mismo.
@@ -248,7 +254,7 @@ object VariableDictionary {
         |  es la *k* de la corrección por azar, y sin ella `comprehension_corrected` no se puede volver a
         |  calcular a partir de `comprehension`.
         |
-        |En el paso 0 de una sesión de un solo texto las once son espejo de las de la sesión, como el
+        |En el paso 0 de una sesión de un solo texto las doce son espejo de las de la sesión, como el
         |resto de ese paso. Y en las filas de una sesión con plan **pueden cambiar de un paso al
         |siguiente**: es justo para lo que está `steps.csv`.
     """.trimMargin()
@@ -311,9 +317,10 @@ object VariableDictionary {
         |- **Sus `cfg_*` no describen ninguna presentación palabra a palabra**: su configuración congelada
         |  es la de una página sin temporización, ni ancla, ni grupos (`cfg_column_count = 1`,
         |  `cfg_words_per_fixation = 1`, `cfg_guide_level = 0`), y el resto de esas columnas es lo que había
-        |  en los ajustes del entrenamiento, que la página no usa. La apariencia que congeló cada fila
-        |  —letra, tamaño, interlineado, márgenes, justificado, guiones y animación del paso de página— está
-        |  en `lectio-full.json`.
+        |  en los ajustes del entrenamiento, que la página no usa. La única que sí es de la página es
+        |  `cfg_continuous_scroll`: `1` si se desplazó el texto en vez de pasar página (desde la versión 13).
+        |  La apariencia que congeló cada fila —letra, tamaño, interlineado, márgenes, justificado, guiones y
+        |  animación del paso de página— está en `lectio-full.json`.
         |
         |### Qué es cada fila y qué cuenta en ella
         |
@@ -698,7 +705,7 @@ object VariableDictionary {
         |  la meseta están en `lectio-full.json`, que es el otro fichero de la exportación y el que se
         |  restaura; aquí no, porque la lista de ficheros de este paquete la fija el documento de
         |  diseño. Las observaciones de las que salieron sí están: son las sesiones.
-        |- **La configuración congelada entera.** De ella viajan las once columnas `cfg_*` de
+        |- **La configuración congelada entera.** De ella viajan las doce columnas `cfg_*` de
         |  `sessions.csv` y `steps.csv`, que son las que dicen de qué condición es cada fila. Lo que no
         |  viaja es la apariencia —letra, tamaño, espaciado, interlineado, tema, colores, márgenes, guía
         |  central, justificado, guiones y animación del paso de página— y

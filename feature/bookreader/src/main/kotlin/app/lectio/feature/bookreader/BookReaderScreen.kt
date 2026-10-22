@@ -1,6 +1,8 @@
 package app.lectio.feature.bookreader
 
 import android.content.ClipData
+import android.content.Context
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -72,6 +74,7 @@ import app.lectio.feature.bookreader.tools.MarksSheet
 import app.lectio.feature.bookreader.tools.NoteEditorSheet
 import app.lectio.feature.bookreader.tools.ProcessTextApps
 import app.lectio.feature.bookreader.tools.SearchSheet
+import app.lectio.feature.bookreader.tools.WebMeaning
 import app.lectio.feature.bookreader.tools.rememberProcessTextApps
 import kotlinx.coroutines.launch
 
@@ -319,7 +322,10 @@ private fun ReaderSheets(
             searchedFor = state.searchedFor,
             chapters = state.chapters,
             onQuery = onQuery,
-            onPick = { jump(it.start) },
+            onPick = {
+                act(BookReaderIntent.CloseSheet)
+                act(BookReaderIntent.JumpToHit(it.start, it.end))
+            },
             onDismiss = close,
         )
         is ReaderSheet.Dictionary -> DictionaryFor(sheet.word, close)
@@ -329,7 +335,8 @@ private fun ReaderSheets(
 
 /**
  * El diccionario (G610): las apps del móvil que aceptan un texto. Tocar una le manda [word] y cierra la hoja; ir a
- * otra app pone el lector en segundo plano, y eso ya guarda lo leído (`Background`).
+ * otra app pone el lector en segundo plano, y eso ya guarda lo leído (`Background`). Si la app no se deja abrir, la
+ * hoja se queda y un aviso lo dice: antes se cerraba sin más, y parecía que el diccionario no hacía nada.
  */
 @Composable
 private fun DictionaryFor(
@@ -340,9 +347,15 @@ private fun DictionaryFor(
     DictionarySheet(
         word = word,
         apps = rememberProcessTextApps(),
+        onWeb = {
+            if (WebMeaning.open(context, word)) onClose() else toast(context, R.string.tools_web_failed)
+        },
         onPick = { app ->
-            ProcessTextApps.launch(context, app, word)
-            onClose()
+            if (ProcessTextApps.launch(context, app, word)) {
+                onClose()
+            } else {
+                toast(context, R.string.tools_dictionary_failed)
+            }
         },
         onDismiss = onClose,
     )
@@ -446,3 +459,11 @@ private val UNAVAILABLE_THEME = ComfortPreferences()
 
 /** Lo más ancho que se pone una pantalla sin página, en la tableta. */
 private val UNAVAILABLE_MAX_WIDTH = 520.dp
+
+/** Un aviso corto de que algo no se pudo abrir; la hoja se queda donde estaba. */
+private fun toast(
+    context: Context,
+    @StringRes message: Int,
+) {
+    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+}

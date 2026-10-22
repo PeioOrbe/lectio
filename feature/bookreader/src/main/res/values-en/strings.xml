@@ -58,6 +58,9 @@
     <string name="bookreader_aa_margins_narrow">Narrow</string>
     <string name="bookreader_aa_margins_medium">Medium</string>
     <string name="bookreader_aa_margins_wide">Wide</string>
+    <string name="bookreader_aa_page_turn">Page turning</string>
+    <string name="bookreader_aa_page_turn_pages">Page by page</string>
+    <string name="bookreader_aa_page_turn_scroll">Continuous</string>
     <string name="bookreader_aa_justified">Justified, with hyphenation</string>
     <string name="bookreader_aa_no_animation">Turn pages without animation</string>
     <string name="bookreader_aa_volume_keys">Turn pages with the volume keys</string>

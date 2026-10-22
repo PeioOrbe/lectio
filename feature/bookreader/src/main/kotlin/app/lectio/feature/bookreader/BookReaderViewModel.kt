@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lectio.core.model.ComfortPreferences
 import app.lectio.core.model.HighlightColor
+import app.lectio.core.model.PageTurnMode
 import app.lectio.core.model.coherent
 import app.lectio.core.ui.cover.CoverUi
 import app.lectio.core.ui.marks.MarkKey
@@ -91,7 +92,9 @@ import kotlinx.coroutines.withContext
  * ([nav]). Lo que falla al leer o escribir fuera del ejecutor se registra ([warn]) y no se lleva el proceso; si lo que
  * falla es abrir el libro o su primer aterrizaje, además se dice ([BookReaderUiState.Failed]), con «Volver».
  */
-@Suppress("TooManyFunctions", "LongParameterList") // una función por transición; una costura por parámetro
+// una función por transición y una costura por parámetro; el estado de la página, las barras, la selección y las
+// hojas se lee junto, y partirlo en dos clases obligaría a sincronizarlas
+@Suppress("TooManyFunctions", "LongParameterList", "LargeClass")
 @HiltViewModel
 class BookReaderViewModel internal constructor(
     private val use: BookReaderUseCases,
@@ -190,6 +193,7 @@ class BookReaderViewModel internal constructor(
     private var pace: List<ComfortPaceSample> = emptyList()
     private var screenHeld = true
     private var pageVersion = 0
+    private var around = PageNeighbours.NONE
 
     /** El porcentaje del libro en el offset de una marca, ya calculado; una sola función, para la igualdad. */
     private val percentOf: (Int) -> Int = { offset -> markPercents?.percentAt(offset) ?: 0 }
@@ -217,6 +221,7 @@ class BookReaderViewModel internal constructor(
             BookReaderIntent.ToggleBars -> setBars(!bars)
             is BookReaderIntent.Seek -> jump { it.atWord(intent.word.coerceAtLeast(0), exact = false) }
             is BookReaderIntent.JumpToOffset -> jump { it.offset(intent.bodyOffset) }
+            is BookReaderIntent.JumpToHit -> jump(then = { showHit(intent) }) { it.offset(intent.start) }
             BookReaderIntent.FirstUnread -> jump { it.firstUnread() }
             BookReaderIntent.TrainFromHere -> trainFromHere()
             is BookReaderIntent.OpenChapterQuiz -> openQuiz(intent.chapterSegmentId)
@@ -298,13 +303,25 @@ class BookReaderViewModel internal constructor(
     }
 
     /** Un aterrizaje después del primero: un salto, el regreso del RSVP, «Ir al primero sin leer». */
-    private fun jump(target: suspend (Landings) -> Landing?) {
+    private fun jump(
+        then: () -> Unit = {},
+        target: suspend (Landings) -> Landing?,
+    ) {
         val at = clock.now()
         launchNav {
             val l = landings
             val landingAt = if (l != null && driver != null) target(l) else null
-            if (landingAt != null) landAt(landingAt, at)
+            if (landingAt != null) {
+                landAt(landingAt, at)
+                then()
+            }
         }
+    }
+
+    /** Tras saltar a un resultado: sin barras y con lo encontrado seleccionado, si cae entero en la página. */
+    private fun showHit(hit: BookReaderIntent.JumpToHit) {
+        bars = false
+        shown.selectionOf(hit)?.let(::setSelection) ?: render()
     }
 
     private fun landAt(
@@ -331,7 +348,7 @@ class BookReaderViewModel internal constructor(
             }
             if (to != null) {
                 step(if (forward) ComfortEvent.TurnedForward(to.span, at) else ComfortEvent.TurnedBackward(to.span, at))
-                show(to, requestOf(to))
+                show(to, requestOf(to), PageNeighbours.cameFrom(from, forward))
             }
         }
     }
@@ -339,6 +356,7 @@ class BookReaderViewModel internal constructor(
     private fun show(
         page: ShownPage,
         request: Int,
+        came: PageNeighbours = PageNeighbours.NONE,
     ) {
         shown = page
         shownRequest = request
@@ -346,6 +364,30 @@ class BookReaderViewModel internal constructor(
         pageVersion++
         remember()
         render()
+        lookAround(page, came)
+    }
+
+    /**
+     * Con el desplazamiento continuo, busca las páginas de al lado de [page] —las mismas que darían pasar
+     * página— y las enseña en cuanto están; [known] trae la que ya se sabe, la que se acaba de dejar.
+     */
+    private fun lookAround(
+        page: ShownPage,
+        known: PageNeighbours = PageNeighbours.NONE,
+    ) {
+        around = known
+        if (comfort?.pageTurn != PageTurnMode.SCROLL) return
+        launchNav {
+            val p = pages
+            if (p != null && shown === page) {
+                val before = known.before ?: p.previous(page, quizzes)
+                val after = known.after ?: p.next(page, quizzes, bookEndNow())
+                if (shown === page) {
+                    around = PageNeighbours(before, after)
+                    render()
+                }
+            }
+        }
     }
 
     private fun requestOf(page: ShownPage): Int = checkNotNull(pages).requestOf(page)
@@ -477,6 +519,8 @@ class BookReaderViewModel internal constructor(
                 spec = wanted
                 checkPresentation()
                 render()
+                // pasar a desplazar, o volver, no corta otras páginas: solo pide o suelta las de al lado
+                shown?.let { lookAround(it) }
             }
             else -> {
                 // el panel «Aa» dice ya los ajustes nuevos; la página vieja sigue a la vista hasta tener la nueva
@@ -807,6 +851,8 @@ class BookReaderViewModel internal constructor(
             percentAt = percentOf,
             author = b.text.author,
             cover = cover,
+            before = around.before,
+            after = around.after,
         )
     }
 

@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -105,9 +106,11 @@ object ProcessTextApps {
         return try {
             context.startActivity(intent)
             true
-        } catch (ignored: ActivityNotFoundException) {
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "No se pudo abrir ${app.packageName}/${app.activityName}", e)
             false
-        } catch (ignored: SecurityException) {
+        } catch (e: SecurityException) {
+            Log.w(TAG, "No se pudo abrir ${app.packageName}/${app.activityName}", e)
             false
         }
     }
@@ -144,3 +147,5 @@ fun rememberProcessTextApps(): List<ProcessTextApp> {
     val context = LocalContext.current
     return remember(context) { ProcessTextApps.query(context) }
 }
+
+private const val TAG = "ProcessTextApps"
