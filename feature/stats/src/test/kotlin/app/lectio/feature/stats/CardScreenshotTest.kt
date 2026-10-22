@@ -20,6 +20,7 @@ import app.lectio.core.testing.LectioScreenshots
 import app.lectio.domain.BacktrackCard
 import app.lectio.domain.BacktrackPoint
 import app.lectio.domain.DashboardTrend
+import app.lectio.domain.DrillCard
 import app.lectio.domain.EffectiveSpeedPoint
 import app.lectio.domain.EmptyCellReason
 import app.lectio.domain.FatiguePoint
@@ -28,6 +29,7 @@ import app.lectio.domain.LeftOutPasses
 import app.lectio.domain.LeftOutReadings
 import app.lectio.domain.ModeComparisonCard
 import app.lectio.domain.ModeRow
+import app.lectio.domain.ReadingCards
 import app.lectio.domain.RetentionCard
 import app.lectio.domain.RetentionWindowSeries
 import app.lectio.domain.SustainableBand
@@ -84,18 +86,7 @@ class CardScreenshotTest {
     /** La serie con su ±, su objetivo en las dos escalas y dos puntos sin banda, que no son un ± 0. */
     @Test
     fun laVelocidadSostenible() {
-        val card = SustainableSeriesCard.Series(
-            bucket = CardFixtures.bucket(),
-            points = listOf(
-                CardFixtures.sustainablePoint(wpm = 360, minutes = 0, band = SustainableBand.Unknown),
-                CardFixtures.sustainablePoint(wpm = 385, minutes = 60),
-                CardFixtures.sustainablePoint(wpm = 372, minutes = 120),
-                CardFixtures.sustainablePoint(wpm = 410, minutes = 180),
-                CardFixtures.sustainablePoint(wpm = 435, minutes = 240),
-            ),
-            target = CardFixtures.target(),
-            trend = DashboardTrend.of(listOf(360.0, 385.0, 372.0, 410.0, 435.0)),
-        )
+        val card = sustainable()
         capture("card_sustainable_series") { CardSustainableSeries(card = card) }
     }
 
@@ -111,74 +102,28 @@ class CardScreenshotTest {
     /** Cuatro barras, una sin media, con la banda de dificultad y lo que queda fuera. */
     @Test
     fun laComparacionDeModos() {
-        val card = ModeComparisonCard(
-            rows = listOf(
-                ModeRow(ReadingMode.CONVENTIONAL, false, 248.0, 0.88, 6),
-                ModeRow(ReadingMode.CONVENTIONAL, true, 190.0, 0.81, 2),
-                ModeRow(ReadingMode.RSVP, false, 312.0, 0.79, 9),
-                ModeRow(ReadingMode.RSVP_ORP, false, null, null, 1),
-            ),
-            band = 0.4..0.5,
-            difficultyFormulaId = "inflesz_v1",
-            outsideBand = 4,
-            withoutSegmentDifficulty = 2,
-            probes = 3,
-            scoreFormulaId = ScoreFormula.CHANCE_CORRECTED,
-            otherScoreFormula = 2,
-            leftOut = LeftOutReadings(notMeasured = 5, excludedFromAnalysis = 1, inCount = 4),
-        )
+        val card = modes()
         capture("card_mode_comparison") { CardModeComparison(card = card) }
     }
 
     /** Las dos dispersiones de fatiga, con la comprensión en el punto y un sondeo marcado. */
     @Test
     fun laFatigaFrenteALaVelocidad() {
-        val card = FatigueVsSpeedCard(
-            points = listOf(
-                FatiguePoint(CardFixtures.measured(comprehension = 0.9, wpm = 300.0), 2, 3, 1),
-                FatiguePoint(CardFixtures.measured(comprehension = 0.8, wpm = 420.0, sessionId = "s2"), 4, 5, 2),
-                FatiguePoint(CardFixtures.measured(comprehension = 0.55, wpm = 520.0, sessionId = "s2"), 4, 5, 2),
-                FatiguePoint(
-                    CardFixtures.measured(comprehension = 0.4, wpm = 610.0, probe = true, sessionId = "s3"),
-                    7,
-                    8,
-                    1,
-                ),
-            ),
-            withoutReport = 3,
-            leftOut = LeftOutReadings(notMeasured = 2, inCount = 2),
-        )
+        val card = fatigue()
         capture("card_fatigue_vs_speed") { CardFatigueVsSpeed(card = card) }
     }
 
     /** Los retrocesos contra el WPM **pedido**, con la comprensión en el punto. */
     @Test
     fun losRetrocesos() {
-        val card = BacktrackCard(
-            points = listOf(
-                BacktrackPoint(CardFixtures.measured(comprehension = 0.9), 300, 0.4),
-                BacktrackPoint(CardFixtures.measured(comprehension = 0.82), 400, 1.2),
-                BacktrackPoint(CardFixtures.measured(comprehension = 0.6, probe = true), 520, 2.8),
-            ),
-            withoutRequestedWpm = 1,
-            modesWithoutBacktracks = 4,
-            leftOut = LeftOutReadings(notMeasured = 3),
-        )
+        val card = backtracks()
         capture("card_backtracks") { CardBacktracks(card = card) }
     }
 
     /** La transferencia con su línea base marcada y la nota obligatoria de un solo usuario. */
     @Test
     fun laTransferencia() {
-        val card = TransferCard(
-            points = listOf(
-                TransferPoint(CardFixtures.measured(effective = 210.0), trainingSessionsBefore = 0, isBaseline = true),
-                TransferPoint(CardFixtures.measured(effective = 236.0, minutes = 600), 8, false),
-                TransferPoint(CardFixtures.measured(effective = 244.0, minutes = 1200), 17, false),
-            ),
-            scoreFormulaId = ScoreFormula.CHANCE_CORRECTED,
-            leftOut = LeftOutReadings(notMeasured = 1),
-        )
+        val card = transfer()
         capture("card_transfer") { CardTransfer(card = card) }
     }
 
@@ -202,19 +147,7 @@ class CardScreenshotTest {
      */
     @Test
     fun unEjercicioConSusDosSeries() {
-        val card = CardFixtures.drill(
-            type = DrillType.NUMBER_FLASH,
-            unit = ParameterUnit.FRAMES,
-            values = listOf(9.0, 8.0, 7.0, 6.0, 5.0, 4.0),
-            limitLast = true,
-            reading = listOf(
-                EffectiveSpeedPoint(CardFixtures.AT.plusSeconds(3_600), 290.0, 0.82),
-                EffectiveSpeedPoint(CardFixtures.AT.plusSeconds(180_000), 305.0, 0.85),
-                EffectiveSpeedPoint(CardFixtures.AT.plusSeconds(360_000), 318.0, 0.86),
-            ),
-            leftOut = LeftOutPasses(timingNotValid = 2, otherLevel = 1),
-            powerSave = 1,
-        )
+        val card = drill()
         capture("card_drill") { CardDrill(card = card) }
     }
 
@@ -229,6 +162,123 @@ class CardScreenshotTest {
     fun laRetencionConLetraGrande() {
         capture("card_retention_large_font", fontScale = CARD_LARGE_FONT_SCALE) { CardRetention(card = retention()) }
     }
+
+    /**
+     * El panel entero en la tableta (G900): el gráfico, la sostenible, el mapa y la retención a lo ancho, y las
+     * cuatro tarjetas de las lecturas y las de los ejercicios de dos en dos, cada una entera con su comprensión.
+     */
+    @Test
+    @Config(qualifiers = TABLET_TALL)
+    fun elPanelEnLaTableta() {
+        val reasons = EmptyCellReason.entries
+        val dashboard = DashboardUiState(
+            chart = DashboardSection.Ready(ComprehensionChartFixtures.chart()),
+            sustainable = DashboardSection.Ready(sustainable()),
+            heatMap = DashboardSection.Ready(CardFixtures.heatMap(filled = 3) { reasons[it % reasons.size] }),
+            cards = DashboardSection.Ready(
+                ReadingCards(
+                    modes = modes(),
+                    fatigue = fatigue(),
+                    transfer = transfer(),
+                    backtracks = backtracks(),
+                    volume = VolumeCard.Totals(sessions = 23, activeMillis = 7_845_000, words = 138_402),
+                ),
+            ),
+            drills = DashboardSection.Ready(listOf(drill(), drill())),
+            retention = DashboardSection.Ready(retention()),
+        )
+        compose.setContent {
+            LectioTheme(dynamicColor = false) {
+                StatsScreen(state = StatsUiState(loading = false, dashboard = dashboard), onIntent = {}, onBack = {})
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(
+            "src/test/screenshots/stats_dashboard_tablet.png",
+            roborazziOptions = LectioScreenshots.options,
+        )
+    }
+
+    private fun sustainable(): SustainableSeriesCard.Series = SustainableSeriesCard.Series(
+        bucket = CardFixtures.bucket(),
+        points = listOf(
+            CardFixtures.sustainablePoint(wpm = 360, minutes = 0, band = SustainableBand.Unknown),
+            CardFixtures.sustainablePoint(wpm = 385, minutes = 60),
+            CardFixtures.sustainablePoint(wpm = 372, minutes = 120),
+            CardFixtures.sustainablePoint(wpm = 410, minutes = 180),
+            CardFixtures.sustainablePoint(wpm = 435, minutes = 240),
+        ),
+        target = CardFixtures.target(),
+        trend = DashboardTrend.of(listOf(360.0, 385.0, 372.0, 410.0, 435.0)),
+    )
+
+    private fun modes(): ModeComparisonCard = ModeComparisonCard(
+        rows = listOf(
+            ModeRow(ReadingMode.CONVENTIONAL, false, 248.0, 0.88, 6),
+            ModeRow(ReadingMode.CONVENTIONAL, true, 190.0, 0.81, 2),
+            ModeRow(ReadingMode.RSVP, false, 312.0, 0.79, 9),
+            ModeRow(ReadingMode.RSVP_ORP, false, null, null, 1),
+        ),
+        band = 0.4..0.5,
+        difficultyFormulaId = "inflesz_v1",
+        outsideBand = 4,
+        withoutSegmentDifficulty = 2,
+        probes = 3,
+        scoreFormulaId = ScoreFormula.CHANCE_CORRECTED,
+        otherScoreFormula = 2,
+        leftOut = LeftOutReadings(notMeasured = 5, excludedFromAnalysis = 1, inCount = 4),
+    )
+
+    private fun fatigue(): FatigueVsSpeedCard = FatigueVsSpeedCard(
+        points = listOf(
+            FatiguePoint(CardFixtures.measured(comprehension = 0.9, wpm = 300.0), 2, 3, 1),
+            FatiguePoint(CardFixtures.measured(comprehension = 0.8, wpm = 420.0, sessionId = "s2"), 4, 5, 2),
+            FatiguePoint(CardFixtures.measured(comprehension = 0.55, wpm = 520.0, sessionId = "s2"), 4, 5, 2),
+            FatiguePoint(
+                CardFixtures.measured(comprehension = 0.4, wpm = 610.0, probe = true, sessionId = "s3"),
+                7,
+                8,
+                1,
+            ),
+        ),
+        withoutReport = 3,
+        leftOut = LeftOutReadings(notMeasured = 2, inCount = 2),
+    )
+
+    private fun backtracks(): BacktrackCard = BacktrackCard(
+        points = listOf(
+            BacktrackPoint(CardFixtures.measured(comprehension = 0.9), 300, 0.4),
+            BacktrackPoint(CardFixtures.measured(comprehension = 0.82), 400, 1.2),
+            BacktrackPoint(CardFixtures.measured(comprehension = 0.6, probe = true), 520, 2.8),
+        ),
+        withoutRequestedWpm = 1,
+        modesWithoutBacktracks = 4,
+        leftOut = LeftOutReadings(notMeasured = 3),
+    )
+
+    private fun transfer(): TransferCard = TransferCard(
+        points = listOf(
+            TransferPoint(CardFixtures.measured(effective = 210.0), trainingSessionsBefore = 0, isBaseline = true),
+            TransferPoint(CardFixtures.measured(effective = 236.0, minutes = 600), 8, false),
+            TransferPoint(CardFixtures.measured(effective = 244.0, minutes = 1200), 17, false),
+        ),
+        scoreFormulaId = ScoreFormula.CHANCE_CORRECTED,
+        leftOut = LeftOutReadings(notMeasured = 1),
+    )
+
+    private fun drill(): DrillCard = CardFixtures.drill(
+        type = DrillType.NUMBER_FLASH,
+        unit = ParameterUnit.FRAMES,
+        values = listOf(9.0, 8.0, 7.0, 6.0, 5.0, 4.0),
+        limitLast = true,
+        reading = listOf(
+            EffectiveSpeedPoint(CardFixtures.AT.plusSeconds(3_600), 290.0, 0.82),
+            EffectiveSpeedPoint(CardFixtures.AT.plusSeconds(180_000), 305.0, 0.85),
+            EffectiveSpeedPoint(CardFixtures.AT.plusSeconds(360_000), 318.0, 0.86),
+        ),
+        leftOut = LeftOutPasses(timingNotValid = 2, otherLevel = 1),
+        powerSave = 1,
+    )
 
     private fun retention() = RetentionCard(
         windows = listOf(
@@ -265,3 +315,6 @@ class CardScreenshotTest {
 
 /** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
 private const val CARD_LARGE_FONT_SCALE = 2f
+
+/** La tableta en vertical, alargada para que quepa el panel entero. */
+private const val TABLET_TALL = "es-rES-w900dp-h4200dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"
