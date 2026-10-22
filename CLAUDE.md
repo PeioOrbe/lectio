@@ -171,6 +171,21 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
+**Hoy, 22-10-2026, al final: los siete flecos del cierre de la fase 11 están arreglados** en `ejercicios-campayo`,
+encima de las pantallas de la tableta y sin instalar en ningún dispositivo: importar y pegar llevan a la **ficha del
+texto** y no al RSVP de corrido, y atrás vuelve a donde se empezó (G902); el botón del RSVP se llama **«Entrenar en
+RSVP»** en la tarjeta de seguir y en la ficha, para no confundirlo con el «Entrenar» del programa (G903); un subrayado
+con nota lleva un punto donde acaba (G904); un título que viene del nombre del fichero pierde los guiones bajos, y la
+portada generada encoge la letra para que quepa su palabra más larga (G905); el epígrafe va sin guiones (G906); tocar
+una hoja, o hacer algo en ella, sujeta la pantalla como tocar la página (G907); y cerrar «Aa» con un cambio que no
+repagina, sin sesión abierta, reinicia la visita (G908). Las decisiones, **G902–G908** en `docs/09` §23; la lista de
+la fase 11 en `docs/08` §8 dice cuál se resolvió y cuál sigue: el renglón justificado que Android encoge. Probado lo
+tocado, en local: los tests de los nueve módulos, detekt y ktlint, y las capturas del inicio, la biblioteca y el lector
+regrabadas por la etiqueta nueva (once PNG), con las del lector cómodo y las de importar sin cambios. **Nada de esto se
+ha visto en la tableta.** La **restauración con una copia diaria real** de la tableta en el emulador **no se hizo**: la
+SM-X620 no estuvo conectada por USB en toda la tarde. Sigue pendiente, y es lo primero al enchufarla: traer
+`Documents/Lectio` con `adb pull` —solo leer, nunca instalar— y restaurar el `lectio-full.json` en el emulador.
+
 **Hoy, 22-10-2026: las pantallas que no miden usan el ancho de la tableta**, en `ejercicios-campayo` (Lectio 0.5),
 fusionada por avance ese mismo día desde la rama en que se hizo, `claude/vigorous-blackburn-55f737`; **no está en
 `main` ni instalada**.
