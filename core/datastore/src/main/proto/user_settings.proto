@@ -153,6 +153,7 @@ message UserSettings {
   // ejercicios y sesiones de entrenamiento (fase 6): no se congelan en la sesión
   optional int32 eye_distance_cm = 90;     // 0 = sin introducir; 20–80 (docs/10 §115)
   optional SessionKindProto default_session_kind = 91; // FULL; solo FULL o SHORT
+  optional string training_text_id = 92;   // ausente = sin elegir: «Entrenar» elige como siempre
 
   // retención diferida (fase 7, docs/06 §7): ninguno se congela en la sesión. Del 104 al 109 quedan
   // libres para lo que falte de la fase 7 (ver la cabecera).

@@ -120,6 +120,17 @@ class PreferencesMapperTest : StringSpec({
         }
     }
 
+    "el libro de entrenamiento va y vuelve tal cual, y sin elegir sigue sin elegir y no se escribe" {
+        checkAll(seeded, Arb.string(0..40).orNull()) { id ->
+            val prefs = UserPreferences(trainingTextId = id)
+            PreferencesMapper.toPreferences(PreferencesMapper.toProto(prefs)) shouldBe prefs
+        }
+        PreferencesMapper.toProto(UserPreferences()).hasTrainingTextId().shouldBeFalse()
+        withClue("un Proto de antes del menú del libro: sin elegir") {
+            PreferencesMapper.toPreferences(userSettings { }).trainingTextId shouldBe null
+        }
+    }
+
     "un Proto de antes de la fase 6 da la distancia sin introducir y la sesión completa" {
         val old = PreferencesMapper.toProto(
             UserPreferences(eyeDistanceCm = 40, defaultSessionKind = SessionPlanKind.SHORT),

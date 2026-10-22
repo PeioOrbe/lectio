@@ -116,6 +116,7 @@ internal object PreferencesMapper {
             chunkMaxWords = if (s.hasChunkMaxWords()) s.chunkMaxWords else d.chunkMaxWords,
             eyeDistanceCm = if (s.hasEyeDistanceCm()) s.eyeDistanceCm else d.eyeDistanceCm,
             defaultSessionKind = defaultSessionKind(s) ?: d.defaultSessionKind,
+            trainingTextId = if (s.hasTrainingTextId()) s.trainingTextId else d.trainingTextId,
             deferredRetentionEnabled = if (s.hasDeferredRetentionEnabled()) {
                 s.deferredRetentionEnabled
             } else {
@@ -214,6 +215,8 @@ internal object PreferencesMapper {
         // devolvía a la completa antes de llegar aquí: era un defecto **latente**, y lo encontró el test de
         // propiedad que recorre el enum entero, que es para lo que lo recorre.
         defaultSessionKind = defaultSessionOf(p.defaultSessionKind)
+        // sin elegir no se escribe: ausente es «sin elegir», y un "" se leería como un texto
+        p.trainingTextId?.let { trainingTextId = it }
         deferredRetentionEnabled = p.deferredRetentionEnabled
         // lo que vale null no se escribe: así «no hay hora» y «no lo apagó la app» siguen siendo
         // ausencias en el fichero, y no un 0 que se leería como medianoche o como 1970
