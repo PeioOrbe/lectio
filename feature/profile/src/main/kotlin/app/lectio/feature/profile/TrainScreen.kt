@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.lectio.core.i18n.R as I18nR
 import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.ui.layout.contentSideMargin
 import app.lectio.core.ui.text.levelLabel
 import app.lectio.core.ui.text.planStepName
 import app.lectio.core.ui.text.planStepText
@@ -81,7 +82,7 @@ fun TrainScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(horizontal = contentSideMargin(16.dp), vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             state.choice?.let { KindChoice(it, onIntent) }

@@ -56,6 +56,13 @@ class ProfileScreenshotTest {
         capture("profile_level3_progress", ProfileMapping.state(Samples.atLevel3()))
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun nivelTresConProgresoEnLaTableta() {
+        capture("profile_tablet", ProfileMapping.state(Samples.atLevel3()))
+    }
+
     /**
      * El nivel 2, el de grupos, con la propuesta de bajar y los números de la regla. Desde la fase 6 su
      * palanca la aplica el paso de grupos de la sesión completa, y el perfil ya no dice lo contrario (G133).
@@ -135,3 +142,6 @@ class ProfileScreenshotTest {
         )
     }
 }
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

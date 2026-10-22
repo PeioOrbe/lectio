@@ -45,6 +45,13 @@ class TrainScreenshotTest {
         capture("train_full", ready(TrainSamples.full(), streak = 0))
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun sesionCompletaConSuPlanEnLaTableta() {
+        capture("train_tablet", ready(TrainSamples.full(), streak = 0))
+    }
+
     @Test
     @Config(qualifiers = TALL)
     fun sesionCortaConUnSondeo() {
@@ -216,3 +223,6 @@ internal fun LargeFont(
 
 /** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
 internal const val LARGE_FONT_SCALE = 2f
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

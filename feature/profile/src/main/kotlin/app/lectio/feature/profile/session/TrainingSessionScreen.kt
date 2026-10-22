@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.lectio.core.model.BlockKind
 import app.lectio.core.model.SessionPlanKind
+import app.lectio.core.ui.layout.contentSideMargin
 import app.lectio.core.ui.text.planStepName
 import app.lectio.core.ui.text.planStepText
 import app.lectio.feature.profile.R
@@ -67,7 +68,7 @@ fun TrainingSessionScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = contentSideMargin(24.dp), vertical = 16.dp),
         ) {
             when (state) {
                 TrainingSessionUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))

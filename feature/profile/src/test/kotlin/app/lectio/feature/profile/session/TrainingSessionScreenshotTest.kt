@@ -58,6 +58,15 @@ class TrainingSessionScreenshotTest {
         }
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun lecturaDelParConSuWpmEnLaTableta() {
+        capture("training_session_tablet") {
+            TrainingSessionScreen(ready(5, title = "Sobre la memoria"), onIntent = {})
+        }
+    }
+
     @Test
     fun ejercicioDeCampoVisual() {
         capture("training_session_drill") { TrainingSessionScreen(ready(2), onIntent = {}) }
@@ -125,3 +134,6 @@ class TrainingSessionScreenshotTest {
         const val LARGE_FONT_SCALE = 2f
     }
 }
+
+/** La tableta en vertical: la de las capturas de la biblioteca. */
+private const val TABLET = "es-rES-w900dp-h1440dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"
