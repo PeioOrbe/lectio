@@ -49,7 +49,7 @@ class Pipeline:
         debug: Callable[[dict[str, object]], None] | None = None,
     ) -> None:
         self._decoder = FrameDecoder(header, settings.analysis_fps)
-        self._motion = MotionAnalyzer(settings)
+        self._motion = MotionAnalyzer(settings, frame_size=self._decoder.size)
         self._backend = backend
         self._discs: DiscReader | None = None
         if discs.enabled and header.discs is not None and header.bar_weight_kg is not None:

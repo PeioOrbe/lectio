@@ -100,6 +100,10 @@ class Observation:
     confidence: float  # la media de los puntos del cuerpo; 0 sin nadie
     signals: dict[str, float]  # sin la clave, ese ejercicio no tiene señal en este fotograma
     signal_scores: dict[str, float]
+    # Cada tobillo, el izquierdo y el derecho, si se ve y no está pegado al borde de la imagen; y el tamaño del cuerpo
+    # con el que se midió (0 sin cuerpo). Para saber, al cerrar una sentadilla, si se hizo con los pies plantados.
+    feet: tuple[tuple[float, float] | None, tuple[float, float] | None] = (None, None)
+    scale: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -161,11 +165,17 @@ class _Window:
 class MotionAnalyzer:
     """La postura de cada fotograma analizado, en orden → las reps, en orden de inicio, en cuanto se ve su fin."""
 
-    def __init__(self, settings: DetectorSettings = DETECTOR) -> None:
+    def __init__(self, settings: DetectorSettings = DETECTOR, frame_size: tuple[int, int] | None = None) -> None:
         self._settings = settings
+        self._frame_size = frame_size  # de pie; sin él no se sabe dónde está el borde y ningún tobillo se descarta
         self._scale = _Window(settings.scale_window_seconds)
         self._floor = _Window(settings.floor_memory_seconds)
         self._still = _Window(settings.floor_settle_seconds)  # los tobillos de quien está de pie sin colgarse, seguidos
+        # Las muñecas de los últimos `hang_wrist_still_seconds`, en x y en y: quietas por encima de la cabeza son unas
+        # manos en la barra de dominadas (`_hands_on_the_bar`).
+        self._hand_x = _Window(settings.hang_wrist_still_seconds)
+        self._hand_y = _Window(settings.hang_wrist_still_seconds)
+        self._hands_held = False  # las manos están en la barra: se agarra en alto y se suelta al moverse
         self._settled: float | None = None  # el suelo asentado; None hasta la primera vez
         self._window: deque[Observation] = deque()  # el último segundo: de él sale el ejercicio en curso
         self._window_span = round(settings.label_window_seconds * MICROS)
@@ -232,9 +242,11 @@ class MotionAnalyzer:
         """El ejercicio y las señales de un fotograma. Actualiza el tamaño del cuerpo y el suelo."""
         settings = self._settings
         if pose is None:
+            self._hands_unseen(pts)
             return Observation(pts, None, 0.0, {}, {})
         body = _body(pose, settings)
         if body is None:
+            self._hands_unseen(pts)
             return Observation(pts, None, pose.mean_score(BODY_POINTS), {}, {})
         self._scale.add(pts, body.torso)
         scale = statistics.median(value for _, value in self._scale.items)
@@ -255,29 +267,124 @@ class MotionAnalyzer:
         lifted = standing and floor is not None and body.ankle is not None and (
             body.ankle[1] < floor - settings.pullup_feet_lift * scale
         )
+        # O con las manos quietas en la barra por encima de la cabeza: la otra forma de verlo colgado, para cuando los
+        # pies no se ven o no se les ve despegar (`DetectorSettings.hang_wrist_still`).
+        hands = self._hands_on_the_bar(pts, body, scale, lying)  # siempre: su ventana no puede tener huecos
+        hanging = lifted or hands
         label: str | None = None
         if lying:
             if body.wrist is not None:
                 label = BENCH_PRESS
         elif standing and body.wrist is not None:
-            if lifted and body.wrist[1] < body.shoulder[1] - settings.pullup_wrist_above_shoulders * scale:
+            if hanging and body.wrist[1] < body.shoulder[1] - settings.pullup_wrist_above_shoulders * scale:
                 label = PULL_UP
-            elif not lifted and abs(body.wrist[1] - body.shoulder[1]) <= settings.squat_wrist_band * scale:
+            elif not hanging and abs(body.wrist[1] - body.shoulder[1]) <= settings.squat_wrist_band * scale:
                 label = SQUAT
         # La señal de cada ejercicio, solo con su postura: la de las dominadas, colgado (el salto a la barra y la bajada
         # al suelo no son una dominada); la de la sentadilla, con los pies en el suelo y sin estar tumbado, aunque el
         # tronco se incline más de lo «de pie» en el fondo; la de la banca, tumbado.
         signals: dict[str, float] = {}
-        if not lying and body.tilt < 90.0 and not lifted:
+        if not lying and body.tilt < 90.0 and not hanging:
             signals[SQUAT] = body.hip[1] / scale
-        if lifted:
+        if hanging:
             signals[PULL_UP] = -body.shoulder[1] / scale
         if lying and body.wrist is not None:
             signals[BENCH_PRESS] = body.wrist[1] / scale
         scores = {exercise: pose.mean_score(SIGNAL_POINTS[exercise]) for exercise in signals}
-        return Observation(pts, label, pose.mean_score(BODY_POINTS), signals, scores)
+        minimum = settings.keypoint_min_score
+        feet = (self._inside(pose.visible(LEFT_ANKLE, minimum)), self._inside(pose.visible(RIGHT_ANKLE, minimum)))
+        return Observation(pts, label, pose.mean_score(BODY_POINTS), signals, scores, feet=feet, scale=scale)
 
     # ------------------------------------------------------------------------- piezas
+
+    def _hands_on_the_bar(self, pts: int, body: _Body, scale: float, lying: bool) -> bool:
+        """Las manos quietas en una barra por encima de la cabeza (`DetectorSettings` dice por qué). **La altura
+        agarra y la quietud mantiene, con histéresis**: se da por agarrada cuando las muñecas llevan
+        `hang_wrist_still_seconds` sin moverse más de `hang_wrist_still` torsos, en x ni en y, y están al menos
+        `hang_wrists_above` torsos por encima de los hombros; se mantiene aunque arriba de la dominada, con la barbilla
+        sobre la barra, los hombros se les acerquen a 0,2 torsos, y aunque el vaivén de los puntos pase del umbral de
+        agarrar; y se suelta cuando pasa de `hang_wrist_release`: la bajada. El vaivén se mide sin extremos. Tumbado
+        se empieza de cero; sin muñecas, `_hands_unseen`."""
+        settings = self._settings
+        wrist = body.wrist
+        if lying:
+            self._forget_hands()
+            return False
+        if wrist is None:
+            return self._hands_unseen(pts)
+        self._hand_x.add(pts, wrist[0])
+        self._hand_y.add(pts, wrist[1])
+        xs = [value for _, value in self._hand_x.items]
+        ys = [value for _, value in self._hand_y.items]
+        # Soltar se mira en el último punto contra la mediana del último segundo, y en el acto: una mano que suelta la
+        # barra se va lejos y se queda lejos. Con el vaivén recortado habría tardado un fotograma, y en ese fotograma
+        # los hombros ya caen: la última dominada acababa en el suelo. Un punto que se va lejos un fotograma suelta y
+        # vuelve a agarrar al siguiente, porque la ventana sigue quieta; uno que falta, `_hands_unseen`.
+        far = max(abs(wrist[0] - statistics.median(xs)), abs(wrist[1] - statistics.median(ys))) / scale
+        if far > settings.hang_wrist_release:
+            self._hands_held = False
+            return False
+        frame = MICROS / settings.analysis_fps
+        if pts - self._hand_x.items[0][0] < settings.hang_wrist_still_seconds * MICROS - frame:
+            return self._hands_held
+        spread = max(_trimmed_range(xs), _trimmed_range(ys)) / scale
+        if spread <= settings.hang_wrist_still and wrist[1] < body.shoulder[1] - settings.hang_wrists_above * scale:
+            self._hands_held = True
+        return self._hands_held
+
+    def _hands_unseen(self, pts: int) -> bool:
+        """Un fotograma sin muñecas —sin postura, sin cuerpo o con las muñecas tapadas— no dice nada de las manos: el
+        estado se conserva mientras la ventana tenga algo, y en cuanto vuelvan se mira si están lejos. Vacía la ventana
+        —`hang_wrist_still_seconds` sin verlas—, se empieza de cero. La sesión de 34 s del 22-10-2026: la postura se
+        perdió dos fotogramas arriba de la primera dominada, las manos se olvidaron, la bajada quedó sin señal y la
+        rep se perdió."""
+        self._hand_x.trim(pts)
+        self._hand_y.trim(pts)
+        if not self._hand_x.items:
+            self._forget_hands()
+        return self._hands_held
+
+    def _forget_hands(self) -> None:
+        self._hand_x.items.clear()
+        self._hand_y.items.clear()
+        self._hands_held = False
+
+    def _inside(self, point: tuple[float, float] | None) -> tuple[float, float] | None:
+        """[point] si no está a menos de `frame_edge` del borde de la imagen; si lo está, no se sabe dónde está."""
+        if point is None or self._frame_size is None:
+            return point
+        width, height = self._frame_size
+        edge = self._settings.frame_edge
+        inside = edge * width <= point[0] <= (1.0 - edge) * width and edge * height <= point[1] <= (1.0 - edge) * height
+        return point if inside else None
+
+    def _feet_moved(self, frames: list[Observation], cycle: _Cycle) -> bool:
+        """Si durante el ciclo los pies se movieron más de `squat_feet_still` torsos: la cadera bajó y subió andando, y
+        eso no es una sentadilla (`DetectorSettings` dice por qué). Se mira **del inicio hasta que la cadera vuelve a su
+        nivel de salida** tras el giro —lo que venga después es de después de la rep—, solo en los fotogramas con los
+        dos tobillos vistos y dentro de la imagen, si son al menos la mitad, y **sin orden**: el pie de más abajo, el de
+        más arriba, el de más a la izquierda y el de más a la derecha, cada uno sin sus extremos. Sin pies que se vean
+        lo bastante no se sabe, y la rep cuenta."""
+        settings = self._settings
+        first = next((o.signals[SQUAT] for o in frames if SQUAT in o.signals), None)
+        if first is None:
+            return False
+        level = first + settings.start_band
+        back = next((o.pts for o in frames if o.pts > cycle.turn and o.signals.get(SQUAT, level + 1.0) <= level), None)
+        end = cycle.end if back is None else min(back, cycle.end)
+        inside = [o for o in frames if o.pts <= end]
+        both = [o for o in inside if o.feet[0] is not None and o.feet[1] is not None and o.scale > 0.0]
+        if not both or 2 * len(both) < len(inside):
+            return False
+        limit = settings.squat_feet_still * statistics.median(o.scale for o in both)
+        pairs = [(o.feet[0], o.feet[1]) for o in both]
+        extremes = (
+            [max(left[1], right[1]) for left, right in pairs],
+            [min(left[1], right[1]) for left, right in pairs],
+            [min(left[0], right[0]) for left, right in pairs],
+            [max(left[0], right[0]) for left, right in pairs],
+        )
+        return any(_trimmed_range(values) > limit for values in extremes)
 
     def _settle(self, pts: int, body: _Body, standing: bool, scale: float) -> None:
         """Asienta el suelo donde están los tobillos si alguien lleva `floor_settle_seconds` de pie, quieto de pies y
@@ -310,11 +417,16 @@ class MotionAnalyzer:
         return self._reps(counter.flush()) if counter is not None else []
 
     def _reps(self, cycles: list[_Cycle]) -> list[Rep]:
-        return [self._rep(cycle) for cycle in cycles]
+        reps = (self._rep(cycle) for cycle in cycles)
+        return [rep for rep in reps if rep is not None]
 
-    def _rep(self, cycle: _Cycle) -> Rep:
-        """La rep de un ciclo: el voto de sus fotogramas y sus confianzas 🟦."""
+    def _rep(self, cycle: _Cycle) -> Rep | None:
+        """La rep de un ciclo: el voto de sus fotogramas y sus confianzas 🟦. None si el ciclo no es una rep: una
+        sentadilla andando (`_feet_moved`), que se consume igual, para que ninguna rep posterior empiece antes."""
         frames = [o for o in self._history if cycle.start <= o.pts <= cycle.end]
+        if cycle.exercise == SQUAT and self._feet_moved(frames, cycle):
+            self._last_end = cycle.end
+            return None
         counts = Counter(o.label for o in frames)
         # A igual voto, el ejercicio cuyo ciclo es, y si no, cualquiera antes que ninguno.
         exercise = max(counts, key=lambda label: (counts[label], label == cycle.exercise, label is not None))
@@ -341,6 +453,13 @@ _KEEP = object()
 
 def _unit(value: float) -> float:
     return min(1.0, max(0.0, value))
+
+
+def _trimmed_range(values: Iterable[float]) -> float:
+    """Lo que separa los valores sin el 10 por ciento de cada punta: un punto perdido en un fotograma no cuenta."""
+    ordered = sorted(values)
+    cut = len(ordered) // 10
+    return ordered[-1 - cut] - ordered[cut]
 
 
 # --------------------------------------------------------------------------------------------- el ciclo

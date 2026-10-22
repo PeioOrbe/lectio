@@ -23,11 +23,14 @@ MICROS = 1_000_000
 
 
 def standing(hip_drop: float = 0.0, hands: str = "bar", lift: float = 0.0, bar_y: float | None = None,
-             jitter: float = 0.0, rng: random.Random | None = None) -> Pose:
+             jitter: float = 0.0, rng: random.Random | None = None, x: float = CENTER_X,
+             hidden: frozenset[str] = frozenset()) -> Pose:
     """De pie, de frente. `hip_drop`: cuánto bajan las caderas, en torsos (la sentadilla). `hands`: «bar», la barra a
     la espalda (las muñecas un poco por encima de los hombros); «down», los brazos caídos; «hang», colgado de una barra
-    a la altura `bar_y` (las dominadas). `lift`: cuánto sube el cuerpo entero sobre el suelo, en torsos."""
+    a la altura `bar_y` (las dominadas). `lift`: cuánto sube el cuerpo entero sobre el suelo, en torsos. `x`: dónde
+    está el cuerpo, para quien anda. `hidden`: los puntos que no se ven (fuera del encuadre), con confianza 0."""
     t = TORSO
+    CENTER_X = x  # noqa: N806 — el centro de este cuerpo
     ankle_y = FLOOR_Y - lift * t
     knee_y = ankle_y - 1.0 * t + 0.3 * hip_drop * t
     hip_y = ankle_y - 2.0 * t + hip_drop * t
@@ -62,7 +65,7 @@ def standing(hip_drop: float = 0.0, hands: str = "bar", lift: float = 0.0, bar_y
         "left_ankle": (CENTER_X + 0.3 * t, ankle_y),
         "right_ankle": (CENTER_X - 0.3 * t, ankle_y),
     }
-    return _pose(points, jitter, rng)
+    return _pose(points, jitter, rng, hidden)
 
 
 def lying(press: float = 1.0, jitter: float = 0.0, rng: random.Random | None = None) -> Pose:
@@ -93,11 +96,17 @@ def lying(press: float = 1.0, jitter: float = 0.0, rng: random.Random | None = N
     return _pose(points, jitter, rng)
 
 
-def _pose(points: dict[str, tuple[float, float]], jitter: float, rng: random.Random | None) -> Pose:
+def _pose(points: dict[str, tuple[float, float]], jitter: float, rng: random.Random | None,
+          hidden: frozenset[str] = frozenset()) -> Pose:
     def noisy(value: float) -> float:
         return value + (rng.gauss(0.0, jitter * TORSO) if rng is not None and jitter else 0.0)
 
-    return Pose(tuple((noisy(points[name][0]), noisy(points[name][1]), SCORE) for name in KEYPOINTS))
+    return Pose(tuple(
+        (noisy(points[name][0]), noisy(points[name][1]), 0.0 if name in hidden else SCORE) for name in KEYPOINTS
+    ))
+
+
+FEET = frozenset({"left_ankle", "right_ankle"})
 
 
 def cycle(phase: float) -> float:
