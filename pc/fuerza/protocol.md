@@ -191,7 +191,7 @@ válido. Lo que el vídeo diga de sí mismo es cosa del detector (capa C).
 **Público**: no pide token, pero si lo trae dice si vale.
 
 ```json
-{"service": "lectio-fuerza", "protocol": 1, "version": "0.1.0", "authorized": true}
+{"service": "lectio-fuerza", "protocol": 1, "version": "0.2.0", "authorized": true}
 ```
 
 - `authorized` es `true` solo con `Authorization: Bearer <el token del PC>`; sin cabecera, con otro esquema o con
@@ -338,7 +338,12 @@ modo de prueba no la hace: nunca recibe subidas (§2.2).
   primero y el `progress` final el último—, y `analysis.ok`, que está entero y es de la subida con tal SHA-256. Se
   escriben como los clips (`.part`, `fsync`, `os.replace`), `analysis.ok` el último. **Un análisis es de la subida
   cuyo SHA-256 lleva**: otra subida encima lo deja sin valor, y el primer `PUT` que la empieza lo borra (§2.3).
-- Al arrancar, el PC retoma las sesiones que tienen `upload.ok` y no un `analysis.ok` de esa subida.
+- Al arrancar, el PC retoma las sesiones que tienen `upload.ok` y no un `analysis.ok` de esa subida; y detrás de
+  ellas, **las que tienen uno de otro analizador** —otra versión del detector, u otras cifras—, que se vuelven a
+  analizar (22-10-2026; antes, G863). Hasta que le toca, el `GET` de una de esas sirve el análisis que había, que la
+  tableta ya aplicó; al empezar el suyo se quita su `analysis.ok`, así que mientras tanto dice `running`, y al acabar
+  la tableta ve otro analizador y vuelve a pasar la sesión. Así las grabaciones que la tableta conserva —ninguna
+  sesión de un detector sin calibrar es definitiva— se analizan otra vez con cada detector mejor.
 - Los `progress` de la pasada son como los del directo, pero «uno por segundo como mucho» es por **segundo de vídeo**:
   así un mismo fichero da siempre los mismos eventos. Las `rep`, en el mismo orden y con los mismos valores que habría
   mandado el directo de una sola conexión sin huecos (criterio 2 de la fase).
@@ -358,8 +363,8 @@ modo de prueba no la hace: nunca recibe subidas (§2.2).
 evento de `events` se lee con las mismas reglas que en el directo (§3.4): uno malformado no se usa y la sesión no
 puede ser definitiva. Las `rep` del detector llevan los cuatro atributos de la técnica a `null`. Desde la capa C2a
 puede haber `load` de la lectura por el grosor (§3.4), con los mismos valores que en el directo de una conexión sin
-huecos; una subida que analizó el detector de la C1 se sigue sirviendo como quedó, sin `load` (la C2a no vuelve a
-analizar nada: un `analysis.ok` vale para su SHA-256 sea cual sea su analizador).
+huecos; una subida que analizó un detector anterior se sirve como quedó hasta que el de ahora la vuelve a analizar,
+cosa que hace al arrancar (arriba).
 
 ---
 
@@ -471,7 +476,7 @@ a `null`: no mide la técnica.
 
 - `id`: qué detector y en qué versión; `thresholdsHash`: con qué umbrales. Los dos, texto no vacío. El del detector
   es `uncalibrated/fuerza-<versión del servicio>+rtmpose-<modelo>+discos-grosor1`
-  (`uncalibrated/fuerza-0.1.0+rtmpose-m-body7-256x192-e48f03d0+discos-grosor1`; el último tramo, desde la capa C2a, dice
+  (`uncalibrated/fuerza-0.2.0+rtmpose-m-body7-256x192-e48f03d0+discos-grosor1`; el último tramo, desde la capa C2a, dice
   con qué lee los discos), en el directo y en la pasada del fichero (§2.5), y su `thresholdsHash`, el SHA-256 de sus
   cifras —las del detector y las del lector de los discos— y de los SHA-256 de sus modelos (`fuerza/config.py`):
   cambiar una cifra o un modelo lo cambia.

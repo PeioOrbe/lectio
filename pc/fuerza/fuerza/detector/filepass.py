@@ -19,6 +19,13 @@ Al arrancar, retoma las sesiones con `upload.ok` y sin un `analysis.ok` de ese S
 
 Un fallo del detector (la gráfica, un modelo) no es culpa del fichero: no se apunta en el disco, `GET …/analysis` dice
 `failed` hasta que el servicio se reinicie, y al reiniciar se vuelve a intentar.
+
+**Un análisis de otro analizador —otra versión del detector, u otras cifras— se vuelve a hacer** (22-10-2026, lo que
+G863 dejó sin camino): al arrancar, las subidas cuyo `analysis.ok` no es del analizador de ahora entran en la cola
+detrás de las que no tienen ninguno, y hasta que les toca `GET …/analysis` sirve el que hay, que la tableta ya aplicó;
+al empezar la suya se quita su `analysis.ok`, así que mientras tanto dice `running`, y al acabar la tableta ve otro
+analizador y vuelve a pasar la sesión. Es el camino por el que las grabaciones que la tableta conserva —ninguna sesión
+de un detector sin calibrar es definitiva— se analizan otra vez con cada detector mejor.
 """
 
 from __future__ import annotations
@@ -165,6 +172,17 @@ class FilePasses:
         with self._lock:
             return self._running_key == Storage.key(session_id)
 
+    def _is_current(self, session_id: str, sha256: str) -> bool:
+        """Si la subida con ese SHA-256 ya tiene su análisis, legible y **de este analizador**: con el mismo id y las
+        mismas cifras. Uno de otro analizador vale para servirlo, no para dar la sesión por analizada."""
+        if read_analysis(self._storage, session_id, sha256) is None:
+            return False
+        mark = read_mark(self._storage, session_id) or {}
+        analyzer = mark.get("analyzer")
+        return isinstance(analyzer, dict) and analyzer.get("id") == self._detector.id and (
+            analyzer.get("thresholdsHash") == self._detector.thresholds_hash
+        )
+
     def status(self, session_id: str) -> dict[str, object] | None:
         """La respuesta de `GET …/analysis` (`protocol.md` §2.5); None si no hay `upload.ok` (un 404). Lee del disco:
         `server.py` la llama en otro hilo."""
@@ -190,11 +208,17 @@ class FilePasses:
     # ------------------------------------------------------------------------- el hilo
 
     def _work(self) -> None:
-        # Al arrancar: las que se quedaron sin analizar (el servicio se paró, o se subieron sin detector).
+        # Al arrancar: las que se quedaron sin analizar (el servicio se paró, o se subieron sin detector) y, detrás,
+        # las que analizó otro analizador.
+        pending = []
+        stale = []
         for session_id in self._storage.session_ids():
             upload = self._storage.verified_upload(session_id)
-            if upload is not None and read_analysis(self._storage, session_id, upload.sha256) is None:
-                self.enqueue(session_id)
+            if upload is None or self._is_current(session_id, upload.sha256):
+                continue
+            (stale if read_mark(self._storage, session_id) is not None else pending).append(session_id)
+        for session_id in pending + stale:
+            self.enqueue(session_id)
         while True:
             with self._wake:
                 while not self._queue and not self._stopped:
@@ -215,7 +239,7 @@ class FilePasses:
     def _run(self, session_id: str, cancel: threading.Event) -> None:
         storage = self._storage
         upload = storage.verified_upload(session_id)
-        if upload is None or read_analysis(storage, session_id, upload.sha256) is not None:
+        if upload is None or self._is_current(session_id, upload.sha256):
             return
         key = Storage.key(session_id)
 
@@ -226,6 +250,13 @@ class FilePasses:
             self._progress = micros
 
         started = time.monotonic()
+        previous = read_mark(storage, session_id)
+        if previous is not None:
+            # De otro analizador: fuera su marca, para que mientras tanto `GET …/analysis` diga `running` y nadie lea
+            # el `analysis.jsonl` nuevo con la marca vieja.
+            retry_sharing(lambda: (storage.session_dir(session_id) / ANALYSIS_OK_FILE).unlink(missing_ok=True))
+            storage.log(session_id, "analysis_restarted", sha256=upload.sha256, id=self._detector.id,
+                        previous=previous.get("analyzer"))
         storage.log(session_id, "analysis_started", sha256=upload.sha256, id=self._detector.id)
         try:
             events, stats = analyze_upload(upload.path, self._detector, cancelled=cancelled, on_progress=progress)
@@ -282,16 +313,22 @@ class FilePasses:
             storage.log(session_id, "analysis_done", sha256=sha256, **(stats or {}))
 
 
+def read_mark(storage: Storage, session_id: str) -> dict[str, Any] | None:
+    """El `analysis.ok` de la sesión tal cual, o None si no lo hay o no es un objeto JSON."""
+    try:
+        mark: Any = json.loads(retry_sharing((storage.session_dir(session_id) / ANALYSIS_OK_FILE).read_bytes))
+    except (FileNotFoundError, ValueError):
+        return None
+    return mark if isinstance(mark, dict) else None
+
+
 def read_analysis(storage: Storage, session_id: str, sha256: str) -> dict[str, object] | None:
     """El análisis terminado de la subida con ese SHA-256, como lo contesta `GET …/analysis`: `done` con el analizador
     y los eventos (sin la línea del `analyzer`, que va arriba), o `failed` con el motivo. None si no lo hay, si es de
-    otra subida o si no se lee entero."""
+    otra subida o si no se lee entero. Sea del analizador que sea: si es de otro, la cola lo repetirá."""
     directory = storage.session_dir(session_id)
-    try:
-        mark: Any = json.loads(retry_sharing((directory / ANALYSIS_OK_FILE).read_bytes))
-    except (FileNotFoundError, ValueError):
-        return None
-    if not isinstance(mark, dict) or mark.get("sha256") != sha256:
+    mark = read_mark(storage, session_id)
+    if mark is None or mark.get("sha256") != sha256:
         return None
     if mark.get("state") == "failed" and isinstance(mark.get("reason"), str):
         return {"state": "failed", "reason": mark["reason"]}
