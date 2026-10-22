@@ -58,6 +58,10 @@ import app.lectio.core.model.TextGenre
 import app.lectio.core.ui.cover.BookCover
 import app.lectio.core.ui.cover.CoverUi
 import app.lectio.core.ui.icons.LineIcons
+import app.lectio.core.ui.layout.WIDE_TWO_COLUMN_MAX_WIDTH
+import app.lectio.core.ui.layout.WideGrid
+import app.lectio.core.ui.layout.contentSideMargin
+import app.lectio.core.ui.layout.isWideWindow
 import app.lectio.core.ui.text.BookPlaceLabel
 import app.lectio.core.ui.text.bookPlaceText
 import app.lectio.core.ui.text.difficultyLabel
@@ -85,6 +89,7 @@ fun HomeScreen(
     state: HomeUiState,
     onIntent: (HomeIntent) -> Unit,
 ) {
+    val wide = isWideWindow()
     Scaffold(
         topBar = { HomeTopBar(onIntent) },
     ) { padding ->
@@ -92,69 +97,41 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(
+                horizontal = contentSideMargin(16.dp, WIDE_TWO_COLUMN_MAX_WIDTH),
+                vertical = 12.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "train") {
-                TrainEntry(state.train, onClick = { onIntent(HomeIntent.Train) })
-            }
-            state.resume?.let { session ->
-                item(key = "resume") {
-                    ResumeCardView(session, onResume = { onIntent(HomeIntent.Resume) })
+            if (wide) {
+                // En la tableta (G899), lo que se hace hoy a la izquierda y las entradas a la derecha: las tarjetas
+                // son las del móvil, con el ancho de un móvil.
+                item(key = "columns") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HomeActions(state, onIntent)
+                        }
+                        Box(Modifier.weight(1f)) { HomeEntries(onIntent) }
+                    }
                 }
-            }
-            state.resumePlan?.let { session ->
-                item(key = "resume-plan") {
-                    PlanResumeCardView(session, onResume = { onIntent(HomeIntent.ResumePlan) })
+            } else {
+                item(key = "train") {
+                    TrainEntry(state.train, onClick = { onIntent(HomeIntent.Train) })
                 }
-            }
-            state.continueReading?.let { next ->
-                item(key = "continue") {
-                    ContinueCardView(
-                        next,
-                        onReadInPages = { onIntent(HomeIntent.ContinueReading) },
-                        onTrain = { onIntent(HomeIntent.TrainContinuing) },
-                    )
+                state.resume?.let { session ->
+                    item(key = "resume") {
+                        ResumeCardView(session, onResume = { onIntent(HomeIntent.Resume) })
+                    }
                 }
-            }
-            item(key = "entries") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EntryCard(
-                        title = stringResource(R.string.home_library),
-                        onClick = { onIntent(HomeIntent.OpenLibrary) },
-                    )
-                    EntryCard(
-                        title = stringResource(I18nR.string.nav_drills),
-                        subtitle = stringResource(R.string.home_drills_subtitle),
-                        onClick = { onIntent(HomeIntent.OpenDrills) },
-                    )
-                    // Experimentos (docs/08 §2–§3): la entrada va aquí y no en la barra superior, que con
-                    // la letra al 200 % ya no tiene sitio para una cuarta acción. El subtítulo **describe la
-                    // pantalla** y no dice si hoy se puede preregistrar: eso depende del corpus y lo calcula
-                    // la lista con la negativa del caso de uso, y copiarlo aquí sería una segunda versión del
-                    // mismo hecho, que es como se contradicen dos sitios (G309).
-                    EntryCard(
-                        title = stringResource(I18nR.string.nav_experiments),
-                        subtitle = stringResource(R.string.home_experiments_subtitle),
-                        onClick = { onIntent(HomeIntent.OpenExperiments) },
-                    )
-                    // La fuerza (fase 12): el otro instrumento de la app. El subtítulo describe la sección y no
-                    // promete nada de lo que mide (docs/00 §4, las frases de la fuerza).
-                    EntryCard(
-                        title = stringResource(R.string.home_strength),
-                        subtitle = stringResource(R.string.home_strength_subtitle),
-                        onClick = { onIntent(HomeIntent.OpenStrength) },
-                    )
-                    EntryCard(
-                        title = stringResource(R.string.home_import_file),
-                        subtitle = stringResource(R.string.home_import_file_formats),
-                        onClick = { onIntent(HomeIntent.ImportFile) },
-                    )
-                    EntryCard(
-                        title = stringResource(I18nR.string.home_paste_text),
-                        onClick = { onIntent(HomeIntent.PasteText) },
-                    )
+                state.resumePlan?.let { session ->
+                    item(key = "resume-plan") {
+                        PlanResumeCardView(session, onResume = { onIntent(HomeIntent.ResumePlan) })
+                    }
                 }
+                state.continueReading?.let { next ->
+                    item(key = "continue") { HomeContinue(next, onIntent) }
+                }
+                item(key = "entries") { HomeEntries(onIntent) }
             }
             if (state.empty) {
                 item(key = "empty") {
@@ -174,10 +151,89 @@ fun HomeScreen(
                     )
                 }
             }
-            items(state.recent, key = { it.textId }) { text ->
-                TextCard(text, onClick = { onIntent(HomeIntent.OpenText(text.textId)) })
+            if (wide) {
+                // los recientes, de dos en dos
+                items(state.recent.chunked(2), key = { pair -> pair.first().textId }) { pair ->
+                    WideGrid(pair, wide = true, spacing = 16.dp) { text ->
+                        TextCard(text, onClick = { onIntent(HomeIntent.OpenText(text.textId)) })
+                    }
+                }
+            } else {
+                items(state.recent, key = { it.textId }) { text ->
+                    TextCard(text, onClick = { onIntent(HomeIntent.OpenText(text.textId)) })
+                }
             }
         }
+    }
+}
+
+/** La columna de la izquierda en la tableta: «Entrenar», lo que se puede retomar y el libro con el que seguir. */
+@Composable
+private fun HomeActions(
+    state: HomeUiState,
+    onIntent: (HomeIntent) -> Unit,
+) {
+    TrainEntry(state.train, onClick = { onIntent(HomeIntent.Train) })
+    state.resume?.let { session ->
+        ResumeCardView(session, onResume = { onIntent(HomeIntent.Resume) })
+    }
+    state.resumePlan?.let { session ->
+        PlanResumeCardView(session, onResume = { onIntent(HomeIntent.ResumePlan) })
+    }
+    state.continueReading?.let { next -> HomeContinue(next, onIntent) }
+}
+
+@Composable
+private fun HomeContinue(
+    next: ContinueCard,
+    onIntent: (HomeIntent) -> Unit,
+) {
+    ContinueCardView(
+        next,
+        onReadInPages = { onIntent(HomeIntent.ContinueReading) },
+        onTrain = { onIntent(HomeIntent.TrainContinuing) },
+    )
+}
+
+/** Las entradas: biblioteca, ejercicios, experimentos, fuerza, importar un archivo y pegar un texto. */
+@Composable
+private fun HomeEntries(onIntent: (HomeIntent) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        EntryCard(
+            title = stringResource(R.string.home_library),
+            onClick = { onIntent(HomeIntent.OpenLibrary) },
+        )
+        EntryCard(
+            title = stringResource(I18nR.string.nav_drills),
+            subtitle = stringResource(R.string.home_drills_subtitle),
+            onClick = { onIntent(HomeIntent.OpenDrills) },
+        )
+        // Experimentos (docs/08 §2–§3): la entrada va aquí y no en la barra superior, que con
+        // la letra al 200 % ya no tiene sitio para una cuarta acción. El subtítulo **describe la
+        // pantalla** y no dice si hoy se puede preregistrar: eso depende del corpus y lo calcula
+        // la lista con la negativa del caso de uso, y copiarlo aquí sería una segunda versión del
+        // mismo hecho, que es como se contradicen dos sitios (G309).
+        EntryCard(
+            title = stringResource(I18nR.string.nav_experiments),
+            subtitle = stringResource(R.string.home_experiments_subtitle),
+            onClick = { onIntent(HomeIntent.OpenExperiments) },
+        )
+        // La fuerza (fase 12): el otro instrumento de la app. El subtítulo describe la sección y no
+        // promete nada de lo que mide (docs/00 §4, las frases de la fuerza).
+        EntryCard(
+            title = stringResource(R.string.home_strength),
+            subtitle = stringResource(R.string.home_strength_subtitle),
+            onClick = { onIntent(HomeIntent.OpenStrength) },
+        )
+        EntryCard(
+            title = stringResource(R.string.home_import_file),
+            subtitle = stringResource(R.string.home_import_file_formats),
+            onClick = { onIntent(HomeIntent.ImportFile) },
+        )
+        EntryCard(
+            title = stringResource(I18nR.string.home_paste_text),
+            onClick = { onIntent(HomeIntent.PasteText) },
+        )
     }
 }
 
