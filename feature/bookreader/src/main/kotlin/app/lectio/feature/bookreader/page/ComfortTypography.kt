@@ -87,6 +87,8 @@ internal class ComfortTypography(
         fontSize = (sizeSp * EPIGRAPH_SCALE).sp,
         fontStyle = FontStyle.Italic,
         textAlign = TextAlign.Start,
+        // un verso partido con guion en la columna estrecha del móvil no se lee como verso (G906)
+        hyphens = Hyphens.None,
     )
     private val title: TextStyle = heading(TITLE_SCALE, FontWeight.SemiBold, FontStyle.Normal)
     private val subtitle: TextStyle = heading(SUBTITLE_SCALE, FontWeight.Normal, FontStyle.Italic)

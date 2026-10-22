@@ -112,6 +112,10 @@ class ComfortTypographyTest {
         epigraph.fontSize.value shouldBe (19f * 0.9f plusOrMinus 0.001f)
         epigraph.fontStyle shouldBe FontStyle.Italic
         epigraph.textAlign shouldBe TextAlign.Start
+        withClue("el epígrafe no lleva guiones aunque «Aa» los tenga encendidos (G906)") {
+            typography.body.hyphens shouldBe Hyphens.Auto
+            epigraph.hyphens shouldBe Hyphens.None
+        }
         typography.boxOf(paragraph(ParagraphKind.EPIGRAPH, indent = false), columnPx = 1_000f, density = 2f).let {
             it.left shouldBe (300f plusOrMinus 0.01f)
             it.width shouldBe (700f plusOrMinus 0.01f)
