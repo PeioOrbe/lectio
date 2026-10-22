@@ -42,6 +42,12 @@ class StrengthFormatTest : StringSpec({
         }
     }
 
+    "la velocidad y el recorrido, enteros y hacia abajo" {
+        wholeAmount(41.9, Locale.forLanguageTag("es-ES")) shouldBe "41"
+        wholeAmount(52.9, Locale.forLanguageTag("es-ES")) shouldBe "52"
+        wholeAmount(1234.5, Locale.ENGLISH) shouldBe "1,234"
+    }
+
     "los tamaños, en unidades decimales: megas con un decimal por debajo de 10, enteros hasta el giga, gigas con uno" {
         val spanish = Locale.forLanguageTag("es-ES")
         withClue("una grabación corta no se lee como la mitad: 1,98 MB es «1,9», no «1»") {

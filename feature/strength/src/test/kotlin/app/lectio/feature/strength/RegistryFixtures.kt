@@ -73,8 +73,9 @@ private const val LOG_SECONDS = 41L * 60 + 30
 
 /**
  * Cómo es una serie del registro: su ejercicio, sus reps y su carga con su origen, el descanso que la sigue, el tempo
- * de cada rep y su velocidad, y cuántas fueron completas —null, sin medir: la profundidad de la sentadilla y la barra
- * al pecho no se ven de frente—.
+ * de cada rep, su velocidad y su recorrido, cuántas fueron completas en las dominadas —las dos marcas— y cuántas de
+ * las últimas no llegaron arriba en banca y sentadilla, donde abajo es «sin medir»: la profundidad de la sentadilla y
+ * la barra al pecho no se ven de frente.
  */
 private data class Spec(
     val exercise: StrengthExercise?,
@@ -85,7 +86,9 @@ private data class Spec(
     val descentMillis: Long,
     val ascentMillis: Long,
     val velocity: Double? = null,
+    val range: Double? = null,
     val complete: Int? = null,
+    val topMissed: Int = 0,
     val exerciseOrigin: FieldOrigin = FieldOrigin.DETECTED,
     val repOrigin: FieldOrigin = FieldOrigin.DETECTED,
     val detectedReps: Int = reps,
@@ -94,8 +97,19 @@ private data class Spec(
 
 /** Las nueve series de la maqueta «Registro», con sus descansos de 2:10 a 3:00. */
 private val MOCKUP = listOf(
-    Spec(StrengthExercise.SQUAT, 5, 60.0, LoadOrigin.DETECTED, 130, 1_800, 900, velocity = 46.4),
-    Spec(StrengthExercise.SQUAT, 5, 80.0, LoadOrigin.DETECTED, 155, 1_900, 1_000, velocity = 41.2),
+    Spec(StrengthExercise.SQUAT, 5, 60.0, LoadOrigin.DETECTED, 130, 1_800, 900, velocity = 46.4, range = 54.0),
+    Spec(
+        StrengthExercise.SQUAT,
+        5,
+        80.0,
+        LoadOrigin.DETECTED,
+        155,
+        1_900,
+        1_000,
+        velocity = 41.2,
+        range = 52.0,
+        topMissed = 1,
+    ),
     Spec(
         StrengthExercise.SQUAT,
         5,
@@ -105,10 +119,11 @@ private val MOCKUP = listOf(
         2_000,
         1_300,
         velocity = 33.9,
+        range = 47.0,
         repOrigin = FieldOrigin.CORRECTED,
         detectedReps = 6,
     ),
-    Spec(StrengthExercise.BENCH_PRESS, 8, 60.0, LoadOrigin.DETECTED, 140, 1_600, 800, velocity = 38.0),
+    Spec(StrengthExercise.BENCH_PRESS, 8, 60.0, LoadOrigin.DETECTED, 140, 1_600, 800, velocity = 38.0, range = 39.0),
     Spec(StrengthExercise.BENCH_PRESS, 7, null, LoadOrigin.UNMEASURED, 165, 1_700, 900, discsRead = "20|?"),
     Spec(
         StrengthExercise.BENCH_PRESS,
@@ -119,6 +134,7 @@ private val MOCKUP = listOf(
         1_700,
         1_000,
         velocity = 31.0,
+        range = 37.0,
         repOrigin = FieldOrigin.UNCONFIRMED,
     ),
     Spec(StrengthExercise.PULL_UP, 8, null, LoadOrigin.BODY_WEIGHT, 150, 1_200, 1_400, complete = 6),
@@ -150,8 +166,8 @@ fun mockupLog(
 fun provisionalLog(): SessionLog {
     val session = logSession(registry = StrengthRegistryState.PROVISIONAL).copy(unreliable = true)
     val specs = listOf(
-        Spec(StrengthExercise.SQUAT, 5, 90.0, LoadOrigin.CONFIRMED, 150, 1_900, 1_100, velocity = 36.0),
-        Spec(null, 4, 90.0, LoadOrigin.DETECTED, 140, 1_900, 1_100, velocity = 35.0),
+        Spec(StrengthExercise.SQUAT, 5, 90.0, LoadOrigin.CONFIRMED, 150, 1_900, 1_100, velocity = 36.0, range = 50.0),
+        Spec(null, 4, 90.0, LoadOrigin.DETECTED, 140, 1_900, 1_100, velocity = 35.0, range = 49.0),
         Spec(null, 3, 90.0, LoadOrigin.DETECTED, 0, 1_500, 900, exerciseOrigin = FieldOrigin.CORRECTED),
     )
     val (sets, reps) = build(session.id, specs, clips = false)
@@ -196,10 +212,16 @@ private fun build(
                 turnMicros = start + toTurn,
                 endMicros = start + repMicros,
                 confidence = 0.94,
-                bottomReached = spec.complete?.let { true },
-                topReached = spec.complete?.let { rep < it },
+                // De frente, abajo se mide solo en las dominadas (los brazos extendidos); arriba, en los tres, salvo en
+                // una serie de ejercicio sin reconocer, de la que el PC no mide ninguna marca.
+                bottomReached = if (pullUp) spec.complete?.let { true } else null,
+                topReached = when {
+                    pullUp -> spec.complete?.let { rep < it }
+                    spec.exercise == null -> null
+                    else -> rep < spec.reps - spec.topMissed
+                },
                 meanConcentricVelocityCmPerS = spec.velocity,
-                rangeOfMotionCm = null,
+                rangeOfMotionCm = spec.range,
             )
         }
         val end = first + spec.reps * repMicros + (spec.reps - 1) * GAP_BETWEEN_REPS

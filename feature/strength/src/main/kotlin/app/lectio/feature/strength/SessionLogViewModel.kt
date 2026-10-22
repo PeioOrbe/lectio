@@ -50,6 +50,8 @@ import kotlinx.coroutines.withContext
  *   `AnswerStrengthDoubt.confirmLoads`, que funciona sin la sesión en vivo; «Corregir» y «Poner la carga» abren el
  *   selector de cargas de «Corregir esta serie» ya en la carga, y «Volver» lo cierra. Elegir la misma carga también la
  *   confirma (`AnswerRules`).
+ * - **«Reps»** (la C2, segunda entrega) despliega las de una serie: una línea por rep con su tempo, su velocidad y su
+ *   recorrido y sus dos marcas, y «sin medir» en lo que falte. Es estado de la pantalla y nada más: no escribe nada.
  *
  * Lo que no hace: no decide nada de lo que dice cada serie —es del motor y de la duda de cada una— ni guarda nada más
  * que las respuestas, que escribe el caso de uso.
@@ -72,6 +74,7 @@ class SessionLogViewModel internal constructor(
     private val log = MutableStateFlow<SessionLogState?>(null)
     private val clip = MutableStateFlow<ClipState>(ClipState.Idle)
     private val asking = MutableStateFlow(Asking())
+    private val expanded = MutableStateFlow<Set<String>>(emptySet())
     private var sessionId: String? = null
     private var fetching: Job? = null
     private var answering: Job? = null
@@ -81,7 +84,7 @@ class SessionLogViewModel internal constructor(
     // La zona se lee aquí, como en Fuerza: las capturas pasan horas ya convertidas.
     private val zone = ZoneId.systemDefault()
 
-    val uiState: StateFlow<SessionLogUiState> = combine(log, clip, asking) { state, clipNow, ask ->
+    val uiState: StateFlow<SessionLogUiState> = combine(log, clip, asking, expanded) { state, clipNow, ask, open ->
         val ready = (state as? SessionLogState.Ready)?.log
         val pending = ready?.let(SessionLogMapping::pending).orEmpty()
         SessionLogUiState(
@@ -101,6 +104,7 @@ class SessionLogViewModel internal constructor(
             audit = ready?.let(LoadReviews::audit),
             reviewSaving = ask.confirming,
             reviewFailed = ask.confirmFailed,
+            expanded = open,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SessionLogUiState())
 
@@ -130,6 +134,9 @@ class SessionLogViewModel internal constructor(
             LogIntent.StopAnswering -> asking.value = Asking()
             LogIntent.ConfirmLoads -> confirmLoads()
             is LogIntent.FixLoad -> fixLoad(intent.setId)
+            is LogIntent.ToggleReps -> expanded.update { open ->
+                if (intent.setId in open) open - intent.setId else open + intent.setId
+            }
             // la navegación la resuelve la ruta
             LogIntent.Back -> Unit
         }

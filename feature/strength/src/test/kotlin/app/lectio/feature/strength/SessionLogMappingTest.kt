@@ -40,6 +40,40 @@ class SessionLogMappingTest : StringSpec({
         }
     }
 
+    "cada serie lleva sus reps, con lo medido de cada una y «sin medir» en lo demás (la C2, segunda entrega)" {
+        val lines = logView(mockupLog()).groups.flatMap { it.sets }
+        val squat = lines[1]
+        withClue("la segunda de sentadilla: cinco reps medidas, la última sin llegar arriba y abajo sin medir") {
+            squat.reps.map { it.number } shouldBe (1..5).toList()
+            squat.reps.map { it.velocityCmPerS } shouldBe List(5) { 41.2 }
+            squat.reps.map { it.rangeOfMotionCm } shouldBe List(5) { 52.0 }
+            squat.reps.map { it.topReached } shouldBe listOf(true, true, true, true, false)
+            squat.reps.map { it.bottomReached } shouldBe List(5) { null }
+            squat.topReachedCount shouldBe 4
+            squat.bottomReachedCount.shouldBeNull()
+            squat.fullRange.shouldBeNull()
+            squat.rangeOfMotionCm shouldBe 52.0
+        }
+        val pullUps = lines[6]
+        withClue("las dominadas: las dos marcas medidas, sin centímetros") {
+            pullUps.fullRange shouldBe 6
+            pullUps.topReachedCount shouldBe 6
+            pullUps.bottomReachedCount shouldBe 8
+            pullUps.reps.forEach {
+                it.velocityCmPerS.shouldBeNull()
+                it.rangeOfMotionCm.shouldBeNull()
+            }
+        }
+        withClue("sin la escala congelada, ninguna rep dice centímetros, y las marcas siguen") {
+            val unscaled = logView(mockupLog(session = logSession().copy(config = CONFIG))).groups.flatMap {
+                it.sets
+            }[1]
+            unscaled.reps.forEach { it.rangeOfMotionCm.shouldBeNull() }
+            unscaled.rangeOfMotionCm.shouldBeNull()
+            unscaled.topReachedCount shouldBe 4
+        }
+    }
+
     "las cargas de hoy: la arrastrada confirmada lo dice mientras lleve esa carga; «Están bien», solo las que faltan" {
         val root = bar("raiz", 0, 80.0, LoadOrigin.CONFIRMED)
         val carried = bar("arrastrada", 1, 80.0, LoadOrigin.CARRIED)

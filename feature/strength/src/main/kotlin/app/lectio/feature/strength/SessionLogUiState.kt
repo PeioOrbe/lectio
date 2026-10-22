@@ -136,8 +136,9 @@ sealed interface GroupNote {
 /**
  * Una serie en el registro.
  *
- * @property tempo la bajada y la subida medias, y [velocityCmPerS] y [fullRange], **las del motor** (`LoggedSet`): null
- *   en cuanto no se pueden decir de esta serie.
+ * @property tempo la bajada y la subida medias, y [velocityCmPerS], [rangeOfMotionCm], [fullRange], [topReachedCount] y
+ *   [bottomReachedCount], **los del motor** (`LoggedSet`): null en cuanto no se pueden decir de esta serie.
+ * @property reps sus reps, una línea cada una, para desplegarlas (la C2, segunda entrega): vacía en una serie sin reps.
  * @property dimmed no entra en el panel —sin confirmar, sin reconocer o «no era una serie»—: se pinta atenuada.
  * @property restAfterMicros el descanso que la sigue; null en la última y en las que no eran una serie.
  * @property hasClip tiene su clip en el PC, con su nombre y su SHA-256: «Ver clip».
@@ -148,11 +149,29 @@ data class SetLine(
     val result: SetResult,
     val tempo: Tempo?,
     val velocityCmPerS: Double?,
+    val rangeOfMotionCm: Double?,
     val fullRange: Int?,
+    val topReachedCount: Int?,
+    val bottomReachedCount: Int?,
+    val reps: List<RepLine>,
     val origins: List<OriginLine>,
     val dimmed: Boolean,
     val restAfterMicros: Long?,
     val hasClip: Boolean,
+)
+
+/**
+ * Una rep de una serie desplegada (`LoggedRep`): su número, su tempo, su velocidad y su recorrido —null, sin medir:
+ * sin la escala de la sesión no hay centímetros— y sus dos marcas, null donde el plano frontal no deja medir. La
+ * pantalla dice «sin medir» en cada null, y nunca lo rellena.
+ */
+data class RepLine(
+    val number: Int,
+    val tempo: Tempo?,
+    val velocityCmPerS: Double?,
+    val rangeOfMotionCm: Double?,
+    val topReached: Boolean?,
+    val bottomReached: Boolean?,
 )
 
 /** El resultado de una serie, como lo dice la maqueta. */
@@ -281,6 +300,7 @@ enum class ClipProblem {
  *   por seguras, cuántas revisó el usuario y cuántas no eran; null si no dio ninguna por segura o si la contó el modo
  *   de prueba ([LoadReviews.audit]).
  * @property reviewSaving «Están bien» se está guardando; [reviewFailed], la última vez no se pudo.
+ * @property expanded las series con sus reps desplegadas, por su id (la C2, segunda entrega).
  */
 data class SessionLogUiState(
     val content: LogContent = LogContent.Loading,
@@ -294,6 +314,7 @@ data class SessionLogUiState(
     val audit: LoadAuditResult? = null,
     val reviewSaving: Boolean = false,
     val reviewFailed: Boolean = false,
+    val expanded: Set<String> = emptySet(),
 )
 
 sealed interface LogIntent {
@@ -325,6 +346,9 @@ sealed interface LogIntent {
 
     /** «Corregir» o «Poner la carga» de una fila de «Las cargas de esta sesión»: el selector de cargas de [setId]. */
     data class FixLoad(val setId: String) : LogIntent
+
+    /** «Reps» de [setId]: desplegar sus reps, o plegarlas si ya lo están. */
+    data class ToggleReps(val setId: String) : LogIntent
 }
 
 /**
@@ -419,7 +443,20 @@ internal object SessionLogMapping {
             },
             tempo = logged.meanTempo,
             velocityCmPerS = logged.meanVelocityCmPerS,
+            rangeOfMotionCm = logged.meanRangeOfMotionCm,
             fullRange = logged.fullRangeCount,
+            topReachedCount = logged.topReachedCount,
+            bottomReachedCount = logged.bottomReachedCount,
+            reps = logged.reps.map { rep ->
+                RepLine(
+                    number = rep.rep.repIndex + 1,
+                    tempo = rep.tempo,
+                    velocityCmPerS = rep.velocityCmPerS,
+                    rangeOfMotionCm = rep.rangeOfMotionCm,
+                    topReached = rep.rep.topReached,
+                    bottomReached = rep.rep.bottomReached,
+                )
+            },
             origins = origins(logged),
             dimmed = !logged.counts,
             restAfterMicros = logged.restAfterMicros,
