@@ -56,6 +56,29 @@ class HighlightPathsTest {
     }
 
     /**
+     * G904: la señal de la nota va donde acaba el subrayado —el borde derecho de su último renglón, en el techo del
+     * renglón—, que es la esquina por donde acaba su camino; un tramo vacío o fuera de la página no da ninguna.
+     */
+    @Test
+    fun laSenalDeLaNotaVaDondeAcabaElSubrayado() {
+        val f = RichPageFixture.twoSlices()
+        val start = BODY.indexOf("pingüino")
+        val end = start + "pingüino".length
+        val mark = HighlightPaths.noteMarkOf(f.page, start until end).shouldNotBeNull()
+        val origin = f.a.originOf(f.layoutA)
+        val line = f.layoutA.getLineForOffset(start)
+        mark.x shouldBe (origin.x + DrawnLine.of(f.layoutA, line).x(end) plusOrMinus 1f)
+        mark.y shouldBe (origin.y + f.layoutA.getLineTop(line) plusOrMinus 1f)
+        withClue("coincide con la esquina de arriba a la derecha del camino") {
+            val bounds = HighlightPaths.pathOf(f.page, start until end).shouldNotBeNull().getBounds()
+            mark.x shouldBe (bounds.right plusOrMinus 1f)
+            mark.y shouldBe (bounds.top plusOrMinus 1f)
+        }
+        HighlightPaths.noteMarkOf(f.page, IntRange.EMPTY).shouldBeNull()
+        HighlightPaths.noteMarkOf(f.page, BODY.length until BODY.length + 5).shouldBeNull()
+    }
+
+    /**
      * C3-1: en un renglón justificado Android estira los espacios al dibujar, pero sus posiciones las da sin
      * estirar. El rectángulo de cada palabra tiene que caer sobre **su tinta**: el grupo de columnas con tinta
      * de esa palabra, menos los márgenes laterales que tiene la misma palabra dibujada sola. Con guiones y sin

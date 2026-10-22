@@ -1,15 +1,18 @@
 package app.lectio.feature.bookreader.page
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 
 /**
  * Un camino ya calculado y su color: un subrayado de la página, en coordenadas de la página, listo para
  * [drawComfortPage]. Se calcula una vez por página y versión de las marcas ([HighlightPaths.of]), no al dibujar.
+ * [noteMark] es dónde va la señal de su nota ([HighlightPaths.noteMarkOf]), solo si el subrayado tiene una (G904).
  */
 data class PagePaint(
     val path: Path,
     val color: Color,
+    val noteMark: Offset? = null,
 )
 
 /**
@@ -50,6 +53,42 @@ internal object HighlightPaths {
             }
         }
         return union
+    }
+
+    /**
+     * Dónde va la señal de un subrayado con nota (G904): el borde derecho de su último renglón en [page], a la
+     * altura del techo del renglón —la esquina por donde acaba el camino de [pathOf]—, o null si el tramo no cae en
+     * la página. El lienzo pinta ahí un punto pequeño, encima del texto, para que un subrayado con nota se distinga
+     * de uno sin ella sin tener que tocarlo.
+     */
+    fun noteMarkOf(
+        page: LaidOutPage,
+        range: IntRange,
+    ): Offset? {
+        if (range.isEmpty()) return null
+        var mark: Offset? = null
+        page.slices.forEach { slice -> slice.endOf(range.first, range.last + 1)?.let { mark = it } }
+        return mark
+    }
+}
+
+/**
+ * El final dibujado del tramo del cuerpo `[start, end)` en este trozo, en coordenadas de la página: el borde
+ * derecho de su último renglón, en el techo del renglón, o null si no se cruzan. Es la esquina por donde acaba
+ * [pathFor], con la misma cuenta que [drawnPathOf] hace para el último renglón.
+ */
+private fun LaidOutSlice.endOf(
+    start: Int,
+    end: Int,
+): Offset? {
+    val layout = layout
+    val range = layoutRangeOf(start, end)
+    return if (layout == null || range == null) {
+        null
+    } else {
+        val line = layout.getLineForOffset(range.last)
+        val x = DrawnLine.of(layout, line).x(range.last + 1).coerceAtMost(layout.size.width.toFloat())
+        Offset(x, layout.getLineTop(line)) + originOf(layout)
     }
 }
 

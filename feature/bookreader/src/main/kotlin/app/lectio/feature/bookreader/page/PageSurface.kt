@@ -350,19 +350,23 @@ private fun TextPage(
 
 /**
  * Los subrayados de [page] listos para dibujar, en el orden de [PageTouch.HIGHLIGHT_PRIORITY]: el primero gana en el
- * solape, y es también el que se selecciona al tocar ahí. Solo los que tocan la página.
+ * solape, y es también el que se selecciona al tocar ahí. Solo los que tocan la página. Los que tienen nota llevan
+ * dónde va su señal (G904).
  */
 internal fun paintsOf(
     page: LaidOutPage,
     highlights: List<HighlightRecord>,
     theme: ReaderTheme,
-): List<PagePaint> = HighlightPaths.of(
-    page,
-    highlights
-        .filter { it.startOffset < page.endOffset && it.endOffset > page.startOffset }
-        .sortedWith(PageTouch.HIGHLIGHT_PRIORITY)
-        .map { (it.startOffset until it.endOffset) to highlightColor(it.color, theme) },
-)
+): List<PagePaint> = highlights
+    .filter { it.startOffset < page.endOffset && it.endOffset > page.startOffset }
+    .sortedWith(PageTouch.HIGHLIGHT_PRIORITY)
+    .mapNotNull { highlight ->
+        val range = highlight.startOffset until highlight.endOffset
+        HighlightPaths.pathOf(page, range)?.let { path ->
+            val mark = if (highlight.note.isNullOrBlank()) null else HighlightPaths.noteMarkOf(page, range)
+            PagePaint(path, highlightColor(highlight.color, theme), mark)
+        }
+    }
 
 /** Las dos asas de la selección, en gota, en el acento del tema. Solo se dibujan: las coge la superficie. */
 @Composable

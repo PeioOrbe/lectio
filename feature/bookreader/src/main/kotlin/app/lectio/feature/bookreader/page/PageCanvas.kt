@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.unit.dp
 
 // El dibujo de una página rica (capa C, §4 «Dibujo»). Se dibuja **la misma** maqueta que se midió para
 // cortar (G602), así que lo que se ve es exactamente lo que se paginó.
@@ -20,7 +21,8 @@ import androidx.compose.ui.text.drawText
 /**
  * Dibuja [page]: primero los subrayados ([paints]), después la selección —con [selectionColor] del texto— y
  * encima el texto, de color [text]; los cambios de escena, con el color [decor] (lo normal es
- * [decorationColor] del texto). El fondo no: es de quien dibuja la página.
+ * [decorationColor] del texto), y con el mismo color, por encima de todo, la señal de cada subrayado con nota
+ * (G904). El fondo no: es de quien dibuja la página.
  *
  * **Bajo cada letra hay una sola capa** (S5 de la revisión de la capa C): el fondo, un subrayado o la
  * selección, y nunca dos apiladas, porque el texto sobre dos capas a la vez baja del 4,5:1 en los temas oscuros
@@ -60,7 +62,28 @@ fun DrawScope.drawComfortPage(
             drawSliceText(slice, layout, text)
         }
     }
+    // la señal de un subrayado con nota va fuera de las letras, así que se pinta encima del texto
+    for (i in paints.indices) {
+        val mark = paints[i].noteMark
+        if (mark != null) drawNoteMark(mark, decor)
+    }
 }
+
+/**
+ * La señal de un subrayado con nota (G904): un punto del tamaño de un punto de la letra, en el color de los
+ * adornos, pegado al borde derecho del último renglón del subrayado y a la altura de su techo, como una llamada
+ * de nota, para que no se confunda con la puntuación. [at] es la esquina que da [HighlightPaths.noteMarkOf].
+ */
+private fun DrawScope.drawNoteMark(
+    at: Offset,
+    color: Color,
+) {
+    val radius = NOTE_MARK_RADIUS_DP.dp.toPx()
+    drawCircle(color, radius, Offset(at.x + radius, at.y + radius))
+}
+
+/** El radio de la señal de una nota, en dp. 🟦 */
+private const val NOTE_MARK_RADIUS_DP = 2f
 
 /**
  * El subrayado [index] de [paints], sin lo que ya cubren la selección y los subrayados de antes: se recorta
