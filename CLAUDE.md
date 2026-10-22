@@ -171,6 +171,18 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
+**Hoy, 22-10-2026, lo último: Lectio 0.6 está instalada en la tableta** (SM-X620, Android 16), la de publicación,
+con `instalar.sh --nueva-version -s R52Y80C7D9A` desde el worktree `sleepy-lamarr-1e24a7`, en el commit
+`40a7af5c3` (etiqueta `movil-v6`), que es `main` con `ejercicios-campayo` fusionada: lleva la C2 entera (las dos
+entregas), las pantallas de la tableta y los siete flecos de la fase 11. Actualizó la v5 **sin desinstalar**: la
+misma firma, la versión 5 → 6, y `adb install -r`; el APK está en `~/lectio-copias/apk/lectio-0.6-40a7af5c3.apk`. La tableta
+**no tenía nada en `Documents/Lectio`**, así que no se copió nada antes: la copia diaria no ha escrito todavía ahí,
+y lo exportado a mano tampoco. Es la primera actualización de publicación sobre datos reales de la tableta (las
+sesiones de fuerza del 22-10). Fue la primera vez que `--nueva-version` pasa por encima de datos que no se pueden
+rehacer en un dispositivo de verdad, y la tableta dice `versionCode=6`. `main` avanzó a este commit, con esta nota
+encima, por avance rápido el mismo día, sin subir nada a GitHub (`git push origin HEAD movil-v6` sigue pendiente,
+y la punta lleva `[skip ci]`); la rama `ejercicios-campayo` queda por detrás.
+
 **Hoy, 22-10-2026, más tarde: la C2, segunda entrega — la técnica como medida, sin juzgarla** (G914–G918 en `docs/09`
 §20; las reglas en `docs/04` §9.11; la pantalla en `docs/07` §11.12). El detector rellena los cuatro atributos de cada rep
 que iban a null desde la capa A: **el recorrido y la velocidad media de la subida**, en centímetros solo con **el disco
@@ -193,8 +205,7 @@ ventana de la escala del torso (G913). **Los centímetros no se dan por buenos h
 cámara a la altura de la cadera y el diámetro de los discos en «Discos y peso corporal»: la escala es la del plano de
 los soportes, y quien se aparta de ellos sale algo largo (G914). Probado lo tocado: `pc/fuerza` entero (631 tests),
 `:engine:strength` (245, Kover), `:feature:strength` (231, capturas regrabadas y una nueva), `:data:export` (191),
-`:core:i18n` (17), detekt y ktlint. La tableta sigue con la v5 de publicación: lo de esta entrega llega a ella con la
-próxima instalación.
+`:core:i18n` (17), detekt y ktlint.
 
 **Hoy, 22-10-2026, al final: los siete flecos del cierre de la fase 11 están arreglados** en `ejercicios-campayo`,
 encima de las pantallas de la tableta y sin instalar en ningún dispositivo: importar y pegar llevan a la **ficha del
