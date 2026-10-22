@@ -62,13 +62,16 @@ class TextFormatTest : StringSpec({
         TextFormat.MARKDOWN.source shouldBe TextSource.MARKDOWN
     }
 
-    "el título por defecto es el nombre del fichero sin su extensión" {
+    "el título por defecto es el nombre del fichero sin su extensión, con los guiones bajos como espacios (G905)" {
         listOf(
             "Mi libro.txt" to "Mi libro",
             "apuntes.de.clase.md" to "apuntes.de.clase",
             "sin-extension" to "sin-extension",
             ".oculto" to ".oculto",
             "  espacios .txt " to "espacios",
+            "el_libro_sin_espacios.txt" to "el libro sin espacios",
+            "dos__guiones_bajos_.md" to "dos guiones bajos",
+            "___.txt" to null,
             "" to null,
             null to null,
         ).forAll { (name, title) -> TextFormat.titleOf(name) shouldBe title }

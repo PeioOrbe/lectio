@@ -218,6 +218,15 @@ class EpubDocumentExtractorTest {
         info.title shouldBe "Mi libro"
     }
 
+    /** G905: un nombre de fichero con guiones bajos da un título con espacios, y los blancos seguidos quedan en uno. */
+    @Test
+    fun sinTituloLosGuionesBajosDelNombreDelFicheroSonEspacios() = runTest {
+        val metadata = """<dc:creator id="a1">Alguien</dc:creator>"""
+        val bytes = book(listOf("a.xhtml" to "<p>Texto.</p>"), metadata = metadata)
+        val opened = extractor().open(ref(bytes, "El_libro_sin__espacios_.epub"))
+        opened.shouldBeInstanceOf<OpenResult.Opened>().info.title shouldBe "El libro sin espacios"
+    }
+
     @Test
     fun unLibroConDrmEsIlegibleConSuMotivoYNoSeLeeNada() = runTest {
         unreadable(EpubFixtures.bytes("${EpubFixtures.DRM}.epub")) shouldBe UnreadableReasons.DRM
