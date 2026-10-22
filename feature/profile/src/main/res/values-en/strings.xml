@@ -94,6 +94,17 @@
     <string name="train_kind_short">Short session</string>
     <string name="train_kind_short_desc">Four steps, about 8 minutes with fatigue and summary.</string>
     <string name="train_kind_note">The one selected on entry is set in Settings › Training.</string>
+    <string name="train_book_title">Book</string>
+    <string name="train_book_auto">Not chosen: the one in “Keep reading”</string>
+    <plurals name="train_book_option">
+        <item quantity="one">%1$d unread chunk of %2$d</item>
+        <item quantity="other">%1$d unread chunks of %2$d</item>
+    </plurals>
+    <string name="train_book_note">Reading steps read the chosen book first; whatever it cannot give them is read from another text.</string>
+    <plurals name="train_book_outside">
+        <item quantity="one">%1$d step reads another text: “%2$s” does not have what it needs.</item>
+        <item quantity="other">%1$d steps read another text: “%2$s” does not have what they need.</item>
+    </plurals>
     <plurals name="train_fatigue_shorten">
         <item quantity="one">Visual fatigue above %2$d in your last session: the short session is suggested before lowering the speed. The full one is still available.</item>
         <item quantity="other">Visual fatigue above %2$d in your last %1$d sessions in a row: the short session is suggested before lowering the speed. The full one is still available.</item>

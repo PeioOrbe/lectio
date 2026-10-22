@@ -111,6 +111,17 @@
     <string name="train_kind_short">Sesión corta</string>
     <string name="train_kind_short_desc">Cuatro pasos, unos 8 minutos con la fatiga y el resumen.</string>
     <string name="train_kind_note">La que sale elegida al entrar se cambia en Ajustes › Entrenamiento.</string>
+    <string name="train_book_title">Libro</string>
+    <string name="train_book_auto">Sin elegir: el de «Seguir leyendo»</string>
+    <plurals name="train_book_option">
+        <item quantity="one">%1$d trozo sin leer de %2$d</item>
+        <item quantity="other">%1$d trozos sin leer de %2$d</item>
+    </plurals>
+    <string name="train_book_note">Los pasos de lectura leen primero el libro elegido; lo que no pueda darles lo lee otro texto.</string>
+    <plurals name="train_book_outside">
+        <item quantity="one">%1$d paso lee otro texto: «%2$s» no tiene lo que pide.</item>
+        <item quantity="other">%1$d pasos leen otro texto: «%2$s» no tiene lo que piden.</item>
+    </plurals>
     <!-- la racha y el umbral son los de AdaptiveConfig, no se escriben aquí (docs/10 §137) -->
     <plurals name="train_fatigue_shorten">
         <item quantity="one">Fatiga visual por encima de %2$d en tu última sesión: se propone la corta antes que bajar la velocidad. La completa sigue disponible.</item>

@@ -139,6 +139,25 @@ class TrainScreenshotTest {
         )
     }
 
+    /**
+     * Con un libro elegido en el menú que no puede dar el texto completo que pide el nivel 6: el paso del
+     * nivel lee otro, y se dice encima del plan en vez de dejar creer que toda la sesión lee el elegido.
+     */
+    @Test
+    fun unLibroElegidoQueNoDaElTextoDelNivel() {
+        capture(
+            "train_book",
+            TrainUiState(
+                choice = TrainMapping.choice(UserPreferences(), fatigueStreak = 0, chosen = SessionPlanKind.SHORT),
+                book = BookChoice(
+                    options = listOf(BookOption("t", "Sobre la memoria", 5, 8), BookOption("c", "El faro", 1, 1)),
+                    selectedId = "t",
+                ),
+                content = TrainMapping.content(TrainSamples.short(), bookId = "t"),
+            ),
+        )
+    }
+
     private fun ready(
         plan: TrainingPlan.Ready,
         streak: Int,

@@ -6,6 +6,7 @@ import app.lectio.core.model.SessionPlanKind
 import app.lectio.core.model.SessionRole
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.ChunkPosition
+import app.lectio.domain.LibraryEntry
 import app.lectio.domain.PlannedStep
 import app.lectio.domain.TrainingPlan
 import app.lectio.domain.preferredSessionKind
@@ -38,13 +39,31 @@ internal object TrainMapping {
         )
     }
 
-    fun content(plan: TrainingPlan): TrainContent = when (plan) {
+    /** El menú del libro: los textos con que se puede entrenar, y el elegido si sigue entre ellos. */
+    fun books(
+        entries: List<LibraryEntry>,
+        chosenId: String?,
+    ): BookChoice = BookChoice(
+        options = entries.map { BookOption(it.text.id, it.text.title, it.chunkCount - it.chunksRead, it.chunkCount) },
+        selectedId = chosenId?.takeIf { id -> entries.any { it.text.id == id } },
+    )
+
+    /** El plan en valores de presentación; [bookId], el libro elegido, para contar los pasos que leen otro. */
+    fun content(
+        plan: TrainingPlan,
+        bookId: String? = null,
+    ): TrainContent = when (plan) {
         is TrainingPlan.Ready -> TrainContent.Ready(
             level = plan.level,
             steps = plan.steps.map(::step),
             // los grupos del nivel solo actúan en el paso de grupos, que la corta no tiene (G133)
             leverOutsidePlan = plan.level.lever == LevelLever.WORDS_PER_FIXATION &&
                 plan.steps.none { it.kind == BlockKind.CHUNKED },
+            stepsOutsideBook = if (bookId == null) {
+                0
+            } else {
+                plan.steps.count { step -> step.reading?.let { it.text.id != bookId } == true }
+            },
         )
         is TrainingPlan.Missing ->
             TrainContent.Missing(plan.level, plan.levelText, plan.reading, plan.levelTextAfterOthers)

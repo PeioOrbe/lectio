@@ -14,15 +14,24 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -42,7 +51,8 @@ import app.lectio.engine.adaptive.LevelDefinition
 
 /**
  * «Entrenar» (docs/02 §4, docs/07 §6 y §7.1–7.2), sin estado. Arriba, la sesión completa o la corta, con
- * la racha de fatiga si la hay (docs/10 §137c); debajo, el plan de la elegida: el nivel y su palanca y los
+ * la racha de fatiga si la hay (docs/10 §137c), y el menú del libro con que entrenar; debajo, el plan de la
+ * elegida: el nivel y su palanca y los
  * pasos en orden, cada uno con sus minutos orientativos, lo que lee y el WPM con que empieza —una
  * consigna, no un resultado (docs/10 §179a)—, y «Empezar». Sin plan, qué falta y por dónde conseguirlo.
  */
@@ -75,6 +85,7 @@ fun TrainScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             state.choice?.let { KindChoice(it, onIntent) }
+            state.book?.takeIf { it.options.isNotEmpty() }?.let { BookMenu(it, onIntent) }
             when (val content = state.content) {
                 TrainContent.Loading -> Unit
                 is TrainContent.Ready -> ReadyPlan(content, state, onIntent)
@@ -153,6 +164,73 @@ private fun KindOption(
     }
 }
 
+/**
+ * Con qué libro entrenar: «sin elegir», que es el de «Seguir leyendo», o uno de los textos con que se puede
+ * entrenar, cada uno con los trozos que le quedan sin leer. Es una preferencia: lo dice la nota de debajo.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BookMenu(
+    book: BookChoice,
+    onIntent: (TrainIntent) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+            OutlinedTextField(
+                value = book.selected?.title ?: stringResource(R.string.train_book_auto),
+                onValueChange = {},
+                readOnly = true,
+                singleLine = true,
+                label = { Text(stringResource(R.string.train_book_title)) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            )
+            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.train_book_auto)) },
+                    onClick = {
+                        onIntent(TrainIntent.ChooseBook(null))
+                        expanded = false
+                    },
+                )
+                book.options.forEach { option ->
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(option.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    pluralStringResource(
+                                        R.plurals.train_book_option,
+                                        option.unreadChunks,
+                                        option.unreadChunks,
+                                        option.chunkCount,
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        onClick = {
+                            onIntent(TrainIntent.ChooseBook(option.textId))
+                            expanded = false
+                        },
+                    )
+                }
+            }
+        }
+        if (book.selected != null) {
+            Text(
+                stringResource(R.string.train_book_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 /** El consejo de la racha de fatiga visual (docs/10 §137c, escalando a d), con los números de la regla. */
 @Composable
 private fun fatigueText(choice: SessionChoice): String? = when (choice.fatigueAdvice) {
@@ -181,6 +259,18 @@ private fun ReadyPlan(
     if (plan.leverOutsidePlan) {
         Text(
             stringResource(R.string.train_lever_outside_plan, plan.level.presentation.wordsPerFixation),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    val book = state.book?.selected
+    if (plan.stepsOutsideBook > 0 && book != null) {
+        Text(
+            pluralStringResource(
+                R.plurals.train_book_outside,
+                plan.stepsOutsideBook,
+                plan.stepsOutsideBook,
+                book.title,
+            ),
             style = MaterialTheme.typography.bodyMedium,
         )
     }
