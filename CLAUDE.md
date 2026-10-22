@@ -171,8 +171,9 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
-**Hoy, 22-10-2026: las pantallas que no miden usan el ancho de la tableta**, en la rama
-`claude/vigorous-blackburn-55f737`, que sale de `ejercicios-campayo` (Lectio 0.5) y **no está en `main` ni instalada**.
+**Hoy, 22-10-2026: las pantallas que no miden usan el ancho de la tableta**, en `ejercicios-campayo` (Lectio 0.5),
+fusionada por avance ese mismo día desde la rama en que se hizo, `claude/vigorous-blackburn-55f737`; **no está en
+`main` ni instalada**.
 Una columna de 720 dp centrada para Ajustes, «Entrenar», el perfil, el anfitrión de la sesión, los cuestionarios, la
 fatiga, los resúmenes, la pestaña de sesiones, el preregistro y el informe, pegar un texto y la revisión de importar;
 dos columnas para el inicio, las tarjetas iguales del panel y la lista de experimentos (`contentSideMargin` y

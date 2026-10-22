@@ -716,7 +716,7 @@ Desde la **fase 2** lo que se termina es un trozo, y el título lo dice: «Trozo
 
 ## 8. Inicio y dashboard
 
-En la fase 1 el inicio hacía de biblioteca: tres entradas y, debajo, los textos guardados. Desde la **fase 2** el inicio deja de hacer de biblioteca y lleva a ella; el dashboard de §8.1–8.3 llega en la fase 7 (doc. 08 §8). De arriba abajo: En la tableta, el inicio va en dos columnas y el panel pone de dos en dos sus tarjetas iguales (§8.6, G899–G900).
+En la fase 1 el inicio hacía de biblioteca: tres entradas y, debajo, los textos guardados. Desde la **fase 2** el inicio deja de hacer de biblioteca y lleva a ella; el dashboard de §8.1–8.3 llega en la fase 7 (doc. 08 §8). En la tableta, el inicio va en dos columnas y el panel pone de dos en dos sus tarjetas iguales (§8.6, G899–G900). De arriba abajo:
 
 - **Entrenar** (fase 5): la primera tarjeta, con «Nivel N · palanca», que lleva a elegir entre la sesión completa y la corta y a su plan (§6, §7.1–7.2).
 - **Retomar**: si hay una sesión abierta con actividad guardada en los últimos 30 minutos —su comienzo, el cierre de un fragmento o el final de un paso (§7)—, una tarjeta que lo dice así, «mientras no pasen 30 minutos sin actividad», con el botón para seguir (doc. 10 §103d). La de una lectura de un texto dice su título y las palabras leídas y vuelve al lector. La de una sesión con plan (fase 6) dice qué es y por dónde va —«Sesión completa · paso 5 de 11», o que solo faltan la fatiga y el resumen— y lleva a su anfitrión, que sigue por el primer paso pendiente. **Desde la fase 9**, la de una lectura libre, sin nivel, de un texto propio vuelve al lector **de corrido**, y retomada sigue encadenando trozos (§2.8); la de una sesión del programa o de un texto curado, trozo a trozo, como siempre, y también la de un texto que ya no está en la biblioteca, porque no se sabe si era curado. Lo que la tarjeta dice no cambia: solo adónde lleva. Una lectura en páginas (§2.9) no tiene esta tarjeta: no se retoma nunca, y pasar por el inicio la cierra.
@@ -940,7 +940,7 @@ La fase 11 rehízo la biblioteca y la ficha al estilo de las maquetas aprobadas 
 
 ## 9. Ajustes
 
-Ocho secciones, todas plegadas al entrar, con valores por defecto sensatos para que nadie tenga que entrar nunca. Cada una llega con la fase que la usa (doc. 08 §8); en la fase 1 están la 1, la 2, la 3 y la 5: En la tableta, una columna de 720 dp centrada (§8.6, G897).
+Ocho secciones, todas plegadas al entrar, con valores por defecto sensatos para que nadie tenga que entrar nunca. Cada una llega con la fase que la usa (doc. 08 §8), y en la tableta van en una columna de 720 dp centrada (§8.6, G897); en la fase 1 están la 1, la 2, la 3 y la 5:
 
 1. **Velocidad y controles** — WPM mín./máx./inicial, paso, teclas de volumen (doc. 10 §100b) y vibración (§101b). *Fase 1.*
 2. **Temporización** — constante/natural, duración mínima, tope relativo a la duración base, peso de la longitud y de las sílabas, pausas por coma/punto y coma/punto/párrafo, extra por palabra rara y extra por cifra (`numberExtraMillis`, §46d). *Fase 1.*
