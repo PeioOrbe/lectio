@@ -6,10 +6,13 @@ import androidx.lifecycle.viewModelScope
 import app.lectio.domain.DeviceContext
 import app.lectio.domain.strength.ApplyFilePass
 import app.lectio.domain.strength.DeviceStatus
+import app.lectio.domain.strength.FilePassOutcome
 import app.lectio.domain.strength.PcState
 import app.lectio.domain.strength.PcStatus
+import app.lectio.domain.strength.SessionFilePass
 import app.lectio.domain.strength.StrengthPreflight
 import app.lectio.domain.strength.StrengthSettingsRepository
+import app.lectio.domain.strength.StrengthTimer
 import app.lectio.domain.strength.TidyDefinitiveSessions
 import app.lectio.engine.strength.DiscWidths
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -60,6 +63,12 @@ import kotlinx.coroutines.launch
  *   pasada: las dos hablan con el mismo PC, y cortar clips de gigas mientras se suben otros gigas no le hace bien a
  *   ninguna de las dos. «Grabar» la para con la subida (y `StrengthRecordingHost` la cancela antes de empezar). Sin
  *   nada que ordenar no le pregunta nada al PC, así que abrir Fuerza no cuesta más por esto.
+ * - **Y lo vuelve a intentar sola** (22-10-2026, [RETRY_MILLIS]): con el PC sin responder, le vuelve a preguntar cada
+ *   30 s mientras la sección siga en primer plano y no se grabe, sin vaciar la tarjeta ni cerrar interrumpidas otra
+ *   vez; y con una subida que el PC todavía analiza, vuelve a pedir su análisis cada 30 s. Antes, enchufar el cable o
+ *   abrir el servicio con Fuerza ya abierta dejaba «El PC no responde» hasta tocar «Volver a probar», y el registro de
+ *   una grabación analizada no llegaba hasta salir y volver a entrar. Al salir de primer plano, al tocar «Grabar» y al
+ *   tocar «Volver a probar» el reintento pendiente se cancela.
  *
  * **El encuadre**: se pide abierto en primer plano con el permiso concedido, y cerrado sin él, al salir de primer plano
  * y al destruirse. **También con la grabación empezándose o en marcha**: lo que se pide entonces, el controlador de la
@@ -75,8 +84,9 @@ import kotlinx.coroutines.launch
  */
 @HiltViewModel
 // lo que la pantalla junta —la grabación, sus listas, el PC, el dispositivo, sus tres pasadas de fondo, su encuadre y
-// los discos—, cada uno con su nombre: repartirlo en un objeto lo escondería
-@Suppress("LongParameterList")
+// los discos—, cada uno con su nombre: repartirlo en un objeto lo escondería. Y las funciones son las de un solo ciclo
+// de vida —primer plano, el PC, la subida, la pasada, el reintento—: sacarlas a otra clase sería repartirlo
+@Suppress("LongParameterList", "TooManyFunctions")
 class StrengthViewModel internal constructor(
     private val host: StrengthRecordingHost,
     private val recordings: StrengthRecordings,
@@ -86,6 +96,7 @@ class StrengthViewModel internal constructor(
     private val viewfinder: StrengthViewfinder,
     private val filePass: ApplyFilePass,
     private val settings: StrengthSettingsRepository,
+    private val timer: StrengthTimer,
 ) : ViewModel() {
     /**
      * El que usa Hilt, con el encuadre de la cámara de verdad: uno propio, del que esta pantalla es dueña
@@ -103,7 +114,8 @@ class StrengthViewModel internal constructor(
         viewfinder: ControllerViewfinder,
         filePass: ApplyFilePass,
         settings: StrengthSettingsRepository,
-    ) : this(host, recordings, pcStatus, device, tidy, viewfinder as StrengthViewfinder, filePass, settings)
+        timer: StrengthTimer,
+    ) : this(host, recordings, pcStatus, device, tidy, viewfinder as StrengthViewfinder, filePass, settings, timer)
 
     private val preflight = StrengthPreflight(device)
     private val local = MutableStateFlow(Local())
@@ -151,6 +163,7 @@ class StrengthViewModel internal constructor(
     private var resumed = false
     private var refreshing: Job? = null
     private var uploading: Job? = null
+    private var retrying: Job? = null
 
     /** Lo que la ruta sabe del permiso de la cámara, cada vez que cambia o se vuelve a mirar. */
     fun onCameraAccess(access: CameraAccess) {
@@ -173,6 +186,7 @@ class StrengthViewModel internal constructor(
     /** Fuera de primer plano: ya no se quiere el encuadre, se esté grabando o no (ver el KDoc de la clase). */
     fun onPause() {
         resumed = false
+        retrying?.cancel()
         viewfinder.close()
     }
 
@@ -200,6 +214,7 @@ class StrengthViewModel internal constructor(
         val now = local.value
         if (now.starting || now.access != CameraAccess.GRANTED) return
         uploading?.cancel()
+        retrying?.cancel()
         local.update { it.copy(starting = true, startFailure = null) }
         viewModelScope.launch {
             try {
@@ -239,6 +254,7 @@ class StrengthViewModel internal constructor(
      */
     private fun refresh() {
         refreshing?.cancel()
+        retrying?.cancel()
         val warnings = preflight()
         local.update {
             it.copy(
@@ -249,9 +265,21 @@ class StrengthViewModel internal constructor(
         }
         refreshing = viewModelScope.launch {
             quietly { host.closeInterrupted() }
-            val pc = quietly { pcStatus() } ?: PcState.Unreachable
-            local.update { it.copy(pc = pc) }
-            if (pc.takesUploads()) uploadPending()
+            askPc()
+        }
+    }
+
+    /**
+     * Pregunta al PC y actúa según conteste: si responde el de verdad, sube lo pendiente; si no responde, lo vuelve a
+     * intentar dentro de un rato (ver el KDoc de la clase). Los demás estados —sin emparejar, el token, otra red— no
+     * cambian solos, y no se reintentan.
+     */
+    private suspend fun askPc() {
+        val pc = quietly { pcStatus() } ?: PcState.Unreachable
+        local.update { it.copy(pc = pc) }
+        when {
+            pc.takesUploads() -> uploadPending()
+            pc == PcState.Unreachable -> retryLater { askPc() }
         }
     }
 
@@ -265,8 +293,21 @@ class StrengthViewModel internal constructor(
         if (uploading?.isActive == true) return
         uploading = viewModelScope.launch {
             recordings.uploadPending { host.active.value == null && !local.value.starting }
-            if (!local.value.starting) quietly { filePass() }
+            val passed = if (local.value.starting) null else quietly { filePass() }
             quietly { tidy() }
+            if (passed.leavesWorkInThePc()) retryLater { uploadPending() }
+        }
+    }
+
+    /**
+     * [action] dentro de [RETRY_MILLIS], si para entonces la sección sigue en primer plano y no se graba ni se está
+     * empezando. Uno a la vez: el siguiente sustituye al que esperaba.
+     */
+    private fun retryLater(action: suspend () -> Unit) {
+        retrying?.cancel()
+        retrying = viewModelScope.launch {
+            timer.await(RETRY_MILLIS)
+            if (resumed && host.active.value == null && !local.value.starting) action()
         }
     }
 
@@ -283,8 +324,19 @@ class StrengthViewModel internal constructor(
     companion object {
         /** Las sesiones de la lista 🟦 (G807): las de una o dos semanas; las demás, en «Todas las sesiones». */
         const val RECENT_LIMIT = 5
+
+        /**
+         * Cada cuánto se vuelve a preguntar al PC que no responde, y a pedir el análisis que todavía hace 🟦
+         * (22-10-2026). Treinta segundos: enchufar el cable o abrir el servicio se nota antes de un minuto, y la pasada
+         * de un fichero de once minutos tardó siete en la gráfica, así que pedirla más a menudo no la acelera.
+         */
+        const val RETRY_MILLIS = 30_000L
     }
 }
+
+/** Si el PC se quedó analizando alguna subida: en la cola o a medias. Sin pasada, o sin nada así, no. */
+private fun FilePassOutcome?.leavesWorkInThePc(): Boolean = this is FilePassOutcome.Ran &&
+    sessions.values.any { it == SessionFilePass.QUEUED || it == SessionFilePass.RUNNING }
 
 /**
  * [block], o null si falla: lo que lee la sección no puede tumbar el proceso desde `viewModelScope`, y una lectura que

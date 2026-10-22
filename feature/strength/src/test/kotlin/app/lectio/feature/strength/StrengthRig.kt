@@ -781,10 +781,16 @@ class FakeLink : StrengthPcLink {
     /** Lo que contesta `GET …/analysis` de cada sesión (capa C); sin nada, que todavía está en la cola. */
     val analyses = mutableMapOf<String, FilePassResult>()
 
+    /** Cada sesión cuyo análisis se pidió, en orden. */
+    val analysisAsked = mutableListOf<String>()
+
     override suspend fun analysis(
         pairing: PcPairing,
         sessionId: String,
-    ): FilePassResult = if (reachable) analyses[sessionId] ?: FilePassResult.Queued else FilePassResult.Unreachable
+    ): FilePassResult {
+        analysisAsked += sessionId
+        return if (reachable) analyses[sessionId] ?: FilePassResult.Queued else FilePassResult.Unreachable
+    }
 }
 
 /** La cámara: escribe lo que el test le pide en el fichero de la sesión y se lo da al oyente, como pide §4.1. */
@@ -944,7 +950,7 @@ class StrengthWorld(
     fun liveChannel(): FakeChannel = FakeChannel(LiveState.Open).also { link.channels += it }
 
     fun strengthViewModel(): StrengthViewModel =
-        StrengthViewModel(host, recordings, pcStatus, device, tidy, viewfinder, filePass, settings)
+        StrengthViewModel(host, recordings, pcStatus, device, tidy, viewfinder, filePass, settings, timer)
 
     fun recordingViewModel(): RecordingViewModel = RecordingViewModel(host, timer, answers)
 
