@@ -145,7 +145,7 @@ internal fun NavGraphBuilder.lectioGraph(
         val prefill = remember(route) { if (route.shared) sharedText().also { onSharedTextTaken() } else null }
         PasteTextRoute(
             prefill = prefill,
-            onSaved = { saved -> navController.readPastedText(saved.textId) },
+            onSaved = { saved -> navController.showPastedText(saved.textId) },
             onBack = { navController.goBackFrom<Import>() },
         )
     }
@@ -153,8 +153,8 @@ internal fun NavGraphBuilder.lectioGraph(
         val route = entry.toRoute<ImportFile>()
         ImportFileRoute(
             uri = route.uri,
-            // el trozo no hace falta: de corrido, el lector elige por el marcador del libro
-            onOpenReader = { textId, _ -> navController.readImportedText(textId) },
+            // a la ficha, no al lector: desde ella se elige páginas o RSVP, y nada se abre solo (G902)
+            onSaved = { textId -> navController.showImportedText(textId) },
             onBack = { navController.goBackFrom<ImportFile>() },
         )
     }
@@ -530,26 +530,25 @@ internal fun NavController.readContinuously(textId: String) {
 }
 
 /**
- * Tras revisar un fichero importado (docs/05), a **leerlo de corrido**: es el recorrido del criterio 6 de
- * docs/08 §8 —importar un PDF y leerlo sin decidir a mano cuánto—. Lo importado es propio, y aun así quien
- * decide si encadena es el lector, que lo comprueba con el texto delante. Antes abría el primer trozo suelto,
- * con su resumen y sus preguntas al acabarlo, y el primer reparto de la fase no cambiaba esta llamada: el
- * recorrido que el criterio nombra se habría quedado sin hacer sin que nada fallara.
+ * Tras revisar un fichero importado (docs/05), **su ficha**, y no el lector (G902): desde ella se elige si se
+ * lee en páginas («Seguir leyendo») o en RSVP de corrido («Entrenar en RSVP»), y nada se abre ni mueve el
+ * marcador sin tocar un botón. Hasta el 22-10-2026 abría el RSVP de corrido al momento —el recorrido del
+ * criterio 6 de docs/08 §8, importar un PDF y leerlo sin decidir a mano cuánto, que sigue a un toque—, y la
+ * fase 11 lo dejó como fleco: la ficha ya tenía los dos botones y leer en páginas no se podía elegir.
  *
- * La ficha del texto queda debajo y sustituye a las pantallas de importar: atrás desde el lector vuelve a
- * ella, donde están el lugar en el libro y los trozos, y desde ella al inicio.
+ * La ficha sustituye a las pantallas de importar: atrás desde ella vuelve a donde se empezó a importar, el
+ * inicio o la biblioteca, y no siempre al inicio.
  */
-internal fun NavController.readImportedText(textId: String) {
-    navigate(TextDetail(textId)) { popUpTo<Home>() }
-    readContinuously(textId)
+internal fun NavController.showImportedText(textId: String) {
+    navigate(TextDetail(textId)) { popUpTo<ImportFile> { inclusive = true } }
 }
 
 /**
- * Un texto recién pegado, **de corrido** como uno importado: el lector sustituye a la pantalla de pegar y
- * atrás vuelve al inicio. Si el texto ya estaba (mismo contenido), el marcador del libro dice por dónde sigue.
+ * Un texto recién pegado, **su ficha** como uno importado (G902): sustituye a la pantalla de pegar y atrás
+ * vuelve a donde se empezó. Si el texto ya estaba (mismo contenido), la ficha dice por dónde va.
  */
-internal fun NavController.readPastedText(textId: String) {
-    navigate(Reader(textId, continuous = true)) { popUpTo<Home>() }
+internal fun NavController.showPastedText(textId: String) {
+    navigate(TextDetail(textId)) { popUpTo<Import> { inclusive = true } }
 }
 
 // La pantalla vacía de un destino sin módulo (`PendingScreen`) se fue con la fase 8: `Experiments` era el

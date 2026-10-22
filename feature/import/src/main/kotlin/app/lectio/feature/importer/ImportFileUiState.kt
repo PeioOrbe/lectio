@@ -283,10 +283,9 @@ enum class ImportNotice {
 
 /** Sucesos de una sola vez: los recoge la Route. */
 sealed interface ImportFileEvent {
-    /** Guardado: se abre el lector en el primer trozo ([segmentId], null en un texto sin trozos). */
-    data class OpenReader(
+    /** Guardado: quien navega decide adónde ir (la ficha del texto, G902); [notice], el aviso que se enseña antes. */
+    data class Saved(
         val textId: String,
-        val segmentId: String?,
         val notice: ImportNotice?,
     ) : ImportFileEvent
 }

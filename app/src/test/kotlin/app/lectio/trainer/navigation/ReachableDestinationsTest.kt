@@ -362,22 +362,22 @@ class ReachableDestinationsTest {
     }.toList()
 
     /**
-     * **Importar un fichero y pegar un texto llevan a leer de corrido** (fase 9): es el recorrido del criterio 6
-     * de docs/08 §8, importar un PDF y leerlo sin decidir a mano cuánto.
+     * **Importar un fichero y pegar un texto llevan a la ficha del texto** (G902), y no al lector: desde ella se
+     * elige leer en páginas o en RSVP de corrido, y nada se abre ni mueve el marcador sin tocar un botón. Hasta el
+     * 22-10-2026 llevaban al RSVP de corrido (fase 9), que arrancaba solo.
      *
-     * El lector era alcanzable antes y lo sigue siendo, así que la guarda de huérfanos no distingue un lector que
-     * encadena trozos de uno que abre el primero suelto: la diferencia está en **qué llamada** hacen las dos
-     * pantallas al terminar. Cómo deja la pila cada una lo prueba `LectioNavGraphTest`; esto, que son esas y no
-     * otras las que se llaman.
+     * La ficha y el lector eran alcanzables antes y lo siguen siendo, así que la guarda de huérfanos no distingue
+     * adónde va cada pantalla al terminar: la diferencia está en **qué llamada** hacen las dos. Cómo deja la pila
+     * cada una lo prueba `LectioNavGraphTest`; esto, que son esas y no otras las que se llaman.
      */
     @Test
-    fun importarYPegarLlevanALeerDeCorrido() {
+    fun importarYPegarLlevanALaFichaDelTexto() {
         val source = navigationSource()
-        withClue("importar un fichero volvió a abrir el lector trozo a trozo") {
-            IMPORT_TO_CONTINUOUS.containsMatchIn(source) shouldBe true
+        withClue("importar un fichero no lleva a la ficha del texto") {
+            IMPORT_TO_DETAIL.containsMatchIn(source) shouldBe true
         }
-        withClue("pegar un texto volvió a abrir el lector trozo a trozo") {
-            PASTE_TO_CONTINUOUS.containsMatchIn(source) shouldBe true
+        withClue("pegar un texto no lleva a la ficha del texto") {
+            PASTE_TO_DETAIL.containsMatchIn(source) shouldBe true
         }
     }
 
@@ -498,11 +498,11 @@ class ReachableDestinationsTest {
 
         const val PAGES_ARGUMENT = """\bonReadInPages\s*=\s*"""
 
-        /** Tras revisar un fichero importado, el lector de corrido (`readImportedText`, en LectioNavHost.kt). */
-        val IMPORT_TO_CONTINUOUS = Regex("""onOpenReader\s*=\s*\{[^}]*\breadImportedText\s*\(""")
+        /** Tras revisar un fichero importado, la ficha del texto (`showImportedText`, en LectioNavHost.kt; G902). */
+        val IMPORT_TO_DETAIL = Regex("""onSaved\s*=\s*\{[^}]*\bshowImportedText\s*\(""")
 
-        /** Tras guardar un texto pegado, el lector de corrido (`readPastedText`, en LectioNavHost.kt). */
-        val PASTE_TO_CONTINUOUS = Regex("""onSaved\s*=\s*\{[^}]*\breadPastedText\s*\(""")
+        /** Tras guardar un texto pegado, la ficha del texto (`showPastedText`, en LectioNavHost.kt; G902). */
+        val PASTE_TO_DETAIL = Regex("""onSaved\s*=\s*\{[^}]*\bshowPastedText\s*\(""")
 
         /**
          * Los registrados a los que hoy no llega nadie, con su motivo. **Hoy está vacía**, y no por

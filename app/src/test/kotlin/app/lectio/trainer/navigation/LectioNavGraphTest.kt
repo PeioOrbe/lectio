@@ -204,31 +204,37 @@ class LectioNavGraphTest {
     }
 
     /**
-     * **Un fichero importado se lee de corrido** (fase 9): es el recorrido del criterio 6 de docs/08 §8,
-     * importar un PDF y leerlo sin decidir a mano cuánto. Antes el lector abría el primer trozo suelto, con su
-     * resumen y sus preguntas, y nada fallaba: el lector de corrido existía y la llamada de importar no lo pedía.
-     *
-     * La ficha queda debajo y las pantallas de importar salen de la pila: atrás desde el lector vuelve a ella.
+     * **Un fichero importado lleva a su ficha** (G902), no al lector: desde ella se elige leer en páginas o en RSVP
+     * de corrido, y nada se abre solo. Hasta el 22-10-2026 abría el RSVP de corrido al momento (fase 9), que
+     * arrancaba y movía el marcador sin que nadie lo pidiera. La ficha sustituye a la pantalla de importar.
      */
     @Test
-    fun unFicheroImportadoSeLeeDeCorridoConSuFichaDebajo() {
+    fun unFicheroImportadoLlevaASuFichaEnLugarDeLaPantallaDeImportar() {
         nav.navigate(ImportFile())
-        nav.readImportedText(TEXT)
+        nav.showImportedText(TEXT)
 
-        stack() shouldBe listOf("Home", "TextDetail", "Reader")
-        withClue("tras importar se lee de corrido, y el trozo lo elige el lector") {
-            checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe Reader(TEXT, continuous = true)
-        }
+        stack() shouldBe listOf("Home", "TextDetail")
+        checkNotNull(nav.currentBackStackEntry).toRoute<TextDetail>() shouldBe TextDetail(TEXT)
     }
 
-    /** **Un texto pegado, también de corrido**: el lector sustituye a la pantalla de pegar, y atrás va al inicio. */
+    /** Importado desde la biblioteca, atrás desde la ficha vuelve a ella y no al inicio (G902). */
     @Test
-    fun unTextoPegadoSeLeeDeCorridoYAtrásVuelveAlInicio() {
-        nav.navigate(Import())
-        nav.readPastedText(TEXT)
+    fun unFicheroImportadoDesdeLaBibliotecaDejaLaBibliotecaDebajo() {
+        nav.navigate(Library())
+        nav.navigate(ImportFile())
+        nav.showImportedText(TEXT)
 
-        stack() shouldBe listOf("Home", "Reader")
-        checkNotNull(nav.currentBackStackEntry).toRoute<Reader>() shouldBe Reader(TEXT, continuous = true)
+        stack() shouldBe listOf("Home", "Library", "TextDetail")
+    }
+
+    /** **Un texto pegado, también a su ficha**: sustituye a la pantalla de pegar, y atrás va a donde se empezó. */
+    @Test
+    fun unTextoPegadoLlevaASuFichaYAtrásVuelveAlInicio() {
+        nav.navigate(Import())
+        nav.showPastedText(TEXT)
+
+        stack() shouldBe listOf("Home", "TextDetail")
+        checkNotNull(nav.currentBackStackEntry).toRoute<TextDetail>() shouldBe TextDetail(TEXT)
     }
 
     /** «Seguir leyendo» de corrido desde la ficha: el lector encima, y atrás vuelve a ella. */
@@ -801,14 +807,16 @@ class LectioNavGraphTest {
             Wire("TextDetail", "onShowSeries", "showInLibrary", listOf("series = ")),
         )
 
-        /** Las únicas funciones que pueden navegar a esos cuatro destinos; `readPastedText` sustituye a pegar. */
+        /**
+         * Las únicas funciones que pueden navegar a esos cuatro destinos. Pegar e importar ya no entran al lector:
+         * `showPastedText` y `showImportedText` van a la ficha (G902), que no es un destino guardado.
+         */
         val ENTRY_FUNCTIONS = listOf(
             "readChunk",
             "resumeReading",
             "readGuided",
             "readConventional",
             "readContinuously",
-            "readPastedText",
             "openColumnsText",
             "readerToQuestions",
             "conventionalToQuestions",
