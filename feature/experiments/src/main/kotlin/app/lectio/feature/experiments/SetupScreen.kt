@@ -40,6 +40,7 @@ import app.lectio.core.model.ExperimentDesign
 import app.lectio.core.model.ExperimentMetric
 import app.lectio.core.model.PredictionDirection
 import app.lectio.core.model.TextGenre
+import app.lectio.core.ui.layout.contentSideMargin
 import app.lectio.core.ui.text.genreLabel
 import app.lectio.domain.PreregisterResult
 
@@ -82,7 +83,7 @@ fun SetupScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(horizontal = contentSideMargin(16.dp), vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             state.form?.let { form -> Form(form, state, onIntent) }

@@ -39,6 +39,13 @@ class SetupScreenshotTest {
         capture("setup_no_difference", state(ExperimentId.B_RSVP_VS_CONVENTIONAL))
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET_TALL)
+    fun laPrediccionSugeridaDeBSinDiferenciaEnLaTableta() {
+        capture("setup_tablet", state(ExperimentId.B_RSVP_VS_CONVENTIONAL))
+    }
+
     /** D, con la predicción abierta y a favor de una condición, y sus palabras por fijación. */
     @Test
     @Config(qualifiers = TALL)
@@ -157,3 +164,6 @@ class SetupScreenshotTest {
         const val TALL = "es-rES-w411dp-h3600dp-normal-long-notround-any-420dpi-keyshidden-nonav"
     }
 }
+
+/** La tableta en vertical, alargada: la de las capturas de la biblioteca. */
+private const val TABLET_TALL = "es-rES-w900dp-h2400dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

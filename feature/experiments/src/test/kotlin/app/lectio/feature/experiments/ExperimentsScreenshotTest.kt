@@ -38,6 +38,13 @@ class ExperimentsScreenshotTest {
         capture("experiments_catalog", ready())
     }
 
+    /** La misma en la tableta (G900): los cinco de dos en dos, cada tarjeta como en el móvil. */
+    @Test
+    @Config(qualifiers = TABLET_TALL)
+    fun losCincoDelCatalogoSinNadaPreregistradoEnLaTableta() {
+        capture("experiments_tablet", ready())
+    }
+
     /** Con uno en curso, los ejecutables dicen por qué hoy no, y con el nombre del que está abierto. */
     @Test
     @Config(qualifiers = TALL)
@@ -150,3 +157,6 @@ internal fun LargeFont(
 
 /** El tamaño de letra grande de Android (200 %), el mayor que ofrece el sistema sin accesibilidad. */
 internal const val LARGE_FONT_SCALE = 2f
+
+/** La tableta en vertical, alargada: la de las capturas de la biblioteca. */
+private const val TABLET_TALL = "es-rES-w900dp-h2400dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"

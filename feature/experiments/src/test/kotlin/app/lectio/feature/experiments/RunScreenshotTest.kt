@@ -57,6 +57,13 @@ class RunScreenshotTest {
         capture("run_report_full", state(full()))
     }
 
+    /** La misma en la tableta (G897): el contenido centrado, sin estirarse a lo ancho. */
+    @Test
+    @Config(qualifiers = TABLET_TALL)
+    fun lasCincoFilasConSusDosCondicionesEnLaTableta() {
+        capture("run_tablet", state(full()))
+    }
+
     /** Los retrocesos contra la lectura convencional: la fila se enseña igual, con su motivo. */
     @Test
     @Config(qualifiers = TALL)
@@ -244,3 +251,6 @@ class RunScreenshotTest {
         )
     }
 }
+
+/** La tableta en vertical, alargada: la de las capturas de la biblioteca. */
+private const val TABLET_TALL = "es-rES-w900dp-h2400dp-xlarge-long-notround-port-xhdpi-keyshidden-nonav"
