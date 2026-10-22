@@ -171,6 +171,19 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 ## Estado
 
+**Hoy, 22-10-2026, la fuerza: las dos primeras sesiones reales y la C2, primera entrega** (G909–G913 en `docs/09`
+§20; las reglas en `docs/04` §9.10). El usuario grabó dos sesiones con la tableta **en el suelo** y las sentadillas de
+espaldas: el detector de la C1 dio las 25 sentadillas más 8 que no lo eran (sacar y devolver la barra) y ninguna de
+las 6 dominadas. Hecho: el detector ve **colgado por las manos quietas en la barra** (con histéresis) y **no cuenta
+como sentadilla lo que se hace andando**, con una guarda que se abstiene si los tobillos están en el borde de la
+imagen —en esas dos sesiones lo están siempre—; En la sesión de 11 min, **las mismas 33 sentadillas** que la C1 —las 25 y las 8 que no lo son, porque con los tobillos en el borde la regla de los pies se abstiene— y **las seis dominadas, seis** (3 + 3, con confianzas de 0,64 a 0,71; el colgado quieto de 16 s, ninguna), donde la C1 daba cero. En la de 34 s, **tres de las cuatro dominadas** —la C1 daba cero; antes de conservar las manos por un fotograma perdido, dos— y la misma «sentadilla» del aterrizaje, con los tobillos en el borde; la cuarta, la que se suelta de la barra a mitad de la bajada, es la de G913. En los 50 vídeos de Mendeley —de frente, con los pies a la vista, sin trípode y en un gimnasio con gente—, **284 → 279 reps estrictas y 645 → 636 relajadas**: de las cinco estrictas que se van, una es un dip recolocando los pies al empezar (`subject_006`), que no es una sentadilla; dos son sentadillas de verdad en los dos primeros segundos del vídeo, con la cámara todavía moviéndose y con ella los tobillos en la imagen (`016`, `022`); una, la última de una serie que acaba abriendo los pies (`015`); y una, hecha mientras otra persona cruza por delante (`022_bad`). Ninguna de las cuatro se da grabando con trípode y sin nadie delante, que es como graba el usuario; de las nueve relajadas, cinco son esas y cuatro no se han mirado una a una (el contador relajado no guarda instantes). El servicio pasa a **0.2.0** y **vuelve a analizar al
+arrancar las grabaciones cuyo análisis es de otro analizador** (cierra G863): las sesiones provisionales se reanalizan
+solas con cada detector mejor. Y **Fuerza vuelve a preguntar al PC y a pedir el análisis cada 30 s** sin salir de la
+pantalla. **Sin tocar, a propósito**: las confianzas (0,40–0,65 frente al umbral de 0,80), que esperan a la tercera
+sesión con la cámara a la altura de la cadera. Pulido también lo que se vio al conectar: el `README` del servicio
+explica el interruptor de Windows que bloqueaba la wifi («Bloquear todas las conexiones entrantes» de la red privada).
+Probado lo tocado: `pc/fuerza` entero (621 tests), `:feature:strength` y `:data:strength-remote` con detekt y ktlint.
+
 **Hoy, 21-10-2026, al final: Lectio 0.3 está instalada en la tableta** (Samsung SM-X620, Android 16), la de
 publicación, con `instalar.sh --nueva-version` desde `main`: `versionCode` 3, sin `DEBUGGABLE`, etiqueta `movil-v3` en
 `5e741ac7` y el APK en `~/lectio-copias/apk/lectio-0.3-5e741ac7b.apk`. Fue su **primera instalación** allí —solo

@@ -1475,6 +1475,8 @@ Del criterio, la C2a hace **medible por dentro el 1** en su mitad de la carga: `
 - **Contestar** en el descanso cuando cambie los discos y el PC no esté seguro —normalmente una vez por cambio—, y **en las diez primeras sesiones, revisar siempre «Las cargas de hoy»**, o la misma tarjeta en el registro si la sesión recibe sus series después: con eso se comprueba el detector.
 - **Y saberlo**: sin calibrar, en las primeras sesiones casi toda carga nueva se preguntará, y con más de tres preguntas la sesión será «poco fiable»; las series que repiten carga, no. Lo arregla la C2, con lo que conteste.
 
+**La C2, primera entrega, el 22-10-2026** (G909–G913), con las dos primeras sesiones reales del usuario: el detector ve colgado por las manos en la barra y no cuenta como sentadilla lo que se hace andando (doc. 04 §9.10); el PC vuelve a analizar al arrancar las grabaciones cuyo análisis es de otro analizador, y la versión del servicio sube a 0.2.0; y Fuerza vuelve a preguntar al PC y a pedir el análisis sola. Las cifras del antes y el después, en doc. 09 §20. **Sin tocar**: las confianzas y el umbral de 0,80, y la escala que cambia dentro de una rep con la cámara en el suelo (la cuarta dominada de la sesión de 34 s), que esperan a la tercera sesión, con la cámara a la altura de la cadera, como pidió el usuario.
+
 **En `main` el 21-10-2026, sin cerrar** (G887–G890): la capa G trajo `main` —con la 11 y los tres ejercicios de Campayo— y la fase entró en él, con sus decisiones renumeradas a G757–G886. La entrada «Fuerza» del inicio llegó después, el mismo día (G891); de la G queda instalar la de publicación en la tableta. Y quedan la **C2** y la **F**, que piden sesiones reales: el criterio sigue como lo dejó la C2a.
 
 ### 8.1 Camino corto
