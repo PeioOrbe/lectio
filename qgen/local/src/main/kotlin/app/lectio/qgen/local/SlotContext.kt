@@ -14,7 +14,7 @@ internal enum class SlotKind {
     /** Tras un determinante o una preposición: un nombre. */
     NOMINAL,
 
-    /** Tras un pronombre átono: un verbo. */
+    /** Tras un pronombre átono, o tras «no», «ya», «nunca», «siempre»: un verbo. */
     VERBAL,
 
     /** Tras un adverbio de grado: un adjetivo o un adverbio. */
@@ -52,9 +52,17 @@ internal class SlotProfile {
     private val kinds = HashSet<SlotKind>()
     private val determiners = HashSet<DeterminerAgreement>()
     private val sentences = HashSet<Int>()
+    private var occurrences = 0
 
     /** Si aparece en más de una frase del trozo: una palabra del tema, no un detalle de paso. */
     val recurs: Boolean get() = sentences.size > 1
+
+    /**
+     * Si es raro que sea un nombre: vista dos veces o más y nunca tras un determinante ni una preposición
+     * (G916). Un nombre, en prosa, lleva casi siempre su determinante alguna vez; un verbo o un adjetivo,
+     * nunca. Con una sola aparición no se dice nada: puede ser un nombre que esa vez fue sin él.
+     */
+    val unlikelyNoun: Boolean get() = occurrences >= 2 && SlotKind.NOMINAL !in kinds
 
     fun add(
         kind: SlotKind,
@@ -64,6 +72,7 @@ internal class SlotProfile {
         kinds += kind
         agreement?.let(determiners::add)
         sentences += sentence
+        occurrences++
     }
 
     /** La clase que la izquierda deja adivinar; con pruebas que se contradicen, ninguna. */
@@ -119,6 +128,12 @@ internal object SlotContext {
     /** Los pronombres átonos que no son también artículo: «lo», «la», «los» y «las» van con los determinantes. */
     private val CLITICS = setOf("me", "te", "se", "nos", "os", "le", "les")
 
+    /**
+     * Los adverbios que casi siempre llevan un verbo detrás («no corre», «ya sabe», «nunca vuelve»): la
+     * pista de verbo más corriente del español después de los pronombres átonos (G915).
+     */
+    private val VERB_ADVERBS = setOf("no", "ya", "nunca", "siempre", "jamás")
+
     private val DEGREE_ADVERBS = setOf("muy", "tan", "más", "menos", "bastante", "demasiado", "casi", "medio")
 
     /**
@@ -139,7 +154,7 @@ internal object SlotContext {
         val word = source.substring(left.start, left.end).lowercase()
         return when {
             agreementOf(word) != null || word in PREPOSITIONS -> SlotKind.NOMINAL
-            word in CLITICS -> SlotKind.VERBAL
+            word in CLITICS || word in VERB_ADVERBS -> SlotKind.VERBAL
             word in DEGREE_ADVERBS -> SlotKind.DEGREE
             word in SILENT || left.isFunctionWord -> SlotKind.FREE
             else -> SlotKind.AFTER_CONTENT

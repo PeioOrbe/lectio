@@ -13,6 +13,7 @@ import io.kotest.matchers.maps.shouldContainKey
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.random.Random
 
 /**
  * El generador local completo (docs/06 §3). Lo que se comprueba aquí no es que las preguntas sean
@@ -56,6 +57,24 @@ class LocalHeuristicGeneratorTest : StringSpec({
         set.questions.forEach { it.type shouldBeIn LOCAL_TYPES }
         set.missingTypes shouldContainKey QuestionType.INFERENCE
         set.missingTypes[QuestionType.INFERENCE] shouldBe 2
+    }
+
+    "el reparto pedido manda: la idea principal y la frase alterada entran cuando existen, y el cloze rellena" {
+        val set = generate().getOrThrow()
+        // la idea principal no depende de la semilla salvo en el orden de sus opciones
+        val draft = Draft(text, sentencesOfPassage(text), optionCount = 4, random = Random(1L))
+        val mainIdeaAvailable = MainIdeaGenerator.generate(draft, 1).count { QuestionQualityGate.accept(it) }
+
+        set.questions.count { it.type == QuestionType.MAIN_IDEA } shouldBe minOf(1, mainIdeaAvailable)
+        // los dos literales pedidos, y lo que la inferencia deja libre repartido entre el orden y el detalle:
+        // nunca cuatro veces la misma pregunta
+        set.questions.count { it.type == QuestionType.LITERAL && !it.isTrap } shouldBe 2
+        set.questions.count { it.type == QuestionType.CAUSAL } shouldBeGreaterThanOrEqual 1
+        set.questions.count { it.type == QuestionType.DETAIL } shouldBeGreaterThanOrEqual 2
+        // y va la última de las que puntúan: sus cuatro frases enteras no delatan ningún hueco anterior
+        val scoring = set.questions.filterNot { it.isTrap }
+        val mainIdeaAt = scoring.indexOfFirst { it.type == QuestionType.MAIN_IDEA }
+        if (mainIdeaAt >= 0) mainIdeaAt shouldBe scoring.lastIndex
     }
 
     "la trampa sale una sola vez y fuera del porcentaje" {

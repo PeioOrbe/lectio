@@ -90,7 +90,7 @@ class LocalHeuristicGenerator(private val profile: LanguageProfile = SpanishProf
         spec: QuestionSpec,
     ): Result<GeneratedQuestionSet> {
         val (accepted, _) = draft(prepared, spec).throughQualityGate()
-        val scoring = accepted.filterNot { it.isTrap }.take(spec.count)
+        val scoring = pick(accepted.filterNot { it.isTrap }, spec)
         if (scoring.size < MIN_SCORING_ITEMS) {
             return Result.failure(GenerationFailure.NotEnoughItems(scoring.size, spec.count))
         }
@@ -146,25 +146,11 @@ class LocalHeuristicGenerator(private val profile: LanguageProfile = SpanishProf
         val decoy = DecoyDetailGenerator.generate(draftWith(DECOY_SALT), detailWanted)
         val trap = TrapGenerator.generate(draftWith(TRAP_SALT))
 
-        // El orden importa: es el de robustez decreciente de docs/06 §3.1, y `take` se queda con
-        // los primeros. La idea principal va detrás de todo porque es el tipo más frágil.
+        // El orden importa: es el de robustez decreciente de docs/06 §3.1 y el orden en que se presentan.
+        // La idea principal va detrás de todo porque es el tipo más frágil y porque sus cuatro frases
+        // enteras no deben verse antes que un hueco; qué entra lo decide `pick`.
         return literal + causal + cloze + decoy + mainIdea + listOfNotNull(trap)
     }
-
-    /** Los índices de las frases de [sentences] que algún ítem de [items] cita por sus offsets. */
-    private fun sentencesTouched(
-        sentences: List<Sentence>,
-        items: List<GeneratedQuestion>,
-    ): Set<Int> = sentences
-        .filter { sentence ->
-            items.any { item ->
-                val start = item.sourceCharStart
-                val end = item.sourceCharEnd
-                start != null && end != null && sentence.start < end && start < sentence.end
-            }
-        }
-        .map { it.index }
-        .toSet()
 
     /**
      * Lo que se pidió y no se pudo dar. Es lo que declara docs/06 §3.2, y la razón de que exista
@@ -220,9 +206,10 @@ class LocalHeuristicGenerator(private val profile: LanguageProfile = SpanishProf
 
         /**
          * Sube cuando cambia lo que genera: un conjunto guardado se sabe entonces de antes. La **2**
-         * (23-10-2026, G910–G912): el cloze elige distractores de la misma forma y clase que la palabra
-         * oculta, no pregunta por palabras de gramática ni con mayúscula, y el cloze y la frase alterada
-         * empiezan por las frases más centrales.
+         * (23-10-2026, G910–G919): el cloze elige distractores de la misma forma y clase que la palabra
+         * oculta, no pregunta por palabras de gramática ni con mayúscula, el cloze y la frase alterada
+         * empiezan por las frases más centrales, la frase alterada cambia también una palabra de contenido
+         * y el conjunto respeta el reparto pedido.
          */
         const val VERSION = "LOCAL_2"
 
@@ -252,3 +239,50 @@ class LocalHeuristicGenerator(private val profile: LanguageProfile = SpanishProf
         private const val TRAP_SALT = 6L
     }
 }
+
+/**
+ * Los [QuestionSpec.count] ítems que puntúan, de [candidates] —en el orden de robustez de `draft`—: primero
+ * lo que el reparto pide de cada tipo (G918), porque antes se tomaban los primeros de la lista y la idea
+ * principal, que va la última por frágil, se quedaba fuera siempre que los demás llenaban el conjunto;
+ * después, lo que falta —la inferencia, que este generador no intenta— se reparte **de uno en uno** entre
+ * los tipos que sí hace, en [FILL_ORDER], para que el conjunto no sea cuatro veces la misma pregunta. El
+ * orden del resultado es el de [candidates]: la idea principal al final, donde sus cuatro frases enteras
+ * no delatan ningún hueco.
+ */
+private fun pick(
+    candidates: List<GeneratedQuestion>,
+    spec: QuestionSpec,
+): List<GeneratedQuestion> {
+    val chosen = LinkedHashSet<GeneratedQuestion>()
+    for ((type, wanted) in spec.typeDistribution) {
+        chosen += candidates.filter { it.type == type }.take(wanted)
+    }
+    val leftovers = FILL_ORDER.associateWith { type ->
+        candidates.filter { it.type == type && it !in chosen }.toMutableList()
+    }
+    while (chosen.size < spec.count && leftovers.values.any { it.isNotEmpty() }) {
+        for (type in FILL_ORDER) {
+            if (chosen.size >= spec.count) break
+            leftovers.getValue(type).removeFirstOrNull()?.let { chosen += it }
+        }
+    }
+    return candidates.filter { it in chosen }.take(spec.count)
+}
+
+/** En qué orden se rellena lo que el reparto deja sin cubrir: el orden, el detalle y lo literal, por turnos. */
+private val FILL_ORDER = listOf(QuestionType.CAUSAL, QuestionType.DETAIL, QuestionType.LITERAL)
+
+/** Los índices de las frases de [sentences] que algún ítem de [items] cita por sus offsets. */
+private fun sentencesTouched(
+    sentences: List<Sentence>,
+    items: List<GeneratedQuestion>,
+): Set<Int> = sentences
+    .filter { sentence ->
+        items.any { item ->
+            val start = item.sourceCharStart
+            val end = item.sourceCharEnd
+            start != null && end != null && sentence.start < end && start < sentence.end
+        }
+    }
+    .map { it.index }
+    .toSet()

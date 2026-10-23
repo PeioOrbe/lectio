@@ -21,6 +21,11 @@ import app.lectio.qgen.api.GeneratedQuestion
  * ([Centrality]) y, dentro de cada una, antes las palabras que vuelven en otras frases —las del tema— y
  * las raras que las corrientes de paso; nunca una de las de [STOP_WORDS], que son gramática y no contenido,
  * ni una con mayúscula, que es un nombre propio o la primera de la frase y su mayúscula la delataría.
+ *
+ * Los primeros cuestionarios de verdad (G914–G917) dejaron tres cosas más: los numerales con letras son
+ * una forma propia, para que «de ___ mil millones» no se conteste porque solo una opción es un número;
+ * «no», «ya», «nunca» y «siempre» delatan un verbo igual que «se»; y en un hueco de nombre no entra una
+ * palabra vista dos veces o más sin determinante ni preposición, que es casi seguro un verbo o un adjetivo.
  */
 internal object ClozeGenerator {
 
@@ -57,6 +62,8 @@ internal object ClozeGenerator {
         "todavía", "aún", "así", "aquí", "allí", "ahí", "allá", "acá", "donde", "dónde", "cuándo", "cómo",
         "cuánto", "muy", "más", "menos", "casi", "sólo", "solo", "solamente", "incluso", "además", "apenas",
         "quizá", "quizás", "acaso", "bien", "mal", "pronto", "mientras", "aunque", "según", "hasta", "sobre",
+        "vez", "veces", "bastante", "demasiado", "recién", "tan", "medio", "pesar", "cabo", "embargo", "menudo",
+        "través", "acerca", "respecto", "siquiera",
         "cerca", "lejos", "dentro", "fuera", "encima", "debajo", "delante", "detrás", "arriba", "abajo", "pues",
         "porque", "sino", "pero", "cuando", "como", "tras", "ante", "bajo", "contra", "desde", "durante",
         "entre", "hacia", "mediante", "para", "sin",
@@ -97,7 +104,7 @@ internal object ClozeGenerator {
         vocabulary: ClozeVocabulary,
     ): GeneratedQuestion? {
         for (target in targetsOf(draft, sentence, vocabulary)) {
-            val distractors = distractorsFor(draft, sentence, target, vocabulary) ?: continue
+            val distractors = substitutesFor(draft, sentence, target, vocabulary, draft.distractorCount) ?: continue
             val (options, correctIndex) = Distractors.arrange(draft.coreOf(target), distractors, draft.random)
             return GeneratedQuestion(
                 type = QuestionType.DETAIL,
@@ -116,7 +123,7 @@ internal object ClozeGenerator {
      * en otras frases y las raras; los empates, por sorteo. **Cada una aparece una sola vez en la frase**:
      * si se repite, el hueco se rellena copiando la otra aparición y el ítem no mide nada.
      */
-    private fun targetsOf(
+    internal fun targetsOf(
         draft: Draft,
         sentence: Sentence,
         vocabulary: ClozeVocabulary,
@@ -142,8 +149,9 @@ internal object ClozeGenerator {
     }
 
     /**
-     * Los distractores de [target], o null si el trozo no da [Draft.distractorCount]. Todos con la forma de la
-     * palabra oculta y de fuera de la frase, y por peldaños ([TIERS_FOR_KNOWN], [TIERS_FOR_UNKNOWN]): primero
+     * [count] sustitutos de [target] —los distractores del cloze, o la palabra por la que la frase alterada
+     * lo cambia (G919)—, o null si el trozo no da tantos. Todos con la forma de la palabra oculta y de fuera
+     * de la frase, y por peldaños ([TIERS_FOR_KNOWN], [TIERS_FOR_UNKNOWN]): primero
      * los de su misma clase de palabra —la que el texto deja adivinar de ella o, si no deja nada, la que pide
      * el hueco— vistos tras un determinante que concuerde con el del hueco, y de su misma clase de frecuencia;
      * después sin la clase de frecuencia; después, también los de clase desconocida, y los que no se han visto
@@ -151,11 +159,12 @@ internal object ClozeGenerator {
      * **no** concuerdan («la casa» para «el ___») no entra nunca; ni, con la clase de la oculta conocida, uno
      * de otra clase conocida.
      */
-    private fun distractorsFor(
+    internal fun substitutesFor(
         draft: Draft,
         sentence: Sentence,
         target: Token,
         vocabulary: ClozeVocabulary,
+        count: Int,
     ): List<String>? {
         val correct = draft.coreOf(target)
         val word = correct.lowercase()
@@ -177,8 +186,8 @@ internal object ClozeGenerator {
         val tiers = if (category == WordCategory.UNKNOWN) TIERS_FOR_UNKNOWN else TIERS_FOR_KNOWN
         for (tier in tiers) {
             val pool = sameShape.filter { filter.admits(it, tier) }
-            val chosen = Distractors.choose(correct, pool, draft.distractorCount, draft.random)
-            if (chosen.size >= draft.distractorCount) return chosen
+            val chosen = Distractors.choose(correct, pool, count, draft.random)
+            if (chosen.size >= count) return chosen
         }
         return null
     }
@@ -233,10 +242,14 @@ internal object ClozeGenerator {
             val own = vocabulary.categoryOf(candidate)
             return when (rule) {
                 ClassRule.SAME -> own == category
-                ClassRule.SAME_OR_UNKNOWN -> own == category || own == WordCategory.UNKNOWN
+                // en un hueco de nombre, una desconocida que casi seguro no es un nombre tampoco entra (G916)
+                ClassRule.SAME_OR_UNKNOWN -> own == category || (own == WordCategory.UNKNOWN && !ruledOut(candidate))
                 ClassRule.ANY -> true
             }
         }
+
+        private fun ruledOut(candidate: String): Boolean =
+            category == WordCategory.NOUN && vocabulary.unlikelyNoun(candidate)
 
         /**
          * Sin determinante en el hueco no hay nada que concordar; con él, el candidato se ha visto tras uno
@@ -282,6 +295,8 @@ internal class ClozeVocabulary private constructor(private val entries: Map<Stri
     fun recurs(word: String): Boolean = entries[word]?.profile?.recurs ?: false
 
     fun categoryOf(word: String): WordCategory = entries[word]?.profile?.category ?: WordCategory.UNKNOWN
+
+    fun unlikelyNoun(word: String): Boolean = entries[word]?.profile?.unlikelyNoun ?: false
 
     fun fitsDeterminer(
         word: String,

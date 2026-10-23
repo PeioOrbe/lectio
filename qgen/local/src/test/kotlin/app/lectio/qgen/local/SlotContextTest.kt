@@ -30,6 +30,10 @@ class SlotContextTest : StringSpec({
     "tras un pronombre átono, un verbo; tras un adverbio de grado, un adjetivo o un adverbio" {
         lastSlot("el agua se desbordó") shouldBe (SlotKind.VERBAL to null)
         lastSlot("nadie le respondió") shouldBe (SlotKind.VERBAL to null)
+        lastSlot("el agua no llegó") shouldBe (SlotKind.VERBAL to null)
+        lastSlot("ya sabía") shouldBe (SlotKind.VERBAL to null)
+        lastSlot("nunca vuelve") shouldBe (SlotKind.VERBAL to null)
+        lastSlot("siempre quiso") shouldBe (SlotKind.VERBAL to null)
         lastSlot("una crecida muy alta") shouldBe (SlotKind.DEGREE to null)
         lastSlot("la cota más baja") shouldBe (SlotKind.DEGREE to null)
     }
@@ -79,6 +83,20 @@ class SlotContextTest : StringSpec({
         unknown.add(SlotKind.NOMINAL, DeterminerAgreement('m', plural = false), sentence = 2)
         unknown.add(SlotKind.VERBAL, null, sentence = 4)
         unknown.category shouldBe WordCategory.UNKNOWN
+    }
+
+    "una palabra vista dos veces o más y nunca tras determinante ni preposición no parece un nombre" {
+        val bare = SlotProfile()
+        bare.add(SlotKind.AFTER_CONTENT, null, sentence = 0)
+        bare.unlikelyNoun.shouldBeFalse()
+        bare.add(SlotKind.FREE, null, sentence = 2)
+        bare.unlikelyNoun.shouldBeTrue()
+        // con un determinante delante alguna vez, sí puede serlo
+        val noun = SlotProfile()
+        noun.add(SlotKind.AFTER_CONTENT, null, sentence = 0)
+        noun.add(SlotKind.NOMINAL, DeterminerAgreement('f', plural = false), sentence = 1)
+        noun.add(SlotKind.AFTER_CONTENT, null, sentence = 3)
+        noun.unlikelyNoun.shouldBeFalse()
     }
 
     "la clase que pide cada hueco" {

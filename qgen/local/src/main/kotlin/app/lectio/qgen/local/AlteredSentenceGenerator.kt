@@ -12,6 +12,12 @@ import kotlin.random.Random
  * lector elige la que aparecía tal cual. Es el generador más robusto de los seis porque la
  * alteración es controlada y mínima: las cuatro opciones tienen casi la misma longitud y la misma
  * sintaxis, así que no hay nada que responder por la forma.
+ *
+ * Con solo las cuatro operaciones de docs/06 §3.1 el tipo faltaba en la mayoría de los trozos —hacen falta
+ * tres distintas en la misma frase, y pocas frases traen cifra, «no», nombre propio y conector a la vez—.
+ * Desde el 23-10-2026 (G919) hay una quinta: cambiar una palabra de contenido por otra del texto con su
+ * misma forma y su misma clase, la que el cloze daría como distractor; va detrás de las cuatro, y solo
+ * entra si hacen falta.
  */
 internal object AlteredSentenceGenerator {
 
@@ -30,10 +36,11 @@ internal object AlteredSentenceGenerator {
         count: Int,
     ): List<GeneratedQuestion> {
         val entities = properNounsOf(draft)
+        val vocabulary = ClozeVocabulary.of(draft)
         // las frases más centrales primero (G912): el ítem literal pregunta por lo que el trozo dice, no por
         // una frase cualquiera; los empates y el resto del sorteo, con la semilla
         return draft.byCentrality(draft.sentences.filter { it.wordCount in MIN_WORDS..MAX_WORDS })
-            .mapNotNull { one(draft, it, entities) }
+            .mapNotNull { one(draft, it, entities, vocabulary) }
             .take(count)
     }
 
@@ -41,9 +48,10 @@ internal object AlteredSentenceGenerator {
         draft: Draft,
         sentence: Sentence,
         entities: List<String>,
+        vocabulary: ClozeVocabulary,
     ): GeneratedQuestion? {
         val original = draft.displayOf(sentence)
-        val altered = Alterations.all(draft, sentence, entities)
+        val altered = Alterations.all(draft, sentence, entities, vocabulary)
             .mapNotNull { it.apply(original) }
             .filter { it != original }
             .distinct()
@@ -72,8 +80,8 @@ internal object AlteredSentenceGenerator {
 
 /**
  * Las cuatro operaciones de docs/06 §3.1: invertir una cifra, negar el verbo, cambiar la entidad e
- * invertir un conector causal. Cada una devuelve `null` cuando la frase no le da material, y un
- * ítem necesita tres distintas: de ahí que no todas las frases sirvan.
+ * invertir un conector causal; y, detrás, la quinta de G919, cambiar una palabra de contenido. Cada una
+ * devuelve `null` cuando la frase no le da material, y un ítem necesita tres distintas.
  */
 internal fun interface Alteration {
     fun apply(sentence: String): String?
@@ -99,16 +107,39 @@ internal object Alterations {
         "todos" to "algunos",
     )
 
+    /** Cuántas palabras de contenido se cambian, como mucho, en una misma frase. */
+    private const val MAX_CONTENT_SWAPS = 2
+
     fun all(
         draft: Draft,
         sentence: Sentence,
         entities: List<String>,
+        vocabulary: ClozeVocabulary,
     ): List<Alteration> = listOf(
         digitSwap(draft.random),
         negation(),
         entitySwap(draft, sentence, entities),
         connectorSwap(draft.random),
-    )
+    ) + contentSwaps(draft, sentence, vocabulary)
+
+    /**
+     * Cambia una palabra de contenido por otra del texto con su misma forma y su misma clase, la que el
+     * cloze daría como distractor (G919): «los granos se apoyan unos en otros» → «los pozos se apoyan unos
+     * en otros». Una por cada una de las palabras que el cloze preferiría como hueco, hasta
+     * [MAX_CONTENT_SWAPS]. Va detrás de las cuatro operaciones de docs/06 §3.1, que son mínimas y
+     * controladas, y solo entra si hacen falta; con ella casi cualquier frase da las tres que pide un ítem.
+     */
+    private fun contentSwaps(
+        draft: Draft,
+        sentence: Sentence,
+        vocabulary: ClozeVocabulary,
+    ): List<Alteration> = ClozeGenerator.targetsOf(draft, sentence, vocabulary).take(MAX_CONTENT_SWAPS).map { target ->
+        Alteration { text ->
+            ClozeGenerator.substitutesFor(draft, sentence, target, vocabulary, count = 1)
+                ?.firstOrNull()
+                ?.let { substitute -> wordRegex(draft.coreOf(target)).replaceFirst(text, substitute) }
+        }
+    }
 
     /**
      * Invierte dos cifras contiguas de un número. Mantiene el orden de magnitud, que es lo que

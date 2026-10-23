@@ -4,6 +4,7 @@ import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
@@ -42,7 +43,39 @@ class ClozeGeneratorTest : StringSpec({
         }
     }
 
+    "un hueco numeral solo recibe numerales" {
+        val text = "El lunes vendieron cuatro cajas de manzanas en el mercado del pueblo. " +
+            "El martes llegaron seis camiones con naranjas desde la costa lejana. " +
+            "El miércoles contaron doce sacos de harina en el almacén viejo. " +
+            "El jueves repartieron veinte barras de pan entre los vecinos del barrio. " +
+            "El viernes guardaron treinta botellas de aceite en la bodega fresca."
+        val numbers = sentencesOf(tokensOf(text))
+        val items = (1L..30L).flatMap {
+            ClozeGenerator.generate(Draft(text, numbers, optionCount = 4, random = Random(it)), count = 5)
+        }
+        val numeral = items.filter { GrammaticalShape.of(it.correct) == GrammaticalShape.NUMERAL }
+        numeral.size shouldBeGreaterThan 0
+        numeral.forAll { item ->
+            withClue("«${item.correct}» con ${item.options}") {
+                item.options.forAll { GrammaticalShape.of(it) shouldBe GrammaticalShape.NUMERAL }
+            }
+        }
+    }
+
+    "en un hueco de nombre no entra una palabra vista dos veces sin determinante ni preposición" {
+        val vocabulary = ClozeVocabulary.of(draft())
+        val items = (1L..30L).flatMap { ClozeGenerator.generate(draft(it), count = 4) }
+        items.filter { vocabulary.categoryOf(it.correct.lowercase()) == WordCategory.NOUN }.forAll { item ->
+            withClue("«${item.correct}» con ${item.options}") {
+                item.options.forAll { vocabulary.unlikelyNoun(it.lowercase()) shouldBe false }
+            }
+        }
+    }
+
     "un hueco es contenido: nunca gramática, nunca una palabra con mayúscula" {
+        ClozeGenerator.STOP_WORDS shouldContain "veces"
+        ClozeGenerator.STOP_WORDS shouldContain "bastante"
+        ClozeGenerator.STOP_WORDS shouldContain "embargo"
         val items = (1L..30L).flatMap { ClozeGenerator.generate(draft(it), count = 4) }
         items.forAll { item ->
             ClozeGenerator.STOP_WORDS shouldNotContain item.correct.lowercase()

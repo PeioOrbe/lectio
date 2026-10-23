@@ -4,6 +4,7 @@ import app.lectio.core.model.QuestionType
 import app.lectio.qgen.api.QuestionQualityGate
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
 import io.kotest.matchers.collections.shouldBeIn
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
@@ -78,6 +79,17 @@ class GeneratorsTest : StringSpec({
             withClue("las opciones eran ${item.options}") {
                 fromText shouldContain item.correct
                 fromText shouldHaveSize 1
+            }
+        }
+    }
+
+    "la frase alterada también cambia una palabra de contenido por otra de su forma, y así casi toda frase da ítem" {
+        val items = AlteredSentenceGenerator.generate(draft(), count = 8)
+
+        withClue("con las cuatro operaciones solas, el pasaje daba uno o dos") { items.size shouldBeGreaterThan 2 }
+        items.forAll { item ->
+            item.options.filterIndexed { i, _ -> i != item.correctIndex }.forAll { wrong ->
+                normalized(source) shouldNotContain normalized(wrong)
             }
         }
     }
