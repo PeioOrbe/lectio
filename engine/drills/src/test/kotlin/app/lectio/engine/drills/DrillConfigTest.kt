@@ -30,7 +30,7 @@ class DrillConfigTest : StringSpec({
             """"minCountedReversals":4,"minTrialsAtBound":5,"maxTrials":70,"maxReversals":16,""" +
             """"maxFlaggedTrials":20,"censoringAlpha":0.05},""" +
             """"fixationMillis":500,"maskMillis":100,"targetAccuracy":0.8,"framePeriodTolerance":0.02,""" +
-            """"minFrameIntervals":20,"leftTrialEvery":4,"geometry":null,"generatorVersion":1,"advanceAt":70.0}"""
+            """"minFrameIntervals":20,"leftTrialEvery":4,"geometry":null,"generatorVersion":2,"advanceAt":70.0}"""
     }
 
     "toda configuración por defecto se lee de vuelta igual, con su geometría" {
@@ -46,10 +46,12 @@ class DrillConfigTest : StringSpec({
 
     "un JSON guardado sin los campos que se añadan al final se lee con sus valores por defecto" {
         val full = DrillConfig.defaultFor(DrillType.NUMBER_FLASH).toJson()
-        val saved = full.replace(""","leftTrialEvery":4,"geometry":null,"generatorVersion":1,"advanceAt":6.5}""", "}")
+        val saved = full.replace(""","leftTrialEvery":4,"geometry":null,"generatorVersion":2,"advanceAt":6.5}""", "}")
         saved shouldNotBe full
-        // sin corte de subida guardado, solo sube un umbral censurado en el extremo difícil
-        DrillConfig.fromJson(saved) shouldBe DrillConfig.defaultFor(DrillType.NUMBER_FLASH).copy(advanceAt = null)
+        // sin corte de subida guardado, solo sube un umbral censurado en el extremo difícil; y sin versión de
+        // los generadores, es de la 1, la primera, no de la de este código
+        DrillConfig.fromJson(saved) shouldBe
+            DrillConfig.defaultFor(DrillType.NUMBER_FLASH).copy(advanceAt = null, generatorVersion = 1)
     }
 
     "el nivel tiene que existir y ser del tipo de su ejercicio" {
@@ -111,5 +113,37 @@ class DrillConfigTest : StringSpec({
         val future = current.copy(generatorVersion = DrillConfig.GENERATOR_VERSION + 1)
         DrillConfig.fromJson(future.toJson()) shouldBe future
         shouldThrow<IllegalArgumentException> { DrillPass(future, 1L, Fixtures.POOL, Fixtures.frameNanosOf(60)) }
+    }
+
+    "dos pasadas enseñan los mismos estímulos si ninguna versión entre las dos cambió los de su ejercicio" {
+        // la 2 cambió las falsas del campo visual, las columnas, el grupo, la palabra objetivo y «¿cuál no salió?»
+        val field = DrillConfig.defaultFor(DrillType.VISUAL_FIELD, 1, Fixtures.PHONE)
+        val fieldV1 = field.copy(generatorVersion = 1)
+        field.sameStimuliAs(field).shouldBeTrue()
+        field.sameStimuliAs(fieldV1).shouldBeFalse()
+        fieldV1.sameStimuliAs(field).shouldBeFalse()
+        listOf(DrillType.COLUMN_SWITCH, DrillType.WORD_GROUP_FLASH, DrillType.TARGET_DETECTION).forAll { type ->
+            val current = DrillConfig.defaultFor(type)
+            current.sameStimuliAs(current.copy(generatorVersion = 1)).shouldBeFalse()
+        }
+        // el recuento solo en los niveles que preguntan «¿cuál no salió?»
+        val counting = DrillConfig.defaultFor(DrillType.COUNTING, 1)
+        counting.sameStimuliAs(counting.copy(generatorVersion = 1)).shouldBeTrue()
+        val absent = DrillConfig.defaultFor(DrillType.COUNTING, 5)
+        absent.sameStimuliAs(absent.copy(generatorVersion = 1)).shouldBeFalse()
+        // y los demás no cambiaron: sus umbrales de la 1 siguen en la misma serie
+        listOf(
+            DrillType.ODD_ONE_OUT,
+            DrillType.NUMBER_FLASH,
+            DrillType.LETTER_FLASH,
+            DrillType.AGREEMENT,
+            DrillType.SCATTERED_SERIES,
+        ).forAll { type ->
+            val current = DrillConfig.defaultFor(type)
+            current.sameStimuliAs(current.copy(generatorVersion = 1)).shouldBeTrue()
+        }
+        // otro ejercicio u otro nivel nunca son los mismos estímulos
+        field.sameStimuliAs(DrillConfig.defaultFor(DrillType.VISUAL_FIELD, 2, Fixtures.PHONE)).shouldBeFalse()
+        counting.sameStimuliAs(DrillConfig.defaultFor(DrillType.ODD_ONE_OUT)).shouldBeFalse()
     }
 })

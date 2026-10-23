@@ -8,6 +8,7 @@ import app.lectio.engine.drills.staircase.Censoring
 import app.lectio.engine.drills.staircase.HarderWhen
 import app.lectio.engine.drills.staircase.ParameterUnit
 import app.lectio.engine.drills.staircase.StaircaseSpec
+import app.lectio.engine.drills.stimulus.StimulusGenerator
 import app.lectio.engine.scheduling.FramePeriodCheck
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -70,6 +71,20 @@ data class DrillConfig(
     fun toJson(): String = JSON.encodeToString(serializer(), this)
 
     /**
+     * Si una pasada con esta configuración y otra con [other] enseñaron **los mismos estímulos**, y sus
+     * umbrales se pueden poner en la misma serie (docs/04 §8.1): el mismo ejercicio y el mismo nivel, y
+     * ninguna versión de los generadores entre las dos que cambiara los estímulos de ese ejercicio en ese
+     * nivel ([StimulusGenerator.stimuliChangedAt]). Dos versiones distintas pueden ser la misma tarea: la 2
+     * no tocó el flash de números, y sus umbrales de la 1 siguen valiendo.
+     */
+    fun sameStimuliAs(other: DrillConfig): Boolean {
+        if (drillType != other.drillType || level != other.level) return false
+        val from = minOf(generatorVersion, other.generatorVersion)
+        val to = maxOf(generatorVersion, other.generatorVersion)
+        return StimulusGenerator.stimuliChangedAt(drillType, levelParams).none { it in (from + 1)..to }
+    }
+
+    /**
      * Si el umbral [threshold] de una pasada con esta configuración alcanza el de subir de nivel
      * (docs/04 §8.1): censurado en el extremo difícil —más allá de lo que el nivel permite—, o un
      * número al menos tan difícil como [advanceAt]: en milisegundos si la escalera es de fotogramas
@@ -93,8 +108,12 @@ data class DrillConfig(
         const val TARGET_ACCURACY = 0.80
         const val LEFT_TRIAL_EVERY = 4
 
-        /** La versión de los generadores de este código; ver [generatorVersion]. */
-        const val GENERATOR_VERSION = 1
+        /**
+         * La versión de los generadores de este código; ver [generatorVersion]. La **2** (23-10-2026, G909)
+         * cambió las falsas de las preguntas de elegir, que desde entonces se parecen a la correcta
+         * (`SimilarWords`); qué ejercicios tocó, en `StimulusGenerator.stimuliChangedAt`.
+         */
+        const val GENERATOR_VERSION = 2
 
         private const val FIRST_GENERATOR_VERSION = 1
 

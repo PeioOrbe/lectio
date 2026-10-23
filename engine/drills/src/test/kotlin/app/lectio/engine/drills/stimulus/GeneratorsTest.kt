@@ -262,7 +262,9 @@ class GeneratorsTest : StringSpec({
     }
 
     "un vector fijo: con la misma semilla, los mismos estímulos y opciones hoy y en cualquier versión" {
-        // si cambia, cambian los estímulos de todas las semillas guardadas: se sube GENERATOR_VERSION
+        // si cambia, cambian los estímulos de todas las semillas guardadas: se sube GENERATOR_VERSION. El de
+        // la versión 2 (23-10-2026): las falsas parecidas cambiaron la palabra objetivo, el grupo, el campo
+        // visual y las columnas, y nada más
         val parameters = mapOf(
             DrillType.ODD_ONE_OUT to 9.0,
             DrillType.TARGET_DETECTION to 12.0,
@@ -287,7 +289,7 @@ class GeneratorsTest : StringSpec({
                 "1,2,3,4",
             ),
             listOf(
-                "target=fruta;words=fruta cielo playa padre",
+                "target=fruta;words=fruta carta perla silla",
                 "1",
                 "1,2,3,4",
             ),
@@ -308,18 +310,18 @@ class GeneratorsTest : StringSpec({
             ),
             listOf(
                 "group=fruta lobo tarde",
-                "lobo|tarde|fruta",
-                "lobo,tarde,fruta,banco,leña,campo",
+                "fruta|tarde|lobo",
+                "fecha,fruta,tarde,lado,tigre,lobo",
             ),
             listOf(
                 "level=A;side=RIGHT;ecc=3.00;probe=0;words=fruta@+303.3px",
                 "fruta",
-                "cielo,padre,playa,fruta",
+                "silla,perla,carta,fruta",
             ),
             listOf(
                 "rows=5;separation=0.40;guide=1.00;words=vaso lobo música sol papel fecha río pez pequeño escuela",
                 "vaso",
-                "vaso,peso,cena,foco",
+                "niño,vaso,piso,vino",
             ),
             // los dos de docs/04 §8.2–§8.3, fijados el día en que entraron (21-10-2026)
             listOf(

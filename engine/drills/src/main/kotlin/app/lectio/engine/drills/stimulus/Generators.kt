@@ -96,6 +96,34 @@ interface StimulusGenerator {
             words: WordPool,
         ): String = if (type == DrillType.AGREEMENT) AgreementLexicon.ID else words.id
 
+        /**
+         * Las versiones de los generadores (`DrillConfig.generatorVersion`) en que **cambiaron los
+         * estímulos** de [type] en un nivel con [level], de la 2 en adelante: una pasada de antes de uno de
+         * esos cambios midió otra tarea y su umbral no se compara con los de después (docs/04 §8.1). Cuando
+         * un cambio solo toca unos niveles, [level] lo dice: la 2 cambió las opciones de «¿cuál no salió?»
+         * y no las del recuento de las tres veces.
+         *
+         * - **2** (23-10-2026, G909): las falsas parecidas de [SimilarWords], en el campo visual, las
+         *   columnas, el flash de grupo, la fila de la palabra objetivo y «¿cuál no salió?».
+         */
+        fun stimuliChangedAt(
+            type: DrillType,
+            level: LevelParams,
+        ): List<Int> = buildList {
+            val asksAbsent = type == DrillType.COUNTING && (level as? CountingLevel)?.asksAbsent == true
+            if (type in SIMILAR_FOILS || asksAbsent) add(SIMILAR_FOILS_VERSION)
+        }
+
+        /** Los ejercicios cuyas opciones o distractoras salen de [SimilarWords] en todos sus niveles. */
+        private val SIMILAR_FOILS = setOf(
+            DrillType.VISUAL_FIELD,
+            DrillType.COLUMN_SWITCH,
+            DrillType.WORD_GROUP_FLASH,
+            DrillType.TARGET_DETECTION,
+        )
+
+        private const val SIMILAR_FOILS_VERSION = 2
+
         /** Las cifras del flash de números. */
         const val DIGITS = "0123456789"
 
@@ -183,7 +211,7 @@ internal class TargetDetectionGenerator(
     ): GeneratedTrial {
         val target = draws.pick(candidates)
         // distractoras de longitud parecida: que la objetivo no salte por ser la más larga
-        val distractors = similarWords(target, setOf(target), words, level.slots - 1, draws)
+        val distractors = SimilarWords.choose(target, setOf(target), words, level.slots - 1, draws)
         val position = draws.nextInt(level.slots)
         val row = distractors.toMutableList().apply { add(position, target) }
         return GeneratedTrial(
@@ -304,7 +332,7 @@ internal class CountingGenerator(
         require(candidates.size > length) { "no hay palabras para una serie de $length" }
         val series = draws.sample(candidates, length)
         val shownOptions = draws.sample(series, OPTION_OTHERS)
-        val missing = similarWords(draws.pick(shownOptions), series.toSet(), words, 1, draws).single()
+        val missing = SimilarWords.choose(draws.pick(shownOptions), series.toSet(), words, 1, draws).single()
         return GeneratedTrial(
             stimulus = WordSeriesStimulus(series, asksAbsent = true),
             answer = choiceAnswer(missing, shownOptions, draws),
@@ -339,7 +367,7 @@ internal class WordGroupGenerator(
         require(count >= 1 && candidates.size >= 2 * count) { "no hay ${2 * count} palabras para un grupo de $count" }
         val shown = draws.sample(candidates, count)
         val used = shown.toMutableSet()
-        val foils = shown.map { word -> similarWords(word, used, words, 1, draws).single().also { used += it } }
+        val foils = shown.map { word -> SimilarWords.choose(word, used, words, 1, draws).single().also { used += it } }
         val options = draws.shuffled(shown + foils)
         val answer = AnswerSpec(
             format = AnswerFormat.MULTI_CHOICE,
@@ -372,7 +400,7 @@ internal class VisualFieldGenerator(
         val stimulus = layout.place(where, parameter, candidates, draws)
         val probe = stimulus.probe.text
         val onScreen = stimulus.words.map { it.text }.toSet()
-        val foils = similarWords(probe, onScreen, words, StimulusGenerator.OPTION_COUNT - 1, draws)
+        val foils = SimilarWords.choose(probe, onScreen, words, StimulusGenerator.OPTION_COUNT - 1, draws)
         return GeneratedTrial(
             stimulus = stimulus,
             answer = choiceAnswer(probe, foils, draws),
@@ -407,7 +435,7 @@ internal class ColumnGenerator(
         val slots = 2 * level.rows
         val shown = draws.sample(candidates, slots)
         val probe = shown[draws.nextInt(slots)]
-        val foils = similarWords(probe, shown.toSet(), words, StimulusGenerator.OPTION_COUNT - 1, draws)
+        val foils = SimilarWords.choose(probe, shown.toSet(), words, StimulusGenerator.OPTION_COUNT - 1, draws)
         val separationDeg = geometry?.let {
             it.subtendedDegrees(level.separationFraction * (it.widthPx - 2 * it.marginPx))
         }
@@ -598,27 +626,6 @@ private fun choiceAnswer(
     foils: List<String>,
     draws: SeededDraws,
 ): AnswerSpec = AnswerSpec(AnswerFormat.CHOICE, correct, draws.shuffled(listOf(correct) + foils))
-
-/**
- * [count] palabras distintas de [words], ninguna de [exclude] ni igual a [like], de su misma
- * longitud si hay bastantes; si no, se abre la horquilla de uno en uno.
- */
-internal fun similarWords(
-    like: String,
-    exclude: Set<String>,
-    words: WordPool,
-    count: Int,
-    draws: SeededDraws,
-): List<String> {
-    for (spread in 0..MAX_LENGTH_SPREAD) {
-        val range = maxOf(1, like.length - spread)..(like.length + spread)
-        val candidates = words.ofLength(range).filter { it != like && it !in exclude }
-        if (candidates.size >= count) return draws.sample(candidates, count)
-    }
-    throw IllegalArgumentException("no hay $count palabras parecidas a «$like» en el conjunto ${words.id}")
-}
-
-private const val MAX_LENGTH_SPREAD = 8
 
 /**
  * Una serie con la multiplicidad [multiplicity] (palabra → veces) sin dos iguales seguidas, sorteada.
