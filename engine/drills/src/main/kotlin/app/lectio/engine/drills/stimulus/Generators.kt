@@ -103,7 +103,7 @@ interface StimulusGenerator {
          * un cambio solo toca unos niveles, [level] lo dice: la 2 cambió las opciones de «¿cuál no salió?»
          * y no las del recuento de las tres veces.
          *
-         * - **2** (23-10-2026, G909): las falsas parecidas de [SimilarWords], en el campo visual, las
+         * - **2** (23-10-2026, G919): las falsas parecidas de [SimilarWords], en el campo visual, las
          *   columnas, el flash de grupo, la fila de la palabra objetivo y «¿cuál no salió?».
          */
         fun stimuliChangedAt(

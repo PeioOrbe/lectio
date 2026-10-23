@@ -4,7 +4,7 @@ import app.lectio.engine.drills.SeededDraws
 import java.text.Normalizer
 
 /**
- * Las palabras falsas de una pregunta de elegir, **parecidas** a la correcta (docs/04 §8.1, G909). Son
+ * Las palabras falsas de una pregunta de elegir, **parecidas** a la correcta (docs/04 §8.1, G919). Son
  * las opciones del campo visual y de las columnas, la que no salió en «¿cuál no salió?», la falsa de cada
  * palabra vista en el flash de grupo y las distractoras de la fila de la palabra objetivo.
  *

@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
  *
  * El filtro es una conjetura 🟦: solo letras del alfabeto español (con tildes, diéresis y eñe), y sin
  * `k` ni `w`, que en una lista de subtítulos son casi siempre nombres o palabras de otra lengua
- * («jack», «walter», «okay»); y, desde la v2 (G921), solo lo que **tiene pinta de palabra española**
+ * («jack», «walter», «okay»); y, desde la v2 (G931), solo lo que **tiene pinta de palabra española**
  * ([looksSpanish]): sin letras dobles que el español no escribe ni terminaciones que no tiene, que es lo
  * que deja fuera «jessica», «anne», «robert», «henry» o «you». Quedan los nombres que nada en sus letras
  * delata («brian», «joe», «isabel»): la lista es de lengua hablada, y para medir cuánto se percibe en una
@@ -55,7 +55,7 @@ class FrequencyWordPoolSource(
             .distinct()
 
         /**
-         * 🟦 Si [word] tiene pinta de palabra española (G921): sin letras dobles que el español no escribe
+         * 🟦 Si [word] tiene pinta de palabra española (G931): sin letras dobles que el español no escribe
          * y con una terminación que el español tiene —una vocal, n, s, r, l, d, z, j; la «y» solo tras
          * vocal («rey», «estoy») y la «u» solo tras consonante («tribu», «espíritu»)—. Sin diccionario, es
          * lo más que se puede decir: «jessica», «anne», «robert», «henry» y «you» se quedan fuera; «brian»,

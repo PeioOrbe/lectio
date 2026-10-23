@@ -109,7 +109,7 @@ data class DrillConfig(
         const val LEFT_TRIAL_EVERY = 4
 
         /**
-         * La versión de los generadores de este código; ver [generatorVersion]. La **2** (23-10-2026, G909)
+         * La versión de los generadores de este código; ver [generatorVersion]. La **2** (23-10-2026, G919)
          * cambió las falsas de las preguntas de elegir, que desde entonces se parecen a la correcta
          * (`SimilarWords`); qué ejercicios tocó, en `StimulusGenerator.stimuliChangedAt`.
          */

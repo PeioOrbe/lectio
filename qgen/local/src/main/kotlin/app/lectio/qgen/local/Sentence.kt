@@ -100,7 +100,7 @@ internal data class Draft(
 
     /**
      * La centralidad de cada frase ([Centrality]), por su índice en [sentences]: con ella el cloze y la
-     * frase alterada preguntan primero por las frases que llevan el grueso de lo que el trozo dice (G912).
+     * frase alterada preguntan primero por las frases que llevan el grueso de lo que el trozo dice (G922).
      * Se calcula una vez por borrador, la primera vez que alguien la pide.
      */
     val centrality: List<Double> by lazy { Centrality.scores(this, sentences) }

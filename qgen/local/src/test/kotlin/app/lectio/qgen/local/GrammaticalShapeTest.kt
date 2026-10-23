@@ -7,7 +7,7 @@ import io.kotest.property.Arb
 import io.kotest.property.arbitrary.string
 import io.kotest.property.checkAll
 
-/** La forma gramatical de una palabra por su terminación (docs/06 §3.1, G910, G914): lo que empareja distractores. */
+/** La forma gramatical de una palabra por su terminación (docs/06 §3.1, G920, G924): lo que empareja distractores. */
 class GrammaticalShapeTest : StringSpec({
 
     "las terminaciones con nombre, y el plural o la última letra para el resto" {

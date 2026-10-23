@@ -9,7 +9,7 @@ import app.lectio.qgen.api.GeneratedQuestion
  *
  * Se oculta un sustantivo, verbo o adjetivo relevante y se piden cuatro opciones. Lo único delicado son
  * los distractores: si no comparten longitud y clase de frecuencia, el hueco se rellena por la forma de la
- * palabra y no por lo que dice la frase. Y no basta con eso (23-10-2026, G910–G912): con «la ___ pequeña»
+ * palabra y no por lo que dice la frase. Y no basta con eso (23-10-2026, G920–G922): con «la ___ pequeña»
  * y las opciones «casa», «correr», «hablaba» y «rápidamente», o con un hueco de adjetivo y tres nombres
  * que no caben ahí, se acierta sin haber leído. Desde entonces los distractores comparten con la palabra
  * oculta **la forma gramatical** —su terminación, [GrammaticalShape]— y **la clase de palabra que el texto
@@ -22,7 +22,7 @@ import app.lectio.qgen.api.GeneratedQuestion
  * las raras que las corrientes de paso; nunca una de las de [STOP_WORDS], que son gramática y no contenido,
  * ni una con mayúscula, que es un nombre propio o la primera de la frase y su mayúscula la delataría.
  *
- * Los primeros cuestionarios de verdad (G914–G917) dejaron tres cosas más: los numerales con letras son
+ * Los primeros cuestionarios de verdad (G924–G927) dejaron tres cosas más: los numerales con letras son
  * una forma propia, para que «de ___ mil millones» no se conteste porque solo una opción es un número;
  * «no», «ya», «nunca» y «siempre» delatan un verbo igual que «se»; y en un hueco de nombre no entra una
  * palabra vista dos veces o más sin determinante ni preposición, que es casi seguro un verbo o un adjetivo.
@@ -150,7 +150,7 @@ internal object ClozeGenerator {
 
     /**
      * [count] sustitutos de [target] —los distractores del cloze, o la palabra por la que la frase alterada
-     * lo cambia (G919)—, o null si el trozo no da tantos. Todos con la forma de la palabra oculta y de fuera
+     * lo cambia (G929)—, o null si el trozo no da tantos. Todos con la forma de la palabra oculta y de fuera
      * de la frase, y por peldaños ([TIERS_FOR_KNOWN], [TIERS_FOR_UNKNOWN]): primero
      * los de su misma clase de palabra —la que el texto deja adivinar de ella o, si no deja nada, la que pide
      * el hueco— vistos tras un determinante que concuerde con el del hueco, y de su misma clase de frecuencia;
@@ -242,7 +242,7 @@ internal object ClozeGenerator {
             val own = vocabulary.categoryOf(candidate)
             return when (rule) {
                 ClassRule.SAME -> own == category
-                // en un hueco de nombre, una desconocida que casi seguro no es un nombre tampoco entra (G916)
+                // en un hueco de nombre, una desconocida que casi seguro no es un nombre tampoco entra (G926)
                 ClassRule.SAME_OR_UNKNOWN -> own == category || (own == WordCategory.UNKNOWN && !ruledOut(candidate))
                 ClassRule.ANY -> true
             }

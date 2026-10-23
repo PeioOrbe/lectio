@@ -53,7 +53,7 @@ object QuestionsModule {
 
     /**
      * El heurístico local de docs/06 §3: sin red y sin descargas, así que siempre está. Con el perfil del
-     * idioma **con su lista de frecuencias** (G920): sin ella ninguna palabra es rara, y el criterio de
+     * idioma **con su lista de frecuencias** (G930): sin ella ninguna palabra es rara, y el criterio de
      * «misma clase de frecuencia» de los distractores nunca actuaba.
      */
     @Provides

@@ -20,7 +20,7 @@ import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.long
 import io.kotest.property.checkAll
 
-/** Las falsas parecidas de las preguntas de elegir (docs/04 §8.1, G909). */
+/** Las falsas parecidas de las preguntas de elegir (docs/04 §8.1, G919). */
 @OptIn(ExperimentalKotest::class) // checkAll con PropTestConfig, que fija las iteraciones
 class SimilarWordsTest : StringSpec({
     val config = PropTestConfig(iterations = 300)

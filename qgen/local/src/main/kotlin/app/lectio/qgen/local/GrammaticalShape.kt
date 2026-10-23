@@ -1,7 +1,7 @@
 package app.lectio.qgen.local
 
 /**
- * La **forma gramatical** de una palabra, leída en su terminación (docs/06 §3.1, G910). Es lo que un lector
+ * La **forma gramatical** de una palabra, leída en su terminación (docs/06 §3.1, G920). Es lo que un lector
  * ve de un distractor antes de pensar en lo que significa: si es plural, si acaba en *-a* o en *-o*, si es
  * un infinitivo, un participio, un adverbio en *-mente* o un pretérito. Un cloze cuyas cuatro opciones no
  * comparten la forma se responde por la forma —«la ___ pequeña» con «casa», «correr», «hablaba» y
@@ -17,7 +17,7 @@ package app.lectio.qgen.local
  *
  * Las terminaciones con nombre 🟦 son las que marcan clase o tiempo en español sin ambigüedad grave; las
  * que son la misma cosa a la vista llevan la misma etiqueta («hermoso» y «activo», «hablar» y «comer»,
- * «nación» y «decisión»). Los **numerales escritos con letras** son una forma propia ([NUMERAL], G914):
+ * «nación» y «decisión»). Los **numerales escritos con letras** son una forma propia ([NUMERAL], G924):
  * «de ___ mil millones» con «cuatro», «tipo», «físico» y «embargo» se contesta sin leer, así que un hueco
  * numeral solo recibe numerales. Un infinitivo o un gerundio con pronombre pegado («alimentarse»,
  * «siéndolo») es el verbo que es, y no una palabra en *-e* o en *-o*. Lo que no casa con nada lleva la

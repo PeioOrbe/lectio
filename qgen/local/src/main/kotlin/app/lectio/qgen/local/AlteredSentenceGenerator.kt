@@ -15,7 +15,7 @@ import kotlin.random.Random
  *
  * Con solo las cuatro operaciones de docs/06 §3.1 el tipo faltaba en la mayoría de los trozos —hacen falta
  * tres distintas en la misma frase, y pocas frases traen cifra, «no», nombre propio y conector a la vez—.
- * Desde el 23-10-2026 (G919) hay una quinta: cambiar una palabra de contenido por otra del texto con su
+ * Desde el 23-10-2026 (G929) hay una quinta: cambiar una palabra de contenido por otra del texto con su
  * misma forma y su misma clase, la que el cloze daría como distractor; va detrás de las cuatro, y solo
  * entra si hacen falta.
  */
@@ -37,7 +37,7 @@ internal object AlteredSentenceGenerator {
     ): List<GeneratedQuestion> {
         val entities = properNounsOf(draft)
         val vocabulary = ClozeVocabulary.of(draft)
-        // las frases más centrales primero (G912): el ítem literal pregunta por lo que el trozo dice, no por
+        // las frases más centrales primero (G922): el ítem literal pregunta por lo que el trozo dice, no por
         // una frase cualquiera; los empates y el resto del sorteo, con la semilla
         return draft.byCentrality(draft.sentences.filter { it.wordCount in MIN_WORDS..MAX_WORDS })
             .mapNotNull { one(draft, it, entities, vocabulary) }
@@ -80,7 +80,7 @@ internal object AlteredSentenceGenerator {
 
 /**
  * Las cuatro operaciones de docs/06 §3.1: invertir una cifra, negar el verbo, cambiar la entidad e
- * invertir un conector causal; y, detrás, la quinta de G919, cambiar una palabra de contenido. Cada una
+ * invertir un conector causal; y, detrás, la quinta de G929, cambiar una palabra de contenido. Cada una
  * devuelve `null` cuando la frase no le da material, y un ítem necesita tres distintas.
  */
 internal fun interface Alteration {
@@ -124,7 +124,7 @@ internal object Alterations {
 
     /**
      * Cambia una palabra de contenido por otra del texto con su misma forma y su misma clase, la que el
-     * cloze daría como distractor (G919): «los granos se apoyan unos en otros» → «los pozos se apoyan unos
+     * cloze daría como distractor (G929): «los granos se apoyan unos en otros» → «los pozos se apoyan unos
      * en otros». Una por cada una de las palabras que el cloze preferiría como hueco, hasta
      * [MAX_CONTENT_SWAPS]. Va detrás de las cuatro operaciones de docs/06 §3.1, que son mínimas y
      * controladas, y solo entra si hacen falta; con ella casi cualquier frase da las tres que pide un ítem.

@@ -7,7 +7,7 @@ import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 
-/** La clase de hueco que deja lo que hay a la izquierda de una palabra (docs/06 §3.1, G911). */
+/** La clase de hueco que deja lo que hay a la izquierda de una palabra (docs/06 §3.1, G921). */
 class SlotContextTest : StringSpec({
 
     /** La clase del hueco de la última palabra de [text], y lo que exige el determinante que la precede. */

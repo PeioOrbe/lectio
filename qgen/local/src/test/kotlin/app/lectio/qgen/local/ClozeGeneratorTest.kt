@@ -11,7 +11,7 @@ import io.kotest.matchers.shouldBe
 import kotlin.random.Random
 
 /**
- * Lo que hace que un cloze mida el texto y no la forma (docs/06 §3.1, G910–G912): los distractores con la
+ * Lo que hace que un cloze mida el texto y no la forma (docs/06 §3.1, G920–G922): los distractores con la
  * forma de la palabra oculta y de fuera de la frase, huecos que son contenido y frases que no se repiten
  * con otros ítems.
  */

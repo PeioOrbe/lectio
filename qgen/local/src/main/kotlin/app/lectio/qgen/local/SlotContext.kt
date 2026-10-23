@@ -3,7 +3,7 @@ package app.lectio.qgen.local
 import app.lectio.engine.tokenizer.Token
 
 /**
- * Qué clase de hueco deja una palabra, por lo que tiene **a su izquierda** (docs/06 §3.1, G911). Sin
+ * Qué clase de hueco deja una palabra, por lo que tiene **a su izquierda** (docs/06 §3.1, G921). Sin
  * analizador ni diccionario, la izquierda es lo más que se puede saber de la clase de una palabra en
  * español: tras un determinante o una preposición va un nombre; tras un pronombre átono («se», «le»,
  * «me»), un verbo; tras «muy», «más», «tan», un adjetivo o un adverbio. Tras otra palabra de contenido
@@ -59,7 +59,7 @@ internal class SlotProfile {
 
     /**
      * Si es raro que sea un nombre: vista dos veces o más y nunca tras un determinante ni una preposición
-     * (G916). Un nombre, en prosa, lleva casi siempre su determinante alguna vez; un verbo o un adjetivo,
+     * (G926). Un nombre, en prosa, lleva casi siempre su determinante alguna vez; un verbo o un adjetivo,
      * nunca. Con una sola aparición no se dice nada: puede ser un nombre que esa vez fue sin él.
      */
     val unlikelyNoun: Boolean get() = occurrences >= 2 && SlotKind.NOMINAL !in kinds
@@ -130,7 +130,7 @@ internal object SlotContext {
 
     /**
      * Los adverbios que casi siempre llevan un verbo detrás («no corre», «ya sabe», «nunca vuelve»): la
-     * pista de verbo más corriente del español después de los pronombres átonos (G915).
+     * pista de verbo más corriente del español después de los pronombres átonos (G925).
      */
     private val VERB_ADVERBS = setOf("no", "ya", "nunca", "siempre", "jamás")
 

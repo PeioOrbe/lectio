@@ -140,7 +140,7 @@ class LocalHeuristicGenerator(private val profile: LanguageProfile = SpanishProf
         // generador no intenta (docs/06 §3.2). Por eso se piden hasta completar `spec.count`.
         val detailWanted = spec.count - mainIdea.size + OVERDRAFT
         // Las frases que los ítems literales y de orden enseñan enteras, antes del cloze en el cuestionario,
-        // no se preguntan con hueco: la respuesta estaría dos preguntas más arriba (G912).
+        // no se preguntan con hueco: la respuesta estaría dos preguntas más arriba (G922).
         val shown = sentencesTouched(prepared.sentences, literal + causal)
         val cloze = ClozeGenerator.generate(draftWith(CLOZE_SALT), detailWanted, avoid = shown)
         val decoy = DecoyDetailGenerator.generate(draftWith(DECOY_SALT), detailWanted)
@@ -206,7 +206,7 @@ class LocalHeuristicGenerator(private val profile: LanguageProfile = SpanishProf
 
         /**
          * Sube cuando cambia lo que genera: un conjunto guardado se sabe entonces de antes. La **2**
-         * (23-10-2026, G910–G919): el cloze elige distractores de la misma forma y clase que la palabra
+         * (23-10-2026, G920–G929): el cloze elige distractores de la misma forma y clase que la palabra
          * oculta, no pregunta por palabras de gramática ni con mayúscula, el cloze y la frase alterada
          * empiezan por las frases más centrales, la frase alterada cambia también una palabra de contenido
          * y el conjunto respeta el reparto pedido.
@@ -242,7 +242,7 @@ class LocalHeuristicGenerator(private val profile: LanguageProfile = SpanishProf
 
 /**
  * Los [QuestionSpec.count] ítems que puntúan, de [candidates] —en el orden de robustez de `draft`—: primero
- * lo que el reparto pide de cada tipo (G918), porque antes se tomaban los primeros de la lista y la idea
+ * lo que el reparto pide de cada tipo (G928), porque antes se tomaban los primeros de la lista y la idea
  * principal, que va la última por frágil, se quedaba fuera siempre que los demás llenaban el conjunto;
  * después, lo que falta —la inferencia, que este generador no intenta— se reparte **de uno en uno** entre
  * los tipos que sí hace, en [FILL_ORDER], para que el conjunto no sea cuatro veces la misma pregunta. El

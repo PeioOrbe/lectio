@@ -6,7 +6,7 @@ import kotlin.math.ln
 /**
  * La centralidad de las frases de un trozo: TextRank sobre un grafo cuyas aristas son el solapamiento
  * léxico entre dos frases, ponderado por frecuencia inversa (docs/06 §3.1, punto 5). Era la cuenta privada
- * de [MainIdeaGenerator]; desde el 23-10-2026 (G912) la comparten el cloze y la frase alterada, que
+ * de [MainIdeaGenerator]; desde el 23-10-2026 (G922) la comparten el cloze y la frase alterada, que
  * preguntan primero por las frases más centrales —las que más vocabulario comparten con el resto del
  * trozo, que suelen ser las que llevan lo que el trozo dice— y no por una cualquiera.
  *
