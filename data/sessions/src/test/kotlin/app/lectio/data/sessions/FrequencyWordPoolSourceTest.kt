@@ -16,13 +16,23 @@ import io.kotest.matchers.shouldBe
 class FrequencyWordPoolSourceTest : StringSpec({
     "el filtro deja las formas de 3 a 8 letras del alfabeto español, en su orden y sin repetir" {
         FrequencyWordPoolSource.select(
-            listOf("de", "casa", "Casa", "árbol", "niño", "jack", "okay", "walter", "extraordinario", "a1b", "qué"),
-        ) shouldContainExactly listOf("casa", "árbol", "niño", "qué")
+            listOf(
+                "de", "casa", "Casa", "árbol", "niño", "jack", "okay", "walter", "extraordinario", "a1b", "qué",
+                "jessica", "anne", "robert", "sarah", "henry", "you", "tribu", "estoy", "reloj", "acción", "leer",
+            ),
+        ) shouldContainExactly listOf("casa", "árbol", "niño", "qué", "tribu", "estoy", "reloj", "acción", "leer")
+    }
+
+    "lo que tiene pinta de español: sin dobles ajenas y con una terminación española" {
+        listOf("casa", "calle", "perro", "acción", "leer", "cooperar", "rey", "estoy", "muy", "tribu", "reloj", "luz")
+            .forAll { FrequencyWordPoolSource.looksSpanish(it) shouldBe true }
+        listOf("jessica", "anne", "tommy", "scott", "pizza", "robert", "sarah", "henry", "tony", "you", "club", "")
+            .forAll { FrequencyWordPoolSource.looksSpanish(it) shouldBe false }
     }
 
     "el conjunto es la lista de P7 filtrada, con un identificador que nombra la lista y el filtro" {
         val pool = FrequencyWordPoolSource().wordPool()
-        pool.id shouldBe "FREQUENCYWORDS_ES_2018@5000:3-8:v1"
+        pool.id shouldBe "FREQUENCYWORDS_ES_2018@5000:3-8:v2"
         pool.words.size shouldBeGreaterThan 3_000
         pool.words.forAll { word ->
             word.length shouldBe word.length.coerceIn(3, 8)
@@ -32,6 +42,11 @@ class FrequencyWordPoolSourceTest : StringSpec({
         pool.words shouldNotContain "de"
         // las raras, fuera de las 5.000 primeras, no entran
         pool.words shouldNotContain "comprensión"
+        // ni los nombres y las palabras de otra lengua que sus letras delatan
+        pool.words shouldNotContain "jessica"
+        pool.words shouldNotContain "tommy"
+        pool.words shouldNotContain "henry"
+        pool.words shouldContain "muy"
         pool.words.take(3) shouldBe SpanishFrequencyList.forms().let { FrequencyWordPoolSource.select(it) }.take(3)
     }
 

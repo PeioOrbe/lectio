@@ -11,6 +11,7 @@ import app.lectio.domain.ScoreAnswers
 import app.lectio.domain.StoredCuratedSource
 import app.lectio.domain.StoredQuestionSetCache
 import app.lectio.domain.TextRepository
+import app.lectio.engine.tokenizer.LanguageProfile
 import app.lectio.qgen.api.QuestionGenerator
 import app.lectio.qgen.api.QuestionSetCache
 import app.lectio.qgen.local.LocalHeuristicGenerator
@@ -50,10 +51,14 @@ object QuestionsModule {
     @Singleton
     fun questionSetCache(questions: QuestionRepository): QuestionSetCache = StoredQuestionSetCache(questions)
 
-    /** El heurístico local de docs/06 §3: sin red y sin descargas, así que siempre está. */
+    /**
+     * El heurístico local de docs/06 §3: sin red y sin descargas, así que siempre está. Con el perfil del
+     * idioma **con su lista de frecuencias** (G920): sin ella ninguna palabra es rara, y el criterio de
+     * «misma clase de frecuencia» de los distractores nunca actuaba.
+     */
     @Provides
     @Singleton
-    fun localGenerator(): QuestionGenerator = LocalHeuristicGenerator()
+    fun localGenerator(profile: LanguageProfile): QuestionGenerator = LocalHeuristicGenerator(profile)
 
     @Provides
     @Singleton
