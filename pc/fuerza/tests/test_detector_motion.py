@@ -67,12 +67,15 @@ def test_each_exercise_gives_its_reps_where_they_are(exercise: str, jitter: floa
         assert rep.turn / 1e6 == pytest.approx(turn, abs=TOLERANCE)
         assert rep.end / 1e6 == pytest.approx(end, abs=TOLERANCE)
         assert 0.5 <= rep.exercise_confidence <= 1.0 and 0.5 <= rep.confidence <= 1.0
-    # Cada una es una `rep` válida de protocol.md §3.4 —lo que aceptaría el constructor del motor—, con la técnica sin
-    # medir en la C1.
+    # Cada una es una `rep` válida de protocol.md §3.4 —lo que aceptaría el constructor del motor—. De la técnica (la C2,
+    # segunda entrega; `test_detector_technique.py`): sin escala, ni recorrido ni velocidad; y las marcas que el plano
+    # frontal deja ver: arriba en los tres —la figura vuelve entera—, y abajo solo en las dominadas, los brazos
+    # extendidos al final.
     events = [rep.to_event() for rep in reps]
     assert len(Script.parse("".join(compact(event) + "\n" for event in events).encode()).events) == len(events)
-    assert all(event[key] is None for event in events for key in
-               ("bottomReached", "topReached", "meanConcentricVelocityCmPerS", "rangeOfMotionCm"))
+    assert all(event["meanConcentricVelocityCmPerS"] is None and event["rangeOfMotionCm"] is None for event in events)
+    marks = {"SQUAT": (None, True), "BENCH_PRESS": (None, True), "PULL_UP": (True, True)}[exercise]
+    assert all((event["bottomReached"], event["topReached"]) == marks for event in events)
 
 
 def test_standing_still_and_nobody_give_no_reps() -> None:
@@ -105,6 +108,89 @@ def test_a_change_of_exercise_closes_one_and_opens_the_other_in_order() -> None:
     reps, _ = run(script, jitter=0.01)
     assert [rep.exercise for rep in reps] == ["SQUAT"] * 3 + ["BENCH_PRESS"] * 2
     assert [rep.start for rep in reps] == sorted(rep.start for rep in reps)
+
+
+def test_squats_then_pull_ups_then_squats_again_each_with_its_own_exercise() -> None:
+    # Intercalar: una serie de sentadilla, otra de dominadas y otra de sentadilla, con su descanso entre medias (el
+    # usuario, 22-10-2026). Cada rep sale con su ejercicio y en orden, y las sentadillas de después siguen siéndolo
+    # aunque el suelo se asentara antes de colgarse y las dominadas no lo muevan.
+    script = synthetic.squats(4)
+    script.hold(20.0, synthetic.standing(hands="down"))
+    script.segments += synthetic.pull_ups(3).segments
+    script.hold(20.0, synthetic.standing(hands="down"))
+    script.segments += synthetic.squats(5).segments
+    reps, _ = run(script, jitter=0.01)
+    assert [rep.exercise for rep in reps] == ["SQUAT"] * 4 + ["PULL_UP"] * 3 + ["SQUAT"] * 5
+    assert [rep.start for rep in reps] == sorted(rep.start for rep in reps)
+
+
+@pytest.mark.parametrize(
+    ("hidden", "bottom_lift", "jitter"),
+    [(synthetic.FEET, 0.3, 0.01), (frozenset(), 0.0, 0.01), (synthetic.FEET, 0.3, 0.03)],
+    ids=["los pies fuera del encuadre", "los pies a ras de suelo abajo", "y con los puntos bailando"],
+)
+def test_pull_ups_count_by_the_hands_still_on_the_bar_when_the_feet_do_not_show_the_hang(
+    hidden: frozenset[str], bottom_lift: float, jitter: float,
+) -> None:
+    # Las dos primeras sesiones reales (22-10-2026): en un rack bajo y con la cámara en el suelo, los pies no se ven
+    # despegar —cuelgan a ras del borde de la imagen—, y «pies en el aire» no se cumplía nunca. Colgado también se está
+    # con las manos quietas en la barra por encima de la cabeza (`DetectorSettings.hang_wrist_still`).
+    bar_y = synthetic.FLOOR_Y - 4.5 * synthetic.TORSO
+    script = synthetic.Script().hold(3.0, synthetic.standing(hands="down", hidden=hidden))
+    script.hold(1.5, synthetic.standing(hands="hang", lift=bottom_lift, bar_y=bar_y, hidden=hidden))
+    for _ in range(4):
+        script.rep(2.6, lambda d: synthetic.standing(hands="hang", lift=bottom_lift + d, bar_y=bar_y, hidden=hidden))
+    script.hold(3.0, synthetic.standing(hands="down", hidden=hidden))
+    # Con el ruido alto, el vaivén de las muñecas de un fotograma a otro roza el umbral de agarrar: la histéresis
+    # (`hang_wrist_release`) es lo que no las suelta a mitad de la dominada.
+    reps, _ = run(script, jitter=jitter)
+    assert [rep.exercise for rep in reps] == ["PULL_UP"] * 4
+    for rep, (start, turn, end) in zip(reps, script.reps, strict=True):
+        assert rep.turn / 1e6 == pytest.approx(turn, abs=TOLERANCE)
+
+
+def test_losing_the_person_for_two_frames_at_the_top_does_not_let_go_of_the_bar() -> None:
+    # La sesión de 34 s del 22-10-2026: la gráfica perdió la postura dos fotogramas arriba de la primera dominada, las
+    # manos se olvidaron, la bajada se quedó sin señal y la rep se perdió. Un fotograma sin muñecas no dice nada de
+    # las manos (`MotionAnalyzer._hands_unseen`).
+    bar_y = synthetic.FLOOR_Y - 4.5 * synthetic.TORSO
+    hidden = synthetic.FEET
+    script = synthetic.Script().hold(3.0, synthetic.standing(hands="down", hidden=hidden))
+    script.hold(1.5, synthetic.standing(hands="hang", lift=0.3, bar_y=bar_y, hidden=hidden))
+    for _ in range(4):
+        script.rep(2.6, lambda d: (
+            None if 0.99 <= d else synthetic.standing(hands="hang", lift=0.3 + d, bar_y=bar_y, hidden=hidden)
+        ))
+    script.hold(3.0, synthetic.standing(hands="down", hidden=hidden))
+    reps, _ = run(script, jitter=0.01)
+    assert [rep.exercise for rep in reps] == ["PULL_UP"] * 4
+    for rep, (start, turn, end) in zip(reps, script.reps, strict=True):
+        assert rep.turn / 1e6 == pytest.approx(turn, abs=TOLERANCE)
+
+
+def test_a_hip_cycle_while_stepping_back_with_the_bar_is_not_a_squat() -> None:
+    # Sacar la barra del rack: la cadera baja y sube mientras los pies dan los pasos atrás. Las dos primeras sesiones
+    # reales (22-10-2026): 8 de las 33 «sentadillas» eran sacarla o devolverla. Una sentadilla se hace con los pies
+    # plantados (`DetectorSettings.squat_feet_still`); las cinco de después siguen contando.
+    seconds, distance = 4.0, 1.5 * synthetic.TORSO
+    script = synthetic.Script().hold(2.0, synthetic.standing())
+    script.shape(seconds, lambda s: synthetic.standing(
+        hip_drop=0.5 * synthetic.cycle(s / seconds), x=synthetic.CENTER_X - distance * s / seconds,
+    ))
+    squats = synthetic.squats(5, before=1.5, after=2.0)
+    walked = synthetic.CENTER_X - distance
+    script.segments += [(length, (lambda shape: lambda s: _at(shape(s), walked))(shape)) for length, shape in squats.segments]
+    reps, _ = run(script, jitter=0.01)
+    assert [rep.exercise for rep in reps] == ["SQUAT"] * 5
+    assert reps[0].start / 1e6 >= 2.0 + seconds - TOLERANCE
+
+
+def _at(pose: Pose | None, x: float) -> Pose | None:
+    """[pose] desplazada a la x [x], para que quien anduvo siga donde llegó."""
+    if pose is None:
+        return None
+    shift = x - synthetic.CENTER_X
+    return Pose(tuple((px + shift, py, score) for px, py, score in pose.points))
 
 
 def _squats_at(script: synthetic.Script, count: int, lift: float) -> synthetic.Script:

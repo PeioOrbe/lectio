@@ -48,8 +48,10 @@ import java.io.File
  * El registro de una sesión, sin estado (fase 12, capa E, G825; maqueta «Registro»): el día, lo que duró, las series y
  * la hora; cómo está su registro y sus dudas; y las series, agrupadas por ejercicio —«barra de 20 kg» o «con tu peso,
  * 72,5 kg (apuntado el …)»— con su resultado, el tempo y la velocidad o «N completas», de dónde sale cada una, el
- * descanso que la sigue, «Ver clip» si tiene y «Corregir esta serie». Abajo, lo que no sale: la profundidad de la
- * sentadilla y la barra al pecho, que no se miden de frente.
+ * descanso que la sigue, «Ver clip» si tiene, «Corregir esta serie» y, desde la C2 (segunda entrega), «Reps», que
+ * despliega las suyas: una línea por rep con su tempo, su velocidad y su recorrido y sus dos marcas, y «sin medir» en
+ * lo que falte. Abajo, qué mide cada marca y lo que no sale: la profundidad de la sentadilla y la barra al pecho, que
+ * no se miden de frente.
  *
  * Lo que no entra en el panel —sin confirmar, sin reconocer, «no era una serie»— **se pinta atenuado**, como en la
  * maqueta, y dice por qué (docs/00 P1): una serie dudosa no se ve igual que una confirmada. Sus botones no se atenúan,
@@ -142,7 +144,7 @@ private fun LogPane(
                 Header(content.view)
                 if (state.pending > 0) PendingCard(state.pending, onIntent)
                 state.review?.let { review -> Review(review, state, onIntent) }
-                Groups(content.view, state.clip, onIntent)
+                Groups(content.view, state.clip, state.expanded, onIntent)
                 if (content.view.otherAnswers.isNotEmpty()) OtherAnswers(content.view.otherAnswers)
                 // sin series, ni el descanso ni los clips tienen de qué hablar
                 if (content.view.groups.isNotEmpty()) Notes(content.view)
@@ -189,6 +191,7 @@ private fun Header(view: LogView) {
 private fun Groups(
     view: LogView,
     clip: ClipState,
+    expanded: Set<String>,
     onIntent: (LogIntent) -> Unit,
 ) {
     if (view.groups.isEmpty()) {
@@ -210,7 +213,7 @@ private fun Groups(
             )
         }
     }
-    view.groups.forEach { group -> GroupCard(group, clip, onIntent) }
+    view.groups.forEach { group -> GroupCard(group, clip, expanded, onIntent) }
 }
 
 /** Un grupo, como en la maqueta: el ejercicio con su nota, y una fila por serie. */
@@ -218,6 +221,7 @@ private fun Groups(
 private fun GroupCard(
     group: GroupView,
     clip: ClipState,
+    expanded: Set<String>,
     onIntent: (LogIntent) -> Unit,
 ) {
     OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(CARD_CORNER_DP.dp)) {
@@ -241,19 +245,20 @@ private fun GroupCard(
         }
         group.sets.forEach { line ->
             HorizontalDivider()
-            SetRow(line, clip, onIntent)
+            SetRow(line, clip, expanded = line.setId in expanded, onIntent)
         }
     }
 }
 
 /**
  * Una serie: su número, el resultado con lo que se resume de sus reps, de dónde sale, el descanso que la sigue y sus
- * botones. Debajo, si es la del clip que se pide o que no se pudo ver, lo que pasa.
+ * botones. Debajo, si es la del clip que se pide o que no se pudo ver, lo que pasa; y, [expanded], sus reps.
  */
 @Composable
 private fun SetRow(
     line: SetLine,
     clip: ClipState,
+    expanded: Boolean,
     onIntent: (LogIntent) -> Unit,
 ) {
     val alpha = if (line.dimmed) DIMMED_ALPHA else 1f
@@ -302,9 +307,32 @@ private fun SetRow(
                 line.origins.forEach { Origin(it) }
             }
             RestText(line.restAfterMicros, Modifier.weight(REST_WEIGHT).alpha(alpha))
-            SetButtons(line, clip, onIntent)
+            SetButtons(line, clip, expanded, onIntent)
         }
         ClipLine(line.setId, clip)
+        if (expanded && line.reps.isNotEmpty()) RepLines(line, alpha)
+    }
+}
+
+/** Las reps de una serie desplegada: una línea por rep, con lo medido y «sin medir» en lo que falte. */
+@Composable
+private fun RepLines(
+    line: SetLine,
+    alpha: Float,
+) {
+    Column(
+        Modifier
+            .padding(start = (NUMBER_WIDTH_DP + 14).dp)
+            .alpha(alpha),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        line.reps.forEach { rep ->
+            Text(
+                repText(rep),
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -326,16 +354,26 @@ private fun RestText(
 }
 
 /**
- * «Ver clip» si la serie tiene, y «Corregir»: uno al lado del otro, como el botón de la maqueta, y uno encima del otro
- * con la letra grande, que no caben. Mientras se pide un clip, ningún «Ver clip» se puede tocar.
+ * «Ver clip» si la serie tiene, «Reps» si las tiene —que las despliega, o las pliega si ya lo están— y «Corregir»: uno
+ * al lado del otro, como el botón de la maqueta, y uno encima del otro con la letra grande, que no caben. Mientras se
+ * pide un clip, ningún «Ver clip» se puede tocar.
  */
 @Composable
 private fun SetButtons(
     line: SetLine,
     clip: ClipState,
+    expanded: Boolean,
     onIntent: (LogIntent) -> Unit,
 ) {
     val buttons = @Composable {
+        if (line.reps.isNotEmpty()) {
+            TextButton(
+                onClick = { onIntent(LogIntent.ToggleReps(line.setId)) },
+                modifier = Modifier.heightIn(min = TOUCH_TARGET_DP.dp),
+            ) {
+                Text(stringResource(if (expanded) R.string.strength_log_hide_reps else R.string.strength_log_show_reps))
+            }
+        }
         if (line.hasClip) {
             OutlinedButton(
                 onClick = { onIntent(LogIntent.ShowClip(line.setId)) },
@@ -676,11 +714,26 @@ private fun resultText(result: SetResult): String = when (result) {
 }
 
 /**
- * «bajada 1,8 s · subida 0,9 s · 46 cm/s · 4 completas»: solo lo que el motor da de esta serie, y null si no da nada.
+ * «bajada 1,8 s · subida 0,9 s · 46 cm/s · recorrido 52 cm · 4 completas»: solo lo que el motor da de esta serie, y
+ * null si no da nada. Sin «N completas», lo que se pueda decir de cada marca —«arriba 5 de 5», «abajo sin medir»— y,
+ * con el tempo pero sin ninguna marca medida, que las dos están sin medir.
  */
 @Composable
 private fun detailText(line: SetLine): String? {
     val locale = screenLocale()
+    val marks = when {
+        line.fullRange != null ->
+            listOf(pluralStringResource(R.plurals.strength_full_range, line.fullRange, line.fullRange))
+        line.tempo == null -> emptyList()
+        line.topReachedCount == null && line.bottomReachedCount == null ->
+            listOf(stringResource(R.string.strength_log_marks_unmeasured))
+        else -> listOf(
+            line.topReachedCount?.let { stringResource(R.string.strength_log_top_count, it, line.reps.size) }
+                ?: stringResource(R.string.strength_log_top_unmeasured),
+            line.bottomReachedCount?.let { stringResource(R.string.strength_log_bottom_count, it, line.reps.size) }
+                ?: stringResource(R.string.strength_log_bottom_unmeasured),
+        )
+    }
     val parts = listOfNotNull(
         line.tempo?.let {
             stringResource(
@@ -689,10 +742,57 @@ private fun detailText(line: SetLine): String? {
                 secondsText(millisOf(it.ascentMicros)),
             )
         },
-        line.velocityCmPerS?.let { stringResource(R.string.strength_log_velocity, velocityAmount(it, locale)) },
-        line.fullRange?.let { pluralStringResource(R.plurals.strength_full_range, it, it) },
-    )
+        line.velocityCmPerS?.let { stringResource(R.string.strength_log_velocity, wholeAmount(it, locale)) },
+        line.rangeOfMotionCm?.let { stringResource(R.string.strength_log_range, wholeAmount(it, locale)) },
+    ) + marks
     return parts.takeIf { it.isNotEmpty() }?.joinToString(SEPARATOR)
+}
+
+/**
+ * Una rep desplegada: «Rep 3 · bajada 1,2 s · subida 0,8 s · 41 cm/s · recorrido 52 cm · arriba sí · abajo sin medir».
+ * Lo que no se midió lo dice: la velocidad y el recorrido juntos cuando faltan los dos, que dependen de la misma
+ * escala, y cada marca por su lado. Sin tempo —el ejercicio sin confirmar—, no se dice cuál fase es la bajada.
+ */
+@Composable
+private fun repText(rep: RepLine): String {
+    val locale = screenLocale()
+    val velocity = rep.velocityCmPerS
+    val range = rep.rangeOfMotionCm
+    val motion = listOf(
+        velocity?.let { stringResource(R.string.strength_log_velocity, wholeAmount(it, locale)) },
+        range?.let { stringResource(R.string.strength_log_range, wholeAmount(it, locale)) },
+    )
+    val motionText = when {
+        velocity == null && range == null -> listOf(stringResource(R.string.strength_log_velocity_range_unmeasured))
+        velocity == null -> listOf(stringResource(R.string.strength_log_velocity_unmeasured), motion[1])
+        range == null -> listOf(motion[0], stringResource(R.string.strength_log_range_unmeasured))
+        else -> motion
+    }
+    val parts = listOfNotNull(
+        stringResource(R.string.strength_log_rep, rep.number),
+        rep.tempo?.let {
+            stringResource(
+                R.string.strength_log_tempo,
+                secondsText(millisOf(it.descentMicros)),
+                secondsText(millisOf(it.ascentMicros)),
+            )
+        },
+    ) + motionText.filterNotNull() +
+        listOf(
+            stringResource(markText(rep.topReached, top = true)),
+            stringResource(markText(rep.bottomReached, top = false)),
+        )
+    return parts.joinToString(SEPARATOR)
+}
+
+/** La cadena de una marca: sí, no o sin medir, de arriba ([top]) o de abajo. */
+private fun markText(
+    mark: Boolean?,
+    top: Boolean,
+): Int = when (mark) {
+    true -> if (top) R.string.strength_log_top_yes else R.string.strength_log_bottom_yes
+    false -> if (top) R.string.strength_log_top_no else R.string.strength_log_bottom_no
+    null -> if (top) R.string.strength_log_top_unmeasured else R.string.strength_log_bottom_unmeasured
 }
 
 @Composable

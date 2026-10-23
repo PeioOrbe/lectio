@@ -72,6 +72,11 @@ class FrameDecoder:
         self.decoded = 0  # fotogramas que salieron del decodificador
         self.errors = 0  # paquetes que no se pudieron decodificar
 
+    @property
+    def size(self) -> tuple[int, int]:
+        """El ancho y el alto del fotograma de pie."""
+        return self._width, self._height
+
     def feed(self, kind: int, pts_micros: int, payload: bytes) -> list[Frame]:
         if kind == KIND_CONFIG:
             self._prefix += payload

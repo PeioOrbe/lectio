@@ -124,13 +124,14 @@ internal fun kgAmount(
 }.format(kg)
 
 /**
- * Una velocidad media de la barra en cm/s, **entera y hacia abajo**, como las duraciones: lo que mide la cámara de
- * frente no da para décimas, y redondear hacia arriba diría más de lo que se midió. 41,9 son «41».
+ * Una cantidad **entera y hacia abajo**, como las duraciones: la velocidad media de la barra en cm/s y, desde la C2
+ * (segunda entrega), el recorrido en cm. Lo que mide la cámara de frente, con un disco a tres metros como escala, no da
+ * para décimas, y redondear hacia arriba diría más de lo que se midió: 41,9 son «41», y 52,9, «52».
  */
-internal fun velocityAmount(
-    cmPerS: Double,
+internal fun wholeAmount(
+    value: Double,
     locale: Locale,
-): String = NumberFormat.getIntegerInstance(locale).apply { roundingMode = RoundingMode.DOWN }.format(cmPerS)
+): String = NumberFormat.getIntegerInstance(locale).apply { roundingMode = RoundingMode.DOWN }.format(value)
 
 /**
  * Unos milímetros en centímetros, con un decimal solo si lo tiene: 450 mm son «45», y 35 mm, «3,5». Exacto: un

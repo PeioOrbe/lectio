@@ -149,6 +149,16 @@ class SessionLogScreenshotTest {
         capture("log_answering_pending", ready().copy(pending = 2, doubt = doubt))
     }
 
+    /**
+     * Las reps de dos series desplegadas (la C2, segunda entrega): la segunda de sentadilla, con «arriba 4 de 5» y
+     * abajo sin medir, y la primera de dominadas, con sus seis completas y las dos que no llegaron arriba, sin
+     * velocidad ni recorrido porque la maqueta no los trae.
+     */
+    @Test
+    fun conLasRepsDesplegadas() {
+        capture("log_reps_expanded", ready().copy(expanded = setOf(mockupSet(1).id, mockupSet(6).id)))
+    }
+
     @Test
     fun conLetraGrande() {
         capture("log_large_font", ready(), fontScale = LARGE_FONT_SCALE)

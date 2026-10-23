@@ -175,6 +175,16 @@ class SessionLogViewModelTest : StringSpec({
             world.liveStore.setsNow(SESSION).first().repCountOrigin shouldBe FieldOrigin.CORRECTED
         }
     }
+
+    "«Reps» despliega las de una serie y vuelve a plegarlas: es estado de la pantalla, y no escribe nada" {
+        val vm = worldWithLog().sessionLogViewModel()
+        vm.bind(SESSION)
+        vm.uiState.value.expanded.shouldBeEmpty()
+        vm.onIntent(LogIntent.ToggleReps(SET))
+        vm.uiState.value.expanded shouldBe setOf(SET)
+        vm.onIntent(LogIntent.ToggleReps(SET))
+        vm.uiState.value.expanded.shouldBeEmpty()
+    }
 })
 
 private const val PENDING = "pendiente"

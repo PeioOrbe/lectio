@@ -60,6 +60,31 @@ def checked(events: list[dict[str, object]], scene_bars: list[discscene.Bar]) ->
     return events
 
 
+# --------------------------------------------------------------------------------------------- la escala (C2)
+
+
+def test_the_scale_of_the_bar_in_use_is_the_disc_of_20_kg_over_its_height_in_the_hooks() -> None:
+    # La C2, segunda entrega: con `mm_per_px` la tubería pone en centímetros el recorrido y la velocidad de cada rep
+    # (`Rep.to_event`). Es el diámetro del disco de 20 kg de la cabecera sobre la altura en píxeles de las pilas de la
+    # barra en uso, tal como se encontraron en los soportes; sin ninguna zona todavía, nada.
+    rig, rack = rack_of()
+    disc_reader = reader()
+    assert disc_reader.mm_per_px() is None
+    run(rig, discscene.rack_session(rack, rest=1.0), disc_reader)
+    scale = disc_reader.mm_per_px()
+    assert scale is not None
+    assert scale == pytest.approx(discscene.DIAMETER / rig.disc_height_px(rack.bar), rel=0.1)
+    # Sin el diámetro del disco de 20 kg en la cabecera no hay escala, aunque las pilas se encuentren igual con el de
+    # fábrica: un diámetro supuesto daría centímetros supuestos. Es la misma condición con la que la tableta enseña una
+    # velocidad (`SessionLog`).
+    discs = tuple(
+        dataclasses.replace(disc, diameter_mm=None) if disc.weight_kg == 20.0 else disc for disc in discscene.inventory()
+    )
+    unscaled = DiscReader(discscene.header(discs=discs), DISC_READER)
+    run(rig, discscene.rack_session(rack, rest=1.0), unscaled)
+    assert unscaled._zones and unscaled.mm_per_px() is None  # noqa: SLF001
+
+
 # --------------------------------------------------------------------------------------------- E1, E2, E3
 
 

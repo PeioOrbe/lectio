@@ -12,8 +12,11 @@ capa C2a lee también la carga**, por el grosor de los discos: con la barra quie
 pila, con el diámetro de los discos como regla, y lo compara con las medidas que escribiste una vez en la tableta
 («Discos y peso corporal»: el diámetro y el grosor de cada disco). Sin calibrar casi nunca está seguro de una carga
 nueva, y la tableta te la pregunta; de que los discos **no han cambiado** desde la serie anterior sí suele estarlo, y
-entonces la tableta no pregunta. **Lo que todavía no hace**: medir la velocidad, la profundidad o la barbilla sobre la
-barra. Sin la gráfica o sin sus modelos, **no analiza** y lo dice al arrancar:
+entonces la tableta no pregunta. **Desde la C2 (segunda entrega) mide de cada rep lo que el plano frontal deja ver**: el
+recorrido y la velocidad de la subida, con el disco de 20 kg en los soportes como escala —sin su diámetro en «Discos y
+peso corporal», nada—, y si llegó arriba (y abajo, en las dominadas). **Lo que no mide**: la profundidad de la
+sentadilla ni la barra al pecho, que no se ven de frente; y no juzga nada. Sin la gráfica o sin sus modelos, **no
+analiza** y lo dice al arrancar:
 graba, guarda y corta clips igual. Para probar la tableta sin él está el modo de prueba (§8), que no mide nada. **Lo
 que no hace nunca**: mandar nada fuera de tu red local, telemetría o tocar Ollama, que sigue en su puerto 11434 como
 lo dejó la fase 9. Escucha en el **11435**.
@@ -103,6 +106,17 @@ arriba, por ejemplo `Ethernet`):
 ```powershell
 Set-NetConnectionProfile -InterfaceAlias "Ethernet" -NetworkCategory Private
 ```
+
+**Que la red privada admita conexiones entrantes.** Windows tiene un interruptor que gana a cualquier regla, también
+a la de Lectio: Seguridad de Windows → Firewall y protección de red → Red privada → «Bloquear todas las conexiones
+entrantes, incluidas las de la lista de aplicaciones permitidas». Encendido, la tableta no llega por la wifi aunque la
+regla esté bien (era lo que pasaba en el PC del usuario el 22-10-2026). Para verlo sin abrir nada:
+
+```powershell
+Get-NetFirewallProfile -Name Private | Format-Table Name, Enabled, DefaultInboundAction, AllowInboundRules
+```
+
+`AllowInboundRules` tiene que decir `True` (o estar sin configurar); con `False`, está ese interruptor encendido.
 
 **Las reglas de bloqueo que deja un aviso descartado.** Un bloqueo gana a cualquier permiso, así que mira si las hay:
 

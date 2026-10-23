@@ -86,10 +86,10 @@ data class SessionLog(
          * diámetro, porque un diámetro inventado daría una escala inventada.
          *
          * **Es condición necesaria, no suficiente.** La cifra la calcula el PC con ese diámetro, que le llega en la
-         * cabecera `LFZ1` desde la capa C1; el detector todavía no mide velocidades (las manda a null), y escalar con
-         * él es de la C2. Lo que esto garantiza es que la tableta, que es la que decide qué se enseña, no enseñe una
-         * velocidad de una sesión que no tenía escala con la que medirla, como la del PC de pega con el inventario de
-         * fábrica.
+         * cabecera `LFZ1` desde la capa C1; desde la C2 (segunda entrega) el detector la mide con él, sobre la barra
+         * quieta en los soportes, y lo mismo el recorrido de cada rep. Lo que esto garantiza es que la tableta, que es
+         * la que decide qué se enseña, no enseñe una velocidad —ni un recorrido— de una sesión que no tenía escala con
+         * la que medirlos, como la del PC de pega con el inventario de fábrica.
          */
         private fun hasVelocityScale(config: StrengthConfigSnapshot): Boolean =
             config.discs.any { it.weightKg == VELOCITY_SCALE_DISC_KG && it.diameterMm != null }
@@ -126,13 +126,19 @@ data class LoggedGroup(
  * @property load la carga y de dónde sale.
  * @property answers cómo se contestó cada duda de esta serie, en el orden en que llegan: las del detector, en el
  *   descanso o al terminar, y las que abrió el usuario al corregirla.
- * @property reps sus reps en orden, cada una con su tempo.
+ * @property reps sus reps en orden, cada una con su tempo y, con la escala, su velocidad y su recorrido.
  * @property meanTempo la bajada y la subida medias de sus reps, redondeadas hacia abajo; null también si alguna rep no
  *   tiene tempo.
  * @property meanVelocityCmPerS la media de la velocidad de sus reps, en cm/s; null también si alguna no la tiene,
  *   porque la media de las demás no sería la de la serie, y siempre que la sesión no congeló el diámetro del disco de
  *   20 kg, que es la escala: sin él no hay cm/s que enseñar.
- * @property fullRangeCount cuántas fueron completas ([StrengthTotals.fullRangeCount]): «N completas».
+ * @property meanRangeOfMotionCm la media del recorrido de sus reps, en cm, con las mismas reglas que la velocidad: la
+ *   escala es la misma (la C2, segunda entrega).
+ * @property fullRangeCount cuántas fueron completas ([StrengthTotals.fullRangeCount]): «N completas». Solo con las dos
+ *   marcas medidas en todas sus reps, así que en banca y sentadilla, donde abajo no se mide de frente, no se da nunca.
+ * @property topReachedCount cuántas llegaron arriba, si todas sus reps tienen esa marca medida; null si alguna no, o
+ *   si sus reps no son la serie. [bottomReachedCount], lo mismo con abajo. Son lo que se puede decir de las marcas
+ *   cuando «N completas» no se puede: «arriba 5 de 5», con abajo sin medir.
  * @property restAfterMicros el descanso que la sigue, hasta la siguiente que sí era una serie ([Rests]), en micros del
  *   vídeo; null en la última y en las que no lo eran.
  */
@@ -145,7 +151,10 @@ data class LoggedSet(
     val reps: List<LoggedRep>,
     val meanTempo: Tempo?,
     val meanVelocityCmPerS: Double?,
+    val meanRangeOfMotionCm: Double?,
     val fullRangeCount: Int?,
+    val topReachedCount: Int?,
+    val bottomReachedCount: Int?,
     val restAfterMicros: Long?,
 )
 
@@ -262,12 +271,17 @@ sealed interface DoubtValue {
 }
 
 /**
- * Una rep con su tempo; null si no se sabe cuál de sus dos fases es la bajada: sin ejercicio, o con el ejercicio sin
- * confirmar, porque en dominadas va al revés.
+ * Una rep con su tempo —null si no se sabe cuál de sus dos fases es la bajada: sin ejercicio, o con el ejercicio sin
+ * confirmar, porque en dominadas va al revés— y, desde la C2 (segunda entrega), su velocidad y su recorrido en cm, que
+ * son los de la fila **solo si la sesión congeló la escala** (el diámetro del disco de 20 kg) y son un número; si no,
+ * null, como la media de la serie. Sus dos marcas se leen de la fila: abajo y arriba, null donde el plano frontal no
+ * deja medir.
  */
 data class LoggedRep(
     val rep: StrengthRepRecord,
     val tempo: Tempo?,
+    val velocityCmPerS: Double?,
+    val rangeOfMotionCm: Double?,
 )
 
 /**
@@ -305,7 +319,14 @@ private fun loggedSet(
     val notASet = StrengthTotals.isNotASet(set)
     val repsAreTheSet = !notASet && set.repCountOrigin != FieldOrigin.UNCONFIRMED && reps.size == set.repCount
     val phases = set.exercise.takeIf { set.exerciseOrigin != FieldOrigin.UNCONFIRMED }
-    val logged = reps.map { LoggedRep(rep = it, tempo = tempoOf(it, phases)) }
+    val logged = reps.map { rep ->
+        LoggedRep(
+            rep = rep,
+            tempo = tempoOf(rep, phases),
+            velocityCmPerS = if (velocityScaled) rep.meanConcentricVelocityCmPerS?.takeIf { it.isFinite() } else null,
+            rangeOfMotionCm = if (velocityScaled) rep.rangeOfMotionCm?.takeIf { it.isFinite() } else null,
+        )
+    }
     return LoggedSet(
         set = set,
         notASet = notASet,
@@ -314,8 +335,12 @@ private fun loggedSet(
         answers = doubts.map(::answerOf),
         reps = logged,
         meanTempo = if (repsAreTheSet) meanTempo(logged) else null,
-        meanVelocityCmPerS = if (repsAreTheSet && velocityScaled) meanVelocity(reps) else null,
+        meanVelocityCmPerS =
+        if (repsAreTheSet && velocityScaled) meanOf(reps) { it.meanConcentricVelocityCmPerS } else null,
+        meanRangeOfMotionCm = if (repsAreTheSet && velocityScaled) meanOf(reps) { it.rangeOfMotionCm } else null,
         fullRangeCount = if (repsAreTheSet) StrengthTotals.fullRangeCount(set, reps) else null,
+        topReachedCount = if (repsAreTheSet) markCount(reps) { it.topReached } else null,
+        bottomReachedCount = if (repsAreTheSet) markCount(reps) { it.bottomReached } else null,
         restAfterMicros = restAfterMicros,
     )
 }
@@ -419,8 +444,20 @@ private fun meanTempo(reps: List<LoggedRep>): Tempo? {
     }
 }
 
-/** La media de la velocidad de [reps], si todas la tienen —y es un número— y hay alguna. */
-private fun meanVelocity(reps: List<StrengthRepRecord>): Double? {
-    val velocities = reps.mapNotNull { rep -> rep.meanConcentricVelocityCmPerS?.takeIf { it.isFinite() } }
-    return if (velocities.isEmpty() || velocities.size < reps.size) null else velocities.average()
+/** La media de lo que [value] da de cada rep de [reps], si todas lo tienen —y es un número— y hay alguna. */
+private fun meanOf(
+    reps: List<StrengthRepRecord>,
+    value: (StrengthRepRecord) -> Double?,
+): Double? {
+    val values = reps.mapNotNull { rep -> value(rep)?.takeIf { it.isFinite() } }
+    return if (values.isEmpty() || values.size < reps.size) null else values.average()
+}
+
+/** Cuántas reps de [reps] llevan [mark] en verdadero, si todas la tienen medida y hay alguna; null si alguna no. */
+private fun markCount(
+    reps: List<StrengthRepRecord>,
+    mark: (StrengthRepRecord) -> Boolean?,
+): Int? {
+    val marks = reps.mapNotNull(mark)
+    return if (marks.isEmpty() || marks.size < reps.size) null else marks.count { it }
 }

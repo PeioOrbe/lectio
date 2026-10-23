@@ -46,7 +46,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
 
             val hello = testLink().hello(pc.endpoint, TOKEN)
 
-            hello shouldBe PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = true)
+            hello shouldBe PcHello.Lectio(protocol = 1, version = EXAMPLE_VERSION, authorized = true)
             val request = pc.nextRequest()
             request.method shouldBe "GET"
             request.url.encodedPath shouldBe "/v1/hello"
@@ -60,7 +60,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
 
             val hello = testLink().hello(pc.endpoint, token = null)
 
-            hello shouldBe PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = false)
+            hello shouldBe PcHello.Lectio(protocol = 1, version = EXAMPLE_VERSION, authorized = false)
             pc.nextRequest().headers["Authorization"].shouldBeNull()
         }
     }
@@ -72,7 +72,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
             val hello = testLink().hello(pc.endpoint, "contraseña con eñe")
 
             withClue("OkHttp lanzaría con un carácter que no es ASCII; el token del PC no puede tenerlo") {
-                hello shouldBe PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = false)
+                hello shouldBe PcHello.Lectio(protocol = 1, version = EXAMPLE_VERSION, authorized = false)
             }
             pc.nextRequest().headers["Authorization"].shouldBeNull()
         }
@@ -95,12 +95,12 @@ class OkHttpStrengthPcLinkTest : StringSpec({
             pc.enqueue(reply(200, exampleText("hello-replay.json")))
             withClue("el de pega, con su token: el ejemplo que escribe el lado del PC") {
                 link.hello(pc.endpoint, TOKEN) shouldBe
-                    PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = true, replay = true)
+                    PcHello.Lectio(protocol = 1, version = EXAMPLE_VERSION, authorized = true, replay = true)
             }
             pc.enqueue(reply(200, exampleWith("hello.json", "replay" to "true")))
             withClue("el mismo campo sobre el hello de verdad: lo dice el campo, y no otra cosa del ejemplo") {
                 link.hello(pc.endpoint, TOKEN) shouldBe
-                    PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = true, replay = true)
+                    PcHello.Lectio(protocol = 1, version = EXAMPLE_VERSION, authorized = true, replay = true)
             }
             listOf(
                 "sin el campo" to exampleText("hello.json"),
@@ -110,7 +110,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
                 pc.enqueue(reply(200, body))
                 withClue("$what: el de verdad") {
                     link.hello(pc.endpoint, TOKEN) shouldBe
-                        PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = true, replay = false)
+                        PcHello.Lectio(protocol = 1, version = EXAMPLE_VERSION, authorized = true, replay = false)
                 }
             }
             pc.enqueue(reply(200, exampleWith("hello.json", "replay" to "1")))
@@ -364,7 +364,7 @@ class OkHttpStrengthPcLinkTest : StringSpec({
                     ProxySelector.setDefault(previous)
                 }
 
-                hello shouldBe PcHello.Lectio(protocol = 1, version = "0.1.0", authorized = true)
+                hello shouldBe PcHello.Lectio(protocol = 1, version = EXAMPLE_VERSION, authorized = true)
                 proxy.requestCount shouldBe 0
                 pc.requestCount shouldBe 1
             }
@@ -402,3 +402,14 @@ private fun everythingThrough(port: Int): ProxySelector = object : ProxySelector
         e: IOException?,
     ) = Unit
 }
+
+/**
+ * La versión del servicio que llevan los ejemplos del `hello` (`SERVICE_VERSION` de
+ * `pc/fuerza/protocol/examples/generar.py`, que el test de ejemplos del servicio compara con la versión de verdad): se
+ * lee del ejemplo para que subir la versión no obligue a tocar esto.
+ */
+private val EXAMPLE_VERSION: String = Regex(""""version":\s*"([^"]+)"""")
+    .find(exampleText("hello.json"))
+    ?.groupValues
+    ?.get(1)
+    ?: error("hello.json sin versión")

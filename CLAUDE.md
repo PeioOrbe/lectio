@@ -173,7 +173,43 @@ y "un resultado negativo es válido". El hueco **H6** se cerró al abrir la fase
 
 **Hoy, 23-10-2026: las opciones A–D de los ejercicios y del cloze se parecen a la correcta**, en `ejercicios-campayo` y sin instalar en ningún dispositivo. Lo pidió el usuario tras entrenar: en el campo visual de la sesión corta las opciones no se parecían en nada, y el cloze de un libro ponía un adjetivo entre tres sustantivos que no cabían. Ahora las falsas de los ejercicios comparten con la correcta la longitud, el marco —primera y última letra— y la silueta, por peldaños y con las letras de dentro al azar (`SimilarWords`, **G919**), en el campo visual, las columnas, el flash de grupo, la palabra objetivo y «¿cuál no salió?»; es otra tarea, `GENERATOR_VERSION` sube a **2** y la serie de umbrales, la tendencia y la tarjeta del panel solo juntan pasadas con los mismos estímulos, contando las que dejan fuera (**G923**). El cloze elige distractores con la forma gramatical de la palabra oculta y con la clase que el trozo deja adivinar por lo que cada palabra tiene a la izquierda, con la concordancia del determinante, y sin tres así no pregunta el hueco (**G920–G921**); y pregunta por lo que importa: las frases más centrales primero —también la frase alterada—, las palabras del tema y las raras, nada de gramática ni de mayúsculas, sin repetir la frase que otro ítem enseña entera (**G922**, versión `LOCAL_2`). Las decisiones, en `docs/09` §24; las cifras 🟦, en `docs/01` §2.21; el algoritmo, en `docs/04` §8.1 y `docs/06` §3.1. Probado lo tocado, en local: los tests de los cinco módulos, detekt y ktlint, y la captura `card_drill` regrabada. **Nada de esto se ha visto en la tableta**, y los cortes de subida de los cinco ejercicios con falsas parecidas quedan sin recalibrar: con la tarea nueva los umbrales serán más altos. Lo que queda de ayer sigue igual: la restauración con una copia diaria real de la tableta.
 
-**Y una segunda vuelta el mismo día, con ejemplos delante (G924–G931, `docs/09` §24):** se generaron cuestionarios reales sobre los veintitrés textos del corpus y tres fragmentos de EPUB, y el usuario aprobó ocho pulidos: los numerales con letras como forma propia del cloze; «no», «ya», «nunca», «siempre» como pista de verbo y los infinitivos y gerundios con pronombre como lo que son; en un hueco de nombre, fuera lo visto dos veces sin determinante; más palabras que no son hueco; el conjunto **respeta el reparto pedido** y reparte lo libre de uno en uno —la idea principal, que no entraba en ningún texto, entra siempre que se genera—; la frase alterada **cambia también una palabra de contenido** y pasa de cinco textos a todos; el generador local **recibe por fin la lista de frecuencias** (`QuestionsModule`), sin la cual la rareza nunca había contado en la app; y el conjunto de palabras de los ejercicios deja fuera los nombres y el inglés que sus letras delatan (`…:3-8:v2`, misma serie). Cada conjunto trae ahora dos frases alteradas, un orden, dos huecos y la idea principal, más la trampa. Probado lo tocado: `:qgen:local`, `:data:sessions`, estilo, cobertura y la compilación de `:app`. La trampa sigue como estaba y se nota: queda apuntada en `docs/09` §24. **Nada visto en la tableta.**
+**Y una segunda vuelta el mismo día, con ejemplos delante (G924–G931, `docs/09` §24):** se generaron cuestionarios reales sobre los veintitrés textos del corpus y tres fragmentos de EPUB, y el usuario aprobó ocho pulidos: los numerales con letras como forma propia del cloze; «no», «ya», «nunca», «siempre» como pista de verbo y los infinitivos y gerundios con pronombre como lo que son; en un hueco de nombre, fuera lo visto dos veces sin determinante; más palabras que no son hueco; el conjunto **respeta el reparto pedido** y reparte lo libre de uno en uno —la idea principal, que no entraba en ningún texto, entra siempre que se genera—; la frase alterada **cambia también una palabra de contenido** y pasa de cinco textos a todos; el generador local **recibe por fin la lista de frecuencias** (`QuestionsModule`), sin la cual la rareza nunca había contado en la app; y el conjunto de palabras de los ejercicios deja fuera los nombres y el inglés que sus letras delatan (`…:3-8:v2`, misma serie). Cada conjunto trae ahora dos frases alteradas, un orden, dos huecos y la idea principal, más la trampa. Probado lo tocado: `:qgen:local`, `:data:sessions`, estilo, cobertura y la compilación de `:app`. La trampa sigue como estaba y se nota: queda apuntada en `docs/09` §24. **Lectio dev 0.6-dev está en la tableta desde el 23-10-2026 a las 14:23** —compilada desde `main` más los cinco commits de código, en un worktree corto, e instalada con `adb install -r` sin tocar la de publicación— para que el usuario pruebe allí los ejercicios y los cuestionarios; todavía no los ha probado. Las decisiones se renumeraron a **G919–G931** porque `main` ya usaba G909–G918 para la C2, y `main` está traído a la rama (fusión del 23-10-2026), que vuelve a llevar la versión 6.
+
+**Hoy, 22-10-2026, lo último: Lectio 0.6 está instalada en la tableta** (SM-X620, Android 16), la de publicación,
+con `instalar.sh --nueva-version -s R52Y80C7D9A` desde el worktree `sleepy-lamarr-1e24a7`, en el commit
+`40a7af5c3` (etiqueta `movil-v6`), que es `main` con `ejercicios-campayo` fusionada: lleva la C2 entera (las dos
+entregas), las pantallas de la tableta y los siete flecos de la fase 11. Actualizó la v5 **sin desinstalar**: la
+misma firma, la versión 5 → 6, y `adb install -r`; el APK está en `~/lectio-copias/apk/lectio-0.6-40a7af5c3.apk`. La tableta
+**no tenía nada en `Documents/Lectio`**, así que no se copió nada antes: la copia diaria no ha escrito todavía ahí,
+y lo exportado a mano tampoco. Es la primera actualización de publicación sobre datos reales de la tableta (las
+sesiones de fuerza del 22-10). Fue la primera vez que `--nueva-version` pasa por encima de datos que no se pueden
+rehacer en un dispositivo de verdad, y la tableta dice `versionCode=6`. `main` avanzó a este commit, con esta nota
+encima, por avance rápido el mismo día, y **subido a GitHub con la etiqueta** (`main` en `7e6d1522`, con `[skip ci]`
+en la punta: ninguna pasada del CI); la rama `ejercicios-campayo` quedó por detrás hasta que se le trajo `main` el 23-10-2026.
+
+**Hoy, 22-10-2026, más tarde: la C2, segunda entrega — la técnica como medida, sin juzgarla** (G914–G918 en `docs/09`
+§20; las reglas en `docs/04` §9.11; la pantalla en `docs/07` §11.12). El detector rellena los cuatro atributos de cada rep
+que iban a null desde la capa A: **el recorrido y la velocidad media de la subida**, en centímetros solo con **el disco
+de 20 kg en los soportes como escala** (su diámetro de la cabecera sobre la altura en píxeles de sus pilas,
+`DiscReader.mm_per_px`; sin ese disco con su diámetro, null), y **las dos marcas**: arriba en los tres ejercicios
+(sentadilla: la cadera de vuelta a su altura de pie; banca: los brazos extendidos; dominadas: la nariz sobre la línea de
+las muñecas) y abajo solo en las dominadas (los brazos extendidos), null en sentadilla y banca porque de frente no se
+ven. Todas las cifras son 🟦 y entran en el `thresholdsHash`; el servicio pasa a **0.3.1**, desplegado en el PC desde la
+pestaña del terminal, y reanalizó las dos grabaciones: las mismas 39 y 4 reps en los mismos instantes, **ni un
+centímetro** (las cabeceras van sin el diámetro de los discos) y las marcas: en las dominadas, las dos «arriba no» son
+las dos parciales que el usuario contó; en las 25 sentadillas, 20 «sí» y 5 «no» —la primera de cada serie, en la que
+el usuario abre los pies tras salir del rack y la cadera queda más baja que al salir, y la rep partida por un tirón—.
+La tableta no cambia de esquema: `SessionLog` da cada rep con su velocidad y su recorrido (solo con la escala congelada)
+y cada serie con la media del recorrido y cuántas reps llegaron arriba y abajo; en el registro, **«Reps» despliega las
+de una serie** —«Rep 3 · bajada 1,2 s · subida 0,8 s · 41 cm/s · recorrido 52 cm · arriba sí · abajo sin medir»— y
+«N completas» sigue pidiendo las dos marcas, así que en banca y sentadilla se dice «arriba 5 de 5 · abajo sin medir».
+Un defecto que solo las grabaciones reales enseñaron: la ventana de la mediana de cada instante medía un fotograma
+justo y los de la cámara bailan; va a fotograma y medio (0.3.1). **Sin tocar**: las confianzas, su umbral y la
+ventana de la escala del torso (G913). **Los centímetros no se dan por buenos hasta la tercera sesión**, con la
+cámara a la altura de la cadera y el diámetro de los discos en «Discos y peso corporal»: la escala es la del plano de
+los soportes, y quien se aparta de ellos sale algo largo (G914). Probado lo tocado: `pc/fuerza` entero (631 tests),
+`:engine:strength` (245, Kover), `:feature:strength` (231, capturas regrabadas y una nueva), `:data:export` (191),
+`:core:i18n` (17), detekt y ktlint.
 
 **Hoy, 22-10-2026, al final: los siete flecos del cierre de la fase 11 están arreglados** en `ejercicios-campayo`,
 encima de las pantallas de la tableta y sin instalar en ningún dispositivo: importar y pegar llevan a la **ficha del
@@ -190,6 +226,19 @@ ha visto en la tableta.** La **restauración con una copia diaria real** de la t
 SM-X620 no estuvo conectada por USB en toda la tarde. Sigue pendiente, y es lo primero al enchufarla: traer
 `Documents/Lectio` con `adb pull` —solo leer, nunca instalar— y restaurar el `lectio-full.json` en el emulador.
 
+**Hoy, 22-10-2026, la fuerza: las dos primeras sesiones reales y la C2, primera entrega** (G909–G913 en `docs/09`
+§20; las reglas en `docs/04` §9.10). El usuario grabó dos sesiones con la tableta **en el suelo** y las sentadillas de
+espaldas: el detector de la C1 dio las 25 sentadillas más 8 que no lo eran (sacar y devolver la barra) y ninguna de
+las 6 dominadas. Hecho: el detector ve **colgado por las manos quietas en la barra** (con histéresis) y **no cuenta
+como sentadilla lo que se hace andando**, con una guarda que se abstiene si los tobillos están en el borde de la
+imagen —en esas dos sesiones lo están siempre—; En la sesión de 11 min, **las mismas 33 sentadillas** que la C1 —las 25 y las 8 que no lo son, porque con los tobillos en el borde la regla de los pies se abstiene— y **las seis dominadas, seis** (3 + 3, con confianzas de 0,64 a 0,71; el colgado quieto de 16 s, ninguna), donde la C1 daba cero. En la de 34 s, **tres de las cuatro dominadas** —la C1 daba cero; antes de conservar las manos por un fotograma perdido, dos— y la misma «sentadilla» del aterrizaje, con los tobillos en el borde; la cuarta, la que se suelta de la barra a mitad de la bajada, es la de G913. En los 50 vídeos de Mendeley —de frente, con los pies a la vista, sin trípode y en un gimnasio con gente—, **284 → 279 reps estrictas y 645 → 636 relajadas**: de las cinco estrictas que se van, una es un dip recolocando los pies al empezar (`subject_006`), que no es una sentadilla; dos son sentadillas de verdad en los dos primeros segundos del vídeo, con la cámara todavía moviéndose y con ella los tobillos en la imagen (`016`, `022`); una, la última de una serie que acaba abriendo los pies (`015`); y una, hecha mientras otra persona cruza por delante (`022_bad`). Ninguna de las cuatro se da grabando con trípode y sin nadie delante, que es como graba el usuario; de las nueve relajadas, cinco son esas y cuatro no se han mirado una a una (el contador relajado no guarda instantes). El servicio pasa a **0.2.0** y **vuelve a analizar al
+arrancar las grabaciones cuyo análisis es de otro analizador** (cierra G863): las sesiones provisionales se reanalizan
+solas con cada detector mejor. Y **Fuerza vuelve a preguntar al PC y a pedir el análisis cada 30 s** sin salir de la
+pantalla. **Sin tocar, a propósito**: las confianzas (0,40–0,65 frente al umbral de 0,80), que esperan a la tercera
+sesión con la cámara a la altura de la cadera. Pulido también lo que se vio al conectar: el `README` del servicio
+explica el interruptor de Windows que bloqueaba la wifi («Bloquear todas las conexiones entrantes» de la red privada).
+Probado lo tocado: `pc/fuerza` entero (621 tests), `:feature:strength` y `:data:strength-remote` con detekt y ktlint.
+
 **Hoy, 22-10-2026: las pantallas que no miden usan el ancho de la tableta**, en `ejercicios-campayo` (Lectio 0.5),
 fusionada por avance ese mismo día desde la rama en que se hizo, `claude/vigorous-blackburn-55f737`; **no está en
 `main` ni instalada**.
@@ -202,6 +251,7 @@ regrabaron y `verifyRoborazziDebug` pasa. Veinte capturas de tableta nuevas; las
 §22, y las pantallas en `docs/07` §8.6. Probado en el AVD `Lectio_Tableta` con Lectio dev (inicio, panel y Ajustes).
 **Lo que queda:** verlo en la SM-X620 con Lectio dev —no estaba conectada— y llevarlo a la de publicación cuando lo
 decidas (`instalar.sh --nueva-version`, regla 9).
+
 
 **Hoy, 21-10-2026, al final: Lectio 0.3 está instalada en la tableta** (Samsung SM-X620, Android 16), la de
 publicación, con `instalar.sh --nueva-version` desde `main`: `versionCode` 3, sin `DEBUGGABLE`, etiqueta `movil-v3` en

@@ -4,11 +4,13 @@ import app.lectio.core.model.StrengthEndReason
 import app.lectio.core.model.StrengthLinkMode
 import app.lectio.core.model.StrengthUploadState
 import app.lectio.domain.strength.CameraUnavailableException
+import app.lectio.domain.strength.FilePassResult
 import app.lectio.domain.strength.PcState
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -96,6 +98,68 @@ class StrengthViewModelTest : StringSpec({
         withClue("lo que se enseña de una sesión es su duración, sin analizar: ni series ni cargas") {
             row.durationMicros shouldBe 2_460_000_000L
         }
+    }
+
+    "con el PC sin responder, la sección le vuelve a preguntar sola a los 30 s, y si ya responde sube lo pendiente" {
+        // 22-10-2026: enchufar el cable, o abrir el servicio en el PC, con Fuerza ya abierta dejaba «El PC no responde»
+        // hasta tocar «Volver a probar».
+        val world = StrengthWorld()
+        world.link.reachable = false
+        world.sessions.put(closedSession("s"))
+        world.files.put("s.lfz", size = 2_000)
+        val vm = world.strengthViewModel()
+
+        vm.onResume()
+
+        vm.uiState.awaitValue { it.pc == PcState.Unreachable }
+        val asked = world.link.hellos.size
+        withClue("queda un reintento esperando, y solo uno") { world.timer.pending shouldBe 1 }
+        world.link.reachable = true
+        world.timer.elapse(StrengthViewModel.RETRY_MILLIS)
+
+        vm.uiState.awaitValue { it.pc == PcState.Responds }
+        world.link.hellos.size shouldBeGreaterThan asked
+        withClue("y con el PC ya respondiendo, sube lo pendiente sin que nadie toque nada") {
+            world.link.uploads shouldContainExactly listOf("s")
+        }
+    }
+
+    "el reintento al PC se cancela al salir de primer plano: fuera de ella no se le pregunta nada" {
+        // Al tocar «Grabar» también se cancela, pero ahí el directo registra sus propias esperas en el mismo
+        // temporizador —reconectar, mirar la batería— y no hay forma de contarlas aparte: lo que lo vigila es la guarda
+        // de `retryLater`, que no pregunta con una grabación en curso.
+        val world = StrengthWorld()
+        world.link.reachable = false
+        val vm = world.strengthViewModel()
+
+        vm.onResume()
+        vm.uiState.awaitValue { it.pc == PcState.Unreachable }
+        world.timer.pending shouldBe 1
+        val asked = world.link.hellos.size
+        vm.onPause()
+
+        withClue("fuera de primer plano no queda nada esperando") { world.timer.pending shouldBe 0 }
+        world.timer.elapse(StrengthViewModel.RETRY_MILLIS)
+        withClue("y aunque pase el plazo, al PC no se le pregunta") { world.link.hellos.size shouldBe asked }
+    }
+
+    "con una subida que el PC todavía analiza, vuelve a pedir su análisis a los 30 s hasta que el PC dice algo" {
+        // 22-10-2026: el registro de una grabación analizada no llegaba hasta salir de Fuerza y volver a entrar.
+        val world = StrengthWorld()
+        world.sessions.put(closedSession("s", uploadState = StrengthUploadState.DONE))
+        world.link.analyses["s"] = FilePassResult.Queued
+        val vm = world.strengthViewModel()
+
+        vm.onResume()
+
+        vm.uiState.awaitValue { it.pc == PcState.Responds }
+        world.link.analysisAsked shouldContainExactly listOf("s")
+        withClue("el PC la tiene en la cola: se le volverá a pedir") { world.timer.pending shouldBe 1 }
+        world.link.analyses["s"] = FilePassResult.Unavailable
+        world.timer.elapse(StrengthViewModel.RETRY_MILLIS)
+
+        world.link.analysisAsked shouldContainExactly listOf("s", "s")
+        withClue("el PC ya dijo que no analiza: no queda nada que esperar") { world.timer.pending shouldBe 0 }
     }
 
     "«Grabar» empieza la sesión, lleva a la grabación, y al salir de la pantalla suelta el encuadre sin parar nada" {

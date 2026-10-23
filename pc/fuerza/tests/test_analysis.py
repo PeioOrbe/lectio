@@ -416,9 +416,11 @@ async def test_the_live_and_the_file_give_the_same_loads(aiohttp_client: Any, tm
     assert ok["state"] == "done"
 
 
-async def test_an_analysis_by_another_analyzer_is_served_as_it_is(aiohttp_client: Any, tmp_path: Path) -> None:
-    # En la C2a no se vuelve a analizar (contrato de la C2a, §7): un `analysis.ok` de otro analizador para el mismo
-    # SHA-256 —el de la C1, sin `load`— se sirve tal cual y no se encola otra vez al arrancar.
+async def test_an_analysis_by_another_analyzer_is_done_again_at_startup(aiohttp_client: Any, tmp_path: Path) -> None:
+    # G863, cerrado el 22-10-2026: un `analysis.ok` de otro analizador para el mismo SHA-256 —el de la C1, sin `load`—
+    # se sirve tal cual hasta que le toca, y al arrancar se vuelve a analizar con el de ahora. Así las grabaciones que
+    # la tableta conserva se analizan otra vez con cada detector mejor. Con el mismo analizador, en cambio, no se
+    # repite: otro arranque no vuelve a pasarla.
     data = recording(2.0)
     folder = tmp_path / "sessions" / SESSION
     folder.mkdir(parents=True)
@@ -430,7 +432,18 @@ async def test_an_analysis_by_another_analyzer_is_served_as_it_is(aiohttp_client
     (folder / "analysis.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
     (folder / "analysis.ok").write_text(json.dumps({"state": "done", "analyzer": old, "sha256": digest}))
     client = await make(aiohttp_client, tmp_path, detector())
-    await asyncio.sleep(0.2)  # lo que tarda el hilo de las pasadas en mirar qué hay sin analizar al arrancar
-    status, body = await analysis(client)
-    assert (status, body["state"], body["analyzer"]) == (200, "done", old)
-    assert not [entry for entry in read_log(tmp_path, SESSION) if entry["event"] == "analysis_started"]
+    body = await finished(client)
+    for _ in range(600):
+        if body["state"] == "done" and body["analyzer"]["id"] == "fuerza-prueba+pega":
+            break
+        await asyncio.sleep(0.02)
+        _, body = await analysis(client)
+    assert body["analyzer"] == {"id": "fuerza-prueba+pega", "thresholdsHash": "h-prueba"}
+    assert [event for event in body["events"] if event["type"] == "progress"]
+    restarted = [entry for entry in read_log(tmp_path, SESSION) if entry["event"] == "analysis_restarted"]
+    assert [entry["previous"] for entry in restarted] == [old]
+    # Otro arranque, con el mismo analizador: ya está, y no se repite.
+    await make(aiohttp_client, tmp_path, detector())
+    await asyncio.sleep(0.2)
+    started = [entry for entry in read_log(tmp_path, SESSION) if entry["event"] == "analysis_started"]
+    assert len(started) == 1

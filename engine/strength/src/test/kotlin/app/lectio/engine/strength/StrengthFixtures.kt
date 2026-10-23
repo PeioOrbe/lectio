@@ -154,6 +154,7 @@ internal object StrengthFixtures {
         turnMicros: Long = startMicros + SECOND,
         endMicros: Long = turnMicros + SECOND,
         velocityCmPerS: Double? = null,
+        rangeCm: Double? = null,
     ): StrengthRepRecord = StrengthRepRecord(
         setId = setId,
         repIndex = repIndex,
@@ -164,7 +165,7 @@ internal object StrengthFixtures {
         bottomReached = bottomReached,
         topReached = topReached,
         meanConcentricVelocityCmPerS = velocityCmPerS,
-        rangeOfMotionCm = null,
+        rangeOfMotionCm = rangeCm,
     )
 
     /** Una duda sobre la serie [setId] de la sesión `"s1"`, contestada o no, con lo detectado y lo respondido. */

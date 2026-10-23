@@ -597,11 +597,19 @@ object VariableDictionary {
         |  sus tres instantes —bajada de `start_micros` a `turn_micros` y subida de `turn_micros` a
         |  `end_micros` en banca y sentadilla, al revés en dominadas—, y una rep es **completa** si
         |  `bottom_reached` y `top_reached` valen 1. Si alguna de las dos está vacía, no se midió, y una
-        |  serie con reps sin medir no dice cuántas fueron completas.
-        |- **La velocidad** (`mean_concentric_velocity_cm_per_s`) la manda el PC, y su escala es el
-        |  diámetro del disco de 20 kg en la imagen. La app solo la enseña en cm/s si la sesión congeló ese
-        |  diámetro —el `diameterMm` del disco de `weightKg` 20 en `cfg_discs`—: sin él no hay escala, y
-        |  el número no se puede leer como cm/s.
+        |  serie con reps sin medir no dice cuántas fueron completas. Desde el 22-10-2026 el detector mide
+        |  `top_reached` en los tres ejercicios (sentadilla: la cadera de vuelta a su altura de pie; banca:
+        |  los brazos extendidos; dominadas: la nariz sobre la línea de las muñecas) y `bottom_reached`
+        |  **solo en dominadas** (los brazos extendidos al final): en banca y sentadilla va siempre vacía,
+        |  porque la barra al pecho y la cadera bajo la rodilla no se ven de frente, así que una serie de
+        |  esos dos ejercicios nunca tiene reps completas en este sentido. Las filas analizadas antes
+        |  llevan las dos vacías.
+        |- **La velocidad y el recorrido** (`mean_concentric_velocity_cm_per_s`, `range_of_motion_cm`) los
+        |  manda el PC, y su escala es el diámetro del disco de 20 kg en los soportes, en la imagen; sin ese
+        |  disco con su diámetro van vacíos, y los centímetros son los del plano de los soportes, no el de
+        |  quien se aparta de ellos. La app solo los enseña si la sesión congeló ese diámetro —el
+        |  `diameterMm` del disco de `weightKg` 20 en `cfg_discs`—: sin él no hay escala, y el número no
+        |  se puede leer como centímetros.
         |
         |### Qué cuenta en un total: las reglas del panel de la app
         |

@@ -191,7 +191,7 @@ válido. Lo que el vídeo diga de sí mismo es cosa del detector (capa C).
 **Público**: no pide token, pero si lo trae dice si vale.
 
 ```json
-{"service": "lectio-fuerza", "protocol": 1, "version": "0.1.0", "authorized": true}
+{"service": "lectio-fuerza", "protocol": 1, "version": "0.2.0", "authorized": true}
 ```
 
 - `authorized` es `true` solo con `Authorization: Bearer <el token del PC>`; sin cabecera, con otro esquema o con
@@ -338,7 +338,12 @@ modo de prueba no la hace: nunca recibe subidas (§2.2).
   primero y el `progress` final el último—, y `analysis.ok`, que está entero y es de la subida con tal SHA-256. Se
   escriben como los clips (`.part`, `fsync`, `os.replace`), `analysis.ok` el último. **Un análisis es de la subida
   cuyo SHA-256 lleva**: otra subida encima lo deja sin valor, y el primer `PUT` que la empieza lo borra (§2.3).
-- Al arrancar, el PC retoma las sesiones que tienen `upload.ok` y no un `analysis.ok` de esa subida.
+- Al arrancar, el PC retoma las sesiones que tienen `upload.ok` y no un `analysis.ok` de esa subida; y detrás de
+  ellas, **las que tienen uno de otro analizador** —otra versión del detector, u otras cifras—, que se vuelven a
+  analizar (22-10-2026; antes, G863). Hasta que le toca, el `GET` de una de esas sirve el análisis que había, que la
+  tableta ya aplicó; al empezar el suyo se quita su `analysis.ok`, así que mientras tanto dice `running`, y al acabar
+  la tableta ve otro analizador y vuelve a pasar la sesión. Así las grabaciones que la tableta conserva —ninguna
+  sesión de un detector sin calibrar es definitiva— se analizan otra vez con cada detector mejor.
 - Los `progress` de la pasada son como los del directo, pero «uno por segundo como mucho» es por **segundo de vídeo**:
   así un mismo fichero da siempre los mismos eventos. Las `rep`, en el mismo orden y con los mismos valores que habría
   mandado el directo de una sola conexión sin huecos (criterio 2 de la fase).
@@ -356,10 +361,10 @@ modo de prueba no la hace: nunca recibe subidas (§2.2).
 
 `reason` es un texto en español para el registro, como el `message` de los errores: la tableta no lo interpreta. Un
 evento de `events` se lee con las mismas reglas que en el directo (§3.4): uno malformado no se usa y la sesión no
-puede ser definitiva. Las `rep` del detector llevan los cuatro atributos de la técnica a `null`. Desde la capa C2a
+puede ser definitiva. Las `rep` del detector llevan de la técnica lo que miden (§3.4) y `null` en lo demás. Desde la capa C2a
 puede haber `load` de la lectura por el grosor (§3.4), con los mismos valores que en el directo de una conexión sin
-huecos; una subida que analizó el detector de la C1 se sigue sirviendo como quedó, sin `load` (la C2a no vuelve a
-analizar nada: un `analysis.ok` vale para su SHA-256 sea cual sea su analizador).
+huecos; una subida que analizó un detector anterior se sirve como quedó hasta que el de ahora la vuelve a analizar,
+cosa que hace al arrancar (arriba).
 
 ---
 
@@ -459,8 +464,10 @@ igual que en el PC: así han entrado los eventos del detector, que vienen a cont
 gráfica, y el modo de prueba (`README.md` §8)— manda además estos cuatro mensajes. Un PC que no analiza no manda
 ninguno, y la tableta se porta como sin ellos. Ninguno es una conclusión sobre la sesión: el PC dice lo que vio, y la
 serie, el ejercicio de cada serie y la carga los decide la tableta (G780). El detector manda `analyzer`, `rep`,
-`progress` y, desde la capa C2a, `load` de la lectura por el grosor; sus `rep` llevan los cuatro atributos de la técnica
-a `null`: no mide la técnica.
+`progress` y, desde la capa C2a, `load` de la lectura por el grosor; sus `rep` llevan de la técnica **lo que el plano
+frontal deja medir** (desde la C2, segunda entrega, 22-10-2026: el recorrido y la velocidad de la subida con la escala
+del disco de 20 kg en los soportes, y si llegó arriba —y abajo, en las dominadas—) y `null` en lo demás: la mide, no
+la juzga (doc. 04 §9.11).
 
 **`analyzer`**, **el primero** de cada conexión que analiza, en cuanto el PC acepta su cabecera: antes de cualquier
 `rep`, `load` o `progress`.
@@ -471,7 +478,7 @@ a `null`: no mide la técnica.
 
 - `id`: qué detector y en qué versión; `thresholdsHash`: con qué umbrales. Los dos, texto no vacío. El del detector
   es `uncalibrated/fuerza-<versión del servicio>+rtmpose-<modelo>+discos-grosor1`
-  (`uncalibrated/fuerza-0.1.0+rtmpose-m-body7-256x192-e48f03d0+discos-grosor1`; el último tramo, desde la capa C2a, dice
+  (`uncalibrated/fuerza-0.2.0+rtmpose-m-body7-256x192-e48f03d0+discos-grosor1`; el último tramo, desde la capa C2a, dice
   con qué lee los discos), en el directo y en la pasada del fichero (§2.5), y su `thresholdsHash`, el SHA-256 de sus
   cifras —las del detector y las del lector de los discos— y de los SHA-256 de sus modelos (`fuerza/config.py`):
   cambiar una cifra o un modelo lo cambia.
@@ -499,10 +506,10 @@ decreciente**, también de una conexión a la siguiente: una persona no hace dos
 | `exercise` | texto o `null` | `"BENCH_PRESS"`, `"SQUAT"` o `"PULL_UP"`; `null` si la postura no encaja en ninguno |
 | `exerciseConfidence` | número de 0 a 1 | la confianza en `exercise`; va también con `null`, aunque entonces no la lea nadie |
 | `confidence` | número de 0 a 1 | la confianza en que fue una rep |
-| `bottomReached` | booleano o `null` | llegó abajo: cadera bajo la rodilla, barra al pecho, brazos extendidos; `null`, sin medir |
-| `topReached` | booleano o `null` | llegó arriba: el bloqueo, o la barbilla sobre la barra; `null`, sin medir |
-| `meanConcentricVelocityCmPerS` | número o `null` | la velocidad media de la subida, en cm/s, con la escala del disco de 20 kg; `null`, sin medir |
-| `rangeOfMotionCm` | número o `null` | el recorrido, en cm; `null`, sin medir |
+| `bottomReached` | booleano o `null` | llegó abajo. **Solo en las dominadas**: los brazos extendidos al final de la rep. En banca y sentadilla, `null`: la barra al pecho y la cadera bajo la rodilla no se ven de frente |
+| `topReached` | booleano o `null` | llegó arriba: en la sentadilla, la cadera de vuelta a su nivel de salida al final de la rep; en la banca, los brazos extendidos al final; en las dominadas, la nariz por encima de la línea de las muñecas en el giro. `null`, sin medir: falta el punto que hace falta, o el ejercicio de la rep no es el de su señal |
+| `meanConcentricVelocityCmPerS` | número o `null` | la velocidad media de la subida —del giro al fin; en las dominadas, del inicio al giro—, en cm/s con un decimal, con la escala del disco de 20 kg en la barra quieta en los soportes: su diámetro de la cabecera sobre la altura en píxeles de sus pilas. `null` sin ese disco con su diámetro, sin una barra vista en los soportes o sin subida medida |
+| `rangeOfMotionCm` | número o `null` | el recorrido —lo que la señal se aleja del inicio al giro: la cadera en la sentadilla, las muñecas en la banca, los hombros en las dominadas—, en cm con un decimal y con la misma escala; `null` sin ella |
 
 **`load`**, una lectura de los discos (`LoadReading`), con la barra quieta en los soportes antes de una serie. La de
 antes, por el color (la de los guiones de la capa D):

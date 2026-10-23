@@ -380,6 +380,24 @@
     <!-- El tempo y la velocidad, los del motor: hacia abajo, y nada si no son de la serie. -->
     <string name="strength_log_tempo">bajada %1$s · subida %2$s</string>
     <string name="strength_log_velocity">%1$s cm/s</string>
+    <!-- El recorrido y las marcas de cada rep y de cada serie (la C2, segunda entrega): lo medido, y «sin medir» en lo
+         que falte. «Arriba» y «abajo» son las dos marcas de una rep; la nota del final dice qué mide cada una. -->
+    <string name="strength_log_range">recorrido %1$s cm</string>
+    <string name="strength_log_velocity_range_unmeasured">velocidad y recorrido sin medir</string>
+    <string name="strength_log_velocity_unmeasured">velocidad sin medir</string>
+    <string name="strength_log_range_unmeasured">recorrido sin medir</string>
+    <string name="strength_log_top_count">arriba %1$d de %2$d</string>
+    <string name="strength_log_bottom_count">abajo %1$d de %2$d</string>
+    <string name="strength_log_top_unmeasured">arriba sin medir</string>
+    <string name="strength_log_bottom_unmeasured">abajo sin medir</string>
+    <string name="strength_log_marks_unmeasured">arriba y abajo sin medir</string>
+    <string name="strength_log_top_yes">arriba sí</string>
+    <string name="strength_log_top_no">arriba no</string>
+    <string name="strength_log_bottom_yes">abajo sí</string>
+    <string name="strength_log_bottom_no">abajo no</string>
+    <string name="strength_log_rep">Rep %1$d</string>
+    <string name="strength_log_show_reps">Reps</string>
+    <string name="strength_log_hide_reps">Ocultar reps</string>
     <string name="strength_log_rest_after">descanso de %1$s detrás</string>
     <string name="strength_log_no_rest_after">sin descanso detrás</string>
     <!-- De dónde sale cada serie: una línea por cosa. -->
@@ -426,7 +444,7 @@
     <string name="strength_log_questions_back">Volver al registro</string>
     <string name="strength_log_correct_note">Lo que corrijas queda apuntado como tuyo, con su hora; lo que detectó el PC no se borra.</string>
     <string name="strength_log_note_rest">El descanso es el que sigue a cada serie, hasta la siguiente.</string>
-    <string name="strength_log_note_front">La profundidad de la sentadilla y la barra al pecho en la banca no se miden de frente: no salen.</string>
+    <string name="strength_log_note_front">Arriba: en la sentadilla, la cadera vuelve a su altura de pie; en la banca, los brazos quedan extendidos; en las dominadas, la nariz pasa de la línea de las muñecas. Abajo, solo en las dominadas: los brazos extendidos al final. La profundidad de la sentadilla y la barra al pecho no se miden de frente. La velocidad y el recorrido se miden con el disco de 20 kg en los soportes como escala; sin su diámetro, quedan sin medir.</string>
     <string name="strength_log_note_clips">Los clips están en el PC: con él apagado, «Ver clip» dice que no responde.</string>
     <string name="strength_log_note_clips_pending">Esta sesión todavía no tiene clips: se le piden al PC la próxima vez que responda con Fuerza abierta.</string>
     <string name="strength_log_note_clips_definitive">Esta sesión no tiene clips: se le piden al PC cuando su registro es definitivo.</string>

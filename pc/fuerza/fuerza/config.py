@@ -100,6 +100,41 @@ class DetectorSettings:
     floor_settle_band: float = 0.1
     floor_settle_share: float = 0.8
     hang_wrists_above: float = 0.5
+    # Colgado también se está **con las manos quietas en una barra por encima de la cabeza**, aunque los pies no se
+    # vean o no se les vea despegar: las muñecas al menos `hang_wrists_above` torsos sobre los hombros (la misma cifra
+    # que impide asentar el suelo colgado) y quietas —menos de `hang_wrist_still` torsos de vaivén, en x y en y—
+    # durante `hang_wrist_still_seconds`. Lo pidieron las dos primeras sesiones reales (22-10-2026): en un rack bajo y
+    # con la cámara en el suelo, los pies cuelgan a ras del borde de la imagen, «pies en el aire» no se cumplía nunca y
+    # de 8 dominadas el detector no vio ninguna. El segundo de quietud deja fuera el salto a la barra, en el que las
+    # muñecas suben con el cuerpo, y la bajada, en la que la sueltan.
+    hang_wrist_still_seconds: float = 1.0
+    hang_wrist_still: float = 0.1
+    # Y se sueltan solo cuando el último punto de las muñecas se aleja más de esto de la mediana del último segundo:
+    # el vaivén de un fotograma a otro de las muñecas en la barra, con la cámara baja, llega a 0,1 torsos, y sin
+    # histéresis las manos se «soltaban» arriba de cada dominada y a mitad del colgado (la primera y la última de las
+    # cuatro de la sesión de 34 s del 22-10-2026 se perdieron por eso). Una mano que suelta la barra baja medio torso o
+    # más en el mismo segundo, y se mira en el acto: un fotograma de retraso ya mete la caída de los hombros en la rep.
+    # El vaivén de agarrar se mide sin el 10 por ciento de cada punta, como los pies.
+    hang_wrist_release: float = 0.3
+    # Una sentadilla se hace con los pies plantados: si durante el ciclo de la cadera un pie se movió más de esto, en
+    # torsos y en x o en y, la cadera bajó y subió andando —sacar la barra del rack y dar los pasos atrás, devolverla,
+    # aterrizar al soltarse de la barra de dominadas— y el ciclo no es una rep. Lo mismo del 22-10-2026: de 33
+    # «sentadillas» del detector, 8 eran eso. Un paso mueve el pie medio torso o más; el vaivén de los puntos y un
+    # talón que se levanta, menos de la mitad de esto. Se mide **sin orden** —el pie de más abajo, el de más arriba, el
+    # de más a la izquierda y el de más a la derecha, fotograma a fotograma—, porque de espaldas el modelo cambia
+    # izquierda y derecha de un fotograma a otro y cada tobillo «se movía» una zancada; sin sus extremos (el 10 por
+    # ciento de cada punta), para que un fotograma con el punto perdido no tire una rep buena; y **solo hasta que la
+    # cadera vuelve a su nivel de salida**: los pasos de después —a dejar la barra, a girarse— son de después de la
+    # rep, y con ellos dentro se perdían sentadillas buenas (las últimas de cada serie, en los vídeos de Mendeley). Al
+    # nivel de salida la cadera no siempre vuelve —quien acaba la serie abriendo los pies se queda más bajo— y esa
+    # última sentadilla se pierde; cortar antes, a la mitad de la subida (`return_fraction`), no la recuperaba (abre
+    # los pies antes) y readmitía dos dips de entrar al encuadre: se queda así, y doc. 04 §9.10 lo cuenta.
+    squat_feet_still: float = 0.2
+    # Un tobillo a menos de esto del borde de la imagen (en fracción del ancho o del alto) no se sabe dónde está: el
+    # pie sale del encuadre y el modelo pone el punto en el borde. No cuenta para la regla de los pies plantados; sin
+    # tobillos que cuenten, la rep cuenta. Las dos primeras sesiones reales, con la cámara en el suelo, tenían los pies
+    # ahí, y la regla tiraba las 25 sentadillas.
+    frame_edge: float = 0.03
     # El ejercicio en curso cambia cuando esta fracción de la última ventana de fotogramas dice otro: un fotograma mal
     # clasificado no corta una serie.
     label_window_seconds: float = 1.0
@@ -130,6 +165,26 @@ class DetectorSettings:
     # La confianza de una rep es entera cuando su recorrido es esta cantidad de veces el mínimo, y la mitad en el
     # mínimo.
     confident_amplitude_ratio: float = 2.0
+    # --- La técnica como medida (la C2, segunda entrega, 22-10-2026; doc. 04 §9.11): de cada rep, lo que el plano
+    # frontal deja ver, y «sin medir» (null) lo demás. Ninguna de estas cifras está calibrada con una sesión real:
+    # las dos primeras no traen el diámetro de los discos, así que no dan centímetros, y la tercera, con la cámara
+    # a la altura de la cadera, es la que las valida.
+    # `topReached` en la sentadilla: al final de la rep la cadera ha vuelto a menos de esto —en torsos, con la
+    # escala del inicio de la rep— de su nivel de salida, el de pie de antes de bajar. Un bloqueo que se queda a
+    # medias deja la cadera más baja; el vaivén de los puntos y la banda del reposo (`start_band`), menos de la
+    # mitad.
+    squat_top_band: float = 0.1
+    # `topReached` en la banca y `bottomReached` en las dominadas: los brazos extendidos, cuando la distancia del
+    # hombro a la muñeca es al menos esta fracción de la suma de los dos tramos (hombro–codo y codo–muñeca). Un
+    # brazo recto da 1 desde cualquier punto de vista; uno doblado, menos, salvo que se doble hacia la cámara.
+    arm_straight_ratio: float = 0.95
+    # `topReached` en las dominadas: en el giro, la nariz por encima de la línea de las muñecas al menos esto, en
+    # torsos (0: la nariz a la altura de las muñecas, que con la barbilla sobre la barra ya se cumple).
+    pullup_nose_margin: float = 0.0
+    # Cada instante de una rep —el inicio, el giro y el fin— se lee en la mediana de los fotogramas a esta distancia
+    # del suyo (uno a cada lado: tres), para que un punto perdido en un fotograma no decida una marca ni un
+    # recorrido.
+    mark_frames: int = 1
 
     def min_amplitude(self, exercise: str) -> float:
         return {

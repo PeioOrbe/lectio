@@ -239,6 +239,83 @@ class SessionLogTest : StringSpec({
         }
     }
 
+    "cada rep lleva su velocidad y su recorrido solo con la escala; la serie, la media del recorrido y sus marcas" {
+        // La C2, segunda entrega: de frente, abajo se mide solo en las dominadas, así que una sentadilla no dice nunca
+        // «N completas», y sí cuántas llegaron arriba; una rep sin una marca deja esa cuenta sin decir.
+        val sets = listOf(
+            set(0, repCount = 3, startMicros = 0),
+            set(
+                1,
+                exercise = pullUp,
+                repCount = 2,
+                loadKg = null,
+                loadOrigin = LoadOrigin.BODY_WEIGHT,
+                startMicros = 100 * SECOND,
+            ),
+        )
+        val squats = listOf(
+            repRecord(null, true, setId = "s1-0", velocityCmPerS = 40.0, rangeCm = 50.0),
+            repRecord(
+                null,
+                true,
+                setId = "s1-0",
+                repIndex = 1,
+                startMicros = 3 * SECOND,
+                velocityCmPerS = 42.0,
+                rangeCm = 52.0,
+            ),
+            repRecord(
+                null,
+                false,
+                setId = "s1-0",
+                repIndex = 2,
+                startMicros = 6 * SECOND,
+                velocityCmPerS = 38.0,
+                rangeCm = 48.0,
+            ),
+        )
+        val pullUps = listOf(
+            repRecord(true, true, setId = "s1-1", startMicros = 100 * SECOND),
+            repRecord(true, null, setId = "s1-1", repIndex = 1, startMicros = 103 * SECOND),
+        )
+        val squat = log(sets, squats + pullUps, session = scaled).row("s1-0")
+        squat.reps.map { it.velocityCmPerS } shouldBe listOf(40.0, 42.0, 38.0)
+        squat.reps.map { it.rangeOfMotionCm } shouldBe listOf(50.0, 52.0, 48.0)
+        squat.meanRangeOfMotionCm.shouldNotBeNull() shouldBe (50.0 plusOrMinus 1e-9)
+        squat.topReachedCount shouldBe 2
+        squat.bottomReachedCount.shouldBeNull()
+        squat.fullRangeCount.shouldBeNull()
+        val pull = log(sets, squats + pullUps, session = scaled).row("s1-1")
+        pull.bottomReachedCount shouldBe 2
+        pull.topReachedCount.shouldBeNull()
+        pull.fullRangeCount.shouldBeNull()
+        pull.meanRangeOfMotionCm.shouldBeNull()
+        pull.reps.map { it.rangeOfMotionCm } shouldBe listOf(null, null)
+        withClue("sin la escala congelada, ninguna rep dice centímetros, y las marcas siguen") {
+            val unscaled = log(sets, squats + pullUps).row("s1-0")
+            unscaled.reps.forEach { rep ->
+                rep.velocityCmPerS.shouldBeNull()
+                rep.rangeOfMotionCm.shouldBeNull()
+            }
+            unscaled.meanRangeOfMotionCm.shouldBeNull()
+            unscaled.topReachedCount shouldBe 2
+        }
+        withClue("con una rep sin recorrido, la serie no da media; las demás reps sí dicen el suyo") {
+            val holed = squats.map { if (it.repIndex == 1) it.copy(rangeOfMotionCm = null) else it }
+            val partial = log(sets, holed + pullUps, session = scaled).row("s1-0")
+            partial.meanRangeOfMotionCm.shouldBeNull()
+            partial.reps.map { it.rangeOfMotionCm } shouldBe listOf(50.0, null, 48.0)
+        }
+        withClue("corregida de 3 a 4, las reps no son la serie: nada por serie, y cada rep sigue diciendo lo suyo") {
+            val corrected = sets[0].copy(repCount = 4, repCountOrigin = FieldOrigin.CORRECTED)
+            val row = log(listOf(corrected), squats, session = scaled).row("s1-0")
+            row.topReachedCount.shouldBeNull()
+            row.bottomReachedCount.shouldBeNull()
+            row.meanRangeOfMotionCm.shouldBeNull()
+            row.reps.map { it.rangeOfMotionCm } shouldBe listOf(50.0, 52.0, 48.0)
+        }
+    }
+
     "cómo se contestó cada duda, ya leída; las de una serie que no está, aparte; las de otra sesión, fuera" {
         val sets = listOf(set(0, startMicros = 0), set(1, startMicros = 100 * SECOND))
         val corrected =
