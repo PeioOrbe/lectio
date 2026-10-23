@@ -139,7 +139,10 @@ class LocalHeuristicGenerator(private val profile: LanguageProfile = SpanishProf
         // Los dos tipos de DETAIL cubren además el hueco de INFERENCE y RETENTION, que este
         // generador no intenta (docs/06 §3.2). Por eso se piden hasta completar `spec.count`.
         val detailWanted = spec.count - mainIdea.size + OVERDRAFT
-        val cloze = ClozeGenerator.generate(draftWith(CLOZE_SALT), detailWanted)
+        // Las frases que los ítems literales y de orden enseñan enteras, antes del cloze en el cuestionario,
+        // no se preguntan con hueco: la respuesta estaría dos preguntas más arriba (G912).
+        val shown = sentencesTouched(prepared.sentences, literal + causal)
+        val cloze = ClozeGenerator.generate(draftWith(CLOZE_SALT), detailWanted, avoid = shown)
         val decoy = DecoyDetailGenerator.generate(draftWith(DECOY_SALT), detailWanted)
         val trap = TrapGenerator.generate(draftWith(TRAP_SALT))
 
@@ -147,6 +150,21 @@ class LocalHeuristicGenerator(private val profile: LanguageProfile = SpanishProf
         // los primeros. La idea principal va detrás de todo porque es el tipo más frágil.
         return literal + causal + cloze + decoy + mainIdea + listOfNotNull(trap)
     }
+
+    /** Los índices de las frases de [sentences] que algún ítem de [items] cita por sus offsets. */
+    private fun sentencesTouched(
+        sentences: List<Sentence>,
+        items: List<GeneratedQuestion>,
+    ): Set<Int> = sentences
+        .filter { sentence ->
+            items.any { item ->
+                val start = item.sourceCharStart
+                val end = item.sourceCharEnd
+                start != null && end != null && sentence.start < end && start < sentence.end
+            }
+        }
+        .map { it.index }
+        .toSet()
 
     /**
      * Lo que se pidió y no se pudo dar. Es lo que declara docs/06 §3.2, y la razón de que exista
@@ -200,8 +218,13 @@ class LocalHeuristicGenerator(private val profile: LanguageProfile = SpanishProf
     companion object {
         const val ID = GeneratorIds.LOCAL_HEURISTIC
 
-        /** Sube cuando cambia lo que genera: un conjunto guardado se sabe entonces de antes. */
-        const val VERSION = "LOCAL_1"
+        /**
+         * Sube cuando cambia lo que genera: un conjunto guardado se sabe entonces de antes. La **2**
+         * (23-10-2026, G910–G912): el cloze elige distractores de la misma forma y clase que la palabra
+         * oculta, no pregunta por palabras de gramática ni con mayúscula, y el cloze y la frase alterada
+         * empiezan por las frases más centrales.
+         */
+        const val VERSION = "LOCAL_2"
 
         /**
          * Suelo de ítems que puntúan por debajo del cual el bloque sale **«sin medir»**

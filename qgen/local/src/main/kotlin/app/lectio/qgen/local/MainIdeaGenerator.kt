@@ -3,13 +3,12 @@ package app.lectio.qgen.local
 import app.lectio.core.model.QuestionType
 import app.lectio.qgen.api.GeneratedQuestion
 import kotlin.math.abs
-import kotlin.math.ln
 
 /**
  * **5. Idea principal por centralidad** (MAIN_IDEA, docs/06 §3.1).
  *
- * TextRank sobre las frases del segmento: un grafo cuyas aristas son el solapamiento léxico
- * ponderado por frecuencia inversa. La frase más central es la respuesta; los distractores son
+ * TextRank sobre las frases del segmento ([Centrality]): un grafo cuyas aristas son el solapamiento
+ * léxico ponderado por frecuencia inversa. La frase más central es la respuesta; los distractores son
  * frases centrales de **otros párrafos** —plausibles pero no principales— o una periférica del
  * mismo párrafo.
  *
@@ -29,12 +28,6 @@ internal object MainIdeaGenerator {
     /** Una frase de menos palabras no resume nada, por central que sea. */
     private const val MIN_WORDS = 6
 
-    private const val DAMPING = 0.85
-    private const val ITERATIONS = 30
-
-    /** Por debajo de esto dos dobles son el mismo número con otro redondeo. */
-    private const val EPSILON = 1e-9
-
     fun generate(
         draft: Draft,
         count: Int,
@@ -42,7 +35,7 @@ internal object MainIdeaGenerator {
         val usable = draft.sentences.filter { it.wordCount >= MIN_WORDS }
         if (usable.size < MIN_SENTENCES || count <= 0) return emptyList()
 
-        val ranked = usable.zip(textRank(draft, usable)).sortedByDescending { it.second }
+        val ranked = usable.zip(Centrality.scores(draft, usable)).sortedByDescending { it.second }
         val best = ranked.first().first
         val correct = draft.displayOf(best)
 
@@ -91,51 +84,5 @@ internal object MainIdeaGenerator {
             .map { draft.displayOf(it) }
             .distinct()
             .take(draft.distractorCount)
-    }
-
-    /**
-     * TextRank. El peso de una arista es el solapamiento de palabras de contenido entre dos
-     * frases, cada palabra ponderada por el logaritmo inverso de cuántas frases la contienen: sin
-     * eso, la palabra del título aparece en todas y todas las aristas pesan lo mismo.
-     */
-    private fun textRank(
-        draft: Draft,
-        sentences: List<Sentence>,
-    ): List<Double> {
-        val words = sentences.map { it.contentWords(draft.source).toSet() }
-        val idf = inverseFrequency(words)
-        val n = sentences.size
-
-        val weights = Array(n) { i -> DoubleArray(n) { j -> if (i == j) 0.0 else overlap(words[i], words[j], idf) } }
-        val outgoing = DoubleArray(n) { i -> weights[i].sum() }
-
-        var score = DoubleArray(n) { 1.0 / n }
-        repeat(ITERATIONS) {
-            val next = DoubleArray(n) { i ->
-                val incoming = (0 until n).sumOf { j ->
-                    if (outgoing[j] == 0.0) 0.0 else weights[j][i] / outgoing[j] * score[j]
-                }
-                (1 - DAMPING) / n + DAMPING * incoming
-            }
-            score = next
-        }
-        return score.toList()
-    }
-
-    private fun inverseFrequency(words: List<Set<String>>): Map<String, Double> {
-        val documents = words.size.toDouble()
-        return words.flatten().groupingBy { it }.eachCount()
-            .mapValues { (_, count) -> ln(documents / count) + 1.0 }
-    }
-
-    private fun overlap(
-        a: Set<String>,
-        b: Set<String>,
-        idf: Map<String, Double>,
-    ): Double {
-        val shared = a.intersect(b).sumOf { idf[it] ?: 1.0 }
-        // Normalizar por el tamaño evita que las frases largas ganen por ser largas.
-        val size = ln(a.size + 1.0) + ln(b.size + 1.0)
-        return if (abs(size) < EPSILON) 0.0 else shared / size
     }
 }

@@ -98,6 +98,20 @@ internal data class Draft(
     /** Distractores por ítem: uno menos que opciones, porque una de ellas es la correcta. */
     val distractorCount: Int get() = optionCount - 1
 
+    /**
+     * La centralidad de cada frase ([Centrality]), por su índice en [sentences]: con ella el cloze y la
+     * frase alterada preguntan primero por las frases que llevan el grueso de lo que el trozo dice (G912).
+     * Se calcula una vez por borrador, la primera vez que alguien la pide.
+     */
+    val centrality: List<Double> by lazy { Centrality.scores(this, sentences) }
+
+    /**
+     * [candidates] de la más central a la menos; los empates, en el orden que decida [random], para que
+     * dos frases igual de centrales no salgan siempre en el orden del texto.
+     */
+    fun byCentrality(candidates: List<Sentence>): List<Sentence> =
+        candidates.shuffled(random).sortedByDescending { centrality[it.index] }
+
     fun textOf(sentence: Sentence): String = sentence.text(source)
 
     fun displayOf(sentence: Sentence): String = sentence.display(source)

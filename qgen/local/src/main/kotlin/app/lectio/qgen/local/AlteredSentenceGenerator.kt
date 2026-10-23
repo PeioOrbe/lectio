@@ -30,9 +30,9 @@ internal object AlteredSentenceGenerator {
         count: Int,
     ): List<GeneratedQuestion> {
         val entities = properNounsOf(draft)
-        return draft.sentences
-            .filter { it.wordCount in MIN_WORDS..MAX_WORDS }
-            .shuffled(draft.random)
+        // las frases más centrales primero (G912): el ítem literal pregunta por lo que el trozo dice, no por
+        // una frase cualquiera; los empates y el resto del sorteo, con la semilla
+        return draft.byCentrality(draft.sentences.filter { it.wordCount in MIN_WORDS..MAX_WORDS })
             .mapNotNull { one(draft, it, entities) }
             .take(count)
     }
