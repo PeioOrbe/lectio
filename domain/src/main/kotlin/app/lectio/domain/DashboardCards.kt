@@ -4,7 +4,6 @@ import app.lectio.core.model.AdaptiveBucket
 import app.lectio.core.model.AdaptiveStateRecord
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillType
-import app.lectio.core.model.EyeDistanceMethod
 import app.lectio.core.model.FatigueReportRecord
 import app.lectio.core.model.ReadingMode
 import app.lectio.core.model.SessionOrigin
@@ -13,8 +12,8 @@ import app.lectio.core.model.UserProfileRecord
 import app.lectio.core.model.coherent
 import app.lectio.engine.adaptive.AdaptiveConfig
 import app.lectio.engine.adaptive.PsychometricFit
+import app.lectio.engine.drills.DrillConfig
 import app.lectio.engine.drills.staircase.Censoring
-import app.lectio.engine.drills.staircase.ParameterUnit
 import java.time.Instant
 import kotlin.math.floor
 import kotlin.math.min
@@ -890,6 +889,10 @@ data class EffectiveSpeedPoint(
  *   distintos miden tareas distintas y no van en la misma serie (docs/04 §8.1).
  * @property otherEyeDistance cuenta y es del mismo nivel, y su umbral son **grados medidos con otro método
  *   de distancia** (docs/04 §8): tampoco se comparan.
+ * @property otherStimuli cuenta, es del mismo nivel y del mismo método, y se hizo con **otros estímulos**
+ *   (`DrillProgress.sameStimuli`): una versión de los generadores cambió entre las dos lo que ese ejercicio
+ *   enseña o pregunta —la 2 hizo parecidas las falsas de cuatro ejercicios y de «¿cuál no salió?»—, así que
+ *   su umbral es de otra tarea y no va en la serie (docs/04 §8.1).
  * @property withoutThreshold entra en la serie y **no dejó umbral**: pocas reversiones
  *   (`drill_result.thresholdEstimate` nulo). No es un 0 ni un extremo de la rejilla: es «sin medir».
  * @property unreadableUnit entra en la serie y su umbral está en **unidades de otra versión** del motor, así
@@ -900,32 +903,34 @@ data class LeftOutPasses(
     val stoppedByFlagged: Int = 0,
     val otherLevel: Int = 0,
     val otherEyeDistance: Int = 0,
+    val otherStimuli: Int = 0,
     val withoutThreshold: Int = 0,
     val unreadableUnit: Int = 0,
 ) {
     val total: Int
-        get() = timingNotValid + stoppedByFlagged + otherLevel + otherEyeDistance +
+        get() = timingNotValid + stoppedByFlagged + otherLevel + otherEyeDistance + otherStimuli +
             withoutThreshold + unreadableUnit
 
     val isEmpty: Boolean get() = total == 0
 
     companion object {
         /**
-         * Lo que [history] —las pasadas de **un** ejercicio— deja fuera de la serie de [level] medida con
-         * [method], que son los de su última pasada que cuenta. Sin ninguna que cuente, [level] es null y
-         * todas caen en los dos primeros motivos, que es justo lo que significa.
+         * Lo que [history] —las pasadas de **un** ejercicio— deja fuera de la serie de [reference], su última
+         * pasada que cuenta, cuyo nivel, método de distancia y estímulos fijan la serie. Sin ninguna que
+         * cuente, [reference] es null y todas caen en los dos primeros motivos, que es justo lo que significa.
          */
         fun of(
             history: List<DrillResultRecord>,
-            level: Int?,
-            method: EyeDistanceMethod?,
+            reference: DrillResultRecord?,
         ): LeftOutPasses {
-            val why = history.mapNotNull { whyLeftOut(it, level, method) }
+            val config = reference?.let(DrillProgress::configOf)
+            val why = history.mapNotNull { whyLeftOut(it, reference, config) }
             return LeftOutPasses(
                 timingNotValid = why.count { it == PassOmission.TIMING_NOT_VALID },
                 stoppedByFlagged = why.count { it == PassOmission.STOPPED_BY_FLAGGED },
                 otherLevel = why.count { it == PassOmission.OTHER_LEVEL },
                 otherEyeDistance = why.count { it == PassOmission.OTHER_EYE_DISTANCE },
+                otherStimuli = why.count { it == PassOmission.OTHER_STIMULI },
                 withoutThreshold = why.count { it == PassOmission.WITHOUT_THRESHOLD },
                 unreadableUnit = why.count { it == PassOmission.UNREADABLE_UNIT },
             )
@@ -939,18 +944,17 @@ data class LeftOutPasses(
          */
         private fun whyLeftOut(
             record: DrillResultRecord,
-            level: Int?,
-            method: EyeDistanceMethod?,
+            reference: DrillResultRecord?,
+            referenceConfig: DrillConfig?,
         ): PassOmission? {
             val outcome = DrillProgress.outcomeOf(record)
             val threshold = DrillProgress.thresholdOf(record)
             return when {
                 !outcome.timingValid -> PassOmission.TIMING_NOT_VALID
                 outcome.tooManyFlagged -> PassOmission.STOPPED_BY_FLAGGED
-                record.level != level -> PassOmission.OTHER_LEVEL
-                record.thresholdUnit == ParameterUnit.DEGREES.name && record.eyeDistanceMethod != method ->
-                    PassOmission.OTHER_EYE_DISTANCE
-
+                reference == null || record.level != reference.level -> PassOmission.OTHER_LEVEL
+                !DrillProgress.sameDistanceMethod(record, reference) -> PassOmission.OTHER_EYE_DISTANCE
+                !DrillProgress.sameStimuli(record, reference, referenceConfig) -> PassOmission.OTHER_STIMULI
                 threshold == null -> PassOmission.UNREADABLE_UNIT
                 threshold.value == null -> PassOmission.WITHOUT_THRESHOLD
                 else -> null
@@ -965,6 +969,7 @@ private enum class PassOmission {
     STOPPED_BY_FLAGGED,
     OTHER_LEVEL,
     OTHER_EYE_DISTANCE,
+    OTHER_STIMULI,
     WITHOUT_THRESHOLD,
     UNREADABLE_UNIT,
 }
@@ -1069,9 +1074,9 @@ class ObserveDrillCards(
  * La tarjeta de un ejercicio con [history] en orden cronológico y las lecturas medidas del historial.
  *
  * El nivel y la serie comparable los decide el motor, no esta función: `DrillProgress.series` deja las
- * pasadas del mismo nivel, con el mismo método de distancia si el umbral son grados, y solo las que
- * cuentan. Un umbral que no se puede leer —una unidad de otra versión— no entra en la serie en vez de
- * entrar con un valor cualquiera.
+ * pasadas del mismo nivel, con el mismo método de distancia si el umbral son grados, hechas con los mismos
+ * estímulos, y solo las que cuentan. Un umbral que no se puede leer —una unidad de otra versión— no entra en
+ * la serie en vez de entrar con un valor cualquiera.
  */
 fun drillCardOf(
     type: DrillType,
@@ -1082,7 +1087,7 @@ fun drillCardOf(
     // ([DrillCard.passes]) y lo que deja fuera con su motivo describen las mismas pasadas.
     val own = history.filter { it.drillType == type }
     val last = own.lastOrNull { DrillProgress.outcomeOf(it).counts }
-    val series = last?.let { DrillProgress.series(own, type, it.level, it.eyeDistanceMethod) }.orEmpty()
+    val series = last?.let { DrillProgress.series(own, it) }.orEmpty()
     val thresholds = series.mapNotNull { thresholdPointOf(it) }
     val from = thresholds.firstOrNull()?.at
     val to = thresholds.lastOrNull()?.at
@@ -1098,7 +1103,7 @@ fun drillCardOf(
         thresholds = thresholds,
         reading = score.readings.map { EffectiveSpeedPoint(it.context.at, it.effectiveWpm, it.comprehensionRaw) },
         trend = DashboardTrend.of(thresholds.filterNot { it.isLimit }.map { it.value }),
-        leftOut = LeftOutPasses.of(own, last?.level, last?.eyeDistanceMethod),
+        leftOut = LeftOutPasses.of(own, last),
         passesWithPowerSave = own.count { it.powerSaveActive },
         scoreFormulaId = score.formulaId,
         otherScoreFormula = score.otherFormula,

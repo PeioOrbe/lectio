@@ -21,7 +21,8 @@ import app.lectio.engine.drills.levels.DrillLevels
  *   ensayos marcados (`PassOutcome.counts`)—, con el nivel en que se midió: los umbrales de niveles
  *   distintos no se comparan (docs/04 §8.1). null si ninguna cuenta.
  * @property measures los umbrales que se comparan con el último y son una medida: de pasadas del mismo
- *   nivel, con el mismo método de distancia si son grados, que cuentan (`DrillProgress.series`), y ni
+ *   nivel, con el mismo método de distancia si son grados y los mismos estímulos, que cuentan
+ *   (`DrillProgress.series`), y ni
  *   «sin umbral» ni un límite censurado, que no son un número.
  * @property trend la recta ajustada a esos umbrales, solo si son [MIN_TREND_POINTS] o más (docs/07 §8.3).
  */
@@ -79,7 +80,7 @@ private fun drillStatOf(
     history: List<DrillResultRecord>,
 ): DrillStat {
     val last = history.lastOrNull { DrillProgress.outcomeOf(it).counts }
-    val series = last?.let { DrillProgress.series(history, type, it.level, it.eyeDistanceMethod) }.orEmpty()
+    val series = last?.let { DrillProgress.series(history, it) }.orEmpty()
     val measures = series.mapNotNull { DrillThresholdLabel.of(it) }.filter { it.isMeasure }.mapNotNull { it.value }
     return DrillStat(
         type = type,

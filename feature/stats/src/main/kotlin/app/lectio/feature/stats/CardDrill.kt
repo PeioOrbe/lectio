@@ -191,6 +191,7 @@ private fun LeftOutPassesNote(card: DrillCard) {
                 leftOut.stoppedByFlagged,
                 leftOut.otherLevel,
                 leftOut.otherEyeDistance,
+                leftOut.otherStimuli,
                 leftOut.withoutThreshold,
                 leftOut.unreadableUnit,
             ),

@@ -17,6 +17,7 @@ import app.lectio.core.model.TextGenre
 import app.lectio.core.model.UserPreferences
 import app.lectio.domain.ConventionalColumns
 import app.lectio.domain.conventionalPage
+import app.lectio.engine.drills.DrillConfig
 import app.lectio.engine.drills.staircase.Censoring
 import app.lectio.engine.drills.staircase.ParameterUnit
 import app.lectio.engine.metrics.ScoreFormula
@@ -213,7 +214,8 @@ internal object StatsFixtures {
         timingValid: Boolean = true,
     ) = DrillResultRecord(
         id = "$type-$minutes", sessionId = null, stepIndex = null, drillType = type, level = level, seed = minutes,
-        wordPoolId = "freq-es-50k", configJson = "{}", frameNanos = 16_666_667, displayRefreshHz = 60f,
+        wordPoolId = "freq-es-50k", configJson = DrillConfig.defaultFor(type, level).toJson(),
+        frameNanos = 16_666_667, displayRefreshHz = 60f,
         deviceModel = "test", appVersionCode = 1, fixationFrames = 30, maskFrames = 6, trialCount = 50,
         correctCount = 40, staircaseTrialCount = 50, staircaseCorrectCount = 40, flaggedCount = 0,
         meanResponseMillis = 900.0, thresholdEstimate = value,

@@ -32,7 +32,7 @@ internal object SummaryMapping {
         val driving = counted.filter { it.drivesStaircase }
         val left = counted.filter { it.side == Side.LEFT.name }
         val flagged = pass.trials.filter { it.flagged }
-        val comparable = DrillProgress.series(history, type, pass.level, saved.eyeDistanceMethod)
+        val comparable = DrillProgress.series(history, saved)
         return DrillRunUiState.Summary(
             type = type,
             levelName = DrillLevels.name(type, pass.level),

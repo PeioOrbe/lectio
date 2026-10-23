@@ -3,6 +3,7 @@ package app.lectio.domain
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillType
 import app.lectio.core.model.EyeDistanceMethod
+import app.lectio.engine.drills.DrillConfig
 import app.lectio.engine.drills.field.Side
 import app.lectio.engine.drills.levels.DrillLevelVerdict
 import app.lectio.engine.drills.staircase.Censoring
@@ -21,8 +22,8 @@ import java.time.ZoneOffset
 
 /**
  * El nivel de un ejercicio sale de su historial con la regla del motor (docs/07 §4, docs/04 §8.1), y la
- * serie de umbrales solo junta lo comparable: el mismo nivel, el mismo método de distancia y lo que midió
- * lo pedido.
+ * serie de umbrales solo junta lo comparable: el mismo nivel, el mismo método de distancia, los mismos
+ * estímulos y lo que midió lo pedido.
  */
 class DrillProgressTest : StringSpec({
     val device = DeviceContext("test", 1, 60f, powerSaveActive = false)
@@ -137,12 +138,26 @@ class DrillProgressTest : StringSpec({
         val otherMethod = a.copy(id = "cam", eyeDistanceMethod = EyeDistanceMethod.FRONT_CAMERA)
         val invalid = b.copy(id = "inv", timingValid = false)
         val flagged = b.copy(id = "flg", stopReason = "TOO_MANY_FLAGGED")
-        DrillProgress.series(
-            listOf(a, otherLevel, otherMethod, b, invalid, flagged),
-            DrillType.VISUAL_FIELD,
-            level = 1,
-            method = EyeDistanceMethod.USER_ENTERED,
-        ).map { it.id } shouldBe listOf(a.id, b.id)
+        DrillProgress.series(listOf(a, otherLevel, otherMethod, b, invalid, flagged), b).map { it.id } shouldBe
+            listOf(a.id, b.id)
+    }
+
+    "una pasada hecha con otros estímulos queda fuera de la serie, y una de otra versión que no los cambió, no" {
+        // la versión 2 de los generadores cambió las falsas del campo visual: sus umbrales de la 1 son de otra tarea
+        val field = saved(DrillRuns.run(DrillType.VISUAL_FIELD))
+        val fieldV1 = field.copy(id = "v1", configJson = withGeneratorVersion(field, 1))
+        DrillProgress.series(listOf(fieldV1, field), field).map { it.id } shouldBe listOf(field.id)
+        // y al revés: la referencia manda, y se compara siempre consigo misma
+        DrillProgress.series(listOf(fieldV1, field), fieldV1).map { it.id } shouldBe listOf(fieldV1.id)
+        // el flash de números no cambió en la 2: su serie sigue entera
+        val numbers = saved(DrillRuns.run(DrillType.NUMBER_FLASH))
+        val numbersV1 = numbers.copy(id = "n1", configJson = withGeneratorVersion(numbers, 1))
+        DrillProgress.series(listOf(numbersV1, numbers), numbers).map { it.id } shouldBe
+            listOf(numbersV1.id, numbers.id)
+        // una configuración que no se puede leer no se compara con nadie, salvo consigo misma
+        val broken = field.copy(id = "broken", configJson = "{")
+        DrillProgress.series(listOf(broken, field), field).map { it.id } shouldBe listOf(field.id)
+        DrillProgress.series(listOf(broken, field), broken).map { it.id } shouldBe listOf(broken.id)
     }
 
     "en las columnas el método de distancia no parte la serie: su umbral es un ritmo, no unos grados" {
@@ -151,20 +166,19 @@ class DrillProgressTest : StringSpec({
         withDistance.eyeDistanceMethod shouldBe EyeDistanceMethod.USER_ENTERED
         val without = saved(DrillRuns.run(DrillType.COLUMN_SWITCH, seed = 4L, geometry = null))
         without.eyeDistanceMethod.shouldBeNull()
-        DrillProgress.series(
-            listOf(without, withDistance),
-            DrillType.COLUMN_SWITCH,
-            level = 1,
-            method = EyeDistanceMethod.USER_ENTERED,
-        ).map { it.id } shouldBe listOf(without.id, withDistance.id)
+        DrillProgress.series(listOf(without, withDistance), withDistance).map { it.id } shouldBe
+            listOf(without.id, withDistance.id)
         // en el campo visual, en cambio, sí: sus grados dependen de la distancia y de cómo se obtuvo
         val field = saved(DrillRuns.run(DrillType.VISUAL_FIELD))
         val fieldCamera = field.copy(id = "cam", eyeDistanceMethod = EyeDistanceMethod.FRONT_CAMERA)
-        DrillProgress.series(
-            listOf(field, fieldCamera),
-            DrillType.VISUAL_FIELD,
-            level = 1,
-            method = EyeDistanceMethod.FRONT_CAMERA,
-        ).map { it.id } shouldBe listOf("cam")
+        DrillProgress.series(listOf(field, fieldCamera), fieldCamera).map { it.id } shouldBe listOf("cam")
     }
-})
+}) {
+    private companion object {
+        /** El `configJson` de [record] como si la pasada fuera de la versión [version] de los generadores. */
+        fun withGeneratorVersion(
+            record: DrillResultRecord,
+            version: Int,
+        ): String = DrillConfig.fromJson(record.configJson).copy(generatorVersion = version).toJson()
+    }
+}

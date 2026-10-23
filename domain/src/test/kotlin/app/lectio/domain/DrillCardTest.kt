@@ -2,7 +2,9 @@ package app.lectio.domain
 
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillType
+import app.lectio.engine.drills.DrillConfig
 import app.lectio.engine.drills.staircase.Censoring
+import app.lectio.engine.drills.staircase.ParameterUnit
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -22,6 +24,31 @@ import kotlinx.coroutines.test.runTest
  * enseñaba ni un umbral y no decía por qué, que es el silencio que docs/07 §8.3 prohíbe.
  */
 class DrillCardTest : StringSpec({
+
+    "una pasada hecha con otros estímulos se cuenta fuera, con su motivo, y una de otra versión igual no" {
+        runTest {
+            val base = measured()
+            // el flash de números no cambió en la versión 2 de los generadores: la de la 1 sigue en la serie
+            val oldButSame = base.copy(id = "v1", configJson = withGeneratorVersion(base, 1))
+            val numbers = drillCardOf(DrillType.NUMBER_FLASH, listOf(oldButSame, base), readings = emptyList())
+            numbers.thresholds.size shouldBe 2
+            numbers.leftOut.otherStimuli shouldBe 0
+            // el campo visual sí: sus falsas son otras desde la 2, y el umbral de la 1 es de otra tarea
+            val fieldConfig = DrillConfig.defaultFor(DrillType.VISUAL_FIELD, 1, DrillRuns.PHONE)
+            val field = base.copy(
+                drillType = DrillType.VISUAL_FIELD,
+                configJson = fieldConfig.toJson(),
+                thresholdUnit = ParameterUnit.DEGREES.name,
+                thresholdMillis = null,
+            )
+            val fieldV1 = field.copy(id = "fv1", configJson = fieldConfig.copy(generatorVersion = 1).toJson())
+            val card = drillCardOf(DrillType.VISUAL_FIELD, listOf(fieldV1, field), readings = emptyList())
+            card.thresholds.size shouldBe 1
+            card.leftOut.otherStimuli shouldBe 1
+            card.leftOut.total shouldBe 1
+            card.passes shouldBe card.thresholds.size + card.leftOut.total
+        }
+    }
 
     "la tarjeta dice cuántas pasadas deja fuera y por qué, y los recuentos cuadran" {
         runTest {
@@ -107,3 +134,9 @@ private suspend fun measured(): DrillResultRecord {
 
 /** Un umbral cualquiera dentro de la rejilla: lo que se comprueba es el recuento, no el número. */
 private const val THRESHOLD = 4.0
+
+/** El `configJson` de [record] como si la pasada fuera de la versión [version] de los generadores. */
+private fun withGeneratorVersion(
+    record: DrillResultRecord,
+    version: Int,
+): String = DrillConfig.fromJson(record.configJson).copy(generatorVersion = version).toJson()

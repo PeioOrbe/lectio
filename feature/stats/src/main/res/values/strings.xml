@@ -267,7 +267,7 @@
     <string name="stats_card_drill_no_reading">Ninguna lectura medida cae en el periodo de la serie: la segunda serie está vacía, y eso no es una velocidad de 0.</string>
     <string name="stats_card_drill_inverted">El eje del umbral va del revés: una exposición se resuelve con menos tiempo cuando el umbral baja, así que la línea sube cuando el umbral baja.</string>
     <string name="stats_card_drill_trend_unreadable">Hay una recta ajustada a %1$d umbrales, y no se escribe aquí porque su unidad tampoco se puede escribir aquí.</string>
-    <string name="stats_card_drill_left_out">%1$d de %2$d pasadas no están en la serie: %3$d con el periodo de fotograma medido distinto del declarado, %4$d paradas por ensayos marcados, %5$d de otro nivel, %6$d medidas con otro método de distancia, %7$d sin umbral y %8$d con una unidad de otra versión.</string>
+    <string name="stats_card_drill_left_out">%1$d de %2$d pasadas no están en la serie: %3$d con el periodo de fotograma medido distinto del declarado, %4$d paradas por ensayos marcados, %5$d de otro nivel, %6$d medidas con otro método de distancia, %7$d hechas con otros estímulos, %8$d sin umbral y %9$d con una unidad de otra versión.</string>
     <plurals name="stats_card_drill_power_save">
         <item quantity="one">%1$d pasada se midió con el ahorro de batería puesto. Sigue dibujada, porque su fila no la saca de la serie; el paso de una sesión que la contenga sí queda fuera del análisis.</item>
         <item quantity="other">%1$d pasadas se midieron con el ahorro de batería puesto. Siguen dibujadas, porque su fila no las saca de la serie; el paso de una sesión que las contenga sí queda fuera del análisis.</item>

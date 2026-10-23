@@ -2,7 +2,6 @@ package app.lectio.domain
 
 import app.lectio.core.model.DrillResultRecord
 import app.lectio.core.model.DrillType
-import app.lectio.core.model.EyeDistanceMethod
 import app.lectio.engine.drills.DrillConfig
 import app.lectio.engine.drills.DrillThreshold
 import app.lectio.engine.drills.StopReason
@@ -73,25 +72,48 @@ object DrillProgress {
         .getOrNull()
 
     /**
-     * Las pasadas de [history] que se comparan con una de [type] en el nivel [level] medida con
-     * [method]: los umbrales de niveles distintos miden tareas distintas (docs/04 §8.1), y los grados
-     * obtenidos con métodos de distancia distintos no van en la misma serie (docs/04 §8). El método solo
-     * parte la serie si el umbral son grados: el de las columnas es un ritmo, en ms por salto, y la
-     * distancia solo dice cuántos grados abarca el salto, no cambia lo que se mide. Solo las que cuentan
-     * para la regla —con el periodo de fotograma declarado y sin pararse por marcados—: las demás no
-     * midieron lo pedido.
+     * Las pasadas de [history] que se comparan con [reference] —una de ellas o no; al dibujar una serie, la
+     * última que cuenta—: las de su ejercicio y su nivel, porque los umbrales de niveles distintos miden
+     * tareas distintas (docs/04 §8.1); medidas con su método de distancia si el umbral son grados, porque los
+     * grados obtenidos con métodos distintos no van en la misma serie (docs/04 §8), y el de las columnas es
+     * un ritmo, en ms por salto, al que la distancia solo le dice cuántos grados abarca el salto; hechas con
+     * **los mismos estímulos** ([sameStimuli]); y solo las que cuentan para la regla —con el periodo de
+     * fotograma declarado y sin pararse por marcados—, porque las demás no midieron lo pedido.
      */
     fun series(
         history: List<DrillResultRecord>,
-        type: DrillType,
-        level: Int,
-        method: EyeDistanceMethod?,
-    ): List<DrillResultRecord> = history.filter {
-        it.drillType == type &&
-            it.level == level &&
-            outcomeOf(it).counts &&
-            (it.thresholdUnit != ParameterUnit.DEGREES.name || it.eyeDistanceMethod == method)
+        reference: DrillResultRecord,
+    ): List<DrillResultRecord> {
+        val config = configOf(reference)
+        return history.filter {
+            it.drillType == reference.drillType &&
+                it.level == reference.level &&
+                outcomeOf(it).counts &&
+                sameDistanceMethod(it, reference) &&
+                sameStimuli(it, reference, config)
+        }
     }
+
+    /**
+     * Si [record] y [reference] enseñaron los mismos estímulos (`DrillConfig.sameStimuliAs`): una versión de
+     * los generadores que cambió los de ese ejercicio en ese nivel —la 2 hizo parecidas las falsas del campo
+     * visual, las columnas, el grupo, la palabra objetivo y «¿cuál no salió?»— deja a cada lado otra tarea,
+     * y sus umbrales no van en la misma serie. Una pasada se compara siempre consigo misma; una cuya
+     * configuración no se puede leer, con ninguna otra.
+     */
+    fun sameStimuli(
+        record: DrillResultRecord,
+        reference: DrillResultRecord,
+        referenceConfig: DrillConfig? = configOf(reference),
+    ): Boolean = record.id == reference.id ||
+        (referenceConfig != null && configOf(record)?.let(referenceConfig::sameStimuliAs) == true)
+
+    /** El método de distancia solo parte la serie si el umbral son grados. */
+    fun sameDistanceMethod(
+        record: DrillResultRecord,
+        reference: DrillResultRecord,
+    ): Boolean = record.thresholdUnit != ParameterUnit.DEGREES.name ||
+        record.eyeDistanceMethod == reference.eyeDistanceMethod
 
     private fun reachesAdvance(record: DrillResultRecord): Boolean {
         val threshold = thresholdOf(record) ?: return false

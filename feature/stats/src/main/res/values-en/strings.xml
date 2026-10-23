@@ -246,7 +246,7 @@
     <string name="stats_card_drill_no_reading">No measured reading falls inside the period of the series: the second series is empty, and that is not a speed of 0.</string>
     <string name="stats_card_drill_inverted">The threshold axis runs the other way: an exposure is resolved in less time when the threshold falls, so the line goes up as the threshold goes down.</string>
     <string name="stats_card_drill_trend_unreadable">There is a line fitted to %1$d thresholds, and it is not written here because its unit cannot be written here either.</string>
-    <string name="stats_card_drill_left_out">%1$d of %2$d passes are not in the series: %3$d whose measured frame period differed from the declared one, %4$d stopped by flagged trials, %5$d from another level, %6$d measured with another distance method, %7$d without a threshold and %8$d with a unit from another version.</string>
+    <string name="stats_card_drill_left_out">%1$d of %2$d passes are not in the series: %3$d whose measured frame period differed from the declared one, %4$d stopped by flagged trials, %5$d from another level, %6$d measured with another distance method, %7$d made with other stimuli, %8$d without a threshold and %9$d with a unit from another version.</string>
     <plurals name="stats_card_drill_power_save">
         <item quantity="one">%1$d pass was measured with battery saver on. It is still plotted, because its row does not take it out of the series; a session step containing it is excluded from the analysis.</item>
         <item quantity="other">%1$d passes were measured with battery saver on. They are still plotted, because their row does not take them out of the series; a session step containing them is excluded from the analysis.</item>

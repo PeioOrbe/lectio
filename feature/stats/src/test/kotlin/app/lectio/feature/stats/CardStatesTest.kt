@@ -566,7 +566,7 @@ class CardStatesTest {
         // Lo que sí dice: que no hay ninguna lectura con la que comparar, y qué pasada deja fuera y por qué.
         compose.onNodeWithText(context.getString(R.string.stats_card_drill_no_reading)).assertExists()
         compose.onNodeWithText(
-            context.getString(R.string.stats_card_drill_left_out, 1, 4, 1, 0, 0, 0, 0, 0),
+            context.getString(R.string.stats_card_drill_left_out, 1, 4, 1, 0, 0, 0, 0, 0, 0),
         ).assertExists()
         compose.onNodeWithText(plural(R.plurals.stats_card_drill_power_save, 2)).assertExists()
     }
