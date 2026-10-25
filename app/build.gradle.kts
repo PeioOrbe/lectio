@@ -13,7 +13,7 @@ plugins {
 // separa después lo medido con un código de lo medido con otro: por eso no se reutiliza nunca. El 1 lo llevan
 // todas las compilaciones hasta el 07-10-2026, también la de depuración de la fase 1 que se instaló en el móvil
 // del usuario, así que un 1 no dice ni con qué código ni con qué compilación se midió.
-val releaseNumber = 8
+val releaseNumber = 9
 
 // La clave de publicación (docs/02 §7.1) vive fuera del repositorio: `scripts/movil/crear-clave.sh` la crea y
 // anota su ruta en ~/.gradle/gradle.properties. La contraseña llega por LECTIO_SIGNING_PASSWORD, que pide
