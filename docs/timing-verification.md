@@ -208,6 +208,8 @@ sin él, no se mide la latencia variable entre el reloj de fotogramas y la panta
 |---|---|---|---|---|---|---|---|---|
 | 19-09-2026 | Google sdk_gphone64_x86_64 (emulador) | 60 | no | 0,25 | 0,48 | — | — | Solo prueba del procedimiento: el emulador no dibuja en una pantalla real y **no vale para experimentos**. 201 de 201 ítems vistos, sin interacciones ni pausas. |
 | 19-09-2026 | móvil del usuario | — | — | — | — | — | — | Verificación interna hecha por el usuario en su móvil; los valores no se registraron aquí. Sin cámara, por decisión del usuario. |
+| 25-10-2026 | samsung SM-X620, Lectio 0.7 de publicación | 90 declarados, **30 reales** | no | 1,10 | 2,46 | — | — | **No pasa.** El reloj de fotogramas midió 33,3 ms frente a 11,1 declarados (`framePeriodValid=false`, 941 intervalos): el panel, de refresco variable (90, 60, 48 y 30 Hz, «fluidez» adaptable), bajó a 30 Hz porque la app no pedía ningún modo cuando el de más refresco ya era el actual (G933). Es lo mismo que dejaba fuera del análisis todas las lecturas de la tableta (p95 de 25–31 ms). Sin cámara. |
+| 25-10-2026 | samsung SM-X620, Lectio dev 0.6-dev con G933 | 90 | no | 0,34 · 0,34 · 0,35 | 0,78 · 0,76 · 0,79 | — | — | **Pasa**, en tres bloques: el panel se queda a 90 Hz mientras el bloque corre (11,111 ms medidos sobre ~2.680 intervalos) y baja a 30 al salir. Es la de depuración: falta repetirlo en la de publicación cuando lleve el arreglo. Sin cámara. |
 
 ## Qué hacer con el veredicto
 

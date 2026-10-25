@@ -3,6 +3,7 @@ package app.lectio.core.ui.presentation
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
+import android.view.Display
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
@@ -269,16 +270,37 @@ internal object AndroidWindowActions : WindowActions {
     }
 }
 
-/** El modo con más refresco entre los de la misma resolución que el actual; 0 si no hay otro. */
+/** El modo de más refresco de la pantalla de [context], elegido por [highestRefreshModeId]. */
 private fun highestRefreshMode(context: Context): Int {
     val display = ContextCompat.getDisplayOrDefault(context)
-    val current = display.mode
-    return display.supportedModes
-        .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
-        .maxByOrNull { it.refreshRate }
-        ?.takeIf { it.refreshRate > current.refreshRate }
-        ?.modeId ?: 0
+    fun Display.Mode.spec() = DisplayModeSpec(modeId, physicalWidth, physicalHeight, refreshRate)
+    return highestRefreshModeId(display.mode.spec(), display.supportedModes.map { it.spec() })
 }
+
+/** Lo que [highestRefreshModeId] mira de un `Display.Mode`, que no se puede construir fuera de Android. */
+internal data class DisplayModeSpec(
+    val id: Int,
+    val width: Int,
+    val height: Int,
+    val refreshRate: Float,
+)
+
+/**
+ * El modo con más refresco entre los de la misma resolución que [current]; 0 si no hay ninguno.
+ *
+ * **Se pide aunque ya sea el actual** (G933). `Display.getMode()` dice el modo base, no el que pinta el
+ * panel: en una pantalla de refresco variable (la SM-X620: 90, 60, 48 y 30 Hz) el modo «actual» es el de
+ * 90 mientras el panel baja a 30 con la imagen quieta, que es lo que hace una palabra entre dos cambios.
+ * Sin modo pedido, la ventana deja al sistema el rango entero y el reloj de fotogramas va a 30 Hz con
+ * `frameNanos` de 90: todas las lecturas salían de 2 a 3 fotogramas tarde y fuera del análisis.
+ */
+internal fun highestRefreshModeId(
+    current: DisplayModeSpec,
+    supported: List<DisplayModeSpec>,
+): Int = supported
+    .filter { it.width == current.width && it.height == current.height }
+    .maxByOrNull { it.refreshRate }
+    ?.id ?: 0
 
 /**
  * El dispositivo tal como está ahora (docs/03 §2.3). Lo comparten todo lo que abre una sesión o guarda
