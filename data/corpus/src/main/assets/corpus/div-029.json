@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-029",
+  "title": "Caché: la memoria pequeña que acelera todo lo demás",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-029.md.",
+  "text": "Una caché es un componente que guarda datos para atender más deprisa las solicitudes que llegan después. Los datos guardados pueden ser el resultado de un cálculo anterior o una copia de datos situados en otro lugar. Cuando lo que se busca está dentro de la caché, se habla de un acierto. Cuando no está, ocurre un fallo y hay que acudir a un almacén más lento. Leer de la caché sale más rápido que volver a calcular el resultado desde cero. Por eso, cuantas más peticiones resuelve la caché, más veloz se vuelve el sistema entero.\n\nEsta memoria nació cuando las memorias dejaron de seguir el ritmo de velocidad del procesador. Se sitúa entre el procesador y la memoria principal, de modo que el intercambio de datos resulta más rápido. Es más pequeña que la memoria principal, pero su acceso es mucho más veloz. Con ella, el procesador reduce el tiempo que tarda en llegar a los datos que más usa. Al leer un dato por primera vez, el sistema deja una copia suya en la caché. Los accesos siguientes van a esa copia, y así baja el tiempo medio de acceso al dato.\n\nDetrás de todo esto hay una relación entre el tamaño de un recurso y su velocidad. Un recurso más grande implica distancias físicas mayores, y eso lo hace más lento de alcanzar. Además, hay tecnologías costosas y otras más baratas que se producen fácilmente en masa. Esperar los datos de la memoria principal, de tipo DRAM, puede costar a un procesador cientos de ciclos de reloj. Para evitarlo, se leen fragmentos y se guardan temporalmente en una memoria más rápida o cercana al procesador. Se confía así en que las lecturas posteriores lleguen mucho antes que la primera lectura.\n\nOtras técnicas, llamadas de predicción, intentan anticipar de dónde vendrán las lecturas futuras y las solicitan antes. Si aciertan, la espera se reduce a un tiempo próximo al de los ciclos de trabajo del procesador. La caché también mejora el rendimiento porque reúne varias transferencias pequeñas en una solicitud mayor y más eficiente. Pensemos en un programa que lee datos sueltos mientras el canal llamado bus es mucho más ancho. Sin caché, cada acceso suelto aprovecharía solo una pequeña parte del ancho de banda o capacidad de transmisión. Leer trozos más grandes reduce la fracción de esa capacidad que se gasta en transmitir direcciones.\n\nLos datos de la caché se reparten en niveles según la frecuencia con que se usan. El primer nivel, llamado L1, está en el núcleo del microprocesador y ofrece el menor tiempo de respuesta. El segundo nivel, L2, es mayor que L1, pero a costa de ser más lento. El tercero, L3, es más lento y mayor que L2, y ayuda con lo que no se halló antes. Los tres niveles siguen siendo más rápidos que la memoria principal, aunque cada uno sea más lento que el anterior. Entre niveles, la información puede ser inclusiva, con copias en varios niveles, o exclusiva, con contenidos distintos.\n\nEn los ordenadores personales se usan tres tipos frecuentes: de disco, de pista y web. La de disco es una porción de RAM que guarda datos leídos hace poco por si se piden otra vez. Una lectura en RAM puede resultar miles de veces más veloz que una lectura en el disco duro. La caché web guarda páginas para que se descarguen antes y para aliviar a los servidores. El diseño de una caché depende de cuatro políticas: ubicación, extracción, reemplazo y escritura. Cuando la caché se llena, la política de reemplazo decide qué bloque debe abandonarla para dejar sitio. Una de ellas retira el bloque que lleva más tiempo sin ser usado dentro de la caché. Un mal diseño puede provocar fallos continuos aunque quede sitio libre, como pasa con la ubicación directa. Así, la caché acelera el sistema mientras acierta, pero sus fallos y su diseño limitan esa ganancia.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-029-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué ocurre la primera vez que se accede a un dato?",
+          "options": [
+            "Se borra el dato de la memoria principal.",
+            "Se envía el dato directamente al disco duro.",
+            "Se guarda una copia suya dentro de la caché.",
+            "Se comprime el dato para ocupar menos sitio."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 899,
+          "sourceCharEnd": 975,
+          "answerableWithoutText": false,
+          "notes": "Correcta: se hace una copia en la caché. Cebos: no se borra nada, no va al disco y no se comprime."
+        },
+        {
+          "id": "div-029-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Guardar cerca copias de los datos usados acelera el sistema, con límites.",
+            "Cuanto mayor es una memoria, más rápido responde, y por eso se amplía.",
+            "Los programas van más rápido porque se escriben con menos código.",
+            "El disco duro es hoy la pieza que decide la velocidad del equipo."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Correcta: la caché acelera mientras acierta y tiene límites. Cebos: el texto dice que mayor tamaño implica más lentitud; nada de código; el disco es el más lento."
+        },
+        {
+          "id": "div-029-A-3",
+          "type": "INFERENCE",
+          "stem": "Si una caché fallara casi siempre, ¿qué le pasaría al procesador?",
+          "options": [
+            "Trabajaría casi sin pausas, porque los datos llegarían antes.",
+            "Esperaría a menudo cientos de ciclos de reloj por los datos.",
+            "Perdería los datos que tenía guardados en la memoria principal.",
+            "Dejaría de necesitar la memoria principal para ejecutar programas."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1330,
+          "sourceCharEnd": 1443,
+          "answerableWithoutText": false,
+          "notes": "Combina el fallo (acudir a un almacén lento) con los cientos de ciclos de espera. Cebos: lo contrario, pérdida de datos y prescindir de la memoria principal."
+        },
+        {
+          "id": "div-029-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué surgió la memoria caché?",
+          "options": [
+            "Porque los procesadores empezaron a ser más lentos que los discos.",
+            "Porque los programas empezaron a ocupar menos espacio en el disco.",
+            "Porque las memorias principales se volvieron demasiado caras de fabricar.",
+            "Porque el resto de memorias no alcanzaba la velocidad del procesador."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 533,
+          "sourceCharEnd": 627,
+          "answerableWithoutText": false,
+          "notes": "Correcta: las memorias no seguían el ritmo del procesador. Cebos: procesadores lentos, programas más pequeños y memorias caras, que el texto no da como causa."
+        },
+        {
+          "id": "div-029-A-5",
+          "type": "DETAIL",
+          "stem": "¿Dónde se encuentra la caché de nivel uno?",
+          "options": [
+            "Junto al disco duro, lejos del procesador.",
+            "Dentro de la memoria principal del equipo.",
+            "Dentro del núcleo del propio microprocesador.",
+            "Entre la memoria principal y el disco duro."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2379,
+          "sourceCharEnd": 2484,
+          "answerableWithoutText": false,
+          "notes": "Correcta: en el núcleo del microprocesador. Cebos: disco, memoria principal y un punto entre ella y el disco."
+        },
+        {
+          "id": "div-029-A-6",
+          "type": "RETENTION",
+          "stem": "En los primeros párrafos, ¿qué ocurre cuando el dato buscado no está en la caché?",
+          "options": [
+            "Se detiene el sistema hasta que se reinicia la caché.",
+            "Se descarta la petición y se pasa a la siguiente.",
+            "Se vacía la caché y se copian los datos de nuevo.",
+            "Se recurre a un almacén de información más lento."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 289,
+          "sourceCharEnd": 361,
+          "answerableWithoutText": false,
+          "notes": "Correcta: se acude a un almacén más lento. Cebos: parada del sistema, petición descartada y caché vaciada, nada de lo cual dice el texto."
+        },
+        {
+          "id": "div-029-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre la energía que consume la caché?",
+          "options": [
+            "Que no gasta más energía que la memoria principal.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no crece al aumentar el tamaño de la caché.",
+            "Que no se reduce cuando la caché acierta bien."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del consumo de energía. Los cebos afirman cosas concretas sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-029-B-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿qué es la caché de disco?",
+          "options": [
+            "Es una porción de memoria RAM ligada al disco.",
+            "Es una parte del propio disco duro, más rápida.",
+            "Es un espacio dentro del navegador web del equipo.",
+            "Es un chip externo exclusivo de las supercomputadoras."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2962,
+          "sourceCharEnd": 3055,
+          "answerableWithoutText": false,
+          "notes": "Correcta: una porción de RAM asociada al disco. Cebos: parte del disco, espacio del navegador y chip externo, que el texto no dice."
+        },
+        {
+          "id": "div-029-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el párrafo que presenta los niveles L1, L2 y L3?",
+          "options": [
+            "Explica por qué los programas modernos necesitan más espacio de disco.",
+            "Describe cómo se escribe de forma correcta la palabra caché en español.",
+            "Muestra que la caché se organiza en capas de tamaño y rapidez distintos.",
+            "Resume cómo viajan las páginas web desde un servidor hasta el usuario final."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Correcta: muestra la organización en niveles. Cebos: espacio de disco, ortografía y viaje de páginas web, temas que ese párrafo no trata."
+        },
+        {
+          "id": "div-029-B-3",
+          "type": "INFERENCE",
+          "stem": "Un dato no está en L1, en L2 ni en L3. ¿Adónde tendrá que acudir el procesador?",
+          "options": [
+            "A la memoria principal, que es más lenta que los tres niveles.",
+            "A una cuarta caché todavía más rápida que la de nivel uno.",
+            "Al disco duro, que responde antes que la memoria principal.",
+            "Al propio procesador, que conserva una copia de cada dato."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2555,
+          "sourceCharEnd": 2637,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que tras un fallo se acude a un almacén más lento y de que los niveles son más rápidos que la memoria principal. Cebos: cuarta caché, disco más rápido que la memoria y copia en el procesador."
+        },
+        {
+          "id": "div-029-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Para qué sirve una caché web, según el texto?",
+          "options": [
+            "Para aumentar el espacio libre en el disco duro del usuario.",
+            "Para acelerar las descargas y dejar menos carga a los servidores.",
+            "Para cifrar los documentos web y protegerlos de otros usuarios.",
+            "Para sustituir la memoria principal del ordenador de cada usuario."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3149,
+          "sourceCharEnd": 3238,
+          "answerableWithoutText": false,
+          "notes": "Correcta: descargas más rápidas y servidores aliviados. Cebos: espacio de disco, cifrado y sustitución de la memoria principal."
+        },
+        {
+          "id": "div-029-B-5",
+          "type": "DETAIL",
+          "stem": "¿De cuántas políticas depende el diseño de una caché?",
+          "options": [
+            "Dos, que se reducen a la lectura y a la escritura.",
+            "Tres, que son la ubicación, la lectura y el reemplazo.",
+            "Seis, entre ellas la capacidad y la velocidad de reloj.",
+            "Cuatro, que incluyen la ubicación y la escritura."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3239,
+          "sourceCharEnd": 3336,
+          "answerableWithoutText": false,
+          "notes": "Correcta: cuatro. Cebos: dos, tres y seis con nombres equivocados."
+        },
+        {
+          "id": "div-029-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo se explicaba qué puede guardar una caché. ¿Cuál de estas opciones aparecía?",
+          "options": [
+            "La lista de los programas abiertos y sus contraseñas.",
+            "Las imágenes y los vídeos descargados de Internet.",
+            "El resultado de un cálculo hecho antes, o una copia.",
+            "El código fuente de cada programa que ejecuta el usuario."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 105,
+          "sourceCharEnd": 216,
+          "answerableWithoutText": false,
+          "notes": "Correcta: resultado de un cálculo anterior o copia de datos. Cebos: contraseñas, vídeos y código fuente, que el texto no menciona."
+        },
+        {
+          "id": "div-029-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre quién inventó la caché?",
+          "options": [
+            "Que no fue ideada por un solo grupo de ingenieros de una empresa.",
+            "Que el texto no mencionaba nada al respecto en ningún momento.",
+            "Que no la inventó un fabricante de procesadores a finales de siglo.",
+            "Que no se atribuye a las personas que escribieron los primeros manuales."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice quién la inventó. Los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    }
+  ]
+}

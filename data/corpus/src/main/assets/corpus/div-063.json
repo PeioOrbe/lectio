@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-063",
+  "title": "Grafeno: una lámina de un átomo",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-063.md.",
+  "text": "El grafeno es una sustancia formada solo por átomos de carbono, colocados en hexágonos regulares como en el grafito. Una lámina suya mide solo un átomo de espesor, y aun así resulta casi transparente a la luz. Esa lámina es unas doscientas veces más resistente que el acero actual más fuerte que se conoce. Su densidad se parece a la de la fibra de carbono, y pesa unas cinco veces menos que el aluminio. La pregunta es qué hay dentro de ese material para reunir dureza, ligereza y transparencia a la vez. La respuesta empieza en la forma en que se unen sus átomos de carbono entre sí.\n\nEl material fue redescubierto, aislado e investigado en 2004 en la Universidad de Mánchester. Allí trabajaron los científicos Andréy Gueim y Konstantín Novosiólov, que firmaron juntos ese hallazgo en aquel laboratorio. En 2010 ambos recibieron el Premio Nobel de Física por sus descubrimientos acerca de este material. El nombre nace del grafito, al cambiar el sufijo «ito» por «eno», propio de los carbonos con enlaces dobles. De hecho, el grafito puede verse como una pila de muchísimas láminas de grafeno superpuestas. Entre esas capas apiladas actúan las fuerzas de Van der Waals, que las mantienen unidas.\n\nCada átomo de carbono dispone de cuatro electrones de valencia, que son los que participan en los enlaces. Tres de ellos se alojan en orbitales híbridos y forman el esqueleto de enlaces covalentes simples de la estructura. Un enlace covalente es aquel en que dos átomos comparten electrones para quedar unidos. Esos enlaces se orientan formando ángulos de ciento veinte grados, que encajan con la estructura hexagonal de la red. La distancia entre dos carbonos vecinos es de unos ciento cuarenta y dos picómetros, una medida minúscula. El cuarto electrón de cada carbono queda sobrante y se aloja en un orbital de tipo p, perpendicular al plano. Un orbital es la región donde es probable encontrar a un electrón alrededor del átomo.\n\nLos orbitales p vecinos se solapan por los lados y dan lugar a otros llamados orbitales π. Algunas de sus combinaciones forman un orbital gigantesco, repartido entre todos los átomos de carbono de la capa. Por eso los electrones se mueven libremente por toda la lámina y no quedan aislados en una zona. Estos electrones se comportan como cuasipartículas sin masa, los fermiones de Dirac, que avanzan a velocidad constante. Su velocidad no depende de su energía, algo que también ocurre con la luz. Gracias a esto, el grafeno permite estudiar en el laboratorio un comportamiento que se predijo hace más de cincuenta años. Además, conduce bien el calor y la electricidad, y se calienta menos al conducir los electrones.\n\nEntre sus propiedades mecánicas destaca la dureza, que supera incluso a la del diamante. Es también muy rígido, y su módulo de Young, que mide esa rigidez, es de un terapascal. Esa rigidez permite que la lámina aguante fuerzas considerables sin cambiar apenas de forma y sin llegar a romperse. Su densidad es de solo cero coma setenta y siete miligramos por metro cuadrado, medida en superficie. Para ilustrarlo, el premio Nobel propuso una hamaca de grafeno de un metro cuadrado y un solo átomo de espesor. Esa hamaca podría soportar hasta cuatro kilos antes de romperse, lo que equivale al peso de un gato. Y la propia hamaca pesaría lo mismo que un pelo del bigote del gato, menos de un miligramo.\n\nOtra consecuencia de su densidad es que ni siquiera el helio, de moléculas muy pequeñas, podría atravesarlo. Aun así deja pasar el agua, que en un recipiente cerrado de grafeno se evapora como en uno abierto. Si se rompe su estructura, se forma un agujero que atrae átomos de carbono vecinos y lo tapa. En la práctica se emplea como blindaje antibalas, y se usa también en coches pensados para ser más seguros. Así, enlaces covalentes en hexágonos y electrones libres por toda la red resumen por qué esta lámina es extraordinaria.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-063-A-1",
+          "type": "LITERAL",
+          "stem": "¿Cuántas veces más resistente que el acero actual más fuerte se dice que es la lámina de un átomo?",
+          "options": [
+            "Unas trescientas veces",
+            "Unas doscientas veces",
+            "Unas cuarenta veces",
+            "Unas cincuenta veces"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 210,
+          "sourceCharEnd": 306,
+          "answerableWithoutText": false,
+          "notes": "Sale de la tercera frase; los cebos dan otras cifras que el texto no da."
+        },
+        {
+          "id": "div-063-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Que su fama viene sobre todo de lo barato que resulta fabricarlo en grandes series",
+            "Que su carbono se organiza sin orden alguno, como en un montón de polvo suelto",
+            "Que sus carbonos en hexágonos y sus electrones libres explican su comportamiento",
+            "Que su fuerza depende de que esté formado por muchas capas muy gruesas apiladas"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume estructura y electrones; los cebos contradicen el patrón regular, el espesor de un átomo o no se dicen."
+        },
+        {
+          "id": "div-063-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce al comparar los enlaces dentro de una lámina con los que unen las capas del grafito?",
+          "options": [
+            "Que los enlaces dentro de cada lámina son de otra clase que los de entre capas",
+            "Que los enlaces dentro de cada lámina son más débiles que los de entre capas",
+            "Que los enlaces dentro de cada lámina son del mismo tipo que los de entre capas",
+            "Que entre las capas del grafito no actúa ninguna fuerza que las mantenga unidas"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1109,
+          "sourceCharEnd": 1197,
+          "answerableWithoutText": false,
+          "notes": "Se combinan enlaces covalentes dentro de la lámina y fuerzas de Van der Waals entre capas; los cebos los igualan, los invierten o niegan la unión."
+        },
+        {
+          "id": "div-063-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué permite que los electrones se muevan por toda la lámina sin quedar aislados?",
+          "options": [
+            "Un campo magnético que empuja a cada electrón por toda la lámina",
+            "Un enlace iónico que fija a cada electrón junto a un solo átomo",
+            "Unas impurezas de silicio que dejan paso entre los átomos",
+            "Un orbital enorme que abarca a todos los carbonos de la lámina"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2024,
+          "sourceCharEnd": 2138,
+          "answerableWithoutText": false,
+          "notes": "Sale del orbital gigantesco compartido; los cebos son un campo, un enlace que fija y unas impurezas que el texto no da."
+        },
+        {
+          "id": "div-063-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué distancia mide el enlace entre dos carbonos vecinos?",
+          "options": [
+            "Unos ciento cuarenta y dos picómetros",
+            "Unos trescientos veinte picómetros",
+            "Unos doscientos ochenta picómetros",
+            "Unos novecientos treinta picómetros"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1628,
+          "sourceCharEnd": 1734,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la distancia; los cebos son otras cifras."
+        },
+        {
+          "id": "div-063-A-6",
+          "type": "RETENTION",
+          "stem": "¿En qué universidad fue aislado e investigado el material en 2004?",
+          "options": [
+            "En la Universidad de Oxford",
+            "En la Universidad de Cambridge",
+            "En la Universidad de Harvard",
+            "En la Universidad de Mánchester"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 587,
+          "sourceCharEnd": 680,
+          "answerableWithoutText": false,
+          "notes": "Sale del segundo párrafo; los cebos son otras universidades."
+        },
+        {
+          "id": "div-063-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta producir grafeno?",
+          "options": [
+            "Que no sale más caro que fabricar acero actual.",
+            "Que no se ha abaratado con las nuevas técnicas.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no depende del tamaño de la lámina elegida."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste; los cebos afirman algo concreto sobre él."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-063-B-1",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué función cumple el ejemplo de la hamaca en el conjunto del texto?",
+          "options": [
+            "Dar una imagen cercana de lo resistente y ligera que es la lámina",
+            "Mostrar que la lámina se rompe con el peso de un objeto cotidiano",
+            "Explicar cómo se fabrica la lámina a partir de nanotubos de carbono",
+            "Contar de dónde viene el nombre del material y cómo se escribe"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "La hamaca ilustra resistencia y ligereza; los cebos hablan de rotura fácil, fabricación y nombre."
+        },
+        {
+          "id": "div-063-B-2",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de comparar lo que pesa la hamaca con lo que soporta antes de romperse?",
+          "options": [
+            "Que aguanta un peso apenas igual al que ella misma tiene",
+            "Que aguanta un peso millones de veces mayor que el suyo",
+            "Que aguanta un peso unas diez veces mayor que el suyo",
+            "Que aguanta un peso menor que el suyo antes de romperse"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3160,
+          "sourceCharEnd": 3260,
+          "answerableWithoutText": false,
+          "notes": "Pesa menos de un miligramo y aguanta cuatro kilos, luego su carga es millones de veces su peso; los cebos dan proporciones menores."
+        },
+        {
+          "id": "div-063-B-3",
+          "type": "LITERAL",
+          "stem": "¿Qué premio recibieron los dos investigadores por sus descubrimientos?",
+          "options": [
+            "El Premio Nobel de Química",
+            "El Premio Nobel de Medicina",
+            "El Premio Nobel de Física",
+            "El Premio Nobel de Economía"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 806,
+          "sourceCharEnd": 905,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del premio; los cebos son otros Nobel."
+        },
+        {
+          "id": "div-063-B-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿a qué se debe que ni el helio pueda atravesar el grafeno?",
+          "options": [
+            "A que el helio es demasiado pesado para cruzar una lámina fina",
+            "A que su superficie está recubierta de una capa de aceite",
+            "A que el helio reacciona con el carbono y queda fijo en ella",
+            "A que su densidad es tan alta que frena moléculas diminutas"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3354,
+          "sourceCharEnd": 3462,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la densidad; los cebos inventan un peso, un aceite y una reacción."
+        },
+        {
+          "id": "div-063-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué ocurre con el agua en un recipiente cerrado de grafeno?",
+          "options": [
+            "Se queda atrapada dentro y no puede salir",
+            "Se evapora el doble de rápido que sin tapa",
+            "Se evapora casi igual que en otro sin tapa",
+            "Se congela en cuanto toca la superficie lisa"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3463,
+          "sourceCharEnd": 3562,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del agua; los cebos la atrapan, la aceleran o la congelan."
+        },
+        {
+          "id": "div-063-B-6",
+          "type": "RETENTION",
+          "stem": "¿Con qué metal se comparaba al principio la ligereza del material?",
+          "options": [
+            "El aluminio",
+            "El titanio",
+            "El magnesio",
+            "El estaño"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 307,
+          "sourceCharEnd": 404,
+          "answerableWithoutText": false,
+          "notes": "Sale del primer párrafo; los cebos son otros metales."
+        },
+        {
+          "id": "div-063-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el pasaje sobre el país donde se fabrica más grafeno?",
+          "options": [
+            "Que no se fabrica más en Europa que en el resto de continentes",
+            "Que no se produce sobre todo en laboratorios de un solo país",
+            "Que no se fabrica en fábricas distintas de las universitarias",
+            "Que el fragmento no mencionaba nada sobre eso en ningún momento"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice dónde se fabrica; los cebos afirman algo concreto sobre ello."
+        }
+      ]
+    }
+  ]
+}

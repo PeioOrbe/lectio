@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-047",
+  "title": "Cómo se deja sin servicio a un servidor",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-047.md.",
+  "text": "Un ataque de denegación de servicio busca que un servicio quede inaccesible para los usuarios legítimos de una red. Se le conoce también por sus siglas en inglés, DoS, que significan denial of service y nombran la misma idea. Normalmente el daño llega porque se consume el ancho de banda, es decir, la capacidad de la red atacada. Otra vía consiste en sobrecargar los recursos de cálculo del sistema atacado, de modo que deje de responder bien. La variedad es amplia y llega a inundar un servidor con millones de peticiones para bajar su rendimiento. También cabe abrumarlo con una gran cantidad de datos no válidos o enviar solicitudes con una dirección IP ilegítima.\n\nEstos ataques saturan los puertos, que son las puertas por donde entra la información, con múltiples flujos de datos. Así el servidor se sobrecarga y ya no puede seguir prestando su servicio a quienes lo necesitan. Por eso se habla de denegación, pues el servidor no consigue atender la enorme cantidad de solicitudes que recibe. Esta técnica la usan los crackers, que son piratas informáticos, para dejar fuera de servicio a los servidores elegidos. Con el tiempo el problema ha crecido en todo el mundo, en buena parte porque crear ataques resulta más fácil. Influye además que hay más equipos mal configurados o con fallos de seguridad, y esos fallos se aprovechan para atacar.\n\nExiste una versión ampliada llamada ataque de denegación de servicio distribuido, o DDoS en sus siglas inglesas. En ella varios puntos de conexión envían un gran flujo de información hacia un único destino. La forma más habitual de hacerlo es una red de bots, técnica de uso muy frecuente. Esta técnica se tiene por el ciberataque más usual y eficaz, gracias a lo sencilla que resulta tecnológicamente. Se observa un aumento de los ataques por reflexión y amplificación más que del uso de botnets. Curiosamente, esta herramienta también sirve para comprobar cuánto tráfico soporta un ordenador sin volverse inestable.\n\nUno de los primeros ataques maliciosos lo realizó MafiaBoy contra la universidad de Minnesota. Usó ciento catorce ordenadores infectados con un código malicioso llamado Trin00, y su ataque recibió su mismo nombre. El primer ataque de denegación de servicio lo sufrió Panix, el tercer proveedor de internet más antiguo del mundo. El seis de septiembre de 1996 recibió una inundación SYN que dejó caídos sus servicios durante varios días. Mientras tanto, los proveedores de hardware de red, en particular Cisco, buscaban una defensa adecuada. Más tarde los ataques crecieron mucho, y su velocidad de datos se mide ya en terabits por segundo.\n\nEl uno de marzo de 2018, GitHub sufrió un ataque de uno coma treinta y cinco terabits por segundo. Cuatro días después, Arbor Networks soportó uno coma siete terabits por segundo, una cifra todavía mayor. En febrero de 2020 le tocó a Amazon Web Services, atacado con dos coma tres terabits por segundo. El récord es de Google Cloud, con dos coma cincuenta y cuatro terabits por segundo en septiembre de 2017. En 2013 un ataque de una empresa contra otra inundó la red con correos basura. Eso hizo más lenta la red en conjunto y alcanzó incluso a enclaves esenciales, como el nodo principal de Londres.\n\nEn junio de 2019, durante las protestas de Hong Kong contra la extradición, la aplicación Telegram sufrió un ataque DDoS. Sus fundadores lo vieron como un ataque de tamaño estatal, porque las direcciones IP de origen estaban en China. Andorra Telecom, que era el único proveedor de internet de Andorra, padeció un ataque de DDoS el veintiuno de enero de 2022. Hubo otros dos ataques, y se presume que buscaban perjudicar a los creadores de contenido que viven en el principado. Como no existía otro proveedor en el país, todos sus usuarios perdieron el acceso a internet. En resumen, basta con saturar un servidor para dejarlo fuera de servicio sin entrar nunca en él.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-047-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué ocurrió con los servicios de Panix tras el ataque de septiembre de 1996?",
+          "options": [
+            "Se restablecieron en pocos minutos",
+            "Estuvieron caídos durante varios días",
+            "Dejaron de funcionar durante un año",
+            "Funcionaron solo con menos usuarios"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2300,
+          "sourceCharEnd": 2407,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase de la inundación SYN; los cebos dan una recuperación inmediata, un año de caída o un funcionamiento parcial que el texto no dice."
+        },
+        {
+          "id": "div-047-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Entrar en un servidor es la única forma de dejarlo sin servicio",
+            "Los servidores se averían solos cuando reciben pocas solicitudes",
+            "Saturar un servidor basta para dejarlo inservible sin entrar en él",
+            "Solo los proveedores de internet pueden sufrir este tipo de daño"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume el texto entero; el primer cebo invierte la idea, el segundo contradice la sobrecarga y el cuarto restringe las víctimas, cuando también les ocurrió a empresas y servicios."
+        },
+        {
+          "id": "div-047-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de que haya más equipos mal configurados y de que el ataque más usual parta de una red de bots?",
+          "options": [
+            "Que los equipos bien configurados son los que más se usan en esas redes",
+            "Que las redes de bots solo funcionan con equipos de grandes empresas",
+            "Que los equipos descuidados facilitan formar redes que lancen el ataque",
+            "Que los fallos de seguridad hacen más lentos los ataques de este tipo"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1231,
+          "sourceCharEnd": 1350,
+          "answerableWithoutText": false,
+          "notes": "Se deduce combinando el párrafo del crecimiento del problema con el de la red de bots; el primer cebo invierte la relación, el segundo restringe a las empresas y el cuarto contradice que el ataque se facilite. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-047-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se llama denegación a este tipo de ataque?",
+          "options": [
+            "Porque el servidor rechaza a propósito las solicitudes de extraños",
+            "Porque los crackers niegan haber hecho el ataque ante la policía",
+            "Porque el atacante deniega el acceso con claves falsas de usuario",
+            "Porque el servidor no logra atender tantas solicitudes como recibe"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 885,
+          "sourceCharEnd": 999,
+          "answerableWithoutText": false,
+          "notes": "La correcta es el motivo de la frase; los cebos atribuyen el nombre a un rechazo voluntario, a una negación ante la policía o a claves falsas, nada de lo cual dice el texto."
+        },
+        {
+          "id": "div-047-A-5",
+          "type": "DETAIL",
+          "stem": "¿Con cuántos ordenadores infectados lanzó su ataque MafiaBoy?",
+          "options": [
+            "Con ciento catorce ordenadores infectados",
+            "Con trescientos ordenadores infectados",
+            "Con once mil ordenadores infectados",
+            "Con cuarenta ordenadores infectados"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2066,
+          "sourceCharEnd": 2184,
+          "answerableWithoutText": false,
+          "notes": "La cifra sale de la frase del código Trin00; los demás números son falsos."
+        },
+        {
+          "id": "div-047-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto, ¿qué se consume normalmente para causar el daño?",
+          "options": [
+            "La batería de los equipos clientes",
+            "El saldo de datos de cada usuario",
+            "El ancho de banda de la red atacada",
+            "La tensión eléctrica de la oficina"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 226,
+          "sourceCharEnd": 330,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la tercera frase del primer párrafo; los cebos nombran recursos que el texto no presenta como lo que se consume."
+        },
+        {
+          "id": "div-047-A-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que costó el ataque de 1996 a Panix?",
+          "options": [
+            "Que no fue más caro que el sufrido por GitHub",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no bajó cuando Cisco halló una defensa clave",
+            "Que no dependió de cuántos días duró la caída"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste económico; los cebos afirman comparaciones o dependencias concretas que no aparecen."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-047-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué cifra alcanzó el ataque que sufrió Amazon Web Services en febrero de 2020?",
+          "options": [
+            "Uno coma siete terabits por segundo",
+            "Dos coma tres terabits por segundo",
+            "Uno coma treinta y cinco terabits",
+            "Dos coma cincuenta y cuatro terabits"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2817,
+          "sourceCharEnd": 2914,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase de Amazon; los cebos son cifras de otros ataques del texto, de Arbor Networks, GitHub y Google Cloud."
+        },
+        {
+          "id": "div-047-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el cuarto párrafo, el de MafiaBoy y Panix, dentro del texto?",
+          "options": [
+            "Explica con detalle cómo se defendió Cisco de cada uno de los ataques",
+            "Resume los síntomas que avisan de un ataque a un servidor conocido",
+            "Prueba que los ataques de hoy resultan menores que los más antiguos",
+            "Muestra los inicios de este tipo de ataques antes de pasar a los récords"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El párrafo cuenta los primeros ataques antes de las cifras del siguiente; los cebos le atribuyen una defensa detallada, unos síntomas o una comparación que no hace."
+        },
+        {
+          "id": "div-047-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de que los ataques fueran contra creadores de contenido y de que Andorra Telecom fuese el único proveedor del país?",
+          "options": [
+            "Sufrieron el corte personas ajenas al objetivo de quienes atacaron",
+            "Solo perdieron la conexión los creadores de contenido del principado",
+            "Nadie notó el corte, porque había otros dos proveedores de reserva",
+            "Los usuarios quedaron conectados, pero con una velocidad algo menor"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3450,
+          "sourceCharEnd": 3574,
+          "answerableWithoutText": false,
+          "notes": "Se deduce combinando el objetivo presumido con ser el único proveedor; los cebos dicen que solo cayeron los creadores, que nadie lo notó o que seguía habiendo conexión, y el texto dice lo contrario. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-047-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué los fundadores de Telegram vieron el ataque como de «tamaño estatal»?",
+          "options": [
+            "Porque el ataque utilizó muchísimos dispositivos de distintos países",
+            "Porque los fundadores pagaron para que lo detuvieran los gobiernos",
+            "Porque las direcciones IP de los atacantes se hallaban en China",
+            "Porque el ataque llegó solo a los manifestantes de un solo país"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3337,
+          "sourceCharEnd": 3449,
+          "answerableWithoutText": false,
+          "notes": "La correcta es el motivo de la frase; los cebos hablan de dispositivos de varios países, de pagos o de un alcance limitado, y el texto no lo dice."
+        },
+        {
+          "id": "div-047-B-5",
+          "type": "DETAIL",
+          "stem": "¿Dónde se produjeron las protestas durante las que Telegram sufrió un ataque DDoS?",
+          "options": [
+            "En Londres, contra una extradición",
+            "En Hong Kong, contra una extradición",
+            "En Minnesota, contra una extradición",
+            "En Andorra, contra una extradición"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3215,
+          "sourceCharEnd": 3336,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase del ataque a Telegram; los demás lugares aparecen en el texto pero en otros sucesos."
+        },
+        {
+          "id": "div-047-B-6",
+          "type": "RETENTION",
+          "stem": "En los primeros párrafos, ¿con qué se inunda un servidor para reducir su rendimiento?",
+          "options": [
+            "Con unas pocas peticiones muy pesadas",
+            "Con cientos de archivos de gran tamaño",
+            "Con millones de peticiones al servidor",
+            "Con mensajes de voz de varios usuarios"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 445,
+          "sourceCharEnd": 550,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la quinta frase; los cebos hablan de pocas peticiones, archivos o mensajes de voz, que el texto no menciona."
+        },
+        {
+          "id": "div-047-B-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre cómo respondió Telegram al ataque que sufrió?",
+          "options": [
+            "Que no se mencionaba nada sobre eso en el texto",
+            "Que no frenó el ataque al comenzar las protestas",
+            "Que no cambió de aplicación para evitar el ataque",
+            "Que no pidió ayuda urgente a los gobiernos europeos"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no cuenta cómo respondió Telegram; los cebos afirman acciones concretas que no aparecen."
+        }
+      ]
+    }
+  ]
+}

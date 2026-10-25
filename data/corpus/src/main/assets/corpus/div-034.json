@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-034",
+  "title": "Varios discos que trabajan como uno",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-034.md.",
+  "text": "Un RAID es un sistema de almacenamiento que reúne varios discos para que trabajen como si fueran un único dispositivo. Su nombre viene del inglés y significa conjunto redundante de discos independientes, aunque también puede usar unidades de tipo SSD. Según cómo se configure, lo que se llama nivel, el conjunto gana integridad, tolerancia a fallos, velocidad o capacidad. En sus orígenes, la ventaja era combinar discos baratos y viejos para superar a uno moderno y caro. Para el sistema operativo, el conjunto entero aparece como una sola unidad, en lugar de varios discos separados. Se usa sobre todo en servidores, y casi siempre con discos de la misma capacidad, aunque no es obligatorio.\n\nCon el descenso del precio de los discos, también aparece como opción en ordenadores personales avanzados. Esto resulta frecuente en equipos dedicados a tareas intensivas o que necesitan asegurar la integridad de sus datos. El conjunto puede organizarse por hardware, con una controladora propia, o por software, que resulta mucho más flexible. La solución por hardware añade un punto de fallo más al sistema, que es la propia controladora. Además, un conjunto puede llevar discos de reserva, unidades ya instaladas que se usan en cuanto otro disco falla. Gracias a ellos se acorta el tiempo de reconstrucción, y con él el período de reparación.\n\nEl nivel llamado RAID cero, o conjunto dividido, reparte los datos a partes iguales entre dos o más discos. No guarda información de paridad, un dato de control que permitiría reconstruir lo perdido, así que no es redundante. Se usa para lograr alto rendimiento de escritura, porque los datos se escriben en varios discos a la vez. Con discos de tamaños distintos, el espacio aprovechado queda limitado por el disco más pequeño del conjunto. Si se junta uno grande con otro pequeño, el exceso del grande queda sin usar en el conjunto. Con más discos, la fiabilidad baja, porque basta con que falle uno cualquiera para que todo el conjunto falle. No es lo mismo que un volumen distribuido, que une espacios libres de varios discos sin repartir los datos igual. En ese caso un fichero puede estar en un solo disco, y por eso no mejora la lectura.\n\nEl RAID uno, o conjunto en espejo, crea una copia exacta de los datos en dos o más discos. Se paga con capacidad desaprovechada, pero si se pierde un disco, el otro conserva la misma información. Asimismo, la capacidad total del conjunto queda limitada por la del menor de los discos que lo forman. En un espejo clásico de dos discos, la fiabilidad aumenta mucho respecto a la de un solo disco. El motivo es que el conjunto solo falla si lo hacen todos sus discos a la vez. Al leer, puede atender dos peticiones distintas en dos discos a la vez, y su rendimiento se duplica. Algunas tarjetas antiguas leen solo de un disco de la pareja, y entonces rinden igual que un único disco. Al escribir, los datos deben ir a todos los discos, y por tanto la escritura no mejora. Un espejo también permite sacar un disco de servicio para hacer una copia de seguridad y luego reconstruirlo.\n\nLos niveles dos, tres y cuatro añaden un código de control almacenado en discos dedicados a la paridad. El nivel dos reparte los datos bit a bit, pero solo tiene interés histórico porque ya no se utiliza. El nivel tres divide los datos en bytes y necesita como mínimo tres discos, uno de ellos para la paridad. En él, los dos primeros discos guardan los datos repartidos, y el tercero guarda el byte de paridad. Con ese byte, si se pierde uno de los bytes de un disco, siempre se puede recuperar. El nivel cuatro es parecido, pero divide por bloques en lugar de bytes, y también necesita al menos tres discos. Aun así, al estar toda la paridad en un solo disco, este sería el cuello de botella al escribir. En resumen, cada nivel cambia velocidad, seguridad y espacio útil según cómo reparte o copia los datos entre discos.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-034-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué ocurre con la velocidad de escritura en un conjunto en espejo?",
+          "options": [
+            "No mejora, porque cada disco recibe una copia",
+            "Se duplica, porque cada disco guarda una mitad",
+            "Mejora, pero solo si hay discos de reserva",
+            "Se triplica, porque se reparte en bloques"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2869,
+          "sourceCharEnd": 2956,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre escribir en el espejo; los cebos atribuyen mejoras que el texto niega."
+        },
+        {
+          "id": "div-034-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea central del texto?",
+          "options": [
+            "Un único disco moderno resulta mejor que varios discos viejos",
+            "Combinar discos da más velocidad o más seguridad, según el nivel",
+            "Los discos de reserva sustituyen a la controladora del equipo",
+            "Los conjuntos de discos solo sirven para guardar copias sueltas"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Recorre todo el texto: niveles que ganan velocidad o seguridad; los cebos contradicen o reducen el asunto."
+        },
+        {
+          "id": "div-034-A-3",
+          "type": "INFERENCE",
+          "stem": "Alguien monta un espejo con controladora por hardware: ¿qué riesgo sigue teniendo?",
+          "options": [
+            "Perder los datos porque el espejo no es redundante",
+            "Perder la mitad de la capacidad si un disco falla",
+            "Perder el acceso a las copias si falla la controladora",
+            "Perder velocidad de lectura al sumar un tercer disco"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1040,
+          "sourceCharEnd": 1135,
+          "answerableWithoutText": false,
+          "notes": "Combina el espejo con el punto de fallo de la controladora; los cebos contradicen el texto."
+        },
+        {
+          "id": "div-034-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué un espejo de dos discos es mucho más fiable que un disco solo?",
+          "options": [
+            "Porque cada disco es más moderno y está mejor fabricado",
+            "Porque la controladora corrige los errores de cada disco",
+            "Porque los datos se reparten en partes iguales entre ellos",
+            "Porque el conjunto solo se estropea si fallan los dos discos"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2583,
+          "sourceCharEnd": 2661,
+          "answerableWithoutText": false,
+          "notes": "Causa dada en la frase; los cebos dan causas inventadas o propias del nivel cero."
+        },
+        {
+          "id": "div-034-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué ocurre con ciertas tarjetas antiguas de espejo al leer?",
+          "options": [
+            "Leen de un único disco, así que rinden como uno solo",
+            "Escriben en un disco y leen en otro distinto",
+            "Rinden el triple porque leen tres datos a la vez",
+            "Dejan de funcionar si el conjunto lleva dos discos"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2763,
+          "sourceCharEnd": 2868,
+          "answerableWithoutText": false,
+          "notes": "Frase sobre tarjetas antiguas; los cebos inventan comportamientos."
+        },
+        {
+          "id": "div-034-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio se hablaba del origen de los RAID: ¿qué ventaja tenían?",
+          "options": [
+            "Un disco moderno y caro sustituía a un grupo de discos viejos",
+            "Con discos baratos y viejos se lograba más que con uno moderno",
+            "Los discos se guardaban como repuesto para cuando otro fallara",
+            "Se unían discos iguales para ocupar menos espacio en la sala"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 373,
+          "sourceCharEnd": 472,
+          "answerableWithoutText": false,
+          "notes": "Primer párrafo; los cebos invierten o inventan la ventaja."
+        },
+        {
+          "id": "div-034-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el consumo eléctrico de un conjunto?",
+          "options": [
+            "Que no es mayor que el de un solo disco.",
+            "Que no se reduce al usar discos de reserva.",
+            "Que no depende del número de discos del conjunto.",
+            "Que no decía nada sobre eso en ningún momento."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no trata el consumo; los cebos afirman cosas concretas sobre ello."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-034-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué marca el espacio aprovechado cuando los discos de un conjunto dividido son de tamaños distintos?",
+          "options": [
+            "Lo marca el disco de mayor tamaño del grupo",
+            "Lo marca la suma de la capacidad de cada disco",
+            "Lo marca el disco de menor tamaño del grupo",
+            "Lo marca la velocidad de la controladora"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1674,
+          "sourceCharEnd": 1783,
+          "answerableWithoutText": false,
+          "notes": "Lo limita el disco más pequeño; los cebos lo contradicen."
+        },
+        {
+          "id": "div-034-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué relación hay entre el párrafo del nivel cero y el del nivel uno?",
+          "options": [
+            "Muestran dos caminos: repartir los datos o duplicarlos",
+            "El segundo corrige un error grave que el primero comete",
+            "Ambos describen el mismo método con nombres diferentes",
+            "El primero resume lo que el segundo explica con detalle"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Uno reparte y otro copia; los cebos inventan relaciones."
+        },
+        {
+          "id": "div-034-B-3",
+          "type": "INFERENCE",
+          "stem": "Quien graba archivos grandes y quiere rapidez sin importarle perderlos, ¿qué elegiría?",
+          "options": [
+            "Un espejo de dos discos, porque duplica la escritura útil",
+            "Un conjunto dividido, pues reparte la escritura entre discos",
+            "Un espejo con disco de reserva, porque la acelera mucho",
+            "Un grupo con paridad, porque repite cada byte en otro disco"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1568,
+          "sourceCharEnd": 1673,
+          "answerableWithoutText": false,
+          "notes": "Une la velocidad de escritura del nivel cero con que el espejo no mejora; los cebos son falsos."
+        },
+        {
+          "id": "div-034-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué un volumen distribuido no acelera la lectura?",
+          "options": [
+            "Porque los datos se copian dos veces en cada disco",
+            "Porque los discos son de tamaños muy distintos entre sí",
+            "Porque la controladora lee los bloques de uno en uno",
+            "Porque un archivo puede quedar completo en un único disco"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2102,
+          "sourceCharEnd": 2186,
+          "answerableWithoutText": false,
+          "notes": "Causa dada en la frase; los cebos son causas inventadas."
+        },
+        {
+          "id": "div-034-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué necesita como mínimo el nivel tres?",
+          "options": [
+            "Tres discos, uno dedicado a guardar la paridad",
+            "Dos discos, uno dedicado a guardar los bloques",
+            "Cuatro discos, dos dedicados a guardar la paridad",
+            "Dos discos, ambos dedicados a repartir los bytes"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3273,
+          "sourceCharEnd": 3378,
+          "answerableWithoutText": false,
+          "notes": "Tres discos con uno de paridad; los cebos cambian cifras."
+        },
+        {
+          "id": "div-034-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo se mencionaban discos de reserva: ¿qué función tienen?",
+          "options": [
+            "Guardan la paridad de los datos en un disco aparte",
+            "Entran en uso en cuanto otro disco del conjunto falla",
+            "Almacenan una copia de seguridad hecha cada día",
+            "Aumentan la capacidad total sumando espacio libre"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1136,
+          "sourceCharEnd": 1250,
+          "answerableWithoutText": false,
+          "notes": "Segundo párrafo; los cebos inventan otras funciones."
+        },
+        {
+          "id": "div-034-B-7",
+          "type": "INFERENCE",
+          "trap": true,
+          "stem": "¿Qué cifra daba el texto para la vida media de un disco?",
+          "options": [
+            "Dos años, cuando el conjunto no lleva discos de reserva",
+            "Unos diez años, si el disco no se usa en un espejo",
+            "Ninguna, el texto no hablaba de eso en absoluto.",
+            "Seis meses, salvo que el disco no tenga paridad"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no da vida media; los cebos inventan cifras."
+        }
+      ]
+    }
+  ]
+}

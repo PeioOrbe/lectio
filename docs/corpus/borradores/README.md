@@ -13,7 +13,7 @@
 > verificación por otro modelo, así que **revisa sus hechos con más cuidado**. **Están en la app** desde el 25-10-2026, como calidad B y para entrenar, por decisión tuya.
 
 > **25-10-2026, oleada 3: `div-029` a `div-078`**, cincuenta textos con el mismo flujo (`docs/09` G936), de
-> informática, redes, ciberseguridad y otras áreas. **No están en la app.**
+> informática, redes, ciberseguridad y otras áreas. **Están en la app** desde el 25-10-2026, como calidad B y para entrenar, por decisión tuya.
 
 > **Al día 20-09-2026: el corpus del MVP está escrito.** Doce textos, 168 ítems, cero errores del
 > validador. Lo que falta es tu revisión, que es lo que da la calidad A. **Empieza por

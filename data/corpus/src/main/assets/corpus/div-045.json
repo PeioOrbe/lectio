@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-045",
+  "title": "Open Shortest Path First",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-045.md.",
+  "text": "Cuando una red tiene muchos routers conectados entre sí, cada paquete necesita un camino que lo lleve a su destino. Un router, también llamado encaminador, es el aparato que decide por qué enlace sale cada paquete que recibe. Para ello existe OSPF, un protocolo de red, es decir, un conjunto de reglas que los routers acuerdan seguir. Sus siglas significan «Abrir el camino más corto primero», y el nombre ya adelanta lo que el sistema se propone. Se trata de un protocolo de pasarela interior, pensado para moverse dentro de una misma organización y no entre distintas. Su objetivo es calcular la ruta más corta entre dos nodos, es decir, entre dos puntos cualesquiera de la red.\n\nCada router necesita conocer cómo está montada la red, y para eso mantiene una base de datos de enlace-estado. Esa base de datos, llamada LSDB por sus siglas en inglés, es idéntica en todos los routers de la zona. Como todos comparten el mismo mapa, cada uno puede hacer sus cálculos por su cuenta a partir de él. Con ese mapa, el router aplica el algoritmo de Dijkstra para hallar la ruta más corta hasta cada destino. Para puntuar cada camino se usa una medida llamada cost, que significa coste en inglés. Ese coste tiene en cuenta parámetros como el ancho de banda y la congestión de los enlaces.\n\nLos routers vecinos se descubren unos a otros y forman enlaces entre ellos cuando se detectan. Cada router envía de forma periódica a sus vecinos un paquete llamado Hello, que lista los vecinos que reconoce. Otro tipo de paquete, el DBD, sirve para comparar bases de datos entre dos nodos que se sincronizan. Mediante ese resumen, un nodo informa al otro de los registros que ya guarda en su propia base. Cuando cambia el estado de un enlace, el router lo notifica a la red mediante mensajes llamados LSA. Existen varios formatos de LSA, según el estado del router y el tipo de información que se transmite. De este modo la red mantiene al día su capacidad de encaminamiento mediante la difusión de su topología.\n\nCuando una red crece mucho, resulta difícil de administrar, y OSPF permite dividirla en regiones llamadas áreas. Un área reúne routers lógicamente agrupados, y su información puede resumirse para que el resto de la red la reciba. Todos los routers de una misma área guardan la misma información sobre la forma de esa zona. Gracias a eso, un cambio en una parte de la red no tiene por qué afectar a toda ella. Fuera de un área no se ven su topología ni su detalle, y gran parte del tráfico queda dentro. Entre todas hay un área especial llamada backbone, o área cero, que forma el núcleo de la red. Las rutas entre áreas distintas pasan por el backbone, de modo que cada área debe conectar con él. Si una conexión directa no es posible, se puede crear un enlace virtual entre redes.\n\nUn router OSPF clásico sabe llevar cualquier paquete hasta cualquier punto del área en la que se encuentra. Para cruzar entre áreas hacen falta routers especiales con una información de la red más completa. Los routers fronterizos de área, o ABR, conectan su área con las demás y permiten llegar a cualquier punto. Los ASBR, routers fronterizos del sistema autónomo o conjunto de la red propia, sacan paquetes hacia el resto de Internet. Un paquete sube de forma jerárquica: del área al ABR y, si su destino es exterior, al ASBR.\n\nOSPF es probablemente el protocolo de pasarela interior más utilizado en las redes de gran tamaño. IS-IS, otro protocolo de enlace-estado, resulta más común entre los grandes proveedores de servicios. Se presenta como sucesor natural de RIP y acepta las técnicas VLSM y CIDR desde su inicio. A diferencia de RIP o BGP, no se apoya en TCP ni en UDP, sino que viaja directamente sobre IP. Con el tiempo han aparecido versiones nuevas, como OSPFv3, que soporta IPv6, aunque no están demasiado extendidas. Así, cada router calcula su camino más corto a partir de un mapa que comparte con los demás.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-045-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué usa OSPF para calcular la ruta más corta entre dos nodos?",
+          "options": [
+            "El algoritmo de Dijkstra",
+            "Un sorteo entre los vecinos",
+            "Una tabla escrita a mano",
+            "La suma de los saltos dados"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 996,
+          "sourceCharEnd": 1101,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del algoritmo; los cebos inventan métodos que el texto no da."
+        },
+        {
+          "id": "div-045-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Un único router central ordena la ruta de todos los demás",
+            "Cada área elige a mano su ruta sin consultar a nadie más",
+            "Los routers comparten un mapa y cada uno calcula su ruta",
+            "El backbone calcula las rutas y las envía a los routers"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Mapa idéntico y cálculo por cada router; los cebos suponen un control central o a mano, contrario al texto."
+        },
+        {
+          "id": "div-045-A-3",
+          "type": "INFERENCE",
+          "stem": "Si falla un enlace dentro de un área, ¿qué cabe esperar de los routers de otra área?",
+          "options": [
+            "Que rehacen por completo su propia base de datos",
+            "Que no conocen el detalle de ese enlace concreto",
+            "Que reciben el detalle de ese enlace al instante",
+            "Que quedan aisladas del resto hasta que se repare"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2320,
+          "sourceCharEnd": 2405,
+          "answerableWithoutText": false,
+          "notes": "Se combina que el detalle de un área no se ve fuera y que los cambios no afectan a toda la red; los cebos lo contradicen."
+        },
+        {
+          "id": "div-045-A-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿qué hace que un cambio quede limitado a una zona?",
+          "options": [
+            "Que los routers cambian de área cada hora",
+            "Que el backbone detiene todos los paquetes",
+            "Que cada paquete lleva su ruta escrita",
+            "Que fuera de un área no se ve su detalle"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2406,
+          "sourceCharEnd": 2499,
+          "answerableWithoutText": false,
+          "notes": "La causa es que el detalle de un área no es visible fuera; los cebos inventan mecanismos."
+        },
+        {
+          "id": "div-045-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué contiene el paquete que cada router envía periódicamente a sus vecinos?",
+          "options": [
+            "La lista de los vecinos que reconoce",
+            "El precio de cada enlace en dólares",
+            "La clave secreta de cada administrador",
+            "El mapa completo de toda Internet"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1378,
+          "sourceCharEnd": 1490,
+          "answerableWithoutText": false,
+          "notes": "El paquete Hello lista los vecinos reconocidos; los cebos son datos que no contiene."
+        },
+        {
+          "id": "div-045-A-6",
+          "type": "RETENTION",
+          "stem": "¿Qué otro nombre recibe un router, según se explicaba al comienzo?",
+          "options": [
+            "Se le llama también repetidor",
+            "Se le llama también concentrador",
+            "Se le llama también encaminador",
+            "Se le llama también servidor raíz"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 116,
+          "sourceCharEnd": 225,
+          "answerableWithoutText": false,
+          "notes": "Encaminador sale de la segunda frase; los demás nombres son falsos."
+        },
+        {
+          "id": "div-045-A-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta instalar un router?",
+          "options": [
+            "Que no resulta más caro que un switch normal.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no se ha abaratado con el paso del tiempo.",
+            "Que no depende de cuántos enlaces tenga la red."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste de instalar; los cebos afirman cosas concretas que no aparecen."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-045-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cómo viaja OSPF por la red, al contrario que RIP o BGP?",
+          "options": [
+            "Apoyándose en el protocolo TCP estándar",
+            "Apoyándose en el protocolo UDP de red",
+            "Mediante paquetes de correo electrónico",
+            "Directamente sobre el protocolo IP"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3603,
+          "sourceCharEnd": 3697,
+          "answerableWithoutText": false,
+          "notes": "Viaja directamente sobre IP; TCP y UDP los niega el texto y el correo es inventado."
+        },
+        {
+          "id": "div-045-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple la parte que habla de las áreas respecto a la que describe la base de datos compartida?",
+          "options": [
+            "Ordena la red grande en zonas más fáciles de manejar",
+            "Sustituye el mapa común por una tabla escrita a mano",
+            "Demuestra que los paquetes no necesitan ningún mapa",
+            "Presenta las versiones que sustituyen a la original"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Las áreas hacen manejable una red grande; los cebos contradicen el texto o hablan de otro párrafo."
+        },
+        {
+          "id": "div-045-B-3",
+          "type": "INFERENCE",
+          "stem": "Si dos routers de la misma zona calculan la ruta más corta hasta un mismo destino con el mismo mapa, ¿qué es lo esperable?",
+          "options": [
+            "Que cada uno elija un destino diferente",
+            "Que lleguen a rutas coherentes entre sí",
+            "Que necesiten un tercer router para decidir",
+            "Que dependan de órdenes llegadas de fuera"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 793,
+          "sourceCharEnd": 895,
+          "answerableWithoutText": false,
+          "notes": "Mismo mapa idéntico y mismo algoritmo llevan a resultados coherentes; los cebos añaden dependencias que el texto no da."
+        },
+        {
+          "id": "div-045-B-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿por qué cada área debe tener conexión con el backbone?",
+          "options": [
+            "Porque ahí vive el único mapa de la red",
+            "Porque así cada área ahorra ancho de banda",
+            "Porque las rutas entre áreas pasan por él",
+            "Porque el backbone cobra por cada paquete"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2595,
+          "sourceCharEnd": 2693,
+          "answerableWithoutText": false,
+          "notes": "Las rutas entre áreas pasan por el backbone; los cebos inventan otras razones."
+        },
+        {
+          "id": "div-045-B-5",
+          "type": "DETAIL",
+          "stem": "¿A qué sirven los routers llamados ASBR?",
+          "options": [
+            "A sacar paquetes hacia el resto de Internet",
+            "A unir las áreas dentro de un mismo núcleo",
+            "A repartir direcciones a cada router vecino",
+            "A guardar copias de seguridad de la base"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3095,
+          "sourceCharEnd": 3217,
+          "answerableWithoutText": false,
+          "notes": "Los ASBR salen al exterior; unir áreas es de los ABR y los otros cebos son inventados."
+        },
+        {
+          "id": "div-045-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio se nombraba la medida con la que se puntúa cada camino. ¿Cómo se llama?",
+          "options": [
+            "Hop, palabra inglesa que significa salto",
+            "Cost, palabra inglesa que significa coste",
+            "Metric, palabra inglesa que significa medida",
+            "Delay, palabra inglesa que significa retardo"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1102,
+          "sourceCharEnd": 1189,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase que presenta la medida cost; los cebos son otras medidas de enrutamiento con su traducción, y el texto no las llama así. [Reescrito por script para caer en el primer tercio.]"
+        },
+        {
+          "id": "div-045-B-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué decía el pasaje sobre el tiempo que tarda OSPF en recalcular una ruta tras un fallo?",
+          "options": [
+            "Que no tarda más de unos segundos.",
+            "Que no supera el tiempo de un minuto.",
+            "Que el texto no decía nada al respecto.",
+            "Que no depende de cuántas áreas existan."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no da ningún tiempo de recálculo; los cebos afirman cifras o dependencias que no aparecen."
+        }
+      ]
+    }
+  ]
+}

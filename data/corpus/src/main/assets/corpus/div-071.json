@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-071",
+  "title": "Tsunami: cómo nace y por qué crece al llegar a la costa",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-071.md.",
+  "text": "Un tsunami es un grupo de olas energéticas que surge cuando una gran masa de agua se mueve en vertical. También se le llama maremoto, y su nombre japonés alude a un puerto o bahía y a una ola. Lo provocan fenómenos extraordinarios como terremotos, erupciones volcánicas, deslizamientos de terreno o el impacto de meteoritos. Las olas normales las produce el viento, y las mareas nacen de la atracción del Sol y la Luna. Un tsunami, en cambio, se genera por el desplazamiento del agua, no por el viento ni la Luna. Cuando sus olas alcanzan una altura fuera de lo común, se las denomina megatsunamis.\n\nSe calcula que el setenta y cinco por ciento de los tsunamis proviene de terremotos. En esos casos se habla de tsunamis tectónicos, un nombre más preciso que el de maremoto. Para que se forme, el fondo marino debe moverse de golpe en sentido vertical. Así, una enorme masa de agua del océano queda empujada fuera de su equilibrio normal. Al intentar recuperar ese equilibrio, el agua genera las olas que viajarán después por el océano. Su tamaño depende de cuánto se deforma el fondo en vertical y de la profundidad del lecho. No todos los terremotos submarinos originan tsunamis, sino los de gran magnitud y de profundidad adecuada.\n\nCuando el fondo tiene cinco kilómetros de profundidad, el movimiento afecta a toda la columna de agua. El desplazamiento vertical puede ser de apenas unos centímetros, pero la energía transmitida a la onda es enorme. En alta mar la ola pasa casi inadvertida, porque queda mezclada entre las olas del viento. Su altura allí ronda un metro, pero la distancia entre crestas, llamada longitud de onda, alcanza cientos de kilómetros. Con cuatro o cinco kilómetros de profundidad, las olas viajan a unos seiscientos kilómetros por hora o más. Esa velocidad la determina la profundidad del agua sobre la que viaja la ola. Además, el tiempo entre una cresta y la siguiente, el período, va desde menos de diez minutos hasta media hora.\n\nTodo cambia cuando la ola entra en la plataforma continental, la zona más somera cercana a la costa. Allí la profundidad baja de golpe, y la velocidad de la ola disminuye mientras su altura empieza a aumentar. Al llegar a la orilla, la velocidad habrá bajado hasta unos cincuenta kilómetros por hora. La altura, en cambio, será de unos tres a treinta metros, según el relieve que encuentre. La ola se frena y esa energía de movimiento se convierte en altura, que los físicos llaman amplitud. La distancia entre las crestas, que antes medía cientos de kilómetros, también se estrecha cerca de la costa. La altura sola no explica su poder destructor: incluso olas de menos de cinco metros pueden ser devastadoras.\n\nLa ola arrastra una masa de agua mucho mayor que la de una ola convencional. Tras el primer golpe del frente llega el empuje del resto del agua, que sigue presionando. Así el mar se adentra mucho en tierra a gran velocidad, como una riada, es decir, una gran crecida de agua. La ola rompe como una ola baja y plana, una forma poco eficiente de disipar su energía. Antes de la llegada, el mar suele retirarse de la costa como en una marea baja muy rápida. Si los fondos son relativamente planos, el agua puede retroceder varios centenares de metros de la orilla. Desde esa retirada hasta la ola principal pueden pasar entre cinco y diez minutos.\n\nEn Sri Lanka, el veintiséis de diciembre de 2004, pequeños tsunamis de aviso entraron unos cincuenta metros playa adentro. Llegaron minutos antes de la ola fuerte y desconcertaron a los bañistas que había en la playa. Como la energía de estos tsunamis es casi constante, pueden cruzar océanos y afectar a costas muy lejanas. Su frente de onda es recto y la energía se concentra en él sin dispersarse apenas. El Pacífico, por el cinturón de fuego donde los sismos son más activos, es el océano más afectado. En resumen, un empuje vertical del fondo crea la ola, y el frenado junto a la costa la hace crecer.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-071-A-1",
+          "type": "LITERAL",
+          "stem": "¿A qué velocidad viajan las olas sobre un fondo de cuatro o cinco kilómetros de profundidad?",
+          "options": [
+            "Unos doscientos kilómetros por hora",
+            "Unos trescientos kilómetros por hora",
+            "Unos seiscientos kilómetros por hora",
+            "Unos cincuenta kilómetros por hora"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1664,
+          "sourceCharEnd": 1771,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre la velocidad en aguas profundas; doscientos y trescientos son falsos y cincuenta es la velocidad junto a la orilla, no en mar abierto."
+        },
+        {
+          "id": "div-071-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Cómo se origina la ola y por qué gana altura en la costa",
+            "Cómo se predicen las olas y por qué se evitan en la costa",
+            "Cómo se mide la altura de las olas con aparatos en el mar",
+            "Cómo el viento forma las olas y por qué las mareas suben"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto va del origen vertical del tsunami a su crecimiento junto a la costa; los cebos hablan de predecir, medir o del viento y las mareas, que el texto descarta como causa."
+        },
+        {
+          "id": "div-071-A-3",
+          "type": "INFERENCE",
+          "stem": "Si en una playa de fondo plano ves que el mar se retira muy deprisa, ¿qué conviene hacer según lo leído?",
+          "options": [
+            "Quedarse en la playa, porque la retirada indica que la ola ya pasó",
+            "Acercarse a la orilla, porque el mar queda en calma tras retirarse",
+            "Meterse en el agua, porque las olas bajas y planas son inofensivas",
+            "Alejarse de la orilla, porque la ola principal puede llegar pronto"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3040,
+          "sourceCharEnd": 3130,
+          "answerableWithoutText": false,
+          "notes": "Se deduce uniendo que el mar se retira antes de la ola y que la ola principal llega minutos después; los cebos entienden la retirada como fin del peligro o creen inofensiva la ola plana."
+        },
+        {
+          "id": "div-071-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la ola gana altura al frenarse junto a la costa?",
+          "options": [
+            "Porque el viento empuja el agua con más fuerza en la orilla",
+            "Porque la energía de su avance se transforma en más altura",
+            "Porque el fondo se hunde y el agua se amontona en la orilla",
+            "Porque las corrientes del fondo suman su fuerza al llegar"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2354,
+          "sourceCharEnd": 2454,
+          "answerableWithoutText": false,
+          "notes": "La energía de movimiento pasa a altura; los cebos atribuyen el efecto al viento, a un fondo que se hunde (al revés, la profundidad disminuye) o a corrientes que el texto no cita."
+        },
+        {
+          "id": "div-071-A-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿qué altura alcanza la ola al llegar a la costa, dependiendo del relieve?",
+          "options": [
+            "Entre unos tres y treinta metros",
+            "Entre unos cien y doscientos metros",
+            "Entre unos cincuenta y cien metros",
+            "Entre unos sesenta y noventa metros"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2264,
+          "sourceCharEnd": 2353,
+          "answerableWithoutText": false,
+          "notes": "Cifra de la frase sobre la altura en la orilla; los cebos dan alturas muy superiores que el texto contradice."
+        },
+        {
+          "id": "div-071-A-6",
+          "type": "RETENTION",
+          "stem": "Entre las causas que se citan al empezar el texto, ¿cuál puede provocar un tsunami?",
+          "options": [
+            "La caída de un rayo sobre el mar",
+            "El paso de un huracán sobre el mar",
+            "La subida normal de la marea alta",
+            "El impacto de un gran meteorito"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 193,
+          "sourceCharEnd": 324,
+          "answerableWithoutText": false,
+          "notes": "El impacto de meteoritos figura en la lista inicial; el rayo, el huracán y la marea normal no desplazan una masa de agua en vertical."
+        },
+        {
+          "id": "div-071-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el número de víctimas que causan los tsunamis?",
+          "options": [
+            "Que no matan más gente que los volcanes",
+            "Que de eso no se decía nada en absoluto",
+            "Que no cobran más vidas que los terremotos",
+            "Que no hacen menos víctimas hoy que antes"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de víctimas; los cebos afirman comparaciones concretas que no aparecen."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-071-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cuánto puede retroceder el agua en una playa de fondo plano antes de que llegue la ola?",
+          "options": [
+            "Unos diez metros como máximo",
+            "Varios centenares de metros",
+            "Más de veinte kilómetros enteros",
+            "Casi nada, apenas unos palmos"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3131,
+          "sourceCharEnd": 3237,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase sobre la retirada del mar; los cebos son cifras mucho menores o mayores y el texto las contradice."
+        },
+        {
+          "id": "div-071-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué función tiene el caso de Sri Lanka dentro del texto?",
+          "options": [
+            "Explicar con un caso real por qué la ola cruza los océanos enteros",
+            "Demostrar con un caso real que un tsunami solo ocurre en verano",
+            "Criticar con un suceso real los sistemas de alerta de aquella época",
+            "Mostrar con un suceso real que la ola grande suele anunciarse antes"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El caso concreta las señales previas a la ola principal descritas antes; los cebos atribuyen al ejemplo propósitos que el texto no persigue."
+        },
+        {
+          "id": "div-071-B-3",
+          "type": "INFERENCE",
+          "stem": "Una ola de tsunami cruza un mar poco profundo en mitad del trayecto. ¿Qué le ocurre allí a su velocidad?",
+          "options": [
+            "Disminuye, porque allí el agua sobre la que viaja es menos profunda",
+            "Aumenta, porque con menos agua debajo la ola pesa menos y corre más",
+            "Se mantiene igual, porque la velocidad no depende de la profundidad",
+            "Se anula, porque la ola se detiene por completo en aguas someras"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2064,
+          "sourceCharEnd": 2172,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que la profundidad fija la velocidad y de que menos fondo la reduce; los cebos invierten la relación, la niegan o la llevan a cero."
+        },
+        {
+          "id": "div-071-B-4",
+          "type": "CAUSAL",
+          "stem": "¿A qué se debe que un tsunami tectónico alcance costas muy alejadas del origen?",
+          "options": [
+            "Porque el viento arrastra la ola a través del océano",
+            "Porque las mareas la empujan durante varios días",
+            "Porque su energía casi no varía durante el viaje",
+            "Porque las olas se hacen más altas cuanto más viajan"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3540,
+          "sourceCharEnd": 3646,
+          "answerableWithoutText": false,
+          "notes": "La energía casi constante permite cruzar océanos; el viento y las mareas no mueven un tsunami, y la altura no crece con la distancia."
+        },
+        {
+          "id": "div-071-B-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿cuánto tiempo puede pasar entre una cresta y la siguiente?",
+          "options": [
+            "Desde menos de diez minutos a media hora",
+            "Desde unos pocos segundos a un minuto",
+            "Desde una hora hasta un día completo",
+            "Desde dos horas hasta medio día o más"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1850,
+          "sourceCharEnd": 1961,
+          "answerableWithoutText": false,
+          "notes": "Es el período descrito en el tercer párrafo; los cebos dan intervalos mucho más cortos o largos."
+        },
+        {
+          "id": "div-071-B-6",
+          "type": "RETENTION",
+          "stem": "Al empezar, el texto distinguía el tsunami de las mareas: ¿de qué nacen estas?",
+          "options": [
+            "La fuerza del viento sobre el mar",
+            "La atracción del Sol y de la Luna",
+            "Los terremotos bajo el fondo marino",
+            "El giro de las corrientes profundas"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 325,
+          "sourceCharEnd": 419,
+          "answerableWithoutText": false,
+          "notes": "Las mareas nacen de la atracción del Sol y la Luna; el viento forma las olas normales, los terremotos originan tsunamis y las corrientes no se citan."
+        },
+        {
+          "id": "div-071-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué explicaba el texto sobre cómo se protegen los pueblos de la costa?",
+          "options": [
+            "Que no se levantan muros contra las olas",
+            "Que no se evita construir cerca de la orilla",
+            "Que no hay sirenas de aviso en las playas",
+            "Que el pasaje no mencionaba nada al respecto"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no trata la protección de las poblaciones; los cebos afirman medidas concretas que no aparecen."
+        }
+      ]
+    }
+  ]
+}

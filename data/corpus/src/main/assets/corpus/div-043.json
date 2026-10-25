@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-043",
+  "title": "Cómo consigue TCP que los datos lleguen completos y en orden",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-043.md.",
+  "text": "Internet funciona sobre redes que pueden perder o retrasar los mensajes, y aun así las aplicaciones reciben sus datos completos. Detrás de ese resultado está el Protocolo de control de transmisión, conocido por sus siglas en inglés como TCP. Dos personas llamadas Vint Cerf y Robert Kahn lo crearon entre los años 1973 y 1974. Su objetivo es crear conexiones dentro de una red de datos formada por redes de computadoras, para intercambiar información. El protocolo se sitúa en la capa de transporte, un nivel que se encarga de vigilar los datos enviados. Esa capa libera de esa tarea a los routers, aparatos que solo reenvían los datos en forma de segmentos.\n\nEl protocolo promete que los datos llegarán a su destino sin errores y en el mismo orden en que salieron. Esa promesa tiene mérito, porque debajo trabaja el protocolo IP, un servicio de red que no es confiable. Muchas aplicaciones necesitan que la comunicación por la red sea confiable, y para ellas se emplea este protocolo. Es un protocolo orientado a la conexión: antes de enviar nada, cliente y servidor deben aceptar la comunicación. El cliente inicia la conversación, mientras que el servidor se queda a la escucha de nuevas conexiones. Además, el protocolo usa el concepto de puerto para distinguir varias aplicaciones dentro de una misma máquina.\n\nLa conexión se compone de tres etapas: establecimiento, transferencia de datos y fin de la conexión. Para abrirla se sigue una negociación en tres pasos, y para cerrarla otra distinta de cuatro pasos. En el primer paso, el cliente envía al servidor un paquete llamado SYN para pedir la conexión. Entonces el servidor comprueba si hay algún proceso escuchando en el puerto que el cliente intenta usar. Si el puerto está cerrado, responde con un paquete con el bit RST activado, y eso significa el rechazo. Si está abierto, el servidor contesta con un paquete SYN/ACK y el cliente responde con un ACK. Con esos tres mensajes, SYN, SYN/ACK y ACK, queda completada la fase de establecimiento de la conexión.\n\nDurante ese saludo, cada lado genera un número de secuencia que identifica los datos dentro del flujo de bytes. Gracias a esos números, el receptor coloca los segmentos recibidos en el orden correcto para la aplicación. Esos mismos números permiten además detectar paquetes duplicados, es decir, segmentos que han llegado repetidos. Cada segmento lleva dos números: el de secuencia del emisor y el de asentimiento, propio del receptor. El receptor asiente los segmentos, es decir, avisa de que ha recibido una parte del flujo de bytes. Una mejora, el asentimiento selectivo, hace que el remitente retransmita solo los segmentos que faltan.\n\nPara detectar errores, el emisor calcula un checksum de dieciséis bits y lo incluye en cada segmento. Un checksum es un valor calculado a partir del contenido del segmento, de su cabecera y de sus datos. El receptor repite el cálculo sobre lo recibido, y si el resultado es cero asume que el segmento llegó intacto. El checksum cubre además la dirección de origen y la de destino, lo que protege contra paquetes mal dirigidos. Es una comprobación bastante débil, pero detecta la mayoría de los errores simples que aparecen en Internet. Por otro lado, los asentimientos y los temporizadores permiten detectar pérdidas o retrasos de los segmentos enviados. Los emisores interpretan los asentimientos recibidos, o su falta, para conocer las condiciones de la red entre emisor y receptor.\n\nCon esa información, el protocolo busca un alto rendimiento y evitar la congestión, que es la saturación de la red. El principio consiste en mandar datos solo a la velocidad a la que el receptor puede recibirlos, y para eso se usa la ventana deslizante. Esa ventana hace que el transmisor mande información solo dentro de los límites del búfer del receptor. Existen además algoritmos de control de flujo, como los de comienzo lento, retransmisión rápida y recuperación rápida. Al terminar, la comunicación se cierra de forma amable mediante una negociación en cuatro pasos. En conjunto, estos mecanismos hacen que los datos lleguen completos y en orden aunque IP no sea confiable.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-043-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué hace el servidor cuando el puerto que pide el cliente está cerrado?",
+          "options": [
+            "Acepta la conexión y espera un segundo paquete del cliente.",
+            "Envía un paquete SYN/ACK para abrir la conexión igualmente.",
+            "Responde con un paquete que rechaza el intento de conexión.",
+            "Reenvía el paquete a otro servidor de la misma red local."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1717,
+          "sourceCharEnd": 1820,
+          "answerableWithoutText": false,
+          "notes": "Correcta de la frase del puerto cerrado; los cebos describen una aceptación, un SYN/ACK y un reenvío que el texto no da."
+        },
+        {
+          "id": "div-043-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre el texto entero?",
+          "options": [
+            "Una red de routers decide por sí sola cómo ordenar los datos que circulan.",
+            "Un conjunto de mecanismos permite entregar datos completos y en orden.",
+            "La capa de red se ocupa de comprobar que no haya errores en los datos.",
+            "Las conexiones se establecen sin ningún intercambio previo de mensajes."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Resume el texto; los cebos atribuyen el trabajo a los routers o a la capa de red, o niegan el saludo inicial."
+        },
+        {
+          "id": "div-043-A-3",
+          "type": "INFERENCE",
+          "stem": "Si un router pierde un segmento por el camino, ¿quién acaba notando la pérdida?",
+          "options": [
+            "El router, que guarda un registro de cada segmento reenviado.",
+            "El servidor, que cuenta los puertos abiertos de la máquina.",
+            "La capa de red, que revisa el orden de los segmentos recibidos.",
+            "El emisor, porque no recibe el asentimiento correspondiente."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3198,
+          "sourceCharEnd": 3316,
+          "answerableWithoutText": false,
+          "notes": "Combina que los routers no vigilan datos con que el emisor interpreta la falta de asentimientos; los cebos dan esa función a router, servidor o capa de red."
+        },
+        {
+          "id": "div-043-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el checksum cubre también las direcciones de origen y de destino?",
+          "options": [
+            "Para protegerse de paquetes enviados a una dirección errónea.",
+            "Para acelerar el envío de los segmentos hacia la aplicación.",
+            "Para que el cliente reconozca al servidor al abrir la conexión.",
+            "Para reducir el tamaño de los segmentos que circulan por la red."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2978,
+          "sourceCharEnd": 3088,
+          "answerableWithoutText": false,
+          "notes": "La frase da la protección contra paquetes mal dirigidos; los cebos dan funciones de velocidad, reconocimiento y tamaño que no aparecen."
+        },
+        {
+          "id": "div-043-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cuántos pasos tiene la negociación que se usa para cerrar la conexión?",
+          "options": [
+            "Dos, un paso menos que la negociación de apertura.",
+            "Cuatro, un paso más que la negociación de apertura.",
+            "Tres, los mismos pasos que la negociación de apertura.",
+            "Cinco, dos pasos más que la negociación de apertura."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1417,
+          "sourceCharEnd": 1516,
+          "answerableWithoutText": false,
+          "notes": "El cierre lleva cuatro pasos frente a tres de la apertura; los cebos dan dos, tres o cinco."
+        },
+        {
+          "id": "div-043-A-6",
+          "type": "RETENTION",
+          "stem": "¿Qué papel cumple el puerto, mencionado al comienzo del texto?",
+          "options": [
+            "Distingue varias aplicaciones que corren en una misma máquina.",
+            "Señala qué segmentos han llegado repetidos a la misma máquina.",
+            "Indica cuántos bytes ha recibido ya el servidor desde el inicio.",
+            "Marca el orden en que deben abrirse las conexiones del cliente."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1203,
+          "sourceCharEnd": 1314,
+          "answerableWithoutText": false,
+          "notes": "Sale del segundo párrafo; los cebos atribuyen al puerto tareas de los números de secuencia o de la apertura."
+        },
+        {
+          "id": "div-043-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta ejecutar el protocolo en un ordenador?",
+          "options": [
+            "Que no consume más recursos que otros protocolos.",
+            "Que no se ha abaratado con el paso del tiempo.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no depende del número de programas abiertos."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste de ejecución; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-043-B-1",
+          "type": "LITERAL",
+          "stem": "Una vez que el servidor ha contestado a la petición, ¿cómo cierra el cliente la negociación de apertura?",
+          "options": [
+            "Contesta al servidor con un ACK final.",
+            "Repite el SYN inicial ante el servidor.",
+            "Activa el bit RST para cortar el saludo.",
+            "Cierra el puerto y espera un SYN nuevo."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1821,
+          "sourceCharEnd": 1915,
+          "answerableWithoutText": false,
+          "notes": "Correcta de la frase del puerto abierto; los cebos repiten el SYN, usan el RST de rechazo o cierran el puerto."
+        },
+        {
+          "id": "div-043-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué relación guarda el cuarto párrafo con el tercero?",
+          "options": [
+            "Contradice el tercero al negar que el saludo exista siquiera.",
+            "Repite lo del tercero con otras palabras, sin añadir nada nuevo.",
+            "Usa los números del saludo para ordenar y confirmar los datos.",
+            "Cambia de asunto y pasa a tratar la caída de la red entera."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El cuarto retoma el número de secuencia nacido en el saludo del tercero; los cebos hablan de contradicción, repetición o cambio de tema."
+        },
+        {
+          "id": "div-043-B-3",
+          "type": "INFERENCE",
+          "stem": "Un segmento llega dañado al receptor. ¿Qué cabe esperar que ocurra después?",
+          "options": [
+            "El receptor lo corrige él mismo y lo entrega a la aplicación.",
+            "El emisor sigue sin confirmación y termina por reenviarlo.",
+            "El router lo repara antes de pasarlo a la capa de transporte.",
+            "La conexión se cierra al instante con un paquete de rechazo."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3317,
+          "sourceCharEnd": 3446,
+          "answerableWithoutText": false,
+          "notes": "Combina el checksum que detecta el error con la falta de asentimiento que lee el emisor; los cebos dan una reparación o un cierre que el texto no menciona."
+        },
+        {
+          "id": "div-043-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Gracias a qué puede el receptor entregar los segmentos en el orden correcto?",
+          "options": [
+            "La rapidez con que el emisor envía cada segmento.",
+            "El puerto por el que entra cada segmento recibido.",
+            "El tamaño distinto de cada uno de los segmentos.",
+            "Los números de secuencia que lleva cada segmento."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2133,
+          "sourceCharEnd": 2240,
+          "answerableWithoutText": false,
+          "notes": "El orden se debe a los números de secuencia; los cebos citan velocidad, puerto y tamaño."
+        },
+        {
+          "id": "div-043-B-5",
+          "type": "DETAIL",
+          "stem": "¿De cuántos bits es el checksum y quién lo calcula primero?",
+          "options": [
+            "Dieciséis, y los calcula el emisor del segmento.",
+            "Ocho, y los calcula el router de cada segmento.",
+            "Cuatro, y los calcula el servidor del segmento.",
+            "Veinte, y los calcula el cliente del segmento."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2662,
+          "sourceCharEnd": 2763,
+          "answerableWithoutText": false,
+          "notes": "Dieciséis bits calculados por el emisor; los cebos cambian la cifra y quien calcula."
+        },
+        {
+          "id": "div-043-B-6",
+          "type": "RETENTION",
+          "stem": "Al explicar que el protocolo está orientado a la conexión, ¿qué se exigía antes de enviar datos?",
+          "options": [
+            "El servidor debe enviar primero los datos pendientes al cliente.",
+            "Ambos extremos tienen que aceptar la comunicación antes de empezar.",
+            "Cada aplicación debe elegir antes un puerto distinto en el router.",
+            "El emisor tiene que calcular antes un checksum de cada paquete."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 986,
+          "sourceCharEnd": 1098,
+          "answerableWithoutText": false,
+          "notes": "Sale del segundo párrafo; los cebos invierten el orden de los datos o mueven tareas de otras etapas."
+        },
+        {
+          "id": "div-043-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué indicaba el texto sobre cuántas conexiones puede atender un servidor a la vez?",
+          "options": [
+            "Que no atiende más de una conexión a la vez.",
+            "Que no llega al millar de conexiones abiertas.",
+            "Que el pasaje no hablaba de eso en absoluto.",
+            "Que no cambia con el puerto que se escucha."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no da ese límite; los cebos afirman cifras o dependencias concretas."
+        }
+      ]
+    }
+  ]
+}

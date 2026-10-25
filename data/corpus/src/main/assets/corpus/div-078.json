@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-078",
+  "title": "Lineal B: cómo se leyó una lengua sin conocerla",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-078.md.",
+  "text": "¿Cómo se puede leer una escritura cuando nadie sabe qué lengua esconden sus signos? El lineal B era un sistema de escritura que servía para anotar el griego de los micénicos. Se usó sobre todo con fines administrativos, aproximadamente desde el 1450 hasta el 1200 antes de Cristo. Sus signos son silábicos, es decir, cada uno representa una sílaba, y se suman muchos signos que dibujan ideas. Arthur Evans encontró los primeros vestigios en 1900, en el palacio de Cnosos, en la isla de Creta. Aquel hallazgo planteó un enigma que tardó décadas en resolverse: nadie sabía leer aquellos signos.\n\nLas tablillas de arcilla se desenterraron en las excavaciones que Evans dirigió en Cnosos entre 1900 y 1906. Entre ellas había dos escrituras distintas, a las que se llamó lineal A y lineal B. Muy pronto los investigadores ordenaron las tablillas en series según el tema, gracias a unos signos llamados logogramas. Algunos de esos signos permitían intuir el contenido de cada texto, aunque no su lectura exacta. Con ese primer orden se sabía de qué trataban las tablillas, pero no qué decían las palabras. Faltaba lo más difícil, que era averiguar si aquellos signos escribían una lengua conocida o desconocida.\n\nAlice Kober sentó las bases del desciframiento a partir de 1931 con un trabajo enorme y paciente. Su método consistía en aislar secuencias de signos y comprobar cómo se repetían y cómo variaban. Así distinguió la parte fija de las palabras, llamada lexema, y los finales que se repetían en ellas. Esos finales sugerían una flexión casual, es decir, que las palabras cambiaban de terminación según su función. Kober murió en 1950, tres años antes de que el desciframiento se lograra, y no llegó a verlo. Su análisis no leía ninguna palabra, pero enseñó que los signos obedecían pautas regulares que se podían estudiar.\n\nEl desciframiento lo llevó a cabo Michael Ventris, un arquitecto inglés con gran formación en lenguas clásicas. Partiendo del trabajo de Kober, Ventris atribuyó posibles valores a las distintas combinaciones de signos. Después fue el primero en proponer que el lineal B anotaba una variedad de lengua griega. Hasta entonces los especialistas habían descartado esa idea, de modo que su hipótesis iba contra lo aceptado. Con la ayuda de John Chadwick, lingüista y estudioso de las lenguas clásicas, propuso un primer desciframiento. Los datos de esa propuesta se publicaron en 1953, tres años después de la muerte de Kober.\n\nUna propuesta así necesitaba una prueba externa, y esa prueba llegó de la mano del arqueólogo Carl Blegen. Blegen, arqueólogo estadounidense, trabajaba entonces en el yacimiento de Pilos, otro sitio donde había tablillas. Aplicó la propuesta de Ventris y Chadwick a una tablilla que todavía no se había publicado. Los autores del desciframiento no habían podido tener en cuenta esa tablilla cuando hicieron su propuesta. Los resultados fueron buenos, porque las variaciones gramaticales cuadraban con la información del contenido de la tablilla. Además se reconocían prefijos numerales griegos, usados para indicar el número de asas de distintos vasos. De ese modo se confirmó que el sistema de Ventris acertaba en lo fundamental, aunque se equivocara en ciertos detalles.\n\nEl sistema tenía limitaciones heredadas, porque los signos solían representar una consonante seguida de una vocal. Los escribas omitían ciertas consonantes al final de palabra, y así Cnosos se escribía «ko-no-so». Esas reglas se fueron descubriendo poco a poco al estudiar las tablillas con ayuda del griego clásico. Aun así, todavía quedan signos sin descifrar y palabras cuyo sentido sigue siendo dudoso o incluso desconocido. El lineal B se descifró buscando pautas en los signos, probando que era griego y confirmándolo con una tablilla.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-078-A-1",
+          "type": "LITERAL",
+          "stem": "¿Dónde encontró Arthur Evans los primeros vestigios del lineal B?",
+          "options": [
+            "En el palacio de Cnosos, en Creta",
+            "En el yacimiento de Pilos, en Grecia",
+            "En la ciudad de Micenas, en Chipre",
+            "En el santuario de Tebas, en Egipto"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 393,
+          "sourceCharEnd": 492,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase del hallazgo; Pilos es donde trabajó Blegen y los otros lugares son falsos."
+        },
+        {
+          "id": "div-078-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Los micénicos inventaron el alfabeto para su comercio",
+            "Una sola tablilla bastó para leer los textos de Creta",
+            "Hallar pautas en los signos permitió leer una lengua",
+            "El lineal A se leyó antes y sirvió de modelo directo"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume el recorrido de Kober a Blegen; los cebos contradicen el texto (alfabeto, una sola tablilla, lineal A leído)."
+        },
+        {
+          "id": "div-078-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Por qué la tablilla de Blegen servía como examen fiable de la propuesta?",
+          "options": [
+            "Porque Kober ya la había leído años antes de morir",
+            "Porque nadie pudo adaptar la propuesta a ese texto",
+            "Porque estaba escrita en lineal A y no en lineal B",
+            "Porque Evans ya la había traducido antes en Creta"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2763,
+          "sourceCharEnd": 2869,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que la tablilla no estaba publicada y de que se aplicó la propuesta después; los cebos contradicen el texto."
+        },
+        {
+          "id": "div-078-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué permitió ordenar muy pronto las tablillas en series según el tema?",
+          "options": [
+            "Los finales de palabra que Kober había aislado antes",
+            "Una traducción completa al griego de las tablillas",
+            "Las fechas anotadas por los escribas en cada tablilla",
+            "Los logogramas, signos que daban idea del contenido"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 787,
+          "sourceCharEnd": 908,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase; los cebos son posteriores (Kober, traducción) o inventados (fechas)."
+        },
+        {
+          "id": "div-078-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué hizo Alice Kober con las secuencias de signos?",
+          "options": [
+            "Comprobó cómo se repetían y cómo variaban",
+            "Las tradujo palabra por palabra al griego",
+            "Las comparó con las del silabario chipriota",
+            "Las ordenó según las asas de cada vaso"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1305,
+          "sourceCharEnd": 1401,
+          "answerableWithoutText": false,
+          "notes": "La correcta es el método descrito; Kober no tradujo, ni comparó con el chipriota, ni contó asas."
+        },
+        {
+          "id": "div-078-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se decía para qué se usó sobre todo el lineal B. ¿Para qué fue?",
+          "options": [
+            "Sobre todo para copiar poemas de los micénicos",
+            "Sobre todo para grabar leyes en piedra pública",
+            "Sobre todo para anotar asuntos administrativos",
+            "Sobre todo para escribir cartas entre los reyes"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 175,
+          "sourceCharEnd": 280,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la tercera frase; poemas, leyes y cartas son falsos."
+        },
+        {
+          "id": "div-078-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre cuántas tablillas se hallaron en total?",
+          "options": [
+            "Que no pasaban de unas pocas decenas en total.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no llegaron a superar las halladas en Pilos.",
+            "Que no se contaron hasta después del año 1953."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no da ninguna cifra de tablillas; los cebos afirman algo concreto y falso."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-078-B-1",
+          "type": "LITERAL",
+          "stem": "¿Quién llevó a cabo el desciframiento, siendo arquitecto inglés?",
+          "options": [
+            "Arthur Evans",
+            "Michael Ventris",
+            "Carl Blegen",
+            "John Chadwick"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1826,
+          "sourceCharEnd": 1937,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase; Evans halló las tablillas, Blegen las confirmó y Chadwick ayudó."
+        },
+        {
+          "id": "div-078-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el párrafo sobre Alice Kober en el conjunto del texto?",
+          "options": [
+            "Aporta el método en que luego se apoyó la solución",
+            "Explica por qué el lineal A quedó sin descifrar",
+            "Cuenta cómo apareció la tablilla que halló Blegen",
+            "Detalla las reglas de escritura de los escribas"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El párrafo prepara el paso siguiente; los cebos asignan al párrafo contenidos de otros."
+        },
+        {
+          "id": "div-078-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué indica que una tablilla aún sin publicar mostrara prefijos numerales griegos?",
+          "options": [
+            "Que la lengua de la tablilla era el chipriota",
+            "Que Kober había leído antes esa misma tablilla",
+            "Que las asas se contaban con signos del lineal A",
+            "Que leer los signos como griego daba resultado"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2671,
+          "sourceCharEnd": 2762,
+          "answerableWithoutText": false,
+          "notes": "Se deduce combinando la tablilla inédita con los prefijos griegos; los cebos contradicen el texto."
+        },
+        {
+          "id": "div-078-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué resultado tuvo aplicar la propuesta a la tablilla de Pilos?",
+          "options": [
+            "Se descubrió que era errónea en lo esencial",
+            "Se comprobó que solo servía para los vasos",
+            "Se confirmó que era acertada en lo esencial",
+            "Se descartó por no encajar con las tablillas"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3102,
+          "sourceCharEnd": 3221,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase; los cebos la contradicen."
+        },
+        {
+          "id": "div-078-B-5",
+          "type": "DETAIL",
+          "stem": "¿Para qué servían los prefijos numerales griegos reconocidos en la tablilla?",
+          "options": [
+            "Para señalar qué escriba hizo cada tablilla",
+            "Para indicar cuántas asas tenían los vasos",
+            "Para medir el peso de las armas de bronce",
+            "Para fechar el año en que se escribió el texto"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2995,
+          "sourceCharEnd": 3101,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase; los cebos son inventados."
+        },
+        {
+          "id": "div-078-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo se describía cómo eran los signos del lineal B. ¿Cómo eran?",
+          "options": [
+            "Silábicos: cada uno representaba una sílaba",
+            "Alfabéticos: cada uno representaba un sonido",
+            "Pictográficos: cada uno representaba un objeto",
+            "Consonánticos: cada uno representaba una letra"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 281,
+          "sourceCharEnd": 392,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la cuarta frase; los cebos nombran otros tipos de escritura."
+        },
+        {
+          "id": "div-078-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el pasaje sobre cuántos signos silábicos tenía el lineal B?",
+          "options": [
+            "Que no pasaban de cincuenta signos distintos",
+            "Que no llegaban a cien signos silábicos en uso",
+            "Que el pasaje no mencionaba nada al respecto",
+            "Que no eran más de treinta signos silábicos"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no da el número de signos; los cebos afirman cifras concretas y falsas."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-077",
+  "title": "Freno regenerativo",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-077.md.",
+  "text": "Un freno regenerativo reduce la velocidad de un vehículo y convierte parte de su energía de movimiento en electricidad. Esa electricidad no se pierde, porque se guarda para poder usarla más adelante cuando el vehículo la necesite. Su nombre técnico en inglés es kinetic energy recovery system, que se traduce como sistema de recuperación de energía cinética. El sistema completo se abrevia como KERS, y la energía cinética es la que un cuerpo posee por moverse. Pertenece a los llamados frenos dinámicos, entre los que también figura el freno reostático, que veremos más abajo. Conviene explicar antes cómo logra un coche eléctrico hacer que su propio motor sirva de freno.\n\nEl principio es sencillo, porque un motor eléctrico también puede funcionar como generador de electricidad. Durante la frenada, el motor que mueve el vehículo se reconecta para trabajar como generador. Un dispositivo electrónico modifica las conexiones del motor de tracción, que es el encargado de tirar del vehículo. Entonces las ruedas, al girar, mueven las piezas internas del motor, y este produce corriente en vez de consumirla. Esa corriente se conduce hacia una carga eléctrica, y es precisamente esa carga la que provoca el efecto de frenado. Ciertos motores sin escobillas llevan sensores que detectan la posición del rotor, su parte giratoria, para calcular el frenado.\n\nLa electricidad generada debe ir a algún sitio, y el destino depende del tipo de vehículo. En los vehículos de baterías y en los híbridos, la energía se almacena en un banco de baterías. También puede guardarse en una batería de condensadores, que son componentes capaces de acumular carga eléctrica. En un tren eléctrico, la energía recuperada alimenta la propia fuente de energía del tren. Cuando esa corriente vuelve a la línea de suministro o a las baterías, se habla propiamente de frenado regenerativo. Así, parte del esfuerzo que costó acelerar el vehículo regresa en forma de energía aprovechable.\n\nExiste otra opción, el freno reostático, en el que la corriente generada se convierte en calor. Para ello la corriente atraviesa grandes bancos de resistores variables, también llamados reostatos, que se calientan al recibirla. Este freno se usa en carretillas elevadoras, en trolebuses y en locomotoras eléctricas y diésel. A veces el calor sirve para calentar el interior del vehículo, aunque otras veces se expulsa al exterior. El frenado tradicional, basado en la fricción, sigue usándose junto al regenerativo, porque este no frena bien a velocidades bajas. Además, la energía que se puede absorber tiene un límite, marcado por el estado de carga de las baterías.\n\nSi las baterías o los condensadores están completamente llenos, el efecto regenerativo deja de producirse. Por esa razón hace falta un freno reostático que absorba el exceso de energía. La principal desventaja del sistema regenerativo es que debe igualar la corriente generada con la que suministra la red. Con corriente continua, eso exige controlar el voltaje con mucha exactitud, y con corriente alterna, igualar además la frecuencia. Solo el avance de la electrónica hizo posible usar corriente alterna en estos frenos. Un ejemplo temprano apareció en 1967, en el prototipo Amitron de American Motors Corporation y Gulton Industries.\n\nEse prototipo funcionaba solo con baterías, que se recargaban frenando, y así mejoraba el rendimiento del automóvil. Más tarde la idea llegó a los coches de calle, como el Prius de Toyota, que la usa desde 1997. BMW, desde 2007, vende modelos con un sistema que aprovecha la energía de frenado para recargar la batería. Así evita usar constantemente un alternador, la pieza que mantiene cargada la batería, y ahorra combustible. En 2009 el automovilismo de competición adoptó el KERS para facilitar los adelantamientos entre los pilotos. El dispositivo guarda, en un volante de inercia, la energía que se disiparía como calor al frenar. Ese acopio da un empujón extra de potencia en la aceleración posterior a la frenada. En conjunto, frenar con el motor convierte un gasto inevitable en electricidad guardada que el vehículo vuelve a aprovechar.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-077-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué hace un dispositivo electrónico durante la frenada?",
+          "options": [
+            "Aumenta el voltaje de las baterías del coche.",
+            "Apaga el motor hasta que el coche se detiene.",
+            "Cambia cómo se conecta el motor de tracción.",
+            "Cierra los bancos de resistores que dan calor."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 877,
+          "sourceCharEnd": 993,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del dispositivo electrónico; los cebos inventan voltaje, apagado y resistores, que el texto no atribuye a ese dispositivo."
+        },
+        {
+          "id": "div-077-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Un motor eléctrico puede frenar y guardar energía.",
+            "Los frenos de fricción están siendo prohibidos ya.",
+            "Los trenes inventaron este tipo de freno.",
+            "El calor de los resistores es la mejor energía."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Resume todo el texto; los cebos son falsos: el texto dice que la fricción sigue usándose, no dice que los trenes lo inventaran y el calor es un destino menor."
+        },
+        {
+          "id": "div-077-A-3",
+          "type": "INFERENCE",
+          "stem": "Si un coche eléctrico baja una larga pendiente con la batería llena, ¿qué ocurre al frenar?",
+          "options": [
+            "La batería admite más carga gracias al motor.",
+            "El motor regenera aún más energía que antes.",
+            "Frena mejor que cuando la batería está vacía.",
+            "Debe apoyarse en otro freno que no almacene."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2634,
+          "sourceCharEnd": 2740,
+          "answerableWithoutText": false,
+          "notes": "Combina la batería llena con la necesidad de otros frenos; los cebos contradicen que con la batería llena el efecto regenerativo se detiene."
+        },
+        {
+          "id": "div-077-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué sigue usándose el freno de fricción junto al regenerativo?",
+          "options": [
+            "Porque una norma obliga a montar los dos.",
+            "Porque el regenerativo frena mal si va despacio.",
+            "Porque el regenerativo solo funciona con calor.",
+            "Porque la fricción recarga mejor las baterías."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2395,
+          "sourceCharEnd": 2526,
+          "answerableWithoutText": false,
+          "notes": "La causa está en la frase; los cebos inventan una norma, un funcionamiento con calor y una recarga por fricción."
+        },
+        {
+          "id": "div-077-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cómo se recargaban las baterías del prototipo Amitron?",
+          "options": [
+            "Mediante el propio frenado del automóvil.",
+            "Con paneles solares colocados en el techo.",
+            "Enchufándolas cada noche a una red eléctrica.",
+            "Con un pequeño generador de gasolina a bordo."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3273,
+          "sourceCharEnd": 3389,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del prototipo; los cebos proponen paneles, enchufe y gasolina, que contradicen que funcionara solo con baterías recargadas frenando."
+        },
+        {
+          "id": "div-077-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto, ¿qué le ocurre al motor del vehículo durante la frenada?",
+          "options": [
+            "Se bloquea para que el coche no avance más.",
+            "Se reconecta para actuar como generador.",
+            "Se sustituye por otro más pequeño y ligero.",
+            "Se desconecta de las ruedas hasta parar."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 783,
+          "sourceCharEnd": 876,
+          "answerableWithoutText": false,
+          "notes": "Sale de la segunda párrafo; los cebos son falsos: el motor no se bloquea, no se sustituye y las ruedas lo mueven al girar."
+        },
+        {
+          "id": "div-077-A-7",
+          "type": "INFERENCE",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el desgaste de las pastillas de freno?",
+          "options": [
+            "Que no se gastan menos con el regenerativo.",
+            "Que no cuestan más que unas pastillas normales.",
+            "Que de eso no se decía nada en absoluto.",
+            "Que no duran más que las de un híbrido."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del desgaste de las pastillas; los cebos afirman algo concreto sobre ello que el texto no sostiene."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-077-B-1",
+          "type": "LITERAL",
+          "stem": "¿Para qué puede aprovecharse el calor de los resistores?",
+          "options": [
+            "Para recargar las baterías de a bordo.",
+            "Para caldear el interior del vehículo.",
+            "Para mover las ruedas del propio coche.",
+            "Para enfriar el motor de tracción."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2289,
+          "sourceCharEnd": 2394,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del calor; los cebos son falsos: el calor no recarga, ni mueve ruedas, ni enfría el motor."
+        },
+        {
+          "id": "div-077-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el cuarto párrafo dentro del texto?",
+          "options": [
+            "Cuenta cómo se inventó el primer prototipo.",
+            "Compara precios de varios coches eléctricos.",
+            "Resume la historia de las carreras de coches.",
+            "Muestra por qué el regenerativo no basta solo."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El cuarto párrafo presenta el freno reostático y los límites del regenerativo; los cebos describen contenidos que ese párrafo no tiene."
+        },
+        {
+          "id": "div-077-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué cabe deducir del freno reostático frente al regenerativo?",
+          "options": [
+            "No tiene que ajustarse a la red eléctrica.",
+            "Necesita un control del voltaje más estricto.",
+            "Solo puede usarse con corriente alterna.",
+            "Devuelve más energía a la red que el otro."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2820,
+          "sourceCharEnd": 2940,
+          "answerableWithoutText": false,
+          "notes": "Si igualar la corriente es la desventaja del regenerativo, el reostático no la tiene; los cebos le atribuyen lo contrario."
+        },
+        {
+          "id": "div-077-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué tardó en usarse la corriente alterna en estos frenos?",
+          "options": [
+            "Porque la red tardó mucho en electrificarse.",
+            "Porque faltaban los reostatos de gran tamaño.",
+            "Porque hizo falta que la electrónica avanzara.",
+            "Porque las baterías no admitían esa corriente."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3072,
+          "sourceCharEnd": 3157,
+          "answerableWithoutText": false,
+          "notes": "La causa es el avance de la electrónica; los cebos inventan la red, los reostatos y las baterías como causa."
+        },
+        {
+          "id": "div-077-B-5",
+          "type": "DETAIL",
+          "stem": "¿Desde cuándo comercializa Toyota el Prius con este sistema de frenado?",
+          "options": [
+            "Desde 2009, cuando llegó a la competición.",
+            "Desde 1997, antes de que acabara el siglo.",
+            "Desde 2011, tras un anuncio de otra marca.",
+            "Desde 2013, con un modelo italiano de lujo."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3390,
+          "sourceCharEnd": 3484,
+          "answerableWithoutText": false,
+          "notes": "El año sale de la frase del Prius; los cebos son años de otros hechos del texto."
+        },
+        {
+          "id": "div-077-B-6",
+          "type": "RETENTION",
+          "stem": "¿Qué se explicaba al principio sobre la energía cinética?",
+          "options": [
+            "Que es la que tiene un cuerpo por moverse.",
+            "Que es la que guarda un cuerpo ya parado.",
+            "Que es la que produce el calor de un freno.",
+            "Que es la que aportan las baterías cargadas."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 359,
+          "sourceCharEnd": 461,
+          "answerableWithoutText": false,
+          "notes": "Sale de la cuarta frase; los cebos son falsos: no es la de un cuerpo parado, ni la del calor ni la de las baterías."
+        },
+        {
+          "id": "div-077-B-7",
+          "type": "INFERENCE",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que tarda en cargarse una batería?",
+          "options": [
+            "Que no tarda más que un depósito en llenarse.",
+            "Que no se acorta al frenar más veces.",
+            "Que no pasa de unos pocos minutos al día.",
+            "Que el pasaje no decía nada sobre eso."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no trata del tiempo de carga; los cebos afirman algo concreto que el texto no dice."
+        }
+      ]
+    }
+  ]
+}

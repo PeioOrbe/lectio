@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-062",
+  "title": "Cuasicristales: orden sin repetición",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-062.md.",
+  "text": "Un cuasicristal es una forma de la materia cuyos átomos siguen un orden, pero ese orden no se repite nunca. Los cristales corrientes se construyen repitiendo una misma unidad, de modo que una copia desplazada coincide con el original. En un cuasicristal esa coincidencia exacta no ocurre jamás, aunque el patrón llene todo el espacio disponible. Los especialistas llaman simetría traslacional a esa capacidad de coincidir tras un desplazamiento, y los cuasicristales carecen de ella. Ese rasgo parece un defecto, pero sitúa a estos sólidos aparte de los cristales clásicos, que sí se repiten. La pregunta de fondo es cómo puede existir orden sin repetición, y su respuesta exigió el trabajo de varios científicos.\n\nSegún una regla clásica, los cristales solo admiten simetrías de giro de dos, tres, cuatro o seis pliegues. Un cuasicristal rompe esa regla, porque su patrón de difracción muestra picos agudos con otros órdenes, como cinco pliegues. Difractar exige muchísimos elementos con un espaciado regular, una propiedad que se describe como orden de largo alcance. En la práctica, la aperiodicidad se revela mediante la simetría inusual de ese patrón de difracción. La definición matemática precisa dice que nunca hay simetría traslacional en más direcciones independientes que la dimensión menos uno. Es decir, un cuasicristal tridimensional puede tener simetría traslacional en dos dimensiones, pero no en las tres.\n\nLos matemáticos descubrieron las teselaciones aperiódicas a principios de la década de 1960, mucho antes de los cuasicristales reales. Una teselación es un mosaico de baldosas que cubre una superficie, y aquí lo raro es que no se repita. En 1961 Hao Wang supuso que cualquier conjunto de piezas capaz de cubrir el plano podía hacerlo repitiéndose. Su alumno Robert Berger lo refutó dos años después con unas veinte mil teselas cuadradas que no se repiten. Cada conjunto aperiódico nuevo parecía necesitar menos piezas, y Roger Penrose propuso en 1976 un conjunto de solo dos. Esas teselaciones mostraron simetría de cinco pliegues, y se vieron patrones parecidos en adornos de arquitectos islámicos medievales.\n\nEn 1982 Alan Mackay comprobó que la teselación de Penrose daba un patrón de difracción con simetría de cinco pliegues. Dan Shechtman, del Instituto Tecnológico Israelí, y sus colaboradores dieron en 1984 el primer caso oficial de cuasicristal. Su patrón salió de una aleación de aluminio y manganeso que se enfrió rápidamente tras fundirse. El material tardó años en ganar legitimidad científica, y al principio se le llamó shechtmanita en honor de su descubridor. Hasta la década de 1980 se ignoraron estos casos en favor de las ideas dominantes sobre la estructura atómica. Shechtman recibió el Premio Nobel de Química en 2011 por sus hallazgos sobre estos materiales. El comité habló de un nuevo principio para el empaquetamiento de átomos y moléculas, y de un cambio de paradigma.\n\nAl año siguiente, Ishimasa y otros hallaron simetría de doce pliegues en partículas de níquel y cromo. Pronto se registraron patrones de ocho pliegues en otras aleaciones, y con los años se descubrieron cientos de cuasicristales. Los primeros materiales de este tipo eran termodinámicamente inestables, pues al calentarlos se transformaban en cristales regulares. En 1987 apareció el primero de muchos cuasicristales estables, y así se pudieron producir muestras grandes para estudiarlas. En 2009 un hallazgo mineral mostró que pueden formarse de manera natural bajo las condiciones geológicas adecuadas. Ese mineral se encontró en el río Khatyrka, en Rusia oriental, y su fase cuasicristalina se llama icosaedrita. Sus granos tenían una calidad cristalina igual a la de los mejores ejemplares de laboratorio.\n\nEn 1992 la Unión Internacional de Cristalografía cambió su definición de cristal tras los hallazgos de Shechtman. Desde entonces un cristal se define por su capacidad de producir un patrón de difracción claro. Su ordenamiento puede ser periódico o aperiódico, de modo que ya no hace falta que se repita. Las simetrías compatibles con traslaciones se llaman cristalográficas, y las demás, no cristalográficas, entre ellas la de los cuasicristales. Los modelos por ordenador han facilitado el análisis de estas estructuras, que resulta difícil con matemáticas para muchos experimentalistas. Un sólido ordenado sin repetición es raro porque contradice la regla clásica y obligó a ampliar la idea de cristal.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-062-A-1",
+          "type": "LITERAL",
+          "stem": "¿De qué institución era el científico que dio el primer caso oficial de cuasicristal?",
+          "options": [
+            "De una universidad estadounidense",
+            "De un laboratorio industrial suizo",
+            "Del Instituto Tecnológico Israelí",
+            "De un observatorio astronómico ruso"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2255,
+          "sourceCharEnd": 2379,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre Shechtman; los cebos son instituciones inventadas que el texto no menciona."
+        },
+        {
+          "id": "div-062-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Los cuasicristales son cristales clásicos que se rompen al calentarlos mucho",
+            "Un orden sin repetición existe en la materia y obligó a redefinir el cristal",
+            "La simetría de cinco pliegues es la regla básica de los cristales clásicos",
+            "Las teselaciones de Penrose se descubrieron al estudiar minerales rusos en 1976"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Resume el texto entero; los cebos invierten la regla clásica, la inestabilidad inicial y el origen de las teselaciones."
+        },
+        {
+          "id": "div-062-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de que la teselación de Penrose y la aleación de Shechtman mostraran la misma simetría de cinco pliegues?",
+          "options": [
+            "Que el metal de Shechtman se fabricó copiando a propósito el mosaico de Penrose",
+            "Que la simetría de cinco pliegues solo surge en materiales muy inestables",
+            "Que una figura matemática ya mostraba el orden que luego apareció en un metal",
+            "Que Penrose estudió los metales de Shechtman antes de proponer sus piezas"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2136,
+          "sourceCharEnd": 2254,
+          "answerableWithoutText": false,
+          "notes": "Combina 1976 y 1984; los cebos invierten el orden temporal o inventan una causa."
+        },
+        {
+          "id": "div-062-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se ignoraron estos casos hasta la década de 1980?",
+          "options": [
+            "Porque los aparatos de entonces no lograban obtener patrones de difracción",
+            "Porque pesaban más las nociones dominantes sobre cómo se ordenan los átomos",
+            "Porque las muestras se enfriaban tan despacio que acababan siendo cristales",
+            "Porque nadie había descrito aún ninguna teselación que no se repitiera"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2601,
+          "sourceCharEnd": 2711,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre las ideas dominantes; los cebos inventan causas técnicas o contradicen lo de 1960."
+        },
+        {
+          "id": "div-062-A-5",
+          "type": "DETAIL",
+          "stem": "¿Dónde apareció el mineral que mostró un origen natural de estos materiales?",
+          "options": [
+            "En un río de Rusia oriental",
+            "En una cueva de Asia central",
+            "En un volcán del Pacífico sur",
+            "En una playa del norte de África"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3527,
+          "sourceCharEnd": 3637,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del río Khatyrka; los cebos son lugares que el texto no da."
+        },
+        {
+          "id": "div-062-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se decía qué le falta a un cuasicristal, ¿qué era?",
+          "options": [
+            "Llenar por completo el espacio disponible",
+            "Girar sobre sí mismos cada cierto tiempo",
+            "Tener algún orden entre sus átomos vecinos",
+            "Poder coincidir con su copia desplazada"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 346,
+          "sourceCharEnd": 483,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la simetría traslacional; los cebos contradicen lo que sí tienen: espacio lleno y orden."
+        },
+        {
+          "id": "div-062-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta fabricar un cuasicristal?",
+          "options": [
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no sale más caro que un cristal clásico.",
+            "Que no se ha abaratado desde su descubrimiento.",
+            "Que no depende de la aleación que se funda."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de costes; los cebos afirman algo concreto sobre el mismo asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-062-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cuántas teselas cuadradas usó Berger para refutar la suposición de su maestro?",
+          "options": [
+            "Solo dos teselas con forma romboédrica",
+            "Unas veinte mil teselas cuadradas",
+            "Unas dos mil teselas triangulares",
+            "Unas cien mil teselas hexagonales"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1772,
+          "sourceCharEnd": 1879,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de Berger; los cebos cambian la cifra y la forma."
+        },
+        {
+          "id": "div-062-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el tercer párrafo respecto al resto del texto?",
+          "options": [
+            "Muestra que los mosaicos sin repetición se conocían antes de hallar materiales",
+            "Explica cómo se fabrican en el laboratorio los cuasicristales más estables",
+            "Describe el mineral hallado en Rusia y la gran calidad de sus granos naturales",
+            "Resume la nueva definición de cristal aprobada por los especialistas en 1992"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El párrafo trata de las teselaciones; los cebos describen el contenido de los párrafos quinto y sexto."
+        },
+        {
+          "id": "div-062-B-3",
+          "type": "INFERENCE",
+          "stem": "Según lo expuesto, ¿qué consecuencia tiene la definición de 1992 para un cuasicristal?",
+          "options": [
+            "Que debe tener simetría de dos, tres, cuatro o seis pliegues",
+            "Que queda fuera de la química por carecer de átomos",
+            "Que pasa a considerarse un cristal pese a no repetirse",
+            "Que deja de estudiarse con patrones de difracción"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3847,
+          "sourceCharEnd": 3942,
+          "answerableWithoutText": false,
+          "notes": "Combina la definición por difracción con la ausencia de repetición; los cebos la contradicen."
+        },
+        {
+          "id": "div-062-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué hizo posible producir muestras grandes para estudiarlas?",
+          "options": [
+            "Enfriar con rapidez la aleación tras fundirla",
+            "Calentar los cristales regulares hasta fundirlos",
+            "El uso de teselas de Wang en el laboratorio",
+            "El hallazgo del primer cuasicristal estable"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3286,
+          "sourceCharEnd": 3410,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de 1987; los cebos mezclan el enfriado de 1984, el calentado inestable y las teselas."
+        },
+        {
+          "id": "div-062-B-5",
+          "type": "DETAIL",
+          "stem": "¿En qué partículas se halló la simetría de doce pliegues?",
+          "options": [
+            "En partículas de hierro y cobre",
+            "En partículas de níquel y cromo",
+            "En partículas de zinc y plomo",
+            "En partículas de oro y platino"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2922,
+          "sourceCharEnd": 3024,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de Ishimasa; los cebos son metales que el texto no da para esa simetría."
+        },
+        {
+          "id": "div-062-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo se mencionaba qué giros admiten los cristales según la regla clásica, ¿cuáles?",
+          "options": [
+            "Los de dos, tres, cuatro o seis pliegues",
+            "Los de cinco, ocho, diez o nueve pliegues",
+            "Los de cinco, siete, nueve o once pliegues",
+            "Los de tres, cinco, siete o diez pliegues"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 715,
+          "sourceCharEnd": 822,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la regla clásica; los cebos listan simetrías que esa regla no admite."
+        },
+        {
+          "id": "div-062-B-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué contaba el fragmento sobre las aplicaciones prácticas de los cuasicristales?",
+          "options": [
+            "Que no se usa todavía en la fabricación de joyas.",
+            "Que no se aplica aún a fabricar herramientas.",
+            "Que en el texto no se mencionaba nada sobre eso.",
+            "Que no sirve para recubrir superficies metálicas."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de aplicaciones; los cebos afirman usos concretos que no aparecen."
+        }
+      ]
+    }
+  ]
+}

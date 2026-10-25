@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-035",
+  "title": "El semáforo, un contador que ordena el acceso",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-035.md.",
+  "text": "Cuando varios programas se ejecutan a la vez en un ordenador, pueden chocar al intentar usar el mismo recurso. Un proceso es un programa en marcha, y un recurso compartido puede ser un espacio de almacenamiento del sistema. Para evitar el choque existe el semáforo, una variable especial que permite o restringe el acceso a esos recursos. Fue inventado por Edsger Dijkstra en 1965 y se usó por primera vez en el sistema operativo THEOS. Su funcionamiento se entiende mejor con una comparación con una biblioteca que tiene salas de estudio.\n\nImagina una biblioteca con diez salas de estudio idénticas, y cada sala solo puede usarla un estudiante a la vez. Quien quiere una sala debe pedirla en el mostrador de recepción, y si no queda ninguna libre, espera allí. El empleado solo conoce un número, el de salas libres, y lo baja cada vez que alguien entra. Cuando un estudiante termina y avisa en el mostrador, el empleado sube ese número en una unidad. Ese contador es el semáforo, las salas son el recurso y los estudiantes representan a los procesos. Al principio el valor vale diez, con todas las salas vacías, y pasa a nueve cuando entra el primer estudiante.\n\nSi el valor llega a cero y alguien pide una sala, tiene que esperar hasta que otra persona libere una. Si varios esperan, sirve cualquier método para elegir quién entra, como el orden de llegada o una moneda. Hay una regla clave, y es que el estudiante avisa de que deja la sala solo después de salir. Si avisara antes, mientras aún recoge sus libros, otro estudiante podría entrar en la sala antes de que salga.\n\nEn un programa, el semáforo es un número entero que solo se puede tocar con unas pocas operaciones. La primera, llamada Inicia, fija el valor de partida, y se usa antes de que nadie pida nada. La segunda se llama P y sirve para pedir el recurso, bajando el valor si es mayor que cero. Si el valor ya es cero, el proceso que ejecuta P queda detenido hasta que el valor sea positivo. La tercera se llama V y es la inversa, pues libera el recurso cuando el proceso termina de usarlo. Los nombres V y P vienen del neerlandés, pues Verhogen significa incrementar y Proberen significa probar.\n\nLo esencial es que revisar el valor, cambiarlo y, si hace falta, dormirse ocurre como una sola acción. Esa acción indivisible se llama atómica, y el sistema operativo impide que otro proceso toque el semáforo mientras tanto. Sin esa atomicidad no se resolverían los problemas de sincronización ni se evitarían los choques llamados condiciones de competencia. Si hay n recursos iguales, el semáforo empieza valiendo n, y cada proceso que pide uno baja ese valor. Cuando el valor llega a cero, todos los recursos están en uso y los demás procesos deben esperar. Para no gastar tiempo esperando sin parar, el semáforo puede tener una cola de procesos, normalmente en orden de llegada. El proceso que hace P con el valor en cero se detiene y entra en esa cola. Cuando otro proceso hace V y hay alguien en la cola, sale el primero y reanuda su ejecución.\n\nCuando solo un proceso puede usar el recurso, se emplea un semáforo binario, que vale cero o uno. Se inicializa en uno, y es esencialmente lo mismo que un mutex, que es un cierre de exclusión mutua. El primer proceso que llega hace P y deja el valor en cero, así que otro proceso debe esperar. Al terminar, ese proceso hace V, y algún proceso de los que esperaban empieza a usar el recurso. La parte del programa que usa el recurso se llama sección crítica, y P se coloca antes de entrar. V se coloca al salir, y así los procesos entran en su sección crítica de uno en uno. Así, el valor cero obliga a esperar a quien llega con el recurso ocupado, y V avisa cuando queda libre.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-035-A-1",
+          "type": "LITERAL",
+          "stem": "¿Para qué sirve la operación llamada Inicia?",
+          "options": [
+            "Para pedir un recurso si el valor es positivo",
+            "Para avisar de que un recurso ya queda libre",
+            "Para fijar el valor de partida del semáforo",
+            "Para despertar al primer proceso de la cola"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1678,
+          "sourceCharEnd": 1770,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de Inicia; pedir es P, avisar de que queda libre es V y despertar al primero de la cola es lo que hace V con la cola."
+        },
+        {
+          "id": "div-035-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Un contador controla quién puede usar un recurso y quién espera",
+            "Los procesos eligen al azar quién usa el recurso en cada momento",
+            "Cada proceso recibe su propio recurso para que no coincidan con otros",
+            "El sistema operativo apaga los procesos más lentos para ganar tiempo"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "La idea es el contador que da paso o hace esperar; los cebos contradicen que el reparto sea al azar, por recursos propios o por apagar procesos."
+        },
+        {
+          "id": "div-035-A-3",
+          "type": "INFERENCE",
+          "stem": "Un semáforo binario vale uno y dos procesos piden P a la vez. ¿Qué ocurre?",
+          "options": [
+            "Los dos lo ven en uno y entran juntos en la sección crítica",
+            "Ambos quedan detenidos hasta que el valor suba hasta el dos",
+            "El primero espera en la cola mientras el segundo usa el recurso",
+            "Uno lo baja a cero y pasa; el otro lo ve en cero y espera"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3017,
+          "sourceCharEnd": 3114,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de combinar el valor uno del binario con la acción indivisible; los cebos suponen que ambos pasan, que ambos se detienen o que el reparto es otro. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-035-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el estudiante avisa de que deja la sala solo después de salir?",
+          "options": [
+            "Porque el contador no puede bajar de cero mientras alguien siga dentro",
+            "Porque podría entrar otro estudiante antes de que el anterior salga",
+            "Porque la recepción solo apunta los avisos cuando hay varios esperando",
+            "Porque el valor del semáforo sube solo si hay estudiantes en la cola"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1466,
+          "sourceCharEnd": 1576,
+          "answerableWithoutText": false,
+          "notes": "El texto da la razón en esa frase; los cebos inventan reglas del contador, de la recepción o de la cola que el texto no da."
+        },
+        {
+          "id": "div-035-A-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿qué significa Verhogen, de donde sale la V?",
+          "options": [
+            "Incrementar",
+            "Bloquear",
+            "Despertar",
+            "Detener"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2059,
+          "sourceCharEnd": 2164,
+          "answerableWithoutText": false,
+          "notes": "Verhogen significa incrementar; bloquear, despertar y detener son falsos."
+        },
+        {
+          "id": "div-035-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se citaba un ejemplo de recurso compartido. ¿Cuál era?",
+          "options": [
+            "Una impresora compartida de la oficina",
+            "Un archivo guardado en un servidor remoto",
+            "Un espacio de almacenamiento del equipo",
+            "Una pantalla compartida entre equipos"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 111,
+          "sourceCharEnd": 223,
+          "answerableWithoutText": false,
+          "notes": "El ejemplo es el almacenamiento del sistema; impresora, servidor remoto y pantalla no aparecen."
+        },
+        {
+          "id": "div-035-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre cuánto tarda una operación P en ejecutarse?",
+          "options": [
+            "Que no tarda más que una operación V normal.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no cambia aunque haya procesos esperando.",
+            "Que no depende del sistema operativo usado."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del tiempo de P; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-035-B-1",
+          "type": "LITERAL",
+          "stem": "En una cola de orden de llegada, ¿qué proceso sale cuando otro hace V?",
+          "options": [
+            "El último que se había puesto en ella",
+            "El proceso que más recursos había pedido",
+            "El que lleva menos tiempo esperando allí",
+            "El primero que se había puesto en ella"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2923,
+          "sourceCharEnd": 3015,
+          "answerableWithoutText": false,
+          "notes": "Sale el primero; los cebos hablan del último, del que más pidió y del que menos espera."
+        },
+        {
+          "id": "div-035-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple en el texto la comparación con la biblioteca?",
+          "options": [
+            "Propone otro método que el semáforo viene a sustituir",
+            "Ilustra con un caso cotidiano cómo funciona el contador",
+            "Explica por qué los procesos ya no comparten recursos",
+            "Cuenta los fallos más habituales al usar semáforos"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "La biblioteca ilustra el contador con un caso cotidiano; los cebos le dan funciones que no tiene."
+        },
+        {
+          "id": "div-035-B-3",
+          "type": "INFERENCE",
+          "stem": "Un estudiante sale de su sala pero tarda mucho en avisar al mostrador. ¿Qué efecto tiene?",
+          "options": [
+            "El contador marca más salas libres de las que hay",
+            "El empleado reserva esa sala para el siguiente alumno",
+            "El contador marca menos salas libres de las que hay",
+            "La sala queda libre y el contador se bloquea del todo"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 437,
+          "sourceCharEnd": 539,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que el número solo sube con el aviso; los cebos invierten el efecto, reservan la sala o bloquean el contador. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-035-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué efecto tiene hacer P cuando el semáforo ya vale cero?",
+          "options": [
+            "Ese proceso entra igualmente y baja el valor aún más",
+            "Ese proceso se cancela y el sistema lo borra del todo",
+            "Ese proceso despierta a otro y sigue con su tarea",
+            "Ese proceso se detiene y espera a que el valor aumente"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1863,
+          "sourceCharEnd": 1959,
+          "answerableWithoutText": false,
+          "notes": "El proceso queda detenido hasta que el valor sube; los cebos lo hacen entrar, cancelarse o despertar a otro."
+        },
+        {
+          "id": "div-035-B-5",
+          "type": "DETAIL",
+          "stem": "¿A qué equivale, según el texto, un semáforo binario?",
+          "options": [
+            "A un mutex, un cierre de exclusión mutua",
+            "A una cola de procesos en espera ordenada",
+            "A un contador de salas de la biblioteca",
+            "A una variable con el nombre del recurso"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3115,
+          "sourceCharEnd": 3215,
+          "answerableWithoutText": false,
+          "notes": "El binario es esencialmente un mutex; los cebos lo confunden con la cola, con el contador de la biblioteca o con una variable de nombres."
+        },
+        {
+          "id": "div-035-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del ejemplo de la biblioteca, ¿cómo eran las salas?",
+          "options": [
+            "Distintas entre sí y abiertas a varios estudiantes",
+            "Reservadas con antelación para cada estudiante",
+            "Idénticas entre sí y de uso para un solo estudiante",
+            "Pensadas para grupos que estudian a la vez"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 541,
+          "sourceCharEnd": 654,
+          "answerableWithoutText": false,
+          "notes": "Las salas eran idénticas y de uso individual; los cebos las hacen distintas, reservables o grupales."
+        },
+        {
+          "id": "div-035-B-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué contaba el texto sobre cuánta memoria ocupa un semáforo?",
+          "options": [
+            "Que no pasa de lo que ocupa un entero.",
+            "Que no crece con el número de procesos.",
+            "Que el pasaje no decía nada al respecto.",
+            "Que no supera al de un mutex corriente."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no trata la memoria del semáforo; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-036",
+  "title": "Cadena de bloques: por qué lo anotado no se puede alterar sin que se note",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-036.md.",
+  "text": "Una cadena de bloques es una estructura de datos en la que la información se reúne en conjuntos llamados bloques. Cada bloque guarda además datos sobre el anterior, y así todos quedan unidos en una línea temporal. Esa unión se apoya en técnicas criptográficas, es decir, en cálculos matemáticos pensados para proteger la información. Gracias a ello, la información de un bloque solo se puede editar modificando todos los bloques anteriores. Por eso la cadena puede servir como una base de datos pública que conserve un historial irrefutable. Veamos cómo funciona cada pieza de este mecanismo y por qué resulta tan difícil de falsear.\n\nEn la práctica, la criptografía asimétrica y las funciones de resumen han permitido crear un registro contable distribuido. Distribuido significa que no vive en un único ordenador, sino que lo comparten todos los participantes de la red. Ese registro ha servido para garantizar la seguridad del dinero digital, que solo existe en formato electrónico. Un protocolo adecuado para todas las operaciones permite alcanzar un consenso sobre la integridad de los datos. Consenso quiere decir que todos los participantes de la red acaban de acuerdo en qué datos son válidos. Para lograrlo no hace falta una entidad de confianza que centralice la información en un solo lugar. La «verdad» del sistema, o sea su estado fiable, la construyen y la fortalecen los propios miembros. Esto vale incluso si una minoría de nodos, que son los ordenadores de la red, actúa con mala intención.\n\nPara alterar los datos, un atacante necesitaría, en teoría, más potencia de cómputo y presencia que el resto de nodos. Por eso la tecnología conviene cuando los datos crecen con el tiempo y no deben modificarse. Además su confianza se reparte entre todos, en lugar de depender de una entidad certificadora. El proceso de confirmación más extendido se llama prueba de trabajo y es abierto, competitivo y transparente. En él, los participantes compiten por validar las nuevas entradas, y esa tarea recibe el nombre de minería. La información de la cadena además se replica y viaja entre los participantes por redes de pares.\n\nEstas ideas no nacieron de golpe, pues el criptógrafo David Chaum propuso un protocolo parecido en su disertación de 1982. En 1991, Stuart Haber y Scott Stornetta describieron otros trabajos sobre una cadena criptográficamente segura. Querían un sistema donde nadie pudiera manipular las marcas de tiempo de los documentos. En 1992, junto con Dave Bayer, añadieron árboles de Merkle, lo que mejoró la eficiencia del diseño. Gracias a ellos se podían reunir varios certificados de documentos en un solo bloque. Su empresa Surety publica en The New York Times, cada semana desde 1995, los hashes de esos certificados. En 2008, una persona o grupo de personas llamado Satoshi Nakamoto concibió el primer blockchain. Nakamoto mejoró el diseño con un método parecido a Hashcash para sellar el tiempo de los bloques. Gracias a ese método, los bloques no necesitaban la firma de ninguna parte de confianza para quedar sellados. Introdujo también un parámetro de dificultad para estabilizar el ritmo con que los bloques se añaden a la cadena.\n\nNakamoto aplicó el diseño al año siguiente, en 2009, como pieza central de la criptodivisa bitcoin. Allí sirve de libro de contabilidad público donde constan todas las transacciones realizadas en la red. El archivo de la cadena de bitcoin no ha dejado de crecer con el paso de los años. En agosto de 2014 alcanzó los veinte gigabytes y a principios de 2020 ya había superado los doscientos. Además de las monedas, la cadena sirve para estampillar documentos y asegurarlos frente a alteraciones. También se usa en criptomonedas para evitar que una misma moneda se pueda gastar dos veces. En el almacenamiento en la nube permite crear nodos en distintos puntos geográficos que resisten la caída de cualquier servidor. En resumen, cambiar un bloque obliga a modificar los anteriores, y la red entera comprueba los datos.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-036-A-1",
+          "type": "LITERAL",
+          "stem": "¿Dónde publica la empresa Surety, cada semana, los hashes de sus certificados?",
+          "options": [
+            "En el diario londinense The Guardian",
+            "En la revista semanal The Economist",
+            "En el periódico The New York Times",
+            "En el boletín oficial del Estado"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2643,
+          "sourceCharEnd": 2748,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre Surety; los otros tres medios son falsos, el texto nombra solo The New York Times."
+        },
+        {
+          "id": "div-036-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Enlazar bloques y repartir la comprobación entre todos hace muy difícil alterar lo anotado",
+            "Una entidad central de confianza vigila cada bloque y corrige los cambios que detecte",
+            "Cada participante guarda solo su parte de los datos y nadie conoce el conjunto completo",
+            "El gran tamaño del archivo impide que alguien pueda copiarlo y modificarlo con facilidad"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Resume enlace de bloques y consenso repartido; los cebos contradicen la ausencia de entidad central, la replicación completa y atribuyen la seguridad al tamaño."
+        },
+        {
+          "id": "div-036-A-3",
+          "type": "INFERENCE",
+          "stem": "A partir de lo explicado, ¿en qué situación dejaría de estar protegida la cadena?",
+          "options": [
+            "Si una minoría de nodos con mala intención lograra entrar en la red",
+            "Si los datos se copiaran en demasiados ordenadores distintos de la red",
+            "Si el archivo de la cadena superase los doscientos gigabytes de tamaño",
+            "Si un solo atacante reuniera más potencia que el resto de nodos juntos"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1509,
+          "sourceCharEnd": 1627,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que el ataque exige superar al resto de nodos; los cebos describen situaciones que el texto presenta como inofensivas o irrelevantes."
+        },
+        {
+          "id": "div-036-A-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿qué consecuencia tiene unir cada bloque a los anteriores con criptografía?",
+          "options": [
+            "Los bloques antiguos se borran para dejar sitio a los nuevos cada mes",
+            "Editar un bloque exige modificar también todos los que lo preceden",
+            "Un bloque editado se corrige solo, sin que ningún participante lo note",
+            "La información del bloque pasa a una entidad certificadora central"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 334,
+          "sourceCharEnd": 440,
+          "answerableWithoutText": false,
+          "notes": "Efecto dado en la frase; los cebos inventan borrado, autocorrección o entidad central, todos falsos."
+        },
+        {
+          "id": "div-036-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué tamaño alcanzó el archivo del blockchain de bitcoin en agosto de 2014?",
+          "options": [
+            "Alcanzó los diez gigabytes",
+            "Alcanzó los veinte gigabytes",
+            "Alcanzó los treinta gigabytes",
+            "Alcanzó los cien gigabytes"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3456,
+          "sourceCharEnd": 3559,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase de los tamaños; los otros valores son falsos para esa fecha."
+        },
+        {
+          "id": "div-036-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se explicaba cómo se ha conseguido el registro contable distribuido. ¿Qué herramientas se combinaron para lograrlo?",
+          "options": [
+            "Cifrado simétrico y funciones de compresión rápida",
+            "Criptografía asimétrica y funciones de resumen",
+            "Contraseñas compartidas y registros de acceso",
+            "Certificados digitales y bases relacionales"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 635,
+          "sourceCharEnd": 758,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del segundo párrafo; los cebos sustituyen o inventan herramientas distintas."
+        },
+        {
+          "id": "div-036-A-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta mantener la cadena de bloques?",
+          "options": [
+            "Que no sale más caro que una base de datos común.",
+            "Que no ha bajado con el paso de los años.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no sube con el número de nodos que participan."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de costes de mantenimiento; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-036-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué incorporaron en 1992 Haber, Stornetta y Bayer a su diseño?",
+          "options": [
+            "Un parámetro de dificultad ajustable",
+            "Firmas digitales de terceros de confianza",
+            "Una publicación semanal en la prensa",
+            "Árboles de Merkle para ganar eficiencia"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2457,
+          "sourceCharEnd": 2556,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase de 1992; los cebos son aportes de Nakamoto, de la firma de terceros o de Surety, no de ese año."
+        },
+        {
+          "id": "div-036-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el párrafo que repasa a Chaum, Haber, Stornetta y Nakamoto?",
+          "options": [
+            "Explica que la idea surgió de golpe en 2009 con la creación de la moneda bitcoin",
+            "Enseña que la idea se fue formando durante décadas antes de aplicarse en bitcoin",
+            "Demuestra que la tecnología falló en sus primeros intentos y se abandonó después",
+            "Resume los usos que tiene hoy la cadena de bloques en los grandes bancos españoles"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El párrafo encadena propuestas de 1982 a 2008 antes de bitcoin; los cebos hablan de surgimiento brusco, fracaso o usos bancarios, que no se dan."
+        },
+        {
+          "id": "div-036-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Para qué sirve, en el proyecto de Surety, publicar en un periódico los hashes de los certificados?",
+          "options": [
+            "Para poder comprobar después que los certificados no han sido alterados",
+            "Para que el periódico conserve una copia completa de cada documento nuevo",
+            "Para cobrar una cuota a los lectores que consulten los certificados",
+            "Para sustituir la firma de los autores por la firma del periódico"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3560,
+          "sourceCharEnd": 3663,
+          "answerableWithoutText": false,
+          "notes": "Se deduce uniendo la publicación periódica de resúmenes con el deseo de marcas de tiempo no manipulables; los cebos atribuyen copias completas, cuotas o firmas, que no aparecen. [Cita reasignada por script: la citaba otro ítem; revisar.]"
+        },
+        {
+          "id": "div-036-B-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿con qué finalidad introdujo Nakamoto un parámetro de dificultad?",
+          "options": [
+            "Para que cada nuevo bloque lleve la firma de una parte de confianza",
+            "Para acelerar al máximo el ritmo con que se añaden los bloques",
+            "Para mantener estable la rapidez con que aparecen bloques nuevos",
+            "Para impedir que los datos se copien en más de un ordenador"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3054,
+          "sourceCharEnd": 3167,
+          "answerableWithoutText": false,
+          "notes": "Finalidad dada en la frase; los cebos la invierten o la sustituyen por firma o copia."
+        },
+        {
+          "id": "div-036-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cuándo presentó David Chaum su disertación sobre un protocolo parecido a la cadena de bloques?",
+          "options": [
+            "Con una disertación de 1991",
+            "Con una disertación de 1982",
+            "Con una disertación de 1995",
+            "Con una disertación de 2008"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2133,
+          "sourceCharEnd": 2255,
+          "answerableWithoutText": false,
+          "notes": "Año de la frase de Chaum; los otros años aparecen en el texto pero corresponden a otros hechos."
+        },
+        {
+          "id": "div-036-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio se hablaba de una minoría de nodos con mala intención. ¿Qué son los nodos de la red?",
+          "options": [
+            "Los ordenadores que componen la red",
+            "Los usuarios que compran la moneda",
+            "Los cables que unen los servidores",
+            "Los bancos que prestan dinero al público"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 759,
+          "sourceCharEnd": 872,
+          "answerableWithoutText": false,
+          "notes": "Definición del segundo párrafo; los cebos asignan a los nodos papeles falsos. [Cita reasignada por script: estaba fuera del primer tercio; revisar.]"
+        },
+        {
+          "id": "div-036-B-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué se explicaba sobre la energía eléctrica que gasta la minería?",
+          "options": [
+            "Que no la paga cada usuario con una comisión fija.",
+            "Que no se reduce cuando hay menos mineros en la red.",
+            "Que no supera la energía que gasta un banco tradicional.",
+            "Que en el texto no aparecía nada sobre ese asunto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no menciona el consumo de energía; los cebos afirman algo concreto sobre ese tema."
+        }
+      ]
+    }
+  ]
+}

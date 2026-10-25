@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-042",
+  "title": "Cómo recibe un equipo su dirección de red",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-042.md.",
+  "text": "Cuando conectas un portátil a una red, el aparato necesita una dirección propia para poder comunicarse con los demás equipos. Sin automatismos, esa dirección IP se configura a mano en cada dispositivo de la red, uno por uno. El protocolo DHCP, siglas de configuración dinámica de host, evita ese trabajo repartiendo las direcciones de forma automática. Es un protocolo, es decir, un conjunto de reglas acordadas, que funciona entre un cliente y un servidor. El cliente es el dispositivo que pide su configuración, y el servidor es el equipo que se la concede. El servidor posee una lista de direcciones dinámicas y las entrega a los clientes conforme van quedando libres.\n\nEl DHCP se desarrolló a partir de 1985 como una extensión de otro protocolo anterior llamado BOOTP. Su primera publicación llegó en octubre de 1993, con el documento técnico conocido como RFC 1531. Debido a errores en el proceso editorial, el texto se volvió a emitir enseguida con otro número, el RFC 1541. BOOTP exigía intervención manual para completar los datos de cada cliente y tampoco permitía recuperar direcciones que ya nadie usaba. Esa doble carencia motivó la ampliación, y el DHCP permite entregar a los clientes muchos parámetros de configuración extra. BOOTP, a su vez, había sido definido en el RFC 951 como reemplazo de un protocolo anterior llamado RARP. RARP trabajaba en la capa de enlace de datos, y por ello exigía un servidor presente en cada enlace.\n\nBOOTP aportó la novedad del agente de retransmisión, que enviaba sus paquetes fuera de la red local. Así, un solo servidor central podía atender a equipos de muchas subredes, que son porciones separadas de la red. Muchas personas trabajaron para mejorar el protocolo mientras ganaba popularidad, y en 1997 llegó una versión revisada. Esa revisión, el RFC 2131 de marzo de 1997, añadió el mensaje DHCPINFORM y en 2016 seguía vigente para IPv4. Para las redes IPv6, otra versión de las direcciones, la descripción apareció en el RFC 3315 de julio de 2003.\n\nAntes de ver cómo habla el cliente con el servidor, conviene saber que el DHCP ofrece tres métodos de asignación. El primero es la asignación manual o estática, que da una dirección fija a una máquina determinada. Se emplea cuando se quiere controlar qué dirección recibe cada cliente y evitar que se conecten clientes no identificados. El segundo, la asignación automática, da una dirección al cliente en su primera petición, hasta que la libera. Este método se suele utilizar cuando el número de clientes que forman la red no varía demasiado. El tercero, la asignación dinámica, es el único que permite reutilizar las direcciones una vez que quedan sin dueño. Aquí el administrador fija un rango de direcciones, y cada equipo pide la suya al iniciar su tarjeta de red.\n\nCuando un equipo se conecta, empieza un intercambio de cuatro mensajes con el servidor. Primero el cliente emite un mensaje de descubrimiento, que llega a todas las máquinas de la red. Con él pide al servidor una dirección IP y otros parámetros, entre ellos la máscara de red. El servidor responde con una oferta, que incluye una dirección IP disponible y los demás parámetros, y puede mandar varias. Tras recibirlas, el cliente selecciona una oferta concreta y manda al servidor correspondiente un mensaje de solicitud. Al recibir la solicitud, el servidor contesta con un acuse de recibo, que confirma que la dirección ha sido asignada.\n\nCompletado el ciclo, la configuración termina y el cliente ajusta su interfaz de red con las opciones recibidas. El servidor sabe siempre quién tiene cada dirección, cuánto tiempo la ha tenido y a quién se la dio después. Si el equipo se traslada a otro lugar de la red, el DHCP puede enviarle automáticamente una dirección nueva. Además, el administrador supervisa y distribuye de forma centralizada todas las direcciones necesarias sin visitar cada dispositivo. En suma, el equipo recibe su dirección porque un servidor se la ofrece y se la confirma en cuatro mensajes.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-042-A-1",
+          "type": "LITERAL",
+          "stem": "¿Como ampliación de qué protocolo anterior se desarrolló el DHCP?",
+          "options": [
+            "Del protocolo RARP",
+            "Del protocolo IPv6",
+            "Del protocolo BOOTP",
+            "Del protocolo ARPA"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 673,
+          "sourceCharEnd": 772,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase sobre 1985; RARP fue reemplazado por BOOTP, no ampliado por el DHCP; IPv6 es una versión de direcciones; ARPA no aparece."
+        },
+        {
+          "id": "div-042-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Un servidor reparte las direcciones de la red de forma automática",
+            "Cada dispositivo escribe su propia dirección en una lista central de la red",
+            "Las direcciones se reparten por sorteo entre los equipos de la red",
+            "Un técnico configura a mano la dirección de cada equipo que se conecta"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto entero explica el reparto automático por un servidor; los cebos describen la configuración manual o un reparto inventado."
+        },
+        {
+          "id": "div-042-A-3",
+          "type": "INFERENCE",
+          "stem": "Una biblioteca recibe cada día muchos visitantes distintos con sus móviles. ¿Qué método de asignación le conviene más?",
+          "options": [
+            "El estático, porque da una dirección fija a cada visitante nuevo",
+            "El automático, porque no necesita ningún rango de direcciones",
+            "El manual, porque identifica a cada visitante antes de conectarlo",
+            "El dinámico, porque recupera las direcciones que quedan libres"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2451,
+          "sourceCharEnd": 2547,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que el automático sirve con clientes estables y de que el dinámico es el único que reutiliza direcciones; el estático y el manual dan direcciones fijas y el automático sí usa un rango."
+        },
+        {
+          "id": "div-042-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué carencia del protocolo previo llevó a ampliarlo con el DHCP?",
+          "options": [
+            "Necesitaba un servidor propio para cada cliente conectado",
+            "Obligaba a completar a mano los datos de cada cliente",
+            "No enviaba paquetes fuera de la red local del cliente",
+            "Usaba un mensaje de oferta que los clientes ignoraban"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 981,
+          "sourceCharEnd": 1115,
+          "answerableWithoutText": false,
+          "notes": "La frase da la intervención manual como carencia; BOOTP sí enviaba paquetes fuera de la red local y no necesitaba un servidor por cliente; lo de la oferta es inventado."
+        },
+        {
+          "id": "div-042-A-5",
+          "type": "DETAIL",
+          "stem": "¿A quién llega el mensaje de descubrimiento que emite el cliente?",
+          "options": [
+            "Solo al servidor más cercano",
+            "Al administrador y a nadie más",
+            "A todas las máquinas de la red",
+            "A los clientes que ya tienen IP"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2863,
+          "sourceCharEnd": 2959,
+          "answerableWithoutText": false,
+          "notes": "La frase dice que llega a todas las máquinas de la red; los cebos lo limitan a un servidor, al administrador o a clientes con IP."
+        },
+        {
+          "id": "div-042-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se contaba cuándo se publicó el DHCP por primera vez. ¿Cuándo fue?",
+          "options": [
+            "En octubre de 1993",
+            "En marzo de 1997",
+            "En julio de 2003",
+            "En febrero de 1999"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 773,
+          "sourceCharEnd": 870,
+          "answerableWithoutText": false,
+          "notes": "Octubre de 1993 sale de la segunda frase del segundo párrafo; marzo de 1997 es la revisión posterior, julio de 2003 es IPv6 y febrero de 1999 no aparece."
+        },
+        {
+          "id": "div-042-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta montar un servidor DHCP?",
+          "options": [
+            "Que no sale más caro que instalar uno de BOOTP.",
+            "Que sobre eso el texto no decía nada en absoluto.",
+            "Que no se ha abaratado con el paso de los años.",
+            "Que no depende del número de equipos de la red."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste de montar un servidor; los cebos afirman algo concreto sobre ese coste."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-042-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué exigía el protocolo RARP respecto a los servidores?",
+          "options": [
+            "Un servidor único para toda la red",
+            "Un servidor presente en cada enlace",
+            "Un agente de retransmisión en cada red",
+            "Un cliente especial en cada subred"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1346,
+          "sourceCharEnd": 1446,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase sobre RARP; el servidor único es lo que logró después BOOTP, y el agente de retransmisión fue su novedad."
+        },
+        {
+          "id": "div-042-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué función cumple el párrafo donde se explican las asignaciones manual, automática y dinámica?",
+          "options": [
+            "Resume la historia del protocolo para justificar por qué se llama así",
+            "Compara el DHCP con RARP para demostrar cuál de ellos es el mejor",
+            "Enumera los parámetros extra que el servidor entrega a cada cliente",
+            "Presenta formas de conceder direcciones antes de describir el diálogo"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Ese párrafo muestra tres formas de conceder direcciones y da paso al párrafo de los cuatro mensajes; los cebos le atribuyen funciones que no tiene."
+        },
+        {
+          "id": "div-042-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué carencia del protocolo anterior corrige la asignación dinámica?",
+          "options": [
+            "No poder reutilizar direcciones abandonadas por los equipos",
+            "Tener que instalar un servidor en cada enlace de la red local",
+            "No poder enviar paquetes fuera de la red local de su servidor",
+            "No dar a los clientes ningún parámetro de configuración extra"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2548,
+          "sourceCharEnd": 2664,
+          "answerableWithoutText": false,
+          "notes": "Combina la carencia de recuperar direcciones en desuso con que solo el método dinámico las reutiliza; los cebos son fallos de RARP o cosas que el anterior sí hacía."
+        },
+        {
+          "id": "div-042-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué novedad permitió que un servidor central atendiera a equipos de muchas subredes?",
+          "options": [
+            "Un protocolo de la capa de enlace de datos en cada red",
+            "Una lista de direcciones fijas escritas por el usuario",
+            "Un agente que retransmitía sus paquetes fuera de la red",
+            "Un servidor instalado en cada una de las subredes IP"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1448,
+          "sourceCharEnd": 1548,
+          "answerableWithoutText": false,
+          "notes": "La frase da el agente de retransmisión como novedad; la capa de enlace y el servidor por enlace eran lo de RARP, y la lista fija es inventada."
+        },
+        {
+          "id": "div-042-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué mensaje añadió la revisión de marzo de 1997?",
+          "options": [
+            "El mensaje llamado DHCPRENEW",
+            "El mensaje llamado DHCPCLOSE",
+            "El mensaje llamado DHCPSTART",
+            "El mensaje llamado DHCPINFORM"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1782,
+          "sourceCharEnd": 1890,
+          "answerableWithoutText": false,
+          "notes": "La frase nombra DHCPINFORM; los otros tres nombres no aparecen en el texto."
+        },
+        {
+          "id": "div-042-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo se contaba que el documento original se emitió de nuevo con otro número. ¿Cuál fue ese número?",
+          "options": [
+            "El número RFC 1531",
+            "El número RFC 2131",
+            "El número RFC 1541",
+            "El número RFC 3315"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 871,
+          "sourceCharEnd": 980,
+          "answerableWithoutText": false,
+          "notes": "El RFC 1541 es la reedición; 1531 es el original, 2131 la revisión de 1997 y 3315 la descripción para IPv6."
+        },
+        {
+          "id": "div-042-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué indicaba el pasaje sobre la privacidad de los registros de asignación?",
+          "options": [
+            "Que respecto a eso el pasaje no indicaba nada en absoluto.",
+            "Que no se guardan los registros de asignación del servidor.",
+            "Que no pueden consultarlos los administradores de la red.",
+            "Que no los protege ninguna norma técnica de la época."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no trata la privacidad de los registros; los cebos afirman algo concreto sobre ella."
+        }
+      ]
+    }
+  ]
+}

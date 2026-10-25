@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-068",
+  "title": "Cómo se oye el choque de dos agujeros negros",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-068.md.",
+  "text": "Una onda gravitatoria es una fluctuación invisible y muy rápida que se produce en el espacio-tiempo. Viaja a la velocidad de la luz y nace cuando un cuerpo de mucha masa sufre una aceleración. Entre sus posibles orígenes figuran la explosión asimétrica de una supernova y dos estrellas grandes que se orbitan. También pueden producirla dos agujeros negros que giran uno alrededor del otro hasta fundirse en un solo objeto. Albert Einstein predijo su existencia dentro de su teoría de la relatividad general, mucho antes de que alguien las viese. El primer obstáculo para detectarlas es que la amplitud prevista de estas ondas resulta muy débil. Además, la amplitud es muy inferior al ruido vibracional que procede de otras fuentes y puede ocultarla. Tan solo los sucesos más violentos del universo producen ondas que un instrumento pueda llegar a registrar. Hasta hoy solo se han captado con sucesos de una energía muy elevada, como la unión de dos agujeros negros.\n\nLa búsqueda empezó en la década de 1960 con Webber, en la Universidad de Maryland. Allí se construyó el primer detector de barras, un cilindro masivo de aluminio que trabajaba a temperatura ambiente. Su frecuencia de resonancia, es decir, el ritmo al que vibraba por sí mismo, rondaba los mil seiscientos hercios. Su sensibilidad era solo moderada, del orden de diez elevado a menos trece metros o a menos catorce. Webber anunció después que dos barras parecidas registraban sucesos coincidentes mucho más a menudo de lo que explicaría el ruido. Ningún otro grupo del mundo confirmó después las observaciones de Webber, y nadie logró nunca explicarlas. Aquella falta de confirmación no era una prueba en contra, porque los cálculos anunciaban señales demasiado débiles para esos aparatos.\n\nEntre 1980 y 1994 el desarrollo de los detectores siguió dos caminos distintos, cada uno con sus propios laboratorios. El primero eran las barras criogénicas, y las mejores lograron una sensibilidad de diez elevado a menos diecinueve. Criogénicas quiere decir que trabajaban muy frías, a diferencia de la barra de Webber. El segundo camino fue el interferómetro, que se desarrolló en el MIT, Garching, Glasgow, Caltech y Tokio. Un interferómetro es un instrumento que mide distancias minúsculas comparando el recorrido de haces de luz. Sus prototipos alcanzaban una sensibilidad de diez elevado a menos dieciocho metros, la milésima parte del tamaño de un protón.\n\nLa primera observación directa se logró el catorce de septiembre de 2015 con LIGO y con Virgo. Los científicos revisaron los resultados con minuciosidad durante varios meses antes de comunicar el hallazgo con seguridad. El anuncio al público llegó el once de febrero de 2016, cien años después de la predicción de Einstein. La señal venía de dos agujeros negros que chocaron, de veintinueve y treinta y seis masas solares. Al fundirse crearon un agujero nuevo de sesenta y dos masas solares, cada una igual a la masa del Sol. Desde entonces los físicos pueden mirar los objetos con ondas electromagnéticas y «escucharlos» con ondas gravitatorias. Esa detección supuso una nueva validación de la relatividad general, pues su predicción central quedaba confirmada.\n\nAntes de 2015 solo existían pruebas indirectas, como el acortamiento del período orbital de un púlsar binario. Un púlsar binario es un sistema de dos astros, uno de ellos un púlsar, que giran juntos. Hulse y Taylor recibieron el Premio Nobel de Física en 1993 por un hallazgo visto como prueba de su existencia.\n\nLas ondas gravitatorias podrían abrir una nueva era de la astronomía, según una científica del proyecto. Con las ondas electromagnéticas se recibe información de cuando el universo tenía trescientos mil años de edad. Con las gravitatorias pueden verse las emitidas cuando el universo tenía apenas un segundo de edad. Estas ondas llevan una información ligada de forma bastante directa a la estructura y al movimiento de su fuente. Así, la respuesta fue afinar durante décadas aparatos cada vez más sensibles hasta oír el choque de dos agujeros negros.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-068-A-1",
+          "type": "LITERAL",
+          "stem": "¿Dónde se construyó el primer detector de barras?",
+          "options": [
+            "En la Universidad de Princeton",
+            "En la Universidad de Maryland",
+            "En la Universidad de Chicago",
+            "En la Universidad de Stanford"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 967,
+          "sourceCharEnd": 1049,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase sobre Webber; los cebos son otras universidades que el texto no cita para ese detector."
+        },
+        {
+          "id": "div-068-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto entero?",
+          "options": [
+            "Que detectar ondas tan débiles exigió décadas de detectores cada vez más sensibles",
+            "Que las ondas gravitatorias se descubrieron por casualidad con un aparato de otro uso",
+            "Que las ondas se midieron primero con la luz de las estrellas y después con barras",
+            "Que los agujeros negros se descubrieron antes que las ondas gracias a los púlsares"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume la debilidad de la señal y la mejora de los aparatos; los cebos contradicen que fuese casual, que se usara luz estelar o que los agujeros precedieran a las ondas."
+        },
+        {
+          "id": "div-068-A-3",
+          "type": "INFERENCE",
+          "stem": "Al comparar la barra de Webber con los prototipos de interferómetro, ¿qué se deduce?",
+          "options": [
+            "Que la barra de Webber medía variaciones menores que los prototipos nuevos",
+            "Que ambos aparatos tenían exactamente la misma sensibilidad de medida",
+            "Que los prototipos medían variaciones mucho menores que la barra de Webber",
+            "Que los prototipos solo detectaban señales más grandes que la barra"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2293,
+          "sourceCharEnd": 2420,
+          "answerableWithoutText": false,
+          "notes": "Se deduce comparando menos trece o catorce con menos dieciocho; los cebos invierten, igualan o falsean la comparación."
+        },
+        {
+          "id": "div-068-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la falta de confirmación de otros grupos no refutó a Webber?",
+          "options": [
+            "Porque los cálculos decían que las señales serían muy fuertes para tales barras",
+            "Porque los otros grupos usaron barras de otro material distinto al aluminio",
+            "Porque Webber repitió el experimento y obtuvo después el mismo resultado negativo",
+            "Porque los cálculos decían que las señales serían muy tenues para tales barras"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1620,
+          "sourceCharEnd": 1755,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la razón que da la frase; un cebo invierte la intensidad, otro inventa el material y otro un resultado negativo de Webber."
+        },
+        {
+          "id": "div-068-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué sensibilidad se cita para las mejores barras criogénicas?",
+          "options": [
+            "Diez elevado a menos diecinueve",
+            "Diez elevado a menos veintiuno",
+            "Diez elevado a menos dieciséis",
+            "Diez elevado a menos diecisiete"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1876,
+          "sourceCharEnd": 1991,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la cifra de la frase; los cebos son otros exponentes que el texto no da para ese aparato."
+        },
+        {
+          "id": "div-068-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se decía a qué velocidad viaja una onda gravitatoria. ¿Cuál era?",
+          "options": [
+            "A una velocidad cercana a la del sonido",
+            "A una velocidad que depende de su masa",
+            "A una velocidad idéntica a la de la luz",
+            "A una velocidad mucho menor que la luz"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 101,
+          "sourceCharEnd": 192,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la de la primera frase del segundo enunciado del texto; los cebos dan sonido, masa o una velocidad menor."
+        },
+        {
+          "id": "div-068-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que costó construir el detector LIGO?",
+          "options": [
+            "Que no sale más caro que las barras de Webber.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no se ha abaratado con el paso del tiempo.",
+            "Que no depende de la ayuda de ningún Estado."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste; los tres cebos afirman algo concreto sobre el coste que el texto nunca dice."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-068-B-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿cuánta masa tuvo el agujero negro nacido de la colisión?",
+          "options": [
+            "Cincuenta y dos masas solares",
+            "Setenta y dos masas solares",
+            "Sesenta y seis masas solares",
+            "Sesenta y dos masas solares"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2845,
+          "sourceCharEnd": 2947,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la cifra de la frase; los cebos cambian una cifra."
+        },
+        {
+          "id": "div-068-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple, en el conjunto, el párrafo sobre los primeros detectores de barras?",
+          "options": [
+            "Muestra un primer intento que no se confirmó y que marcó lo difícil del reto",
+            "Explica cómo funciona por dentro el interferómetro que detectó la primera onda",
+            "Presenta la teoría de Einstein que luego confirmaron las barras de aluminio",
+            "Describe el único detector que logró captar una señal antes del año 2015"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Ese párrafo cuenta el intento de Webber, sin confirmar; los cebos le atribuyen funciones que cumplen otros párrafos o que son falsas."
+        },
+        {
+          "id": "div-068-B-3",
+          "type": "INFERENCE",
+          "stem": "Uniendo lo que se cuenta de los orígenes de las ondas y del púlsar binario, ¿qué se concluye?",
+          "options": [
+            "Que un púlsar binario queda fuera de los sistemas que emiten estas ondas",
+            "Que un púlsar binario es de los sistemas capaces de emitir estas ondas",
+            "Que un púlsar binario solo aparece tras la fusión de dos agujeros negros",
+            "Que un púlsar binario tarda cien años en emitir su primera onda"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3297,
+          "sourceCharEnd": 3385,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que dos astros que giran juntos son un origen posible; los cebos lo excluyen o le dan un origen o un plazo falsos. [Cita reasignada por script: la citaba otro ítem; revisar.]"
+        },
+        {
+          "id": "div-068-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la detección de 2015 reforzó la teoría de Einstein?",
+          "options": [
+            "Porque corregía un error que Einstein había cometido en sus cálculos",
+            "Porque probaba que las barras de Webber habían acertado desde el principio",
+            "Porque confirmaba lo que esa teoría anunciaba como predicción principal",
+            "Porque mostraba que estas ondas viajan mucho más despacio que la luz"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3069,
+          "sourceCharEnd": 3184,
+          "answerableWithoutText": false,
+          "notes": "La correcta es el motivo de la frase; los cebos hablan de un error, de Webber o de una velocidad menor, todo contrario al texto."
+        },
+        {
+          "id": "div-068-B-5",
+          "type": "DETAIL",
+          "stem": "¿En qué fecha se comunicó el hallazgo al público?",
+          "options": [
+            "El once de agosto de 2016",
+            "El once de febrero de 2016",
+            "El catorce de febrero de 2016",
+            "El catorce de marzo de 2016"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2642,
+          "sourceCharEnd": 2745,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la fecha del anuncio; los cebos cambian el día o el mes."
+        },
+        {
+          "id": "div-068-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se citaban posibles orígenes de estas ondas. ¿Cuál era uno de ellos?",
+          "options": [
+            "Una estrella que estalla con simetría esférica",
+            "Una nube de gas que se enfría poco a poco",
+            "Una supernova que estalla de forma asimétrica",
+            "Un asteroide que cae sobre un planeta rocoso"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 193,
+          "sourceCharEnd": 309,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la supernova asimétrica del primer párrafo; los cebos son sucesos que el texto no da como origen. [Cita reasignada por script: la citaba otro ítem; revisar.]"
+        },
+        {
+          "id": "div-068-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué indicaba el relato sobre el personal que trabaja en LIGO?",
+          "options": [
+            "Que no llega a medio centenar de personas.",
+            "Que no creció mientras duró el proyecto.",
+            "Que no se reparte entre varios países.",
+            "Que el texto no lo mencionaba en absoluto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice nada del personal; los cebos afirman algo concreto sobre él."
+        }
+      ]
+    }
+  ]
+}

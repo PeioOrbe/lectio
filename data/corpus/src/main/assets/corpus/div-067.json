@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-067",
+  "title": "Oscilación de neutrinos",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-067.md.",
+  "text": "Imagina una partícula diminuta que sale de una fuente con una identidad y llega al detector con otra distinta. Eso es justo lo que hacen los neutrinos, y los físicos lo llaman oscilación de neutrinos. Un neutrino nace con un sabor leptónico, que es una etiqueta de tipo con tres posibilidades. Esos tres sabores se llaman electrón, muon y tau, y cada neutrino pertenece a uno al nacer. Sin embargo, al medirlo más tarde puede aparecer con un sabor distinto del que tenía al principio. La probabilidad de encontrar cada sabor sube y baja de manera periódica mientras la partícula avanza por el espacio.\n\nLa idea apareció en 1957, cuando el físico Bruno Pontecorvo la propuso por primera vez. Pensaba entonces en transiciones entre neutrino y antineutrino, parecidas a la mezcla de los kaones neutros, otras partículas. Esa oscilación entre materia y antimateria no se había observado, pero sirvió como base conceptual para lo que vino después. En 1962 Maki, Nakagawa y Sakata desarrollaron por primera vez la teoría cuantitativa de la oscilación de sabor. Pontecorvo la elaboró más adelante en 1967, y un año después se observó el déficit de neutrinos solares. En 1969 llegó el artículo de Gribov y Pontecorvo, titulado «Astronomía de neutrinos y carga de leptones».\n\nPara entender el truco hay que saber que el sabor y la masa no coinciden en un neutrino. Cada uno de los tres sabores es una superposición, es decir, una combinación, de tres estados de masa definida. Los neutrinos se emiten y se absorben en procesos débiles con un sabor concreto, que es su estado de sabor. Durante el viaje, en cambio, avanzan como estados de masa, y cada uno de ellos lleva su propio ritmo. Ese ritmo es la fase cuántica, una especie de reloj interno que cada estado de masa lleva consigo. Como las masas difieren ligeramente, las fases de los tres estados avanzan a velocidades un poco distintas. Por eso la mezcla de estados de masa cambia a medida que el neutrino recorre su camino.\n\nUna mezcla distinta de estados de masa equivale a una mezcla distinta de sabores, y ahí está el cambio. Un neutrino nacido como electrónico será, tras recorrer cierta distancia, una mezcla de sabores electrónico, mu y tau. Como la fase avanza de forma periódica, el estado casi vuelve a su mezcla original más adelante. Entonces el neutrino vuelve a ser sobre todo electrónico, y el ciclo puede repetirse una y otra vez. Eso dura mientras el estado cuántico conserve su coherencia, que es la condición para que el efecto continúe. Las masas difieren poco frente a las largas longitudes de coherencia, así que el efecto se nota a distancias grandes.\n\nLos leptones cargados, como el electrón, el muón y el tau, nunca se han visto oscilar. Sus masas son mayores, y se emiten en un único estado de masa que se propaga sin oscilar. El neutrino emitido a la vez queda en una superposición coherente que no es un estado de masa. Por eso su mezcla oscila de forma notable mientras viaja, algo que los otros no hacen. Los físicos describen esta mezcla con la matriz de Pontecorvo, Maki, Nakagawa y Sakata, llamada también matriz PMNS. Si esa matriz fuera la identidad, sabor y masa coincidirían, pero los experimentos demuestran que no ocurre así.\n\nSi el sabor cambia, es porque los neutrinos tienen masa distinta de cero, algo que el modelo estándar no incluía. Por eso la oscilación despierta tanto interés teórico y experimental entre quienes estudian las partículas. Además, la oscilación resultó ser la solución al viejo problema de los neutrinos solares. Desde entonces se ha observado en una multitud de experimentos y en contextos muy diferentes entre sí. Takaaki Kajita, desde el observatorio SuperKamiokande, y Arthur McDonald, desde el de Sudbury, aportaron la prueba de este fenómeno. Por ese trabajo recibieron el Premio Nobel de Física de 2015, y con él quedó probada la masa del neutrino. Así, un neutrino cambia de tipo porque sus estados de masa avanzan a ritmos distintos y varía su sabor.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-067-A-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿cuántos sabores distintos puede tener un neutrino al nacer?",
+          "options": [
+            "Tres, y pertenece solo a uno de ellos",
+            "Dos, y alterna entre ellos de continuo",
+            "Cuatro, y pertenece a dos a la vez",
+            "Cinco, y cambia de uno a otro cada vez"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 294,
+          "sourceCharEnd": 385,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de los tres sabores; los cebos dan otro número o una pertenencia múltiple que el texto contradice."
+        },
+        {
+          "id": "div-067-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "El neutrino pierde energía y por eso se transforma",
+            "Los detectores confunden un sabor con otro al medir",
+            "Su cambio de sabor nace de masas ligeramente distintas",
+            "Solo los leptones cargados cambian de sabor al viajar"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume la explicación entera; los cebos atribuyen el cambio a energía, a error de medida o a otras partículas, y el texto lo contradice."
+        },
+        {
+          "id": "div-067-A-3",
+          "type": "INFERENCE",
+          "stem": "Si los tres estados de masa tuvieran justo la misma masa, ¿qué ocurriría?",
+          "options": [
+            "El sabor cambiaría todavía más deprisa que ahora",
+            "Las fases avanzarían igual y el sabor no cambiaría",
+            "El neutrino pasaría a ser un leptón cargado",
+            "El sabor oscilaría igual, pero con más coherencia"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1885,
+          "sourceCharEnd": 1972,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que las diferencias de masa hacen avanzar las fases a distinto ritmo; los cebos suponen más cambio, otra partícula o la misma oscilación."
+        },
+        {
+          "id": "div-067-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué las fases de los tres estados de masa avanzan a velocidades distintas?",
+          "options": [
+            "Porque el neutrino pierde energía durante el trayecto",
+            "Porque los detectores miden cada fase con retraso",
+            "Porque la materia que atraviesa las frena por igual",
+            "Porque las masas de esos estados difieren ligeramente"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1777,
+          "sourceCharEnd": 1884,
+          "answerableWithoutText": false,
+          "notes": "La frase da la causa en las masas; los cebos hablan de energía, de los detectores o de la materia, que el texto no da como causa."
+        },
+        {
+          "id": "div-067-A-5",
+          "type": "DETAIL",
+          "stem": "¿En qué observatorio trabajó Takaaki Kajita?",
+          "options": [
+            "En el observatorio SuperKamiokande",
+            "En el observatorio de Sudbury",
+            "En un laboratorio fundado por Pontecorvo",
+            "En el laboratorio de Gribov y Maki"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3629,
+          "sourceCharEnd": 3761,
+          "answerableWithoutText": false,
+          "notes": "Kajita va con SuperKamiokande; Sudbury es el de McDonald y los otros dos lugares son falsos."
+        },
+        {
+          "id": "div-067-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto, ¿en qué año se dice que Pontecorvo propuso la idea?",
+          "options": [
+            "En 1969",
+            "En 1967",
+            "En 1957",
+            "En 1962"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 603,
+          "sourceCharEnd": 690,
+          "answerableWithoutText": false,
+          "notes": "La correcta es 1957; los otros años son de otros hechos del texto."
+        },
+        {
+          "id": "div-067-A-7",
+          "type": "INFERENCE",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta construir un detector de neutrinos?",
+          "options": [
+            "Que no sale más caro que un acelerador.",
+            "Que de eso no se decía nada en absoluto.",
+            "Que no se ha abaratado con la tecnología.",
+            "Que no depende del tamaño del detector."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de costes; los cebos afirman algo concreto que no se dice."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-067-B-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿con la mezcla de qué partículas se comparaba aquella primera propuesta?",
+          "options": [
+            "Con la de los electrones libres",
+            "Con la de los fotones solares",
+            "Con la de los protones neutros",
+            "Con la de los kaones neutros"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 691,
+          "sourceCharEnd": 817,
+          "answerableWithoutText": false,
+          "notes": "La frase compara con los kaones neutros; los demás son partículas que no se mencionan en esa comparación."
+        },
+        {
+          "id": "div-067-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el párrafo que habla de los leptones cargados dentro del texto?",
+          "options": [
+            "Contrasta su comportamiento con el del neutrino",
+            "Ofrece la prueba experimental que premiaron en 2015",
+            "Cuenta quién propuso por primera vez la oscilación",
+            "Explica cómo se mide la masa de un neutrino"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El párrafo opone leptones que no oscilan a neutrinos que sí; los cebos asignan funciones de otros párrafos o inventadas."
+        },
+        {
+          "id": "div-067-B-3",
+          "type": "INFERENCE",
+          "stem": "Uniendo lo que se dice de la masa de los neutrinos y del modelo estándar, ¿qué se concluye?",
+          "options": [
+            "Que su descripción de los electrones era errónea",
+            "Que su descripción del neutrino era incompleta",
+            "Que sus predicciones sobre los kaones fallaban",
+            "Que su descripción del bosón W resultaba exacta"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3214,
+          "sourceCharEnd": 3327,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que el modelo no incluía la masa que la oscilación exige; los cebos señalan otros fallos o una exactitud que el texto contradice."
+        },
+        {
+          "id": "div-067-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué no se ha visto oscilar a los leptones cargados?",
+          "options": [
+            "Porque su coherencia es demasiado larga para verse",
+            "Porque pesan menos que los neutrinos que emiten",
+            "Porque se propagan en un único estado, sin oscilar",
+            "Porque se desintegran antes de poder viajar lejos"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2711,
+          "sourceCharEnd": 2800,
+          "answerableWithoutText": false,
+          "notes": "La frase da el estado único como motivo; los cebos hablan de coherencia, de menor peso o de desintegración, que el texto no dice."
+        },
+        {
+          "id": "div-067-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué premio recibieron Kajita y McDonald por su trabajo?",
+          "options": [
+            "El Premio Nobel de Química de 2015",
+            "El Premio Nobel de Física de 1969",
+            "El Premio Nobel de Física de 1957",
+            "El Premio Nobel de Física de 2015"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3762,
+          "sourceCharEnd": 3868,
+          "answerableWithoutText": false,
+          "notes": "Es el Nobel de Física de 2015; los cebos cambian la disciplina o el año."
+        },
+        {
+          "id": "div-067-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo se explicaba cómo cambia la probabilidad de encontrar cada sabor. ¿Cómo lo hace?",
+          "options": [
+            "Sube y baja de forma periódica",
+            "Crece de forma lenta y constante",
+            "Cae de forma brusca al principio",
+            "Se mantiene igual en el recorrido"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 485,
+          "sourceCharEnd": 601,
+          "answerableWithoutText": false,
+          "notes": "La probabilidad oscila; los cebos dan crecimiento, caída o constancia, que el texto contradice."
+        },
+        {
+          "id": "div-067-B-7",
+          "type": "INFERENCE",
+          "trap": true,
+          "stem": "¿Qué contaba el pasaje sobre la edad de Pontecorvo al proponer su idea?",
+          "options": [
+            "Que no era todavía un físico reconocido.",
+            "Que el texto no hablaba de eso en absoluto.",
+            "Que no había terminado todavía sus estudios.",
+            "Que no tenía mucha más edad que Maki."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice nada de su edad; los cebos afirman datos concretos que no aparecen."
+        }
+      ]
+    }
+  ]
+}

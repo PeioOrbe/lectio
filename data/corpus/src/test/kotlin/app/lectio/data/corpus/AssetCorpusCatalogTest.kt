@@ -33,14 +33,15 @@ class AssetCorpusCatalogTest {
     private val catalog = AssetCorpusCatalog(context, Dispatchers.Unconfined)
 
     @Test
-    fun `los treinta y cinco borradores estan empaquetados y se leen con el esquema estricto`() = runTest {
+    fun `los ochenta y cinco borradores estan empaquetados y se leen con el esquema estricto`() = runTest {
         val texts = catalog.texts()
 
         // docs/06 §2: los doce del MVP (docs/10, 12 textos x 2 variantes x 6 preguntas mas la trampa),
         // los trece de divulgacion sacados de Wikipedia, div-006 a div-018 (docs/09 G932), y los diez de
-        // informatica, redes y ciberseguridad, div-019 a div-028 (docs/09 G935).
-        texts.size shouldBe 35
-        texts.map { it.id }.distinct().size shouldBe 35
+        // informatica, redes y ciberseguridad, div-019 a div-028 (docs/09 G935), y los cincuenta de la
+        // oleada 3, div-029 a div-078 (docs/09 G936).
+        texts.size shouldBe 85
+        texts.map { it.id }.distinct().size shouldBe 85
         texts.forEach { text ->
             text.schemaVersion shouldBe CORPUS_SCHEMA_VERSION
             text.language shouldBe "es"
@@ -55,7 +56,7 @@ class AssetCorpusCatalogTest {
     }
 
     @Test
-    fun `ninguno esta descartado por el filtro 1, asi que los treinta y cinco se cargan`() = runTest {
+    fun `ninguno esta descartado por el filtro 1, asi que los ochenta y cinco se cargan`() = runTest {
         // `answerableWithoutText` a cierto rechazaria el fichero entero: seria un item que se
         // respondio con el texto tapado, y cargarlo seria medir conocimiento previo.
         val rejected = catalog.texts().mapNotNull { text ->
@@ -67,12 +68,12 @@ class AssetCorpusCatalogTest {
 
     @Test
     fun `entran como calidad B porque todavia no los ha revisado nadie`() = runTest {
-        // docs/06 2.4: la calidad A la da una persona. Mientras A5 no este hecha, estos treinta y cinco
+        // docs/06 2.4: la calidad A la da una persona. Mientras A5 no este hecha, estos ochenta y cinco
         // sirven para entrenar y **no** para una linea base, que es exactamente lo que son.
         val sets = catalog.texts().flatMap { CorpusMapping.setsOf(it) }
 
-        // 25 textos con A y B, y los 10 de la primera oleada (div-007 a div-016) tambien con C
-        sets.size shouldBe 25 * 2 + 10 * 3
+        // 75 textos con A y B, y los 10 de la primera oleada (div-007 a div-016) tambien con C
+        sets.size shouldBe 75 * 2 + 10 * 3
         sets.map { it.qualityTier }.distinct() shouldContainExactly listOf(QualityTier.B)
     }
 

@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-056",
+  "title": "Prion: la proteína que contagia su forma",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-056.md.",
+  "text": "Un prion es una proteína mal plegada que puede transmitir su forma defectuosa a otras proteínas iguales. Casi todos los agentes infecciosos, como las bacterias, los virus o los hongos, guardan su información en ácidos nucleicos. Los ácidos nucleicos, el ADN y el ARN, son las moléculas que contienen el material genético. Un prion, en cambio, está formado solo por aminoácidos, que son los ladrillos básicos de cualquier proteína. Por tanto no presenta material genético, y aun así consigue comportarse como un agente infeccioso. El propio nombre prion es un acrónimo inglés que une las ideas de proteína y de infección.\n\nLa proteína priónica normal existe de forma natural en muchas células del cuerpo y no causa enfermedad alguna. Esa misma proteína puede alterar su estructura y pasar a una versión patógena, llamada PrPSc. La diferencia está en el plegamiento, es decir, en cómo se enrolla en el espacio su cadena de aminoácidos. Ambas versiones tienen exactamente la misma secuencia de aminoácidos, porque las dos derivan del mismo gen. Una proteína alterada toca a una normal de la membrana neuronal y esta adopta forma plana, de lámina beta. Así, la normal, que tenía forma de hélice alfa, se convierte a su vez en una proteína alterada.\n\nLa proteína recién transformada ya no puede ser degradada y actúa como agente infeccioso sobre sus vecinas. El proceso se repite y provoca una reacción en cadena que fabrica grandes cantidades de proteína alterada. Las proteínas alteradas se agrupan en agregados, formando placas amiloides, que son acumulaciones de fibras insolubles en el tejido nervioso. La forma alterada es insoluble y resiste en parte a las proteasas, enzimas que digieren proteínas. Un organismo que no fabrica la proteína normal no puede desarrollar ni transmitir la enfermedad.\n\nLas placas amiloides matan las neuronas y van dejando agujeros en el cerebro, que adquiere aspecto de esponja. La muerte neuronal ocurre porque la forma alterada resiste a las proteasas de los lisosomas, compartimentos celulares. Dentro de ellos la proteína se acumula, el lisosoma aumenta de volumen hasta romperse y la célula muere. Cuando la ingesta está contaminada, el agente atraviesa el epitelio intestinal por unas células llamadas células M. Después entra en células migratorias y macrófagos del sistema inmunitario, que fabrican un anticuerpo sin eficacia contra el prion. El propio sistema inmunitario acaba transportando el prion hasta el bazo y los ganglios linfáticos, muy inervados. Desde esos órganos el contagio llega al tejido nervioso y se produce la muerte neuronal.\n\nLas enfermedades causadas por priones se conocían desde el siglo dieciocho, aunque nadie sabía todavía qué las producía. En esa época unos ganaderos europeos describieron un mal letal de ovejas y cabras, al que llamaron tembladera. El cerebro de esos animales parecía una esponja, de ahí que la enfermedad se llame espongiforme. A principios del siglo veinte aparecieron los primeros casos humanos, y se bautizó la dolencia como enfermedad de Creutzfeldt-Jakob. En 1982 Stanley Prusiner descubrió el agente y demostró que eran partículas puramente proteicas, sin ácido nucleico. Los priones perdían infectividad con fenol, que altera las proteínas pero no los ácidos nucleicos. En cambio, las nucleasas, que atacan el ADN y el ARN, y la radiación ultravioleta no les quitaban infectividad. Más adelante Prusiner logró infectar ratones con el prion de la tembladera, lo que permitió estudiarlo a fondo. Con el paso de los años, en 1997, a Prusiner le otorgaron el Premio Nobel de Fisiología o Medicina.\n\nLos priones también causan enfermedades en animales como la encefalopatía espongiforme bovina, conocida como enfermedad de las vacas locas. Se registró por primera vez en 1984 y la causó alimentar al ganado con restos de ovejas y cabras enfermas. La tembladera no pasa a las personas, pero sí al ganado vacuno, que puede transmitir la enfermedad a los humanos. Hay tres formas de enfermedad priónica, que son la esporádica, la infecciosa y la hereditaria por alteraciones genéticas. En la forma infecciosa, el contacto de una proteína alterada con una normal basta para transformarla. Así, una proteína sin material genético puede ser infecciosa porque contagia su forma y no su información.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-056-A-1",
+          "type": "LITERAL",
+          "stem": "¿De qué está formado un prion, a diferencia de los virus y las bacterias?",
+          "options": [
+            "Únicamente de aminoácidos y sin ADN ni ARN",
+            "De ADN y de aminoácidos en partes iguales",
+            "De ARN envuelto en una cubierta de lípidos",
+            "De azúcares unidos a una cadena de grasa"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 322,
+          "sourceCharEnd": 430,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre aminoácidos; los cebos añaden ADN, ARN con lípidos o azúcares, que el texto contradice."
+        },
+        {
+          "id": "div-056-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Las enfermedades de las ovejas se curan con fenol y con radiación ultravioleta",
+            "El cerebro necesita los priones para formar bien sus neuronas en la infancia",
+            "Una proteína alterada contagia su forma y causa enfermedad sin genes propios",
+            "Los virus han sustituido sus ácidos nucleicos por proteínas más estables"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume el texto entero; los cebos tuercen el fenol, la función de la proteína normal y los virus."
+        },
+        {
+          "id": "div-056-A-3",
+          "type": "INFERENCE",
+          "stem": "Un laboratorio elimina el ADN y el ARN de una muestra con priones. ¿Qué es lo más probable?",
+          "options": [
+            "La muestra dejaría de ser infecciosa de inmediato",
+            "Los priones pasarían a plegarse como hélice alfa",
+            "Los priones se transformarían en bacterias vivas",
+            "La muestra conservaría su capacidad de infectar"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3167,
+          "sourceCharEnd": 3265,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que el prion no tiene ácidos nucleicos y de que las nucleasas no le quitan infectividad; los cebos contradicen eso. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-056-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué mueren las neuronas según el texto?",
+          "options": [
+            "Porque falta cobre en la célula y se detienen sus procesos rédox",
+            "Porque se acumula una forma que los lisosomas no logran digerir",
+            "Porque los anticuerpos atacan por error a las neuronas sanas",
+            "Porque el fenol del cerebro destruye sus proteínas normales"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1911,
+          "sourceCharEnd": 2029,
+          "answerableWithoutText": false,
+          "notes": "La causa es la resistencia a las proteasas de los lisosomas; los cebos inventan falta de cobre, anticuerpos o fenol."
+        },
+        {
+          "id": "div-056-A-5",
+          "type": "DETAIL",
+          "stem": "¿Dónde se acumula el prion que viaja por el sistema inmunitario?",
+          "options": [
+            "El hígado y los riñones del animal",
+            "Los pulmones y el corazón enfermo",
+            "El bazo y los ganglios linfáticos",
+            "Los huesos largos y la médula espinal"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2383,
+          "sourceCharEnd": 2497,
+          "answerableWithoutText": false,
+          "notes": "Bazo y ganglios linfáticos salen de esa frase; los demás órganos no se citan como destino."
+        },
+        {
+          "id": "div-056-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo se explicaba el origen del nombre prion. ¿De qué ideas procede?",
+          "options": [
+            "De la unión de virus y de las bacterias",
+            "De la unión de genética y de ovejas",
+            "De la unión de esponja y de cerebro",
+            "De la unión de proteína y de infección"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 530,
+          "sourceCharEnd": 620,
+          "answerableWithoutText": false,
+          "notes": "Sale del acrónimo de proteína e infección; los cebos mezclan términos que no forman el nombre."
+        },
+        {
+          "id": "div-056-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el tiempo que pasa entre el contagio y los primeros síntomas?",
+          "options": [
+            "Que no llega a una semana en las ovejas más jóvenes",
+            "Que el texto no decía nada sobre eso en absoluto.",
+            "Que no es más breve en los seres humanos adultos",
+            "Que no se alarga cuando el animal come menos pienso"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del tiempo de incubación; los cebos afirman cosas concretas sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-056-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué nombre dieron unos ganaderos europeos al mal letal que afectaba a ovejas y cabras?",
+          "options": [
+            "La cojera lanar",
+            "El mal del pastor",
+            "La tembladera",
+            "La vaca temblona"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2709,
+          "sourceCharEnd": 2819,
+          "answerableWithoutText": false,
+          "notes": "El nombre sale de esa frase; los otros son inventados."
+        },
+        {
+          "id": "div-056-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el párrafo dedicado a los experimentos de Prusiner dentro del texto?",
+          "options": [
+            "Aporta las pruebas de que el agente infeccioso carecía de ácidos nucleicos",
+            "Presenta un tratamiento que cura las enfermedades que causan los priones",
+            "Describe cómo viaja el prion desde el intestino hasta llegar al cerebro",
+            "Explica por qué la proteína normal existe en muchas células del cuerpo humano"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Ese párrafo prueba la naturaleza proteica del prion; los cebos describen otros párrafos o inventan una cura."
+        },
+        {
+          "id": "div-056-B-3",
+          "type": "INFERENCE",
+          "stem": "Una persona carece por completo de la proteína normal en sus neuronas y contacta con la forma alterada. ¿Qué es lo más probable?",
+          "options": [
+            "Que el sistema inmunitario destruya el prion sin dificultad",
+            "Que no se produzca la reacción en cadena en sus neuronas",
+            "Que la forma alterada desaparezca de su cerebro enseguida",
+            "Que sus neuronas se llenen de proteína normal en exceso"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 4074,
+          "sourceCharEnd": 4175,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que la alterada transforma a la normal y de que sin ella no hay enfermedad; los cebos inventan otras consecuencias. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-056-B-4",
+          "type": "CAUSAL",
+          "stem": "¿A qué se debe el término espongiforme?",
+          "options": [
+            "A que el agente procede de un hongo con esporas",
+            "A que la proteína alterada se disuelve en el agua",
+            "A que las ovejas pierden la lana en grandes placas",
+            "A que el cerebro enfermo se veía como una esponja"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2820,
+          "sourceCharEnd": 2916,
+          "answerableWithoutText": false,
+          "notes": "La causa es el aspecto de esponja del cerebro; los cebos inventan hongos, agua o lana."
+        },
+        {
+          "id": "div-056-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cuándo se registró por primera vez la enfermedad de las vacas locas?",
+          "options": [
+            "Se registró en 1982",
+            "Se registró en 1984",
+            "Se registró en 1997",
+            "Se registró en el siglo dieciocho"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3731,
+          "sourceCharEnd": 3837,
+          "answerableWithoutText": false,
+          "notes": "El año sale de esa frase; 1982 y 1997 son otros años del texto y el siglo dieciocho es de la tembladera."
+        },
+        {
+          "id": "div-056-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo, ¿dónde se decía que guardan su información casi todos los agentes infecciosos?",
+          "options": [
+            "En lisosomas repletos de enzimas activas",
+            "En placas formadas por fibras insolubles",
+            "En moléculas llamadas ácidos nucleicos",
+            "En membranas hechas de proteínas planas"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 105,
+          "sourceCharEnd": 228,
+          "answerableWithoutText": false,
+          "notes": "Sale de la segunda frase; los cebos usan términos de otras partes del texto."
+        },
+        {
+          "id": "div-056-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "Respecto a una vacuna contra los priones, ¿qué afirmaba el texto?",
+          "options": [
+            "Que el fragmento no mencionaba nada sobre eso en absoluto.",
+            "Que no se ha probado todavía en personas ni en el ganado",
+            "Que no protege frente a las vacas locas en animales adultos",
+            "Que no evita que el prion llegue hasta el cerebro humano"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de vacunas; los cebos afirman algo concreto sobre ellas."
+        }
+      ]
+    }
+  ]
+}

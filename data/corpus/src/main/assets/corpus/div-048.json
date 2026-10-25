@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-048",
+  "title": "Ataque de cumpleaños: por qué las colisiones llegan antes de lo esperado",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-048.md.",
+  "text": "Mucha gente cree que encontrar dos mensajes con el mismo resumen criptográfico exige una cantidad de intentos enorme. Ese resumen es el valor que produce una función de hash al procesar un mensaje cualquiera. Cuando dos mensajes distintos producen el mismo valor, los especialistas hablan de una colisión entre ellos. El ataque de cumpleaños es un tipo de ataque criptográfico que busca provocar precisamente esas colisiones. Su nombre viene de la paradoja del cumpleaños, en la que se apoya toda su matemática. Esa paradoja trata de la probabilidad de que dos personas cumplan los años el mismo día.\n\nImagina una función cuyos resultados posibles son muy numerosos y todos igual de probables entre sí. Lo natural sería pensar que hacen falta tantos intentos como resultados distintos existan antes de repetir alguno. Sin embargo, basta con evaluar la función sobre un número de argumentos cercano a la raíz de ese total. Con ese número de argumentos distintos se espera encontrar un par que produzca el mismo resultado. Para llegar a esa cifra, se sustituye el número de días del año por el número de resultados únicos. Con una probabilidad de colisión de un medio, el esfuerzo necesario crece según la raíz del total de resultados.\n\nUn ejemplo ayuda a calibrar la magnitud del fenómeno con una función que produce valores de sesenta y cuatro bits. Una función así tiene una cantidad inmensa de resultados distintos, y aun así el ataque la vence con relativa rapidez. Si todos esos resultados son igual de probables, se trata del mejor caso posible para quien defiende. Incluso en ese caso, bastan muchos menos intentos que resultados posibles para generar una colisión por fuerza bruta. Si los resultados no se reparten de manera uniforme, las colisiones aparecen todavía mucho más rápido. Una noción llamada balance mide cuánto resiste una función de hash a este tipo de ataques.\n\nLas firmas digitales pueden ser vulnerables a un ataque de cumpleaños, como muestra una historia con dos personajes. Para firmar un mensaje, se calcula primero su resumen con una función de hash criptográfica. Después se usa una clave secreta para firmar ese resumen, y no el mensaje completo. Alice quiere engañar a Bob con un contrato fraudulento, y prepara un contrato bueno y otro malo. Busca lugares donde cambiar el texto sin alterar su significado, como comas, líneas en blanco o sinónimos. Combinando esos cambios, obtiene un número inmenso de versiones buenas y otro número inmenso de versiones fraudulentas. Aplica la función de hash a todas ellas hasta dar con una buena y una mala con el mismo valor.\n\nAlice presenta a Bob la versión buena para que la firme, y él la firma. Entonces ella toma esa firma y se la adjunta al contrato fraudulento, que tiene el mismo valor de hash. Así, la firma digital parece probar que Bob firmó el contrato fraudulento, cuando en realidad firmó el bueno. Este esquema difiere algo del problema original, pues Alice no gana nada con dos contratos buenos que coincidan. Aun así, en este esquema las probabilidades de que el engaño funcione resultan sorprendentemente altas. Para impedir este ataque, la longitud del resultado debe ser tan grande que calcularlo resulte imposible.\n\nSe aconseja una longitud unas dos veces mayor que la necesaria para frenar un ataque de fuerza bruta. También se ha recomendado que Bob haga cambios menores en cada documento que le presenten para firmar. Pero eso no resuelve el problema, porque Alice pasaría a sospechar que Bob intenta usar un ataque de cumpleaños. La misma idea sirve para acelerar el cálculo de logaritmos discretos, un problema matemático sobre exponentes en un grupo. Probar los exponentes uno a uno exige en promedio la mitad de los elementos del grupo. El ataque de cumpleaños resulta considerablemente más rápido, pues exige menos de dos veces la raíz de ese tamaño. Por eso es más fácil de lo que parece: las coincidencias aparecen con la raíz del esfuerzo que se imagina.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-048-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué se firma realmente con la clave secreta?",
+          "options": [
+            "El mensaje completo con sus propias comas",
+            "El resumen que sale de la función de hash",
+            "La huella personal que guarda cada firmante",
+            "La longitud del valor de la función de hash"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2094,
+          "sourceCharEnd": 2177,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase sobre la clave secreta; el mensaje completo, la huella personal y la longitud son falsos."
+        },
+        {
+          "id": "div-048-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Las firmas digitales resultan inútiles y conviene abandonarlas por completo",
+            "Las funciones de hash largas resultan más fáciles de romper que las cortas",
+            "Una colisión solo se encuentra probando uno por uno los resultados posibles",
+            "Hallar dos entradas con igual resumen cuesta bastante menos de lo imaginado"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume todo el recorrido; los cebos invierten la defensa, la longitud o el método de búsqueda."
+        },
+        {
+          "id": "div-048-A-3",
+          "type": "INFERENCE",
+          "stem": "Según lo contado, ¿por qué hace falta una longitud doble para frenar el ataque?",
+          "options": [
+            "Porque el ataque solo exige el equivalente a la raíz del esfuerzo bruto",
+            "Porque la firma digital duplica el valor de hash en cada contrato nuevo",
+            "Porque Alice necesita el doble de variaciones para engañar a un firmante",
+            "Porque cada intento solo prueba la mitad de los resultados posibles"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3208,
+          "sourceCharEnd": 3309,
+          "answerableWithoutText": false,
+          "notes": "Se deduce combinando la raíz del total con la longitud doble; los cebos inventan duplicados, variaciones o mitades."
+        },
+        {
+          "id": "div-048-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué puede Alice adjuntar la firma de Bob al contrato fraudulento?",
+          "options": [
+            "Porque Bob le entrega su clave secreta a Alice en persona",
+            "Porque la firma incluye una copia entera del contrato",
+            "Porque ambos contratos producen el mismo valor de hash",
+            "Porque Bob revisa los dos contratos y aprueba ambos a mano"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2670,
+          "sourceCharEnd": 2773,
+          "answerableWithoutText": false,
+          "notes": "La causa es el mismo hash; los cebos son falsos: Bob no da su clave, la firma no copia el contrato y no revisa ambos."
+        },
+        {
+          "id": "div-048-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué cambios menciona el texto para variar un contrato sin alterar su sentido?",
+          "options": [
+            "Cambiar los nombres de las partes y la fecha de firma",
+            "Insertar comas, dejar líneas vacías y usar sinónimos",
+            "Reducir el tamaño de la letra y alterar los márgenes",
+            "Traducir los párrafos a otro idioma y borrar cláusulas"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2275,
+          "sourceCharEnd": 2381,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase de las variaciones; los demás cambios alteran el contrato o no se mencionan."
+        },
+        {
+          "id": "div-048-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio se explicaba el origen del nombre del ataque. ¿De qué trata la paradoja citada?",
+          "options": [
+            "Del tiempo medio que tarda una persona en firmar un contrato bastante largo",
+            "De la cantidad de años que vive una función matemática antes de romperse",
+            "Del número de personas necesarias para llenar un calendario de un año",
+            "De la probabilidad de que dos personas coincidan en su fecha de nacimiento"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 512,
+          "sourceCharEnd": 600,
+          "answerableWithoutText": false,
+          "notes": "Sale de la sexta frase; los cebos hablan de tiempo, vida de una función y calendario, y son falsos."
+        },
+        {
+          "id": "div-048-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta almacenar las firmas digitales?",
+          "options": [
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no sale más caro que guardar los contratos.",
+            "Que no se ha abaratado con el paso de los años.",
+            "Que no depende del tamaño total del documento."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste de almacenar firmas; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-048-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cómo afecta a las colisiones que los resultados estén repartidos de forma desigual?",
+          "options": [
+            "Dejan de poder encontrarse con la fuerza bruta",
+            "Tardan lo mismo que cuando están bien repartidos",
+            "Aparecen con más rapidez que en el caso uniforme",
+            "Solo se producen entre mensajes de igual longitud"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1689,
+          "sourceCharEnd": 1791,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase del reparto desigual; los cebos dicen que no se hallan, que tardan igual o que dependen de la longitud."
+        },
+        {
+          "id": "div-048-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple la historia de Alice y Bob en el conjunto del texto?",
+          "options": [
+            "Muestra cómo la matemática anterior puede usarse para falsificar una firma",
+            "Ofrece una alternativa mucho más barata que las firmas digitales actuales",
+            "Sirve de ejemplo de una función de hash mal repartida entre sus valores",
+            "Introduce los logaritmos discretos con un caso sencillo de oficina actual"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "La historia aplica la matemática a las firmas; los cebos le dan papeles que no tiene."
+        },
+        {
+          "id": "div-048-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de que Alice sospeche ante los cambios menores que Bob introduce?",
+          "options": [
+            "Que Bob puede detectar el fraude con solo comparar dos firmas distintas",
+            "Que Alice pierde la ventaja porque debe repetir el proceso con otra clave",
+            "Que la función de hash cambia sola cada vez que se firma un contrato",
+            "Que el engaño solo funciona si Bob firma la versión preparada por ella"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3310,
+          "sourceCharEnd": 3412,
+          "answerableWithoutText": false,
+          "notes": "Se deduce combinando el engaño de Alice con los cambios de Bob; los cebos inventan detección, otra clave o un hash cambiante."
+        },
+        {
+          "id": "div-048-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Con qué fin conviene que el resultado de la función tenga muchos bits?",
+          "options": [
+            "Para que la firma digital ocupe más espacio en cada documento",
+            "Para que el ataque de cumpleaños resulte imposible de calcular",
+            "Para que Bob pueda leer el contrato antes de firmarlo con calma",
+            "Para que Alice no consiga ninguna clave secreta de Bob en persona"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3101,
+          "sourceCharEnd": 3206,
+          "answerableWithoutText": false,
+          "notes": "La correcta es el fin que da la frase; los cebos son falsos."
+        },
+        {
+          "id": "div-048-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cuánto trabajo supone, de media, el método más simple para hallar el exponente?",
+          "options": [
+            "Algo más que el doble de los elementos que tiene el grupo",
+            "Un número igual a la raíz del total de elementos del grupo",
+            "Más o menos la mitad de los elementos que tiene el grupo",
+            "Solo unos pocos intentos, pues el grupo se recorre al azar"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3649,
+          "sourceCharEnd": 3735,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la mitad de los elementos; el doble, la raíz y los pocos intentos son falsos."
+        },
+        {
+          "id": "div-048-B-6",
+          "type": "RETENTION",
+          "stem": "A mitad del segundo párrafo se decía qué cabe esperar tras evaluar la función cierta cantidad de veces. ¿Qué era?",
+          "options": [
+            "Descubrir qué argumento produce el resultado más pequeño posible",
+            "Encontrar una pareja de argumentos que den idéntico resultado",
+            "Confirmar que cada argumento tiene un resultado exclusivo",
+            "Averiguar cuál de los argumentos es el más fácil de adivinar"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 922,
+          "sourceCharEnd": 1020,
+          "answerableWithoutText": false,
+          "notes": "Sale de la décima frase; los cebos hablan de un resultado mínimo, exclusivo o adivinable, y son falsos."
+        },
+        {
+          "id": "div-048-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "Respecto al tiempo real que tarda un ordenador en calcular un resumen, ¿qué indicaba el pasaje?",
+          "options": [
+            "Que el pasaje no contaba nada sobre eso en absoluto.",
+            "Que no pasa de unos pocos segundos con equipos corrientes.",
+            "Que no varía entre un ordenador moderno y uno antiguo.",
+            "Que no supera la duración de una firma digital normal."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no da tiempos reales de cálculo; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    }
+  ]
+}

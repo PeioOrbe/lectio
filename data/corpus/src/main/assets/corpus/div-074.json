@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-074",
+  "title": "Criptografía asimétrica",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-074.md.",
+  "text": "Imagina que quieres enviar un mensaje secreto a alguien con quien nunca has pactado una contraseña. Los sistemas de cifrado simétricos obligan a que emisor y destinatario pacten antes la clave que van a usar. Ese obstáculo recibe el nombre de problema del intercambio de claves y la criptografía asimétrica nació para evitarlo. También se la llama criptografía de clave pública, y su funcionamiento descansa en un par de claves relacionadas matemáticamente. Una de ellas es pública y puede difundirse a cualquiera sin que haya ningún problema. La otra es privada y su dueño debe mantenerla siempre en secreto para que el sistema funcione.\n\nTodo empieza cuando el destinatario genera las dos claves y reparte únicamente la pública. Cualquier persona que desee escribirle usa esa clave pública para cifrar su mensaje antes de enviarlo. Una vez cifrado, solo la clave privada del destinatario puede recuperar el contenido original del mensaje. Ni siquiera quien lo cifró podría leerlo de nuevo, porque no posee esa clave privada. Así se logra la confidencialidad, incluso si alguien intercepta la comunicación mientras viaja por el camino. La confidencialidad significa que el contenido solo lo conoce la persona a quien va dirigido.\n\nUna analogía sencilla es la de un buzón con una ranura para el correo. La ranura está abierta al público y la dirección de la calle equivale a la clave pública. Quien conozca esa dirección puede depositar una carta, pero solo el poseedor de la llave abre el buzón. Otro ejemplo imagina a Ana, que quiere mandar a David un mensaje que solo él pueda leer. David le envía primero una caja abierta con una cerradura que solo se abre con la llave que él tiene. Ana guarda el mensaje dentro, cierra la caja y se la devuelve, sin poder abrirla ya otra vez.\n\nLa caja con su cerradura hace el papel de clave pública de David, y su llave es la clave privada. El mecanismo funciona también al revés, cuando el dueño de las claves cifra algo con su clave privada. En ese caso cualquiera puede descifrarlo con la clave pública, y así se sabe quién fue el remitente. Esa idea es el fundamento de la firma digital, que se parece a cerrar un sobre con un sello personal. Jurídicamente existe la presunción de que quien firma es de verdad el dueño de la clave privada. Esa presunción tiene una salvedad, y es que un tercero haya conseguido la clave privada.\n\nQueda un problema práctico, porque hay que confiar en que cada clave pública pertenezca de verdad a su supuesto dueño. Lo ideal sería que cada usuario demostrara a todos los demás cuál es su clave, pero eso no es posible. Por eso se han desarrollado esquemas que aportan confianza, y se agrupan en centralizados y descentralizados. En una infraestructura de clave pública, unas autoridades de certificación firman con su clave privada un certificado del usuario. Ese certificado incluye la clave pública del usuario junto con ciertos atributos suyos y asegura que es auténtica. En una red de confianza no hay nodos aparte de los usuarios, que deciden en qué claves confían. Dos personas que no se conocen pueden fiarse una de otra si existe una cadena de confianza entre ambas.\n\nGirault distingue tres niveles de confianza según lo que la autoridad pueda hacer con las claves de los usuarios. En el nivel más alto, la autoridad ni calcula claves secretas ni puede suplantar a un usuario sin ser detectada. Según Kerckhoffs, en su segundo principio, la fortaleza del sistema debe residir en la clave y no en el algoritmo. Por eso el tamaño de la clave mide la seguridad, aunque no se compara entre cifrados distintos. Para cifrados simétricos bastan ciento veintiocho bits, y para claves públicas se recomiendan mil veinticuatro. Un cerrajero experto podría abrir la caja con solo la cerradura, aunque en la práctica exigiría un coste desproporcionado. La computación cuántica reduciría mucho ese coste y volvería obsoletos bastantes sistemas que hoy parecen invulnerables. Así, dos desconocidos se comunican en secreto con solo obtener la clave pública del otro y guardar bien la suya.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-074-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué debe hacer el destinatario con las dos claves que genera?",
+          "options": [
+            "Difundir la privada y ocultar la pública",
+            "Entregar ambas claves a una autoridad",
+            "Repartir únicamente la clave pública",
+            "Cambiar de pareja de claves cada mensaje"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 640,
+          "sourceCharEnd": 730,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de esa frase; los cebos invierten el reparto, lo entregan a una autoridad o inventan un cambio por mensaje."
+        },
+        {
+          "id": "div-074-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Para enviar un mensaje secreto hace falta compartir antes una clave común",
+            "Dos desconocidos pueden comunicarse en secreto sin pactar antes una clave",
+            "Las firmas digitales sirven principalmente para ocultar el contenido",
+            "La clave privada debe difundirse para que cualquiera pueda cifrar un envío"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto entero explica cómo se evita pactar la clave; los cebos son el sistema simétrico, un uso erróneo de la firma y la clave privada difundida."
+        },
+        {
+          "id": "div-074-A-3",
+          "type": "INFERENCE",
+          "stem": "Si un tercero consiguiera la clave privada de David, ¿qué podría hacer?",
+          "options": [
+            "Podría leer lo dirigido a David y firmar haciéndose pasar por él",
+            "Solo podría leer sus mensajes, pero no firmar en nombre de David",
+            "Podría firmar en su nombre, pero no leer los mensajes que le envían",
+            "No podría hacer nada, porque la clave pública basta para protegerlo"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2284,
+          "sourceCharEnd": 2372,
+          "answerableWithoutText": false,
+          "notes": "Combina que solo la privada descifra y que la firma presume al dueño salvo robo; los cebos recortan una de las dos consecuencias o niegan ambas. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-074-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué quien cifró el mensaje no podría leerlo después?",
+          "options": [
+            "Porque el sistema borra la copia en cuanto se envía",
+            "Porque la pública solo sirve para comprobar firmas",
+            "Porque el mensaje solo se abre desde otro dispositivo",
+            "Porque no posee la clave privada del destinatario"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 941,
+          "sourceCharEnd": 1026,
+          "answerableWithoutText": false,
+          "notes": "La causa es no tener la privada; los cebos inventan un borrado, confunden la pública con la firma o un dispositivo."
+        },
+        {
+          "id": "div-074-A-5",
+          "type": "DETAIL",
+          "stem": "En el ejemplo de la caja, ¿qué hace David en primer lugar?",
+          "options": [
+            "Escribe un mensaje y lo guarda en una caja cerrada",
+            "Manda a Ana una caja abierta con su propia cerradura",
+            "Entrega a Ana la llave que abre esa misma cerradura",
+            "Cierra la caja y se la devuelve a Ana sin la llave"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1586,
+          "sourceCharEnd": 1687,
+          "answerableWithoutText": false,
+          "notes": "Primero David envía la caja abierta; los cebos atribuyen a David la acción de Ana o entregan la llave."
+        },
+        {
+          "id": "div-074-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se nombraba el obstáculo que esta criptografía nació para evitar. ¿Cuál era?",
+          "options": [
+            "El coste de producir pares de claves",
+            "La lentitud al cifrar mensajes largos",
+            "El problema del intercambio de claves",
+            "El desgaste de las llaves con el uso"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 209,
+          "sourceCharEnd": 327,
+          "answerableWithoutText": false,
+          "notes": "Sale de la tercera frase; los cebos son obstáculos falsos de coste, lentitud y desgaste."
+        },
+        {
+          "id": "div-074-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta generar un par de claves?",
+          "options": [
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no sale más caro que el cifrado simétrico",
+            "Que no se abarata con la computación cuántica",
+            "Que no depende del tamaño de la clave elegida"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste de generar claves; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-074-B-1",
+          "type": "LITERAL",
+          "stem": "En la comparación del buzón, ¿qué parte equivale a la clave pública?",
+          "options": [
+            "La llave que solo posee su dueño",
+            "La carta depositada por el remitente",
+            "El sello personal que cierra el sobre",
+            "La dirección de la calle del buzón"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1303,
+          "sourceCharEnd": 1392,
+          "answerableWithoutText": false,
+          "notes": "La dirección es la pública; los cebos son la llave (privada), la carta y el sello de la firma."
+        },
+        {
+          "id": "div-074-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué función tiene en el texto el párrafo dedicado a las firmas y al sello?",
+          "options": [
+            "Muestra que las mismas claves sirven también para identificar al remitente",
+            "Presenta una alternativa que sustituye por completo al cifrado de mensajes",
+            "Advierte de que la clave privada debe difundirse entre los demás usuarios",
+            "Resume los inconvenientes que tiene el cifrado simétrico para el remitente"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El párrafo amplía el uso del par de claves a la identificación; los cebos lo presentan como sustituto, como aviso erróneo o como crítica al simétrico."
+        },
+        {
+          "id": "div-074-B-3",
+          "type": "INFERENCE",
+          "stem": "Se recomiendan mil veinticuatro bits para claves públicas y ciento veintiocho para simétricas. ¿Qué se deduce?",
+          "options": [
+            "Que los cifrados simétricos resultan mucho más débiles que los públicos",
+            "Que el tamaño de la clave no influye nada en la seguridad del sistema",
+            "Que contar bits no da la misma seguridad en un tipo de cifrado que en otro",
+            "Que una clave pública corta resulta tan segura como una simétrica larga"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3591,
+          "sourceCharEnd": 3702,
+          "answerableWithoutText": false,
+          "notes": "Une la medida por tamaño con la imposibilidad de comparar tipos; los cebos extraen conclusiones que el texto contradice. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-074-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué hacen falta esquemas que aporten confianza en las claves públicas?",
+          "options": [
+            "Porque las claves públicas caducan y deben cambiarse con frecuencia",
+            "Porque no es posible que cada usuario pruebe su clave a los demás",
+            "Porque el algoritmo debe mantenerse oculto para garantizar la seguridad",
+            "Porque los servidores centrales tardan mucho en responder a cada cliente"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2493,
+          "sourceCharEnd": 2595,
+          "answerableWithoutText": false,
+          "notes": "La causa es la imposibilidad de probar la clave a todos; los cebos inventan caducidad, ocultar el algoritmo o lentitud."
+        },
+        {
+          "id": "div-074-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué hacen las autoridades de certificación para asegurar la clave de un usuario?",
+          "options": [
+            "Emiten un certificado firmado con su propia clave privada",
+            "Reparten la clave privada de cada usuario entre varios nodos",
+            "Piden a cada usuario que conozca en persona a los demás",
+            "Generan la clave privada y la envían cifrada con la pública"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2706,
+          "sourceCharEnd": 2836,
+          "answerableWithoutText": false,
+          "notes": "Firman un certificado con su privada; los cebos describen repartos, encuentros o envíos que el texto no dice."
+        },
+        {
+          "id": "div-074-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio se decía que la confidencialidad se mantiene aunque ocurra algo. ¿Qué?",
+          "options": [
+            "Que el destinatario cambie de dirección durante el trayecto",
+            "Que el emisor tarde mucho en cifrar la carta antes de enviarla",
+            "Que el mensaje se escriba con un lenguaje poco habitual",
+            "Que alguien intercepte la comunicación durante el trayecto"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1027,
+          "sourceCharEnd": 1136,
+          "answerableWithoutText": false,
+          "notes": "Se mantiene aunque se intercepte la comunicación; los cebos son circunstancias inventadas."
+        },
+        {
+          "id": "div-074-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Quién inventó, según el texto, los sistemas de clave pública?",
+          "options": [
+            "Girault, quien separó tres niveles de confianza",
+            "Kerckhoffs, autor de su segundo principio",
+            "El texto no lo mencionaba en ningún momento",
+            "David, quien mandó primero la caja abierta a Ana"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no atribuye la invención a nadie; los cebos asignan el mérito a nombres que sí aparecen pero con otro papel."
+        }
+      ]
+    }
+  ]
+}
