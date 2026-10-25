@@ -1,7 +1,8 @@
 // El corpus curado, empaquetado en `assets` y cargado al arrancar (docs/02 §3, docs/06 §2).
 //
-// Los veinticinco ficheros de `src/main/assets/corpus` —los doce del MVP y los trece de divulgación
-// sacados de Wikipedia, div-006 a div-018 (docs/09 G932)— son **los borradores** de
+// Los treinta y cinco ficheros de `src/main/assets/corpus` —los doce del MVP, los trece de divulgación
+// sacados de Wikipedia, div-006 a div-018 (docs/09 G932), y los diez de informática, redes y
+// ciberseguridad, div-019 a div-028 (G935)— son **los borradores** de
 // `docs/corpus/borradores`: todavía sin la firma de la revisión humana, así que entran como
 // calidad B y sirven para entrenar y no para una línea base (docs/06 §2.4). Cuando A5 los firme,
 // se copian los de `docs/corpus/aceptados` y cada uno sube a A por su `reviewedBy` y su

@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-021",
+  "title": "Más memoria de la que hay",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-021.md.",
+  "text": "Muchas aplicaciones necesitan manejar más información, entre código y datos, de la que cabe en la memoria principal. El problema se agrava cuando el sistema operativo permite que varias aplicaciones se ejecuten a la vez. El sistema operativo es el programa que gestiona los recursos de la máquina y reparte el trabajo entre las aplicaciones. Una salida posible es que cada aplicación guarde parte de su información en la memoria secundaria, que es el disco. Cuando hace falta, esa información se mueve de nuevo a la memoria principal para poder usarla.\n\nUna opción es que la propia aplicación decida dónde guarda cada información y se encargue de traerla y llevarla. Esa opción se llama segmentación y exige un diseño difícil y una implementación complicada por parte de quien programa. Además, es muy probable que dos o varios programas tengan intereses opuestos sobre la memoria y generen conflictos entre sí. Cada programador podría diseñar pensando que su programa es el único que funciona en el ordenador. La alternativa es la memoria virtual, que combina un hardware especial con el sistema operativo para usar ambas memorias. El resultado es que el ordenador parece tener mucha más memoria principal de la que realmente posee.\n\nLa memoria virtual es invisible para los procesos, que son los programas en marcha, y no necesitan saber que existe. Por eso el programador de aplicaciones trabaja mucho más fácil, pues puede ignorar el movimiento de datos entre memorias. La cantidad máxima de memoria que se puede aparentar depende de las características del procesador. Por ejemplo, en un sistema de treinta y dos bits el máximo es de cuatro gigabytes. Aunque podría hacerse solo con software, en la práctica se recurre casi siempre a hardware y software juntos.\n\nCuando el procesador lee o escribe una dirección, una parte del hardware traduce la dirección virtual en otra. La dirección virtual es la que genera el software, mientras que la real indica el lugar físico de la memoria. Si el dato está en la memoria principal, el acceso se completa con normalidad, como si no hubiera intervenido nada. Si no está, el hardware avisa con una excepción de memoria virtual, y entonces se llama al sistema operativo. El sistema operativo ubica espacio en la memoria física, trae del disco la información que faltaba y actualiza las tablas. Después el programa continúa desde la instrucción que causó el fallo, y puede seguir ejecutándose o abortar según el caso.\n\nSolo una pequeña parte de la memoria virtual está en la memoria física y el resto queda en disco. Como en cada instante solo hay unos pocos fragmentos de cada proceso en memoria, caben más procesos a la vez. También se ahorra tiempo, porque los fragmentos que no se usan no hace falta cargarlos ni descargarlos. Si el sistema expulsa un fragmento justo antes de usarlo, tendrá que traerlo otra vez casi de inmediato. Demasiados intercambios provocan la hiperpaginación, en la que el procesador pierde más tiempo moviendo fragmentos que ejecutando instrucciones. Para evitarlo, el sistema operativo trata de prever, mirando lo ocurrido hace poco, qué trozos tardarán más en hacer falta. Todo esto funciona porque las referencias a datos y programa dentro de un proceso tienden a agruparse. Esa tendencia se llama principio de cercanía o de localidad, y permite suponer que en poco tiempo bastan pocos fragmentos.\n\nDos ingredientes hacen práctica la memoria virtual: soporte de hardware y un software que mueva las páginas. La traducción la hace la Unidad de Manejo de Memoria, y el sistema operativo mantiene las tablas de equivalencias. Esas tablas suelen estar en memoria física, así que cada acceso necesita varias consultas antes de llegar al dato. Para acelerarlo, muchos procesadores guardan las traducciones usadas hace poco en una tabla llamada Translation Lookaside Buffer. El hardware también permite proteger la memoria, de modo que el sistema operativo resguarde su código frente a las aplicaciones. Así, la memoria virtual hace creer a cada programa que tiene más memoria y guarda en disco lo que sobra.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-021-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué nombre recibe el método en el que cada aplicación decide por sí misma dónde guarda su información?",
+          "options": [
+            "Paginación",
+            "Segmentación",
+            "Reubicación",
+            "Virtualización"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 667,
+          "sourceCharEnd": 786,
+          "answerableWithoutText": false,
+          "notes": "Sale de la segunda frase del segundo párrafo; paginación, reubicación y virtualización son nombres técnicos del tema que el texto no asigna a ese método."
+        },
+        {
+          "id": "div-021-A-2",
+          "type": "DETAIL",
+          "stem": "¿Cómo se llama la tabla donde muchos procesadores guardan las traducciones usadas hace poco?",
+          "options": [
+            "Unidad de Manejo de Memoria",
+            "Archivo de paginación local",
+            "Tabla de equivalencias fijas",
+            "Translation Lookaside Buffer"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3714,
+          "sourceCharEnd": 3843,
+          "answerableWithoutText": false,
+          "notes": "Sale de la cuarta frase del último párrafo; la Unidad de Manejo es quien traduce, y los otros dos nombres no aparecen como esa tabla."
+        },
+        {
+          "id": "div-021-A-3",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿qué provoca la hiperpaginación?",
+          "options": [
+            "Un exceso de intercambios de fragmentos",
+            "La falta de espacio libre en el disco duro",
+            "Un error del hardware al traducir",
+            "Una protección excesiva de la memoria"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2879,
+          "sourceCharEnd": 3023,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la hiperpaginación; el disco lleno, el error del hardware y la protección excesiva no se dan como causa en ningún momento."
+        },
+        {
+          "id": "div-021-A-4",
+          "type": "INFERENCE",
+          "stem": "Si se añadiera más espacio de disco a un sistema de treinta y dos bits, ¿qué pasaría con su memoria aparente?",
+          "options": [
+            "Aumentaría en la misma medida que el disco",
+            "Se volvería ilimitada con un disco grande",
+            "Seguiría limitada por el tipo de procesador",
+            "Se reduciría porque el disco iría más lento"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1474,
+          "sourceCharEnd": 1573,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que el máximo depende del procesador y de que el ejemplo de treinta y dos bits tiene un tope; los cebos contradicen esa dependencia."
+        },
+        {
+          "id": "div-021-A-5",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se explicaba cuándo se agrava el problema de la memoria: ¿en qué caso?",
+          "options": [
+            "Cuando el equipo trabaja con pocos datos",
+            "Cuando varias tareas se ejecutan a la vez",
+            "Cuando el disco se queda sin espacio libre",
+            "Cuando una sola aplicación ocupa el ordenador"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 117,
+          "sourceCharEnd": 220,
+          "answerableWithoutText": false,
+          "notes": "Sale de la segunda frase del primer párrafo; los cebos describen casos de poca carga o de disco lleno que el texto no da como causa."
+        },
+        {
+          "id": "div-021-A-6",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "El disco duro sustituye por completo a la memoria principal",
+            "Hardware y sistema operativo simulan más memoria con el disco",
+            "Cada programa debe gestionar a mano su propia memoria física",
+            "La memoria principal crece sola cuando se llena de datos nuevos"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Resume el texto entero; los cebos niegan el papel conjunto de hardware y sistema o inventan que la memoria principal crece."
+        },
+        {
+          "id": "div-021-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre la velocidad del disco frente a la memoria principal?",
+          "options": [
+            "Que no es más lento que la memoria principal.",
+            "Que no se ha vuelto más rápido con el tiempo.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no depende del tamaño del disco instalado."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no compara velocidades en ningún momento; los cebos afirman cosas concretas sobre la velocidad que el texto no recoge."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-021-B-1",
+          "type": "LITERAL",
+          "stem": "¿Con qué principio se relaciona la tendencia de las referencias de un proceso a agruparse?",
+          "options": [
+            "Principio de traducción",
+            "Principio de protección",
+            "Principio de cercanía",
+            "Principio de expulsión"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3251,
+          "sourceCharEnd": 3373,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase que nombra la tendencia; traducción, protección y expulsión son procesos del texto, no el nombre de ese principio."
+        },
+        {
+          "id": "div-021-B-2",
+          "type": "DETAIL",
+          "stem": "Cuando el dato buscado no está en la memoria principal, ¿qué señal envía el hardware?",
+          "options": [
+            "Excepción de memoria virtual",
+            "Fallo de segmento activo",
+            "Alarma de disco lleno",
+            "Error de traducción previa"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2105,
+          "sourceCharEnd": 2214,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del aviso al sistema operativo; los otros tres nombres no aparecen en el texto."
+        },
+        {
+          "id": "div-021-B-3",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿por qué se ahorra tiempo con la memoria virtual?",
+          "options": [
+            "Porque se usan menos instrucciones de usuario",
+            "Porque se comprimen los datos antes de guardarlos",
+            "Porque cada proceso usa un procesador propio",
+            "Porque no hay que mover los fragmentos sin uso"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2670,
+          "sourceCharEnd": 2773,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del ahorro de tiempo; los cebos inventan menos instrucciones, compresión o un procesador por proceso, que el texto no dice."
+        },
+        {
+          "id": "div-021-B-4",
+          "type": "INFERENCE",
+          "stem": "Teniendo en cuenta el riesgo de conflictos entre programas y que la memoria virtual es invisible para ellos, ¿qué se deduce?",
+          "options": [
+            "Cada programador debe vigilar los programas de los demás",
+            "El reparto de memoria deja de depender de cada programador",
+            "Los conflictos aumentan porque el disco se llena antes",
+            "Los procesos pasan a compartir los mismos datos del disco"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1235,
+          "sourceCharEnd": 1351,
+          "answerableWithoutText": false,
+          "notes": "Combina el conflicto entre programadores del segundo párrafo con la invisibilidad del tercero; los cebos contradicen esa invisibilidad."
+        },
+        {
+          "id": "div-021-B-5",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se criticaba que cada aplicación gestione su propia información: ¿qué riesgo se señalaba?",
+          "options": [
+            "Que se pierdan los datos al apagar el equipo",
+            "Que la memoria principal se estropee pronto",
+            "Que surjan conflictos entre intereses opuestos",
+            "Que cada aplicación necesite más disco duro"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 787,
+          "sourceCharEnd": 911,
+          "answerableWithoutText": false,
+          "notes": "Sale de la tercera frase del segundo párrafo; los cebos hablan de pérdida de datos, avería o más disco, que el texto no menciona."
+        },
+        {
+          "id": "div-021-B-6",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué relación hay entre el cuarto y el quinto párrafo del texto?",
+          "options": [
+            "El cuarto detalla cada acceso y el quinto sus ventajas y riesgos",
+            "El quinto corrige un error que comete el cuarto al traducir",
+            "El cuarto y el quinto repiten la misma explicación con otros datos",
+            "El cuarto presenta un problema que el quinto deja sin resolver"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El cuarto cuenta qué pasa en cada acceso y el quinto trata de ventajas, hiperpaginación y localidad; los cebos inventan corrección, repetición o un problema sin resolver."
+        },
+        {
+          "id": "div-021-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué se afirmaba en el texto respecto al precio de los discos duros?",
+          "options": [
+            "Que no cuestan más que la memoria principal.",
+            "Que no han bajado de precio en los últimos años.",
+            "Que no varía según la marca del fabricante.",
+            "Que el texto no hablaba sobre eso en absoluto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no menciona precios en ningún momento; los cebos afirman algo concreto sobre el precio que el texto no trata."
+        }
+      ]
+    }
+  ]
+}

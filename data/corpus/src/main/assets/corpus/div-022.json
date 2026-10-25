@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-022",
+  "title": "Por qué las cuentas con decimales no siempre salen exactas",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-022.md.",
+  "text": "Cuando un ordenador guarda un número con decimales, no puede conservar todos sus dígitos y debe quedarse con una parte. La forma habitual de hacerlo se llama coma flotante, una notación que sirve para números enormes y diminutos. Su estándar actual es el IEEE 754, que fija cómo se escriben esos números dentro de las máquinas. Para entender la idea conviene empezar por la notación científica, de la que la coma flotante es casi una copia. Esa notación escribe cada número real con tres partes, que son un coeficiente, una base y un exponente. El coeficiente lleva una sola cifra entera, una coma y varias cifras fraccionarias, las que van tras la coma.\n\nLa base es diez en nuestro sistema decimal y dos en el sistema binario que usan los ordenadores. El exponente es un número entero que indica a qué potencia se eleva esa base. Multiplicar el coeficiente por la base elevada a esa potencia desplaza la coma tantos lugares como marque el exponente. Si el exponente es positivo, la coma avanza hacia la derecha, y si es negativo, retrocede hacia la izquierda. De ahí viene el nombre de coma flotante, porque la coma flota a otra posición al cambiar el exponente.\n\nEl coeficiente también lleva un signo que dice si el número es positivo o negativo. Además, el número de dígitos significativos del coeficiente marca la precisión de la representación. Así, el número π escrito con tres cifras significativas es mucho menos exacto que escrito con doce. Esta notación es muy compacta con cifras enormes o cercanas a cero, y por eso la usa la ciencia. La ciencia maneja, por ejemplo, la masa del Sol, que es enorme, o la carga del electrón, que es diminuta. Por esa misma razón, la coma flotante es la forma elegida para guardar números reales en las computadoras.\n\nUn número real puede tener muchísimos dígitos, pero la coma flotante solo conserva una cantidad limitada de ellos. Por tanto, se trabaja solo con los dígitos más significativos, que son los de mayor peso del número. El resultado es que casi siempre el número queda guardado como una aproximación y no con total exactitud. Los dígitos de menor peso que no caben suelen redondearse y, si son muy pequeños, se truncan. Ahí está el origen de que ciertas cuentas no salgan exactas, porque cada número guardado puede arrastrar un pequeño error. Aun así, según el uso, esos datos perdidos pueden ser despreciables, y por eso el método sigue siendo interesante.\n\nUn bit es cada dígito binario de una representación, y solo puede valer cero o uno. En la versión binaria, el primer bit, el de mayor peso, indica el signo del número. Con cero el número es positivo y con uno el número es negativo, según la convención de este formato. Tras el signo vienen unos bits que definen el exponente, y los bits restantes forman la parte significativa. El ejemplo usa dieciséis bits: uno para el signo, seis para el exponente y nueve para la parte significativa.\n\nSeis bits de exponente dan sesenta y cuatro valores, desde menos treinta y uno hasta treinta y dos. Ese exponente indica cuántos lugares se desplaza la coma binaria, ya sea hacia la izquierda o hacia la derecha. Sin embargo, se guarda como un entero positivo que va de cero a sesenta y tres, no con signo. Para lograrlo se le suma al exponente un desplazamiento de treinta y uno, llamado bias en inglés. La parte significativa suele estar normalizada, y su primer bit vale uno salvo en ciertas excepciones. Por eso ese bit no se almacena, de modo que se ahorra espacio y se gana un bit de precisión. Antes de hacer los cálculos, ese bit oculto debe convertirse en un bit explícito para poder operar con él. Si un número es tan pequeño que rebasa el exponente, pierde precisión poco a poco hasta convertirse en cero. En resumen, los ordenadores guardan los decimales como aproximaciones con pocos dígitos, y de ahí nacen las cuentas inexactas.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-022-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué base usan los ordenadores en su sistema binario?",
+          "options": [
+            "La base diez, propia del sistema binario",
+            "La base ocho, propia del sistema binario",
+            "La base dos, propia del sistema binario",
+            "La base tres, propia del sistema binario"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 656,
+          "sourceCharEnd": 752,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la base: dos en binario. Diez es la base decimal, ocho y tres no aparecen."
+        },
+        {
+          "id": "div-022-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Los decimales se guardan de forma aproximada, y por eso algunas cuentas fallan.",
+            "La notación científica es más lenta que la binaria, y por eso las cuentas tardan.",
+            "La coma flotante guarda los números enteros, y por eso se usa en las calculadoras.",
+            "El exponente decide el signo del número, y por eso la base cambia en cada cuenta."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Resume el hilo: aproximación y cuentas inexactas. Los cebos inventan lentitud, números enteros o un exponente que decide el signo."
+        },
+        {
+          "id": "div-022-A-3",
+          "type": "INFERENCE",
+          "stem": "Si un formato dedicara más bits a la parte significativa, ¿qué ocurriría, según lo expuesto?",
+          "options": [
+            "Sus exponentes alcanzarían más valores distintos",
+            "Sus números dejarían de necesitar un signo",
+            "Sus cálculos pasarían a usar la base diez",
+            "Sus resultados se acercarían más al valor real"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1249,
+          "sourceCharEnd": 1349,
+          "answerableWithoutText": false,
+          "notes": "Se deduce uniendo que la precisión depende de los dígitos significativos y que lo que no cabe se redondea. Los cebos atribuyen efectos al exponente, al signo y a la base, que no cambian."
+        },
+        {
+          "id": "div-022-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se llama coma flotante a esta forma de representar números?",
+          "options": [
+            "Porque la coma desaparece del coeficiente al sumar el signo",
+            "Porque la coma pasa a otra posición si cambia el exponente",
+            "Porque la coma queda fija mientras cambia la base binaria",
+            "Porque la coma se cambia por un punto cuando es negativa"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1061,
+          "sourceCharEnd": 1163,
+          "answerableWithoutText": false,
+          "notes": "La frase da la causa: la coma flota al cambiar el exponente. Los cebos hablan de que desaparece, de que queda fija o de un punto, y el texto lo contradice."
+        },
+        {
+          "id": "div-022-A-5",
+          "type": "DETAIL",
+          "stem": "¿De cuánto es el desplazamiento que se suma al exponente?",
+          "options": [
+            "De treinta y uno",
+            "De sesenta y tres",
+            "De treinta y dos",
+            "De sesenta y cuatro"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3211,
+          "sourceCharEnd": 3308,
+          "answerableWithoutText": false,
+          "notes": "Treinta y uno sale de la frase del bias. Los demás números aparecen en el texto con otra función: máximo del exponente, límite del entero y cantidad de valores."
+        },
+        {
+          "id": "div-022-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo se describía cómo es el coeficiente de la notación científica. ¿Qué lleva?",
+          "options": [
+            "Varias cifras enteras y una sola fraccionaria",
+            "Dos cifras enteras y varias fraccionarias",
+            "Una sola cifra entera y varias fraccionarias",
+            "Solo cifras fraccionarias, sin parte entera"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 545,
+          "sourceCharEnd": 654,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del coeficiente. Los cebos cambian el número de cifras enteras o fraccionarias."
+        },
+        {
+          "id": "div-022-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre la velocidad de las cuentas?",
+          "options": [
+            "Que no baja al reducir los bits significativos.",
+            "Que no tarda más con números muy pequeños.",
+            "Que no es mayor en las calculadoras científicas.",
+            "Que no se decía nada sobre eso en absoluto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de velocidad de cálculo. Los cebos afirman algo concreto sobre ella que el texto nunca dice."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-022-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué suele hacerse con los dígitos de menor peso que no caben?",
+          "options": [
+            "Se suman al signo o, si son grandes, se ocultan",
+            "Se redondean o, si son diminutos, se truncan",
+            "Se pasan al exponente o, si son nulos, se copian",
+            "Se guardan en la base o, si sobran, se repiten"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2083,
+          "sourceCharEnd": 2176,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del redondeo y el truncamiento. Los cebos mandan los dígitos al signo, al exponente o a la base, y el texto no lo dice."
+        },
+        {
+          "id": "div-022-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el párrafo que explica la notación científica respecto al resto del texto?",
+          "options": [
+            "Sirve de contraste con un formato que no usa exponente",
+            "Sirve de prueba de que la ciencia evita los decimales",
+            "Sirve de resumen de lo que ocurre dentro del procesador",
+            "Sirve de punto de partida para entender la coma flotante"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Los párrafos iniciales preparan lo que luego se aplica al binario. Los cebos dan un papel de contraste, de prueba o de resumen que no tienen."
+        },
+        {
+          "id": "div-022-B-3",
+          "type": "INFERENCE",
+          "stem": "Si un número real necesitara más de diez dígitos binarios significativos, ¿qué le pasaría en el ejemplo de dieciséis bits?",
+          "options": [
+            "Quedaría guardado como una aproximación redondeada",
+            "Ocuparía bits del exponente sin perder ninguna cifra",
+            "Se guardaría exacto porque el bit oculto lo compensa",
+            "Pasaría a base diez para conservar sus nueve cifras"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1977,
+          "sourceCharEnd": 2082,
+          "answerableWithoutText": false,
+          "notes": "Se deduce combinando el límite de dígitos del ejemplo con la aproximación general. Los cebos suponen exactitud, bits prestados o cambio de base."
+        },
+        {
+          "id": "div-022-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el bit más significativo no se almacena en la parte significativa?",
+          "options": [
+            "Porque normalmente vale cero y así se ahorra tiempo",
+            "Porque indica el signo y así se evita un segundo bit",
+            "Porque normalmente vale uno y así se ahorra espacio",
+            "Porque marca el exponente y así se gana un decimal"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3412,
+          "sourceCharEnd": 3504,
+          "answerableWithoutText": false,
+          "notes": "La frase da el efecto: ahorrar espacio. Los cebos cambian el valor del bit, su función o lo que se ahorra."
+        },
+        {
+          "id": "div-022-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cuántos bits dedica a la parte significativa el ejemplo de dieciséis bits?",
+          "options": [
+            "Seis bits",
+            "Nueve bits",
+            "Diez bits",
+            "Siete bits"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2794,
+          "sourceCharEnd": 2903,
+          "answerableWithoutText": false,
+          "notes": "Nueve sale de la frase del ejemplo. Seis son del exponente y diez y siete no aparecen como bits de esa parte."
+        },
+        {
+          "id": "div-022-B-6",
+          "type": "RETENTION",
+          "stem": "Cuando el exponente es positivo, ¿hacia dónde se desplaza la coma según se explicaba al principio?",
+          "options": [
+            "Hacia la derecha del coeficiente",
+            "Hacia la izquierda del coeficiente",
+            "Hacia el final de la base binaria",
+            "Hacia ninguna posición del número"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 951,
+          "sourceCharEnd": 1060,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del exponente positivo. La izquierda es el caso negativo, y los otros cebos inventan destinos."
+        },
+        {
+          "id": "div-022-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué afirmaba el pasaje sobre el coste de fabricar los procesadores?",
+          "options": [
+            "Que no es mayor en los procesadores binarios.",
+            "Que no ha bajado desde que existe el estándar.",
+            "Que no depende del número de bits del formato.",
+            "Que no se mencionaba nada sobre eso en el texto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no trata del coste de fabricación. Los cebos afirman algo concreto sobre ese coste que el texto no dice."
+        }
+      ]
+    }
+  ]
+}

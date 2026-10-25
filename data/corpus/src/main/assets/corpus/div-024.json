@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-024",
+  "title": "Cómo una red evita que sus mensajes den vueltas sin fin",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-024.md.",
+  "text": "Imagina una red de ordenadores en la que varios aparatos intermedios están unidos por más de un cable entre sí. Esos cables sobrantes se llaman enlaces redundantes y sirven para que la red siga funcionando si uno de ellos falla. El problema es que tantos caminos pueden hacer que un mensaje dé vueltas sin parar por la red. Para evitarlo existe el Spanning Tree Protocol, que en español se llama Protocolo de Árbol de Expansión. Es un protocolo, o conjunto de reglas acordadas, que actúa en la capa de enlace de datos del modelo OSI. Su tarea consiste en crear una topología lógica sin bucles para las redes Ethernet.\n\nUn bucle surge cuando existen varias rutas posibles hacia un mismo destino, sea un ordenador o un tramo de red. Esas rutas de sobra son necesarias porque dan fiabilidad, pues si un enlace falla los demás siguen llevando el tráfico. Un puente, como un conmutador, es un aparato que une tramos de red y pasa mensajes de uno a otro. Cuando hay bucles, puentes y conmutadores reenvían sin fin los mensajes dirigidos a muchos destinos a la vez. Esa repetición consume el ancho de banda, o capacidad de la red, y también el procesador de los aparatos. El rendimiento se degrada en muy poco tiempo y la red puede llegar a quedar inutilizable.\n\nLos mensajes de este nivel se llaman tramas y no incluyen ningún campo de tiempo de vida. Por eso quedan atrapadas sin límite hasta que un administrador del sistema rompe el bucle. Un rúter, en cambio, podría cortar por sí mismo esos reenvíos que no acaban nunca. La solución es mantener los enlaces físicos redundantes, pero dibujar encima una topología lógica libre de bucles. La topología lógica es el mapa de caminos que la red usa de verdad, aunque físicamente haya más cables conectados. El protocolo calcula una única ruta sin bucles entre los dispositivos y deja desactivados los demás enlaces como reserva.\n\nEl protocolo transforma una red en malla, llena de bucles, en una red lógica con forma de árbol. En ese árbol queda una única ruta activa entre dos puntos cualesquiera, y se desactivan los enlaces sobrantes. El algoritmo, o receta de pasos precisos, que usa lo inventó Radia Perlman mientras trabajaba en Digital Equipment Corporation. Para ello, los puentes se envían mensajes de configuración llamados BPDU, siglas de Bridge Protocol Data Units. Esos mensajes llevan los identificadores de los puentes y los costes de la ruta hasta la raíz.\n\nLo primero es elegir un puente raíz, decisión que afecta al flujo del tráfico por toda la red. Cada puente, al encenderse, supone que él mismo es la raíz y se lo anuncia a los demás. El identificador de un puente suma una prioridad configurable y su dirección MAC, que es única. Al recibir los mensajes, cada puente se queda con el identificador más bajo que ve y lo reenvía. Gana el puente cuyo valor es el más bajo, y si hay empate, el que tiene la dirección MAC menor. Un administrador puede bajar la prioridad de un puente, pero solo si conoce a fondo el tráfico de la red.\n\nUn puerto es cada punto donde se conecta un cable a un puente, y cada uno tiene un coste. Ese coste baja cuanto más rápido es el enlace, de modo que los cables veloces resultan preferidos. Cada puente que no es raíz escoge entonces como puerto raíz el de menor coste hacia la raíz. En cada enlace entre dos puentes hay un puerto designado, el del puente con menor coste hacia la raíz. Los puertos que no son raíz ni designados se bloquean, y ese bloqueo evita los lazos. Los enlaces bloqueados quedan como reserva, y si la red cambia o un tramo falla, el algoritmo reconfigura los enlaces. Si el protocolo falla, ambas conexiones podrían quedar activas a la vez y volver a formar un bucle infinito. En 2001 el IEEE presentó una versión más rápida, que se recupera antes de los fallos de la red. Así, la red conserva sus cables de respaldo sin que los mensajes den vueltas sin fin.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-024-A-1",
+          "type": "LITERAL",
+          "stem": "¿Hasta cuándo siguen atrapadas las tramas dentro de un bucle?",
+          "options": [
+            "Hasta que expira su contador de tiempo de vida.",
+            "Hasta que un administrador del sistema lo rompe.",
+            "Hasta que el siguiente puente descarta la trama.",
+            "Hasta que llegan a su destino por otra ruta."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1346,
+          "sourceCharEnd": 1436,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre las tramas atrapadas; los cebos inventan un contador, un descarte o una salida por otra ruta, que el texto contradice."
+        },
+        {
+          "id": "div-024-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Los cables sobrantes deben quitarse para que no haya bucles.",
+            "Los rúteres resuelven los bucles mejor que los puentes hoy.",
+            "Cuando un enlace falla, la red se queda sin conexión alguna.",
+            "Se mantienen enlaces de reserva eligiendo un único camino."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume el texto entero: reserva física y un solo camino activo. Los cebos contradicen que se quiten los cables, que el rúter sea mejor o que un fallo deje la red sin conexión."
+        },
+        {
+          "id": "div-024-A-3",
+          "type": "INFERENCE",
+          "stem": "Con el protocolo funcionando, ¿qué se deduce de las tramas que no tienen tiempo de vida?",
+          "options": [
+            "Que ya no dan vueltas, porque solo existe un camino activo.",
+            "Que siguen dando vueltas, aunque el árbol frena su ritmo.",
+            "Que reciben un contador nuevo cada vez que cruzan un puente.",
+            "Que el puente raíz las vuelve a enviar con otra dirección."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1256,
+          "sourceCharEnd": 1345,
+          "answerableWithoutText": false,
+          "notes": "Combina la falta de tiempo de vida con el camino activo único del árbol. Los cebos inventan que sigan circulando, que reciban un contador o que la raíz las reenvíe."
+        },
+        {
+          "id": "div-024-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué efecto tiene sobre la red el reenvío sin fin de mensajes?",
+          "options": [
+            "Los mensajes llegan antes porque hay más caminos libres.",
+            "Sus puentes se apagan solos para ahorrar mucha capacidad.",
+            "Su rendimiento baja pronto y puede quedar inutilizable.",
+            "Su capacidad aumenta, aunque los mensajes se repiten mucho."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1165,
+          "sourceCharEnd": 1254,
+          "answerableWithoutText": false,
+          "notes": "La frase del rendimiento da el efecto. Los cebos hablan de llegar antes, apagarse o aumentar la capacidad, todo lo contrario."
+        },
+        {
+          "id": "div-024-A-5",
+          "type": "DETAIL",
+          "stem": "¿En qué se distingue la versión presentada en 2001?",
+          "options": [
+            "Admite más cables que la versión original.",
+            "Elige el puente raíz sin dirección MAC.",
+            "Bloquea más puertos que la versión original.",
+            "Se recupera antes cuando la red tiene fallos."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3695,
+          "sourceCharEnd": 3790,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de 2001. Los cebos atribuyen más cables, otra elección de raíz o más bloqueos, que el texto no dice y no es cierto."
+        },
+        {
+          "id": "div-024-A-6",
+          "type": "RETENTION",
+          "stem": "Al empezar el texto, ¿para qué clase de redes se creaba la topología sin bucles?",
+          "options": [
+            "Para las redes de telefonía móvil.",
+            "Para las redes inalámbricas del hogar.",
+            "Para las redes de tipo Ethernet.",
+            "Para las redes de cajeros bancarios."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 534,
+          "sourceCharEnd": 617,
+          "answerableWithoutText": false,
+          "notes": "Sale de la última frase del primer párrafo. Los cebos nombran otras clases de red que el texto no menciona."
+        },
+        {
+          "id": "div-024-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta comprar un puente?",
+          "options": [
+            "Que no es más caro que un rúter de gama alta.",
+            "Que en el pasaje no se decía nada sobre eso.",
+            "Que no ha bajado de precio en los últimos años.",
+            "Que no depende de la marca de cada aparato."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del precio de los aparatos; los tres cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-024-B-1",
+          "type": "LITERAL",
+          "stem": "Al encenderse, ¿qué da por hecho cada puente sobre sí mismo?",
+          "options": [
+            "Que es el puente designado de su enlace.",
+            "Que está conectado con un rúter cercano.",
+            "Que es el puente raíz y debe anunciarlo.",
+            "Que su enlace es el más lento de la red."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2512,
+          "sourceCharEnd": 2599,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del encendido. Los cebos hablan de ser designado, de un rúter o de un enlace lento, que no aparecen."
+        },
+        {
+          "id": "div-024-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el segundo párrafo respecto al primero?",
+          "options": [
+            "Explica el riesgo que trae la redundancia que se elogió antes.",
+            "Presenta la solución que usan los puentes para elegir una raíz.",
+            "Cuenta la historia de quien inventó el algoritmo en una empresa.",
+            "Compara los rúteres con los puentes para recomendar el mejor."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El segundo párrafo muestra el peligro de los bucles que nacen de los enlaces de sobra del primero. Los cebos describen contenidos de otros párrafos o inventados."
+        },
+        {
+          "id": "div-024-B-3",
+          "type": "INFERENCE",
+          "stem": "Si a una red ya ordenada se conecta un puente con identificador más bajo que el de la raíz, ¿qué es lo más probable?",
+          "options": [
+            "Que los demás lo bloqueen hasta que alguien lo apague.",
+            "Que la red se detenga hasta que alguien intervenga.",
+            "Que el nuevo puente quede sin ninguna conexión activa.",
+            "Que los demás lo acaben reconociendo como nueva raíz."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2696,
+          "sourceCharEnd": 2792,
+          "answerableWithoutText": false,
+          "notes": "Combina la regla del identificador más bajo con el cambio de topología. Los cebos inventan bloqueo, parada de la red o falta de conexión."
+        },
+        {
+          "id": "div-024-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué consigue el bloqueo de los puertos que no son raíz ni designados?",
+          "options": [
+            "Impide que se formen lazos en la red.",
+            "Sube la velocidad de los enlaces activos.",
+            "Reduce el coste de cada puerto elegido.",
+            "Cambia la raíz cada pocos segundos de uso."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3381,
+          "sourceCharEnd": 3466,
+          "answerableWithoutText": false,
+          "notes": "La frase del bloqueo da el efecto. Los cebos hablan de velocidad, coste y cambio de raíz, que el bloqueo no produce."
+        },
+        {
+          "id": "div-024-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cuántos puertos designados hay en cada enlace entre dos puentes?",
+          "options": [
+            "Dos, uno por cada puente conectado.",
+            "Uno solo, el del puente con menor coste.",
+            "Tres, según la velocidad del enlace.",
+            "Ninguno, pues los dos quedan bloqueados."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3278,
+          "sourceCharEnd": 3380,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del puerto designado. Los cebos dan dos, tres o ninguno, que el texto contradice."
+        },
+        {
+          "id": "div-024-B-6",
+          "type": "RETENTION",
+          "stem": "Según lo leído al principio, ¿qué ventaja dan los cables de más?",
+          "options": [
+            "Que los mensajes lleguen mucho más deprisa.",
+            "Que cada puente consuma menos el procesador.",
+            "Que la red tenga un campo de tiempo de vida.",
+            "Que la red siga funcionando aunque uno falle."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 112,
+          "sourceCharEnd": 228,
+          "answerableWithoutText": false,
+          "notes": "Sale de la segunda frase del texto. Los cebos hablan de rapidez, de menos procesador o de un campo de tiempo de vida, que no son la ventaja descrita."
+        },
+        {
+          "id": "div-024-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba el texto sobre la electricidad que gasta cada puente?",
+          "options": [
+            "Que no es mayor que el de un ordenador común.",
+            "Que no sube cuando hay muchos puentes enlazados.",
+            "Que el fragmento no mencionaba nada sobre eso.",
+            "Que no se reduce al apagar los puertos bloqueados."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice nada del consumo eléctrico; los tres cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-027",
+  "title": "Cuando un programa copia datos de más",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-027.md.",
+  "text": "Un desbordamiento de búfer es un error de software que ocurre cuando un programa copia demasiados datos. Un búfer es un área de memoria que el programador reserva de antemano para guardar esa información. Si la cantidad copiada supera la capacidad prevista, los bytes sobrantes se almacenan en zonas de memoria vecinas. Esos bytes sobrescriben el contenido original, que podía pertenecer a datos o a código del programa. El fallo suele darse al copiar cadenas de caracteres de un búfer a otro sin comprobar su longitud. Se trata de un fallo de programación y no de una avería del equipo físico que lo ejecuta.\n\nEn las arquitecturas comunes de computadoras no hay separación entre la memoria de datos y la memoria del programa. Por tanto, los bytes que se pasan del límite podrían grabarse donde antes había instrucciones. Así, quien controla esos bytes puede alterar el flujo del programa y llevarlo a hacer operaciones imprevistas. Esa posibilidad de alterar el programa es lo que se conoce como una vulnerabilidad. Un usuario malintencionado puede aprovechar una vulnerabilidad para influir en el funcionamiento del sistema entero. En algunos casos consigue cierto nivel de control y se salta las limitaciones de seguridad habituales.\n\nEl fallo se vuelve grave cuando el programa defectuoso tiene privilegios especiales dentro del sistema. El atacante prepara un código ejecutable especial llamado shellcode y lo copia al equipo que quiere atacar. Con ese código el atacante busca obtener los mismos privilegios que tiene el programa vulnerable. Un ejemplo sencillo coloca seguidos en memoria una cadena de ocho bytes y un entero de dos bytes. Al principio el entero guarda el número tres y la cadena solo contiene bytes nulos. Después el programa intenta guardar en la cadena la palabra demasiado, que es más larga que su espacio.\n\nComo no se comprueba la longitud, el valor del entero queda reemplazado por parte de la cadena. El programador no quería cambiar ese entero, pero su contenido se convierte en un número distinto. Si el entero fuese la única variable aparte de la cadena, escribir más allá terminaría el programa con un error. Los procesadores modernos pueden marcar zonas de memoria como protegidas, y eso ayuda a reducir el problema. Si alguien intenta escribir en una zona protegida, el sistema genera una excepción y el programa termina. Esa excepción se conoce como segfault y obliga al programa a terminar en lugar de seguir.\n\nUno de los primeros aprovechamientos registrados de un desbordamiento de búfer ocurrió en 1988. Lo usó el gusano Morris, junto con otros muchos aprovechamientos parecidos, para propagarse por Internet. El programa atacado en aquella ocasión era un servicio del sistema Unix que se llamaba fingerd. En 1995 Thomas Lopatic redescubrió el problema por su cuenta y publicó sus hallazgos en la lista Bugtraq. Un año después, en 1996, Elias Levy, también conocido como Aleph One, publicó un artículo en la revista Phrack. Ese artículo explicaba paso a paso cómo aprovechar vulnerabilidades de desbordamiento basadas en la pila, una parte de la memoria.\n\nDesde entonces, al menos dos gusanos entre los más importantes de Internet explotaron esos desbordamientos para comprometer muchos sistemas. En 2001 el gusano Code Red se aprovechó de un desbordamiento en Internet Information Services de Microsoft. En 2003 el gusano SQL Slammer comprometió máquinas que ejecutaban Microsoft SQL Server 2000. Una variante llamada pisado de pila sirve a algunos virus y programas maliciosos para tomar control de una aplicación. Para frenar estos ataques existen protecciones como StackGuard, que identifica su comportamiento y lo verifica de manera eficiente. En resumen, si los datos de más pisan instrucciones, el atacante logra que el programa ejecute sus órdenes.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-027-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué programa atacó el gusano Morris?",
+          "options": [
+            "Un servicio de Unix llamado Slammer",
+            "Un servicio de Unix llamado fingerd",
+            "Un servicio de Unix llamado StackGuard",
+            "Un servicio de Unix llamado Code Red"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2651,
+          "sourceCharEnd": 2746,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre fingerd; los cebos son nombres del texto (gusanos y defensa) que no son un servicio atacado."
+        },
+        {
+          "id": "div-027-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Los gusanos de Internet se crearon para probar la memoria de los equipos",
+            "La memoria protegida evita por completo los errores de programación nuevos",
+            "Un búfer separa los datos del código en las computadoras comunes y modernas",
+            "Copiar datos de más puede pisar instrucciones y dar control a un atacante"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Idea global: copiar de más, pisar instrucciones, control del atacante; los cebos contradicen el texto (gusanos de prueba, protección total, separación de datos y código)."
+        },
+        {
+          "id": "div-027-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de que gusanos de 1988 y de 2003 explotaran este tipo de fallo?",
+          "options": [
+            "Que el fallo seguía sin corregirse del todo quince años más tarde",
+            "Que ambos gusanos usaban el mismo servicio de Unix para entrar",
+            "Que nadie había estudiado el desbordamiento de búfer hasta 2003",
+            "Que los gusanos de 2003 atacaban solo equipos con sistema Unix"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3346,
+          "sourceCharEnd": 3438,
+          "answerableWithoutText": false,
+          "notes": "Combina 1988 (Morris) y 2003 (Slammer); los cebos contradicen el texto: servicio distinto, estudios desde 1995, equipos de Microsoft."
+        },
+        {
+          "id": "div-027-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué los bytes de más pueden llegar a alterar las instrucciones del programa?",
+          "options": [
+            "Porque el procesador borra las instrucciones al detectar un exceso",
+            "Porque el programa vecino pide más espacio al sistema operativo",
+            "Porque datos y programa comparten la misma memoria, sin separación",
+            "Porque el atacante apaga la protección del procesador desde fuera"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 611,
+          "sourceCharEnd": 726,
+          "answerableWithoutText": false,
+          "notes": "La causa es la falta de separación entre memoria de datos y de programa; los cebos inventan mecanismos que el texto no da."
+        },
+        {
+          "id": "div-027-A-5",
+          "type": "DETAIL",
+          "stem": "¿Dónde dio a conocer Thomas Lopatic su redescubrimiento?",
+          "options": [
+            "En la revista Phrack sobre seguridad",
+            "En la lista fingerd sobre seguridad",
+            "En la revista Unix sobre seguridad",
+            "En la lista Bugtraq sobre seguridad"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2747,
+          "sourceCharEnd": 2852,
+          "answerableWithoutText": false,
+          "notes": "Correcta: Bugtraq. Phrack es la revista de Levy; fingerd y Unix son otros datos del texto."
+        },
+        {
+          "id": "div-027-A-6",
+          "type": "RETENTION",
+          "stem": "Al empezar el texto se definía el búfer: ¿qué es?",
+          "options": [
+            "Un programa que vigila la memoria de forma continua y eficaz",
+            "Un área de memoria reservada de antemano para guardar datos",
+            "Un tipo de gusano que se copia en la memoria de cada equipo",
+            "Una zona de memoria donde solo se guardan las instrucciones"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 105,
+          "sourceCharEnd": 204,
+          "answerableWithoutText": false,
+          "notes": "Sale de la segunda frase; los cebos lo confunden con un vigilante, un gusano o una zona solo de instrucciones."
+        },
+        {
+          "id": "div-027-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que costaron los daños del gusano Morris?",
+          "options": [
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no superó el de otros gusanos de Internet.",
+            "Que no se pagó con fondos de la universidad.",
+            "Que no lo asumieron los dueños de los equipos."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de costes; los cebos afirman algo concreto sobre el coste que el texto no dice."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-027-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué empresa fabricaba el programa que atacó el gusano Code Red?",
+          "options": [
+            "Una empresa llamada Oracle",
+            "Una empresa llamada Symantec",
+            "Una empresa llamada Microsoft",
+            "Una empresa llamada Netscape"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3238,
+          "sourceCharEnd": 3345,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de Code Red; los cebos son otras empresas informáticas, falsas aquí."
+        },
+        {
+          "id": "div-027-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "En el texto, ¿qué papel cumple el párrafo que repasa los casos de 1988 a 2003?",
+          "options": [
+            "Muestra que el peligro es real y viene de lejos",
+            "Explica cómo se escribe una protección en memoria",
+            "Describe un ejemplo con dos datos en memoria",
+            "Define qué es un búfer para el lector novato"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El párrafo histórico muestra que el riesgo es real y antiguo; los cebos describen otros párrafos (protección, ejemplo, definición)."
+        },
+        {
+          "id": "div-027-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Cómo logra un atacante colocar sus propias órdenes en la memoria de un programa ajeno?",
+          "options": [
+            "Las dibuja en la pantalla, y el usuario las escribe él mismo en el teclado",
+            "Las envía como datos corrientes, y el programa las guarda sin distinguirlas",
+            "Las instala con permiso del usuario, que acepta la actualización del equipo",
+            "Las graba en el disco duro, y el programa las lee cuando arranca de nuevo"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1342,
+          "sourceCharEnd": 1449,
+          "answerableWithoutText": false,
+          "notes": "Combina que el shellcode se copia al equipo con que datos e instrucciones comparten memoria; los cebos inventan caminos que el texto no da."
+        },
+        {
+          "id": "div-027-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué provoca el sistema cuando alguien intenta escribir en una zona de memoria protegida?",
+          "options": [
+            "Un aviso, tras el cual el programa sigue activo",
+            "Un cambio de valor, tras el cual el programa sigue",
+            "Una excepción, tras la cual el programa termina",
+            "Una copia nueva, tras la cual el programa sigue"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2252,
+          "sourceCharEnd": 2357,
+          "answerableWithoutText": false,
+          "notes": "El efecto es una excepción y el fin del programa; los cebos dicen que el programa sigue."
+        },
+        {
+          "id": "div-027-B-5",
+          "type": "DETAIL",
+          "stem": "¿De cuántos bytes era la cadena del ejemplo sencillo?",
+          "options": [
+            "De dos bytes",
+            "De tres bytes",
+            "De diez bytes",
+            "De ocho bytes"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1548,
+          "sourceCharEnd": 1645,
+          "answerableWithoutText": false,
+          "notes": "Correcta: ocho. Dos es el tamaño del entero, tres su valor inicial, diez no aparece."
+        },
+        {
+          "id": "div-027-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se decía cuándo suele darse el fallo: ¿en qué situación?",
+          "options": [
+            "Al pasar cadenas de caracteres entre búferes sin medirlas",
+            "Al leer cadenas de caracteres desde un archivo del disco",
+            "Al apagar el equipo con varios programas todavía abiertos",
+            "Al instalar programas nuevos sin permiso del administrador"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 421,
+          "sourceCharEnd": 519,
+          "answerableWithoutText": false,
+          "notes": "Sale de la quinta frase; los cebos cambian la situación (archivo, apagado, instalación)."
+        },
+        {
+          "id": "div-027-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué indicaba el texto sobre quién creó el gusano Code Red?",
+          "options": [
+            "Que no actuó solo, sino con otras personas.",
+            "Que el texto no mencionaba nada sobre eso.",
+            "Que no escribió el gusano para ganar dinero.",
+            "Que no fue una persona de la universidad."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice quién creó Code Red; los cebos afirman algo concreto sobre su autor."
+        }
+      ]
+    }
+  ]
+}

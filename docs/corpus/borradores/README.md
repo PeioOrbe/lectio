@@ -10,7 +10,7 @@
 
 > **25-10-2026, oleada 2: `div-019` a `div-028`**, informática, redes y ciberseguridad, escritos con el
 > flujo mínimo v3 (`scripts/corpus/v3.py`, `docs/09` G935): una sola fuente de Wikipedia y sin
-> verificación por otro modelo, así que **revisa sus hechos con más cuidado**. **No están en la app.**
+> verificación por otro modelo, así que **revisa sus hechos con más cuidado**. **Están en la app** desde el 25-10-2026, como calidad B y para entrenar, por decisión tuya.
 
 > **Al día 20-09-2026: el corpus del MVP está escrito.** Doce textos, 168 ítems, cero errores del
 > validador. Lo que falta es tu revisión, que es lo que da la calidad A. **Empieza por

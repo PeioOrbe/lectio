@@ -221,7 +221,7 @@ Diez `div` con A y B, de las tres áreas nuevas: cuatro de informática, tres de
 Se eligieron sin que nadie hubiera tachado nada, los que tienen un artículo de ≥ 9.000 caracteres en la
 Wikipedia en español. Se escribieron con el **flujo mínimo v3** (`scripts/corpus/v3.py`, `docs/09` §28): un
 agente por texto, una sola edición de Wikipedia, sin segunda fuente ni verificación por otro modelo. Son
-borradores de calidad B en `borradores/`, cada uno con su ficha en `borradores/fuentes/`.
+borradores de calidad B en `borradores/`, cada uno con su ficha en `borradores/fuentes/`, y están en la app para entrenar.
 
 | Id | Tema de la lista |
 |---|---|

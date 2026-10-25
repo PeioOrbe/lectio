@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-028",
+  "title": "Spectre: cuando el procesador se adelanta y delata secretos",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-028.md.",
+  "text": "Spectre es una vulnerabilidad que afecta a los microprocesadores modernos, los chips que ejecutan los programas. Su origen está en la predicción de saltos, una forma de adivinar qué camino tomará el programa antes de saberlo. Con esa adivinanza el procesador adelanta trabajo, y esa técnica se llama ejecución especulativa. Se usa para reducir la espera de la memoria, llamada latencia, y así acelerar los programas. Cuando el procesador se equivoca en su pronóstico, descarta el resultado y sigue por el camino correcto. Sin embargo, esa ejecución puede dejar efectos colaterales que un atacante logra observar y aprovechar.\n\nUno de esos efectos son las líneas de caché cargadas con cierta información durante la ejecución especulativa. La caché es una memoria donde el procesador guarda datos para encontrarlos más deprisa. Si esos accesos dependen de datos privados, el estado de la caché se convierte en un canal lateral. Un canal lateral es una vía indirecta por la que sale información sin que nadie la entregue de forma directa. El atacante mide cuánto tarda en acceder a ciertos datos y con ese tiempo deduce si estaban en la caché. Cuando el tiempo es muy corto, la información se leyó desde la caché y puede contener una clave privada.\n\nEstas ideas no nacieron de golpe, porque ya antes se habían atacado algoritmos de cifrado midiendo tiempos. En 2005, Daniel Bernstein logró una clave AES de OpenSSL con un ataque sincronizado a la caché. Ese mismo año, Colin Percival atacó las claves RSA de OpenSSL usando la caché de procesadores Intel. En 2013, Yuval Yarom y Katrina Falkner mostraron que el tiempo de acceso delata si el dato estaba en caché. Con esa técnica se burló la seguridad de GnuPG, AES y otras implementaciones criptográficas. En enero de 2017, Anders Fogh habló en la Ruhruniversität Bochum sobre el descubrimiento automático de canales encubiertos.\n\nEn enero de 2018, Jann Horn, del Proyecto Cero de Google, descubrió Spectre por su cuenta. Paul Kocher llegó al mismo hallazgo junto con Daniel Genkin, Mike Hamburg, Moritz Lipp y Yuval Yarom. El departamento de Microsoft dedicado a investigar vulnerabilidades amplió los sistemas afectados a los motores JIT de JavaScript. La vulnerabilidad se hizo pública el tres de enero de 2018 junto con otra llamada Meltdown. Los fabricantes del hardware afectado conocían el problema desde el uno de junio de 2017. El nombre Spectre, que significa espectro, alude a que la causa de base es la ejecución especulativa. Según esa explicación, como no es fácil de corregir, nos perseguirá mucho tiempo, igual que un fantasma.\n\nEl documento de Spectre describe una clase entera de vulnerabilidades y no una sola de fácil corrección. Describe el ataque en cuatro etapas, y la primera consiste en entrenar la lógica de la predicción de saltos. En la segunda etapa, las diferencias entre aciertos y fallos de la caché se miden de forma fiable. Así lo que debería ser un simple funcionamiento o fallo se convierte en un canal encubierto. En la tercera, un programa de ejemplo y un código JavaScript demostraron que la víctima era legible. La idea básica es forzar al proceso a tocar datos inaccesibles y comprobar si el procesador fue más rápido. Por último, el documento generaliza el ataque a cualquier estado no funcional del proceso que actúa como víctima.\n\nMeltdown, hecha pública el mismo día, se diferencia porque lee la memoria protegida del espacio de direcciones de un proceso. También puede explotarse de forma remota con código de páginas web maliciosas escrito en JavaScript, que el navegador ejecuta. Entonces el programa malicioso tendría acceso a toda la memoria del espacio de direcciones del navegador. Para medir los tiempos hace falta un temporizador de alta precisión, y los navegadores limitaron la resolución de los suyos. Aun así, el autor de Spectre creó uno preciso usando los scripts en segundo plano de HTML5. Así, al adelantarse a lo que ejecutará, el procesador deja huellas en la caché que delatan secretos.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-028-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué tipo de clave logró Daniel Bernstein en 2005 con su ataque a la caché?",
+          "options": [
+            "Una clave AES de OpenSSL",
+            "Una clave RSA de OpenSSL",
+            "Una clave DES de GnuPG",
+            "Una clave MISTY1 de GnuPG"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1355,
+          "sourceCharEnd": 1450,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de Bernstein; RSA es de Percival, DES y MISTY1 de GnuPG no aparecen como clave obtenida."
+        },
+        {
+          "id": "div-028-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "El cifrado moderno falla porque los algoritmos son demasiado lentos",
+            "La búsqueda de velocidad del chip abre huellas que delatan secretos",
+            "Los navegadores filtran claves porque no usan ninguna caché de datos",
+            "Los atacantes necesitan acceso físico al chip para leer los secretos"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Resume el texto entero: adelantarse deja huellas en la caché. Los cebos contradicen el texto (lentitud, falta de caché, acceso físico frente a ataque remoto)."
+        },
+        {
+          "id": "div-028-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de que el autor creara un temporizador preciso pese a las restricciones de los navegadores?",
+          "options": [
+            "Que los navegadores dejaron de ejecutar scripts de HTML5",
+            "Que el ataque funciona sin medir ningún tiempo de acceso",
+            "Que Spectre solo afecta a los procesadores de la marca Intel",
+            "Que limitar la resolución no bastaba para frenar el ataque"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3806,
+          "sourceCharEnd": 3897,
+          "answerableWithoutText": false,
+          "notes": "Combina que los navegadores limitaron los temporizadores con que el autor creó uno preciso. Los cebos contradicen el texto: los scripts siguen, se necesita medir tiempos, y Spectre no es solo de Intel."
+        },
+        {
+          "id": "div-028-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el estado de la caché llega a ser un canal lateral?",
+          "options": [
+            "Porque la caché borra los datos tras cada predicción fallida",
+            "Porque el procesador cifra sus accesos con una clave AES",
+            "Porque los accesos a la memoria dependen de datos privados",
+            "Porque el sistema operativo publica sus propios datos privados"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 826,
+          "sourceCharEnd": 925,
+          "answerableWithoutText": false,
+          "notes": "Causa dada en la frase. Los cebos inventan borrado, cifrado o publicación que el texto no dice."
+        },
+        {
+          "id": "div-028-A-5",
+          "type": "DETAIL",
+          "stem": "¿Dónde habló Anders Fogh en enero de 2017?",
+          "options": [
+            "En la Ruhruniversität Bochum",
+            "En la Universidad de Adelaida",
+            "En la Universidad de Illinois",
+            "En el Proyecto Cero de Google"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1753,
+          "sourceCharEnd": 1876,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase de Fogh; los cebos son lugares que el texto no asocia con él."
+        },
+        {
+          "id": "div-028-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se explicaba para qué se emplea la ejecución especulativa. ¿Para qué?",
+          "options": [
+            "Para cifrar los datos que se guardan en el chip",
+            "Para evitar que los atacantes midan los tiempos",
+            "Para reparar los fallos de la caché de los datos",
+            "Para reducir la latencia y acelerar los programas"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 324,
+          "sourceCharEnd": 416,
+          "answerableWithoutText": false,
+          "notes": "Sale del primer párrafo. Los cebos asignan funciones de cifrado, defensa o reparación que el texto no da."
+        },
+        {
+          "id": "div-028-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el número de ordenadores robados con Spectre?",
+          "options": [
+            "Que no pasó de unos pocos cientos de equipos.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no superó el millón de equipos afectados.",
+            "Que no hubo robos en ningún sitio web conocido."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no da cifras de equipos afectados; los cebos afirman cifras o hechos concretos inventados."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-028-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué procesadores usó Colin Percival en su ataque a claves RSA?",
+          "options": [
+            "Los de la marca AMD",
+            "Los de la marca ARM",
+            "Los de la marca Intel",
+            "Los de la marca Apple"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1451,
+          "sourceCharEnd": 1551,
+          "answerableWithoutText": false,
+          "notes": "La frase dice procesadores Intel; las otras marcas no se mencionan en ese ataque."
+        },
+        {
+          "id": "div-028-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué función tiene el tercer párrafo dentro del texto?",
+          "options": [
+            "Explicar cómo se corrige la vulnerabilidad en los navegadores",
+            "Enseñar que el espionaje por tiempos tenía antecedentes antes de 2018",
+            "Presentar a los fabricantes que ocultaron el problema durante años",
+            "Describir el temporizador de alta resolución creado en HTML5"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El tercer párrafo recoge los ataques por tiempos de 2005 a 2017. Los cebos describen contenidos de otros párrafos o inventados."
+        },
+        {
+          "id": "div-028-B-3",
+          "type": "INFERENCE",
+          "stem": "Si un atacante no pudiera medir tiempos con precisión, ¿qué le ocurriría?",
+          "options": [
+            "Obtendría igualmente la clave sin mirar la caché",
+            "Entrenaría mejor el predictor de saltos del chip",
+            "Forzaría al navegador a ejecutar más scripts HTML5",
+            "No distinguiría un acierto de un fallo de la caché"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3681,
+          "sourceCharEnd": 3805,
+          "answerableWithoutText": false,
+          "notes": "Se deduce uniendo que el atacante mide el tiempo de acceso y que hace falta un temporizador preciso. Los cebos contradicen esa dependencia."
+        },
+        {
+          "id": "div-028-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué puede ocurrir aunque el procesador descarte el resultado de un pronóstico errado?",
+          "options": [
+            "Que sigan visibles rastros que un atacante puede aprovechar",
+            "Que el chip pierda la clave privada del usuario legítimo",
+            "Que el sistema operativo borre luego el contenido de la caché",
+            "Que el programa malicioso reciba un aviso del procesador"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 522,
+          "sourceCharEnd": 625,
+          "answerableWithoutText": false,
+          "notes": "Efecto dado en la frase. Los cebos inventan pérdida de clave, borrado o avisos."
+        },
+        {
+          "id": "div-028-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cuántas etapas esenciales tiene el ataque que describe el documento de Spectre?",
+          "options": [
+            "Tres etapas",
+            "Cinco etapas",
+            "Cuatro etapas",
+            "Seis etapas"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2697,
+          "sourceCharEnd": 2805,
+          "answerableWithoutText": false,
+          "notes": "La frase dice cuatro etapas; los otros números son falsos."
+        },
+        {
+          "id": "div-028-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se situaba el origen de Spectre en un mecanismo. ¿Cuál era?",
+          "options": [
+            "La memoria compartida entre navegadores",
+            "El cifrado de las claves de cada usuario",
+            "El reloj interno de los temporizadores",
+            "La predicción de saltos del procesador"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 113,
+          "sourceCharEnd": 225,
+          "answerableWithoutText": false,
+          "notes": "Sale del primer párrafo; los cebos son mecanismos que el texto no da como origen."
+        },
+        {
+          "id": "div-028-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre cuánto dinero costó a las empresas arreglar Spectre?",
+          "options": [
+            "Que no fue mayor que en otros fallos de chips.",
+            "Que el pasaje no mencionaba nada al respecto.",
+            "Que no cayó tras la primera corrección de Intel.",
+            "Que no se pagó con ayudas de los gobiernos."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de costes económicos; los cebos afirman algo concreto sobre ellos."
+        }
+      ]
+    }
+  ]
+}

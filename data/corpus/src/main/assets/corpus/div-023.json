@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-023",
+  "title": "Cómo deciden los grandes operadores el camino del tráfico en Internet",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-023.md.",
+  "text": "Internet no es una sola red, sino un conjunto enorme de redes que pertenecen a empresas distintas. Cada una de esas redes se llama sistema autónomo, se abrevia AS y un proveedor de Internet suele tener varios. Para que viajen datos entre ellas hace falta un protocolo, o sea, un conjunto de reglas comunes. Ese protocolo se llama de puerta de enlace de frontera y se conoce por sus siglas inglesas, BGP. Es el protocolo principal con el que las compañías más grandes de proveedores publican sus rutas en Internet. Una ruta es simplemente el camino que seguirán los datos para llegar a un destino concreto. Queda por ver cómo escoge cada operador entre varios caminos posibles cuando existe más de uno.\n\nLos routers de borde, equipos situados en el límite de cada red, hablan con los de sus vecinos. Esos vecinos se llaman pares y se configuran a mano para que establezcan una sesión de comunicación entre ellos. La sesión se apoya en TCP, un sistema de transporte fiable, y usa el puerto ciento setenta y nueve. Al empezar, cada router entrega a su vecino toda la información de rutas que conoce. Después solo se comunican las rutas nuevas, los cambios y las rutas que dejan de valer. Cada treinta segundos, por defecto, un mensaje de diecinueve bytes confirma que el otro extremo sigue activo. Si la sesión se interrumpe, cada extremo debe dejar de usar lo que había recibido del otro.\n\nLas rutas se anuncian con una lista de los sistemas autónomos por los que ha pasado el aviso. Este método se llama vector de caminos y gracias a esa lista cada operador sabe cómo llegar al destino anunciado. Un destino se describe mediante un prefijo, que agrupa un bloque de direcciones de Internet. El mismo sistema asegura una elección de rutas libres de bucles, es decir, sin caminos que den vueltas en círculo. Un mismo sistema autónomo puede tener varios routers de borde y entre dos redes suele existir más de una ruta. Esa abundancia de caminos obliga a decidir cuál de ellos se utilizará para cada destino concreto.\n\nOtros protocolos internos, como RIP, OSPF y EIGRP, escogen el camino midiendo cosas como el número de saltos. Un salto es cada router que cruza un paquete, y otras medidas son el ancho de banda y el retardo. BGP no usa ninguna de esas medidas para decidir, y esa es la diferencia principal con los protocolos internos. En cambio, decide según las políticas de la red, reglas que usan varios atributos de cada ruta. Esas reglas pueden soltar una ruta o modificar algunos de sus atributos antes de guardarla en la tabla de enrutamiento. Cada operador puede así controlar con detalle cómo se propagan las rutas que recibe de sus vecinos.\n\nLos operadores se relacionan de dos maneras principales: el tránsito y la interconexión voluntaria, llamada peering. En el tránsito, un cliente paga a su proveedor por los recursos de Internet que este le suministra. El peering no suele pagarse y busca reducir costes, retardo y pérdida de paquetes, con caminos de reserva. Se suele hacer peering con redes de tamaño parecido y no con un posible cliente, pues uno saldría beneficiado. Los proveedores de primer nivel, llamados tier uno, no pagan a ningún otro y ofrecen conectividad a muy larga distancia. Los demás proveedores pagan el tránsito al menos a uno de ellos, y los clientes pagan a los suyos. Un cliente que contrata a dos proveedores de tránsito, situación llamada multihoming, dispone entonces de dos rutas de salida.\n\nDebe elegir entonces entre una salida u otra según sus necesidades, por ejemplo para equilibrar el tráfico entre ambas. También puede preferir un enlace porque sea más veloz o aprovechar el otro si el primero falla. Gestionar esas prioridades se llama ingeniería de tráfico y se logra con los atributos que el protocolo define. Cuando aparece una mejor ruta hacia un destino, o cambia una existente, el router genera un mensaje de actualización. Así, los grandes operadores no escogen el camino más corto, sino el que mejor encaja con sus políticas.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-023-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué hace cada router al empezar la sesión con su vecino?",
+          "options": [
+            "Solo le comunica las rutas más cortas",
+            "Espera a recibir primero las rutas ajenas",
+            "Le cuenta todas las rutas que ya conoce",
+            "Pide a su vecino que le mande rutas"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1012,
+          "sourceCharEnd": 1096,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase sobre el inicio de la sesión; los cebos son falsos: no se envían solo las más cortas, ni se espera al vecino, ni se pide."
+        },
+        {
+          "id": "div-023-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto de principio a fin?",
+          "options": [
+            "BGP elige los caminos según políticas y acuerdos entre redes",
+            "BGP busca el camino con menos saltos entre dos redes vecinas",
+            "BGP mide el retardo de cada enlace para elegir la mejor ruta",
+            "BGP cobra a los operadores por cada ruta que anuncian"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Resume que se decide por políticas y relaciones entre redes; los cebos contradicen que BGP no usa saltos ni retardo, o inventan un cobro."
+        },
+        {
+          "id": "div-023-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de que un operador pueda preferir el enlace más veloz?",
+          "options": [
+            "Que BGP mide por sí mismo la velocidad real de cada enlace",
+            "Que esa preferencia la fija el operador con sus reglas",
+            "Que el proveedor cobra más por el enlace más rápido",
+            "Que los vecinos eligen la ruta al renovar su sesión"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3553,
+          "sourceCharEnd": 3648,
+          "answerableWithoutText": false,
+          "notes": "Combina que BGP no mide ancho de banda ni retardo con que el operador prefiere un enlace; los cebos atribuyen la medida a BGP, un cobro o la sesión."
+        },
+        {
+          "id": "div-023-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué ocurre cuando se interrumpe la sesión entre dos vecinos BGP?",
+          "options": [
+            "Ambos siguen usando las rutas ya guardadas",
+            "Cada uno pasa a elegir rutas sin políticas",
+            "Se corta también el cable entre ambos routers",
+            "Cada uno deja de usar lo recibido del otro"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1295,
+          "sourceCharEnd": 1386,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la interrupción; los cebos son falsos: se dejan de usar las rutas, no se pierden las políticas, y la sesión es virtual."
+        },
+        {
+          "id": "div-023-A-5",
+          "type": "DETAIL",
+          "stem": "¿Quién paga a quién en una relación de tránsito entre dos redes?",
+          "options": [
+            "El cliente abona su servicio al proveedor",
+            "El proveedor abona su servicio al cliente",
+            "Nadie abona nada, pues se trata de peering",
+            "Un tercero abona el servicio a ambas redes"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2767,
+          "sourceCharEnd": 2866,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase del tránsito; los cebos invierten el pago, lo confunden con peering o inventan un tercero."
+        },
+        {
+          "id": "div-023-A-6",
+          "type": "RETENTION",
+          "stem": "¿Qué se decía al principio sobre los proveedores de Internet?",
+          "options": [
+            "Que cada uno tiene solo un sistema autónomo propio",
+            "Que suelen contar con varios sistemas autónomos",
+            "Que dependen de un solo router de borde central",
+            "Que se reparten en redes sin protocolo alguno"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 99,
+          "sourceCharEnd": 209,
+          "answerableWithoutText": false,
+          "notes": "Sale de la segunda frase; los cebos dicen uno solo, un solo router o ningún protocolo, y todo es falso."
+        },
+        {
+          "id": "div-023-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre cuántos sistemas autónomos existen en total?",
+          "options": [
+            "Que no hay más sistemas que proveedores en Internet.",
+            "Que no han crecido desde que existe el protocolo.",
+            "Que no pasan de unos pocos cientos en la red.",
+            "Que de eso no se decía nada en ningún momento."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto nunca da el número total de sistemas autónomos; los tres cebos afirman cifras o tendencias que el texto no menciona."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-023-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cuándo genera el router un mensaje de actualización?",
+          "options": [
+            "Al cerrarse la sesión TCP con un vecino",
+            "Al hallar una ruta mejor hacia un destino",
+            "Al entrar un cliente nuevo en la misma red",
+            "Al expirar el contrato con el proveedor"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3761,
+          "sourceCharEnd": 3878,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase del mensaje de actualización; los cebos son falsos: cerrar la sesión, un cliente nuevo o un contrato no lo provocan."
+        },
+        {
+          "id": "div-023-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el cuarto párrafo respecto al resto del texto?",
+          "options": [
+            "Presenta los mensajes que se envían entre las redes",
+            "Detalla cuánto paga cada cliente a su proveedor",
+            "Explica en qué se distingue BGP de otros protocolos",
+            "Describe cómo se configura un router de borde"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El cuarto párrafo contrasta las medidas de otros protocolos con las políticas de BGP; los cebos describen mensajes, pagos o configuración que ese párrafo no trata."
+        },
+        {
+          "id": "div-023-B-3",
+          "type": "INFERENCE",
+          "stem": "Un proveedor pequeño necesita llegar a un tier uno. ¿Qué es lo más probable?",
+          "options": [
+            "Que acabe haciendo peering gratuito con él",
+            "Que él le pague a cambio de sus rutas",
+            "Que ambos compartan un mismo sistema autónomo",
+            "Que acabe pagándole el tránsito que ofrece"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3206,
+          "sourceCharEnd": 3304,
+          "answerableWithoutText": false,
+          "notes": "Combina que el peering se hace entre redes de tamaño parecido con que los demás pagan tránsito a un tier uno; los cebos contradicen ambas partes."
+        },
+        {
+          "id": "div-023-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué no suele hacerse peering con un posible cliente?",
+          "options": [
+            "Porque una de las dos redes saldría ganando",
+            "Porque el cliente carece de un router de borde",
+            "Porque el peering solo funciona con tier uno",
+            "Porque el tránsito impide tener peering a la vez"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2974,
+          "sourceCharEnd": 3084,
+          "answerableWithoutText": false,
+          "notes": "La causa la da la propia frase: uno saldría beneficiado; los cebos inventan otras razones falsas."
+        },
+        {
+          "id": "div-023-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué es un salto, según el texto?",
+          "options": [
+            "Cada vez que se renueva la sesión TCP activa",
+            "Cada mensaje que viaja entre dos vecinos",
+            "Cada router por el que pasa un paquete",
+            "Cada red incluida dentro de un mismo AS"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2124,
+          "sourceCharEnd": 2221,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la definición de salto; los cebos lo confunden con la sesión, el mensaje o la red interna."
+        },
+        {
+          "id": "div-023-B-6",
+          "type": "RETENTION",
+          "stem": "¿Cómo describía el texto a Internet en sus primeras líneas?",
+          "options": [
+            "Como un conjunto de redes de empresas distintas",
+            "Como una sola red controlada por un operador",
+            "Como una red pública gestionada por gobiernos",
+            "Como un protocolo común que unifica los equipos"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 98,
+          "answerableWithoutText": false,
+          "notes": "Sale de la primera frase; los cebos dicen una sola red, gobiernos o un protocolo, y son falsos."
+        },
+        {
+          "id": "div-023-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué contaba el pasaje sobre las personas que diseñaron el protocolo?",
+          "options": [
+            "Que no eran empleados de ningún proveedor grande",
+            "Que el pasaje no hablaba de ello en absoluto.",
+            "Que no trabajaron juntas en un mismo país",
+            "Que no lo hicieron antes de la primera versión"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice nada de quién diseñó el protocolo; los cebos afirman datos concretos sobre ese asunto que el texto no recoge."
+        }
+      ]
+    }
+  ]
+}
