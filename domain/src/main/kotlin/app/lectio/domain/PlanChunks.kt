@@ -42,6 +42,11 @@ internal class ChunkRun(
  *    ningún otro texto tiene dos seguidos—, el par va primero con esos dos, y los pasos 1 y 7 leen de
  *    los otros textos.
  *
+ * **Con el corpus primero** (`UserPreferences.trainingCorpusFirst`, G934) el paso 7 no sigue en el texto del
+ * par: lee el primero disponible, como el paso 1, que en ese orden es otro texto del corpus. Los textos del
+ * corpus son de un trozo y no dan par, así que el par sigue en un texto propio; sin esto, el paso 7 leería
+ * también de él y solo el paso 1 sería del corpus.
+ *
  * **La corta** con el paso de fijaciones lee uno: el primero disponible.
  */
 internal object PlanChunks {
@@ -59,28 +64,40 @@ internal object PlanChunks {
     /** Lo que pide la corta con el paso de fijaciones: un trozo. */
     val SINGLE_REQUIREMENT = ReadingRequirement(chunks = 1, consecutive = 1)
 
-    /** Los trozos de los pasos 1, 3, 5 y 7 de la completa, en ese orden; null si no alcanzan. */
-    fun full(runs: List<ChunkRun>): List<Picked>? = singleFirst(runs) ?: pairFirst(runs)
+    /**
+     * Los trozos de los pasos 1, 3, 5 y 7 de la completa, en ese orden; null si no alcanzan. Con
+     * [lastFromPairText] a false, el paso 7 lee el primero disponible y no el siguiente del par (G934).
+     */
+    fun full(
+        runs: List<ChunkRun>,
+        lastFromPairText: Boolean = true,
+    ): List<Picked>? = singleFirst(runs, lastFromPairText) ?: pairFirst(runs, lastFromPairText)
 
     /** El trozo del paso de fijaciones de la corta; null si no hay ninguno. */
     fun single(runs: List<ChunkRun>): List<Picked>? = Queues(runs).takeFirst()?.let { listOf(it) }
 
-    private fun singleFirst(runs: List<ChunkRun>): List<Picked>? {
+    private fun singleFirst(
+        runs: List<ChunkRun>,
+        lastFromPairText: Boolean,
+    ): List<Picked>? {
         val queues = Queues(runs)
         val first = queues.takeFirst()
         val pairRun = queues.firstWithPair()
         if (first == null || pairRun == null) return null
         val pair = listOf(queues.take(pairRun), queues.take(pairRun))
-        return (queues.takeFrom(pairRun) ?: queues.takeFirst())?.let { last -> listOf(first) + pair + last }
+        return queues.takeLast(pairRun, lastFromPairText)?.let { last -> listOf(first) + pair + last }
     }
 
-    private fun pairFirst(runs: List<ChunkRun>): List<Picked>? {
+    private fun pairFirst(
+        runs: List<ChunkRun>,
+        lastFromPairText: Boolean,
+    ): List<Picked>? {
         val queues = Queues(runs)
         val pairRun = queues.firstWithPair() ?: return null
         val pair = listOf(queues.take(pairRun), queues.take(pairRun))
         // el paso 1 va antes que el par: de otro texto, o leería un trozo de este antes que los del par
         val first = queues.takeFirst(except = pairRun)
-        val last = first?.let { queues.takeFrom(pairRun) ?: queues.takeFirst() }
+        val last = first?.let { queues.takeLast(pairRun, lastFromPairText) }
         return if (first != null && last != null) listOf(first) + pair + last else null
     }
 
@@ -97,6 +114,12 @@ internal object PlanChunks {
         fun take(run: Int): Picked = Picked(runs[run], left[run].removeFirst())
 
         fun takeFrom(run: Int): Picked? = left[run].firstOrNull()?.let { take(run) }
+
+        /** El del paso 7: el siguiente del texto del par si [fromPairText] y le queda, o el primero disponible. */
+        fun takeLast(
+            pairRun: Int,
+            fromPairText: Boolean,
+        ): Picked? = (if (fromPairText) takeFrom(pairRun) else null) ?: takeFirst()
 
         fun takeFirst(except: Int? = null): Picked? =
             left.indices.firstOrNull { it != except && left[it].isNotEmpty() }?.let { take(it) }

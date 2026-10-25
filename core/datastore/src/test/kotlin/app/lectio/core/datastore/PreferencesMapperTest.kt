@@ -127,6 +127,16 @@ class PreferencesMapperTest : StringSpec({
         }
     }
 
+    "el corpus primero va y vuelve, y un Proto de antes del ajuste deja los propios primero" {
+        listOf(true, false).forEach { on ->
+            val prefs = UserPreferences(trainingCorpusFirst = on)
+            PreferencesMapper.toPreferences(PreferencesMapper.toProto(prefs)) shouldBe prefs
+        }
+        withClue("G934: ausente es el orden de siempre") {
+            PreferencesMapper.toPreferences(userSettings { }).trainingCorpusFirst.shouldBeFalse()
+        }
+    }
+
     "el libro de entrenamiento va y vuelve tal cual, y sin elegir sigue sin elegir y no se escribe" {
         checkAll(seeded, Arb.string(0..40).orNull()) { id ->
             val prefs = UserPreferences(trainingTextId = id)

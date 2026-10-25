@@ -120,6 +120,38 @@ class PlanChunksTest : StringSpec({
         }
     }
 
+    "con el corpus primero (G934) el paso 7 lee el primero disponible, y el par sigue donde lo haya" {
+        // dos curados de un trozo delante y un texto largo detrás: con el orden del corpus primero
+        PlanChunks.full(runs(listOf(1, 1, 6)), lastFromPairText = false)!!.ids() shouldContainExactly
+            listOf("t0k0", "t2k0", "t2k1", "t1k0")
+        withClue("sin el ajuste, el paso 7 sigue en el texto del par, como siempre") {
+            PlanChunks.full(runs(listOf(1, 1, 6)))!!.ids() shouldContainExactly
+                listOf("t0k0", "t2k0", "t2k1", "t2k2")
+        }
+        withClue("sin otro disponible, el paso 7 vuelve al texto del par") {
+            PlanChunks.full(runs(listOf(1, 6)), lastFromPairText = false)!!.ids() shouldContainExactly
+                listOf("t0k0", "t1k0", "t1k1", "t1k2")
+        }
+    }
+
+    "con el corpus primero, el mismo reparto exactamente cuando lo puede haber, con el par seguido" {
+        checkAll(PropTestConfig(seed = 20_261_025, iterations = 500), Arb.list(Arb.int(0..5), 0..5)) { lengths ->
+            val picked = PlanChunks.full(runs(lengths), lastFromPairText = false)
+            val feasible = lengths.sum() >= 4 && lengths.any { it >= 2 }
+            if (!feasible) {
+                picked.shouldBeNull()
+            } else {
+                requireNotNull(picked) { "con $lengths hay reparto y no lo encontró" } shouldHaveSize 4
+                picked.ids().toSet() shouldHaveSize 4
+                picked[1].run shouldBe picked[2].run
+                picked[2].entry.position shouldBe picked[1].entry.position + 1
+                picked.groupBy { it.run }.values.forEach { ofText ->
+                    ofText.map { it.entry.position } shouldBeSortedWith naturalOrder()
+                }
+            }
+        }
+    }
+
     "la corta con fijaciones lee el primer trozo disponible" {
         PlanChunks.single(runs(listOf(0, 3)))!!.ids() shouldContainExactly listOf("t1k0")
         PlanChunks.single(runs(emptyList())).shouldBeNull()

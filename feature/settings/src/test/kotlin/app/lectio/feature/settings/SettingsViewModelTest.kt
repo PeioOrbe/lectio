@@ -166,6 +166,7 @@ class SettingsViewModelTest : StringSpec({
             questionsPerBlock = 8,
             confidenceRatingEnabled = false,
             defaultSessionKind = SessionPlanKind.SHORT,
+            trainingCorpusFirst = true,
             eyeDistanceCm = 42,
             defaultWpm = 425,
         )

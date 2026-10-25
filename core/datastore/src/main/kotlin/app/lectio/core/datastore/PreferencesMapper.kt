@@ -120,6 +120,7 @@ internal object PreferencesMapper {
             eyeDistanceCm = if (s.hasEyeDistanceCm()) s.eyeDistanceCm else d.eyeDistanceCm,
             defaultSessionKind = defaultSessionKind(s) ?: d.defaultSessionKind,
             trainingTextId = if (s.hasTrainingTextId()) s.trainingTextId else d.trainingTextId,
+            trainingCorpusFirst = if (s.hasTrainingCorpusFirst()) s.trainingCorpusFirst else d.trainingCorpusFirst,
             deferredRetentionEnabled = if (s.hasDeferredRetentionEnabled()) {
                 s.deferredRetentionEnabled
             } else {
@@ -225,6 +226,7 @@ internal object PreferencesMapper {
         defaultSessionKind = defaultSessionOf(p.defaultSessionKind)
         // sin elegir no se escribe: ausente es «sin elegir», y un "" se leería como un texto
         p.trainingTextId?.let { trainingTextId = it }
+        trainingCorpusFirst = p.trainingCorpusFirst
         deferredRetentionEnabled = p.deferredRetentionEnabled
         // lo que vale null no se escribe: así «no hay hora» y «no lo apagó la app» siguen siendo
         // ausencias en el fichero, y no un 0 que se leería como medianoche o como 1970

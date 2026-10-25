@@ -137,6 +137,17 @@ data class UserPreferences(
      * cambia cómo se presenta un texto, y cada paso ya guarda el texto y el trozo que leyó.
      */
     val trainingTextId: String? = null,
+    /**
+     * Si los pasos de lectura de «Entrenar» miran **primero los textos del corpus** —los doce del MVP y los
+     * trece de Wikipedia— y después los propios (G934). Apagado, el orden de siempre: los propios antes,
+     * para no gastar el corpus en entrenar (`PlanTrainingSession`). Encendido, cada texto del corpus, que es
+     * de un solo trozo, lee un paso —las fijaciones, los grupos, el del nivel—, y el par de la completa
+     * sigue en un texto con dos trozos seguidos. El libro elegido ([trainingTextId]) va antes que los dos
+     * órdenes. Un texto del corpus leído al entrenar deja de servir para una medida comparable (docs/06
+     * §2.4). No va a [SessionConfigSnapshot]: no cambia cómo se presenta un texto, y cada paso ya guarda el
+     * texto y el trozo que leyó.
+     */
+    val trainingCorpusFirst: Boolean = false,
     // --- retención diferida (fase 7, docs/06 §7, docs/10 §93c, §94b, §96d y §141b) ---
     /**
      * Si se programan las sondas de retención **diferidas**: la de 24 h y la de 7 días, las dos que

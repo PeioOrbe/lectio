@@ -394,10 +394,10 @@ private fun appDate(at: Instant): String = DateTimeFormatter
     .format(at.atZone(ZoneId.systemDefault()))
 
 /**
- * La sesión de entrenamiento y la distancia a la pantalla (fase 6, docs/07 §9). Ninguna
- * lleva el aviso de comparabilidad, y no por descuido: no van al snapshot. La sesión guarda su propio
- * `planKind`, y la distancia no cambia cómo se presenta un texto: cada resultado de campo visual guarda
- * la suya (`drill_result.eyeDistanceCm`).
+ * La sesión de entrenamiento, el corpus primero y la distancia a la pantalla (fase 6 y G934, docs/07 §9).
+ * Ninguna lleva el aviso de comparabilidad, y no por descuido: no van al snapshot. La sesión guarda su propio
+ * `planKind`, cada paso guarda el texto y el trozo que leyó, y la distancia no cambia cómo se presenta un
+ * texto: cada resultado de campo visual guarda la suya (`drill_result.eyeDistanceCm`).
  */
 @Composable
 private fun SessionSettings(
@@ -412,6 +412,7 @@ private fun SessionSettings(
         ),
         p.defaultSessionKind,
     ) { v -> change { it.copy(defaultSessionKind = v) } }
+    SwitchRow(CORPUS_FIRST, p.trainingCorpusFirst) { v -> change { it.copy(trainingCorpusFirst = v) } }
     EyeDistanceRow(p.eyeDistanceCm) { v -> change { it.copy(eyeDistanceCm = v) } }
 }
 
@@ -1230,6 +1231,7 @@ private val CONFIDENCE = Setting(R.string.settings_confidence, R.string.settings
 
 // --- la sesión y la distancia (fase 6): no van al snapshot, así que no llevan aviso ---
 private val SESSION_KIND = Setting(R.string.settings_session_kind, R.string.settings_session_kind_desc)
+private val CORPUS_FIRST = Setting(R.string.settings_corpus_first, R.string.settings_corpus_first_desc)
 private val EYE_DISTANCE = Setting(R.string.settings_eye_distance, R.string.settings_eye_distance_desc)
 
 // --- la retención diferida (fase 7): tampoco van al snapshot, así que tampoco llevan aviso ---

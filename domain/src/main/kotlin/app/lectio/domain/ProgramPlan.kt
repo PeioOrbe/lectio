@@ -6,6 +6,7 @@ import app.lectio.core.model.SessionConfigSnapshot
 import app.lectio.core.model.TextGenre
 import app.lectio.core.model.TextRecord
 import app.lectio.core.model.TextSegmentRecord
+import app.lectio.core.model.TextSource
 import app.lectio.core.model.corpus.CorpusReservation
 import app.lectio.engine.adaptive.LevelDefinition
 import app.lectio.engine.adaptive.LevelLever
@@ -161,11 +162,14 @@ class PlanProgramSession(
      *   por qué conocer. Si el que tocaría está entre ellos, se propone el siguiente sin leer ni reservar
      *   del mismo texto ([nextUnread]); un texto completo reservado no vale.
      * @param preferTextId el texto que leen esos pasos, que se mira antes que los demás.
+     * @param corpusFirst detrás de [preferTextId], los textos del corpus antes que los propios
+     *   (`UserPreferences.trainingCorpusFirst`, G934); sin él, ningún orden por origen, el de siempre.
      */
     suspend operator fun invoke(
         levelId: Int? = null,
         reserved: Set<String> = emptySet(),
         preferTextId: String? = null,
+        corpusFirst: Boolean = false,
     ): ProgramPlan {
         val id = levelId ?: profiles.get(SessionLifecycle.LOCAL_PROFILE)?.currentLevel
             ?: error("el perfil ${SessionLifecycle.LOCAL_PROFILE} no tiene fila: la base no se sembró (docs/03 §2.8)")
@@ -174,7 +178,11 @@ class PlanProgramSession(
         val counted = if (level.presentation.requiresGenreVariety) genresCounting(level) else emptySet()
         val candidates = library().first()
             .filter { it.text.trainable && !it.finished }
-            .sortedWith(compareBy<LibraryEntry> { it.text.id != preferTextId }.then(libraryPreference(counted)))
+            .sortedWith(
+                compareBy<LibraryEntry> { it.text.id != preferTextId }
+                    .thenBy { corpusFirst && it.text.source != TextSource.CURATED }
+                    .then(libraryPreference(counted)),
+            )
         // Los de los otros pasos de la sesión y los de un experimento en curso, juntos y en un solo
         // sitio: los dos son «un trozo que otro va a leer», y los dos caminos de abajo —el trozo y el
         // texto completo— ya saben descontarlos. Separarlos daría dos reglas que pueden discrepar.

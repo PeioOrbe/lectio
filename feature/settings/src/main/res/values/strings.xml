@@ -28,6 +28,8 @@
     <string name="settings_session_kind_desc">La que «Entrenar» ofrece primero; la otra se elige allí con un toque. Con la fatiga visual alta varias sesiones seguidas, ofrece primero la corta.</string>
     <string name="settings_session_kind_full">Completa, unos 27 min</string>
     <string name="settings_session_kind_short">Corta, unos 8 min</string>
+    <string name="settings_corpus_first">Textos del corpus primero</string>
+    <string name="settings_corpus_first_desc">Los pasos de lectura leen antes los textos del corpus —los de Wikipedia y los demás del MVP— que los tuyos. Cada uno es de un solo trozo, así que el par de la sesión completa sigue leyendo un texto tuyo. Un texto del corpus leído al entrenar ya no sirve para un experimento.</string>
     <string name="settings_eye_distance">Distancia a la pantalla</string>
     <string name="settings_eye_distance_desc">De los ojos a la pantalla, medida a mano en la postura en que haces los ejercicios. La usan los de campo visual para pasar de grados a milímetros, y cada resultado guarda la suya. Sin ella, el campo visual la pide antes de empezar.</string>
     <string name="settings_eye_distance_value">%1$d cm</string>

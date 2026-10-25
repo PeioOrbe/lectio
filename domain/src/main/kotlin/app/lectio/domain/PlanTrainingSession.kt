@@ -45,6 +45,13 @@ import kotlinx.coroutines.flow.first
  * Así elegir un libro no deja nunca la sesión sin plan si sin elegirlo lo habría, y la pantalla dice qué pasos
  * leen otro texto. Los textos que no se pueden elegir son los que tampoco son candidatos sin elegir.
  *
+ * **El corpus primero** (`UserPreferences.trainingCorpusFirst`, G934, apagado de fábrica). Detrás del libro
+ * elegido, los textos del corpus antes que los propios, en los pasos que no son del nivel y en el del nivel; y
+ * el paso de grupos lee el primero disponible y no el siguiente del par ([PlanChunks.full]). Un texto del corpus
+ * es un solo trozo, así que lee un paso cada uno: en la completa, las fijaciones, los grupos y el del nivel, y
+ * el par en un texto propio de dos trozos seguidos; en la corta, los dos que leen. Gasta el corpus, que es lo
+ * que el orden de siempre evitaba: un texto leído al entrenar no sirve para una medida comparable.
+ *
  * **La configuración congelada** de cada paso sale de las preferencias coherentes con el nivel aplicado
  * (`LevelPresentation.applyTo`), con lo que cambia cada paso ([StepConfigs]); la de la sesión es la del
  * paso del nivel.
@@ -81,16 +88,18 @@ class PlanTrainingSession(
             "«Entrenar» planifica la sesión completa o la corta, no $kind"
         }
         val prefs = settings.preferences.first().coherent()
-        val current = program(preferTextId = bookId)
+        val corpusFirst = prefs.trainingCorpusFirst
+        val current = program(preferTextId = bookId, corpusFirst = corpusFirst)
         val level = current.level
         val before = sessions.observeAll().first().count { it.planKind == kind }
         val short = if (kind == SessionPlanKind.SHORT) ShortRotation.of(before) else null
+        val full: Split = { runs -> PlanChunks.full(runs, lastFromPairText = !corpusFirst) }
         val needs: Pair<Split, ReadingRequirement>? = when {
-            short == null -> PlanChunks::full to PlanChunks.FULL_REQUIREMENT
+            short == null -> full to PlanChunks.FULL_REQUIREMENT
             short.reads -> PlanChunks::single to PlanChunks.SINGLE_REQUIREMENT
             else -> null
         }
-        val material = when (val found = material(current, needs, bookId)) {
+        val material = when (val found = material(current, needs, bookId, corpusFirst)) {
             is Found.Missing ->
                 return TrainingPlan.Missing(kind, level, found.levelText, found.reading, found.levelTextAfterOthers)
             is Found.Texts -> found
@@ -109,9 +118,15 @@ class PlanTrainingSession(
      * que los del corpus, y cada grupo por «Seguir leyendo» ([libraryPreference]). Son los candidatos de los
      * pasos que no son del nivel: ni reservados para una medida que no se repite, ni terminados, ni sin trozos.
      */
-    suspend fun books(): List<LibraryEntry> = library().first()
-        .filter { it.text.trainable && !it.finished && it.chunkCount > 0 }
-        .sortedWith(compareBy<LibraryEntry> { it.text.source == TextSource.CURATED }.then(libraryPreference()))
+    suspend fun books(): List<LibraryEntry> {
+        val corpusFirst = settings.preferences.first().coherent().trainingCorpusFirst
+        return library().first()
+            .filter { it.text.trainable && !it.finished && it.chunkCount > 0 }
+            .sortedWith(
+                compareBy<LibraryEntry> { (it.text.source == TextSource.CURATED) != corpusFirst }
+                    .then(libraryPreference()),
+            )
+    }
 
     // --- los textos ---
 
@@ -133,18 +148,20 @@ class PlanTrainingSession(
      * Los textos del plan. [current] es el plan del nivel sin reservas, que ya dice el nivel vigente y,
      * en los niveles 6–9, su texto completo. [needs] es cómo se reparten los trozos de los demás pasos
      * de lectura y qué piden, o null si no hay ninguno (la corta que no toca fijaciones). [bookId], el texto
-     * elegido, que se mira primero.
+     * elegido, que se mira primero; [corpusFirst], el orden del paso del nivel detrás de él (G934).
      */
     private suspend fun material(
         current: ProgramPlan,
         needs: Pair<Split, ReadingRequirement>?,
         bookId: String?,
+        corpusFirst: Boolean,
     ): Found = when {
         needs == null -> when (current) {
             is ProgramPlan.Ready -> Found.Texts(emptyList(), current.planned())
             is ProgramPlan.NoText -> Found.Missing(current.requirement, null)
         }
-        program.requirementOf(current.level).chunk -> othersFirst(current, needs.first, needs.second, bookId)
+        program.requirementOf(current.level).chunk ->
+            othersFirst(current, needs.first, needs.second, bookId, corpusFirst)
         else -> levelFirst(current, needs.first, needs.second, bookId)
     }
 
@@ -159,11 +176,13 @@ class PlanTrainingSession(
         split: Split,
         requirement: ReadingRequirement,
         bookId: String?,
+        corpusFirst: Boolean,
     ): Found {
         val picked = pick(split, reserved = emptySet(), bookId)
             ?: return Found.Missing((current as? ProgramPlan.NoText)?.requirement, requirement)
         val reserved = picked.map { it.entry.segment.id }.toSet()
-        return when (val own = program(current.level.id, reserved, preferTextId = picked.last().run.text.id)) {
+        val last = picked.last().run.text.id
+        return when (val own = program(current.level.id, reserved, preferTextId = last, corpusFirst = corpusFirst)) {
             is ProgramPlan.Ready -> Found.Texts(picked.map { it.planned }, own.planned())
             is ProgramPlan.NoText -> Found.Missing(
                 own.requirement,

@@ -23,6 +23,8 @@
     <string name="settings_session_kind_desc">The one “Train” offers first; the other one is chosen there with a tap. With high visual fatigue for several sessions in a row, it offers the short one first.</string>
     <string name="settings_session_kind_full">Full, about 27 min</string>
     <string name="settings_session_kind_short">Short, about 8 min</string>
+    <string name="settings_corpus_first">Corpus texts first</string>
+    <string name="settings_corpus_first_desc">Reading steps use the corpus texts —the Wikipedia ones and the rest of the MVP— before yours. Each one is a single chunk, so the pair in the full session still reads one of your texts. A corpus text read in training can no longer be used in an experiment.</string>
     <string name="settings_eye_distance">Distance to the screen</string>
     <string name="settings_eye_distance_desc">From your eyes to the screen, measured by hand in the posture you use for the drills. The visual field drills use it to turn degrees into millimetres, and each result keeps its own. Without it, the visual field drill asks for it before starting.</string>
     <string name="settings_eye_distance_value">%1$d cm</string>

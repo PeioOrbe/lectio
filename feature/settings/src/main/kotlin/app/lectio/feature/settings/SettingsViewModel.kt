@@ -464,6 +464,7 @@ class SettingsViewModel internal constructor(
                 questionsPerBlock = d.questionsPerBlock,
                 confidenceRatingEnabled = d.confidenceRatingEnabled,
                 defaultSessionKind = d.defaultSessionKind,
+                trainingCorpusFirst = d.trainingCorpusFirst,
                 eyeDistanceCm = d.eyeDistanceCm,
                 deferredRetentionNotificationHour = d.deferredRetentionNotificationHour,
             )

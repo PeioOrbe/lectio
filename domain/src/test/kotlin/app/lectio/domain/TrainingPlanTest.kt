@@ -19,6 +19,8 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -549,6 +551,51 @@ class TrainingPlanTest : StringSpec({
                 .levelStep!!.reading!!.segment.id shouldBe "w2k0"
             h.plan(SessionPlanKind.FULL, bookId = "w1").shouldBeInstanceOf<TrainingPlan.Ready>()
                 .levelStep!!.reading!!.segment.id shouldBe "w1k0"
+        }
+    }
+
+    "con el corpus primero (G934), las fijaciones, los grupos y el nivel leen del corpus, y el par un propio" {
+        runTest {
+            val h = TrainingHarness(UserPreferences(trainingCorpusFirst = true))
+            h.own("x", chunks = 6)
+            listOf("c1", "c2", "c3", "c4").forEach { h.single(it) }
+            h.single("r", reservedFor = CorpusReservation.BASELINE.name)
+
+            val plan = h.ready(SessionPlanKind.FULL)
+            val corpusSteps = listOf(1, 7, 8).map { plan.steps[it].reading!! }
+            corpusSteps.forEach { it.curated shouldBe true }
+            corpusSteps.map { it.text.id }.toSet() shouldHaveSize 3
+            withClue("los reservados para la línea base, tampoco con el corpus primero") {
+                corpusSteps.map { it.text.id } shouldNotContain "r"
+            }
+            withClue("los textos del corpus son de un trozo: el par sigue en el propio, dos seguidos") {
+                listOf(plan.steps[3], plan.steps[5]).map { it.reading!!.segment.id } shouldContainExactly
+                    listOf("xk0", "xk1")
+            }
+            withClue("la corta: su paso del nivel lee del corpus") {
+                h.ready(SessionPlanKind.SHORT).levelStep!!.reading!!.curated shouldBe true
+            }
+        }
+    }
+
+    "sin el ajuste, con el mismo material, todo lo lee el propio, como siempre" {
+        runTest {
+            val h = TrainingHarness()
+            h.own("x", chunks = 6)
+            listOf("c1", "c2", "c3", "c4").forEach { h.single(it) }
+
+            h.ready(SessionPlanKind.FULL).segments() shouldContainExactly
+                listOf(null, "xk0", null, "xk1", null, "xk2", null, "xk3", "xk4", null, null)
+        }
+    }
+
+    "con el corpus primero, los libros que se pueden elegir empiezan por los del corpus" {
+        runTest {
+            val h = TrainingHarness(UserPreferences(trainingCorpusFirst = true))
+            h.single("c")
+            h.own("y", chunks = 3)
+            h.single("r", reservedFor = CorpusReservation.BASELINE.name)
+            h.plan.books().map { it.text.id } shouldContainExactly listOf("c", "y")
         }
     }
 
