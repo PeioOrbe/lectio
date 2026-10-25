@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-009",
+  "title": "Agua líquida bajo cero",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes de cada dato y las cifras descartadas por discrepancia están en fuentes/div-009.md. Redactado de nuevo, sin seguir ninguna fuente frase a frase: Wikipedia es CC BY-SA, que el esquema excluye (docs/06 §2.2).",
+  "text": "En 1724, Daniel Fahrenheit describió que el agua puede seguir líquida por debajo de cero grados. Ese comportamiento se llama sobreenfriamiento, sobrefusión o superenfriamiento, y es un estado frágil, porque unos cristales de hielo o una simple sacudida bastan para que empiece a helarse de inmediato. Ocurre a diario en muchas nubes, formadas por gotitas de unas veinte micras de diámetro. Muchas de ellas siguen líquidas con varios grados bajo cero. Las más puras aguantan hasta cerca de cuarenta grados bajo cero. ¿Por qué resisten tanto? Cada una es minúscula: una gota de lluvia, de unos dos milímetros, equivale en volumen a un millón de ellas.\n\nLlegar a cero grados no basta para que aparezca el hielo: hace falta un punto de partida, y ese punto es un grupito de moléculas ordenadas como en un cristal, que se forma y se deshace sin parar dentro del agua. Casi todos se deshacen enseguida, porque un grupo diminuto tiene demasiada superficie en proporción a su volumen y crear superficie cuesta energía. Solo el que supera un tamaño crítico deja de ser inestable, sigue creciendo e incorpora a las moléculas vecinas, y con él empieza a cristalizar el agua. Cuándo ocurre lo decide el azar, y cuantas más moléculas hay, más ocasiones tiene de ocurrir.\n\nEn el agua corriente, sin embargo, casi nunca hace falta esa suerte. Una mota de polvo o la propia pared del recipiente ofrecen una superficie donde las moléculas se ordenan con facilidad. Por eso el agua sucia se hiela a pocos grados bajo cero, mientras que la muy purificada puede seguir líquida mucho más abajo, y en las nubes escasean, además, las partículas capaces de iniciar el hielo.\n\nCuando por fin aparece un cristal, la cristalización se propaga por el agua a gran velocidad. Cada gramo de agua que se hiela desprende unas ochenta calorías, y para enfriar un gramo un grado hay que quitarle una. En esos instantes, casi nada de esa energía escapa del recipiente. El calor liberado recalienta el resto del agua, y la congelación se frena cuando la mezcla vuelve a cero. Lo que queda entonces es una papilla de hielo y agua líquida, no un bloque macizo.\n\nLos aviones conocen bien este fenómeno, porque las nubes por las que pasan a veces están llenas de gotitas sobreenfriadas. Al chocar contra el ala, las más pequeñas se hielan al instante y forman una capa opaca y rugosa. Las mayores se extienden un poco antes de helarse y dejan un hielo transparente. La lluvia engelante, en su forma clásica, también depende de este estado. La nieve cae por una capa cálida en altura, se derrite por completo y atraviesa después otra capa helada justo encima del suelo. Las gotas se enfrían por debajo de cero sin helarse y, al tocar una superficie fría, forman una capa lisa de hielo. En las plantas, algunas cepas de bacterias de las hojas, como Pseudomonas syringae, fabrican proteínas que inician el hielo desde unos dos grados bajo cero. Las tormentas ofrecen otro ejemplo. Un pedacito de hielo es zarandeado por las corrientes de una nube de tormenta, y las gotitas con las que choca se hielan sobre él, capa tras capa, hasta formar el granizo.\n\nOtro proceso, más discreto pero a menudo decisivo para que llueva o nieve, ocurre en las nubes que mezclan cristales y gotitas. Sobre el hielo, el aire se satura con menos vapor que sobre el agua líquida. Por eso el vapor se deposita sobre los cristales, que engordan, mientras las gotitas se evaporan. Al pesar más, los cristales caen como nieve, que puede fundirse por el camino y llegar como lluvia. En una nube así los cristales son pocos y las gotitas, muchísimas, y por eso a cada cristal le sobra agua para engordar. El agua, en suma, no se hiela por llegar a cero, sino por encontrar dónde empezar.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-009-A-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿cómo crece un granizo dentro de una nube de tormenta?",
+          "options": [
+            "Va pegándose a otros cristales de hielo, sin que intervenga agua líquida.",
+            "Va acumulando nieve que se funde y se vuelve a helar a su alrededor.",
+            "Va atrapando gotas de lluvia sobreenfriadas que suben desde el aire cálido del suelo.",
+            "Va congelando en su superficie las gotitas sobreenfriadas que halla."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2937,
+          "sourceCharEnd": 3108,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase del pedacito de hielo. El enunciado dice «Según el texto» porque en el mundo el granizo crece también por otros caminos (Wikipedia «Hail» recoge el crecimiento por choque con granizos menores y una capa opaca cuando solo hay vapor), así que un cebo como «se pega a otros cristales de hielo» no es del todo falso para un meteorólogo; con el texto delante queda descartado, porque el texto solo habla de gotitas que se hielan sobre el hielo. Los tres cebos son mecanismos verosímiles que el texto no da: cristales que se pegan sin agua líquida, nieve que se funde y se vuelve a helar, y gotas de lluvia que suben desde el aire cálido del suelo. Segunda vuelta: la palabra «sobreenfriadas», vocabulario dominante de la hoja, estaba solo en la correcta; ahora la lleva también el cebo de las gotas de lluvia, que se distingue por lo que hay que leer (de dónde vienen las gotas), y la correcta pasa de la tercera a la cuarta posición. El texto no dice que el granizo suba y baje: Wikipedia («Hail») da por «no necesariamente cierta» la teoría de subidas y bajadas repetidas, y UCAR solo dice que la piedra puede subir y bajar de forma irregular; lo que sí respaldan las dos es que las gotitas sobreenfriadas se hielan sobre el granizo capa a capa (Wikipedia: al entrar en una zona con muchas gotitas, «captures the latter and acquires a translucent layer»). Riesgo de filtro 1: quien sepa de meteorología acierta por oficio; los demás pueden acertar por lógica, ya que la opción correcta es la más coherente con «granizo»."
+        },
+        {
+          "id": "div-009-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Que a cero grados el agua aún necesita un sitio donde empezar a helarse.",
+            "Que el sobreenfriamiento explica casi todo el hielo que se forma en la atmósfera.",
+            "Que el agua muy pura se hiela antes que la sucia porque nada la frena.",
+            "Que el sobreenfriamiento es un fenómeno de laboratorio, raro en la naturaleza."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Los cebos son tesis generales, del mismo alcance que la correcta, que el texto no sostiene: que el sobreenfriamiento explica casi todo el hielo de la atmósfera (el texto trae otro proceso, el de los cristales que engordan a costa de las gotitas), que el agua muy pura se hiela antes que la sucia (invertido: el texto dice lo contrario) y que es un fenómeno de laboratorio (el texto dice que ocurre a diario en muchas nubes). Segunda vuelta: la lectura a ciegas encontró que la correcta era la única opción de alcance general, porque los cebos eran ejemplos (aviones y cultivos) o mecanismos parciales; se cambiaron por tesis del mismo alcance. También se quitó el cebo del calor liberado que frena la congelación, que regalaba el mecanismo de B-4. Distinta plantilla que B-2 y C-2. Riesgo de filtro 1: quien sepa que el agua pura se sobreenfría acierta sin leer."
+        },
+        {
+          "id": "div-009-A-3",
+          "type": "INFERENCE",
+          "stem": "Un gramo de agua sobreenfriada a diez grados bajo cero empieza a helarse. ¿Qué parte de ese gramo se convierte en hielo antes de que se detenga la congelación?",
+          "options": [
+            "La mitad.",
+            "Un tercio.",
+            "Una octava parte.",
+            "Una vigésima parte."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1746,
+          "sourceCharEnd": 1865,
+          "answerableWithoutText": false,
+          "notes": "El texto da las dos cifras (ochenta calorías por gramo que se hiela, una por grado que se enfría) y no hace la cuenta: diez calorías de calentar entre ochenta de congelar da una octava parte. Las otras tres son 1/2, 1/3 y 1/20, de órdenes de magnitud distintos. Physics Van da las dos cifras y un orden de magnitud del 10–20 %; la fracción 1/8 es la cuenta del ítem, no una cita suya. Con el calor específico usual del agua y la entalpía de fusión (≈ 41,8 J/g entre 333,55 J/g) sale ≈ 12,5 %, así que 1/8 es la más cercana; a diez bajo cero la variación de los dos valores con la temperatura no cambia la respuesta. El enunciado pregunta «antes de que se detenga la congelación» y no dice que la mezcla vuelve a cero, que es la premisa de B-4. Sin las dos cifras no se puede calcular, solo adivinar al 25 %."
+        },
+        {
+          "id": "div-009-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué casi todos los grupos de moléculas ordenadas se deshacen nada más formarse?",
+          "options": [
+            "Porque la presión del agua que los rodea los aplasta antes de que crezcan.",
+            "Porque lo que cuesta crear su borde supera lo que se gana al ordenarse.",
+            "Porque las impurezas del líquido los desordenan antes de que crezcan.",
+            "Porque el movimiento del agua los rompe en cuanto alcanzan cierto tamaño."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 863,
+          "sourceCharEnd": 1010,
+          "answerableWithoutText": false,
+          "notes": "La correcta parafrasea la superficie que cuesta energía sin copiar la frase. Los cebos son causas verosímiles que el texto no da: la presión del agua, las impurezas (párrafo 3, donde ayudan a helar, no a deshacer) y el movimiento del agua, que además contradice la frase siguiente del texto (solo el que supera un tamaño crítico crece). Segunda vuelta: el cebo del calor que desprenden los grupos al ordenarse se cambió por el de la presión, porque hablar de calor desprendido en A regalaba el mecanismo de B-4 (el calor de la congelación recalienta el agua). Sale de Wikipedia («Classical nucleation theory»: «for small r the second surface term dominates and ΔG(r) > 0»; el núcleo puede «shrink back to nothing»), de Jungblut y Dellago (arXiv:1608.01519: la mayoría de los núcleos desaparecen y solo alguno alcanza el tamaño crítico) y de Entropy 22 (el trabajo de formación lleva un término de superficie). Riesgo de filtro 1: quien conozca la nucleación clásica acierta."
+        },
+        {
+          "id": "div-009-A-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿cuántas gotitas de nube equivalen en volumen a una gota de lluvia?",
+          "options": [
+            "Medio millón.",
+            "Un millón.",
+            "Dos millones.",
+            "Diez millones."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 541,
+          "sourceCharEnd": 649,
+          "answerableWithoutText": false,
+          "notes": "Cifras cercanas entre sí (medio millón, un millón, dos y diez), no potencias de diez: en la primera vuelta las opciones eran cien, diez mil, un millón y cien millones, y la respuesta salía de la escala (20 micras frente a 2 milímetros: cien veces en cada dimensión, un millón en volumen) sin leer. Con el cociente de escalas se sigue llegando a la cifra si se saben los dos tamaños, pero la forma de las opciones ya no la delata. La cifra sale de tres fuentes: LibreTexts («it takes 1 million cloud droplets (10 μm radius) to combine together to make one single raindrop»), Texas Parks and Wildlife («the average raindrop contains about a million of them») y el cociente 2 mm / 20 µm de UCAR. Riesgo de filtro 1 alto: «un millón de gotitas por gota de lluvia» es un dato de manual de meteorología, y quien lo conozca acierta sin leer."
+        },
+        {
+          "id": "div-009-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se cuenta un hallazgo de Daniel Fahrenheit sobre el agua. ¿En qué año lo describió?",
+          "options": [
+            "1709",
+            "1715",
+            "1724",
+            "1731"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 96,
+          "answerableWithoutText": false,
+          "notes": "Los cebos son años dispersos de la vida de Fahrenheit y ninguno es una permutación de la correcta: en la primera vuelta eran 1714 y 1742, vecino y permutación de 1724, y 1783, posterior a su muerte, con lo que la correcta ganaba por parecido. El año sale de cinco fuentes (Wikipedia «Supercooling»: «first described in 1724 ... while developing the Fahrenheit scale»; Science in School: «discovered in 1724»; ScienceDaily; arXiv:1608.01519; y Tan et al., American Journal of Physics: «supercooling was discovered in 1724») y es el año en que Fahrenheit dio a conocer el hallazgo (su artículo se publicó en las Philosophical Transactions de 1724), por eso el texto dice «describió». El texto y el enunciado ya no cuentan el montaje del experimento (agua hervida, recipientes cerrados, noches de invierno, unos nueve grados bajo cero): solo lo da arXiv:1608.01519, y un ítem no debe apoyarse en una frase de una sola fuente aunque solo pregunte el año. Riesgo de filtro 1: 1724 se asocia con la escala de Fahrenheit (Wikipedia dice que lo describió mientras la desarrollaba); quien conozca la historia del termómetro puede acertar sin leer. No reaparece en el resto del texto."
+        },
+        {
+          "id": "div-009-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué dice el texto sobre el efecto de la sal disuelta en el agua?",
+          "options": [
+            "Que el texto no menciona nada sobre eso en ningún momento.",
+            "Que rebaja la temperatura a la que el agua empieza a helarse.",
+            "Que retrasa la aparición del primer cristal de hielo.",
+            "Que vuelve más blando el hielo que se forma después."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de la sal ni del agua de mar (comprobado sobre sal, salada, mar, disuelto y disuelta). Es lo que un lector espera al hablar de qué hace que el agua se hiele o no. Segunda vuelta: en la primera, los tres cebos eran la plantilla «Que no...» frente a una única meta-opción, el enunciado iba en imperfecto y dos cebos eran casi sinónimos; ahora los cebos son afirmaciones distintas sobre la sal (baja la temperatura de congelación, retrasa el primer cristal, ablanda el hielo), unas ciertas en el mundo y otras dudosas, para que no se descarten por conocimiento y ninguna se pueda confundir con algo que el texto sí dice; la correcta lleva solo vocabulario metalingüístico y va en primera posición; el enunciado va en presente. B-7 y C-7 usan otra forma y otro sitio para su correcta."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-009-B-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿qué aportan una mota de polvo o la pared de un recipiente al agua sobreenfriada?",
+          "options": [
+            "Un enfriamiento local que baja la temperatura del agua que las rodea.",
+            "Unas impurezas que rebajan la temperatura a la que se congela el agua.",
+            "Un impulso mecánico que obliga a las moléculas a agruparse en cristales.",
+            "Una base sobre la que las moléculas se ordenan sin apenas esfuerzo."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1328,
+          "sourceCharEnd": 1447,
+          "answerableWithoutText": false,
+          "notes": "Los cebos son errores verosímiles sobre lo que aporta una impureza o una pared: un enfriamiento local, unas impurezas que rebajan el punto de congelación (el tentador para quien recuerde la química del agua salada: en el texto ocurre lo contrario) y un impulso mecánico que obliga a agruparse (mezcla la sacudida del primer párrafo con el papel del polvo). En la primera vuelta dos cebos eran absurdos (un calor que desordena y un obstáculo) y se descartaban sin leer, y la correcta encajaba con la tesis que repiten A-2 y C-2. Riesgo de filtro 1: quien sepa que las partículas son núcleos de cristalización acierta sin leer. La pared del recipiente como punto de partida del hielo solo la respalda Science in School (contacto con una superficie sólida); el polvo, varias."
+        },
+        {
+          "id": "div-009-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases resume mejor el texto?",
+          "options": [
+            "El agua se hiela en cuanto llega a cero grados, y de ahí dependen la lluvia engelante y el granizo.",
+            "El agua de las nubes se hiela a cero grados gracias al polvo del aire, y de ahí dependen la lluvia engelante y el granizo.",
+            "El agua puede bajar de cero sin helarse mientras nada inicie el hielo, y de ahí dependen la lluvia engelante y el granizo.",
+            "El agua se hiela sobre todo por la acción de las bacterias de las hojas, y de ahí dependen la lluvia engelante y el granizo."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Las cuatro comparten el final («y de ahí dependen la lluvia engelante y el granizo») y difieren solo en la primera cláusula, que es la tesis. En la primera vuelta los cebos añadían un «y por eso» causal evidentemente falso o contradictorio, y la correcta era la única coherente con el resto de la hoja. Ahora los cebos son tesis que el texto contradice: que el agua se hiela al llegar a cero, que en las nubes lo hace gracias al polvo (el texto dice que ahí escasean las partículas) y que lo hace sobre todo por las bacterias de las hojas (son un ejemplo, no la causa general). Se quitó el cebo del calor que impide helarse, que regalaba B-4; y no se usa un cebo sobre el tamaño de la gota, que prepararía B-3 con la premisa falsa, ni el de la pureza, que ya está en A-2 y las dos variantes se hacen a la vez. Otra plantilla que A-2 y C-2."
+        },
+        {
+          "id": "div-009-B-3",
+          "type": "INFERENCE",
+          "stem": "Dos muestras del mismo agua purísima, una gota diminuta y un litro entero, se enfrían despacio en las mismas condiciones. ¿Cuál se hiela a una temperatura más alta, y por qué?",
+          "options": [
+            "La gota, porque al ser menor se enfría antes por debajo de cero.",
+            "El litro, porque tiene más moléculas donde puede aparecer el primer grupo.",
+            "El litro, porque contiene más agua y por eso pierde antes todo su calor.",
+            "La gota, porque el litro reparte mejor el frío entre todas sus moléculas."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1164,
+          "sourceCharEnd": 1257,
+          "answerableWithoutText": false,
+          "notes": "El texto dice que cuantas más moléculas hay, más ocasiones tiene el azar de formar el grupo que crece, y no dice qué muestra se hiela antes: hay que aplicarlo. Las opciones se reparten dos y dos (dos «La gota» y dos «El litro»): en la primera vuelta «El litro» era la única opción que no se repetía y eso delataba la correcta. Como dos opciones acaban en la misma muestra, el enunciado pide también el porqué, y el cebo del litro razona mal (pierde antes su calor, que no es lo que decide: una masa mayor se enfría más despacio). Los otros dos cebos son razonamientos que suenan bien (la gota se enfría antes, el litro reparte el frío). Sale de dos fuentes: el curso de física de nubes del Servicio Meteorológico de la India («bigger water drops will freeze at warmer temperatures than smaller drops», en nucleación homogénea) y Scientific Reports, que da como esperado que la congelación homogénea de gotas de 5 microlitros sea unos 3–5 °C más alta que la de gotas de picolitros o nanolitros. Nota de la fuente: el mismo artículo añade que las gotas grandes se ven más influidas por la contaminación y se hielan a temperaturas mucho más cálidas que el límite homogéneo; el ítem dice «agua purísima» y sigue la nucleación homogénea, que da la misma dirección."
+        },
+        {
+          "id": "div-009-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se frena la congelación repentina cuando la mezcla llega a cero?",
+          "options": [
+            "Porque lo que se desprende al helarse recalienta el agua que queda.",
+            "Porque el hielo ya formado aísla al agua líquida del frío exterior.",
+            "Porque se acaba el agua líquida y ya no queda nada más que helar.",
+            "Porque la pared del recipiente impide que el frío siga entrando."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1933,
+          "sourceCharEnd": 2038,
+          "answerableWithoutText": false,
+          "notes": "La correcta pone el mecanismo con otras palabras («lo que se desprende», «recalienta»). Los cebos son explicaciones caseras: aislamiento, que se acabe el agua líquida (el texto dice que queda una papilla de hielo y agua líquida, así que el propio texto lo refuta) y la pared del recipiente. Segunda vuelta: el cebo del aire disuelto se podía defender como parte del fenómeno y se sustituyó por uno que el texto refuta; y se quitó «calor liberado» de los cebos de A-2 y B-2, que regalaba esta respuesta. Riesgo de filtro 1: quien sepa que la congelación libera calor la deduce sin leer (es el calor latente de la física de bachillerato)."
+        },
+        {
+          "id": "div-009-B-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, en una nube que mezcla cristales y gotitas, ¿qué relación hay entre unos y otras?",
+          "options": [
+            "Hay tantos cristales como gotitas, más o menos.",
+            "Hay muchísimos más cristales que gotitas.",
+            "Hay algo más de gotitas que de cristales.",
+            "Hay muchísimas más gotitas que cristales."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3513,
+          "sourceCharEnd": 3633,
+          "answerableWithoutText": false,
+          "notes": "Rehecho en la segunda vuelta. La versión anterior preguntaba «cuántas gotitas suele haber por cada cristal» con una cifra («entre cien mil y un millón») que ninguna fuente afirma como habitual: LibreTexts la da como requisito («on the order of 100,000:1 to 1,000,000:1»), Plymouth State solo dice que una nube mixta «may contain a million water droplets to every ice crystal» y Wikipedia (Wegener–Bergeron–Findeisen) no da cifra («if the number density of ice is small compared to liquid water, the ice crystals can grow large enough to fall»). Lo que las tres sostienen es cualitativo, y es lo que dice ahora el texto y lo que pregunta el ítem: pocos cristales y muchísimas gotitas. Los cebos son la relación invertida, la igualdad y una diferencia pequeña (el texto dice «muchísimas»). Riesgo de filtro 1: quien sepa que en una nube mixta hay muchas más gotitas que cristales acierta sin leer."
+        },
+        {
+          "id": "div-009-B-6",
+          "type": "RETENTION",
+          "stem": "En la primera parte del texto se habla de las gotitas que forman las nubes. ¿Cuánto mide de diámetro una de ellas?",
+          "options": [
+            "Unas ocho micras.",
+            "Unas veinte micras.",
+            "Unas sesenta micras.",
+            "Unos dos milímetros."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 301,
+          "sourceCharEnd": 389,
+          "answerableWithoutText": false,
+          "notes": "Las cifras son irregulares (8 y 60 micras y 2 milímetros frente a las 20 de la correcta): en la primera vuelta eran 2, 20 y 200 micras y 2 milímetros, una serie por potencias de diez. «Dos milímetros» es el tamaño de la gota de lluvia, que sale más adelante en el texto, así que es un cebo de texto. Sale de dos fuentes: UCAR («A typical cloud droplet is 20 microns in diameter») y LibreTexts (diez micras de radio). Ni «veinte» ni «micras» reaparecen en el último 20 %. El texto dice «muchas nubes» y no «las nubes»: no todas son de gotitas (los cirros y el yunque de una tormenta son de hielo) y veinte micras es el valor típico de UCAR, no un tamaño fijo."
+        },
+        {
+          "id": "div-009-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "Sobre las bebidas que se enfrían despacio en un congelador, ¿qué sostiene el texto?",
+          "options": [
+            "Las de gas se hielan antes que las que no llevan gas.",
+            "Las botellas de vidrio se enfrían más deprisa que las de plástico.",
+            "En el pasaje no aparece nada al respecto, ni en un solo momento.",
+            "Las que se guardan tumbadas se hielan antes que las que están de pie."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no menciona bebidas ni congeladores (comprobado sobre bebida, congelador, refresco, gas y botella). Es un ejemplo doméstico que un lector espera al hablar de agua bajo cero. Segunda vuelta: en la primera, los tres cebos eran la plantilla «Que no...» y uno («no se hielan hasta que alguien las abre») era el fenómeno real de la papilla de hielo (Wikipedia «Supercooling»), que podía defenderse como lo que dice el texto; y la correcta llevaba «abordaba» y «asunto», que no son vocabulario metalingüístico. Ahora los tres cebos son afirmaciones sobre bebidas que no son ningún fenómeno conocido (gas, botella, posición) y empiezan por «Las»; la correcta lleva solo vocabulario metalingüístico (pasaje, aparece, nada, al respecto, momento) y va en tercera posición; el enunciado va en presente. A-7 y C-7 usan otra forma."
+        }
+      ]
+    },
+    {
+      "variant": "C",
+      "questions": [
+        {
+          "id": "div-009-C-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, en la lluvia engelante, ¿dónde se enfrían las gotas hasta quedar por debajo de cero sin helarse?",
+          "options": [
+            "En una capa de aire helado que hay justo encima del suelo.",
+            "En la capa cálida, donde la nieve se derrite por completo.",
+            "En lo alto de la nube, rodeadas de cristales de hielo.",
+            "En el suelo, cuando chocan contra una superficie fría."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2499,
+          "sourceCharEnd": 2627,
+          "answerableWithoutText": false,
+          "notes": "Los cebos salen de la propia frase o de sus vecinas: la capa cálida es donde la nieve se derrite, el suelo es donde las gotas se hielan y lo alto de la nube es donde nacen los cristales. Riesgo de filtro 1: quien conozca la lluvia engelante la sabe. El texto describe la lluvia engelante «en su forma clásica»: Wikipedia («Freezing rain») recoge además un proceso de lluvia cálida sobreenfriada, sin nieve, que el NWS no menciona, y no dice cuál es más común. El enunciado lleva «Según el texto» porque la vía clásica es cierta pero no la única."
+        },
+        {
+          "id": "div-009-C-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué afirma el texto en su conjunto?",
+          "options": [
+            "Que el agua de las nubes se hiela sobre todo cuando el frío es muy intenso.",
+            "Que el agua se hiela menos por el frío que por encontrar dónde empezar a hacerlo.",
+            "Que el sobreenfriamiento se da sobre todo en los aviones y en las tormentas.",
+            "Que las bacterias de las hojas son la causa principal de que el agua se hiele."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Los tres cebos son medias verdades que el texto trae y que no son su idea: el frío intenso (las gotitas más puras aguantan mucho, pero no es lo que se sostiene), los aviones y las tormentas, que son los ejemplos, y las bacterias, que son uno de ellos. Segunda vuelta: se quitaron los absolutos («solo», «con o sin partículas», «no en los recipientes») y se igualó el alcance. La correcta repite la tesis de A-2 y B-2 con otras palabras: es inevitable en una idea principal, y se deja. Otra plantilla que A-2 y B-2."
+        },
+        {
+          "id": "div-009-C-3",
+          "type": "INFERENCE",
+          "stem": "Una noche la temperatura baja a tres grados bajo cero. Un frutal tiene las hojas cubiertas de Pseudomonas syringae y otro, idéntico, no. ¿En cuál es más probable que se forme hielo?",
+          "options": [
+            "En el que no lleva la bacteria, porque sin ella el agua de las hojas se enfría más deprisa.",
+            "En los dos por igual, porque tres grados bajo cero bastan para helar el agua de las hojas.",
+            "En el que no lleva la bacteria, porque esta protege a las hojas del frío.",
+            "En el que lleva la bacteria, porque a esa temperatura ya actúa y empieza a helar el agua."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2744,
+          "sourceCharEnd": 2900,
+          "answerableWithoutText": false,
+          "notes": "El texto da la temperatura desde la que algunas cepas inician el hielo (unos dos bajo cero) y que el agua limpia puede seguir líquida mucho más abajo; no dice qué pasa con dos árboles a tres bajo cero. Segunda vuelta: el enunciado decía «una de esas cepas», que ya sugería que nuclean el hielo, y ahora nombra la bacteria como la nombra el texto, sin decir qué hace. Los cebos ya no llevan absolutos («en ninguno», «toda el agua») ni repiten el cebo de la pureza de A-2: son el error de quien cree que sin bacterias el agua se enfría más deprisa, el de quien cree que a tres bajo cero se hiela todo por igual y el de quien cree que la bacteria protege. Los dos grados valen para las cepas más activas: Wikipedia da −1,8 °C como máximo y dice que son más comunes las cepas que nuclean más abajo, hasta −8 °C; Science Advances da ≈ −2 °C. Por eso el texto habla de «algunas cepas» y el ítem identifica la bacteria por la especie que cita el texto, sin más precisión. Riesgo de filtro 1: «las bacterias son las culpables» se acierta por sentido común."
+        },
+        {
+          "id": "div-009-C-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué, en una nube con cristales y gotitas, el vapor acaba en los cristales?",
+          "options": [
+            "Porque los cristales están más fríos que las gotitas y por eso atraen hacia sí el vapor del aire.",
+            "Porque las gotitas se congelan al tocar los cristales y les ceden entonces su agua líquida.",
+            "Porque con menos vapor el aire ya queda saturado sobre el hielo, y no sobre el agua líquida.",
+            "Porque las gotitas sueltan el vapor que tocan y los cristales, al ser sólidos, lo retienen."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3238,
+          "sourceCharEnd": 3314,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la única que compara el vapor necesario sobre hielo y sobre agua; los cebos son mecanismos que suenan físicos: los cristales más fríos, la congelación al contacto (otro proceso, el del granizo, que sale en el texto) y que los cristales retienen lo que las gotitas sueltan. En la primera vuelta un cebo llevaba «toda su agua líquida» (absoluto) y otro decía que el hielo pesa más (absurdo). Sale de Plymouth State («the saturation vapor pressure over a water surface is greater than that over an ice surface»; el vapor «must evaporate from the drop and flow toward the ice crystal») y de Wikipedia (WBF: «subsaturated environment for liquid water but a supersaturated environment for ice»). Riesgo de filtro 1: bajo; es un mecanismo poco conocido."
+        },
+        {
+          "id": "div-009-C-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿cómo es el hielo que forman sobre el ala las gotitas sobreenfriadas más pequeñas?",
+          "options": [
+            "Opaco y rugoso.",
+            "Transparente y rugoso.",
+            "Opaco y liso.",
+            "Transparente y liso."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2246,
+          "sourceCharEnd": 2343,
+          "answerableWithoutText": false,
+          "notes": "Las cuatro opciones son las cuatro combinaciones de opaco o transparente con rugoso o liso, de modo que cada atributo sale en dos opciones. En la primera vuelta «opaco y rugoso» y «transparente y liso» eran opuestos exactos y la correcta era la mitad de una pareja simétrica, y «macizo y pesado» y «fino y azulado» eran cebos absurdos que se descartaban sin leer. «Transparente» es el hielo de las gotitas mayores, la frase siguiente, y «liso» es la capa de hielo de la lluvia engelante: son cebos de texto usados en el sitio equivocado. Sale de tres fuentes: Transport Canada («Rime ice is formed when small, supercooled water droplets freeze rapidly on contact with a sub-zero surface»; el depósito es «rough and crystalline and opaque», y el hielo claro lo forman gotas mayores), EUMeTrain (el hielo opaco de piel rugosa se forma cuando las gotas se hielan deprisa al chocar; el claro, con gotas grandes) y AeroCorner (el opaco es blanco lechoso y quebradizo; el claro, de gotitas sobreenfriadas grandes)."
+        },
+        {
+          "id": "div-009-C-6",
+          "type": "RETENTION",
+          "stem": "Al hablar de las gotitas de las nubes, el texto dice que las más puras aguantan líquidas hasta cierta temperatura. ¿Cuántos grados bajo cero, más o menos?",
+          "options": [
+            "Unos quince.",
+            "Unos veinte.",
+            "Unos cuarenta.",
+            "Unos sesenta."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 451,
+          "sourceCharEnd": 515,
+          "answerableWithoutText": false,
+          "notes": "«Veinte» es el número de micras de dos frases antes, así que es un cebo de texto. Las demás cifras son irregulares (15 y 60) en vez de la progresión 10, 20, 40, 80 de la primera vuelta, y se evitan los valores entre 30 y 38 y alrededor de 48 porque las fuentes dan esos límites (−33 a −35, −37, −38 y −48,3). La cifra es aproximada porque las fuentes discrepan: cerca de cuarenta bajo cero en LibreTexts, Transport Canada y Science in School, 38 en un estudio con gotas de diez micras (Science Advances) y 37 en Wikipedia. Riesgo de filtro 1: «menos cuarenta» se acierta por familiaridad. «Cuarenta» no reaparece en el último 20 %."
+        },
+        {
+          "id": "div-009-C-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Cuál de estas afirmaciones sobre líquidos distintos del agua aparece en el texto?",
+          "options": [
+            "Los metales fundidos se sobreenfrían con más facilidad que el agua.",
+            "Los líquidos más densos son los que más se sobreenfrían.",
+            "El alcohol puede sobreenfriarse hasta temperaturas mucho más bajas.",
+            "Ninguna de las tres anteriores aparece en el texto en ningún momento."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto habla solo del agua (comprobado: no cita ningún líquido que no sea agua). Es lo que un lector espera al leer que el sobreenfriamiento es un comportamiento general. Segunda vuelta: en la primera, los tres cebos eran la plantilla «Que no...» y el enunciado iba en imperfecto; ahora es la forma clásica de la trampa (tres afirmaciones y «ninguna de las tres anteriores», docs/06 §3.1), con la correcta en última posición y solo vocabulario metalingüístico. Las tres afirmaciones son de otros líquidos y no chocan con ningún otro ítem. A-7 y B-7 usan otra forma."
+        }
+      ]
+    }
+  ]
+}

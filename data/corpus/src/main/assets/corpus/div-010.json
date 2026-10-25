@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-010",
+  "title": "Un cielo que debería brillar",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes de cada dato y las cifras descartadas por discrepancia están en fuentes/div-010.md. Redactado de nuevo, sin seguir ninguna fuente frase a frase: Wikipedia es CC BY-SA, que el esquema excluye (docs/06 §2.2).",
+  "text": "Basta observar el firmamento en una noche sin luna para advertir algo que rara vez llama la atención: entre las estrellas, el cielo es casi negro. En 1744, el astrónomo suizo Chéseaux ya se preguntaba por qué, con tantas estrellas, la noche no es una bóveda resplandeciente. Kepler había apuntado algo parecido en 1610, y la duda persistió durante siglos. Hacia 1823, el alemán Heinrich Olbers escribió un ensayo titulado «Sobre la transparencia del espacio». Hoy la cuestión lleva su nombre, aunque él no fue el primero en plantearla ni el que la resolvió. Su explicación fue que el polvo esparcido entre las estrellas absorbe la luz de las más remotas. Sonaba razonable, pero la termodinámica lo desmiente, porque la energía absorbida no desaparece: se transforma en calor. Con el tiempo, un polvo así se calentaría hasta emitir tanta radiación como los astros cuya luz tapaba.\n\nPara ver por qué ese remedio no basta, imagina un universo infinito, eterno y estático, es decir, que ni se expande ni se contrae, y con las estrellas repartidas de manera homogénea, o sea, por igual. En un universo así, cualquier línea de visión terminaría en la superficie de una estrella, igual que en un bosque infinito uno vería un tronco mire adonde mire. Cada estrella lejana nos envía poca luz, pero son tantas que conviene sumarla: imagina capas esféricas concéntricas, del mismo grosor, con la Tierra en el centro. Una estrella situada al doble de distancia que otra igual de luminosa se ve cuatro veces más débil. La capa lejana, en cambio, es mayor y aloja cuatro veces más estrellas, lo que compensa justo lo que cada una pierde de brillo, así que cada capa aporta la misma cantidad de luz, esté cerca o lejos. Como la luz de todas las capas se suma, cuantas más capas nos alcancen, más brillante será el firmamento. Y como el modelo carece de límite, las capas no se acaban: siempre hay otra más allá. Con capas infinitas, la noche entera brillaría como la superficie de una estrella, a miles de grados.\n\nSin embargo, el cielo real es oscuro, y entender por qué llevó siglos. En 1848, el escritor Edgar Allan Poe sugirió que la luz de las estrellas más remotas quizá aún no había tenido tiempo de llegar. La misma idea volvió a formularse más tarde con más rigor. En 1901, lord Kelvin la defendió con un planteamiento matemático. La luz no viaja al instante, y el universo tiene unos trece mil ochocientos millones de años, así que solo nos ha llegado la que salió hace menos tiempo que eso.\n\nAdemás, las primeras estrellas se encendieron unos cientos de millones de años después del big bang, y cada una brilla solo durante un tiempo limitado. Así, solo nos llega la luz de un número finito de astros, y no la de infinitas capas. Para esa luz estelar, los cálculos indican que la expansión del universo pesa menos que la edad finita.\n\nAun así, si seguimos una línea de visión hasta el límite de lo visible, no acabamos en una estrella, sino en la luz liberada poco después del big bang. Esa luz quedó libre en la llamada recombinación, cuando el universo se enfrió lo bastante para que los núcleos atómicos captaran electrones y formaran átomos. Todo ocurrió unos trescientos ochenta mil años después del big bang. Antes de ese momento, el universo era un plasma denso, y la luz no podía atravesarlo. En él, la luz chocaba sin cesar con las partículas cargadas y no podía viajar lejos. Desde entonces esa luz sigue llegando a nosotros desde todas las direcciones. Al soltarse, esa luz correspondía a unos tres mil grados sobre el cero absoluto; hoy, a casi tres grados. Ese enfriamiento tiene una causa clara. Al expandirse el universo, la longitud de onda de esa luz se ha estirado, y su temperatura ha bajado en la misma proporción. Por eso hoy llega en forma de microondas, invisibles para el ojo humano, y es el llamado fondo cósmico de microondas. La oscuridad nocturna, tan corriente, es así un indicio de que el universo no es, a la vez, infinito, eterno y estático.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-010-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué escritor propuso una explicación de la oscuridad del cielo que los científicos formalizaron después?",
+          "options": [
+            "Julio Verne",
+            "Edgar Allan Poe",
+            "Mary Shelley",
+            "Herbert George Wells"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2071,
+          "sourceCharEnd": 2199,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase de Poe. Los cuatro son escritores del siglo diecinueve o cercanos, de modo que ninguno delata por ser el único escritor entre científicos: hay que haber leído quién lo dijo. El enunciado no dice en qué consistía la explicación, para no regalar el A-2 (que la luz remota aún no ha llegado) ni citar el año, que es cebo del A-6. Riesgo de filtro 1: quien conozca «Eureka» de Poe acierta por oficio; el resto adivina entre cuatro."
+        },
+        {
+          "id": "div-010-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "Según el texto, ¿cuál es la causa principal de que el cielo de noche sea oscuro?",
+          "options": [
+            "Que hay muy pocas estrellas y casi todo el espacio que las separa está completamente vacío.",
+            "Que la expansión del universo hace desaparecer la luz de las estrellas remotas antes de que llegue.",
+            "Que el universo tiene una edad limitada y la luz de los astros más lejanos aún viaja hacia nosotros.",
+            "Que casi todas las estrellas ya se han agotado y solo quedan unas pocas encendidas en el cielo nocturno."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo, como corresponde al tipo. El enunciado dice «según el texto» y «causa principal» para que el cebo de la expansión no sea defendible: el texto dice que la expansión pesa menos que la edad finita, aunque las fuentes no reparten igual la jerarquía (véanse las observaciones). Cebo 1: la intuición de que hay pocas estrellas y espacio vacío, que la frase 2 desmiente («con tantas estrellas»); sustituye al polvo de Olbers, que era casi la respuesta de B-6 (quien hubiera visto A leía B-6 en la opción 1 de este ítem). Cebo 2: la expansión, con un error físico explícito («hace desaparecer» la luz, cuando lo que hace es desplazarla al rojo) y con un verbo distinto del de B-2 y C-2. Cebo 3: las estrellas que se agotan (que el texto cita como refuerzo, no como causa). Riesgo de filtro 1: la respuesta correcta es la que da hoy la cosmología, y un lector con cultura astronómica la elige sin leer."
+        },
+        {
+          "id": "div-010-A-3",
+          "type": "INFERENCE",
+          "stem": "Según el modelo de las capas, ¿cómo cambiaría el brillo del cielo, aún lejos de su tope, si nos llegara la luz del doble de capas?",
+          "options": [
+            "Casi no cambiaría, porque las capas nuevas están más lejos y aportan mucho menos luz.",
+            "Se duplicaría, porque cada capa nueva aporta tanta luz como cada una de las anteriores.",
+            "Se cuadruplicaría, porque el número de estrellas crece con el cuadrado de la distancia.",
+            "Se multiplicaría por ocho, porque el volumen que se abarca crece con el cubo de la distancia."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1705,
+          "sourceCharEnd": 1810,
+          "answerableWithoutText": false,
+          "notes": "El texto dice que cada capa aporta la misma luz (frase 13) y que la luz de todas las capas se suma (frase 14), pero no dice cuánto crece el brillo al doblar las capas: hay que juntar las dos cosas. Las cuatro opciones son cuatro factores (casi ninguno, dos, cuatro y ocho) con una razón de la misma forma, y cada cebo es un error coherente: «casi no cambiaría» es la intuición de que lo lejano aporta poco, que el texto desmonta; «se cuadruplicaría» usa el cuatro de las frases 12 y 13 (cuatro veces más estrellas al doble de distancia) sin descontar lo que cada una pierde de brillo, y «por ocho» hace lo mismo con el volumen. En la primera vuelta «quedaría igual» y «aumentaría poco» contradecían la premisa del enunciado y se descartaban por lógica (lectura a ciegas de la segunda vuelta), y «se cuadruplicaría» no venía con una razón que sonara a error verosímil. El enunciado ya no dice «todas del mismo grosor», que daba por hecho que cada capa aporta igual, y dice «aún lejos de su tope» porque la suma solo es proporcional mientras el cielo no llegue al brillo de una estrella (frases 10 y 16); no nombra a la estrella, para no regalar C-3. Riesgo de filtro 1: «se duplicaría» es la respuesta proporcional que daría casi cualquiera."
+        },
+        {
+          "id": "div-010-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué no podía viajar lejos la luz antes de la recombinación?",
+          "options": [
+            "Porque los átomos ya formados la absorbían casi toda a cada paso.",
+            "Porque la gravedad la mantenía atrapada cerca del lugar donde nacía.",
+            "Porque la expansión del universo la frenaba y la empujaba hacia atrás.",
+            "Porque chocaba sin cesar con partículas cargadas que la desviaban."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3297,
+          "sourceCharEnd": 3381,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo va en dos frases separadas: la anterior dice que el universo era un plasma denso y esta dice contra qué chocaba la luz. Los tres cebos son de la misma clase que la correcta (algo que frena la luz), y la segunda vuelta los cambió porque dos no respondían al «por qué no podía viajar lejos»: uno decía que aún no había estrellas y otro, un gas neutro, era absurdo. Cebo 1: los átomos, que el texto sitúa después (se forman en la recombinación) y aquí absorben antes de tiempo. Cebo 2: la gravedad como cárcel de la luz, verosímil para quien no conoce el plasma y que el texto no menciona. Cebo 3: la expansión, que el texto usa para estirar la onda y no para frenarla. El enunciado dice «antes de la recombinación», término que el texto define, y no «fondo cósmico» ni «antes de quedar libre», que daban por hecho lo que responde C-1. Riesgo de filtro 1: quien conozca la recombinación sabe que la luz rebotaba en electrones libres."
+        },
+        {
+          "id": "div-010-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cuánto tiempo después del big bang se formaron los primeros átomos?",
+          "options": [
+            "Unos treinta y ocho millones de años.",
+            "Unos tres millones ochocientos mil años.",
+            "Unos trescientos ochenta mil años.",
+            "Unos tres mil ochocientos años."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3142,
+          "sourceCharEnd": 3210,
+          "answerableWithoutText": false,
+          "notes": "Las cuatro cifras son la misma mantisa (3,8) en escalas distintas, de mayor a menor: treinta y ocho millones, tres millones ochocientos mil, trescientos ochenta mil y tres mil ochocientos. El enunciado pregunta por los primeros átomos y no por la luz que quedó libre: la primera vuelta decía «quedó libre la luz que hoy recibimos» y eso era casi la respuesta de C-1, que mide la retención a un día. El texto cuenta la formación de los átomos y la liberación de la luz como un solo momento (frases 26 y 27). Cifra confirmada en ESA (380.000 años, con los átomos formándose) y en NASA «The Universe» (380.000, recombinación, núcleos que capturan electrones); la NASA Webb da 240.000–300.000 años para la recombinación y una nota de clase de Ohio, 300.000, y no se usan (véanse las cifras descartadas). No se copia el giro «cientos de millones» del texto (primeras estrellas) para que este ítem no delate el B-5 ni al revés. Riesgo de filtro 1: los 380.000 años son una cifra de divulgación bastante conocida."
+        },
+        {
+          "id": "div-010-A-6",
+          "type": "RETENTION",
+          "stem": "En el primer párrafo se cuenta que un astrónomo suizo ya se preguntaba por qué la noche no es luminosa. ¿En qué año?",
+          "options": [
+            "1610",
+            "1744",
+            "1823",
+            "1848"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 147,
+          "sourceCharEnd": 274,
+          "answerableWithoutText": false,
+          "notes": "Los tres cebos son años que salen en el texto con otro protagonista: Kepler (1610, en el mismo párrafo), Olbers («hacia 1823», también en el primero) y Poe (1848, más adelante), así que hay que recordar qué año fue de quién. No aparece 1744 al final del texto. Riesgo de filtro 1: nulo en la práctica; nadie sabe sin leer cuándo escribió Chéseaux."
+        },
+        {
+          "id": "div-010-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el efecto de las luces de las ciudades en lo que se ve del cielo?",
+          "options": [
+            "Que de ese asunto no se decía ni se contaba nada en ningún momento.",
+            "Que hacían visibles más estrellas que en una noche de campo abierto.",
+            "Que solo cambiaban el aspecto del cielo durante los meses de invierno.",
+            "Que teñían de verde el cielo justo por encima de las calles vecinas."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto habla de por qué el cielo real es oscuro y no menciona en ningún sitio la iluminación artificial (comprobado sobre ciudad, luces, farolas, contaminación), que es lo primero que un lector espera de un texto sobre el cielo de noche. La segunda vuelta cambió los cebos: eran tres «Que no…» inventados y la correcta era la única que no afirmaba un hecho, lo que delataba la plantilla (lectura a ciegas). Ahora los tres cebos son afirmaciones positivas sobre el mismo asunto y falsas también en el mundo real (que las luces oculten las estrellas o tiñan de naranja el cielo es cierto, y un lector que sepa de contaminación lumínica lo habría preferido a «el texto no decía nada»), y las cuatro opciones empiezan por «Que» y miden casi lo mismo. La correcta ya no dice «el texto» ni «en absoluto»: era la única opción que nombraba el texto y llevaba un absoluto (lectura a ciegas), y el encargo pide que la correcta no lleve la palabra si los cebos no la llevan. No dicen nada del brillo del cielo ni de las estrellas visibles para no chocar con B-7 y C-7."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-010-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué físico defendió en 1901, con un planteamiento matemático, una idea que ya había esbozado un escritor?",
+          "options": [
+            "Lord Kelvin",
+            "Max Planck",
+            "Ernest Rutherford",
+            "Henri Poincaré"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2259,
+          "sourceCharEnd": 2324,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase de Kelvin. Los otros tres son físicos activos en 1901, para que la época no delate al único correcto. Riesgo de filtro 1: Kelvin es el más asociado a la edad de la Tierra y del Sol, y quien lo sepa puede acertar por afinidad; no por eso es respuesta de cultura general. El enunciado no nombra a Poe para no regalar el A-1, y ya no dice «medio siglo antes»: con la fecha de 1901 situaba al escritor hacia 1850, lo que descartaba a Wells (nacido en 1866) en el A-1, y el año 1848 sale además como cebo del A-6. Se dejan los cebos de la primera vuelta: sustituirlos por físicos que tratasen el tema habría creado respuestas defendibles."
+        },
+        {
+          "id": "div-010-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases resume mejor el texto?",
+          "options": [
+            "La noche es oscura porque las estrellas están repartidas de forma desigual y dejan grandes huecos en el cielo.",
+            "La noche es oscura porque las estrellas se agotan, y por eso ya casi no queda luz que ver desde la Tierra.",
+            "La noche es oscura porque el universo empezó en un momento dado y buena parte de la luz sigue en camino.",
+            "La noche es oscura porque el universo se expande, y esa expansión aleja las estrellas hasta apagarlas."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Las cuatro comparten la mitad que el texto deja clara (la noche es oscura) y difieren en el porqué, y ahora las cuatro tienen la misma longitud y la misma construcción, con una consecuencia igual de específica: la primera vuelta dejaba la correcta y el cebo de la expansión como las dos únicas elaboradas. La primera es una idea ajena al texto (estrellas mal repartidas), que se pone en lugar del polvo de Olbers para que el CAUSAL B-4 no la descarte de paso; la segunda exagera la muerte de las estrellas, que solo se cita como refuerzo; la cuarta convierte la expansión en causa principal y le añade un error físico explícito (aleja las estrellas «hasta apagarlas», cuando la luz se desplaza al rojo y no se apaga), de modo que su falsedad no depende de la jerarquía discutida entre expansión y edad finita (véanse las observaciones). Distinta plantilla que A-2 y C-2, que preguntan por lo que explica y por lo que enseña, pero la misma idea que A-2: véase el PENDIENTE de las observaciones."
+        },
+        {
+          "id": "div-010-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué relación hay entre la temperatura de la luz del fondo cósmico en la recombinación y la de hoy?",
+          "options": [
+            "La de entonces era unas tres veces mayor que la de hoy.",
+            "La de entonces era unas mil veces mayor que la de hoy.",
+            "La de hoy es unas tres mil veces mayor que la de entonces.",
+            "La de hoy es unas mil veces mayor que la de entonces."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3460,
+          "sourceCharEnd": 3565,
+          "answerableWithoutText": false,
+          "notes": "El texto da las dos temperaturas (unos tres mil grados al soltarse, casi tres hoy, ambos sobre el cero absoluto) pero no hace la división: 3000 entre algo menos de 3 (2,7 en ESA, 2,725 en Ohio) son unas 1100 veces, «unas mil» a este redondeo. Las cuatro opciones mezclan dos factores y dos sentidos: «unas tres veces» y «unas tres mil veces» son los dos números del texto usados sin dividir, y las que dicen que la temperatura de hoy es mayor invierten el sentido, de modo que ni el enunciado ni las opciones dan por hecho que la luz se enfrió. La primera vuelta preguntaba «cuántas veces mayor es hoy la longitud de onda» y ese «mayor» era la mitad de la correcta de C-4 («alargó sus ondas»); un enunciado con «más caliente» le habría insinuado a C-3 un cielo brillante y a C-4 el «rebajó su temperatura». El enunciado tampoco dice «cuando quedó libre», la premisa de C-1, sino «en la recombinación», término que define el texto y que C-3 usa también en el suyo. El ítem sale de una sola frase, la 31, y no necesita la 33, que es la evidencia de C-4. Riesgo de filtro 1: quien recuerde que el universo se ha expandido unas 1100 veces desde entonces acierta sin leer, pero es un dato poco conocido."
+        },
+        {
+          "id": "div-010-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué acabaría brillando algo que absorbiera la luz de las estrellas lejanas?",
+          "options": [
+            "Porque reflejaría hacia nosotros la luz de las estrellas lejanas en todas las direcciones.",
+            "Porque, al absorberla, emitiría luz de otro color sin llegar a calentarse nunca.",
+            "Porque, al absorberla, se haría tan denso que su propia gravedad lo encendería como a una estrella.",
+            "Porque lo absorbido no desaparece: lo calienta y acaba emitiendo tanta luz como recibe."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 776,
+          "sourceCharEnd": 879,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo va en dos frases separadas: la primera dice que la energía absorbida no desaparece y se convierte en calor; la segunda, que el polvo se calentaría hasta emitir tanta radiación como las estrellas que tapaba. El enunciado dice «algo» y la correcta «lo absorbido»: la primera vuelta decía «un material», que apuntaba al polvo de B-6, y el enunciado no dice que la explicación falle (el texto lo dice, pero afirmarlo aquí eliminaría de paso el cebo del polvo en C-4, en una medida con los tres conjuntos). Las cuatro opciones son ahora de longitud parecida: la correcta era la más larga y la única con dos puntos y una razón completa, mientras los cebos eran cortos y disparatados (lectura a ciegas). Los cebos son consecuencias físicas verosímiles que el texto no da: el reflejo, el cambio de color sin calor y una gravedad que enciende, que sustituye al traspaso de luz a las estrellas cercanas, que nadie tomaba en serio. Riesgo de filtro 1: el argumento de la reemisión es el clásico y lo conoce quien haya visto la paradoja, y por conservación de la energía se llega a él sin haberlo leído."
+        },
+        {
+          "id": "div-010-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cuánto tiempo pasó desde el big bang hasta que se encendieron las primeras estrellas?",
+          "options": [
+            "Unos ocho mil millones de años.",
+            "Unos tres mil millones de años.",
+            "Unos cientos de millones de años.",
+            "Unos pocos millones de años."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2496,
+          "sourceCharEnd": 2587,
+          "answerableWithoutText": false,
+          "notes": "Cuatro escalas de tiempo, de mayor a menor. Los dos cebos grandes son posibles pero falsos (el de ocho mil millones sustituye a uno de trescientos mil millones, que superaba la edad del universo y se descartaba solo); «unos pocos millones» queda por debajo de cualquier estimación. La primera vuelta ofrecía «unos cientos de miles de años», que es la respuesta de A-5 (la formación de los átomos), y quien hubiera visto A la descartaba: se evitan las cifras que coinciden con las de otro ítem. Confirmado en NASA Webb (200–400 millones de años) y en BBC Sky at Night («unos cientos de millones»); otras estimaciones dan 100 millones, y por eso el texto dice solo «unos cientos». Riesgo de filtro 1: quien sepa que las primeras estrellas son posteriores al fondo cósmico descarta los cebos de miles."
+        },
+        {
+          "id": "div-010-B-6",
+          "type": "RETENTION",
+          "stem": "En el primer párrafo se explica qué creía Olbers que absorbía la luz de las estrellas más remotas. ¿Qué era, según él?",
+          "options": [
+            "El polvo que hay flotando entre las estrellas.",
+            "Cuerpos oscuros que se interponen, como planetas.",
+            "Un éter invisible que llenaría todo el espacio.",
+            "Las propias estrellas, que se tapan unas a otras."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 558,
+          "sourceCharEnd": 654,
+          "answerableWithoutText": false,
+          "notes": "Cuatro obstáculos verosímiles: los cuerpos opacos son otra solución histórica y no la de Olbers; el éter es una sustancia invisible que se suponía que llenaba el espacio (sustituye a una atmósfera alrededor de la Tierra, tan poco verosímil que dejaba el polvo como única opción y el ítem se acertaba por descarte); y las estrellas que se tapan entre sí son la intuición ingenua del propio problema. Se evita el gas, que algunas fuentes citan junto al polvo como parte de la idea de Olbers. «Polvo» no vuelve a salir en el último 20 % del texto. El enunciado no dice «polvo», y el CAUSAL B-4 tampoco, para que un ítem no regale el otro. Las fuentes no coinciden del todo en qué creía Olbers (véase «Datos con una sola fuente»)."
+        },
+        {
+          "id": "div-010-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué se contaba en el texto sobre cuántas estrellas se distinguen a simple vista en una noche despejada?",
+          "options": [
+            "Que llegaban a distinguirse varios millones de ellas a la vez.",
+            "Que de eso no se hablaba ni se mencionaba, ni siquiera de pasada.",
+            "Que apenas se distinguía una docena de ellas a la vez.",
+            "Que solo se veían las de la constelación más brillante."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto habla de estrellas en general y de «tantas estrellas», pero no da ninguna cifra de las visibles (comprobado sobre miles, simple vista, contar y despejada). Es lo primero que se espera de una introducción sobre el cielo nocturno. Los tres cebos son afirmaciones positivas y falsas en el mundo real (la segunda vuelta quitó «no pasaban de unos pocos miles», que es cierto y competía con la correcta), sin cifras que coincidan con las de otros ítems. Molde distinto del de A-7 y del de C-7, y enunciado distinto («se contaba», «afirmaba», «decía»). La correcta ya no dice «el pasaje», que ningún cebo llevaba."
+        }
+      ]
+    },
+    {
+      "variant": "C",
+      "questions": [
+        {
+          "id": "div-010-C-1",
+          "type": "LITERAL",
+          "stem": "En el universo real, ¿con qué se topa una línea de visión que se prolonga hasta el límite de lo visible?",
+          "options": [
+            "Con la superficie de otra estrella, todavía más lejana.",
+            "Con el lugar exacto del big bang, situado en el centro del universo.",
+            "Con el borde del universo, más allá del cual ya no hay nada.",
+            "Con la luz más antigua, surgida poco después del big bang."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2831,
+          "sourceCharEnd": 2982,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase que contrapone el modelo infinito (acaba en una estrella) al universo real (acaba en luz antigua). Cebo 1: la respuesta del modelo, que el texto descarta. Cebo 2: la idea corriente de que el big bang ocurrió en un punto central, que el texto no dice y que nombra el big bang como la correcta, para que solo la correcta no lo nombre. Cebo 3: el borde del universo, con un «no hay nada» detrás. La primera vuelta ofrecía una nube de gas que lo absorbe todo y un vacío sin luz, dos cebos absurdos frente a una correcta que era la única específica (lectura a ciegas), y su correcta decía «la luz que se soltó tras el big bang», casi el enunciado de A-5 y B-3 de entonces; ni A-5, ni A-4 ni B-3 dicen ya que la luz quedó libre. Riesgo de filtro 1: el «resplandor del big bang» es imagen de divulgación; quien la conozca acierta sin leer."
+        },
+        {
+          "id": "div-010-C-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué enseña la oscuridad del cielo nocturno sobre el universo?",
+          "options": [
+            "Que no puede ser eterno, infinito y estático al mismo tiempo, como suponía el modelo.",
+            "Que es infinito, pero sus estrellas están tan separadas que no llegan a verse todas.",
+            "Que está lleno de una materia que absorbe la luz de las estrellas más remotas.",
+            "Que se contrae desde hace siglos y sus estrellas se van juntando en el centro."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. La correcta es la conclusión con la que cierra el texto, dicha con otras palabras: el universo no puede ser, a la vez, infinito, eterno y estático. Es la conclusión estricta de la paradoja (Ohio State) y no la más fuerte, «tuvo un comienzo y por tanto no ha existido eternamente», que un lector informado podía objetar: el modelo de estado estacionario, hoy descartado por otras pruebas, escapa de ella con un universo eterno cuya expansión oscurece el cielo. Se quitó «pues alguna falla», la frase floja que hacía de la correcta la única con estructura de conclusión (lectura a ciegas). Cebo 1: infinito con estrellas separadas (el texto dice que aun así el modelo infinito daría un cielo brillante); cebo 2: una materia que absorbe la luz, que es el polvo de Olbers sin la palabra; cebo 3: un universo que se contrae, una tesis claramente falsa, que sustituye a la expansión que apaga la luz, defendible porque la expansión sí interviene. Plantilla distinta de A-2 y B-2. Riesgo de filtro 1: es la conclusión estándar de la paradoja."
+        },
+        {
+          "id": "div-010-C-3",
+          "type": "INFERENCE",
+          "stem": "Imagina a un observador presente durante la llamada recombinación. ¿Cómo habría visto el cielo?",
+          "options": [
+            "Casi negro, porque todavía no había estrellas que iluminaran el cielo.",
+            "Oscuro, salvo por unas pocas estrellas jóvenes y muy brillantes.",
+            "Muy luminoso en todas direcciones, con un brillo que cubría el cielo entero.",
+            "Tenue y uniforme, con un resplandor mucho más débil que el de una estrella común."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1897,
+          "sourceCharEnd": 1998,
+          "answerableWithoutText": false,
+          "notes": "El texto dice que un cielo lleno hasta el fondo de estrellas brillaría como la superficie de una estrella, a miles de grados, y que la luz del fondo correspondía al soltarse a unos tres mil grados, pero no dice que ese cielo era brillante: hay que enlazar las dos cifras. El enunciado se apoya en el término «recombinación», que el texto define, y no en «quedó libre» ni en «fondo cósmico», para no regalar C-1 ni C-4. Los tres cebos son ahora coherentes y de la misma forma que la correcta: el cielo negro porque aún no había estrellas (una inferencia que parece de texto, las primeras estrellas llegan mucho después, y es falsa porque la luz ya llenaba el cielo), unas pocas estrellas jóvenes (el texto las sitúa después) y un resplandor tenue, que contradice los tres mil grados. La primera vuelta tenía cebos incoherentes («unos pocos grados» de resplandor, estrellas que se veían cuando aún no existían) y una correcta con la imagen del texto, «como una estrella fría». Riesgo de filtro 1: quien sepa que el universo primitivo era una bola caliente elige «muy luminoso» sin leer."
+        },
+        {
+          "id": "div-010-C-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el fondo cósmico se recibe hoy como microondas?",
+          "options": [
+            "Porque el movimiento de la Tierra alarga las ondas que llegan hasta nosotros.",
+            "Porque el universo se ha expandido, y eso ha ido alargando sus ondas por el camino.",
+            "Porque el polvo que atravesó le fue quitando energía y alargó sus ondas.",
+            "Porque las estrellas que la emitieron eran tan frías que solo producían ondas largas."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3606,
+          "sourceCharEnd": 3730,
+          "answerableWithoutText": false,
+          "notes": "El mecanismo va en dos frases separadas: una dice que hay un enfriamiento con causa clara y esta dice que la expansión estiró la onda. Los cuatro hablan de ondas, para que «ondas» no delate a la correcta. La correcta ya no añade «y rebajó su temperatura», la otra mitad de la frase de la evidencia: B-3 pregunta ahora por la razón de temperaturas, y su enunciado daba por hecho que la temperatura baja. Los cebos son causas físicas verosímiles y sin relación con la expansión, que sustituyen al polvo que absorbe las ondas cortas y a la atmósfera que las filtra, causas inventadas: el movimiento de la Tierra (un corrimiento Doppler que existe pero es minúsculo), el polvo que enfría al quitar energía (el texto lo trata como absorbente de luz, no de ondas) y las estrellas frías, que el texto sitúa mucho después. El enunciado no añade «y no como luz visible», que insinuaba un cielo brillante y le regalaba la correcta a C-3. Riesgo de filtro 1: el corrimiento al rojo cósmico es cultura general de divulgación."
+        },
+        {
+          "id": "div-010-C-5",
+          "type": "DETAIL",
+          "stem": "¿Con qué imagen cotidiana ilustra el texto lo que encontraría una mirada lanzada en cualquier dirección del modelo infinito?",
+          "options": [
+            "Con una multitud sin fin, donde toda mirada acaba en un rostro.",
+            "Con un mar sin orillas, donde toda mirada acaba en una ola.",
+            "Con una ciudad sin fin, donde toda mirada acaba en un edificio.",
+            "Con un bosque sin fin, donde toda mirada acaba en un tronco."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1173,
+          "sourceCharEnd": 1241,
+          "answerableWithoutText": false,
+          "notes": "Es la comparación del texto (no un hecho de las fuentes, aunque la usan The Conversation y la Wikipedia alemana; la frase se reescribió en la segunda vuelta porque era casi una traducción de la de The Conversation). El enunciado no dice que la mirada acabe en una estrella, para no regalar el cebo de C-1 que lo dice. Los tres cebos siguen la misma forma, con imágenes en las que también toda mirada acaba en algo, para que la estructura no delate a la correcta. La pared de espejos, que era la menos natural de las tres, se cambió por una ciudad sin fin, para que ninguna imagen sea más natural que otra. Riesgo de filtro 1: el bosque es la imagen más repetida al explicar la paradoja; quien la conozca acierta sin leer, pero la multitud es igual de natural para quien no. Sustituye a una pregunta sobre «cuatro veces más débil», que se descartó por ser la ley del inverso del cuadrado y acertarse con física de secundaria."
+        },
+        {
+          "id": "div-010-C-6",
+          "type": "RETENTION",
+          "stem": "En el primer párrafo se menciona un ensayo de Olbers. ¿Cómo se titulaba?",
+          "options": [
+            "«Sobre la distancia de las estrellas fijas»",
+            "«Sobre la transparencia del espacio»",
+            "«Sobre el brillo del cielo nocturno»",
+            "«Sobre la naturaleza de la luz estelar»"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 356,
+          "sourceCharEnd": 459,
+          "answerableWithoutText": false,
+          "notes": "Cuatro títulos con la misma forma. El título es la traducción del alemán «Ueber die Durchsichtigkeit des Weltraums», que Linda Hall y la Wikipedia alemana dan igual. «Transparencia» y «espacio» no vuelven a salir al final del texto. El enunciado no dice el año, para que el A-6, que ofrece 1823 como cebo, no se lo regale. El texto dice «hacia 1823» y «escribió» porque las fuentes no coinciden en el año de publicación (1823 o 1826, véase «Cifras descartadas»); el ítem no lo pregunta."
+        },
+        {
+          "id": "div-010-C-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué afirmaba el pasaje sobre el brillo que aporta la Vía Láctea al cielo nocturno?",
+          "options": [
+            "Que igualaba el brillo de una vela a pocos pasos de quien la miraba.",
+            "Que cambiaba de color a lo largo de la noche y de las estaciones.",
+            "Que no se afirmaba ni se indicaba nada al respecto en ningún momento.",
+            "Que bastaba para leer un libro a su luz en un lugar bien oscuro."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no nombra nuestra galaxia ni su luz en ningún sitio (comprobado sobre Vía, Láctea, galaxia y brillo de la banda) y es un asunto que un lector espera al leer sobre el cielo de noche. Los tres cebos son afirmaciones positivas y claramente falsas sobre lo mismo; la segunda vuelta quitó «no bastaba para iluminar el cielo entero», que era cierto y natural y competía con la correcta, y la comparación con el fondo de microondas, que era incongruente. Ningún cebo nombra la luna, que el texto sí cita en su primera frase («una noche sin luna»). Molde distinto del de A-7 y del de B-7. La correcta ya no dice «el fragmento», que ningún cebo llevaba."
+        }
+      ]
+    }
+  ]
+}

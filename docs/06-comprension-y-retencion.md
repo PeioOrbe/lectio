@@ -263,6 +263,7 @@ Para el trabajo que sí es humano, la herramienta prepara dos hojas sin decidir 
 1.080 ítems bien escritos son **muchas horas de trabajo**. (Versiones anteriores de este documento decían 360: contaban 6 preguntas por texto y olvidaban las tres variantes.) Estrategia realista por fases:
 
 - **Fase 3 (MVP):** 12 textos × 2 variantes × (6 preguntas + 1 trampa) = **168 ítems escritos, de los que 144 puntúan**. Las 24 trampas hay que escribirlas y revisarlas como las demás —en el piloto de dos textos, cinco de los veintiocho hallazgos fueron suyos, y dos de ellos para descartar el ítem entero—, así que el plan de la fase las cuenta. Suficiente para la línea base y las primeras sesiones.
+- **Ampliación, 25-10-2026 (doc. 09 G932):** los trece textos de divulgación escritos a partir de Wikipedia con `docs/corpus/encargo-redaccion.md` —`div-006` a `div-018`; de `div-007` a `div-016` con la variante C— entran en el APK como borradores, **calidad B**, para entrenar con ellos: **25 textos y 60 conjuntos** empaquetados. Sin la firma de A5 no valen para una medida comparable, y un texto con el que se entrene ya no valdrá aunque la tenga (abajo): los que se lean al entrenar salen de la reserva de los experimentos.
 - **Fase 5:** ampliar a 30 textos, priorizando los géneros que el usuario más usa.
 - **Fase 8:** completar 60 textos, cuando ya se sepa qué géneros importan.
 

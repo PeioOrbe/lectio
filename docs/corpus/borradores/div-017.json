@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-017",
+  "title": "Las plantas CAM: la fotosíntesis que espera a la noche",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo barato (piloto del 27-09-2026): cada frase sale de hechos de un dossier con cita literal de Wikipedia en español y en inglés, en su revisión fija. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-017.md.",
+  "text": "Los cactus y otras plantas de zonas secas utilizan el metabolismo CAM, una estrategia especial de fotosíntesis. Las plantas comunes, llamadas C3, pierden hasta el noventa y siete por ciento del agua absorbida por transpiración. La mayoría de las plantas capta dióxido de carbono durante el día, pero las plantas CAM lo hacen de noche. Las plantas CAM se distinguen porque separan en el tiempo la absorción y la fijación del carbono. Esta separación temporal es característica del metabolismo CAM. Las plantas C3, en cambio, realizan la absorción y la fijación del carbono simultáneamente durante el día. Además, en las plantas CAM los estomas permanecen cerrados durante el día, lo que reduce la pérdida de agua.\n\nMientras que el resto de las plantas fotosintetiza bajo el sol, las CAM abren sus estomas durante la noche. En esas horas oscuras, la enzima PEP-carboxilasa fija el dióxido de carbono en ácido fosfoenolpirúvico. El carbono capturado de esta manera se transforma en ácido málico y se acumula en las vacuolas celulares. El ácido málico es la forma química en la que el carbono nocturno se almacena en las vacuolas. Trasladar ese ácido hasta las vacuolas exige transporte activo, un proceso que consume energía en forma de ATP. Esta misma enzima actúa de manera específica durante la noche, cuando los estomas están abiertos. Sin ese gasto energético, el ácido málico no podría llegar hasta el interior de las vacuolas. Este mecanismo permite que la planta mantenga cerrados sus estomas durante el día.\n\nEsas vacuolas llegan a almacenar concentraciones de malato de hasta cero coma dos moles por litro. Semejante cantidad de ácido hace que el pH interno de la vacuola baje hasta un valor cercano a tres. El malato se guarda en su forma protonada, como ácido málico, porque así su efecto osmótico resulta menor. Esta acumulación de ácido convierte a la vacuola en un auténtico depósito temporal de carbono. De esta manera, el carbono fijado durante la noche queda retenido de forma segura hasta el amanecer. Con la llegada del día, ese equilibrio ácido empieza a modificarse dentro de la propia vacuola.\n\nEl pH sube entonces desde alrededor de tres hasta valores de entre siete coma cinco y ocho, ya de día. Ese cambio permite que el malato almacenado se libere desde las vacuolas hacia el resto de la célula. Al mismo tiempo, el dióxido de carbono queda disponible para incorporarse al ciclo de Calvin. Ese carbono liberado entra en el ciclo de Calvin y se transforma en monosacáridos, como glucosa y fructosa. De este modo, la planta obtiene azúcar sin haber tenido que abrir jamás sus estomas bajo el sol. Esos monosacáridos son el resultado final de un proceso que había comenzado horas antes, en la oscuridad. La liberación del malato almacenado durante la noche es esencial para la fotosíntesis diurna.\n\nEste mecanismo —lejos de haber surgido una sola vez— evolucionó de manera convergente en varios linajes vegetales. En muchas especies, el metabolismo «CAM» se mantiene siempre activo, sin depender de las condiciones ambientales del momento. Ese cierre estomático diurno, presente en todas ellas, sigue siendo clave para evitar la pérdida de agua. Se calcula que este metabolismo aparece en más de dieciséis mil especies, entre el seis y el ocho por ciento. Esa cifra convierte al metabolismo CAM en una de las estrategias fotosintéticas más extendidas entre las plantas vasculares. Entre los cactus, el noventa y nueve por ciento de las especies conocidas recurre a este sistema. Es decir, se trata de miles de especies de plantas vasculares. De esta manera, el metabolismo CAM representa una solución compartida por plantas en ambientes secos.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-017-A-1",
+          "type": "RETENTION",
+          "stem": "El texto explicaba, cerca del comienzo, que la mayoría de las plantas capta el dióxido de carbono durante el día. ¿Y las plantas CAM, según se leía ahí?",
+          "options": [
+            "De noche, de forma opuesta a la mayoría de estas",
+            "Durante el día, igual que la mayoría de las plantas",
+            "Al amanecer, antes que el resto de las plantas",
+            "En un momento intermedio, entre el día y la noche"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 228,
+          "sourceCharEnd": 334,
+          "answerableWithoutText": false,
+          "notes": "La frase 3 dice que la mayoría capta CO2 de día y las CAM de noche; los cebos invierten el momento, inventan otro (amanecer) o niegan que haya un patrón fijo, contradiciendo el texto."
+        },
+        {
+          "id": "div-017-A-2",
+          "type": "CAUSAL",
+          "stem": "¿En qué se convierte el carbono capturado durante la noche y dónde queda guardado, según el texto?",
+          "options": [
+            "Se transforma en glucosa, sin pasar por las vacuolas",
+            "Pasa a ser ácido málico, que se guarda en las vacuolas",
+            "Pasa a ser ácido cítrico y se guarda en el citoplasma",
+            "Se libera de inmediato hacia el ciclo de Calvin"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 926,
+          "sourceCharEnd": 1031,
+          "answerableWithoutText": false,
+          "notes": "La frase 10 indica que el carbono se transforma en ácido málico y se acumula en las vacuolas; los cebos inventan otro ácido, otro compartimento o un destino inmediato que el texto no menciona ahí."
+        },
+        {
+          "id": "div-017-A-3",
+          "type": "INFERENCE",
+          "stem": "Según lo que cuenta el texto sobre cómo llega el ácido málico hasta el interior de las vacuolas, ¿qué se puede deducir sobre la dirección de ese transporte?",
+          "options": [
+            "Que el ácido málico se traslada siguiendo un gradiente favorable de concentración",
+            "Que el transporte se detiene en cuanto el pH interno baja demasiado",
+            "Que el ácido málico se traslada en contra de su propio gradiente de concentración",
+            "Que la energía consumida proviene directamente de la luz solar nocturna"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1337,
+          "sourceCharEnd": 1430,
+          "answerableWithoutText": false,
+          "notes": "Combinando la frase 14 (el transporte exige energía) con los datos posteriores sobre la alta concentración de malato, se infiere que el transporte va contra gradiente; los cebos proponen lo contrario, un mecanismo de parada inventado o un origen energético lumínico imposible de noche."
+        },
+        {
+          "id": "div-017-A-4",
+          "type": "LITERAL",
+          "stem": "El texto señala que el pH de la vacuola sube desde alrededor de tres hasta valores de entre siete coma cinco y ocho al llegar el día. ¿Qué consecuencia tiene ese cambio sobre el malato almacenado, según el texto?",
+          "options": [
+            "Que el malato se transforme de inmediato en glucosa en la vacuola",
+            "Que el pH de la vacuola vuelva a bajar y retenga el malato",
+            "Que los estomas se abran para dejar salir el malato afuera",
+            "Que el malato almacenado salga de la vacuola hacia el citoplasma"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2218,
+          "sourceCharEnd": 2319,
+          "answerableWithoutText": false,
+          "notes": "La frase 23 dice literalmente que el cambio de pH permite que el malato salga de las vacuolas hacia el resto de la célula; los cebos inventan una transformación directa en glucosa, una bajada de pH o una apertura estomática no mencionadas en ese punto."
+        },
+        {
+          "id": "div-017-A-5",
+          "type": "DETAIL",
+          "stem": "¿En cuántas especies se calcula que aparece el metabolismo CAM, según el texto?",
+          "options": [
+            "En más de dieciséis mil especies vegetales",
+            "En más de seis mil especies vegetales",
+            "En cerca de ocho mil especies vegetales",
+            "En más de dieciséis millones de especies"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3167,
+          "sourceCharEnd": 3276,
+          "answerableWithoutText": false,
+          "notes": "El dato exacto aparece en la frase 32; los cebos alteran la cifra o exageran la magnitud usando millones en vez de miles."
+        },
+        {
+          "id": "div-017-A-6",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea principal que recorre todo el texto?",
+          "options": [
+            "Que el metabolismo CAM sustituye por completo a la fotosíntesis común en zonas húmedas",
+            "Que las plantas CAM ahorran agua fijando el carbono de noche y liberándolo de día",
+            "Que el ciclo de Calvin solo ocurre en las plantas CAM y no en las demás",
+            "Que la fotosíntesis CAM depende exclusivamente de la luz solar nocturna"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "La idea central es que el metabolismo CAM ahorra agua separando en el tiempo la fijación nocturna y el uso diurno del carbono; los cebos exageran la sustitución, restringen el ciclo de Calvin o inventan una dependencia lumínica nocturna."
+        },
+        {
+          "id": "div-017-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué dice el texto sobre el continente en el que se originó geográficamente el metabolismo CAM?",
+          "options": [
+            "Que no fue en Asia, sino en América, donde se originó",
+            "Que no surgió en zonas secas, sino en pantanos",
+            "Que el texto no menciona nada en absoluto al respecto",
+            "Que no se dio primero en desiertos, sino en selvas"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice nada sobre el continente de origen geográfico del metabolismo CAM; los cebos proponen un continente, un hábitat de origen y una región concretos que el texto nunca afirma."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-017-B-1",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se explicaba que, mientras el resto realiza la fotosíntesis de día, ¿qué hacían las CAM durante la noche, según se leía ahí?",
+          "options": [
+            "Abren sus poros foliares de noche, al contrario que el resto",
+            "Cierran sus poros foliares durante la noche, igual que el resto",
+            "Los abren solo al mediodía, cuando más calienta el sol",
+            "Los mantienen abiertos durante todo el día, sin cerrarlos nunca"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 714,
+          "sourceCharEnd": 821,
+          "answerableWithoutText": false,
+          "notes": "El texto explica al comienzo que las CAM abren sus poros foliares de noche, al contrario que el resto que lo hace de día; los cebos invierten la situación, inventan otro momento o afirman apertura permanente."
+        },
+        {
+          "id": "div-017-B-2",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el traslado del ácido málico hasta las vacuolas exige energía, según el texto?",
+          "options": [
+            "Porque el ácido se mueve por simple difusión pasiva",
+            "Porque se trata de un transporte activo que consume ATP",
+            "Porque las vacuolas producen su propio ATP internamente",
+            "Porque el ácido reacciona con el oxígeno durante el traslado"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1127,
+          "sourceCharEnd": 1238,
+          "answerableWithoutText": false,
+          "notes": "La frase 12 explica que el traslado exige transporte activo que consume ATP; los cebos proponen difusión pasiva, producción interna de ATP o una reacción química no mencionada."
+        },
+        {
+          "id": "div-017-B-3",
+          "type": "INFERENCE",
+          "stem": "Según lo que el texto explica sobre el destino del malato acumulado durante la noche, ¿qué le pasaría a la planta si ese malato nunca saliera de la vacuola?",
+          "options": [
+            "Que el carbono se perdería en forma de dióxido de carbono gaseoso",
+            "Que la vacuola se rompería por el exceso de presión osmótica",
+            "Que la planta no podría usar ese carbono en la fotosíntesis diurna",
+            "Que el ácido málico se convertiría directamente en glucosa dentro de la vacuola"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1822,
+          "sourceCharEnd": 1916,
+          "answerableWithoutText": false,
+          "notes": "Combinando la frase 19 (depósito temporal) con el uso diurno del carbono descrito después en el ciclo de Calvin, se infiere que sin liberarlo la planta no podría fotosintetizar de día; los cebos inventan una pérdida gaseosa, una rotura física o una transformación directa en la vacuola."
+        },
+        {
+          "id": "div-017-B-4",
+          "type": "LITERAL",
+          "stem": "¿Qué ocurre con el carbono liberado desde las vacuolas, según el texto?",
+          "options": [
+            "Se libera directamente al aire en forma de gas",
+            "Entra en el ciclo de Krebs y se convierte en ácidos grasos",
+            "Se acumula de nuevo en las vacuolas para la noche siguiente",
+            "Entra en el ciclo de Calvin y forma azúcares como glucosa"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2414,
+          "sourceCharEnd": 2521,
+          "answerableWithoutText": false,
+          "notes": "La frase 25 dice que el carbono liberado entra en el ciclo de Calvin y se transforma en azúcares como glucosa; los cebos inventan una liberación gaseosa, el ciclo de Krebs con grasas o un reingreso a las vacuolas."
+        },
+        {
+          "id": "div-017-B-5",
+          "type": "DETAIL",
+          "stem": "¿A qué tipo de plantas pertenecen las miles de especies con metabolismo CAM, según el texto?",
+          "options": [
+            "A especies de plantas vasculares, según indica el texto",
+            "A especies de plantas acuáticas exclusivamente",
+            "A especies de algas marinas de gran tamaño",
+            "A especies de plantas no vasculares, como los musgos"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3500,
+          "sourceCharEnd": 3562,
+          "answerableWithoutText": false,
+          "notes": "La frase 35 aclara que se trata de plantas vasculares; los cebos inventan otros grupos que el texto no asocia al metabolismo CAM."
+        },
+        {
+          "id": "div-017-B-6",
+          "type": "MAIN_IDEA",
+          "stem": "El texto explica primero cómo el pH y el malato permiten que los estomas permanezcan cerrados durante el día, y más adelante señala que miles de especies comparten este metabolismo en ambientes secos. ¿Qué relación hay entre ambas partes?",
+          "options": [
+            "Que ambos apartados tratan asuntos distintos y no relacionados entre ellos",
+            "Que ese ahorro de agua explica su éxito evolutivo en miles de especies",
+            "Que el segundo contradice lo explicado sobre el metabolismo en el primero",
+            "Que el dato final resume simplemente lo dicho sobre el pH y la vacuola"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El detalle bioquímico sobre el malato y el pH sirve de base para explicar por qué el metabolismo CAM resultó una estrategia exitosa y extendida; los cebos afirman que las partes no se relacionan, se contradicen, o que una es un mero resumen de la otra."
+        },
+        {
+          "id": "div-017-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "Sobre el momento o la autoría del descubrimiento del metabolismo CAM, ¿cuál de estas afirmaciones refleja lo que aparece en el pasaje?",
+          "options": [
+            "Que no se descubrió en el siglo veinte, sino en el diecinueve",
+            "Que no lo descubrió un botánico, sino un químico industrial",
+            "Que en el pasaje no aparece ninguna fecha concreta al respecto",
+            "Que no se identificó en Europa, sino en América del Sur"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El pasaje no da ninguna fecha ni dato sobre cuándo o quién descubrió el metabolismo CAM; los cebos inventan un siglo, una profesión del descubridor y un continente concretos que el texto nunca menciona."
+        }
+      ]
+    }
+  ]
+}

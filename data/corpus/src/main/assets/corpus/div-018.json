@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-018",
+  "title": "El efecto Leidenfrost: por qué una gota dura más en una sartén muy caliente",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo barato (piloto del 27-09-2026): cada frase sale de hechos de un dossier con cita literal de Wikipedia en español y en inglés, en su revisión fija. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-018.md.",
+  "text": "El efecto Leidenfrost consiste en la formación de una capa de vapor bajo un líquido. Esa capa aparece cuando la superficie está mucho más caliente que el punto de ebullición del líquido. Sobre una sartén muy caliente, una gota de agua tarda más en evaporarse que sobre una templada. El físico alemán Johann Gottlob Leidenfrost describió este fenómeno por primera vez en 1756. Por encima de cierta temperatura, las gotas forman pequeñas bolas que resbalan sobre el metal y duran mucho más. La explicación de este comportamiento pasa por entender qué ocurre justo bajo la gota.\n\nExiste una temperatura crítica, llamada punto Leidenfrost, que marca el cambio de comportamiento en la superficie caliente. Ese punto señala el comienzo de una ebullición estable sobre una película continua de vapor. Precisamente en el punto Leidenfrost, el flujo de calor hacia la gota alcanza su valor mínimo. La temperatura del punto Leidenfrost es aquella en la que el flujo de calor es mínimo y la gota flotante dura más tiempo. Esa temperatura crítica resulta difícil de predecir, porque depende de la superficie y de las impurezas del líquido.\n\nAl tocar la placa, la parte inferior de la gota se vaporiza de forma casi instantánea. El vapor así generado levanta el resto de la gota justo por encima de sí mismo. Esa capa de vapor impide que el agua líquida llegue a tocar directamente la placa caliente. En ese momento, toda la superficie queda cubierta por un manto continuo de vapor. Por este motivo, el efecto Leidenfrost también recibe el nombre de ebullición de película en la literatura científica.\n\nEl vapor conduce el calor mucho peor que el metal macizo de la sartén. Esa conductividad tan baja actúa como un aislante eficaz entre el metal caliente y el agua. Por eso, la transferencia de calor hacia el líquido se ralentiza de forma dramática. Ese calor llega hasta la gota sobre todo por conducción a través de la propia capa de vapor. También una parte se transmite por radiación, atravesando esa misma película que separa los dos medios. Cuanto más aumenta la temperatura de la superficie, más importante se vuelve esa radiación a través de la película. Ese mismo aumento de temperatura incrementa directamente el flujo de calor que llega por radiación.\n\nAlgo parecido sucede al freír un huevo, que flota si el aceite está muy caliente. Ese huevo flotante se cocina de manera más homogénea que uno pegado al fondo. Al recibir menos calor, la gota tarda mucho más en perder todo su volumen de agua. Sobre esa película, la gota se desliza casi sin rozamiento y se mueve de forma errática. La barrera de vapor conecta lo que ocurre dentro con lo que se ve fuera.\n\nEsta relación entre temperatura y duración de la gota fue estudiada ya en el siglo diecinueve. El científico francés Pierre Hippolyte Boutigny investigó este mismo efecto con detalle a lo largo de su carrera científica. Boutigny llegó a pensar que esas gotas suspendidas formaban un nuevo estado de la materia. El fenómeno fue estudiado también en contextos industriales. El ingeniero William Fairbairn, reconocido diseñador de calderas de vapor de la época victoriana, estudió sus efectos. En las calderas, el efecto Leidenfrost reduce de forma masiva la transferencia de calor hacia el agua. Sorprendentemente, temperaturas más bajas pueden entonces evaporar el agua con más rapidez que temperaturas más altas. El profesor Bowman, del King's College de Londres, participó también en el estudio de este fenómeno. Todas estas observaciones confirman la misma idea planteada al principio sobre la sartén caliente. Cuando la sartén supera el punto Leidenfrost, la gota queda aislada por su propio vapor protector. Esa capa aislante recibe muy poco calor, y por eso la gota dura mucho más sobre el fuego intenso.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-018-A-1",
+          "type": "RETENTION",
+          "stem": "Al principio del texto, ¿qué nacionalidad tenía el físico que describió por primera vez este comportamiento en 1756?",
+          "options": [
+            "Era alemán.",
+            "Era francés.",
+            "Era británico.",
+            "Era italiano."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 283,
+          "sourceCharEnd": 375,
+          "answerableWithoutText": false,
+          "notes": "La correcta retoma que el físico era alemán (frase 4), sin usar 'fenómeno' ni 'Leidenfrost'. Los cebos cambian la nacionalidad por otras verosímiles pero falsas."
+        },
+        {
+          "id": "div-018-A-2",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿por qué es difícil predecir la temperatura crítica del punto Leidenfrost?",
+          "options": [
+            "Porque depende del grosor de la placa metálica usada.",
+            "Porque cambia según la superficie y las impurezas del agua.",
+            "Porque depende del color exacto de la superficie empleada.",
+            "Porque depende de la altitud del lugar del experimento."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1011,
+          "sourceCharEnd": 1127,
+          "answerableWithoutText": false,
+          "notes": "La frase 11 da la causa exacta (superficie e impurezas), parafraseada sin copiar el tramo completo. Los cebos inventan otras causas (grosor, color, altitud) no mencionadas."
+        },
+        {
+          "id": "div-018-A-3",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿qué ocurre con la gota justo después de generarse el vapor bajo ella?",
+          "options": [
+            "El vapor formado empuja la gota lateralmente hacia el borde de la sartén.",
+            "El vapor formado se escapa lateralmente sin afectar a la gota.",
+            "El vapor formado sostiene el resto de la gota por encima de él.",
+            "El vapor formado enfría bruscamente la parte inferior de la gota."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1216,
+          "sourceCharEnd": 1295,
+          "answerableWithoutText": false,
+          "notes": "Reformula la frase 13 ('el vapor... levanta el resto de la gota... por encima de sí mismo'). Los cebos describen movimientos o efectos que el texto no atribuye al vapor."
+        },
+        {
+          "id": "div-018-A-4",
+          "type": "INFERENCE",
+          "stem": "Relacionando lo que le pasa a una gota que recibe menos calor con lo observado en una sartén muy caliente, ¿qué se puede inferir?",
+          "options": [
+            "Que una sartén mucho más caliente acelera considerablemente la evaporación del agua.",
+            "Que la temperatura de la sartén no influye en absoluto en la duración de la gota.",
+            "Que el agua se evapora al mismo ritmo en una superficie muy caliente o templada.",
+            "Que una sartén muy caliente hace que el agua se evapore más lento que una templada."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2412,
+          "sourceCharEnd": 2494,
+          "answerableWithoutText": false,
+          "notes": "Combina la frase 26 (menos calor, más duración) con la 3 (la sartén muy caliente tarda más en evaporar la gota) para deducir el efecto contraintuitivo; el texto no lo enuncia junto en una sola frase. Los cebos niegan o invierten esa relación."
+        },
+        {
+          "id": "div-018-A-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿en qué siglo estudió Boutigny el fenómeno de la gota?",
+          "options": [
+            "En el siglo diecinueve.",
+            "En el siglo dieciocho.",
+            "En el siglo veinte.",
+            "En el siglo dieciséis."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2658,
+          "sourceCharEnd": 2752,
+          "answerableWithoutText": false,
+          "notes": "Dato explícito de la frase 29. Los cebos proponen otros siglos verosímiles pero no mencionados."
+        },
+        {
+          "id": "div-018-A-6",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea principal que recorre todo el texto?",
+          "options": [
+            "Que el aceite conserva mejor el calor que el agua en las sartenes muy calientes.",
+            "Que la capa de vapor aísla la gota y retrasa su evaporación en superficies muy calientes.",
+            "Que la temperatura de ebullición del agua depende del tipo de sartén utilizado.",
+            "Que los ingenieros del siglo diecinueve diseñaron la primera caldera de vapor conocida."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Resume el hilo conductor: la capa de vapor aísla y hace que superficies muy calientes evaporen el agua más despacio, idea que enlazan la sartén, el huevo y las calderas. Los cebos toman detalles secundarios como si fueran la idea central."
+        },
+        {
+          "id": "div-018-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "Según el texto, ¿a qué temperatura exacta, en grados, se produce el punto Leidenfrost?",
+          "options": [
+            "Que no bajaba de los cien grados en ese instante.",
+            "Que no llegaba a los trescientos grados citados.",
+            "Que el fragmento no mencionaba nada al respecto.",
+            "Que no era distinta de los doscientos grados dichos."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto nunca da una cifra numérica de temperatura para el punto Leidenfrost, solo habla de 'temperatura crítica'. Los tres cebos inventan valores concretos en grados que no aparecen en ningún momento."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-018-B-1",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se mencionaba un valor crítico con nombre propio. ¿Qué marcaba ese valor, según se explicaba entonces?",
+          "options": [
+            "Marcaba el momento exacto en que el agua se congelaba.",
+            "Marcaba el final del experimento con la gota de agua.",
+            "Marcaba el inicio de la evaporación total e inmediata.",
+            "Marcaba el cambio en el comportamiento de la placa."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 577,
+          "sourceCharEnd": 700,
+          "answerableWithoutText": false,
+          "notes": "Recupera lo leído al principio (frase 7) sin usar 'caliente', 'Leidenfrost', 'punto', 'superficie' ni 'temperatura'. Los cebos atribuyen a ese valor hechos que el texto no describe."
+        },
+        {
+          "id": "div-018-B-2",
+          "type": "LITERAL",
+          "stem": "¿Qué dice el texto sobre la capacidad del vapor para conducir el calor, comparada con la del metal?",
+          "options": [
+            "Que el vapor conduce el calor igual de bien que el metal macizo.",
+            "Que el vapor conduce el calor mejor que el metal más denso.",
+            "Que el vapor conduce el calor bastante peor que un metal macizo.",
+            "Que el vapor no conduce en absoluto el calor de la sartén."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1590,
+          "sourceCharEnd": 1660,
+          "answerableWithoutText": false,
+          "notes": "Parafrasea directamente la frase 17. Los cebos invierten o exageran la comparación entre vapor y metal."
+        },
+        {
+          "id": "div-018-B-3",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se ralentiza de forma dramática la transferencia de calor hacia el líquido, según el texto?",
+          "options": [
+            "Porque el agua absorbe el calor de inmediato sin ninguna resistencia.",
+            "Porque el calor atraviesa la capa de vapor por conducción, poco eficaz.",
+            "Porque el metal deja de calentarse en cuanto aparece la gota.",
+            "Porque la gota se enfría por sí sola antes de tocar el metal."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1753,
+          "sourceCharEnd": 1837,
+          "answerableWithoutText": false,
+          "notes": "Une la frase 19 (se ralentiza) con la 20 (llega por conducción a través del vapor) para dar la causa. Los cebos proponen mecanismos que el texto no describe."
+        },
+        {
+          "id": "div-018-B-4",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿a qué se dedicaba William Fairbairn además de estudiar este efecto?",
+          "options": [
+            "Era un destacado constructor de calderas de vapor victorianas.",
+            "Era un famoso constructor de puentes ferroviarios británicos.",
+            "Era un profesor universitario de física en Londres.",
+            "Era un inventor de motores eléctricos modernos."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3030,
+          "sourceCharEnd": 3148,
+          "answerableWithoutText": false,
+          "notes": "Dato explícito de la frase 33. Los cebos inventan otras profesiones verosímiles pero no mencionadas para Fairbairn."
+        },
+        {
+          "id": "div-018-B-5",
+          "type": "INFERENCE",
+          "stem": "Según el texto, ¿qué revela que en una caldera el líquido hierva con más rapidez a menor temperatura que a mayor temperatura?",
+          "options": [
+            "Que se trata de un fenómeno distinto, sin relación con lo visto antes.",
+            "Que es el mismo efecto Leidenfrost descrito al principio con la sartén.",
+            "Que depende del diseño de cada caldera, sin relación con el vapor.",
+            "Que se debe a una diferencia de presión entre calderas y sartenes."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3252,
+          "sourceCharEnd": 3370,
+          "answerableWithoutText": false,
+          "notes": "La frase 35 (temperaturas más bajas evaporan más rápido) solo cobra sentido de inferencia al conectarla con la frase 37, que confirma que es el mismo efecto de la sartén inicial. Los cebos separan ambos casos como si no tuvieran relación."
+        },
+        {
+          "id": "div-018-B-6",
+          "type": "MAIN_IDEA",
+          "stem": "¿Por qué el texto menciona tanto a Boutigny como a Fairbairn al hablar del efecto Leidenfrost?",
+          "options": [
+            "Porque cada uno descubrió una variante distinta del fenómeno en su época.",
+            "Porque ambos trabajaron juntos en el mismo laboratorio científico.",
+            "Porque cada uno lo muestra en un ámbito distinto: ciencia e industria.",
+            "Porque ambos negaron inicialmente la existencia del fenómeno."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Pide identificar la función de estos ejemplos (ilustrar el mismo efecto en dos ámbitos) sin decir cuál es esa relación. Los cebos proponen relaciones de contradicción o desconexión que el texto no sugiere."
+        },
+        {
+          "id": "div-018-B-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "Según el texto, ¿por qué motivo de seguridad se recomienda vaciar las calderas antes de que alcancen el punto Leidenfrost?",
+          "options": [
+            "Que el texto no explicaba nada en absoluto al respecto.",
+            "Que no se debían vaciar los depósitos en ese instante.",
+            "Que no bastaba con reducir la presión del sistema.",
+            "Que no era preciso avisar a los operarios de la fábrica."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto describe el efecto en las calderas pero no da ninguna recomendación de seguridad. Los tres cebos afirman medidas concretas (vaciar, reducir presión, avisar operarios) que nunca se mencionan."
+        }
+      ]
+    }
+  ]
+}

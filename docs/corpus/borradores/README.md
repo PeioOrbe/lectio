@@ -3,9 +3,10 @@
 > **26-09-2026: empieza la ampliación.** `div-006` a `div-016` son los primeros textos escritos con
 > `../encargo-redaccion.md` a partir de fuentes públicas; `div-007` a `div-016` son la oleada 1 y
 > traen las variantes A, B y C. Cada uno tiene su ficha de fuentes en `fuentes/`, que **se lee la
-> última**: nombra datos que preguntan los ítems. **Ninguno está en los assets de la app**: los
-> textos nuevos entran en ella solo después de comprobar los hechos y de tu decisión. Los temas
-> que vienen, en `../temas-candidatos.md`.
+> última**: nombra datos que preguntan los ítems. `div-017` y `div-018` son los dos del piloto del
+> flujo barato (27-09-2026), traídos aquí desde `build/corpus/piloto2/ensamblado` el 25-10-2026.
+> **Desde el 25-10-2026 los trece están en los assets de la app** (`docs/09` G932), como calidad B y
+> para entrenar, por decisión tuya. Los temas que vienen, en `../temas-candidatos.md`.
 
 > **Al día 20-09-2026: el corpus del MVP está escrito.** Doce textos, 168 ítems, cero errores del
 > validador. Lo que falta es tu revisión, que es lo que da la calidad A. **Empieza por

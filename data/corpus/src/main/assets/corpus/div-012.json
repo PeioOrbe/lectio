@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-012",
+  "title": "La Gran Oxidación",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes de cada dato, las cifras descartadas por discrepancia y los datos con una sola fuente están en fuentes/div-012.md. Redactado de nuevo, sin seguir ninguna fuente frase a frase: Wikipedia es CC BY-SA, que el esquema excluye (docs/06 §2.2). Lleva las variantes A, B y C.",
+  "text": "En la región australiana de Pilbara hay paredes de roca que parecen una pila de láminas: franjas alternas de colores distintos que se repiten una y otra vez. Cada franja es una capa de sedimento que se posó en el fondo de un mar muy antiguo. Las capas miden entre unos milímetros y unos centímetros de grosor. Los geólogos llaman formaciones de hierro bandeado a las rocas de este tipo. En ellas se alternan capas de óxido de hierro y capas de sílice, la sustancia de la que también está hecho el cuarzo. Esa pila de láminas guarda pistas de una pregunta enorme: cómo llegó a haber oxígeno en el aire que respiramos.\n\nHoy una quinta parte del aire es oxígeno, pero durante muchísimo tiempo apenas hubo nada de ese gas. Lo fabricaron unas bacterias, las cianobacterias, que aprovechan la luz del Sol y desprenden oxígeno al romper moléculas de agua. Los mares de entonces llevaban mucho hierro disuelto, procedente de la actividad volcánica submarina y de la erosión de los continentes. El hierro se oxida con facilidad, igual que una verja olvidada bajo la lluvia. Según la explicación clásica, gran parte del oxígeno que soltaban las cianobacterias se gastaba en oxidar ese hierro, y el óxido resultante caía al fondo y formaba las capas. Aquel proceso duró cientos de millones de años. Otros consumidores del oxígeno eran los gases que expulsaban los volcanes y los minerales de las rocas al descubierto. Mientras esos consumidores absorbieron casi todo lo que se producía, el aire siguió casi vacío de oxígeno. La Tierra tiene unos cuatro mil quinientos millones de años, y el oxígeno no empezó a acumularse en el aire hasta hace unos dos mil cuatrocientos millones. A ese cambio se le llama la Gran Oxidación, y quedó escrito en las rocas.\n\nLos ríos anteriores a ese cambio arrastraron granos redondeados de pirita y de uraninita, dos minerales que el oxígeno destruye con rapidez. En los sedimentos más jóvenes casi dejan de aparecer. En cambio, a partir de hace unos dos mil trescientos millones de años surgen areniscas rojas, teñidas por la hematita, un óxido de hierro. Son de las capas rojas de origen continental más antiguas que se conocen. Ese color nace cuando el hierro de los sedimentos de las llanuras se oxida al quedar expuesto a un aire que ya contiene oxígeno.\n\nEl nuevo gas cambió también el clima y la vida. El oxígeno destruyó buena parte del metano, un gas que retenía mucho calor, y lo convirtió en dióxido de carbono, que retiene mucho menos calor, y en agua. Según una hipótesis muy extendida, por eso el planeta se enfrió y los hielos avanzaron. Las huellas más conocidas de aquella edad de hielo aparecen al norte del lago Hurón, en Canadá, y por eso se la llama glaciación huroniana. Para muchos microbios que vivían sin oxígeno, el gas fue un veneno. Algunos sobrevivieron y aprendieron a usarlo para sacar energía de los alimentos. Según la teoría más aceptada, algunas células englobaron bacterias que respiraban oxígeno, y estas acabaron convertidas en mitocondrias. La luz ultravioleta del Sol parte además las moléculas de oxígeno en átomos sueltos, que se unen a otras moléculas y forman ozono. Esa capa de ozono frena hoy buena parte de la radiación ultravioleta que llega a la superficie.\n\nEl óxido de hierro que cayó al fondo de aquel mar está hoy en las minas, porque las formaciones bandeadas guardan más de la mitad del mineral de hierro del mundo. Así, el oxígeno del aire es en el fondo un residuo de la vida. Solo se acumuló cuando su producción superó lo que el mar, los gases y las rocas podían consumir. Cada franja de aquellas paredes australianas es una fotografía de ese lento proceso.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-012-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué parte del mineral de hierro del mundo guardan las formaciones de hierro bandeado?",
+          "options": [
+            "Cerca de un tercio del total.",
+            "Más de la mitad del total.",
+            "Cerca de una cuarta parte.",
+            "Una décima parte del total."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3310,
+          "sourceCharEnd": 3391,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase del final del párrafo 5. Cuatro fracciones sin solape: la correcta es la única por encima de la mitad (antes «casi la mitad» y «más de la mitad» eran defendibles a la vez, y «una décima parte» era de otra escala). El texto dice «más de la mitad del mineral de hierro del mundo» y no «de las reservas». Dos fuentes independientes y concordantes: CSIRO («la mayor parte del mineral de hierro del mundo» está en estas rocas) y Smith y Beukes (2016, Episodes, resumen leído en OpenAlex: los depósitos de hematita de alta ley alojados en formaciones de hierro bandeado son «la mayor parte» de la producción y de las reservas mundiales de mineral de hierro). El «más del 60 %» de las reservas que da Wikipedia (en) tiene una sola raíz (Zhu et al. 2014) y otras fuentes dan del 50 % al 95 %; por eso no hay porcentaje en el texto. Riesgo de filtro 1: quien sepa que el mineral de hierro de la industria sale de estas rocas puede acertar por oficio."
+        },
+        {
+          "id": "div-012-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto de principio a fin?",
+          "options": [
+            "La vida produjo el oxígeno y este llenó la atmósfera desde el primer día de la fotosíntesis.",
+            "La radiación ultravioleta produjo el oxígeno al romper el agua, y la vida lo fue gastando.",
+            "La vida produjo el oxígeno antes de que este empezara a acumularse en la atmósfera terrestre.",
+            "Las edades de hielo agotaron el oxígeno de la atmósfera, y la vida tardó en recuperarlo."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Los tres cebos son ideas verosímiles que el texto contradice o coloca al revés: que la vida produjo el oxígeno y este llenó el aire desde el principio (el texto dice que durante muchísimo tiempo apenas hubo nada de ese gas), que lo produjo la radiación ultravioleta (en el texto la luz ultravioleta parte moléculas de oxígeno para hacer ozono, y son las cianobacterias las que rompen el agua) y que las edades de hielo lo agotaron (el frío llegó como efecto de que el oxígeno destruyera el metano). Se quitó el cebo «el hierro produjo el oxígeno al oxidarse», un absurdo químico que se descartaba sin leer, y los intensificadores («enseguida», «muchísimo»), que solo llevaban los cebos. Ningún cebo nombra el hierro que se gasta oxidándose, que es la correcta de A-4. La correcta no repite ninguna frase del texto y no depende de cuánto tiempo pasó entre la fotosíntesis y la Gran Oxidación (las fuentes dan de 2.700 a 3.700 millones de años para las primeras cianobacterias): dice solo que el oxígeno se produjo antes de acumularse. Los enunciados de A-3 y A-4 no dicen «empezó a acumularse» ni que las cianobacterias lo producían, que eran casi esta respuesta. Riesgo de filtro 1: quien sepa que el oxígeno lo produce la fotosíntesis descarta dos cebos sin leer."
+        },
+        {
+          "id": "div-012-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Cuánto tiempo pasó, aproximadamente, entre la formación de la Tierra y el comienzo de la Gran Oxidación?",
+          "options": [
+            "Unos dos mil trescientos millones de años.",
+            "Unos dos mil cien millones de años.",
+            "Unos dos mil cuatrocientos millones de años.",
+            "Unos mil ochocientos millones de años."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1514,
+          "sourceCharEnd": 1668,
+          "answerableWithoutText": false,
+          "notes": "El texto da las dos cifras en una frase y no hace la resta: 4.500 − 2.400 = 2.100. Los cebos son 2.400 (la fecha del texto, para quien no resta), 2.300 (otra fecha del texto, la de las areniscas rojas, usada donde no toca) y 1.800 (sin base). Se quitó el cebo de 4.500, que junto con 2.400 eran justo las dos cifras que uno tiene a mano y que la lectura a ciegas señaló como regalo: ahora hay que calcular, y las cuatro opciones están en la misma década de cifras. Las cuatro tienen la misma forma. El enunciado dice «el comienzo de la Gran Oxidación» y no «empezó a acumularse», para no darle a A-2 parte de su respuesta, y dice «comienzo» porque varias fuentes (ASM, HKUST, Waterloo) dan la Gran Oxidación como un intervalo (2.400-2.100) y «hasta la Gran Oxidación» podía leerse como hasta su final. Es una cuenta interna al texto: la fecha de inicio oscila según la fuente (de 2.500 a 2.100 millones de años) y hay que volver a mirarla si la literatura la cambia."
+        },
+        {
+          "id": "div-012-A-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿qué papel tenía el hierro disuelto en los mares antiguos?",
+          "options": [
+            "Devolvía de nuevo el oxígeno al aire al reaccionar con el agua.",
+            "Frenaba la fotosíntesis de las cianobacterias al enturbiar el agua.",
+            "Convertía el oxígeno en ozono, que subía hasta las capas altas.",
+            "Se combinaba con el oxígeno del agua y se llevaba buena parte de él."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1095,
+          "sourceCharEnd": 1181,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: el mecanismo central, que el texto da en una frase. Los tres cebos son papeles que el texto no le da al hierro y hablan, como la correcta, del oxígeno o de las cianobacterias, para que no se descarten por no tener nada que ver (antes eran «refugio frente a los volcanes», «absorbe el metano» y «enfría el agua», absurdos sin leer): devolver el oxígeno al aire, frenar la fotosíntesis y convertirlo en ozono, que el texto atribuye a la luz ultravioleta. Ninguno es una hipótesis publicada. El enunciado solo habla del hierro disuelto y no dice quién producía el oxígeno ni que tardó en acumularse; A-2 pregunta por la idea general y no nombra el hierro. La correcta parafrasea la frase sin copiarla. Riesgo de filtro 1: quien piense «el hierro se oxida y gasta oxígeno» la acierta sin leer; la de C-4 también nombra la oxidación del hierro, pero de otra parte del texto (las areniscas). Conviene no dejar A-2 y A-4 contiguos en una revisión: con las opciones de A-4 delante se deduce que el oxígeno tardó en acumularse."
+        },
+        {
+          "id": "div-012-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué mineral tiñe de rojo las areniscas que surgen a partir de hace unos dos mil trescientos millones de años?",
+          "options": [
+            "La hematita.",
+            "El cinabrio.",
+            "La pirita.",
+            "La uraninita."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2034,
+          "sourceCharEnd": 2077,
+          "answerableWithoutText": false,
+          "notes": "Dos de los cebos, pirita y uraninita, salen en el texto como minerales que el oxígeno destruye: hay que recordar cuál es cuál. El cinabrio, un mineral rojo de otro origen (sulfuro de mercurio), sustituye a la magnetita, que es negra y no compite por el rojo. El enunciado ya no dice «tras la Gran Oxidación»: eso le daba a C-4 su premisa (que el rojo señala oxígeno) y, con las fechas de las fuentes, esas areniscas surgen durante la Gran Oxidación y no después. Da la fecha del propio texto, que ningún otro ítem de A pregunta. Riesgo de filtro 1: quien sepa que la hematita es el óxido de hierro rojo acierta por oficio."
+        },
+        {
+          "id": "div-012-A-6",
+          "type": "RETENTION",
+          "stem": "El texto empieza describiendo unas paredes de roca de Australia. ¿En qué región se encuentran?",
+          "options": [
+            "Kimberley.",
+            "Gascoyne.",
+            "Goldfields.",
+            "Pilbara."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 87,
+          "answerableWithoutText": false,
+          "notes": "Cuatro regiones de Australia Occidental, de longitud parecida (antes había dos cebos que no eran regiones del mismo tipo: Gippsland está en Victoria y Nullarbor es una llanura que cruza varios estados). Pilbara solo sale en la primera frase y no reaparece. El enunciado ya no describe las franjas ni nombra el material de las rocas, que preguntan otros ítems (B-6, A-1). Riesgo de filtro 1: quien conozca la minería del hierro australiana la acierta por oficio."
+        },
+        {
+          "id": "div-012-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que duró la edad de hielo relacionada con la Gran Oxidación?",
+          "options": [
+            "Que no pasó de unas decenas de millones de años.",
+            "Que no bajó de unos pocos millones de años.",
+            "Que de eso no se hablaba ni se decía nada.",
+            "Que no llegó a durar ni cien millones de años."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto cuenta la edad de hielo, su causa y dónde quedaron sus huellas, y no dice cuánto duró, que es lo primero que uno espera. Las cuatro son negativas para que la correcta no destaque por serlo. Los tres cebos dan cotas de duración geológicamente verosímiles (antes dos eran absurdas —«unos siglos», «menos de un millón de años»— y se descartaban sabiendo que una glaciación dura millones de años) y ninguno nombra el metano (antes uno lo hacía, y era la correcta de B-4). La correcta ya no lleva «en ningún momento», el único absoluto de las cuatro. Molde de la correcta: «de eso no se hablaba ni se decía nada»; los de B-7 y C-7 son otros. El enunciado dice «relacionada con» y no «posterior a»: las fechas de la glaciación huroniana y las de la Gran Oxidación se solapan en las fuentes (2,45-2,22 frente a 2,46-2,06 millones de años, Wikipedia en)."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-012-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué aprendieron a hacer con el oxígeno algunos de los microbios que sobrevivieron a su llegada?",
+          "options": [
+            "Usarlo como escudo contra la radiación del Sol.",
+            "Emplearlo para romper moléculas de agua con la luz.",
+            "Combinarlo con el hierro del agua para fabricar minerales.",
+            "Aprovecharlo para obtener energía de su comida."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2783,
+          "sourceCharEnd": 2863,
+          "answerableWithoutText": false,
+          "notes": "Los tres cebos son usos del oxígeno que el texto atribuye a otra cosa: el ozono (escudo contra la radiación), las cianobacterias (que rompen moléculas de agua para producirlo, no para usarlo) y la oxidación del hierro y de los minerales (que el oxígeno hace solo, sin que ningún microbio «aprenda»). Se quitó el cebo «almacenarlo para producir metano», absurdo porque el oxígeno destruye el metano, y el del hierro disuelto como premisa de A-4. Riesgo de filtro 1 alto: quien sepa que respirar oxígeno da energía la acierta sin leer; queda como ítem de comprensión de un LITERAL, que es el tipo de menor peso."
+        },
+        {
+          "id": "div-012-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases resume mejor el texto?",
+          "options": [
+            "Las rocas antiguas conservan la huella de cuándo y de qué manera el aire se llenó de oxígeno.",
+            "Las rocas antiguas conservan la huella de las edades de hielo que enfriaron todo el planeta.",
+            "Las rocas antiguas conservan la huella de las bacterias que las fueron formando capa a capa.",
+            "Las rocas antiguas conservan la huella de un aire con oxígeno desde que se formó la Tierra."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Las cuatro comparten el arranque y el nivel de generalidad, para que la correcta no sea la única que habla de rocas ni la única sin datos concretos (antes los tres cebos hablaban de otra cosa y la lectura a ciegas la elegía por descarte). Los cebos toman una parte del texto y la hacen central: las edades de hielo son una consecuencia del oxígeno, no el hilo del texto; las bacterias solo sueltan el oxígeno que oxida el hierro; y el aire con oxígeno «desde que se formó la Tierra» contradice el texto, que dice que durante muchísimo tiempo apenas hubo nada de ese gas. Otro enunciado y otra plantilla que A-2 y C-2. Riesgo: la correcta es la única que habla del cambio del aire, que es de lo que empieza y acaba el texto."
+        },
+        {
+          "id": "div-012-B-3",
+          "type": "INFERENCE",
+          "stem": "Un geólogo halla, en una arena de río fósil, granos redondeados de pirita casi intactos. ¿Qué es lo más probable?",
+          "options": [
+            "Que aquel río corría cuando el aire ya estaba lleno de oxígeno.",
+            "Que aquella arena es anterior a la acumulación de oxígeno en el aire.",
+            "Que aquella arena se formó cuando aún no había cianobacterias en los mares.",
+            "Que aquella arena es contemporánea de las primeras areniscas rojas."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1790,
+          "sourceCharEnd": 1884,
+          "answerableWithoutText": false,
+          "notes": "El texto da las dos premisas por separado (los ríos anteriores a la Gran Oxidación arrastraban esos granos; el oxígeno los destruye) y no dice qué se deduce de hallarlos. Se rompió el par «después/antes» de la versión anterior, que señalaba que la respuesta era una de las dos: ahora el cebo inverso habla del río y no de la arena, y la correcta usa otra estructura. Los otros cebos: que aún no había cianobacterias (el texto dice que ya fabricaban el oxígeno) y que la arena es de la época de las areniscas rojas (que son posteriores). Riesgo de filtro 1: quien sepa que la pirita se oxida deduce la respuesta. El enunciado pide «lo más probable» y el texto dice «casi dejan de aparecer»: hay pirita detrítica en algún placer fluvial posterior (Johnson et al. 2014, solo en un resultado de búsqueda), así que la deducción es probable y no segura; la correcta lo es y los cebos siguen siendo falsos. No se usó el cebo «la arena se depositó tan deprisa que no llegó a oxidarse»: es una explicación alternativa defendible."
+        },
+        {
+          "id": "div-012-B-4",
+          "type": "CAUSAL",
+          "stem": "Según la hipótesis que recoge el texto, ¿por qué la llegada del oxígeno habría enfriado el planeta?",
+          "options": [
+            "Porque consumió el dióxido de carbono del aire, que retenía el calor cerca de la superficie.",
+            "Porque reflejaba hacia el espacio buena parte de la luz que llegaba del Sol.",
+            "Porque destruyó el metano, un potente gas de efecto invernadero, y lo cambió por otro más débil.",
+            "Porque los volcanes dejaron de expulsar los gases que calentaban el aire de las regiones polares."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2331,
+          "sourceCharEnd": 2485,
+          "answerableWithoutText": false,
+          "notes": "El texto da la transformación del metano y el enfriamiento en frases separadas, y presenta el enfriamiento como «una hipótesis muy extendida» (Wikipedia en dice que se ha propuesto; TRU, que es una hipótesis; otras fuentes lo dan como hecho), de ahí «la hipótesis que recoge el texto» y el condicional del enunciado. La correcta dice «otro más débil» (el dióxido de carbono) y no «otros más débiles»: el vapor de agua también retiene calor, y el texto ya no dice que retenga menos. Los cebos son otras causas de un enfriamiento que un lector puede tener por verosímiles y que el texto no da: un gas de efecto invernadero que se consume (el texto dice que el oxígeno lo produjo), un reflejo de la luz del Sol y menos gases volcánicos (estos últimos salen en el texto como consumidores de oxígeno, usados donde no toca). Antes había nubes de vapor y aguas heladas de los polos, que eran físicamente absurdas. Riesgo de filtro 1: quien sepa que el metano es un gas de efecto invernadero llega a la correcta sin leer."
+        },
+        {
+          "id": "div-012-B-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿junto a qué lago están las huellas más conocidas de la edad de hielo relacionada con la Gran Oxidación?",
+          "options": [
+            "El lago Hurón.",
+            "El lago Superior.",
+            "El lago Erie.",
+            "El lago Míchigan."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2575,
+          "sourceCharEnd": 2669,
+          "answerableWithoutText": false,
+          "notes": "Cuatro lagos de Norteamérica, de la misma forma. Quien conozca el nombre «glaciación huroniana» la acierta por oficio; el resto, al 25 %. El enunciado dice «según el texto» y «las huellas más conocidas» porque hay depósitos huronianos equivalentes fuera del norte del lago Hurón (Míchigan, Wyoming), y «relacionada con» porque las fechas de la glaciación y de la Gran Oxidación se solapan."
+        },
+        {
+          "id": "div-012-B-6",
+          "type": "RETENTION",
+          "stem": "Las rocas que se describen al principio del texto alternan capas de dos materiales. Además del óxido de hierro, ¿cuál es el otro?",
+          "options": [
+            "Fosfato.",
+            "Sílice.",
+            "Yeso.",
+            "Sal común."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 387,
+          "sourceCharEnd": 450,
+          "answerableWithoutText": false,
+          "notes": "Cuatro materiales que se depositan en el agua, de la misma clase que la sílice; «sílice» no reaparece en el resto del texto (el cuarzo, que la explica, sale en la misma frase). Se quitaron «caliza» y «arcilla», que sí aparecen en formaciones de hierro reales (capas de lutita y carbonatos de hierro) y eran defendibles, y el «carbón», que era de otra clase. El enunciado ya no dice «formaciones de hierro bandeado» ni «al principio del texto se explica»: el nombre sale en A-1 y la fórmula se repetía en A-6 y C-6. Riesgo de filtro 1: quien sepa que estas rocas alternan hierro y sílice la acierta por oficio."
+        },
+        {
+          "id": "div-012-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba el texto sobre el método con el que se calcula la edad de las formaciones de hierro bandeado?",
+          "options": [
+            "Que se deducía del espesor de las capas.",
+            "Que se sabía por el carbono radiactivo de fósiles.",
+            "Que se calculaba comparando el color de las franjas.",
+            "Que nada de eso se contaba ni se explicaba."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto da fechas y cifras de edad, pero no dice cómo se sabe la edad de las rocas, que es lo que uno espera al ver tantas fechas. Sustituye a la trampa anterior (la cantidad de hierro extraída cada año), cuyos cebos «no bajaba de unos cuantos millones de toneladas» y «no se había duplicado en el último siglo» eran verdaderos o casi en el mundo real y competían con la correcta, y cuya correcta llevaba «en ningún momento». Los tres cebos son métodos que un lector puede tener por verosímiles y que el texto no menciona; ninguno es el método real (dataciones de circones de las cenizas volcánicas intercaladas), así que no hay un cebo cierto fuera del texto. Molde distinto del de A-7 y C-7: aquí la correcta es «nada de eso se contaba»; los cebos hablan de cómo se calcula la edad y no de la edad, y no chocan con ninguna frase del texto."
+        }
+      ]
+    },
+    {
+      "variant": "C",
+      "questions": [
+        {
+          "id": "div-012-C-1",
+          "type": "LITERAL",
+          "stem": "¿Qué hace la luz ultravioleta del Sol con las moléculas de oxígeno, según el texto?",
+          "options": [
+            "Las combina con el hidrógeno del aire para formar agua.",
+            "Las convierte en dióxido de carbono al mezclarlas con el metano.",
+            "Las rompe en átomos sueltos, que se combinan con otras moléculas.",
+            "Las une con el nitrógeno del aire para formar un gas tóxico."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3002,
+          "sourceCharEnd": 3131,
+          "answerableWithoutText": false,
+          "notes": "Los cebos son reacciones químicas verosímiles que el texto no da: formar agua con hidrógeno, convertir el oxígeno en dióxido de carbono con el metano (dos cosas que el texto sí trae, pero en otra frase y como efecto del oxígeno y no de la luz ultravioleta) y formar un gas con el nitrógeno. Antes había cadenas largas que se hunden en los mares, absurdo sin leer, y la correcta era la única química coherente. La correcta no nombra el ozono, para que no se acierte por la palabra. Riesgo de filtro 1: quien recuerde la formación del ozono en la estratosfera la acierta sin leer."
+        },
+        {
+          "id": "div-012-C-2",
+          "type": "MAIN_IDEA",
+          "stem": "Si tuvieras que explicar en una frase de qué trata el texto, ¿cuál elegirías?",
+          "options": [
+            "Un cambio en la composición de los océanos transformó a la vez el clima, las rocas y la vida.",
+            "Un cambio en la composición de la atmósfera transformó a la vez el clima, las rocas y la vida.",
+            "Un cambio en la composición de la corteza transformó a la vez el clima, las rocas y la vida.",
+            "Un cambio en la composición del fondo marino transformó a la vez el clima, las rocas y la vida."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Las cuatro comparten el molde y solo cambia el sitio donde ocurre el cambio; los tres cebos son cosas que el texto nombra (el mar con su hierro disuelto, las rocas expuestas, el fondo donde caía el óxido) como consumidoras o depósito del oxígeno, no como el agente que lo cambia todo. Antes los cebos eran el brillo del Sol, los continentes y la duración del día, que no aparecen en ningún otro ítem y se descartaban por no salir en toda la hoja. Otro enfoque que A-2 (el origen y la tardanza) y B-2 (las rocas como prueba). Riesgo: al compartir molde, quien quiera evitar el ítem elegirá la opción más ligada a lo que se acaba de leer, que es lo que se pretende. «Transformó el clima» lleva la cautela del texto: la frase sobre el enfriamiento es «una hipótesis muy extendida»."
+        },
+        {
+          "id": "div-012-C-3",
+          "type": "INFERENCE",
+          "stem": "Una pared de esas rocas mide un metro de altura. Con el grosor de capa que da el texto, ¿cuántas capas contiene, más o menos?",
+          "options": [
+            "De una a diez.",
+            "De diez a mil.",
+            "De diez mil a un millón.",
+            "Más de cien millones."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 242,
+          "sourceCharEnd": 308,
+          "answerableWithoutText": false,
+          "notes": "El texto da el grosor de las capas («entre unos milímetros y unos centímetros») y no hace la cuenta: en un metro caben unas pocas decenas si son de unos centímetros y unos cientos si son de unos milímetros; «de diez a mil» cubre 1 mm (mil capas) y 10 cm (diez capas), o sea cualquier lectura del «entre unos milímetros y unos centímetros». Las opciones ya no delatan la correcta por la forma: antes era la única con un rango distinto (factor 25 frente a 5) y con un numeral con género («quinientas»); ahora las tres primeras son «de X a Y» y la cuarta abre por arriba, con rangos de factor 100 en la correcta y en la tercera. Siguen separadas por órdenes de magnitud a propósito: una versión anterior («entre diez y cien», «entre cien y mil») caía a caballo del rango del texto. Sigue habiendo dos riesgos de fondo: en las formaciones reales hay microbandas de menos de un milímetro (por eso el enunciado dice «con el grosor de capa que da el texto»), y quien imagine una pared rayada de un metro descarta «millones» sin leer. El grosor de mm a cm tiene dos apoyos abiertos: Wikipedia (en) y la introducción de Egglseder et al. 2018 (Geochemical Perspectives Letters: macrobandas de metros, mesobandas de centímetros y microbandas de milímetros a micrómetros). No se cambió por una resta de fechas (2.400 − 2.300) porque las dos frases con esas cifras ya son el tramo de A-3 y el de A-5, y entre dos tramos tiene que haber una frase entera sin citar."
+        },
+        {
+          "id": "div-012-C-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la aparición de areniscas rojas se toma como señal de que el aire ya contenía oxígeno?",
+          "options": [
+            "Porque los restos de cianobacterias muertas teñían de rojo la arena de las llanuras.",
+            "Porque la sílice de la arena se volvía roja al oxidarse con el aire de entonces.",
+            "Porque los glaciares arrastraron hasta las llanuras el hierro que había en las montañas.",
+            "Porque su color procede del hierro de los depósitos, que se oxida cuando toca ese gas."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2175,
+          "sourceCharEnd": 2280,
+          "answerableWithoutText": false,
+          "notes": "El texto da el color, el mineral y el mecanismo en frases separadas; la pregunta pide unirlos. Los cebos son otras causas de un color rojo que un lector puede tener por verosímiles: la materia orgánica muerta, la sílice del texto que «se oxida» (no lo hace: el óxido es del hierro) y el hierro llevado por los glaciares (que no explica que el rojo señale oxígeno). Antes había cenizas de volcanes y «un mineral rojo del propio oxígeno con agua salada», que se descartaban sin leer. El enunciado habla de «señal» y la correcta no dice «solo»: el hierro también se oxida sin oxígeno (bacterias fotosintéticas sin oxígeno, luz del Sol) y hay hematita de agua subterránea oxigenada más antigua que estas capas, así que la aparición de areniscas rojas es un indicador y no un requisito absoluto. Matiz de la frase del texto: el resumen de Precambrian Research 409 describe halos de hematita formados en la diagénesis temprana con agua meteórica oxigenada; «un aire que ya contiene oxígeno» simplifica, porque el oxígeno llega por el aire o disuelto en el agua, y no se considera error. Riesgo de filtro 1: quien sepa que el color rojo es óxido de hierro la acierta sin leer."
+        },
+        {
+          "id": "div-012-C-5",
+          "type": "DETAIL",
+          "stem": "¿Cuáles de estas cosas consumían oxígeno en aquellos tiempos, según el texto?",
+          "options": [
+            "Gases volcánicos y minerales de rocas expuestas.",
+            "Cianobacterias y algas microscópicas de los mares.",
+            "Nubes de vapor y hielos de las regiones polares.",
+            "Corrientes marinas y vientos de las grandes llanuras."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1288,
+          "sourceCharEnd": 1405,
+          "answerableWithoutText": false,
+          "notes": "Cuatro pares de cosas de la Tierra, de la misma forma. Ningún cebo es un consumidor de oxígeno según el texto; el de las cianobacterias, que es el que un lector puede creer que «gasta» oxígeno al vivir, el texto lo presenta como productor. Antes había «algas y hongos de los mares poco profundos», que además era un anacronismo, y ningún cebo era de seres vivos. El enunciado no nombra el hierro ni dice que hubiera un consumidor anterior, para no regalar A-4, que pregunta por él en otra variante. Los gases de los volcanes y los minerales de las rocas tienen dos apoyos abiertos: Waterloo y PMC9477391 (reductores volcánicos y metamórficos como sumidero) y Wikipedia (en) y PMC6820740 (minerales, pirita continental)."
+        },
+        {
+          "id": "div-012-C-6",
+          "type": "RETENTION",
+          "stem": "En la primera parte del texto se dice que los mares antiguos contenían un metal disuelto. ¿De dónde procedía?",
+          "options": [
+            "De meteoritos que caían sobre los océanos desde el espacio.",
+            "De los restos de seres vivos, que lo soltaban al descomponerse.",
+            "De las erupciones submarinas y del desgaste de los continentes.",
+            "De las cianobacterias, que lo fabricaban al vivir en las orillas."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 903,
+          "sourceCharEnd": 984,
+          "answerableWithoutText": false,
+          "notes": "Cuatro orígenes verosímiles de un metal en el agua, de la misma longitud. La correcta parafrasea (erupciones, desgaste) y conserva dos raíces del tramo (submarina, continentes) para el chequeo de cobertura; ninguna reaparece en el último 20 %. El enunciado dice «un metal» y no «hierro», para no dar a A-4 su premisa. Se quitó el cebo de los glaciares, que es una fuente plausible de hierro en las formaciones reales (Wikipedia en), y el de los animales marinos con conchas, que era un anacronismo (aún no existían) y se descartaba por eso; se puso uno de restos de seres vivos, falso como origen principal. Se descartó «los ríos que arrastraban rocas de las montañas» y «el polvo del desierto llevado por el viento»: los dos son erosión de los continentes, o sea la correcta. Riesgo de filtro 1: quien sepa de dónde sale el hierro de los océanos antiguos la acierta por oficio."
+        },
+        {
+          "id": "div-012-C-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué explicaba el texto sobre la cantidad de oxígeno que llegó a haber en el aire justo después de la Gran Oxidación?",
+          "options": [
+            "Que sobre ello no se mencionaba ni se indicaba nada.",
+            "Que llegó a ser un tercio del total actual.",
+            "Que se mantuvo en la mitad de la cantidad de hoy.",
+            "Que no pasó de una centésima parte del total."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto da la fecha en que empezó a acumularse y cuánto hay hoy («una quinta parte del aire»), pero ninguna cifra de lo que hubo justo después: las estimaciones de las fuentes van del 0,1 % al 40 % del nivel actual, y por eso no aparece. Los tres cebos son cifras concretas que ni el texto ni las fuentes confirman (antes «no llegó a igualar la cantidad de hoy» y «no se estabilizó hasta mucho después» eran ciertas fuera del texto y competían con la correcta), y la correcta ya no lleva «en ningún punto». Molde distinto del de A-7 y B-7, sin la palabra «texto» en la correcta."
+        }
+      ]
+    }
+  ]
+}

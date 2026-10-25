@@ -33,16 +33,18 @@ class AssetCorpusCatalogTest {
     private val catalog = AssetCorpusCatalog(context, Dispatchers.Unconfined)
 
     @Test
-    fun `los doce textos del MVP estan empaquetados y se leen con el esquema estricto`() = runTest {
+    fun `los veinticinco borradores estan empaquetados y se leen con el esquema estricto`() = runTest {
         val texts = catalog.texts()
 
-        // docs/10: corpus MVP de 12 textos x 2 variantes x 6 preguntas mas la trampa.
-        texts.size shouldBe 12
-        texts.map { it.id }.distinct().size shouldBe 12
+        // docs/06 §2: los doce del MVP (docs/10, 12 textos x 2 variantes x 6 preguntas mas la trampa)
+        // y los trece de divulgacion sacados de Wikipedia, div-006 a div-018 (docs/09 G932).
+        texts.size shouldBe 25
+        texts.map { it.id }.distinct().size shouldBe 25
         texts.forEach { text ->
             text.schemaVersion shouldBe CORPUS_SCHEMA_VERSION
             text.language shouldBe "es"
-            text.questionSets.map { it.variant } shouldContainExactly listOf("A", "B")
+            val variants = if (text.id in WITH_VARIANT_C) listOf("A", "B", "C") else listOf("A", "B")
+            text.questionSets.map { it.variant } shouldContainExactly variants
             text.questionSets.forEach { set ->
                 set.questions.size shouldBe CorpusSchema.QUESTIONS_PER_SET
                 set.questions.count { it.trap } shouldBe 1
@@ -52,7 +54,7 @@ class AssetCorpusCatalogTest {
     }
 
     @Test
-    fun `ninguno esta descartado por el filtro 1, asi que los doce se cargan`() = runTest {
+    fun `ninguno esta descartado por el filtro 1, asi que los veinticinco se cargan`() = runTest {
         // `answerableWithoutText` a cierto rechazaria el fichero entero: seria un item que se
         // respondio con el texto tapado, y cargarlo seria medir conocimiento previo.
         val rejected = catalog.texts().mapNotNull { text ->
@@ -64,11 +66,12 @@ class AssetCorpusCatalogTest {
 
     @Test
     fun `entran como calidad B porque todavia no los ha revisado nadie`() = runTest {
-        // docs/06 2.4: la calidad A la da una persona. Mientras A5 no este hecha, estos doce
+        // docs/06 2.4: la calidad A la da una persona. Mientras A5 no este hecha, estos veinticinco
         // sirven para entrenar y **no** para una linea base, que es exactamente lo que son.
         val sets = catalog.texts().flatMap { CorpusMapping.setsOf(it) }
 
-        sets.size shouldBe 24
+        // 15 textos con A y B, y los 10 de la primera oleada (div-007 a div-016) tambien con C
+        sets.size shouldBe 15 * 2 + 10 * 3
         sets.map { it.qualityTier }.distinct() shouldContainExactly listOf(QualityTier.B)
     }
 
@@ -87,5 +90,10 @@ class AssetCorpusCatalogTest {
                 }
             }
         }
+    }
+
+    private companion object {
+        /** La primera oleada de la ampliación trae la variante C, la de las ventanas diferidas (docs/06 §7). */
+        val WITH_VARIANT_C = (7..16).map { "div-%03d".format(it) }.toSet()
     }
 }

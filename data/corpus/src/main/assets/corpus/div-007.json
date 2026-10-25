@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-007",
+  "title": "Bajo la hierba",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes de cada dato y las cifras descartadas por discrepancia están en fuentes/div-007.md. Redactado de nuevo, sin seguir ninguna fuente frase a frase: Wikipedia es CC BY-SA, que el esquema excluye (docs/06 §2.2). Lleva las variantes A, B y C.",
+  "text": "En 1885, el botánico alemán Albert Frank dio nombre a una unión que llevaba millones de años bajo los pies de todo el mundo: la micorriza. La palabra junta las voces griegas de «hongo» y «raíz», y designa la convivencia entre los filamentos de un hongo y las raíces de una planta. Frank llegó a ella por encargo de las autoridades de Prusia, que querían saber cómo producir trufas en cantidad. El proyecto fracasó, pero el botánico comprobó que aquellos hongos nunca crecían solos, sino siempre cerca de algunos árboles. Lo que Frank describió es mucho más viejo que el nombre que le puso, y una prueba está en Rhynie, un yacimiento de Escocia donde se conservan plantas fósiles. Sus tallos guardan hongos muy parecidos a los actuales, algunos de ellos alojados dentro de las propias células. Aquellas plantas vivieron hace unos cuatrocientos millones de años, en los primeros tiempos de la vida vegetal sobre la tierra firme.\n\nLa alianza sigue viva en las raíces de la mayoría de las plantas que nos rodean. Se calcula que al menos ocho de cada diez especies de plantas terrestres forman micorrizas. Para entender qué se intercambia conviene empezar por el fósforo, un elemento que las plantas toman del suelo en forma de fosfato y que el terreno les da con cuentagotas. El fosfato se pega a las partículas del suelo y apenas se mueve, de modo que la raíz agota el que tiene cerca. El de más allá existe, pero no llega. Las hifas, que así se llaman los filamentos del hongo, son mucho más finas que una raíz y pasan por poros donde esta no cabe. Además, se extienden varios centímetros más lejos que la zona agotada. Lo que absorben allí, sobre todo fosfato y nitrógeno, se lo entregan a la planta.\n\nA cambio, la planta paga con algo que el hongo no puede fabricar por sí solo: los azúcares de la fotosíntesis. Según las estimaciones más citadas, una planta puede llegar a ceder al hongo hasta una quinta parte del carbono que fija. Pero el pago no consiste solo en azúcares. En la asociación más extendida, que se describe más abajo, la planta también entrega grasas, porque esos hongos no saben fabricar por sí mismos algunos de los lípidos que necesitan. Por eso hay hongos que, en la naturaleza, no completan su ciclo sin una planta viva.\n\nNo todas las asociaciones se construyen igual, y la diferencia se aprecia al microscopio. En la más extendida, la arbuscular, el hongo penetra en las células de la raíz y allí se ramifica formando estructuras con forma de arbolito, los arbúsculos. Es la que domina entre las hierbas y en muchos cultivos. En la ectomicorriza, en cambio, el hongo envuelve la punta de la raíz con una funda de hifas y solo se insinúa entre sus células, sin entrar en ellas. Muchos de los hongos que forman esa funda son los mismos que dan setas al pie de los árboles. Según los recuentos más recientes, solo unas dos de cada cien especies de plantas la practican, aunque entre ellas hay árboles que forman bosques enteros. Es la asociación típica de muchos árboles de los bosques templados y fríos. Entre ellos están los pinos, los robles y las hayas.\n\nHay casos en que el sentido del trato se invierte. Las semillas de las orquídeas son casi polvo y no llevan reservas con las que alimentar a la plántula. Por eso, al germinar, la plántula recibe el carbono del hongo en vez de dárselo. Algunas orquídeas pierden la clorofila y viven toda su vida de lo que el hongo les proporciona.\n\nNi siquiera el trato habitual es un regalo: en un experimento célebre de 2011, la planta enviaba más azúcar a los hongos que le entregaban más fosfato, y los hongos entregaban más fosfato a las raíces que les daban más azúcar. Trabajos posteriores no siempre lo han visto así. Aun así, bajo casi todos los prados y bosques hay un trueque continuo: la planta aporta lo que fabrica con la luz, y el hongo lo que encuentra en la oscuridad del suelo.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-007-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué forma adopta, dentro de las células de la raíz, el hongo de la asociación más extendida?",
+          "options": [
+            "Un tapón redondo que sella cada célula por dentro.",
+            "Un anillo grueso que estrangula cada célula.",
+            "Láminas planas pegadas a la pared celular.",
+            "Estructuras ramificadas, como un arbolito."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2335,
+          "sourceCharEnd": 2492,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase de la asociación arbuscular (penetra, se ramifica, arbolito). Los tres cebos son formas que no existen ni en la arbuscular ni en la ectomicorriza (un tapón redondo que sella la célula, un anillo que la estrangula, láminas pegadas a su pared) y no salen en el texto; los dos primeros llevan lenguaje figurado como la correcta, para que ella no sea la única con imagen. En rondas anteriores se quitaron «ovillos» e «hilos rectos», que describen morfologías reales (la arbuscular de tipo Paris forma ovillos intracelulares: Wikipedia en, «Arbuscular mycorrhiza»), y «una funda continua», que es la respuesta de B-1. En esta ronda se quitó «una masa compacta que ocupa cada célula», que era el mismo ovillo con otras palabras y un lector informado la podía defender, y se descartó una esfera cerrada, porque las vesículas de los hongos arbusculares son reales. El enunciado no dice «arbuscular» ni «arbolito». Riesgo de filtro 1: quien sepa que un arbúsculo es un arbolillo la acierta por oficio."
+        },
+        {
+          "id": "div-007-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Que las plantas pagan con lo que fabrican lo que el hongo les trae del suelo.",
+            "Que los hongos del suelo descomponen restos muertos y devuelven sus nutrientes a las plantas.",
+            "Que las raíces se asocian con hongos sobre todo para defenderse de las enfermedades.",
+            "Que los hongos pagan con azúcares lo que las plantas toman del suelo."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Los tres cebos son ideas verosímiles que el texto no sostiene como idea de todo él: los hongos como descomponedores (cierto en el mundo, no sale en el texto), la defensa frente a enfermedades (también cierta y ausente) y el trato con el sentido invertido, que sí aparece en el texto pero solo en el caso de las orquídeas. Este último se puso en la segunda ronda en lugar de «solo unas pocas plantas primitivas conservan alguna asociación», porque los enunciados de A-3 y A-4 dan a entender que hay un intercambio y la correcta era la única opción con las dos partes. Las cuatro empiezan por «Que». Riesgo de filtro 1: quien sepa qué es una micorriza y en qué dirección va cada cosa elige la primera."
+        },
+        {
+          "id": "div-007-A-3",
+          "type": "INFERENCE",
+          "stem": "Una planta fija doscientos gramos de carbono en una semana. Con el tope que cita el texto, ¿cuánto podría ceder al hongo en ese tiempo?",
+          "options": [
+            "Unos veinte gramos.",
+            "Unos cuarenta gramos.",
+            "Unos cincuenta gramos.",
+            "Unos cien gramos."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1848,
+          "sourceCharEnd": 1933,
+          "answerableWithoutText": false,
+          "notes": "El texto dice «hasta una quinta parte» y no hace la cuenta: una quinta parte de doscientos son cuarenta. Los cebos son una décima parte (veinte), una cuarta (cincuenta) y la mitad (cien), en orden creciente. Sin el dato de la quinta parte no se puede calcular, solo adivinar. La cifra tiene topes distintos según la fuente: «hasta el 20 %» (PMC7079082, PMC11316137 y Wikipedia en, «Arbuscular mycorrhiza»), «entre el 2 y el 20 %» (PMC10830030) y, en otra frase de esa misma Wikipedia, «hasta el 30 %». Por eso el texto la presenta como estimación («las estimaciones más citadas») y el enunciado pide «con el tope que cita el texto», no el máximo del mundo."
+        },
+        {
+          "id": "div-007-A-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿por qué una raíz sin ayuda puede quedarse corta de un nutriente aunque el suelo tenga más?",
+          "options": [
+            "Porque las bacterias del suelo lo consumen antes de que llegue a la raíz.",
+            "Porque la raíz pierde con los años la capacidad de absorberlo.",
+            "Porque ese nutriente apenas se mueve y la raíz vacía lo que tiene cerca.",
+            "Porque las plantas vecinas se lo quitan con raíces más largas."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1272,
+          "sourceCharEnd": 1382,
+          "answerableWithoutText": false,
+          "notes": "La correcta reúne las dos mitades del mecanismo de la frase (el nutriente casi no se desplaza; la raíz agota el de su entorno) con otras palabras. Los cebos son causas verosímiles de que una planta se quede sin un nutriente del que el suelo tiene más: los microbios que lo inmovilizan, el envejecimiento de la raíz y la competencia de otras plantas; ninguna sale en el texto, y el enunciado lleva «según el texto» porque las tres son reales en el mundo. Se quitaron en la segunda ronda los cebos de la lluvia y del calor (hablaban de agua, y A-7 pregunta justo por lo que el texto no dice del agua), el de la absorción solo con luz y el del ácido que destruye el nutriente (absurdos). El enunciado y las opciones no nombran el fosfato: C-1 pregunta más tarde qué entrega el hongo, y nombrarlo aquí lo cebaba. La segunda frase del par (El de más allá existe, pero no llega) queda sin citar a propósito. Riesgo de filtro 1: cualquiera deduce que un nutriente poco móvil se agota cerca de la raíz."
+        },
+        {
+          "id": "div-007-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cuál de estos grupos de árboles forma ectomicorrizas?",
+          "options": [
+            "Naranjos, mangos y aguacates.",
+            "Cafetos, moreras y palmeras.",
+            "Arces, fresnos y olivos.",
+            "Pinos, robles y hayas."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3026,
+          "sourceCharEnd": 3078,
+          "answerableWithoutText": false,
+          "notes": "Cuatro grupos de tres árboles. Los tres cebos son árboles que forman micorriza arbuscular y no ectomicorriza, con una fuente abierta por cada género: arces y fresnos (PMC5000521 y PMC4324066: los seis árboles del estudio, tres arbusculares y tres ectomicorrícicos), olivo (PMC9373972 y PMC3943280), naranjo (PMC4664953), mango (PMC12095367), aguacate (PMC9967131), cafeto (PMC6324804), morera (PMC4923160) y palmera datilera (PMC8624251). Ninguno sale en el texto. Se quitaron en la segunda ronda los cerezos, manzanos y perales, porque las Rosaceae figuran entre las familias ectomicorrícicas en Wikipedia (en, «Ectomycorrhiza»), y los olmos, porque el título de un estudio de Plant and Soil (2008, no abierto) los describe con ectomicorrizas en plántulas de Ulmus americana, aunque PMC5000521 los da como arbusculares: quedan en duda. También los nogales, porque «nogal» puede leerse como nogal pecán. Ningún cebo es conífera, para que no se acierte por «conífera = ectomicorriza». El texto dice «muchos árboles de los bosques templados y fríos», no «los árboles». Riesgo de filtro 1: un forestal sabe que pinos, robles y hayas son ectomicorrícicos; un lector corriente no, y el texto enseña la ectomicorriza (funda) justo antes."
+        },
+        {
+          "id": "div-007-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se cuenta cuándo recibió nombre la micorriza. ¿En qué año fue?",
+          "options": [
+            "En 1855.",
+            "En 1875.",
+            "En 1885.",
+            "En 1905."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 138,
+          "answerableWithoutText": false,
+          "notes": "Cuatro años de la misma forma, en orden creciente y con saltos desiguales (20, 10 y 20 años), para que solo dos no sean creíbles a simple vista. «1885» no reaparece en el resto del texto. Riesgo de filtro 1: quien sepa que Frank es del siglo XIX descarta la mitad. «Al comienzo del texto» es cierto: es la primera frase; B-6 y C-6 se refieren también al primer párrafo."
+        },
+        {
+          "id": "div-007-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el agua que recibe una planta con micorrizas?",
+          "options": [
+            "Que no se decía nada de eso en ningún sitio.",
+            "Que la recibía sobre todo en los suelos pobres.",
+            "Que llegaba por las hifas durante las sequías.",
+            "Que la absorbía mejor la planta más joven."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del agua en ningún sitio (comprobado sobre agua, sequía, humedad, riego, lluvia y seco) y es lo primero que un lector espera de una asociación entre hongos y raíces. Los tres cebos son afirmaciones plausibles que el texto no hace, no negaciones: en la primera ronda los tres empezaban por «Que no» y la correcta era la única que no afirmaba un dato. El enunciado ya no presupone que el texto hable del agua. Se quitó «hifas más delgadas», que regalaba B-4. La forma de la correcta cambia de una variante a otra (A-7, B-7 y C-7), para que la trampa no se aprenda por su plantilla."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-007-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cómo se relaciona con las células de la raíz el hongo de una ectomicorriza?",
+          "options": [
+            "Se aloja en un solo tipo de célula de la punta.",
+            "Las envuelve y solo se insinúa entre ellas.",
+            "Las rodea por fuera sin llegar a tocarlas.",
+            "Las atraviesa de lado a lado sin detenerse en ninguna."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2550,
+          "sourceCharEnd": 2700,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase de la ectomicorriza (envuelve, solo se insinúa entre las células). Los tres cebos son formas verosímiles de colocarse un hongo respecto a las células y no aparecen: alojarse en un solo tipo de célula (usa «punta», que sí sale), rodear la raíz sin tocar sus células (la más cercana: el texto dice que se insinúa entre ellas) y atravesarlas. En la segunda ronda se cambiaron «las disuelve para comerse su contenido» y «vive lejos de ellas y solo capta lo que sueltan», que eran absurdas. Sigue fuera «entra en cada una y se ramifica en su interior», que es la respuesta de A-1: quien vea los dos conjuntos la habría descartado por A-1. Riesgo de filtro 1: bajo; sin el texto no hay manera de saber cómo se coloca el hongo, aunque el prefijo «ecto-» del enunciado insinúa «fuera»."
+        },
+        {
+          "id": "div-007-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál de estas frases resume mejor el texto?",
+          "options": [
+            "Una alianza antigua y muy extendida, en la que el hongo solo protege a la raíz de los parásitos del suelo.",
+            "Una competencia antigua y muy extendida, en la que hongos y raíces se disputan el fosfato.",
+            "Una alianza antigua y muy extendida, en la que cada parte aporta lo que a la otra le falta.",
+            "Una convivencia antigua y muy extendida, en la que solo el hongo se beneficia de la raíz."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Las cuatro comparten la mitad que el texto deja clara (antigua y muy extendida) y difieren en el porqué. En la segunda ronda se quitaron la «plaga» y la «defensa», que eran absurda una y ajena al texto la otra, y se pusieron cebos con algo verdadero: una alianza en la que el hongo solo protege (la defensa es cierta en el mundo y no sale en el texto), la competencia por el fosfato (usa una palabra del texto donde no toca) y una convivencia en la que solo se beneficia el hongo. «Alianza» sale en dos cebos y en la correcta, para que la palabra no delate. Distinta plantilla que A-2 (¿qué idea recorre?) y que C-2 (título). Riesgo de filtro 1: quien sepa que la micorriza es una simbiosis elige la tercera."
+        },
+        {
+          "id": "div-007-B-3",
+          "type": "INFERENCE",
+          "stem": "Un catálogo recoge mil especies de plantas. Según el texto, ¿cuántas cabe esperar que formen ectomicorrizas?",
+          "options": [
+            "Unas diez.",
+            "Unas veinte.",
+            "Unas treinta.",
+            "Unas cincuenta."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2830,
+          "sourceCharEnd": 2949,
+          "answerableWithoutText": false,
+          "notes": "El texto dice «unas dos de cada cien» y no hace la cuenta: en mil, veinte. Los cebos son una de cada cien (diez), tres (treinta) y cinco (cincuenta), en orden creciente. Sin el dato no se puede calcular. La cifra es discutida: 2,0 % en Brundrett y Tedersoo (2018) y en Wikipedia (en, «Ectomycorrhiza»), que probablemente deriva de aquella; cerca del 3 % en Brundrett (2009, sin abrir) y 10 % en PMC4042908. Por eso el texto dice «según los recuentos más recientes» y «unas», y el enunciado dice «según el texto»: el cebo de treinta (el 3 %) se sostiene con otra fuente y solo así no se puede defender. Ver PENDIENTE en las observaciones."
+        },
+        {
+          "id": "div-007-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué las hifas llegan a rincones del suelo donde una raíz no puede entrar?",
+          "options": [
+            "Porque su grosor les permite pasar por poros diminutos.",
+            "Porque se sirven de las galerías que abren las lombrices.",
+            "Porque la planta las empuja con más fuerza que a sus propias raíces.",
+            "Porque aguantan mejor que las raíces la acidez del suelo."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1421,
+          "sourceCharEnd": 1546,
+          "answerableWithoutText": false,
+          "notes": "La correcta reformula «mucho más finas que una raíz... poros donde esta no cabe» como grosor y poros. Los cebos son causas verosímiles de que una hifa llegue a un rincón: las galerías de los animales del suelo, la fuerza con que la planta las empujaría y la tolerancia a la acidez; ninguna sale en el texto ni la sostiene una fuente. Se quitaron en la segunda ronda «crecen mucho más deprisa» (la comprobación anterior halló que Current Science Daily lo dice, así que era defendible) y «disuelven la roca con ácidos muy potentes» (la meteorización mineral por hongos es real). La afirmación central la respaldan Wikipedia (en, «Arbuscular mycorrhiza»: «finer than roots and can enter into pores of the soil that are inaccessible to roots») y PMC8280758 (hifas de 2–20 micras que acceden a poros pequeños). Se quitó el superlativo «más finas que el pelo radical más delgado», que no se sostiene: una hifa mide 2–20 micras y un pelo radical fino puede ser igual o más fino. Riesgo de filtro 1: quien sepa qué es una hifa lo deduce por oficio."
+        },
+        {
+          "id": "div-007-B-5",
+          "type": "DETAIL",
+          "stem": "¿En qué país está Rhynie, el yacimiento donde se conservan plantas fósiles?",
+          "options": [
+            "Alemania.",
+            "Noruega.",
+            "Irlanda.",
+            "Escocia."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 521,
+          "sourceCharEnd": 679,
+          "answerableWithoutText": false,
+          "notes": "Cuatro países del norte de Europa. «Alemania» sale en el texto (Frank es alemán) y es el cebo con el que se confunde quien no se acuerde. Riesgo de filtro 1: quien conozca el yacimiento de Rhynie acierta por oficio; lo demás es azar."
+        },
+        {
+          "id": "div-007-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se cuenta cómo llegó Frank a su descubrimiento. ¿Qué querían conseguir las autoridades prusianas con su encargo?",
+          "options": [
+            "Cultivar champiñones en grandes cantidades.",
+            "Combatir una plaga de los bosques.",
+            "Obtener trufas en grandes cantidades.",
+            "Obtener resina de los pinos del monte."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 281,
+          "sourceCharEnd": 393,
+          "answerableWithoutText": false,
+          "notes": "Cuatro fines de un encargo oficial sobre el bosque, todos con la forma de un infinitivo y su complemento y concretos como la correcta. En la segunda ronda se cambiaron «domesticar unas setas comestibles», «multiplicar los hongos de los montes» y «recolectar setas silvestres en cantidad», que eran la misma idea que las trufas con palabras genéricas y se podían defender. «Cultivar champiñones en grandes cantidades» lleva «en grandes cantidades» como la correcta, para que esa expresión no la delate. «Trufas» no vuelve a salir en el resto del texto. El texto dice «las autoridades de Prusia» y no «el rey», a propósito: Wikipedia (en, sobre Frank), Smithsonian y Piedmont dicen que fue el rey Guillermo I, pero son secundarias y derivadas unas de otras, una búsqueda devolvió también «el ministerio de agricultura de Prusia», y la fuente primaria (Trappe, 2005) no se pudo abrir. Riesgo de filtro 1: quien sepa la historia de Frank acierta por oficio; un lector corriente puede sospechar de las trufas por ser el único hongo de lujo. «Al comienzo del texto» es cierto: es el primer párrafo."
+        },
+        {
+          "id": "div-007-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué recogía el texto acerca de añadir hongos micorrícicos al suelo de una huerta?",
+          "options": [
+            "Que solo servía en los suelos recién labrados.",
+            "Que convenía hacerlo justo antes de sembrar.",
+            "Que mejoraba sobre todo la cosecha de hortalizas.",
+            "Que ese asunto no aparecía en ningún pasaje."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de añadir hongos a un cultivo ni de abonos (comprobado sobre cosecha, hortalizas, abono, huerta, inocular, sembrar, labrar y suelo pobre) y es lo primero que un lector espera de un texto que acaba en aplicaciones. Los tres cebos son afirmaciones plausibles que el texto no hace, no negaciones. El enunciado ya no dice «se afirmaba», que chocaba con la correcta. La correcta tiene otra forma que las de A-7 y C-7."
+        }
+      ]
+    },
+    {
+      "variant": "C",
+      "questions": [
+        {
+          "id": "div-007-C-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿qué entrega el hongo a la planta, sobre todo?",
+          "options": [
+            "Potasio y calcio.",
+            "Hierro y azufre.",
+            "Fosfato y nitrógeno.",
+            "Sodio y cloro."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1618,
+          "sourceCharEnd": 1699,
+          "answerableWithoutText": false,
+          "notes": "Evidencia: la frase de lo que absorben las hifas. Los tres cebos son pares de minerales del mismo tipo que la correcta y no salen en el texto. Se quitó «azúcares y grasas», que es lo que da la planta: era el mejor cebo, pero los enunciados de A-3 y de C-4 dicen justo eso y la descartaban. También se quitó «vitaminas y hormonas», que no era un mineral y se descartaba por la forma. El enunciado dice «según el texto» porque en el mundo el hongo aporta otros minerales además de los dos del texto. Riesgo de filtro 1: el más alto de C. Quien haya estudiado biología sabe que la micorriza aporta fósforo y nitrógeno; el resto acierta por descarte o por azar."
+        },
+        {
+          "id": "div-007-C-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué título describiría mejor el contenido del texto?",
+          "options": [
+            "Los fósiles de Rhynie: la vida vegetal más antigua que se conoce",
+            "Un trato bajo tierra: lo que se dan mutuamente hongos y plantas",
+            "Las plantas del bosque: cómo compiten por la luz y el espacio",
+            "Los hongos del bosque: por qué brotan las setas al pie de los árboles"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Sin tramo. Los tres cebos son títulos verosímiles que no describen el texto: los fósiles (el arranque, con una afirmación de «la más antigua» que el texto no hace), las setas (una frase del párrafo 4) y, en la segunda ronda, un tema general del bosque en lugar de «las orquídeas y su hongo: una planta que se alimenta bajo tierra», que regalaba C-5 y era un caso concreto como los otros. Así hay dos títulos generales y dos concretos. El enunciado no repite el título del texto."
+        },
+        {
+          "id": "div-007-C-3",
+          "type": "INFERENCE",
+          "stem": "De quinientas especies de plantas terrestres tomadas al azar, ¿cuántas tendrán micorrizas, más o menos?",
+          "options": [
+            "Unas cincuenta.",
+            "Unas ochenta.",
+            "Unas doscientas.",
+            "Unas cuatrocientas."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1009,
+          "sourceCharEnd": 1100,
+          "answerableWithoutText": false,
+          "notes": "El texto dice «al menos ocho de cada diez» y no hace la cuenta: en quinientas, cuatrocientas o más. Los cebos son una décima parte (cincuenta), cuatro de cada diez (doscientas) y ochenta, que sale de multiplicar mal «ocho» por diez, en orden creciente. Sin el dato no se puede calcular."
+        },
+        {
+          "id": "div-007-C-4",
+          "type": "CAUSAL",
+          "stem": "En la asociación más extendida, ¿por qué la planta entrega también grasas al hongo?",
+          "options": [
+            "Porque el hongo no puede producir por sí solo parte de las que necesita.",
+            "Porque la planta fabrica más grasa de la que puede guardar en sus hojas.",
+            "Porque sin ellas la funda que envuelve la raíz no llega a formarse.",
+            "Porque el hongo las transforma en el fosfato que luego cede a la planta."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2036,
+          "sourceCharEnd": 2158,
+          "answerableWithoutText": false,
+          "notes": "La correcta reformula «esos hongos no saben fabricar por sí mismos algunos de los lípidos que necesitan». Los cebos son razones verosímiles de que un organismo entregue grasa a otro: como excedente, como material de la funda (usa «funda» del texto donde no toca) y como materia prima del fosfato. Se quitó «el fosfato solo puede viajar disuelto en grasa», que era una fantasía. El texto y el enunciado limitan la afirmación a la asociación más extendida, la arbuscular, porque la dependencia de lípidos está demostrada en los hongos arbusculares y no en todos los micorrícicos: la sostienen dos estudios distintos abiertos en esta ronda: el de Luginbuehl et al. (2017, Science; «fatty acid auxotrophs», resumen en el repositorio de Rothamsted) y el de PMC5559270 («de novo fatty acid synthesis has not been observed in AM fungi in absence of the plant»). Riesgo de filtro 1: cualquiera deduce que se da lo que el otro no tiene; lo decide el filtro 1. Los cebos no llevan la cautela «parte de», que sí tiene la correcta."
+        },
+        {
+          "id": "div-007-C-5",
+          "type": "DETAIL",
+          "stem": "¿De dónde recibe el carbono una plántula de orquídea recién germinada?",
+          "options": [
+            "Del aire, mediante unas hojas muy pequeñas.",
+            "De la planta de la que cayó la semilla.",
+            "De las bacterias que viven en el suelo.",
+            "Del hongo que la acompaña desde el principio."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3234,
+          "sourceCharEnd": 3314,
+          "answerableWithoutText": false,
+          "notes": "Cuatro fuentes posibles de carbono de una plántula. Es uno de los casos en que el trato se invierte y por eso contradice lo que el resto del texto ha dicho de quién da qué. La correcta ya no repite «germinar», que está en el enunciado. Se quitó «de un árbol vecino, a través de sus raíces», que roza la realidad (en muchas orquídeas sin clorofila el carbono acaba viniendo de árboles vecinos, pero por medio del hongo compartido) y reforzaba el tema de las redes entre árboles, que es la trampa C-7. Riesgo de filtro 1: quien sepa que las orquídeas necesitan un hongo para germinar acierta; el texto explica el porqué (semillas sin reservas) en la frase anterior."
+        },
+        {
+          "id": "div-007-C-6",
+          "type": "RETENTION",
+          "stem": "En el primer párrafo del texto se habla de unas plantas fósiles con hongos en sus células. ¿Cuántos años tienen, más o menos?",
+          "options": [
+            "Unos trescientos millones.",
+            "Unos trescientos cincuenta millones.",
+            "Unos cuatrocientos millones.",
+            "Unos quinientos cincuenta millones."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 793,
+          "sourceCharEnd": 926,
+          "answerableWithoutText": false,
+          "notes": "Cuatro magnitudes de la misma forma y en orden creciente, con saltos desiguales para que no se acierte por la posición. Las fuentes dan 407 (PMC12676081), 411 (PMC7539360) y «unos 410» (Wikipedia en) para el yacimiento: «unos cuatrocientos millones» vale para todas. No hay cebo de 450, porque Smithsonian y Wikipedia (es) hablan de más de 450 millones para las esporas más antiguas y sería defendible. «Cuatrocientos» y «millones» no reaparecen en el último 20 % del texto. «En el primer párrafo» es cierto: el yacimiento cierra el párrafo."
+        },
+        {
+          "id": "div-007-C-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba el pasaje sobre los hilos de hongo que unen a un árbol con sus vecinos?",
+          "options": [
+            "Que no se hablaba de ello en ningún momento.",
+            "Que pasaban azúcar de un árbol a otro.",
+            "Que avisaban a los vecinos de una plaga.",
+            "Que solo unían árboles de la misma especie."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto habla de hongos pegados a las raíces de un árbol, no de hilos que conecten un árbol con otro (comprobado sobre unir, vecino, red, conectar, avisar y plaga) y es lo que muchos lectores esperan de un texto sobre micorrizas. Los tres cebos son afirmaciones plausibles que el texto no hace, no negaciones; en la primera ronda los tres empezaban por «Que no». La forma de la correcta es distinta de las de A-7 y B-7."
+        }
+      ]
+    }
+  ]
+}
