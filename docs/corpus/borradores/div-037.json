@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-037",
+  "title": "Del programa a la máquina: qué hace un compilador",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-037.md.",
+  "text": "Un programa escrito por una persona usa palabras y signos que el procesador de un ordenador no puede ejecutar directamente. La herramienta que resuelve ese problema se llama compilador, y su trabajo consiste en traducir de un lenguaje a otro. El lenguaje de partida se llama fuente y suele ser de alto nivel, es decir, cómodo para las personas. El lenguaje de llegada se llama objeto, y suele ser de bajo nivel, como el código máquina o el ensamblador. Todo el proceso de traducción recibe el nombre de compilación y puede dividirse en varias fases con distinta complejidad. Para entender cómo se llegó a esta idea conviene mirar primero la historia de las primeras máquinas.\n\nEn 1938 Konrad Zuse desarrolló en Alemania la primera computadora digital electromecánica, denominada Z1. En 1946 apareció ENIAC, la primera computadora totalmente electrónica, y después llegó la EDVAC en 1951. Al principio, estas máquinas ejecutaban instrucciones hechas de códigos numéricos que señalaban a sus circuitos qué hacer en cada operación. Ese conjunto de códigos numéricos recibió el nombre de lenguaje máquina, y era el modo de hablar con el ordenador. Pronto los primeros usuarios descubrieron que era más cómodo escribir sus programas con claves fáciles de recordar. Después todas esas claves juntas se traducían a mano a lenguaje máquina, y esas claves forman los lenguajes ensambladores. Aun así, el ensamblador seguía siendo el lenguaje de una máquina, aunque resultaba más fácil de manejar que los códigos.\n\nLos investigadores buscaron entonces un lenguaje que describiera las tareas del modo más simple para una persona. Grace Hopper escribió en 1952 el primer compilador de la historia, pensado para un lenguaje de programación concreto. En 1950 John Backus dirigió en IBM una investigación sobre un lenguaje de tipo algebraico. En 1954 empezó a crearse un lenguaje para escribir fórmulas matemáticas que un ordenador pudiera traducir, llamado FORTRAN. Se presentó en 1957 como el primer lenguaje de alto nivel, y estaba pensado para un ordenador de IBM. Con esas ideas surgió por primera vez el concepto de traductor, un programa que pasa un lenguaje a otro.\n\nSi se pasa de un lenguaje de alto nivel a otro de bajo nivel, el traductor se llama compilador. Hacer un compilador resultó un trabajo complicado, y el primero de FORTRAN tardó dieciocho años-persona, pese a ser muy sencillo. Aquel desarrollo estaba muy influido por la máquina en la que iba a funcionar el compilador. Un ejemplo es que los espacios en blanco se ignoraban, porque la lectora de tarjetas perforadas no los contaba bien. Hart y Levin crearon en 1962 el primer compilador capaz de compilarse a sí mismo, para Lisp, en el MIT. Desde 1970 es común escribir el compilador en el mismo lenguaje que compila, aunque PASCAL y C fueron alternativas.\n\nCrear un compilador así plantea un problema llamado bootstrapping, que afecta al primer compilador de cada lenguaje. Ese primero necesita que lo compile otro programa escrito en un lenguaje distinto, o que se ejecute en un intérprete. Los primeros compiladores se programaron directamente en lenguaje máquina o en ensamblador, y con uno disponible se escribían versiones nuevas. Existen herramientas que ayudan a escribir compiladores y generan el esqueleto del analizador desde una definición formal del lenguaje.\n\nEl compilador divide su trabajo en análisis del programa fuente y síntesis del programa objeto. El análisis léxico lee el programa de izquierda a derecha y agrupa los caracteres en componentes con significado. Además elimina espacios, líneas en blanco y comentarios, y comprueba que los símbolos estén bien escritos. El análisis sintáctico agrupa después esos componentes en frases gramaticales y comprueba que obedezcan la gramática del lenguaje. Esas frases suelen representarse mediante un árbol de análisis, y el análisis semántico revisa que las sentencias tengan sentido válido. La síntesis genera la salida en el lenguaje objeto y busca además que el programa resulte lo más eficiente posible. Un segundo paso, el enlazado, reúne el código de todos los ficheros y añade el de las bibliotecas. Así el ejecutable puede comunicarse con el sistema operativo, y el programa queda convertido en código máquina.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-037-A-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿quién escribió en 1952 el primer compilador?",
+          "options": [
+            "Konrad Zuse",
+            "Grace Hopper",
+            "John Backus",
+            "Hart y Levin"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1619,
+          "sourceCharEnd": 1736,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de Grace Hopper; Zuse hizo la Z1, Backus dirigió la investigación en IBM y Hart y Levin crearon el compilador de Lisp."
+        },
+        {
+          "id": "div-037-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Traducir los programas humanos a un lenguaje de bajo nivel exige fases y pasos encadenados.",
+            "Los primeros ordenadores se programaban mejor que los actuales gracias a su código simple.",
+            "Los compiladores sirven sobre todo para borrar comentarios y espacios de cada programa.",
+            "Cada lenguaje necesita un procesador propio, y por eso apenas hay compiladores distintos."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Resume todo el texto; los cebos contradicen la dificultad creciente, reducen el compilador a una tarea menor o inventan una dependencia."
+        },
+        {
+          "id": "div-037-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce al unir el compilador de Hopper con el de Hart y Levin?",
+          "options": [
+            "Que el compilador de Hopper se escribió varios años después que el de Hart y Levin.",
+            "Que el compilador de 1952 ya se compilaba a sí mismo sin ayuda de ningún otro lenguaje.",
+            "Que el compilador de Lisp se había escrito antes de que existiera el lenguaje FORTRAN.",
+            "Que el compilador de 1952 tuvo que compilarse con medios ajenos a su propio lenguaje."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2596,
+          "sourceCharEnd": 2699,
+          "answerableWithoutText": false,
+          "notes": "El primero capaz de compilarse a sí mismo es de 1962, luego el de 1952 no lo era. Los cebos invierten fechas o niegan lo dicho."
+        },
+        {
+          "id": "div-037-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se ignoraban los espacios en blanco en el primer compilador de FORTRAN?",
+          "options": [
+            "Porque el lenguaje se diseñó sin pensar en la máquina donde iba a funcionar.",
+            "Porque Grace Hopper decidió que eran innecesarios para traducir el lenguaje.",
+            "Porque el aparato de entrada de tarjetas no sabía contar bien los espacios.",
+            "Porque el compilador gastaba demasiada memoria en guardar cada espacio."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2479,
+          "sourceCharEnd": 2595,
+          "answerableWithoutText": false,
+          "notes": "La causa es la lectora de tarjetas; los cebos contradicen la influencia de la máquina o inventan decisiones y memoria."
+        },
+        {
+          "id": "div-037-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué clase de lenguaje estudió John Backus con su investigación de 1950?",
+          "options": [
+            "Un lenguaje de tipo algebraico.",
+            "Un lenguaje de tipo ensamblador.",
+            "Un lenguaje de tipo electrónico.",
+            "Un lenguaje de tipo gramatical."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1737,
+          "sourceCharEnd": 1827,
+          "answerableWithoutText": false,
+          "notes": "Frase de Backus: algebraico. Los demás tipos no se le atribuyen."
+        },
+        {
+          "id": "div-037-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se mencionaba la primera computadora digital electromecánica. ¿Cuándo se desarrolló?",
+          "options": [
+            "En 1946, en Alemania.",
+            "En 1951, en Alemania.",
+            "En 1938, en Alemania.",
+            "En 1952, en Alemania."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 677,
+          "sourceCharEnd": 782,
+          "answerableWithoutText": false,
+          "notes": "La Z1 es de 1938; 1946 es ENIAC, 1951 la EDVAC y 1952 el compilador de Hopper."
+        },
+        {
+          "id": "div-037-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el coste en dinero de los primeros ordenadores?",
+          "options": [
+            "Que no costaban más que las máquinas de escribir.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no se había abaratado con el paso de los años.",
+            "Que no dependía del tamaño ni de los circuitos."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del precio de los ordenadores; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-037-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cuánto tiempo de trabajo costó el primer compilador de FORTRAN?",
+          "options": [
+            "Dieciocho años-persona.",
+            "Veintiocho años-persona.",
+            "Treinta años-persona.",
+            "Catorce años-persona."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2256,
+          "sourceCharEnd": 2385,
+          "answerableWithoutText": false,
+          "notes": "La cifra es la de la frase; las otras son inventadas."
+        },
+        {
+          "id": "div-037-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el último párrafo respecto a los anteriores?",
+          "options": [
+            "Rebate la idea de que un compilador traduce de un lenguaje a otro.",
+            "Cuenta quién creó cada uno de los lenguajes de programación y cuándo.",
+            "Detalla paso a paso cómo se realiza la traducción presentada antes.",
+            "Compara los compiladores de distintos años hasta elegir el mejor."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El último párrafo describe las fases del proceso; los cebos le atribuyen una refutación, una cronología o una comparación que no hace."
+        },
+        {
+          "id": "div-037-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce al unir lo contado sobre Lisp con lo dicho sobre 1970?",
+          "options": [
+            "Que PASCAL y C fueron los primeros lenguajes capaces de compilarse a sí mismos.",
+            "Que escribir el compilador en su lenguaje ya se había ensayado antes de extenderse.",
+            "Que la práctica común de 1970 apareció antes que el compilador creado para Lisp.",
+            "Que el problema del bootstrapping desapareció en cuanto se usó el lenguaje ensamblador."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2700,
+          "sourceCharEnd": 2815,
+          "answerableWithoutText": false,
+          "notes": "Lisp lo hizo en 1962, antes de que fuera común en 1970. Los cebos invierten el orden, dan el primer puesto a otros o inventan el fin del problema."
+        },
+        {
+          "id": "div-037-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué consigue el paso del enlazado, según el texto?",
+          "options": [
+            "Que el programa quede escrito de nuevo en lenguaje fuente.",
+            "Que desaparezcan los comentarios y las líneas en blanco.",
+            "Que se comprueben los símbolos y las palabras del lenguaje.",
+            "Que el ejecutable pueda hablar con el sistema operativo."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 4133,
+          "sourceCharEnd": 4244,
+          "answerableWithoutText": false,
+          "notes": "Es el efecto de la última frase. Los cebos son tareas del análisis léxico o inventan una vuelta al lenguaje fuente."
+        },
+        {
+          "id": "div-037-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué comprueba también el análisis léxico, además de quitar lo innecesario?",
+          "options": [
+            "Que los comentarios sean más largos que el código.",
+            "Que los símbolos no tengan errores al escribirse.",
+            "Que los espacios queden alineados en cada línea.",
+            "Que las líneas en blanco se cuenten una por una."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3543,
+          "sourceCharEnd": 3649,
+          "answerableWithoutText": false,
+          "notes": "Comprueba que los símbolos estén bien escritos; los cebos contradicen que espacios, líneas y comentarios se eliminen."
+        },
+        {
+          "id": "div-037-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se explicaba cómo se daban órdenes a las primeras máquinas. ¿Con qué?",
+          "options": [
+            "Con códigos numéricos.",
+            "Con órdenes habladas.",
+            "Con dibujos de circuitos.",
+            "Con fórmulas algebraicas."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 888,
+          "sourceCharEnd": 1028,
+          "answerableWithoutText": false,
+          "notes": "Eran códigos numéricos. Los cebos son falsos para aquellas máquinas."
+        },
+        {
+          "id": "div-037-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué indicaba el texto sobre el sueldo de quienes trabajaron en el primer compilador?",
+          "options": [
+            "Que el sueldo no superaba al de otros programadores.",
+            "Que el sueldo no se pagaba hasta acabar el compilador.",
+            "Que el texto no hablaba de eso en ningún momento.",
+            "Que el sueldo no variaba según los años de trabajo."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto solo da los años-persona, nada del sueldo; los cebos afirman algo concreto sobre él."
+        }
+      ]
+    }
+  ]
+}

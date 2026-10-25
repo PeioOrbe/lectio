@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-053",
+  "title": "Una segunda llave para la cuenta",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-053.md.",
+  "text": "Una contraseña robada parece bastar para que un extraño entre en una cuenta ajena, pero existe una defensa. Se llama autenticación de múltiples factores, y sus siglas en inglés son MFA, de multi-factor authentication. Es un control de acceso informático que solo admite al usuario tras presentar dos o más pruebas distintas. Una prueba puede ser una contraseña, una clave secundaria rotativa o un certificado digital guardado en el equipo. También sirve la biometría, que usa rasgos propios del cuerpo de la persona, como la huella dactilar o la voz. Esa variedad de pruebas es justo lo que complica la vida a quien solo consiguió la contraseña.\n\nLa idea se apoya en una premisa sencilla sobre quien intenta entrar sin permiso en una cuenta. Es probable que un tercero no autorizado no pueda aportar todos los factores que el sistema exige. Los factores son tres: algo que se sabe, algo que se tiene y algo que se es. Si falta uno de los componentes o se da mal, la identidad no se valida y no hay acceso. Un ejemplo cotidiano es el cajero automático, donde una tarjeta de crédito sola no permite sacar dinero. La operación solo sigue adelante al combinar la tarjeta, que se posee, con un pin, que se sabe.\n\nEl factor de conocimiento es la forma más común de autenticación, y la contraseña es su ejemplo típico. Se espera que cada persona memorice su contraseña y no la comparta con nadie más. Las preguntas de seguridad son un ejemplo de poca protección, pues sus respuestas suelen conocerlas las personas del entorno. Esas respuestas pueden ser además de dominio público o fáciles de averiguar investigando la vida del usuario. Un secreto de ese tipo, por sí solo, deja la cuenta expuesta a quien consiga adivinarlo. Muchos sistemas de múltiples factores confían en la contraseña, pero solo como uno de los factores exigidos.\n\nEl factor físico es algo que se debe poseer, y su ejemplo más básico es la llave de una cerradura. La llave simboliza un secreto compartido con la cerradura, y los sistemas informáticos con objetos físicos siguen ese mismo principio. Un token de seguridad, que puede ser una memoria USB con un identificador único, sirve como objeto de este tipo. Los tókenes sin conexión muestran en una pantalla integrada un código que la persona escribe a mano en el ordenador. Los tókenes conectados, en cambio, se unen físicamente al ordenador y transmiten la información de forma automática. El tercer tipo es la biometría, rasgos como la huella dactilar, la retina o el reconocimiento de voz.\n\nLa mayor desventaja de un token físico es que su dueño debe llevarlo siempre encima. Si el objeto se pierde, se lo roban o se queda en casa, el acceso resulta imposible. Reponer los objetos perdidos también supone un coste para el usuario o para quien presta el servicio. Para evitar esos problemas nació la autenticación móvil de dos factores, que usa el teléfono como algo que se posee. El sistema envía un código de un solo uso por SMS o mediante una aplicación especial. Su ventaja es que no exige otro objeto, pues los usuarios suelen llevar el móvil encima.\n\nAun así, el móvil tiene un punto débil, porque los mensajes SMS son inseguros y pueden ser interceptados. Si alguien intercepta el código, un tercero podría robarlo y usarlo, de modo que el segundo factor quedaría roto. Otros ataques posibles son el intercambio de SIM y la ingeniería social dirigida a los operadores telefónicos. La autenticación de múltiples factores aumenta mucho la seguridad, pero no elimina del todo el riesgo. Diversas organizaciones recomiendan aplicaciones autenticadoras, llaves de seguridad o métodos biométricos por su mayor resistencia al robo de credenciales. Una segunda comprobación protege la cuenta porque quien robó la contraseña aún necesita algo más que no tiene.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-053-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué hace falta en un cajero automático para completar la operación?",
+          "options": [
+            "Una huella dactilar y una tarjeta",
+            "Una tarjeta unida a un pin secreto",
+            "Un pin y un certificado digital",
+            "Una llave y una contraseña larga"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1111,
+          "sourceCharEnd": 1206,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del cajero: tarjeta más pin. Los cebos mezclan factores que no se piden en ese ejemplo."
+        },
+        {
+          "id": "div-053-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Pedir varias pruebas distintas dificulta que un intruso consiga entrar",
+            "Los códigos por mensaje de texto son el método más seguro que existe",
+            "Una contraseña larga de varias palabras basta para proteger la cuenta",
+            "Los datos biométricos han sustituido por completo a las contraseñas"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Es el hilo del texto entero. Los cebos contradicen lo dicho sobre SMS inseguros, sobre la contraseña como un factor más y sobre la biometría como una opción."
+        },
+        {
+          "id": "div-053-A-3",
+          "type": "INFERENCE",
+          "stem": "Un atacante logra interceptar los SMS de un usuario. ¿Qué pasa con la protección de su cuenta?",
+          "options": [
+            "Se refuerza el factor del móvil porque el código llega cifrado",
+            "Se anula la contraseña y el usuario debe elegir otra distinta",
+            "Se debilita el factor del móvil aunque nadie robe el aparato",
+            "Se pierde el factor de conocimiento pero el token sigue intacto"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3184,
+          "sourceCharEnd": 3297,
+          "answerableWithoutText": false,
+          "notes": "Se deduce juntando que el móvil es el factor de posesión con que los SMS pueden interceptarse. Los cebos dicen que se refuerza, que se anula la contraseña o que se pierde otro factor."
+        },
+        {
+          "id": "div-053-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué nació la autenticación móvil de dos factores?",
+          "options": [
+            "Para eliminar por completo las contraseñas de los correos",
+            "Para abaratar el reemplazo de las tarjetas de los bancos",
+            "Para que los mensajes de texto lleguen más rápido al móvil",
+            "Para evitar las dificultades de llevar un token físico"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2785,
+          "sourceCharEnd": 2901,
+          "answerableWithoutText": false,
+          "notes": "La frase da el motivo: evitar los problemas del token físico. Los cebos atribuyen otros fines que el texto no da."
+        },
+        {
+          "id": "div-053-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cómo pasan los datos al ordenador desde un token conectado?",
+          "options": [
+            "Mostrando un código que se escribe a mano en la pantalla",
+            "Automáticamente, pues van unidos físicamente al equipo",
+            "Mediante un mensaje de texto enviado al número del usuario",
+            "Con una aplicación especial que genera dígitos cada minuto"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2293,
+          "sourceCharEnd": 2409,
+          "answerableWithoutText": false,
+          "notes": "Los conectados transmiten solos. El primer cebo describe los tókenes sin conexión, el segundo y el tercero otros métodos."
+        },
+        {
+          "id": "div-053-A-6",
+          "type": "RETENTION",
+          "stem": "¿Qué ejemplos de rasgo biométrico se citaban al principio del texto?",
+          "options": [
+            "La huella dactilar o la voz",
+            "La firma escrita o el andar",
+            "El pin o la tarjeta bancaria",
+            "La llave o una memoria USB"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 440,
+          "sourceCharEnd": 550,
+          "answerableWithoutText": false,
+          "notes": "Sale del primer párrafo. Los cebos citan rasgos no mencionados u objetos y secretos que son otros factores."
+        },
+        {
+          "id": "div-053-A-7",
+          "type": "MAIN_IDEA",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el coste de implantar la autenticación en una empresa?",
+          "options": [
+            "Que no sale más caro que usar solo la clave.",
+            "Que no se ha abaratado con el uso de móviles.",
+            "Que de eso el texto no hablaba en absoluto.",
+            "Que no depende de cuántos empleados tenga."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no trata el coste de implantación. Los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-053-B-1",
+          "type": "LITERAL",
+          "stem": "¿Por qué medios recibe el usuario el código de un solo uso?",
+          "options": [
+            "Por correo electrónico o con una llamada telefónica",
+            "Solo por una pantalla integrada en una llave USB",
+            "Por mensaje de texto o con una aplicación específica",
+            "Por una carta postal o mediante un cajero automático"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2902,
+          "sourceCharEnd": 2987,
+          "answerableWithoutText": false,
+          "notes": "La frase da SMS o aplicación. Los cebos citan canales que no aparecen."
+        },
+        {
+          "id": "div-053-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el último párrafo respecto al resto del texto?",
+          "options": [
+            "Matiza lo anterior al señalar los puntos débiles del método",
+            "Repite lo anterior con ejemplos tomados de la vida cotidiana",
+            "Introduce un factor nuevo que sustituye a los tres anteriores",
+            "Explica cómo se fabrican los tókenes que usan los bancos"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El último párrafo recoge las debilidades y los límites. Los cebos le atribuyen otras funciones que no cumple."
+        },
+        {
+          "id": "div-053-B-3",
+          "type": "INFERENCE",
+          "stem": "Un ladrón conoce la contraseña de una cuenta protegida con verificación en el móvil. ¿Qué ocurriría al intentar entrar?",
+          "options": [
+            "Entraría, porque el sistema solo comprueba la contraseña",
+            "No entraría, porque el sistema borra la cuenta del ladrón",
+            "Entraría tras tres intentos, porque el sistema se desbloquea",
+            "No entraría, porque le faltaría la prueba enviada al móvil"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 742,
+          "sourceCharEnd": 840,
+          "answerableWithoutText": false,
+          "notes": "Se deduce combinando que se exigen varios factores con que uno es el código del móvil. Los cebos dicen que entra con la sola clave, que se borra la cuenta o que se desbloquea."
+        },
+        {
+          "id": "div-053-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué recomiendan algunas organizaciones las aplicaciones autenticadoras y las llaves de seguridad?",
+          "options": [
+            "Porque resultan más baratas de reponer que una tarjeta",
+            "Porque resisten mejor los ataques de robo de credenciales",
+            "Porque envían los códigos por SMS, que es un canal seguro",
+            "Porque sirven para evitar que el teléfono pierda la señal"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3512,
+          "sourceCharEnd": 3668,
+          "answerableWithoutText": false,
+          "notes": "La frase da la causa: mayor resistencia al robo de credenciales. Los cebos hablan de coste, de SMS seguros y de señal."
+        },
+        {
+          "id": "div-053-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué coste señala el texto para quien pierde su token físico?",
+          "options": [
+            "El de instalar un certificado digital",
+            "El de reponer los objetos extraviados",
+            "El de pagar a la operadora cada mensaje",
+            "El de formar al usuario en seguridad"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2683,
+          "sourceCharEnd": 2784,
+          "answerableWithoutText": false,
+          "notes": "El coste es reponer los objetos perdidos. Los cebos inventan otros gastos."
+        },
+        {
+          "id": "div-053-B-6",
+          "type": "RETENTION",
+          "stem": "¿Qué prueba de identidad se citaba al principio del texto como instalada en el equipo?",
+          "options": [
+            "Un certificado digital",
+            "Una tarjeta de crédito",
+            "Un número de teléfono",
+            "Una pregunta de seguridad"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 325,
+          "sourceCharEnd": 439,
+          "answerableWithoutText": false,
+          "notes": "Sale del primer párrafo. Los cebos son otros factores que el texto no sitúa en el equipo."
+        },
+        {
+          "id": "div-053-B-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué fecha daba el pasaje para el origen de la autenticación de dos factores?",
+          "options": [
+            "Que no se creó antes de que existieran los móviles.",
+            "Que no apareció hasta que se inventaron los cajeros.",
+            "Que no se remonta a la época de las primeras llaves.",
+            "Que sobre eso el texto no contaba nada en absoluto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no da ninguna fecha de origen. Los cebos afirman algo concreto sobre ese origen."
+        }
+      ]
+    }
+  ]
+}

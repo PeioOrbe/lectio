@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-054",
+  "title": "Cómo mezcla el AES los datos con la clave",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-054.md.",
+  "text": "El AES es un método de cifrado por bloques, que transforma el mensaje en trozos de tamaño fijo. Lo creó en Bélgica una pareja de criptólogos, Joan Daemen y Vincent Rijmen, que lo llamaron Rijndael. Ambos eran estudiantes de la Katholieke Universiteit Leuven y presentaron su diseño a un concurso del gobierno estadounidense. El concurso lo convocó en 1997 el Instituto Nacional de Normas y Tecnología, conocido por sus siglas inglesas NIST. Buscaba un algoritmo, o receta de pasos, capaz de proteger información sensible durante todo el siglo veintiuno.\n\nLa convocatoria exigía que el algoritmo fuera simétrico, lo que significa que la misma clave sirve para cifrar y descifrar. Debía manejar bloques de al menos ciento veintiocho bits, y un bit es la unidad mínima de información. Además, el algoritmo tenía que funcionar tanto en equipos físicos como en programas, y ser de dominio público. En 1998 se admitieron quince candidatos, y en agosto de 1999 el NIST eligió cinco finalistas. Los finalistas pasaron por una segunda revisión más exhaustiva, que duró hasta mayo de 2000. En octubre de 2000 Rijndael ganó con ochenta y seis votos, y Serpent quedó segundo con cincuenta y nueve. En noviembre de 2001 se publicó el estándar oficial, y hoy el AES se utiliza a gran escala.\n\nRijndael nació como mejora de un diseño anterior de sus autores, llamado Square, que a su vez derivaba de Shark. A diferencia de su predecesor DES, no es una red de Feistel, sino una red de sustitución y permutación. Esto significa que mezcla los datos alternando dos ideas, cambiar unos valores por otros y reordenar las posiciones. Sus bloques tienen un tamaño fijo de ciento veintiocho bits, pero la clave admite tres longitudes distintas. Esas longitudes son de ciento veintiocho, ciento noventa y dos o doscientos cincuenta y seis bits. Rijndael en sentido estricto es más flexible, porque admite más tamaños de bloque y de clave que el AES. Los datos de cada bloque se colocan en una matriz de cuatro por cuatro bytes, a la que llaman state.\n\nAntes de empezar, se expande la clave y de ella se deriva una clave distinta para cada ronda. Una ronda es un conjunto de pasos que se repite varias veces sobre la misma matriz de datos. El primer paso de una ronda sustituye cada byte por otro, de acuerdo con una tabla de búsqueda. Esa sustitución es no lineal, o sea, sin una relación simple entre el byte que entra y el que sale. El segundo paso rota cada fila de la matriz de forma cíclica un número determinado de veces.\n\nEl tercero combina los cuatro bytes de cada columna mediante una transformación lineal que mezcla unos bytes con otros. El último paso combina cada byte con la clave de la ronda, y así la clave interviene en los datos. Antes de la primera ronda se aplica ya esa combinación con la clave, como etapa inicial del proceso. La etapa final repite la sustitución, la rotación y la clave, pero sin mezclar las columnas.\n\nEl número de rondas depende de la clave, con diez rondas para claves de ciento veintiocho bits. Las claves de ciento noventa y dos bits usan doce rondas, y las de doscientos cincuenta y seis, catorce. Hasta 2005, los mejores ataques conocidos solo alcanzaban versiones con menos rondas, siete para la clave más corta. Algunos criptógrafos se preocupan porque el margen entre las rondas del cifrador y esos ataques es muy pequeño. En 2003 el gobierno estadounidense anunció que el AES podía proteger información clasificada, incluso de nivel secreto. Para la información de máximo secreto se exigen claves de ciento noventa y dos o doscientos cincuenta y seis bits. En 2005 se presentaron además ataques de canal lateral, que no atacan al cifrador sino a sus implementaciones en sistemas. Uno de ellos obtuvo una clave entera en sesenta y cinco milisegundos, aunque exige ejecutar programas en el mismo sistema. Así, el AES mezcla datos y clave ronda tras ronda, y esa repetición protege la información.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-054-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué tipo de red es el AES, a diferencia de su predecesor?",
+          "options": [
+            "Una red de Feistel con claves largas.",
+            "Una red de sustitución y permutación.",
+            "Una red de transposición y rotación.",
+            "Una red de claves públicas variables."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1392,
+          "sourceCharEnd": 1495,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre el predecesor DES; el cebo de Feistel es justo lo que el texto niega y los otros dos inventan otra red."
+        },
+        {
+          "id": "div-054-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "El AES protege los datos escondiendo la clave dentro de cada mensaje.",
+            "El AES protege los datos repartiendo la clave entre varios servidores.",
+            "El AES protege los datos repitiendo pasos que los mezclan con la clave.",
+            "El AES protege los datos cambiando el tamaño del bloque cada ronda."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume rondas que mezclan datos y clave; los cebos inventan esconder la clave, repartirla o cambiar el bloque, cosas que el texto no dice."
+        },
+        {
+          "id": "div-054-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de combinar el número de rondas con el papel de la clave en cada una?",
+          "options": [
+            "Con claves más largas, la clave interviene más veces sobre los datos.",
+            "Con claves más largas, la clave interviene menos veces sobre los datos.",
+            "Con claves más largas, cada bloque se divide en más trozos de datos.",
+            "Con claves más largas, las rondas se hacen más rápidas para el equipo."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2122,
+          "sourceCharEnd": 2214,
+          "answerableWithoutText": false,
+          "notes": "Se combina que más clave implica más rondas y que cada ronda usa la clave; los cebos dicen lo contrario o inventan trozos y rapidez. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-054-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué algunos criptógrafos se preocupan por la seguridad del AES?",
+          "options": [
+            "Porque ya se rompió una versión completa con claves de menor tamaño.",
+            "Porque las matemáticas del cifrador llevaron ya a un ataque eficaz.",
+            "Porque hay poca distancia entre sus rondas y los mejores ataques.",
+            "Porque el concurso de 1997 no pidió que fuera de dominio público."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3237,
+          "sourceCharEnd": 3348,
+          "answerableWithoutText": false,
+          "notes": "La causa es el margen pequeño entre rondas y ataques; los cebos hablan de un cifrado ya roto o de una exigencia que el concurso sí hizo."
+        },
+        {
+          "id": "div-054-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cuántas rondas aplica el AES con la clave más corta?",
+          "options": [
+            "Doce rondas, según el tamaño de esa clave.",
+            "Diez rondas, según el tamaño de esa clave.",
+            "Catorce rondas, según el tamaño de esa clave.",
+            "Siete rondas, según el tamaño de esa clave."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2919,
+          "sourceCharEnd": 3014,
+          "answerableWithoutText": false,
+          "notes": "Diez es el dato de la clave de ciento veintiocho bits; doce y catorce son de las otras claves y siete es hasta donde llegaron los ataques."
+        },
+        {
+          "id": "div-054-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio se presentaba a los autores del cifrado: ¿de dónde eran?",
+          "options": [
+            "Eran de Francia y diseñaron juntos el cifrado.",
+            "Eran de Italia y diseñaron juntos el cifrado.",
+            "Eran de Suiza y diseñaron juntos el cifrado.",
+            "Eran de Bélgica y diseñaron juntos el cifrado."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 96,
+          "sourceCharEnd": 197,
+          "answerableWithoutText": false,
+          "notes": "El país sale de la segunda frase; los cebos cambian Bélgica por otros países europeos."
+        },
+        {
+          "id": "div-054-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta ejecutar el AES en un ordenador?",
+          "options": [
+            "Que no resulta más lento que otros cifradores.",
+            "Que no ha subido con el tamaño de la clave.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no exige equipos especiales para cifrar."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste de ejecución; los cebos afirman algo concreto sobre velocidad, clave o equipos."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-054-B-1",
+          "type": "LITERAL",
+          "stem": "Además de funcionar en equipos y en programas, ¿qué debía cumplir el algoritmo?",
+          "options": [
+            "Pertenecer al dominio público.",
+            "Estar protegido por una patente.",
+            "Venir de una empresa estadounidense.",
+            "Haber sido probado durante diez años."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 782,
+          "sourceCharEnd": 892,
+          "answerableWithoutText": false,
+          "notes": "La frase exige dominio público; los cebos inventan una patente, un origen empresarial o diez años de pruebas."
+        },
+        {
+          "id": "div-054-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el cuarto párrafo en la explicación del texto?",
+          "options": [
+            "Presenta a los autores del cifrado y los premios que recibieron luego.",
+            "Compara la velocidad del AES con la de los otros cuatro finalistas.",
+            "Detalla las operaciones que se repiten en cada ronda sobre los datos.",
+            "Explica cómo un ataque de canal lateral logra romper el cifrado entero."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El párrafo cuatro describe la clave de ronda y los primeros pasos de cada ronda; los cebos corresponden a otros párrafos o a cosas que el texto no dice."
+        },
+        {
+          "id": "div-054-B-3",
+          "type": "INFERENCE",
+          "stem": "Según lo que se explica, ¿qué puede deducirse sobre una clave de ciento veintiocho bits?",
+          "options": [
+            "Que bastaría para la información de máximo secreto.",
+            "Que se prohibió para la información no clasificada.",
+            "Que exige más rondas que las claves de mayor tamaño.",
+            "Que no bastaría para la información de máximo secreto."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3469,
+          "sourceCharEnd": 3583,
+          "answerableWithoutText": false,
+          "notes": "Se combina que el máximo secreto pide claves de ciento noventa y dos o doscientos cincuenta y seis bits con que la corta es de ciento veintiocho; los cebos contradicen el texto. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-054-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la clave participa en el resultado de cada ronda?",
+          "options": [
+            "Porque la clave se escribe dentro de cada byte antes de enviarlo.",
+            "Porque un paso une cada byte con la clave propia de esa ronda.",
+            "Porque el cifrador cambia el tamaño del bloque en cada ronda.",
+            "Porque la matriz de datos se descompone en la clave final."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2625,
+          "sourceCharEnd": 2723,
+          "answerableWithoutText": false,
+          "notes": "La frase dice que un paso combina cada byte con la clave de la ronda; los cebos inventan escritura, cambio de bloque o descomposición."
+        },
+        {
+          "id": "div-054-B-5",
+          "type": "DETAIL",
+          "stem": "¿Con cuántos votos quedó segundo el finalista Serpent?",
+          "options": [
+            "Con cincuenta y nueve votos.",
+            "Con ochenta y seis votos.",
+            "Con treinta y un votos.",
+            "Con veintitrés votos."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1080,
+          "sourceCharEnd": 1185,
+          "answerableWithoutText": false,
+          "notes": "Serpent tuvo cincuenta y nueve; ochenta y seis son los de Rijndael y los otros dos son cifras de otros finalistas."
+        },
+        {
+          "id": "div-054-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se decía cuándo se convocó el concurso: ¿en qué año?",
+          "options": [
+            "El concurso se convocó en 2001.",
+            "El concurso se convocó en 1997.",
+            "El concurso se convocó en 1999.",
+            "El concurso se convocó en 2002."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 325,
+          "sourceCharEnd": 440,
+          "answerableWithoutText": false,
+          "notes": "El año sale de la cuarta frase; los cebos son otros años que aparecen más adelante en el texto."
+        },
+        {
+          "id": "div-054-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué indicaba el texto sobre el tiempo que tarda el AES en cifrar un archivo?",
+          "options": [
+            "Que no tardaba más que otros algoritmos finalistas.",
+            "Que no cambiaba con el tamaño de la clave usada.",
+            "Que no dependía del equipo donde se ejecutaba.",
+            "Que el texto no hablaba de eso en ningún momento."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no menciona el tiempo de cifrado de un archivo; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    }
+  ]
+}

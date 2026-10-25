@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-058",
+  "title": "Del mosquito a la sangre: el viaje del parásito de la malaria",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-058.md.",
+  "text": "La malaria es una enfermedad infecciosa que causan unos parásitos microscópicos del género Plasmodium. Estos parásitos no viajan solos, porque necesitan un mosquito Anopheles para pasar de una persona a otra. Solo las hembras de estos mosquitos pican a las personas, y lo hacen porque necesitan sangre para madurar sus huevos. Los machos no pican ni transmiten nada, ya que se alimentan únicamente de néctares y jugos vegetales. La picadura de una hembra es la puerta de entrada habitual del parásito al cuerpo humano. Existen más de ciento veinte especies de Plasmodium, pero solo ocho infectan de manera regular a las personas.\n\nEl camino del parásito se fue aclarando poco a poco, y un primer paso llegó en 1880. Ese año, el médico militar Charles Louis Alphonse Laveran, en Argelia, observó parásitos dentro de los glóbulos rojos de enfermos. Con ello propuso que la causa era un protozoario, un organismo de una sola célula. Era la primera vez que se señalaba a un protozoario como origen de una enfermedad. Los científicos italianos Ettore Marchiafava y Angelo Celli bautizaron después a ese organismo con el nombre de Plasmodium. Al año siguiente, Carlos Finlay sugirió que eran los mosquitos quienes llevaban la enfermedad de un humano a otro. La prueba definitiva la aportó en 1898 el británico Ronald Ross, durante sus trabajos en la India.\n\nEn sus experimentos, Ross mostró que ciertas especies de mosquito transmitían la malaria a los pájaros. Además logró aislar los parásitos en las glándulas salivales de mosquitos que se habían alimentado de aves infectadas. Por aquel trabajo de investigación, Ross recibió el premio Nobel de Medicina en 1902, y Laveran el suyo en 1907. En 1900, un comité médico dirigido por Walter Reed confirmó los hallazgos de Finlay y de Ross. Más tarde, Gorgas aplicó las recomendaciones del comité en las medidas de salud de la construcción del Canal de Panamá. Aquel trabajo salvó a miles de trabajadores y ayudó a perfeccionar las campañas de salud pública.\n\nUna vez dentro del cuerpo humano, el parásito pasa a la sangre y se instala en los glóbulos rojos. Esa fase del recorrido se conoce como estadio sanguíneo, y los científicos la tenían establecida mucho antes de 1980. Solo en 1980 se observó otra forma del parásito, latente en el hígado, que se conoce como hipnozoito. Latente significa que la forma permanece inactiva durante un tiempo, sin dar ninguna señal de su presencia. Esa forma aparece en las especies Plasmodium vivax y Plasmodium ovale, según se comprobó entonces. El hallazgo explicó por qué algunas personas parecían curadas y recaían años después, sin parásitos en la sangre. Esa reactivación suele ocurrir durante los tres primeros años, y se habla entonces de paludismo recidivante.\n\nLos síntomas son muy variados, pero suelen empezar con fiebre, escalofríos, sudoración y dolor de cabeza. La fiebre y los escalofríos se repiten de forma cíclica, cada tercer o cuarto día según la especie. La especie Plasmodium falciparum produce la forma más aguda y grave de la enfermedad. Este parásito retiene los glóbulos rojos en los capilares, los vasos más finos, y evita pasar por el bazo. Al esquivar el bazo, esos glóbulos no se destruyen, y puede aparecer malaria cerebral, con coma y convulsiones. Esta forma de la enfermedad es grave sobre todo en niños y mujeres embarazadas.\n\nEl mosquito no es la única vía de contagio, aunque sí la más frecuente con diferencia. Una mujer embarazada puede pasar el parásito al feto por vía placentaria, y también hay contagios por transfusiones sanguíneas. Otras vías son los trasplantes de órganos sin análisis previo y las agujas compartidas entre drogodependientes. En regiones donde la infección es muy común, la gente se infecta tantas veces que adquiere una protección parcial. Esas personas llevan el parásito casi sin síntomas, y se las describe como portadoras asintomáticas. Aun así, más de cuatrocientas mil personas mueren cada año por la malaria, unas doscientas cuarenta mil de ellas niños. El recorrido del parásito va de la picadura de una hembra Anopheles a la sangre y al hígado humanos.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-058-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué necesitaban las hembras de Anopheles para que madurasen sus huevos?",
+          "options": [
+            "Beber néctar de flores",
+            "Alimentarse de sangre",
+            "Picar a otros insectos",
+            "Chupar jugos vegetales"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 209,
+          "sourceCharEnd": 326,
+          "answerableWithoutText": false,
+          "notes": "Sale de la tercera frase; los cebos atribuyen a las hembras la dieta de los machos u otra conducta que el texto no da."
+        },
+        {
+          "id": "div-058-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Por qué los machos de Anopheles son los que más contagian",
+            "Cómo se descubrió que la malaria solo afecta a los pájaros",
+            "Cómo la picadura del mosquito deja de contagiar a la gente",
+            "El recorrido del parásito entre el mosquito y las personas"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Es el hilo de todo el texto; los cebos invierten el papel de los machos, limitan la malaria a los pájaros o dicen que la picadura no contagia."
+        },
+        {
+          "id": "div-058-A-3",
+          "type": "INFERENCE",
+          "stem": "En los experimentos de Ross, ¿qué mosquitos tuvieron que alimentarse de las aves infectadas?",
+          "options": [
+            "Hembras, ya que los machos no pican",
+            "Machos, ya que las hembras no pican",
+            "Mosquitos de ambos sexos, por igual",
+            "Machos, porque se alimentan de sangre"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1456,
+          "sourceCharEnd": 1574,
+          "answerableWithoutText": false,
+          "notes": "Se deduce juntando que Ross usó mosquitos que se alimentaron de sangre y que solo las hembras lo hacen; los cebos invierten el papel de los sexos."
+        },
+        {
+          "id": "div-058-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué permitió entender el hallazgo de 1980 en el hígado?",
+          "options": [
+            "Por qué el parásito desaparecía de los mosquitos",
+            "Por qué los machos transmitían la enfermedad",
+            "Por qué algunos enfermos recaían años después",
+            "Por qué la fiebre dejaba de ser cíclica en niños"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2528,
+          "sourceCharEnd": 2641,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del hallazgo; los cebos atribuyen otros efectos que el texto no da."
+        },
+        {
+          "id": "div-058-A-5",
+          "type": "DETAIL",
+          "stem": "¿En qué lugar realizó Ross los trabajos con los que probó que los mosquitos transmitían la malaria?",
+          "options": [
+            "En La Habana",
+            "En la India",
+            "En Argelia",
+            "En China"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1252,
+          "sourceCharEnd": 1350,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de 1898; Argelia es el lugar de Laveran, La Habana el de Finlay y China no se asocia con Ross."
+        },
+        {
+          "id": "div-058-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se habló de los mosquitos machos. ¿De qué se alimentan?",
+          "options": [
+            "Sangre de aves y mamíferos",
+            "Restos de frutas podridas",
+            "Pequeños insectos acuáticos",
+            "Néctares y jugos vegetales"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 327,
+          "sourceCharEnd": 428,
+          "answerableWithoutText": false,
+          "notes": "Sale de la cuarta frase; los cebos dan otras dietas falsas."
+        },
+        {
+          "id": "div-058-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta tratar a un enfermo?",
+          "options": [
+            "Que no es más caro que el tratamiento de la gripe.",
+            "Que no se ha abaratado con los medicamentos nuevos.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no depende del lugar donde viva el enfermo."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de costes; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-058-B-1",
+          "type": "LITERAL",
+          "stem": "¿Quiénes pusieron a ese organismo el nombre de Plasmodium?",
+          "options": [
+            "Dos científicos italianos",
+            "Dos médicos británicos",
+            "Dos químicos franceses",
+            "Dos militares franceses"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1013,
+          "sourceCharEnd": 1136,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del bautizo; los cebos cambian la nacionalidad o el oficio."
+        },
+        {
+          "id": "div-058-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el segundo párrafo dentro del texto?",
+          "options": [
+            "Describe los síntomas que sufre la persona enferma",
+            "Presenta las medidas actuales para evitar las picaduras",
+            "Cuenta cómo se fue descubriendo el papel del mosquito",
+            "Compara la malaria con otras enfermedades de la zona"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El párrafo narra los pasos del descubrimiento; los cebos asignan contenidos de otros párrafos o inexistentes."
+        },
+        {
+          "id": "div-058-B-3",
+          "type": "INFERENCE",
+          "stem": "Laveran halló parásitos en glóbulos rojos y Ross, en glándulas salivales de mosquitos. ¿Qué se deduce de ambos hallazgos?",
+          "options": [
+            "Que el parásito solo existe en las aves infectadas",
+            "Que el parásito vive en dos tipos de huéspedes",
+            "Que el parásito no necesita huéspedes para vivir",
+            "Que el parásito se contagia solo entre mosquitos"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2002,
+          "sourceCharEnd": 2100,
+          "answerableWithoutText": false,
+          "notes": "Se deduce combinando la sangre humana y el mosquito; los cebos reducen o niegan los huéspedes. [Cita reasignada por script: la citaba otro ítem; revisar.]"
+        },
+        {
+          "id": "div-058-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué efecto tiene que los glóbulos infectados esquiven el bazo?",
+          "options": [
+            "Se destruyen antes de llegar al hígado",
+            "Pasan a los mosquitos por la picadura",
+            "Desaparecen de la sangre en pocas horas",
+            "No se destruyen y el parásito persiste"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3151,
+          "sourceCharEnd": 3262,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del bazo; los cebos dan destinos que el texto no menciona o contrarios."
+        },
+        {
+          "id": "div-058-B-5",
+          "type": "DETAIL",
+          "stem": "Según la especie, ¿cada cuánto reaparecen los accesos de fiebre?",
+          "options": [
+            "Cada hora durante el ataque",
+            "Cada tercer o cuarto día",
+            "Cada dos semanas en niños",
+            "Cada mes durante un año"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2858,
+          "sourceCharEnd": 2957,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la fiebre cíclica; los cebos dan otros ritmos."
+        },
+        {
+          "id": "div-058-B-6",
+          "type": "RETENTION",
+          "stem": "En el segundo párrafo se contaba cómo se vieron por primera vez los parásitos dentro de los glóbulos rojos. ¿En qué país trabajaba quien los vio?",
+          "options": [
+            "En Perú",
+            "En China",
+            "En la India",
+            "En Argelia"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 716,
+          "sourceCharEnd": 846,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de 1880; la India es el lugar de Ross, Perú y China no se asocian con Laveran."
+        },
+        {
+          "id": "div-058-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba el pasaje respecto a una vacuna contra la malaria?",
+          "options": [
+            "Que no se ha probado en niños de África ni Asia.",
+            "Que no se reparte en las zonas con malaria.",
+            "Que el pasaje no mencionaba nada al respecto.",
+            "Que no produce efectos en los mosquitos hembra."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de vacunas; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    }
+  ]
+}

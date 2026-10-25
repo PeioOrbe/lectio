@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-055",
+  "title": "Leche para adultos: genes y ganadería",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-055.md.",
+  "text": "La lactasa es una enzima que permite digerir la lactosa, una sustancia presente en la leche de los mamíferos. En la mayoría de los mamíferos, esa enzima pierde casi toda su actividad cuando la cría deja de mamar. Algunas poblaciones humanas, sin embargo, mantienen esa actividad de adultas, y ese rasgo se llama persistencia de la lactasa. Ese cambio evolucionó hace poco, como adaptación al consumo de leche procedente de animales y de sus derivados lácteos. A nivel mundial, la mayoría de las personas pierde esa capacidad y sufre algún grado de intolerancia a la lactosa.\n\nEl reparto de este rasgo no es igual en todo el mundo, pues los porcentajes varían mucho. En Europa la distribución es clinal, es decir, cambia poco a poco según la zona del continente. En el noroeste europeo los porcentajes oscilan entre el ochenta y nueve y el noventa y seis por ciento. Solo el diecisiete por ciento de los griegos y el catorce por ciento de los sardos poseen esta capacidad. Entre los finlandeses y los húngaros la tiene alrededor del ochenta por ciento, y los irlandeses, el cien por cien.\n\nEn Asia Central los valores son intermedios y van del once al treinta y dos por ciento. Entre los nativos americanos, los asiáticos orientales y la mayoría de chinos, no pasa del cinco por ciento. En la India, un estudio de 2011 midió la persistencia en la comunidad ror, situada en el noroeste del país. Allí casi la mitad la presentaba, pero entre los andamaneses del sureste solo el uno y medio por ciento. En África el panorama es irregular, porque hay grandes variaciones entre vecinos, como los beja y los nilotes de Sudán. Entre pueblos tradicionalmente pastores, como los fulani y los beduinos, se encuentran porcentajes altos del rasgo.\n\nEntre los nguni y otras poblaciones de pastores de Sudáfrica, la persistencia es frecuente por los lácteos de su dieta. Sin embargo, entre los nguni es menos común que en el norte de Europa. La razón es que tradicionalmente tomaban los lácteos sobre todo en forma de amasi, llamado Maas en afrikáans. El amasi tiene menos lactosa que la leche fresca y cruda, a causa de la fermentación a que se somete.\n\nLos estudios indican que la persistencia está programada genéticamente y no está necesariamente determinada por beber leche tras la lactancia. La enzima está codificada por un gen llamado LCT, y los individuos persistentes tienen una actividad elevada de ella. Un alelo es cada una de las versiones que puede tener un gen concreto en una persona. La falta de persistencia es recesiva: se necesitan dos copias del alelo de baja actividad, una de cada progenitor. Basta un solo alelo de alta actividad para ser persistente, de modo que este rasgo se comporta como dominante. En Europa, casi toda la persistencia se relaciona con una mutación situada en una región que potencia el gen LCT. En el resto del mundo, sobre todo en África y Oriente Medio, coexisten varios alelos asociados a la persistencia. Aun así, ninguna mutación conocida ha demostrado ser la única causa, por lo que podría haber más alelos por descubrir.\n\nEsta persistencia es un ejemplo de selección natural en humanos, con una presión de selección muy fuerte. Digerir lactosa no es novedoso, pues casi todos los mamíferos nacen con esa capacidad porque la leche los alimenta. Cuando la cría deja de mamar, la leche desaparece de la dieta y digerirla ya no aporta una ventaja distintiva. Hay dos hipótesis para explicar por qué se seleccionó la persistencia, y los expertos aún especulan sobre sus razones. La hipótesis histórico-cultural sostiene que se debió a introducir en la dieta productos a base de lácteos. La segunda hipótesis propone lo contrario: las sociedades que ya tenían muchos individuos persistentes adoptaron el consumo de lácteos. Así, los genes y la leche se enlazan, aunque aún se discute qué vino antes.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-055-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué ocurre con la actividad de la lactasa en la mayoría de los mamíferos cuando la cría deja de mamar?",
+          "options": [
+            "La actividad de la enzima se duplica con los años.",
+            "La enzima cambia de función y digiere otro azúcar.",
+            "La actividad de la enzima cae casi por completo.",
+            "La enzima desaparece del organismo al nacer."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 110,
+          "sourceCharEnd": 212,
+          "answerableWithoutText": false,
+          "notes": "Sale de la segunda frase; los cebos hablan de duplicarse, de cambiar de función y de no existir desde el nacimiento, y el texto lo contradice."
+        },
+        {
+          "id": "div-055-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Digerir la leche de adulto depende de los genes y varía entre pueblos.",
+            "Digerir la leche de adulto se aprende con el hábito de beberla a diario.",
+            "La intolerancia a la lactosa es un rasgo exclusivo de los pueblos europeos.",
+            "La lactasa solo existe en los mamíferos que llegan a la edad adulta."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume reparto, genética e hipótesis; los cebos contradicen que sea genético, que sea europeo o que la enzima falte en la infancia."
+        },
+        {
+          "id": "div-055-A-3",
+          "type": "INFERENCE",
+          "stem": "Al unir lo dicho sobre un pueblo pastor sudafricano con la herencia de la persistencia, ¿qué se deduce?",
+          "options": [
+            "Que los lácteos fermentados aumentan la actividad de la lactasa.",
+            "Que tomar lácteos no basta para tener el rasgo en un individuo.",
+            "Que los pastores heredan el rasgo solo de su madre biológica.",
+            "Que el amasi contiene más lactosa que la leche fresca y cruda."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2140,
+          "sourceCharEnd": 2282,
+          "answerableWithoutText": false,
+          "notes": "Combina la dieta de lácteos con la base genética; los cebos contradicen la herencia de ambos progenitores, el papel de la fermentación y la lactosa del amasi."
+        },
+        {
+          "id": "div-055-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el amasi tiene menos lactosa que la leche fresca y cruda?",
+          "options": [
+            "Porque se mezcla con agua durante el ordeño.",
+            "Porque se somete a un fuerte calentamiento previo.",
+            "Porque se consume en cantidades mucho menores.",
+            "Porque pasa antes por un proceso de fermentación."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2037,
+          "sourceCharEnd": 2138,
+          "answerableWithoutText": false,
+          "notes": "La causa es la fermentación; el agua, el calentamiento y la cantidad no aparecen como causa."
+        },
+        {
+          "id": "div-055-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué población de pastores de Sudáfrica aparece como ejemplo de persistencia frecuente?",
+          "options": [
+            "Los nguni, junto con otras poblaciones pastoras.",
+            "Los beja, junto con otras poblaciones nómadas.",
+            "Los ror, junto con otras poblaciones agrícolas.",
+            "Los sardos, junto con otras poblaciones isleñas."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1736,
+          "sourceCharEnd": 1855,
+          "answerableWithoutText": false,
+          "notes": "Los nguni son los pastores sudafricanos; los beja son de Sudán, los ror de la India y los sardos de Europa."
+        },
+        {
+          "id": "div-055-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se comparaban varios países europeos. ¿Qué parte de los sardos poseía la persistencia?",
+          "options": [
+            "Cerca del ochenta por ciento.",
+            "Cerca del catorce por ciento.",
+            "Cerca del cuarenta por ciento.",
+            "Cerca del sesenta por ciento."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 866,
+          "sourceCharEnd": 971,
+          "answerableWithoutText": false,
+          "notes": "El dato es el catorce por ciento; el ochenta corresponde a finlandeses y húngaros y los otros dos no aparecen."
+        },
+        {
+          "id": "div-055-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta producir queso?",
+          "options": [
+            "Que no sale más caro que producir leche fresca.",
+            "Que no se ha abaratado con la fermentación.",
+            "Que de eso el texto no decía nada en absoluto.",
+            "Que no depende del número de animales criados."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto nunca habla de costes de producción; los cebos afirman algo concreto sobre el coste."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-055-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cuál es el valor máximo de persistencia que se da entre los nativos americanos y los asiáticos orientales?",
+          "options": [
+            "Un máximo del veinte por ciento.",
+            "Un máximo del sesenta por ciento.",
+            "Un máximo del cuarenta por ciento.",
+            "Un máximo del cinco por ciento."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1177,
+          "sourceCharEnd": 1285,
+          "answerableWithoutText": false,
+          "notes": "La frase dice que no pasa del cinco; los otros valores son mayores y el texto los contradice."
+        },
+        {
+          "id": "div-055-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple, dentro del texto, el párrafo dedicado a los pastores sudafricanos?",
+          "options": [
+            "Matiza el vínculo entre la dieta y el rasgo con un caso real.",
+            "Ofrece una prueba de que la persistencia depende del ordeño.",
+            "Sirve para explicar cómo cambia el rasgo entre generaciones.",
+            "Resume las dos hipótesis que explican por qué se seleccionó."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El párrafo muestra que comer lácteos no implica mucha persistencia si son pobres en lactosa; los cebos le atribuyen funciones que no tiene."
+        },
+        {
+          "id": "div-055-B-3",
+          "type": "INFERENCE",
+          "stem": "Al unir lo dicho sobre Europa con lo dicho sobre África y Oriente Medio, ¿qué cabe deducir del origen del rasgo?",
+          "options": [
+            "Que el rasgo apareció una sola vez y se extendió por el mundo.",
+            "Que el rasgo depende solo del consumo de leche en cada pueblo.",
+            "Que el rasgo pudo surgir por separado en distintas poblaciones.",
+            "Que el rasgo se adquiere con la edad en cada persona adulta."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2827,
+          "sourceCharEnd": 2940,
+          "answerableWithoutText": false,
+          "notes": "Una mutación en Europa y varios alelos fuera sugieren orígenes separados; los cebos contradicen la pluralidad de alelos y la base genética."
+        },
+        {
+          "id": "div-055-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué, al acabar la lactancia, saber digerir lactosa deja de dar ventaja en la mayoría de los mamíferos?",
+          "options": [
+            "Porque la lactosa daña el organismo adulto.",
+            "Porque la leche desaparece de su alimentación.",
+            "Porque la enzima pasa a digerir otras sustancias.",
+            "Porque las crías crecen y pesan mucho más."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3283,
+          "sourceCharEnd": 3393,
+          "answerableWithoutText": false,
+          "notes": "La ventaja se pierde porque la leche sale de la dieta; los cebos inventan otras causas."
+        },
+        {
+          "id": "div-055-B-5",
+          "type": "DETAIL",
+          "stem": "¿En qué lengua recibe el amasi el nombre de Maas?",
+          "options": [
+            "En afrikáans, lengua hablada en Sudáfrica.",
+            "En amárico, lengua hablada en Etiopía.",
+            "En árabe, lengua hablada en el norte de Sudán.",
+            "En fulani, lengua hablada en Mali y Camerún."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1927,
+          "sourceCharEnd": 2036,
+          "answerableWithoutText": false,
+          "notes": "El nombre Maas es afrikáans; las demás lenguas no se mencionan para ese nombre."
+        },
+        {
+          "id": "div-055-B-6",
+          "type": "RETENTION",
+          "stem": "En el arranque del texto se planteaba la situación a escala mundial. ¿Qué le sucede a la mayoría de las personas?",
+          "options": [
+            "Digieren la lactosa sin dificultad alguna.",
+            "Sufren cierta intolerancia a la lactosa.",
+            "Digieren la leche mejor que de niños.",
+            "Producen más lactasa a medida que crecen."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 460,
+          "sourceCharEnd": 574,
+          "answerableWithoutText": false,
+          "notes": "La mayoría pierde la capacidad y es intolerante en algún grado; los cebos dicen lo contrario."
+        },
+        {
+          "id": "div-055-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué cifra daba el pasaje para el precio de la leche sin lactosa?",
+          "options": [
+            "Un precio menor que el de la leche común.",
+            "Un precio doble del de la leche fresca.",
+            "Un precio fijado por las leyes de cada país.",
+            "Ninguna; el pasaje no decía nada sobre eso."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto nunca menciona precios; los cebos afirman algo concreto sobre el precio."
+        }
+      ]
+    }
+  ]
+}

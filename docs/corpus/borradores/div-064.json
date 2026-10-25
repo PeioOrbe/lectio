@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-064",
+  "title": "Superconductividad",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-064.md.",
+  "text": "La superconductividad es la capacidad de ciertos materiales de conducir corriente sin resistencia ni pérdida de energía. Heike Kamerlingh Onnes, un físico neerlandés, la descubrió en 1911 en la ciudad de Leiden. Antes de ese hallazgo se sabía que el frío reduce la resistencia eléctrica de un metal poco a poco. Ya en el siglo diecinueve, James Dewar había sido el pionero en medir esa resistencia a bajas temperaturas. Onnes observó que la resistencia del mercurio desaparecía de golpe al enfriarlo hasta una temperatura cercana al cero absoluto. Los físicos esperaban justo lo contrario, es decir, una bajada suave de la resistencia hasta llegar a cero.\n\nEn los conductores ordinarios, como el cobre y la plata, el enfriamiento no lleva la resistencia a cero. Las impurezas y otros defectos del material producen un valor límite por debajo del cual la resistencia ya no baja. Por eso una muestra de cobre, incluso cerca del cero absoluto, sigue mostrando una resistencia que no es nula. Un superconductor se comporta de otra manera: su resistencia cae bruscamente a cero bajo cierta temperatura. Esa temperatura de corte se llama temperatura crítica, y el material debe enfriarse por debajo de ella. Si una corriente circula por una espiral de cable superconductor, puede mantenerse indefinidamente aunque no haya fuente de alimentación.\n\nEste fenómeno pertenece a la mecánica cuántica, la rama de la física que describe lo muy pequeño. Por esa razón los físicos de aquella época no lograron comprenderlo, pues les faltaban herramientas matemáticas suficientes. Durante décadas la investigación se limitó a describir lo que se observaba, sin una explicación de fondo. En 1913 se vio que un campo magnético suficientemente grande también destruye el estado superconductor. Tres años después se halló que también existe una corriente eléctrica crítica que el material no puede superar. En 1933 se descubrió el efecto Meissner, que los hermanos London explicaron con una ecuación dos años después.\n\nEl efecto Meissner hace que un superconductor de tipo uno no deje penetrar el campo magnético externo. Para sostener ese rechazo, el material crea corrientes de electrones que no disipan energía, llamadas supercorrientes. Como no pierden energía en forma de calor, esas corrientes pueden mantenerse eternamente en el material. Gracias a ellas se puede transmitir energía sin gasto energético, el efecto más espectacular de estos materiales. Pero la cantidad de electrones superconductores es finita, de modo que la corriente que soporta el material tiene un tope. Si se supera esa corriente crítica, el material deja de ser superconductor y empieza a disipar energía.\n\nEl campo magnético permite distinguir dos clases de superconductores, llamados de tipo uno y de tipo dos. Los de tipo uno rechazan por completo el campo externo, algo que exige un esfuerzo energético alto. Los de tipo dos son imperfectos, porque el campo logra penetrar por pequeñas canalizaciones llamadas vórtices de Abrikosov. Si el campo externo es débil, un superconductor de tipo dos lo repele perfectamente. Al aumentarlo, el sistema se vuelve inestable y prefiere introducir vórtices para reducir su energía. Cuando el campo es muy alto, hay tantos vórtices que el material deja de ser superconductor.\n\nEn 1957 llegó la teoría BCS, desarrollada por Bardeen, Cooper y Schrieffer, que recibieron el premio Nobel en 1972. Su nombre procede de las iniciales de los apellidos de esos tres científicos que la desarrollaron. Antes, en 1953, Lars Onsager descubrió que quienes transportan la carga son parejas de electrones, los pares de Cooper. Otra pista fue el efecto isotópico de 1950, que vinculó la superconductividad con la red cristalina del material. Tras años de estancamiento, en 1987 Bednorz y Müller hallaron superconductores de alta temperatura, hechos de óxidos de cobre cerámicos. Su estado superconductor persiste hasta temperaturas superiores al punto de ebullición del nitrógeno líquido, mucho más manejables. Por eso muchas aplicaciones comerciales serían viables, sobre todo si aparecieran materiales con temperaturas críticas todavía mayores. En resumen, bajo su temperatura crítica estos materiales no oponen resistencia, y la teoría lo explica con parejas de electrones.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-064-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué se observó en el mercurio al enfriarlo mucho?",
+          "options": [
+            "Que su resistencia crecía de forma brusca",
+            "Que su resistencia subía y bajaba sin orden",
+            "Que su resistencia se esfumaba de repente",
+            "Que su resistencia se quedaba sin cambios"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 420,
+          "sourceCharEnd": 547,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del mercurio; los cebos contradicen la desaparición brusca."
+        },
+        {
+          "id": "div-064-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto de principio a fin?",
+          "options": [
+            "Cómo un material enfriado deja de oponer resistencia",
+            "Cómo se fabrican cables de cobre y de plata muy puros",
+            "Cómo se obtiene helio líquido en un laboratorio moderno",
+            "Cómo la mecánica cuántica se aplica a las estrellas"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Todo el texto explica la pérdida de resistencia; los cebos tratan asuntos que el texto no desarrolla."
+        },
+        {
+          "id": "div-064-A-3",
+          "type": "INFERENCE",
+          "stem": "Si se pusiera una corriente en una espiral de cobre enfriada hasta cerca del cero absoluto, ¿qué ocurriría?",
+          "options": [
+            "Que duraría indefinidamente sin fuente propia",
+            "Que crecería hasta superar la corriente crítica",
+            "Que se volvería superconductora a esa temperatura",
+            "Que se apagaría poco a poco por su resistencia"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 878,
+          "sourceCharEnd": 988,
+          "answerableWithoutText": false,
+          "notes": "El cobre conserva resistencia y solo el superconductor mantiene la corriente; los cebos atribuyen al cobre rasgos superconductores."
+        },
+        {
+          "id": "div-064-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué las supercorrientes pueden mantenerse eternamente?",
+          "options": [
+            "Porque una fuente externa la recarga",
+            "Porque no desprenden calor al circular",
+            "Porque el campo externo la impulsa",
+            "Porque el cobre absorbe el calor sobrante"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2220,
+          "sourceCharEnd": 2324,
+          "answerableWithoutText": false,
+          "notes": "No pierden energía en forma de calor; los cebos inventan fuente, campo o cobre."
+        },
+        {
+          "id": "div-064-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué descubrió Lars Onsager en 1953 sobre quién lleva la carga?",
+          "options": [
+            "Que la carga la llevan iones de helio líquido",
+            "Que la carga la llevan protones muy pesados",
+            "Que la carga la llevan parejas de electrones",
+            "Que la carga la llevan fotones de la luz"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3493,
+          "sourceCharEnd": 3612,
+          "answerableWithoutText": false,
+          "notes": "Parejas de electrones; los demás portadores son falsos."
+        },
+        {
+          "id": "div-064-A-6",
+          "type": "RETENTION",
+          "stem": "¿Quién descubrió la superconductividad en 1911, según lo leído al principio?",
+          "options": [
+            "El físico Heike Kamerlingh Onnes",
+            "El físico James Dewar, el pionero",
+            "El físico Fritz London y su hermano",
+            "El físico Lars Onsager, ya en 1953"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 121,
+          "sourceCharEnd": 211,
+          "answerableWithoutText": false,
+          "notes": "Onnes; Dewar midió antes, London explicó el efecto Meissner y Onsager halló los pares."
+        },
+        {
+          "id": "div-064-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta enfriar un superconductor?",
+          "options": [
+            "Que no resulta más caro que usar cobre ordinario.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no se ha abaratado con el paso de los años.",
+            "Que no depende de la pureza del material usado."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste de enfriar; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-064-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué se vio en 1913 sobre los campos magnéticos suficientemente grandes?",
+          "options": [
+            "Mejoran el estado superconductor del material",
+            "Refuerzan el estado superconductor del material",
+            "Crean el estado superconductor en el material",
+            "Destruyen el estado superconductor del material"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1670,
+          "sourceCharEnd": 1773,
+          "answerableWithoutText": false,
+          "notes": "Destruyen el estado; los cebos dicen lo contrario."
+        },
+        {
+          "id": "div-064-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el segundo párrafo en el conjunto del texto?",
+          "options": [
+            "Detalla cómo se produce el helio líquido en el laboratorio",
+            "Contrasta los conductores ordinarios con los superconductores",
+            "Describe cómo se fabrican los superconductores de óxido de cobre",
+            "Presenta a los tres científicos que elaboraron la teoría BCS"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El párrafo compara el cobre y la plata con el superconductor; los cebos describen otras partes o temas ajenos."
+        },
+        {
+          "id": "div-064-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se puede deducir sobre por qué la teoría BCS llegó solo en 1957?",
+          "options": [
+            "Faltaban herramientas matemáticas y pistas experimentales",
+            "Faltaban superconductores con temperaturas críticas altas",
+            "Faltaban cables de cobre más puros y menos costosos",
+            "Faltaban físicos dispuestos a estudiar el mercurio"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1439,
+          "sourceCharEnd": 1563,
+          "answerableWithoutText": false,
+          "notes": "Combina la falta de herramientas con las pistas de 1950 y 1953; los cebos son falsos, pues los de alta temperatura son de 1987."
+        },
+        {
+          "id": "div-064-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué sucede si la corriente que atraviesa el material supera la corriente crítica?",
+          "options": [
+            "El material se enfría más y ahorra energía",
+            "El material repele mejor el campo magnético",
+            "El material pierde su estado y gasta energía",
+            "El material duplica el número de electrones"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2562,
+          "sourceCharEnd": 2665,
+          "answerableWithoutText": false,
+          "notes": "Deja de ser superconductor y disipa energía; los cebos dan efectos contrarios o inventados."
+        },
+        {
+          "id": "div-064-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cómo se llaman las canalizaciones por las que entra el campo en un superconductor imperfecto?",
+          "options": [
+            "Vórtices de Josephson",
+            "Vórtices de Onsager",
+            "Vórtices de Bednorz",
+            "Vórtices de Abrikosov"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2873,
+          "sourceCharEnd": 2996,
+          "answerableWithoutText": false,
+          "notes": "Abrikosov; los otros apellidos aparecen en el texto con otro papel."
+        },
+        {
+          "id": "div-064-B-6",
+          "type": "RETENTION",
+          "stem": "Antes de 1911, ¿qué se sabía que le pasaba a la resistencia eléctrica de un metal enfriado?",
+          "options": [
+            "Subía poco a poco en un metal frío",
+            "Bajaba poco a poco en un metal frío",
+            "Se disparaba de golpe en un metal frío",
+            "Se quedaba fija en un metal muy frío"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 212,
+          "sourceCharEnd": 311,
+          "answerableWithoutText": false,
+          "notes": "Bajaba gradualmente; los cebos dicen subida, salto o valor fijo."
+        },
+        {
+          "id": "div-064-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba el texto sobre quién pagó los primeros experimentos con el frío?",
+          "options": [
+            "Que el texto no decía nada sobre eso en absoluto.",
+            "Que no los pagó el gobierno neerlandés por entero.",
+            "Que no los costeó una empresa de electricidad.",
+            "Que no los financió una fundación privada europea."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no menciona la financiación; los cebos afirman algo concreto sobre ella."
+        }
+      ]
+    }
+  ]
+}

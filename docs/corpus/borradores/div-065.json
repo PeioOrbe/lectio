@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-065",
+  "title": "Reloj atómico: medir el tiempo con átomos",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-065.md.",
+  "text": "Un reloj atómico mide el tiempo usando la frecuencia con que resuenan los átomos, en lugar de un péndulo. El reloj mecánico depende de un péndulo, pero el atómico trabaja con los saltos de energía de los átomos. Esos saltos se llaman transiciones hiperfinas y ocurren en frecuencias de microondas, un tipo de onda de radio muy corta. El primero se construyó en 1949 en la Oficina Nacional de Normas, que hoy se llama NIST. Aquel aparato usaba amoníaco y era menos exacto que los relojes de cuarzo, pero sirvió para demostrar el concepto. Se apoyaba en la resonancia magnética, que Isidor Isaac Rabi, premio Nobel de Física, desarrolló en el decenio de 1930.\n\nEl cesio llegó después, y hoy los mejores patrones de frecuencia se basan en las propiedades de este metal. El primer reloj atómico exacto fue un estándar de cesio, construido por Louis Essen en 1955 en Inglaterra. Su calibración se hizo con una escala cronológica astronómica llamada tiempo de efemérides, que sirvió de referencia inicial. En 1967 la Oficina Internacional de Pesas y Medidas tomó la frecuencia del cesio como patrón del segundo. Así, el segundo pasó a ser un número fijo de ciclos de la radiación de una transición del cesio.\n\nDentro del reloj, un horno evapora iones de cesio, que son átomos con carga eléctrica, desde una placa. Esos iones se presentan en dos estados, que dependen del giro del último electrón, llamado espín. La diferencia de energía entre ambos estados corresponde a una frecuencia concreta, medida en hercios, que son ciclos por segundo. Un imán separa los iones y descarta los de mayor energía, y los restantes se reúnen en una cámara. El verdadero reloj es un oscilador electrónico, un circuito que genera pulsos con una frecuencia que se puede ajustar. Un radioemisor llena la cámara de ondas con la frecuencia del oscilador, y los iones la absorben si coincide. Al absorberla, los iones emiten luz, y una celda fotoeléctrica sensible a esa luz está conectada al oscilador para corregirlo.\n\nPara medir con estas partículas hace falta un campo electromagnético que no existe de forma natural en el Universo. Se crea dentro de una trampa magneto-óptica, una esfera del tamaño de un melón donde se inyectan átomos de cesio. Los átomos quedan confinados por un campo magnético y reciben seis rayos de luz láser desde todas las direcciones. Igual que una persona frena el paso ante una ráfaga de viento, los átomos pierden velocidad al recibir los láseres. Así pueden moverse diez mil veces más despacio que de costumbre, y forman una nube de átomos ultrafríos.\n\nLa precisión de estos relojes es enorme, y se expresa como el tiempo que tardarían en desfasarse un segundo. Un reloj atómico de cesio admite únicamente un error de un segundo en treinta millones de años. El reloj más preciso del mundo se diseña hoy en el Observatorio de París. Ese reloj tardaría cincuenta y dos millones de años en desfasarse un segundo, y sus creadores quieren mejorarlo todavía más. Su objetivo es alcanzar un plazo de treinta y dos mil millones de años antes de perder un segundo. En cambio, el reloj NIST-F1, puesto en marcha en 1999, acumula un segundo de diferencia cada veinte millones de años.\n\nHoy estos relojes se usan en el GPS, en la telefonía y en la calibración de equipos. Con ellos se mantiene el Tiempo Atómico Internacional, una escala de tiempo continua y estable. Para el uso cotidiano se difunde otra escala, el Tiempo Universal Coordinado, que deriva de la anterior. Esa escala se sincroniza con el Tiempo Universal, que se basa en la transición entre el día y la noche. Los relojes ópticos, que usan láseres en vez de microondas, ya superan en estabilidad a los mejores de microondas. Por eso están bien situados para sustituir al reloj de fuente de cesio como estándar del tiempo. Medir el tiempo con átomos es, en suma, usar su vibración regular como un péndulo que casi nunca se equivoca.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-065-A-1",
+          "type": "LITERAL",
+          "stem": "¿Con qué funcionaba el primer reloj atómico?",
+          "options": [
+            "Un gas llamado nitrógeno",
+            "Un metal llamado mercurio",
+            "Un gas llamado amoníaco",
+            "Un metal llamado estroncio"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 423,
+          "sourceCharEnd": 537,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del amoníaco; nitrógeno, mercurio y estroncio no son lo que usaba."
+        },
+        {
+          "id": "div-065-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Los átomos vibran con regularidad y eso permite construir relojes de una precisión enorme.",
+            "El cuarzo vibra con más regularidad que los átomos y por eso sigue siendo el mejor patrón.",
+            "El segundo se definió mirando el cielo y los relojes atómicos solo sirven para confirmarlo.",
+            "Los relojes de cesio son pequeños y baratos, y por eso se han impuesto en todas partes."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Resume historia, funcionamiento y precisión; los cebos contradicen que el cuarzo era menos exacto, que el segundo se define con cesio y la idea de reloj pequeño y barato."
+        },
+        {
+          "id": "div-065-A-3",
+          "type": "INFERENCE",
+          "stem": "Según lo contado, ¿qué explica mejor que el segundo no se definiera con el primer reloj atómico?",
+          "options": [
+            "Que la Oficina Internacional ya había elegido los relojes de cuarzo como patrón.",
+            "Que ese gas solo funcionaba dentro de aparatos enormes, imposibles de mover.",
+            "Que Rabi desarrolló su resonancia muchos años después de que se definiera el segundo.",
+            "Que su exactitud era inferior a la de los relojes de cesio que vinieron después."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2669,
+          "sourceCharEnd": 2764,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que el primero era menos exacto y de que el cesio dio la fiabilidad para el patrón; los cebos son falsos o contrarios al texto. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-065-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se frenan los átomos de cesio dentro de la trampa?",
+          "options": [
+            "Porque el imán los empuja hacia la placa de cesio caliente.",
+            "Porque los láseres los golpean desde todas las direcciones.",
+            "Porque el horno baja su temperatura hasta casi apagarse.",
+            "Porque el oscilador electrónico les resta energía con pulsos."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2338,
+          "sourceCharEnd": 2453,
+          "answerableWithoutText": false,
+          "notes": "Los láseres los frenan; el imán, el horno y el oscilador cumplen otras funciones."
+        },
+        {
+          "id": "div-065-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cuánto tardaría en desfasarse un segundo el reloj más preciso del mundo?",
+          "options": [
+            "Treinta millones de años",
+            "Veinte millones de años",
+            "Cincuenta y dos millones de años",
+            "Treinta y dos mil millones de años"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2839,
+          "sourceCharEnd": 2963,
+          "answerableWithoutText": false,
+          "notes": "Cincuenta y dos millones; treinta millones es el cesio habitual, veinte millones el NIST-F1 y treinta y dos mil millones el objetivo."
+        },
+        {
+          "id": "div-065-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto, ¿cuándo se decía que apareció el primer reloj atómico?",
+          "options": [
+            "Se construyó en 1949",
+            "Se construyó en 1955",
+            "Se construyó en 1964",
+            "Se construyó en 1930"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 334,
+          "sourceCharEnd": 422,
+          "answerableWithoutText": false,
+          "notes": "1949; 1955 es el cesio y 1930 la resonancia de Rabi; 1964 no aparece."
+        },
+        {
+          "id": "div-065-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta fabricar un reloj de cesio?",
+          "options": [
+            "Que no sale más caro que fabricar uno de cuarzo.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no se ha abaratado con el paso de los años.",
+            "Que no depende del tamaño de la trampa de átomos."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de costes; los cebos afirman algo concreto sobre el coste."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-065-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué tamaño tiene la trampa donde se inyectan los átomos de cesio?",
+          "options": [
+            "Del tamaño de un balón",
+            "Del tamaño de un melón",
+            "Del tamaño de una naranja",
+            "Del tamaño de una moneda"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2109,
+          "sourceCharEnd": 2222,
+          "answerableWithoutText": false,
+          "notes": "Un melón; balón, naranja y moneda son falsos."
+        },
+        {
+          "id": "div-065-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el cuarto párrafo dentro del texto?",
+          "options": [
+            "Compara el tamaño de los relojes de cesio con el de los relojes de péndulo de pared.",
+            "Presenta las escalas de tiempo que se difunden para el uso cotidiano de la gente.",
+            "Resume los premios y los homenajes que recibieron los primeros constructores.",
+            "Detalla cómo se consigue que los átomos se muevan despacio para poder medirlos mejor."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El cuarto párrafo describe la trampa y el frenado; las escalas están en el último y no hay premios ni comparación de tamaños."
+        },
+        {
+          "id": "div-065-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de que la escala de uso cotidiano se sincronice con el Tiempo Universal?",
+          "options": [
+            "Que la escala atómica por sí sola acabaría separándose del ciclo del día y la noche.",
+            "Que el Tiempo Universal lo fijan relojes de péndulo más precisos que los atómicos.",
+            "Que la escala atómica se detiene cada día un instante para esperar a que amanezca.",
+            "Que el día y la noche dejaron de servir como referencia en el Tiempo Universal."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3468,
+          "sourceCharEnd": 3571,
+          "answerableWithoutText": false,
+          "notes": "Combina que la escala atómica es continua con que el Tiempo Universal se basa en día y noche; los cebos contradicen el texto. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-065-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué efecto tiene el imán sobre los iones evaporados?",
+          "options": [
+            "Los acelera y los lanza contra la celda fotoeléctrica.",
+            "Los calienta hasta convertirlos en luz dentro del horno.",
+            "Los separa y deja fuera los que tienen más energía.",
+            "Los enfría hasta dejarlos casi inmóviles en la cámara."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1537,
+          "sourceCharEnd": 1635,
+          "answerableWithoutText": false,
+          "notes": "Separa y descarta los de mayor energía; los demás efectos no los hace el imán."
+        },
+        {
+          "id": "div-065-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cuándo entró en funcionamiento el reloj NIST-F1?",
+          "options": [
+            "Se puso en marcha en 1964",
+            "Se puso en marcha en 1999",
+            "Se puso en marcha en 1967",
+            "Se puso en marcha en 1955"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3063,
+          "sourceCharEnd": 3180,
+          "answerableWithoutText": false,
+          "notes": "1999; los otros años no son del NIST-F1."
+        },
+        {
+          "id": "div-065-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio se decía que el primer reloj atómico resultaba menos exacto que otros aparatos. ¿Cuáles?",
+          "options": [
+            "Los relojes de cuarzo",
+            "Los relojes de péndulo",
+            "Los relojes de arena",
+            "Los relojes de agua"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 767,
+          "sourceCharEnd": 873,
+          "answerableWithoutText": false,
+          "notes": "Cuarzo; péndulo, arena y agua no se comparan con él. [Cita reasignada por script: la citaba otro ítem; revisar.]"
+        },
+        {
+          "id": "div-065-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué indicaba el pasaje respecto al consumo de energía de un reloj de cesio?",
+          "options": [
+            "Que no cambia entre un reloj de cesio y uno de estroncio.",
+            "Que no depende de la temperatura del horno ni del imán.",
+            "Que no supera el consumo de energía de una bombilla de casa.",
+            "Que el pasaje no hablaba de eso ni lo mencionaba en absoluto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no trata el consumo; los cebos afirman algo concreto sobre él."
+        }
+      ]
+    }
+  ]
+}

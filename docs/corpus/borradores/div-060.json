@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-060",
+  "title": "Telómero",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-060.md.",
+  "text": "Los telómeros son los extremos de los cromosomas, y están formados por regiones de ADN que no codifican proteínas. Su nombre viene del griego, donde una palabra significa final y otra significa parte. Cuidan la estabilidad de los cromosomas y marcan cuánto tiempo viven las estirpes de células. También se relacionan con enfermedades graves, entre ellas el cáncer, como veremos más adelante. Los organismos procariotas suelen tener cromosomas circulares, y en esos cromosomas no existen telómeros de ninguna clase. Algunos procariotas poseen cromosomas lineales con secuencias teloméricas, aunque su secuencia es distinta de la de otros organismos.\n\nA principios de la década de 1970, Alexei Olovnikov notó que los cromosomas no copiaban sus extremos por completo. Leonard Hayflick había planteado que las células del cuerpo se dividen un número limitado de veces. Para encajar ambas ideas, Olovnikov propuso que la célula pierde ADN cada vez que se copia. Según él, cuando la pérdida llega a un nivel crítico, la división de la célula se detiene. En 2009 Elizabeth Blackburn, Carol Greider y Jack Szostak recibieron el Premio Nobel de medicina por describir los telómeros. Su trabajo incluyó el descubrimiento de la telomerasa, una enzima clave para fabricar el telómero dentro de la célula.\n\nLos cromosomas contienen dos tipos de ADN, el que codifica proteínas y el que no lo hace. Los telómeros pertenecen al segundo grupo, igual que el centrómero, otra porción alargada del cromosoma. Gracias a los telómeros, los extremos de los cromosomas no se enmarañan ni se pegan entre sí. Además ayudan a que los cromosomas homólogos se emparejen y entrecrucen durante una fase de la meiosis. Barbara McClintock recibió el Premio Nobel en 1983, y desde entonces se avanzó mucho en conocer los telómeros. Los telómeros humanos contienen hasta dos mil repeticiones de una misma secuencia de letras, llamada TTAGGG.\n\nPara entender la pérdida hay que ver cómo se copia el ADN, con ayuda de las enzimas llamadas ADN polimerasa. Estas enzimas solo pueden construir una hebra nueva avanzando en una dirección, la que va de cinco a tres. Una de las dos hebras se copia sin problemas y de forma continua hasta el final del cromosoma. La otra hebra debe copiarse a trozos, llamados fragmentos de Okazaki, que una ligasa empalma más tarde. Cada trozo nuevo empieza con un cebador de ARN, que más tarde se sustituye por ADN. Pero al llegar al final del cromosoma, el último fragmento queda demasiado cerca del extremo para colocar otro cebador. Por esa razón, la hebra discontinua no se completa y el telómero se acorta un poco en cada copia.\n\nAl copiarse el cromosoma, una célula humana pierde unos cien pares de bases de sus telómeros. Esa pérdida equivale a unos dieciséis fragmentos de la secuencia TTAGGG, la que se repite en los telómeros humanos. Con el número inicial de repeticiones, tras unas ciento veinticinco divisiones el telómero habría desaparecido por completo. Los experimentos de Hayflick mostraron que las células normales no crecen sin límite en el laboratorio. Esto ocurre incluso cuando reciben todos los nutrientes y todos los factores de crecimiento que necesitan para vivir. Las células de recién nacidos se dividen unas cien veces y las de personas mayores entre veinte y veinticuatro.\n\nAlgunas células escapan de este límite porque tienen telomerasa, una enzima que reconstruye los telómeros tras cada división. Es el caso de las células germinales, de organismos unicelulares como el Paramecium y de algunas células tumorales. En las células maduras del cuerpo, la telomerasa se reprime tras el nacimiento y el telómero se acorta. Al llegar el telómero a un límite, las mitosis o divisiones se interrumpen y la célula queda detenida. Con el desgaste, el cromosoma se vuelve inestable, se fusiona o se pierde, y se activa la muerte celular programada. Muchas células cancerosas reactivan la telomerasa, y eso favorece que prolifere un grupo de células malignas. Por eso se estudian fármacos que bloqueen la telomerasa para frenar el crecimiento de esas células. En resumen, cada división acorta los telómeros, y solo las células con telomerasa activa escapan de ese desgaste.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-060-A-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿cuántos pares de bases pierde una célula humana al copiarse el cromosoma?",
+          "options": [
+            "Unos cien pares de bases.",
+            "Unos veinte pares de bases.",
+            "Unos mil pares de bases.",
+            "Unos treinta pares de bases."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2626,
+          "sourceCharEnd": 2719,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase sobre la pérdida por copia; los cebos dan otras cifras que el texto no da."
+        },
+        {
+          "id": "div-060-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Los telómeros crecen en cada copia y vuelven inmortales a las células.",
+            "Los telómeros se acortan al copiarse y limitan cuánto se divide la célula.",
+            "Los telómeros sirven solo para que los cromosomas se fijen al huso mitótico.",
+            "Los telómeros solo importan para copiar el ADN que codifica proteínas."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume acortamiento y límite de divisiones; los cebos invierten el acortamiento, reducen la función o la desplazan."
+        },
+        {
+          "id": "div-060-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué cabe deducir de que las células de personas mayores se dividan menos veces que las de recién nacidos?",
+          "options": [
+            "Que han perdido sus cromosomas con la edad.",
+            "Que sus telómeros crecieron más que los de los recién nacidos.",
+            "Que sus telómeros ya se acortaron en divisiones previas.",
+            "Que su telomerasa trabaja más que la de los recién nacidos."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3183,
+          "sourceCharEnd": 3294,
+          "answerableWithoutText": false,
+          "notes": "Se deduce uniendo el menor número de divisiones con el acortamiento por copia; los cebos contradicen el acortamiento o la reducción de telomerasa en células maduras."
+        },
+        {
+          "id": "div-060-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se acorta el telómero en cada copia del cromosoma?",
+          "options": [
+            "Porque la ligasa corta el ADN del telómero al empalmar trozos.",
+            "Porque la telomerasa lo desgasta al copiar la hebra continua.",
+            "Porque el cebador de ARN se queda pegado al cromosoma vecino.",
+            "Porque no cabe un cebador nuevo junto al extremo de la hebra."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2407,
+          "sourceCharEnd": 2526,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la causa dada; los cebos atribuyen el acortamiento a la ligasa, a la telomerasa (que lo repara) o a un cebador pegado."
+        },
+        {
+          "id": "div-060-A-5",
+          "type": "DETAIL",
+          "stem": "¿Quién sugirió que la célula pierde ADN al copiarse, hasta alcanzar un nivel crítico?",
+          "options": [
+            "Alexei Olovnikov",
+            "Leonard Hayflick",
+            "Barbara McClintock",
+            "Carol Greider"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 865,
+          "sourceCharEnd": 956,
+          "answerableWithoutText": false,
+          "notes": "Olovnikov hizo la propuesta; Hayflick planteó la división limitada, McClintock recibió el Nobel de 1983 y Greider el de 2009."
+        },
+        {
+          "id": "div-060-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se explicaba de qué lengua procede el nombre de los telómeros, ¿cuál era?",
+          "options": [
+            "Del idioma latino",
+            "Del idioma griego",
+            "Del idioma árabe",
+            "Del idioma ruso"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 115,
+          "sourceCharEnd": 200,
+          "answerableWithoutText": false,
+          "notes": "El nombre viene del griego; latín, árabe y ruso son cebos falsos."
+        },
+        {
+          "id": "div-060-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta fabricar la telomerasa en el laboratorio?",
+          "options": [
+            "Que no resulta más cara que producir una ligasa.",
+            "Que no se ha abaratado con las técnicas modernas.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no depende del tamaño de los telómeros."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste de fabricar telomerasa; los cebos afirman algo concreto sobre ese coste."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-060-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué secuencia de letras se repite hasta dos mil veces en los telómeros humanos?",
+          "options": [
+            "TTGGAA",
+            "TAGGTG",
+            "TTAGCG",
+            "TTAGGG"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1798,
+          "sourceCharEnd": 1906,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la secuencia nombrada; los cebos son combinaciones parecidas pero falsas."
+        },
+        {
+          "id": "div-060-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple, dentro del texto, el párrafo sobre la copia de las hebras de ADN?",
+          "options": [
+            "Aclara el mecanismo que provoca la pérdida de ADN en los extremos.",
+            "Presenta a los científicos que obtuvieron premios por la telomerasa.",
+            "Compara los cromosomas circulares con los lineales de los procariotas.",
+            "Describe cómo los fármacos frenan el crecimiento de tumores."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Ese párrafo explica por qué se pierde ADN; los cebos describen el contenido de otros párrafos."
+        },
+        {
+          "id": "div-060-B-3",
+          "type": "INFERENCE",
+          "stem": "Si se cultivaran en el laboratorio células tumorales con telomerasa, ¿qué cabría esperar?",
+          "options": [
+            "Que se detuvieran a las veinte divisiones como las de adultos.",
+            "Que siguieran dividiéndose mucho más allá del límite normal.",
+            "Que sus telómeros desaparecieran tras unas cien divisiones.",
+            "Que murieran por apoptosis al alcanzar el límite normal."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3296,
+          "sourceCharEnd": 3421,
+          "answerableWithoutText": false,
+          "notes": "Combina el límite de divisiones de las células normales con la telomerasa que reconstruye telómeros; los cebos aplican a las tumorales el límite de las normales."
+        },
+        {
+          "id": "div-060-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué efecto tiene la reactivación de la telomerasa en muchas células cancerosas?",
+          "options": [
+            "Hace que las células malignas pierdan telómeros más deprisa.",
+            "Detiene las mitosis y deja a las células en reposo.",
+            "Ayuda a que se multipliquen más y más células malignas.",
+            "Activa la muerte programada de las células malignas."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3862,
+          "sourceCharEnd": 3971,
+          "answerableWithoutText": false,
+          "notes": "La correcta es el efecto dado; los cebos dan efectos contrarios: más pérdida, detención o muerte."
+        },
+        {
+          "id": "div-060-B-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿a cuántas repeticiones de la secuencia equivale lo que se pierde en cada copia?",
+          "options": [
+            "Unos doce fragmentos.",
+            "Unos cuarenta fragmentos.",
+            "Unos dieciséis fragmentos.",
+            "Unos ocho fragmentos."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2720,
+          "sourceCharEnd": 2835,
+          "answerableWithoutText": false,
+          "notes": "Son dieciséis fragmentos; los demás números son cebos falsos."
+        },
+        {
+          "id": "div-060-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se señalaba un tipo de cromosomas sin telómeros, ¿cuál era?",
+          "options": [
+            "Los cromosomas circulares de los procariotas.",
+            "Los cromosomas lineales de los eucariotas.",
+            "Los cromosomas homólogos en plena meiosis.",
+            "Los cromosomas de las células germinales."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 392,
+          "sourceCharEnd": 514,
+          "answerableWithoutText": false,
+          "notes": "Los circulares de los procariotas carecen de telómeros; los cebos son cromosomas que sí los tienen."
+        },
+        {
+          "id": "div-060-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el fármaco ya aprobado para frenar la telomerasa?",
+          "options": [
+            "Que no ha dado resultados en células cancerosas.",
+            "Que no actúa sobre la telomerasa de los ratones.",
+            "Que no se prueba aún en seres humanos adultos.",
+            "Que el pasaje no mencionaba nada al respecto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto solo dice que se estudian fármacos y no menciona ninguno aprobado; los cebos inventan datos concretos."
+        }
+      ]
+    }
+  ]
+}

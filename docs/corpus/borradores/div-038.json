@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-038",
+  "title": "De un nombre a una dirección: cómo funciona el sistema de nombres de dominio",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-038.md.",
+  "text": "Al escribir el nombre de una página en el navegador, tu equipo necesita una dirección numérica para hallar el servidor. De esa traducción se encarga el sistema de nombres de dominio, conocido por sus siglas en inglés como DNS. Se trata de un sistema de nomenclatura jerárquico y descentralizado, pensado para dispositivos conectados a redes como Internet. Su función principal consiste en convertir nombres legibles para las personas en identificadores binarios de los equipos de la red. Con esa traducción, cada equipo se puede localizar y direccionar en todo el mundo, sea cual sea su ubicación. Funciona como una base de datos repartida entre muchos servidores y organizada en niveles.\n\nSu uso más conocido es asignar nombres a direcciones IP, es decir, a los números que identifican cada equipo. La mayoría de la gente llega a un sitio escribiendo su nombre y no la dirección numérica que tiene detrás. Un nombre resulta mucho más fácil de recordar que una larga serie de números sueltos. Además, el nombre es más fiable, porque la dirección numérica puede cambiar por muchas razones. Aunque eso ocurra, el nombre del sitio web no tiene por qué cambiar y la gente lo sigue escribiendo igual. Si una página usa una red de distribución de contenidos, recibes la dirección del servidor más cercano a ti.\n\nEl sistema nació de la necesidad de recordar con facilidad los nombres de todos los servidores conectados a Internet. Al principio, la institución SRI guardaba un archivo llamado HOSTS con todos los nombres de dominio conocidos. Con el crecimiento explosivo de la red, un único archivo centralizado dejó de ser práctico. En noviembre de 1983 Jon Postel publicó su planteamiento, y ese año él y Paul Mockapetris publicaron otros dos documentos. En octubre de 1984, tras largas discusiones, emitieron otro documento que definía lo que evolucionó hasta el sistema actual. Tres años después, en 1987, dos de los documentos anteriores fueron reemplazados por otros dos.\n\nUn nombre de dominio consta de dos o más partes, llamadas técnicamente etiquetas, separadas por puntos al escribirlas. La etiqueta situada más a la derecha se llama dominio de nivel superior, como «com» u «org». Cada etiqueta situada a su izquierda indica una subdivisión, que recibe el nombre de subdominio. En teoría, puede haber hasta ciento veintisiete niveles, y cada etiqueta admite hasta sesenta y tres caracteres. Aun así, el nombre entero no pasa de doscientos cincuenta y cinco caracteres y suele ser mucho más corto. La parte situada más a la izquierda suele indicar el nombre de la máquina, en inglés hostname.\n\nNormalmente no hablas con un servidor de nombres, porque las aplicaciones, como el navegador, resuelven la consulta por ti. La petición llega al servidor local del sistema operativo, que primero comprueba si la respuesta está en la memoria caché. Si no la encuentra, envía la petición a otros servidores, como los de tu proveedor o uno público. La mayoría de los usuarios domésticos emplea el servidor que les proporciona su proveedor de servicios de Internet. Si ese servidor tampoco tiene la respuesta, inicia una búsqueda recursiva, es decir, pregunta a su vez a otros servidores. Al encontrar la respuesta, el servidor la guarda en su memoria caché para usarla en el futuro y la devuelve. Al inicio de la jerarquía están los servidores raíz, que responden por los dominios de primer y segundo nivel. Cada dominio tiene zonas de autoridad que publican su información, y su jerarquía coincide con la de los dominios.\n\nPara ir más rápido, el sistema suele transportar las peticiones y respuestas con un protocolo llamado UDP. Solo recurre a otro protocolo, TCP, con respuestas de más de quinientos doce bytes o al intercambiar información entre servidores. Hay servidores primarios o maestros, que guardan los datos, y secundarios o esclavos, que los obtienen de aquellos. En 2010 se definieron además nombres de dominio internacionalizados, que admiten caracteres de otros idiomas. Sin este sistema tendrías que escribir la dirección numérica de cada sitio, y navegar por Internet se volvería muy complicado. Así, cada vez que escribes un nombre, una jerarquía de servidores lo traduce a la dirección del equipo.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-038-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué guardaba al principio los nombres de dominio conocidos?",
+          "options": [
+            "Un archivo llamado ROOTS",
+            "Un registro llamado CACHE",
+            "Un archivo llamado HOSTS",
+            "Una base llamada ZONAS"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1424,
+          "sourceCharEnd": 1534,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre SRI; los cebos cambian el nombre del archivo o su tipo, y el texto dice HOSTS."
+        },
+        {
+          "id": "div-038-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Un sistema jerárquico traduce nombres legibles en direcciones de equipos",
+            "Un archivo único guarda las direcciones de todos los servidores de la red",
+            "Cada equipo elige su propio nombre sin ayuda de servidores centrales",
+            "Los navegadores almacenan todas las direcciones numéricas de Internet"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Resume el texto entero; los cebos contradicen el archivo abandonado, la jerarquía de servidores y el papel de la caché."
+        },
+        {
+          "id": "div-038-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué cabe deducir de una consulta repetida poco después sobre el mismo sitio?",
+          "options": [
+            "Que tardará más porque el servidor habrá olvidado la respuesta",
+            "Que cambiará de dirección numérica cada vez que se repita la consulta",
+            "Que el proveedor tendrá que repetir toda la búsqueda recursiva",
+            "Que probablemente se resolverá sin consultar los servidores raíz"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3180,
+          "sourceCharEnd": 3288,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de la caché y de que los raíz están al inicio de la jerarquía; los cebos contradicen que la respuesta se guarda."
+        },
+        {
+          "id": "div-038-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué dejó de ser práctico un único archivo centralizado con los nombres?",
+          "options": [
+            "Por el coste de mantener tantos servidores",
+            "Por el rápido crecimiento que tuvo la red",
+            "Por los errores frecuentes de sus autores",
+            "Por la lentitud de los navegadores de entonces"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1535,
+          "sourceCharEnd": 1626,
+          "answerableWithoutText": false,
+          "notes": "La causa es el crecimiento de la red; los demás cebos son causas que el texto no da."
+        },
+        {
+          "id": "div-038-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cuántos caracteres admite como máximo cada etiqueta?",
+          "options": [
+            "Hasta sesenta y tres caracteres",
+            "Hasta treinta y dos caracteres",
+            "Hasta ciento veinte caracteres",
+            "Hasta cuarenta y ocho caracteres"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2281,
+          "sourceCharEnd": 2393,
+          "answerableWithoutText": false,
+          "notes": "El dato está en la frase de los niveles; los cebos son otras cifras que el texto no da."
+        },
+        {
+          "id": "div-038-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto, ¿por qué se decía que un nombre es más fiable que la dirección numérica?",
+          "options": [
+            "Porque el nombre se guarda en la memoria caché del navegador",
+            "Porque la dirección puede cambiar sin que cambie el nombre",
+            "Porque el nombre lo comprueba el servidor maestro cada día",
+            "Porque la dirección numérica es más corta que el nombre"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 993,
+          "sourceCharEnd": 1088,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la fiabilidad; los cebos inventan otras razones que el texto no da."
+        },
+        {
+          "id": "div-038-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre cuánto tarda una consulta en resolverse?",
+          "options": [
+            "Que no tarda más si consulta los servidores raíz.",
+            "Que no supera lo que tarda abrir una página web.",
+            "Que no cambia cuando la respuesta está en caché.",
+            "Que de eso no se decía nada en ningún momento."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no da tiempos de resolución; los cebos afirman algo concreto sobre ellos."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-038-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cómo se llama la etiqueta situada más a la derecha de un nombre de dominio?",
+          "options": [
+            "Subdominio de segundo grado",
+            "Dominio de nivel superior",
+            "Nombre de la máquina local",
+            "Zona de autoridad primaria"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2091,
+          "sourceCharEnd": 2183,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la etiqueta de la derecha; los cebos son otras partes o conceptos del texto."
+        },
+        {
+          "id": "div-038-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el párrafo sobre etiquetas y subdominios dentro del texto?",
+          "options": [
+            "Cuenta la historia de las personas que inventaron el sistema entero",
+            "Compara las ventajas del protocolo UDP frente al protocolo TCP",
+            "Ofrece ejemplos de países que usan nombres de dominio propios",
+            "Explica cómo se compone un nombre, base de la búsqueda posterior"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Describe la estructura del nombre, que la búsqueda por niveles usa después; los cebos corresponden a otros párrafos o no están."
+        },
+        {
+          "id": "div-038-B-3",
+          "type": "INFERENCE",
+          "stem": "Imagina que un sitio estrena servidor: ¿qué cabe esperar de un servidor que ya lo había consultado?",
+          "options": [
+            "Que podría seguir dando durante un tiempo la dirección antigua",
+            "Que borraría de inmediato todas sus respuestas ya guardadas",
+            "Que avisaría a los usuarios para que cambiasen de navegador",
+            "Que pasaría a pedir la nueva dirección al navegador del usuario"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 4107,
+          "sourceCharEnd": 4210,
+          "answerableWithoutText": false,
+          "notes": "Combina que la caché guarda la respuesta con que la dirección puede cambiar; los cebos contradicen el funcionamiento descrito. [Cita reasignada por script: la citaba otro ítem; revisar.]"
+        },
+        {
+          "id": "div-038-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué suelen viajar las peticiones con el protocolo UDP?",
+          "options": [
+            "Porque garantiza que ningún mensaje llegue incompleto",
+            "Porque protege mejor las respuestas de mayor tamaño",
+            "Porque resulta mucho más rápido que el otro protocolo",
+            "Porque los servidores secundarios así lo exigen al maestro"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3516,
+          "sourceCharEnd": 3622,
+          "answerableWithoutText": false,
+          "notes": "La razón es la rapidez; los cebos atribuyen a UDP lo que el texto liga a TCP o inventan una exigencia."
+        },
+        {
+          "id": "div-038-B-5",
+          "type": "DETAIL",
+          "stem": "¿A partir de qué tamaño de respuesta se recurre al protocolo TCP?",
+          "options": [
+            "Más de mil veinticuatro bytes",
+            "Más de ciento veintiocho bytes",
+            "Más de doscientos cincuenta bytes",
+            "Más de quinientos doce bytes"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3623,
+          "sourceCharEnd": 3753,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase de TCP; los cebos son otras cifras."
+        },
+        {
+          "id": "div-038-B-6",
+          "type": "RETENTION",
+          "stem": "En la primera parte del texto, ¿qué otra ventaja del nombre sobre la cifra se mencionaba, además de ser más fiable?",
+          "options": [
+            "Que ocupa menos espacio en la memoria caché",
+            "Que se recuerda mucho más fácilmente que una cifra",
+            "Que viaja más rápido entre servidores raíz",
+            "Que lo completa el navegador de forma automática"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 907,
+          "sourceCharEnd": 992,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre recordar; los cebos inventan ventajas que el texto no da."
+        },
+        {
+          "id": "div-038-B-7",
+          "type": "INFERENCE",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre quién financia el mantenimiento de las zonas de autoridad?",
+          "options": [
+            "Que no lo paga ningún proveedor de servicios de Internet.",
+            "Que no corre a cargo de las empresas contratantes.",
+            "Que el texto no mencionaba nada sobre eso en absoluto.",
+            "Que no depende de los usuarios domésticos conectados."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de financiación; los cebos afirman algo concreto sobre ella."
+        }
+      ]
+    }
+  ]
+}

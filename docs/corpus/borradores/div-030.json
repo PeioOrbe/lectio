@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-030",
+  "title": "Árboles anchos para ordenar muchos datos",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-030.md.",
+  "text": "Una base de datos necesita una forma rápida de encontrar cada registro sin revisar todos los demás uno por uno. Para lograrlo suele apoyarse en un índice, una estructura que mantiene los datos ordenados y permite saltar a lo buscado. Muchos sistemas usan árboles-B, una estructura habitual en bases de datos y en sistemas de archivos. Un árbol es un conjunto de nodos, piezas de información conectadas entre sí como las ramas de una planta. Cada nodo puede tener hijos, otros nodos que cuelgan de él, y los que no tienen ninguno se llaman hojas. Un árbol binario de búsqueda reparte cada nodo en dos hijos como mucho, pero el árbol-B admite bastantes más.\n\nLa idea es que los nodos internos tengan un número variable de hijos dentro de un rango fijado de antemano. Cada implementación decide sus propios límites, uno superior y otro inferior, para la cantidad de hijos. Por ejemplo, en un árbol-B de tipo dos-tres cada nodo solo puede tener dos o tres hijos. Cuando se añade o se quita un dato, el número de hijos de un nodo cambia dentro de ese margen. Si el nodo se sale del rango, los nodos se juntan o se parten para volver a cumplirlo. Gracias a ese margen, el árbol no necesita reorganizarse tan a menudo como los árboles binarios que se equilibran solos.\n\nEsa flexibilidad tiene un precio, porque los nodos no siempre están completamente llenos y pueden desperdiciar memoria. Aun así, el árbol se mantiene equilibrado porque exige que todas las hojas estén a la misma altura. El camino desde la raíz hasta cualquier hoja tiene entonces la misma longitud, que es la altura del árbol. La raíz es la excepción, pues no tiene límite inferior de hijos y puede ser el único nodo del árbol. Cada nodo interno guarda sus elementos ordenados y apunta a sus hijos mediante punteros, que señalan dónde está cada uno. Esos elementos separan las ramas: los valores menores van a la izquierda y los mayores a la derecha.\n\nLa razón principal de esta forma ancha aparece cuando acceder a un nodo cuesta mucho más que moverse entre nodos. Eso ocurre a menudo cuando los nodos viven en un almacenamiento secundario, como un disco rígido. Allí cada visita a un nodo es lenta, así que conviene visitar el menor número posible. Para lograrlo se aumenta al máximo el número de hijos por nodo, y así la altura del árbol disminuye. Con menos niveles que bajar, hacen falta menos operaciones de equilibrado y la eficiencia aumenta. Lo habitual es fijar ese número para que cada nodo ocupe exactamente un bloque de disco, o un tamaño equivalente.\n\nCon ese ajuste, un nodo puede tener cientos de hijos en lugar de dos o tres. Los árboles pequeños de tipo dos-tres pueden servir bien en la memoria principal y además son más fáciles de explicar. Un árbol de una altura mayor en un nivel puede contener muchos más elementos que uno más bajo. Sin embargo, el coste de buscar, insertar o eliminar crece con la altura del árbol. Como en todo árbol equilibrado, ese coste crece más despacio que la cantidad de elementos guardados. Por tanto, un árbol ancho aguanta muchísimos datos con muy pocos niveles que recorrer en el disco.\n\nLa búsqueda empieza en la raíz y baja por el árbol, eligiendo en cada nodo la rama adecuada. Las inserciones se hacen en las hojas, y si una hoja está llena se divide en dos. El valor del medio sube entonces al nodo padre, que a su vez puede tener que dividirse. Si las divisiones llegan hasta la raíz, se crea una nueva raíz con un solo separador y dos hijos. Los creadores de esta estructura fueron Rudolf Bayer y Ed McCreight, que trabajaban entonces en los laboratorios de Boeing. Nunca explicaron qué significa la letra B de su nombre, y se barajan varias posibilidades. Se cree que alude al equilibrio, porque todas las hojas se mantienen al mismo nivel del árbol. Con su anchura y su poca altura, el árbol-B responde a un problema muy concreto: ahorrar visitas lentas al disco.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-030-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué inconveniente tiene dejar que los nodos varíen en su número de hijos?",
+          "options": [
+            "Que los datos dejan de estar bien ordenados",
+            "Que las hojas quedan a distinta altura del árbol",
+            "Que parte de la memoria puede quedar sin usar",
+            "Que cada búsqueda debe revisar las ramas enteras"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1263,
+          "sourceCharEnd": 1382,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del precio de la flexibilidad: nodos no llenos desperdician memoria; los cebos contradicen que los datos siguen ordenados y las hojas a la misma altura."
+        },
+        {
+          "id": "div-030-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Reducen las visitas lentas al disco al tener pocos niveles",
+            "Aceleran las búsquedas porque guardan cada dato dos veces",
+            "Evitan el desperdicio de memoria porque no tienen nodos vacíos",
+            "Sustituyen a los binarios porque admiten solo dos hijos"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Todo el texto lleva a que nodos anchos dan poca altura y pocas visitas al disco; los cebos inventan duplicados, ausencia de nodos vacíos o solo dos hijos."
+        },
+        {
+          "id": "div-030-A-3",
+          "type": "INFERENCE",
+          "stem": "Si cada nodo ocupa un bloque de disco, ¿qué se deduce de leer un nodo?",
+          "options": [
+            "Que cada lectura trae a memoria un único dato de la hoja",
+            "Que una sola lectura trae a memoria muchos caminos posibles",
+            "Que leer un nodo cuesta menos cuanto más estrecho es el árbol",
+            "Que el disco guarda los nodos hijos antes que sus padres"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2414,
+          "sourceCharEnd": 2527,
+          "answerableWithoutText": false,
+          "notes": "Combina nodo igual a bloque con muchos hijos por nodo; los cebos hablan de un solo dato, de árboles estrechos y de un orden de almacenamiento inventado."
+        },
+        {
+          "id": "div-030-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué un árbol-B se reorganiza menos que un árbol binario que se equilibra solo?",
+          "options": [
+            "Porque guarda cada dato en una sola hoja del árbol",
+            "Porque deja que cada nodo varíe dentro de un margen",
+            "Porque sus hojas se reparten a distintas alturas",
+            "Porque borra los nodos que quedan a medio llenar"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1141,
+          "sourceCharEnd": 1261,
+          "answerableWithoutText": false,
+          "notes": "La frase da el margen como causa; los cebos son falsos: los valores van en cada nodo, las hojas están al mismo nivel y los nodos a medio llenar se juntan."
+        },
+        {
+          "id": "div-030-A-5",
+          "type": "DETAIL",
+          "stem": "¿Dónde trabajaban los creadores del árbol-B cuando lo crearon?",
+          "options": [
+            "En los laboratorios de investigación de Boeing",
+            "En los laboratorios de una universidad europea",
+            "En el departamento de cálculo de un gran banco",
+            "En una empresa fabricante de ordenadores centrales"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3466,
+          "sourceCharEnd": 3589,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de los creadores: laboratorios de Boeing; los cebos nombran otros lugares que el texto no da."
+        },
+        {
+          "id": "div-030-A-6",
+          "type": "RETENTION",
+          "stem": "Al empezar se definía qué es un árbol. ¿Con qué se comparaban sus conexiones?",
+          "options": [
+            "Con las calles de una ciudad",
+            "Con los cables de una casa",
+            "Con las ramas de una planta",
+            "Con las páginas de un libro"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 335,
+          "sourceCharEnd": 440,
+          "answerableWithoutText": false,
+          "notes": "La frase compara las conexiones con las ramas de una planta; los cebos son otras imágenes que el texto no usa."
+        },
+        {
+          "id": "div-030-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta fabricar un disco rígido?",
+          "options": [
+            "Que no sale más caro que la memoria principal",
+            "Que no se ha abaratado con el paso de los años",
+            "Que sobre eso no se decía nada en el pasaje",
+            "Que no depende del tamaño del bloque elegido"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste de fabricar discos; los cebos afirman cosas concretas sobre ese asunto que no aparecen."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-030-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué tiene de particular la raíz respecto a los demás nodos internos?",
+          "options": [
+            "Debe tener el máximo de hijos permitido",
+            "No tiene un mínimo de hijos que cumplir",
+            "Se sitúa a menor altura que las hojas",
+            "Guarda copias de los datos de las hojas"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1590,
+          "sourceCharEnd": 1690,
+          "answerableWithoutText": false,
+          "notes": "La frase de la raíz dice que no tiene límite inferior de hijos; los cebos la contradicen o inventan funciones."
+        },
+        {
+          "id": "div-030-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el cuarto párrafo dentro del texto?",
+          "options": [
+            "Presenta los problemas que impiden usar la estructura",
+            "Resume las normas para borrar datos de las hojas",
+            "Describe la historia de la empresa de sus autores",
+            "Explica la razón práctica que justifica la anchura"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El cuarto párrafo da el motivo del disco para tener nodos anchos; los cebos describen contenidos que ese párrafo no trae."
+        },
+        {
+          "id": "div-030-B-3",
+          "type": "INFERENCE",
+          "stem": "Si los mismos datos se guardaran en un árbol de tipo dos-tres y en otro con cientos de hijos por nodo, ¿cuál tendría más niveles?",
+          "options": [
+            "El de dos o tres hijos, que reparte menos por nivel",
+            "El ancho, porque cada nodo ocupa mucho más espacio",
+            "Los dos igual, pues sus hojas quedan a la misma altura",
+            "El ancho, porque necesita dividir más veces los nodos"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2529,
+          "sourceCharEnd": 2605,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que más hijos bajan la altura; los cebos invierten la relación o la niegan."
+        },
+        {
+          "id": "div-030-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué efecto tiene que el árbol tenga menos niveles?",
+          "options": [
+            "Se vuelven necesarias más divisiones de nodos en las hojas",
+            "Aumenta el espacio vacío que queda dentro de los nodos",
+            "Se necesitan menos operaciones para mantenerlo equilibrado",
+            "Hay que reordenar los datos del árbol cada vez que se busca"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2315,
+          "sourceCharEnd": 2413,
+          "answerableWithoutText": false,
+          "notes": "La frase da menos operaciones de equilibrado; los cebos dicen lo contrario o inventan efectos."
+        },
+        {
+          "id": "div-030-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué ocurre cuando las divisiones de nodos alcanzan la raíz?",
+          "options": [
+            "Aparece una raíz nueva con un único separador",
+            "Se borra el nodo y se rehace el árbol entero",
+            "El árbol deja de aceptar datos hasta reorganizarse",
+            "Se descarta el valor medio de la división realizada"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3368,
+          "sourceCharEnd": 3465,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de las divisiones que llegan a la raíz; los cebos inventan otras consecuencias."
+        },
+        {
+          "id": "div-030-B-6",
+          "type": "RETENTION",
+          "stem": "Además de en las bases de datos, ¿dónde se decía al principio que son habituales estas estructuras?",
+          "options": [
+            "En los sistemas de impresión",
+            "En los sistemas de archivos",
+            "En las redes de comunicaciones",
+            "En los programas de dibujo"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 234,
+          "sourceCharEnd": 334,
+          "answerableWithoutText": false,
+          "notes": "La frase del inicio cita los sistemas de archivos; los cebos son lugares que el texto no nombra."
+        },
+        {
+          "id": "div-030-B-7",
+          "type": "INFERENCE",
+          "trap": true,
+          "stem": "¿Qué indicaba el pasaje sobre el año en que se creó el árbol-B?",
+          "options": [
+            "Que no fue anterior a los primeros discos rígidos",
+            "Que no coincidió con la aparición de otras estructuras",
+            "Que el texto no mencionaba nada al respecto",
+            "Que no se dio antes de los árboles binarios"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no da ningún año de creación; los cebos afirman relaciones cronológicas concretas que no aparecen."
+        }
+      ]
+    }
+  ]
+}

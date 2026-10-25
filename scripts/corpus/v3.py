@@ -49,6 +49,10 @@ TEMAS = {
     "div-028": ("Spectre (vulnerabilidad)", "¿cómo puede un procesador filtrar secretos por intentar adelantarse a lo que va a ejecutar?", "Ciberseguridad"),
 }
 
+_EXTRA = T / "temas.json"
+if _EXTRA.exists():  # la oleada en curso: {id: [título de Wikipedia, pregunta, área]}
+    TEMAS.update({k: tuple(v) for k, v in json.loads(_EXTRA.read_text(encoding="utf-8")).items()})
+
 META_TRAMPA = ("texto, relato, pasaje, fragmento, ninguna, ninguno, tres, anteriores, decía, hablaba, aparecía, contaba, "
                "mencionaba, nada, sobre, respecto, explicaba, afirmaba, indicaba, momento, absoluto")
 
@@ -150,15 +154,23 @@ MODO_FICHERO = {
 }
 
 
-def cmd_encargo(ids: list[str], modo: str = "json") -> int:
-    textos = MODO_JSON if modo == "json" else MODO_FICHERO
+MODO_ESCRIBIR = {
+    "herramientas": "Herramientas: Read, una sola vez, para leer este fichero, y Write, una sola vez, para tu entrega. No des vueltas: escribe directamente.",
+    "entrega": "Escribe con Write un único fichero, `{ruta}/build/corpus/v3/{id}.redaccion.json`, que sea **solo** un objeto JSON, con esta forma:",
+    "aviso_entrega": "Cuenta los caracteres de las opciones al escribirlas: es lo que más falla. Después de escribirlo, tu respuesta final es solo «{id}: escrito» y nada más.",
+    "comprobacion": "La hace un script después (ensamblado, validador, cifras y nombres de la fuente y copias): no la hagas tú ni la imites.",
+}
+
+
+def cmd_encargo(ids: list[str], modo: str = "escribir") -> int:
+    textos = {"json": MODO_JSON, "fichero": MODO_FICHERO, "escribir": MODO_ESCRIBIR}[modo]
     for i in ids:
         tema, pregunta, area = TEMAS[i][0], TEMAS[i][1], TEMAS[i][2]
         e = leer(T / f"{i}.wiki.json")["edicion"]
         (T / f"{i}.encargo.md").write_text(
             ENCARGO.format(id=i, tema=tema, area=area, pregunta=pregunta, meta=META_TRAMPA,
                            titulo_wiki=e["title"], revid=e["revid"], fuente=e["text"],
-                           **{k: v.format(id=i) for k, v in textos.items()}),
+                           **{k: v.format(id=i, ruta=str(RAIZ)) for k, v in textos.items()}),
             encoding="utf-8", newline="\n")
         print(f"{i}: encargo de {len((T / f'{i}.encargo.md').read_text(encoding='utf-8')):,} caracteres")
     return 0
@@ -204,7 +216,7 @@ def montar(i: str, red: dict) -> dict:
     }
 
 
-NOMBRES_OK = {"internet", "google", "wikipedia"}
+NOMBRES_OK = {"internet", "google", "wikipedia", "cristo"}  # «antes de Cristo» desarrolla «a. C.»
 
 
 def fidelidad(texto: str, fuente: str) -> tuple[list[str], list[str]]:
@@ -372,6 +384,142 @@ def cmd_extraer(i: str, transcripcion: str) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- reparar sin modelo
+
+def _frases(texto: str) -> list[str]:
+    return [f for par in re.split(r"\n\s*\n", texto) for f in re.split(r"(?<=[.?!])\s+", par) if f.strip()]
+
+
+def _raices(s: str) -> set[str]:
+    return {w[:6] for w in palabras(s) if len(w) >= 5}
+
+
+def _mejor(texto: str, consulta: str, usadas: set[str], hasta: float = 1.0) -> str | None:
+    """La frase del texto que más palabras comparte con la consulta, entre las que no se usan ya como cita."""
+    q = _raices(consulta)
+    mejor, puntos = None, 0
+    for f in _frases(texto):
+        if f in usadas or texto.count(f) != 1 or texto.index(f) / max(len(texto), 1) > hasta:
+            continue
+        p = len(q & _raices(f)) / (1 + 0.02 * len(f.split()))
+        if p > puntos:
+            mejor, puntos = f, p
+    return mejor if puntos > 0 else None
+
+
+def cmd_reparar(ids: list[str]) -> int:
+    """Lo que se arregla sin un modelo: citas que faltan o se repiten, retención fuera del primer tercio y «ello»."""
+    for i in ids:
+        ruta = T / f"{i}.redaccion.json"
+        red = leer(ruta)
+        texto = red["text"]
+        items = [(v, n, q) for v in ("A", "B") for n, q in enumerate(red[v], start=1)]
+        cambios: list[str] = []
+
+        def marca(q: dict, motivo: str) -> None:
+            q["notes"] = (q.get("notes", "") + f" [Cita reasignada por script: {motivo}; revisar.]").strip()
+
+        for v, n, q in items:
+            if q.get("trap"):  # «ello» es una palabra que el texto sí usa: la trampa no puede nombrarla como ausente
+                for k, o in enumerate(q["options"]):
+                    q["options"][k] = re.sub(r"\bello\b", "eso", o)
+                q["stem"] = re.sub(r"\bello\b", "eso", q["stem"])
+        usadas = {q["evidencia"] for _, _, q in items if q.get("evidencia")}
+        vistas: set[str] = set()
+        for v, n, q in items:
+            if q.get("trap") or q["type"] == "MAIN_IDEA":
+                continue
+            ev = q.get("evidencia")
+            hasta = 0.30 if q["type"] == "RETENTION" else 1.0
+            fuera = ev is not None and texto.count(ev) == 1 and texto.index(ev) / len(texto) > hasta
+            if ev is None or ev in vistas or texto.count(ev) != 1 or fuera:
+                consulta = q["stem"] + " " + q["options"][q["correctIndex"]]
+                nueva = _mejor(texto, consulta, usadas | vistas, hasta)
+                if nueva:
+                    motivo = "faltaba" if ev is None else ("estaba fuera del primer tercio" if fuera else "la citaba otro ítem")
+                    q["evidencia"] = nueva
+                    marca(q, motivo)
+                    cambios.append(f"{v}-{n} {q['type']}: {motivo}")
+                    ev = nueva
+            if ev:
+                vistas.add(ev)
+        escribir(ruta, red)
+        print(f"{i}: {len(cambios)} citas reasignadas" + (": " + "; ".join(cambios) if cambios else ""))
+    return 0
+
+
+def _copias(texto: str, fuente: str, n: int = 12) -> list[str]:
+    """Las frases del texto que contienen doce palabras seguidas de la fuente (salvo listas de nombres y cifras)."""
+    f_pal = palabras(fuente)
+    gramas = {tuple(f_pal[k:k + n]) for k in range(len(f_pal) - n + 1)}
+    out = []
+    for fr in _frases(texto):
+        w = palabras(fr)
+        o = PALABRA.findall(fr)
+        if any(tuple(w[k:k + n]) in gramas and sum(1 for x in o[k:k + n] if x[0].isupper() or x[0].isdigit()) < 4
+               for k in range(len(w) - n + 1)):
+            out.append(fr)
+    return out
+
+
+def cmd_copias(ids: list[str]) -> int:
+    """Escribe un solo encargo con todas las frases que copian la fuente, para un único agente."""
+    partes, total = [], 0
+    for i in ids:
+        red = leer(T / f"{i}.redaccion.json")
+        fuente = leer(T / f"{i}.wiki.json")["edicion"]["text"]
+        for fr in _copias(red["text"], fuente):
+            total += 1
+            partes.append(f"[{i}] {fr}")
+    (T / "copias.md").write_text(
+        "# Frases que copian la fuente\n\nReescribe **cada** frase con otras palabras y otra construcción, sin copiar ni doce "
+        "palabras seguidas de la original: conserva todos los datos (cifras, años, nombres y relaciones) y no añadas ninguno. "
+        "Una oración completa que acabe en un solo punto, sin puntos dentro (nada de abreviaturas ni decimales); números en "
+        "letra y años en cifras; de longitud parecida. Tu respuesta final es **solo** un objeto JSON {\"<id>|<n>\": \"frase nueva\"} "
+        "con una clave por frase, donde <n> es el número de la frase dentro de su texto, contando desde 1 las frases de su id "
+        "en el orden en que aparecen aquí; sin texto antes ni después.\n\n" + "\n".join(partes) + "\n", encoding="utf-8", newline="\n")
+    print(f"{total} frases en {len(ids)} textos -> build/corpus/v3/copias.md")
+    return 0
+
+
+def cmd_aplicar(transcripcion: str) -> int:
+    """Sustituye en cada texto la frase copiada por la que escribió el agente, y la cita que fuera esa frase."""
+    ultimo = ""
+    for linea in Path(transcripcion).read_text(encoding="utf-8").splitlines():
+        try:
+            d = json.loads(linea)
+        except json.JSONDecodeError:
+            continue
+        c = (d.get("message") or {}).get("content")
+        if d.get("type") == "assistant" and isinstance(c, list):
+            t = [b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text"]
+            t += [str((b.get("input") or {}).get("message", "")) for b in c
+                  if isinstance(b, dict) and b.get("type") == "tool_use" and "andback" in b.get("name", "")]
+            if any(x.strip() for x in t):
+                ultimo = "\n".join(t)
+    nuevas = json.loads(ultimo[ultimo.find("{"):ultimo.rfind("}") + 1])
+    por_id: dict[str, list[str]] = {}
+    for k, v in nuevas.items():
+        por_id.setdefault(k.split("|")[0], []).append(v)
+    ok = 0
+    for i, lista in por_id.items():
+        red = leer(T / f"{i}.redaccion.json")
+        fuente = leer(T / f"{i}.wiki.json")["edicion"]["text"]
+        viejas = _copias(red["text"], fuente)
+        for viejo, nuevo in zip(viejas, lista):
+            if red["text"].count(viejo) != 1:
+                continue
+            red["text"] = red["text"].replace(viejo, nuevo.strip())
+            for v in ("A", "B"):
+                for q in red[v]:
+                    if q.get("evidencia") == viejo:
+                        q["evidencia"] = nuevo.strip()
+            ok += 1
+        escribir(T / f"{i}.redaccion.json", red)
+    print(f"{ok} frases sustituidas en {len(por_id)} textos")
+    return 0
+
+
 def cmd_integrar(ids: list[str]) -> int:
     import ensamblar
     for i in ids:
@@ -385,19 +533,26 @@ def cmd_integrar(ids: list[str]) -> int:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("orden", choices=["fuente", "encargo", "comprobar", "integrar", "extraer"])
+    p.add_argument("orden", choices=["fuente", "encargo", "comprobar", "integrar", "extraer", "reparar", "copias", "aplicar"])
     p.add_argument("ids", nargs="+")
     p.add_argument("--info", action="store_true")
-    p.add_argument("--fichero", action="store_true", help="encargo para un agente que escribe su fichero")
+    p.add_argument("--fichero", action="store_true", help="encargo para un agente con Bash que se comprueba solo")
+    p.add_argument("--json", action="store_true", help="encargo para un agente de solo lectura que responde con el JSON")
     a = p.parse_args()
     if a.orden == "fuente":
         return cmd_fuente(a.ids)
     if a.orden == "encargo":
-        return cmd_encargo(a.ids, "fichero" if a.fichero else "json")
+        return cmd_encargo(a.ids, "fichero" if a.fichero else ("json" if a.json else "escribir"))
+    if a.orden == "reparar":
+        return cmd_reparar(a.ids)
+    if a.orden == "copias":
+        return cmd_copias(a.ids)
+    if a.orden == "aplicar":
+        return cmd_aplicar(a.ids[0])
     if a.orden == "extraer":
         return cmd_extraer(a.ids[0], a.ids[1])
     if a.orden == "comprobar":
-        return cmd_comprobar(a.ids[0], a.info)
+        return max(cmd_comprobar(i, a.info) for i in a.ids)
     return cmd_integrar(a.ids)
 
 

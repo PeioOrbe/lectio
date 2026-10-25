@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-075",
+  "title": "El mapa que tardó más de un siglo en pintarse",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-075.md.",
+  "text": "Pintar un mapa con el menor número de colores parece un juego de niños, pero escondió un problema muy difícil. La regla es sencilla: dos regiones que comparten un tramo de frontera no pueden llevar el mismo color. Dos regiones que solo se rozan en un punto no se consideran vecinas, y pueden compartir color. Para los mapas más simples bastan tres colores, aunque a veces hace falta añadir un cuarto. Eso ocurre cuando una región queda rodeada por un número impar de vecinas que se tocan formando un ciclo. La duda era si cuatro colores bastan siempre, sea cual sea el mapa que se dibuje.\n\nTodo empezó en 1852, cuando el estudiante Francis Guthrie planteó el problema por primera vez. La cuestión llegó a oídos de Augustus De Morgan, de quien Guthrie era alumno. Ni el propio Guthrie ni su hermano Frederick, también alumno de De Morgan, lograron probar la conjetura. Una conjetura es una afirmación que parece cierta, pero que todavía nadie ha demostrado. De Morgan escribió también a sir William Rowan Hamilton, pero tampoco este consiguió demostrar la conjetura. En 1878, Arthur Cayley hizo famosa la cuestión al declarar que la había abordado.\n\nEn 1879, Alfred Bray Kempe anunció en la revista Nature que poseía una demostración. Su idea era suponer que existía un mapa que exigía cinco colores y buscar el más pequeño posible. En ese mapa mínimo, quitar cualquier región dejaría un mapa que sí se pinta con cuatro colores. Kempe mostró que esa región no podía tener tres vecinas o menos, ni tampoco cuatro. Para el caso de cuatro vecinas usó unas cadenas de regiones que alternaban solo dos colores. Con esas cadenas se podían intercambiar dos colores y dejar libre uno para la región quitada.\n\nQuedaba un último caso, el de una región con cinco vecinas, y justo ahí el razonamiento de Kempe fallaba. Ese fallo permaneció sin descubrir hasta 1890, cuando Percy John Heawood encontró el error en la demostración de Kempe. Heawood no logró demostrar que la conjetura fuera falsa, pero siguió trabajando en el coloreo de mapas. Aprovechó las cadenas de Kempe para probar que cinco colores bastan para pintar cualquier mapa. Esa prueba del teorema de los cinco colores es corta y elemental, a diferencia de la del cuarto. Entre tanto, aparecieron muchas pruebas falsas y falsos contraejemplos desde el primer enunciado de 1852. Un contraejemplo es un caso concreto que, según quien lo presenta, desmentiría la afirmación general del teorema.\n\nHubo que esperar hasta 1976 para que la conjetura obtuviera por fin una demostración. La lograron Kenneth Appel y Wolfgang Haken, que se sirvieron de un ordenador a lo largo de la demostración. Su método consistía en analizar un gran número de configuraciones reducibles con ayuda de la máquina. Esa enorme cantidad de detalles hacía imposible que una sola persona los verificara a mano. Por eso no todos los matemáticos aceptaron la prueba, pues había que fiarse del programa y del compilador. Otra crítica señalaba su falta de elegancia, algo que se comentó en la época de su publicación.\n\nCon los años llegaron mejoras, y en 1996 Robertson, Sanders, Seymour y Thomas crearon un algoritmo más eficiente. Un algoritmo es una receta de pasos precisos que un ordenador puede seguir para resolver un problema. Su prueba, basada en las mismas ideas, exigía comprobar menos configuraciones que la de Appel y Haken. Aun así, seguía siendo un análisis extremadamente largo, y también debía ejecutarlo un ordenador. En 2005, Georges Gonthier verificó el teorema con un programa de demostración de teoremas de uso general. Ese año Benjamin Werner y el propio Gonthier formalizaron la prueba dentro del asistente de pruebas llamado Coq. Así dejó de ser necesario confiar en los muchos programas usados para revisar casos particulares. Tras ello, solo es necesario confiar en el núcleo de Coq y ya no en cada programa por separado. Así, un enunciado planteado en 1852 solo obtuvo prueba en 1976, y gracias a un ordenador.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-075-A-1",
+          "type": "LITERAL",
+          "stem": "¿Quién planteó por primera vez el problema de los cuatro colores?",
+          "options": [
+            "Un profesor llamado Augustus De Morgan",
+            "Un matemático llamado Arthur Cayley",
+            "Un estudiante llamado Francis Guthrie",
+            "Un astrónomo llamado Percy Heawood"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 590,
+          "sourceCharEnd": 684,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre 1852; De Morgan fue su profesor, Cayley lo hizo famoso y Heawood halló el error de Kempe."
+        },
+        {
+          "id": "div-075-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto de principio a fin?",
+          "options": [
+            "Un enunciado sencillo tardó más de un siglo en demostrarse y acabó necesitando ordenadores",
+            "Los matemáticos aceptaron enseguida la prueba por ordenador y dieron el problema por cerrado",
+            "Kempe y Heawood demostraron juntos que cuatro colores bastan, y el asunto quedó resuelto",
+            "Las pruebas falsas demostraron que cinco colores eran insuficientes para pintar un mapa del plano"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Resume el recorrido de 1852 a 1976; los cebos contradicen la polémica, el papel de Kempe y Heawood y el teorema de los cinco colores."
+        },
+        {
+          "id": "div-075-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce del trabajo de Kempe a partir de lo que cuenta el texto?",
+          "options": [
+            "Que su demostración era correcta y Heawood se limitó a repetirla en 1890",
+            "Que sus cadenas solo servían para mapas de tres colores o menos y no más",
+            "Que Guthrie y su hermano ya conocían sus cadenas cuando plantearon el problema",
+            "Que sus cadenas sirvieron de herramienta pese al fallo de su demostración"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1806,
+          "sourceCharEnd": 1925,
+          "answerableWithoutText": false,
+          "notes": "Combina el fallo hallado en 1890 con el uso de sus cadenas para los cinco colores; los cebos contradicen el error, el alcance de las cadenas y la cronología. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-075-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué no todos los matemáticos aceptaron la prueba de 1976?",
+          "options": [
+            "Porque se descubrió que Appel y Haken habían copiado la prueba de Kempe",
+            "Porque debían fiarse del programa y del ordenador sin revisarlo a mano",
+            "Porque el programa mostró un contraejemplo con cinco colores en un mapa sencillo",
+            "Porque la prueba solo valía para mapas de tres colores y no de cuatro"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2832,
+          "sourceCharEnd": 2938,
+          "answerableWithoutText": false,
+          "notes": "La frase da la causa: fiarse del programa; los cebos inventan un plagio, un contraejemplo y un alcance limitado."
+        },
+        {
+          "id": "div-075-A-5",
+          "type": "DETAIL",
+          "stem": "¿Con qué tipo de programa verificó Gonthier el teorema?",
+          "options": [
+            "Con uno escrito para dibujar mapas planos de uso doméstico",
+            "Con uno creado solo para comprobar mapas de cuatro regiones",
+            "Con uno diseñado para contar los vértices de un grafo",
+            "Con uno pensado para demostrar teoremas de uso general"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3453,
+          "sourceCharEnd": 3558,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de 2005; los cebos dan programas específicos que el texto no menciona."
+        },
+        {
+          "id": "div-075-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se explicaba cuántos colores bastan en los mapas más simples. ¿Cuántos eran?",
+          "options": [
+            "Tres colores, y a veces hace falta un cuarto",
+            "Dos colores, y a veces hace falta un tercero",
+            "Cinco colores, y a veces hace falta un sexto",
+            "Seis colores, y a veces hace falta un séptimo"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 309,
+          "sourceCharEnd": 400,
+          "answerableWithoutText": false,
+          "notes": "Primer párrafo; los cebos cambian el número de colores."
+        },
+        {
+          "id": "div-075-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre cuánto tiempo tardó el ordenador en comprobar los casos?",
+          "options": [
+            "Que no pasó de unos pocos minutos de cálculo real",
+            "Que el texto no decía nada sobre eso en absoluto",
+            "Que no superó lo que tardaría una persona a mano",
+            "Que no cambió en la mejora de 1997 respecto a 1976"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no da ese tiempo; los cebos afirman algo concreto sobre la duración."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-075-B-1",
+          "type": "LITERAL",
+          "stem": "En 1878 la cuestión se hizo famosa por una declaración de Cayley. ¿Qué declaró?",
+          "options": [
+            "Que había hallado un mapa que pedía cinco colores",
+            "Que ya había abordado el problema por su cuenta",
+            "Que había refutado el teorema de los cinco colores",
+            "Que había escrito a De Morgan para corregir a Guthrie"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1066,
+          "sourceCharEnd": 1147,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de 1878; los cebos inventan otros anuncios."
+        },
+        {
+          "id": "div-075-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple en el texto el párrafo dedicado a Kempe?",
+          "options": [
+            "Describe la solución definitiva que zanjó por completo el problema en 1879",
+            "Introduce el uso del ordenador que después utilizaron Appel y Haken",
+            "Explica por qué Guthrie y su hermano no lograron probar la conjetura",
+            "Presenta un intento fallido cuyas herramientas aprovechó otro matemático"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El párrafo cuenta el intento de Kempe, luego fallido y aprovechado por Heawood; los cebos le atribuyen otra función."
+        },
+        {
+          "id": "div-075-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se desprende de lo ocurrido tras el hallazgo del error de Kempe por Heawood?",
+          "options": [
+            "Que seguía sin saberse si cuatro colores bastaban para los mapas",
+            "Que ya se sabía que cinco colores no alcanzaban para los mapas",
+            "Que Kempe retiró su anuncio y Heawood publicó la prueba definitiva",
+            "Que cuatro colores quedaron descartados y bastaban seis colores para los mapas"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1926,
+          "sourceCharEnd": 2029,
+          "answerableWithoutText": false,
+          "notes": "Heawood no pudo refutar la conjetura ni probar los cuatro colores; los cebos contradicen eso. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-075-B-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿a qué se debía que una persona no pudiera verificar la prueba de 1976 a mano?",
+          "options": [
+            "A la lentitud de los ordenadores de aquella época",
+            "A que habían perdido los dibujos originales",
+            "A la enorme cantidad de detalles que contenía",
+            "A que el método usaba números demasiado grandes"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2740,
+          "sourceCharEnd": 2831,
+          "answerableWithoutText": false,
+          "notes": "La frase da la causa: la cantidad de detalles; los cebos inventan otras."
+        },
+        {
+          "id": "div-075-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué se cuenta del hermano de Guthrie, llamado Frederick?",
+          "options": [
+            "Que logró probar la conjetura antes que Hamilton",
+            "Que también había sido alumno de Augustus De Morgan",
+            "Que escribió a Hamilton para plantearle el problema",
+            "Que publicó en Nature una prueba falsa del teorema"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 763,
+          "sourceCharEnd": 867,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del hermano; los cebos le atribuyen hechos de otros o inventados."
+        },
+        {
+          "id": "div-075-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo se explicaba qué ocurre con dos regiones que solo se rozan en un punto. ¿Qué se decía?",
+          "options": [
+            "Que son vecinas entre sí y deben llevar colores distintos",
+            "Que forman un ciclo y exigen añadir un quinto color",
+            "Que no cuentan como vecinas y pueden llevar igual color",
+            "Que quedan rodeadas y necesitan seis colores como mínimo"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 214,
+          "sourceCharEnd": 308,
+          "answerableWithoutText": false,
+          "notes": "Primer párrafo; los cebos invierten la regla o añaden colores."
+        },
+        {
+          "id": "div-075-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "Respecto a la edad de Guthrie al plantear el problema, ¿qué se afirmaba en el texto?",
+          "options": [
+            "Que no llegaba a cumplir los veinte años",
+            "Que no superaba la edad de su hermano Frederick",
+            "Que no excedía la edad de su profesor De Morgan",
+            "Que el fragmento no mencionaba nada sobre eso"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no da su edad; los cebos afirman edades concretas."
+        }
+      ]
+    }
+  ]
+}

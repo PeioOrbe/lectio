@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-073",
+  "title": "Ámbar: la resina que guarda la vida",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-073.md.",
+  "text": "El ámbar es resina de origen vegetal que se ha endurecido durante millones de años. Procede sobre todo de restos de coníferas, aunque también intervienen algunas otras plantas llamadas angiospermas. Su color habitual es un naranja amarronado, aunque existen variedades amarillas, de tono miel y verdosas. Puede ser transparente o translúcido, es decir, dejar pasar la luz sin permitir ver con nitidez a su través. Los seres humanos lo aprecian por su color y su belleza natural desde los tiempos del Paleolítico. Esa resina, antes de endurecerse, era una sustancia fluida y pegajosa que podía atrapar a los seres vivos.\n\nLos árboles producen la resina para defenderse de las enfermedades y de las infestaciones de insectos. Cuando una rotura o el ataque de escarabajos, bacterias u hongos hiere la corteza, la resina sale al exterior. Una vez fuera, se endurece por polimerización, un proceso químico en el que sus moléculas se unen en cadenas. Sucede dentro de rocas arcillosas o arenosas, a veces calizas, formadas en zonas deltaicas de ríos. En esas rocas suele haber mucha materia orgánica, y la resina se conservó en su interior durante millones de años. Según varios científicos, para convertirse en ámbar la resina debe permanecer enterrada, normalmente en arcilla húmeda o sedimentos arenosos.\n\nLa transformación en ámbar necesita presiones y temperaturas altas, producidas por el sedimento que queda encima. Esas condiciones convierten primero la resina en copal, una etapa intermedia antes del ámbar. Los terpenos son compuestos químicos que todos los ámbares tienen, aunque su composición varía según el árbol de origen. Después, el calor y la presión sostenidos eliminan los terpenos y así se forma el ámbar. Con el paso de los años, el ámbar madura y se produce una mayor polimerización de sus componentes. Casi toda la resina que producen los árboles acaba desintegrándose por la acción de procesos físicos y biológicos. La luz del sol, la lluvia, los microorganismos y las temperaturas extremas tienden a desintegrarla.\n\nPara sobrevivir hasta volverse ámbar, la resina debe resistir esas fuerzas o formarse en condiciones que las excluyan. Mientras estaba fluida, la resina podía escurrir sobre la corteza de troncos y ramas. En ese recorrido atrapó burbujas de aire, gotas de agua y partículas de polvo. También quedaron presos pequeños seres vivos, entre ellos hongos, hormigas, mosquitos, arañas, escorpiones y gusanos. Entre las plantas atrapadas hay orquídeas, musgos, líquenes y semillas, y entre los vertebrados, lagartijas o ranas. Estas piezas quedaron preservadas deshidratadas, pero sin el encogimiento que suele causar la pérdida de agua.\n\nEn algunos ejemplares todavía se conserva, incluso hoy, parte de la estructura de sus células. Pueden encontrarse además fragmentos de su ADN, el material que guarda la información genética. Estas inclusiones aportan a los científicos información valiosa sobre la vida de hace millones de años. Gracias a ellas, los investigadores conocen incluso especies que hace mucho tiempo desaparecieron del planeta. Algunas muestras tienen gran valor paleoambiental, es decir, ayudan a reconstruir un ecosistema desaparecido hace milenios. Para evaluar una inclusión importan su tamaño, el tipo de espécimen, su visibilidad, su cantidad y su posición.\n\nNo toda la resina da piezas limpias, pues las impurezas abundan sobre todo cuando cae al suelo. Esas impurezas pueden dar al ámbar un color inesperado, como el tono azulado que causan las piritas. El ámbar huesudo es opaco por las numerosas burbujas pequeñas que contiene dentro de la resina. Cuando la pieza es oscura o incluso opaca, se recurre a imágenes de rayos X de alta resolución. El ámbar del Báltico se formó en el Eoceno, y el del sur de Europa pertenece al período Cretácico. Así, el ámbar conserva seres vivos y hasta restos de ADN porque la resina sobrevivió a la descomposición.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-073-A-1",
+          "type": "LITERAL",
+          "stem": "¿En qué tipo de zonas se formaban las rocas donde se endurece la resina?",
+          "options": [
+            "En desiertos de arena seca",
+            "En lagos de aguas heladas",
+            "En zonas deltaicas de ríos",
+            "En cuevas de montaña alta"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 945,
+          "sourceCharEnd": 1044,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre las rocas; los cebos son entornos que el texto no menciona."
+        },
+        {
+          "id": "div-073-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "La resina resistente se hace ámbar y guarda vida antigua",
+            "El ámbar se forma en el mar y guarda restos de naufragios",
+            "La resina de los árboles se vuelve ámbar en pocos años",
+            "La belleza del ámbar es lo que permite que conserve la vida"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Resume el hilo del texto; los cebos cambian el lugar, el plazo o la causa de la conservación."
+        },
+        {
+          "id": "div-073-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Por qué la resina enterrada tiene más opciones de volverse ámbar que la que queda expuesta?",
+          "options": [
+            "Porque bajo tierra se enfría y los terpenos la endurecen enseguida",
+            "Porque bajo tierra los escarabajos la cubren y la protegen del sol",
+            "Porque bajo tierra pierde agua y se encoge hasta volverse copal",
+            "Porque bajo tierra queda a salvo de la luz solar y de los hongos"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2036,
+          "sourceCharEnd": 2154,
+          "answerableWithoutText": false,
+          "notes": "Une la necesidad de estar enterrada con las fuerzas que la destruyen; los cebos inventan otros mecanismos."
+        },
+        {
+          "id": "div-073-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué casi ninguna resina de árbol llega a convertirse en ámbar?",
+          "options": [
+            "Que los mineros la quiebran con maquinaria y explosivos",
+            "Que el sol, la lluvia y los microbios tienden a deshacerla",
+            "Que los escarabajos se la comen antes de que se endurezca",
+            "Que la presión del sedimento la reduce a polvo con el tiempo"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1935,
+          "sourceCharEnd": 2034,
+          "answerableWithoutText": false,
+          "notes": "La frase da las fuerzas que la desintegran; los cebos atribuyen la pérdida a la minería, a los insectos o a la presión."
+        },
+        {
+          "id": "div-073-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué pequeños vertebrados cita el texto entre los seres atrapados en la resina?",
+          "options": [
+            "Lagartijas y ranas",
+            "Sapos y salamandras",
+            "Gecos y tortugas",
+            "Peces y serpientes"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2438,
+          "sourceCharEnd": 2554,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase de las inclusiones; los cebos son otros animales no citados."
+        },
+        {
+          "id": "div-073-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se describía el color del ámbar. ¿Cuál se citaba como el habitual?",
+          "options": [
+            "Un azul marino oscuro",
+            "Un blanco casi lechoso",
+            "Un negro muy brillante",
+            "Un naranja amarronado"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 199,
+          "sourceCharEnd": 304,
+          "answerableWithoutText": false,
+          "notes": "Sale de la tercera frase; los cebos son colores que el texto no da como habituales."
+        },
+        {
+          "id": "div-073-A-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta extraer el ámbar de las minas?",
+          "options": [
+            "Que no resulta más caro que extraer otras piedras.",
+            "Que sobre eso el texto no decía nada en absoluto.",
+            "Que no se ha abaratado desde que usan maquinaria.",
+            "Que no depende del número de mineros en cada pozo."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de minería; los cebos afirman algo concreto sobre su coste."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-073-B-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿en qué se transforma la resina antes de ser ámbar?",
+          "options": [
+            "Se convierte primero en cera",
+            "Se convierte primero en copal",
+            "Se convierte primero en sal",
+            "Se convierte primero en brea"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1417,
+          "sourceCharEnd": 1510,
+          "answerableWithoutText": false,
+          "notes": "La frase nombra el copal como etapa intermedia; los cebos son sustancias inventadas."
+        },
+        {
+          "id": "div-073-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué relación hay entre el tercer párrafo y el cuarto?",
+          "options": [
+            "El tercero explica la formación y el cuarto lo que quedó atrapado",
+            "El tercero describe las minas y el cuarto los colores del ámbar",
+            "El tercero cuenta su comercio antiguo y el cuarto su uso en medicina",
+            "El tercero compara tipos de ámbar y el cuarto sus precios actuales"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El tercero trata de cómo se forma y se destruye la resina y el cuarto de lo que atrapó; los cebos hablan de temas ausentes."
+        },
+        {
+          "id": "div-073-B-3",
+          "type": "INFERENCE",
+          "stem": "Si un ámbar huesudo guardara un insecto, ¿cómo se estudiaría probablemente su interior?",
+          "options": [
+            "Con una lupa, porque sus burbujas aumentan lo que hay dentro",
+            "Calentándolo, porque así se vuelve transparente y deja ver dentro",
+            "Con imágenes de rayos X, porque su opacidad impide ver dentro",
+            "Cortándolo en láminas, porque sus burbujas se rompen con el corte"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3603,
+          "sourceCharEnd": 3698,
+          "answerableWithoutText": false,
+          "notes": "Combina la opacidad por burbujas con el uso de rayos X; los cebos proponen técnicas no citadas."
+        },
+        {
+          "id": "div-073-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué producen resina los árboles?",
+          "options": [
+            "Para atraer insectos que lleven su polen a otros árboles",
+            "Para cubrir la corteza y evitar que el tronco se seque",
+            "Para alimentar a los hongos que viven sobre el tronco",
+            "Para defenderse de plagas de insectos y de enfermedades"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 621,
+          "sourceCharEnd": 723,
+          "answerableWithoutText": false,
+          "notes": "La frase da la defensa como motivo; los cebos dan funciones que el texto no menciona."
+        },
+        {
+          "id": "div-073-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué puede dar un tono azulado a una pieza de ámbar?",
+          "options": [
+            "Unas impurezas llamadas piritas",
+            "Unas burbujas llamadas terpenos",
+            "Unas partículas llamadas copales",
+            "Unas bacterias llamadas ambarinas"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3406,
+          "sourceCharEnd": 3506,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase de las impurezas; los cebos usan nombres del texto o inventados mal aplicados."
+        },
+        {
+          "id": "div-073-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio se contaba cómo se endurece la resina al salir del árbol. ¿Por qué proceso?",
+          "options": [
+            "La evaporación del agua que contiene",
+            "La fermentación de sus azúcares",
+            "La polimerización de sus moléculas",
+            "La fusión de sus cuerpos resinosos"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 835,
+          "sourceCharEnd": 944,
+          "answerableWithoutText": false,
+          "notes": "Sale de la tercera frase del segundo párrafo; los cebos son procesos que el texto no da."
+        },
+        {
+          "id": "div-073-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué contaba el pasaje sobre el lugar donde se halló la pieza trabajada más antigua?",
+          "options": [
+            "Que no apareció en una cueva de montaña alta.",
+            "Que de eso el pasaje no decía nada en absoluto.",
+            "Que no se halló en una zona de la costa báltica.",
+            "Que no se descubrió en un delta de río antiguo."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no menciona esa pieza; los cebos afirman lugares concretos."
+        }
+      ]
+    }
+  ]
+}

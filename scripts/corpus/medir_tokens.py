@@ -24,11 +24,14 @@ def medir(directorio: Path) -> list[dict]:
         meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
         fila = {"agente": meta.get("description", transcripcion.stem), "turnos": 0, "herramientas": 0}
         fila.update({c: 0 for c in CAMPOS})
+        vistos: set[str] = set()
         for linea in transcripcion.read_text(encoding="utf-8").splitlines():
             d = json.loads(linea)
             mensaje = d.get("message") or {}
             uso = mensaje.get("usage")
-            if uso:
+            # el registro repite el uso en cada bloque de un mismo mensaje: se cuenta una vez por mensaje
+            if uso and (mensaje.get("id") or d.get("uuid")) not in vistos:
+                vistos.add(mensaje.get("id") or d.get("uuid"))
                 fila["turnos"] += 1
                 for c in CAMPOS:
                     fila[c] += uso.get(c) or 0

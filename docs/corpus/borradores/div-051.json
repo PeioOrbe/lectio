@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-051",
+  "title": "Phishing: la pesca de contraseñas",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-051.md.",
+  "text": "El phishing es un conjunto de técnicas para engañar a una persona y lograr que haga lo que no debería. El atacante se gana la confianza de la víctima haciéndose pasar por una persona, una empresa o un servicio conocido. Con esa máscara intenta que la víctima revele información confidencial o pulse un enlace peligroso. Para lograrlo suele recurrir a la ingeniería social, que consiste en aprovechar los instintos sociales de las personas. Uno de esos instintos es el deseo de ayudar o ser eficiente, y otro es la vanidad de sentirse reconocido. A quien realiza estos engaños se le conoce como phisher, y el objetivo habitual es robar información.\n\nEl nombre viene de la palabra inglesa fishing, que significa pesca, porque el ataque usa un cebo. La imagen es la de una pesca en la que se espera que las víctimas muerdan el anzuelo. Los cebos usados pueden ser muy variados, como un supuesto premio que obliga a seguir un enlace para recibirlo. Otra explicación dice que la palabra resume password harvesting fishing, es decir, cosecha y pesca de contraseñas. Sin embargo, es probable que esa versión sea solo un acrónimo retroactivo, y no el origen real. La grafía con ph es habitual entre los hackers, que la usan para sustituir la letra f. Según esa explicación, la costumbre procede del phreaking, que era una antigua forma de hacking telefónico.\n\nLa primera mención del término es de enero de 1996, en un grupo de noticias de hackers. Allí se usó para nombrar a quienes intentaban pescar cuentas de miembros de AOL. En aquel phishing, el atacante se hacía pasar por un empleado de AOL y enviaba un mensaje instantáneo. Para engañar a la víctima, el mensaje podía incluir textos como verificando cuenta o confirmando información de factura. Cuando el usuario enviaba su contraseña, el atacante podía entrar en la cuenta de la víctima. Después podía usarla para varios propósitos criminales, y uno de ellos era enviar spam, es decir, correo no deseado.\n\nLos ataques de phishing se pueden clasificar por su objetivo, su fin, su medio o su modo de operación. El tipo más tradicional consiste en enviar correos electrónicos de forma masiva a muchos usuarios. Esos correos suplantan a entidades de confianza, por ejemplo bancos, e incluyen enlaces a sitios maliciosos. Para camuflar el enlace, el texto visible muestra la dirección correcta, pero el enlace real apunta a un sitio malicioso. El vishing es parecido, pero el engaño se produce a través de una llamada telefónica. En un caso típico, el delincuente ya tiene datos del cliente y necesita su clave SMS para validar una operación. Entonces llama al cliente, se presenta como personal del banco y, con mensajes alarmistas, le pide esa clave.\n\nEl smishing sigue el mismo esquema, pero usa mensajes de texto, ya sean SMS o mensajería instantánea como WhatsApp. El mensaje finge ser del banco y avisa de una compra sospechosa hecha con la tarjeta del cliente. Pide además llamar a un número falso, y quien devuelve la llamada acaba dando información confidencial al delincuente. En el phishing de direcciones se intenta que la dirección de un sitio malicioso parezca la de uno confiable. A veces se entra al escribir un dominio, o nombre de sitio, mal escrito y muy cercano al legítimo.\n\nEl whaling apunta a personas importantes, como ejecutivos de alto rango, con solicitudes adaptadas a cada una. El spear phishing se dirige a una persona o empleado concreto de una compañía determinada. Para ganarse su confianza, los cibercriminales reúnen con mucho cuidado información sobre la víctima antes de escribirle. Así, el correo malicioso resulta muy difícil de distinguir de uno legítimo y es más fácil cazar a la presa. Lo que se busca puede ser robar información, instalar malware, un programa dañino, sabotear sistemas o quitar dinero mediante fraudes. Se considera una de las técnicas más utilizadas para robar contraseñas, y contra ella se han probado leyes y campañas. En resumen, el atacante se disfraza de alguien de confianza y la víctima, sin sospecharlo, entrega ella misma sus claves.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-051-A-1",
+          "type": "LITERAL",
+          "stem": "¿Con qué medio llega el engaño del smishing?",
+          "options": [
+            "Con avisos impresos pegados a los cajeros del banco",
+            "Con mensajes de texto, por SMS o mensajería instantánea",
+            "Con códigos QR manipulados que llevan a páginas falsas",
+            "Con correos masivos enviados solo a ejecutivos de empresas"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2700,
+          "sourceCharEnd": 2815,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase del smishing; los cebos son medios de otros ataques o inventados."
+        },
+        {
+          "id": "div-051-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Los virus informáticos dañan los equipos sin que el usuario actúe",
+            "Los bancos protegen mejor a sus clientes cada año con nuevas leyes",
+            "Los hackers usan lenguajes secretos para comunicarse entre ellos",
+            "El atacante se hace pasar por alguien de confianza para sacar datos"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Todo el texto trata del engaño por suplantación; los cebos hablan de virus, leyes y lenguajes secretos, que el texto no plantea así."
+        },
+        {
+          "id": "div-051-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de que la víctima devuelva la llamada al número del mensaje?",
+          "options": [
+            "Que la propia víctima da el paso que completa el engaño",
+            "Que el banco verdadero ha enviado antes el mensaje",
+            "Que la víctima ya tenía un virus instalado en su móvil",
+            "Que el número falso pertenece a un familiar de la víctima"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2914,
+          "sourceCharEnd": 3032,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que el mensaje pide llamar y quien llama acaba cediendo datos; los cebos añaden un banco real, un virus o un familiar, que el texto contradice o no dice."
+        },
+        {
+          "id": "div-051-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el término phishing recuerda a la pesca?",
+          "options": [
+            "Porque los primeros casos surgieron en un puerto",
+            "Porque la técnica nació entre aficionados a la pesca",
+            "Porque el ataque emplea un cebo, igual que una pesca",
+            "Porque los atacantes viven en comunidades de pescadores"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 649,
+          "sourceCharEnd": 746,
+          "answerableWithoutText": false,
+          "notes": "La frase da el cebo como motivo; los cebos inventan un origen geográfico, de aficionados o de comunidades."
+        },
+        {
+          "id": "div-051-A-5",
+          "type": "DETAIL",
+          "stem": "¿A quién se dirige el whaling?",
+          "options": [
+            "A estudiantes universitarios que no tienen ningún cargo",
+            "A personas importantes, como directivos de alto nivel",
+            "A clientes de bancos extranjeros que usan mucho el móvil",
+            "A proveedores extranjeros de pequeñas empresas locales"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3242,
+          "sourceCharEnd": 3352,
+          "answerableWithoutText": false,
+          "notes": "La frase dice personas importantes y ejecutivos; los cebos nombran otros públicos que el whaling no persigue."
+        },
+        {
+          "id": "div-051-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se explicaba en qué consiste la ingeniería social. ¿En qué consiste?",
+          "options": [
+            "En crear programas que rompen contraseñas largas",
+            "En cifrar los mensajes de los bancos y clientes",
+            "En explotar los instintos sociales de la gente",
+            "En vigilar las redes de las empresas desde fuera"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 320,
+          "sourceCharEnd": 439,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del primer párrafo; los cebos describen tareas técnicas que no son ingeniería social."
+        },
+        {
+          "id": "div-051-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el dinero que pierden las empresas por el phishing?",
+          "options": [
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no supera lo que pierden los bancos al año.",
+            "Que no ha bajado desde que existen las leyes.",
+            "Que no depende del tamaño de la empresa atacada."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no da pérdidas; los cebos afirman algo concreto sobre ellas."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-051-B-1",
+          "type": "LITERAL",
+          "stem": "¿Dónde apareció escrita por primera vez la palabra phishing?",
+          "options": [
+            "En un foro de atención creado por los bancos",
+            "En una revista impresa de informática general",
+            "En un grupo de noticias frecuentado por hackers",
+            "En el correo interno de una empresa telefónica"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1352,
+          "sourceCharEnd": 1439,
+          "answerableWithoutText": false,
+          "notes": "La frase sitúa la primera mención en un grupo de noticias de hackers; los cebos inventan otros lugares."
+        },
+        {
+          "id": "div-051-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el párrafo sobre AOL dentro del texto?",
+          "options": [
+            "Muestra con un caso real cómo funcionaba el engaño en sus comienzos",
+            "Demuestra que el engaño solo funciona contra las grandes empresas",
+            "Explica cómo se persigue hoy a los autores ante los tribunales",
+            "Resume las leyes que castigan esta práctica en cada país"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El párrafo ilustra con un caso concreto el engaño temprano; los cebos le atribuyen funciones legales o de alcance que no tiene."
+        },
+        {
+          "id": "div-051-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué consecuencia práctica se deduce de cómo se camufla un enlace en los correos masivos?",
+          "options": [
+            "Que basta con fijarse en el color de cada enlace recibido",
+            "Que leer el texto del enlace no garantiza adónde lleva",
+            "Que el enlace solo es peligroso si llega por teléfono",
+            "Que el sitio malicioso se nota por su dirección escrita"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2268,
+          "sourceCharEnd": 2389,
+          "answerableWithoutText": false,
+          "notes": "Si el texto visible puede mostrar la dirección correcta y llevar a otra, leerlo no basta; los cebos proponen comprobaciones que el texto no avala."
+        },
+        {
+          "id": "div-051-B-4",
+          "type": "CAUSAL",
+          "stem": "¿A qué se debe que resulte más fácil cazar a la víctima con un correo de spear phishing?",
+          "options": [
+            "A que el correo llega firmado por la policía",
+            "A que el atacante lo envía a miles de personas",
+            "A que el texto está escrito en un idioma raro",
+            "A que cuesta distinguirlo de un correo legítimo"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3566,
+          "sourceCharEnd": 3673,
+          "answerableWithoutText": false,
+          "notes": "La frase da la dificultad de distinguirlo como causa; los cebos inventan firma policial, envío masivo o idioma."
+        },
+        {
+          "id": "div-051-B-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿qué diferencia al vishing del phishing tradicional?",
+          "options": [
+            "Que el engaño ocurre en una conversación por teléfono",
+            "Que el engaño se hace con códigos dibujados en papel",
+            "Que el engaño se envía por carta certificada al banco",
+            "Que el engaño ocurre solo durante las horas nocturnas"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2390,
+          "sourceCharEnd": 2475,
+          "answerableWithoutText": false,
+          "notes": "La frase sitúa el engaño en una llamada telefónica; los cebos inventan papel, carta u horario."
+        },
+        {
+          "id": "div-051-B-6",
+          "type": "RETENTION",
+          "stem": "Al inicio se explicaba la imagen de la pesca. ¿Qué se espera de las víctimas en esa imagen?",
+          "options": [
+            "Que huyan del cebo antes de abrir el enlace",
+            "Que cuenten el secreto a los demás pescadores",
+            "Que piquen el anzuelo y caigan en la trampa",
+            "Que compren pescado en una tienda en línea"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 747,
+          "sourceCharEnd": 832,
+          "answerableWithoutText": false,
+          "notes": "La frase dice que se espera que muerdan el anzuelo; los cebos dicen lo contrario o algo sin relación."
+        },
+        {
+          "id": "div-051-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué indicaba el texto sobre el número de ataques de phishing que se detectan cada día?",
+          "options": [
+            "Que no pasa de unos pocos casos por semana.",
+            "Que no ha cambiado desde que existe el correo.",
+            "Que no es mayor en móviles que en ordenadores.",
+            "Que no aparecía nada sobre eso en el texto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no da cifras de ataques; los cebos afirman algo concreto sobre su número."
+        }
+      ]
+    }
+  ]
+}

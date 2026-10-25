@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-052",
+  "title": "RSA: una caja que cualquiera cierra y solo uno abre",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-052.md.",
+  "text": "Imagina que quieres recibir mensajes secretos de cualquiera, sin haber quedado antes con nadie para compartir una contraseña. Ese problema lo resuelve RSA, un sistema criptográfico de clave pública desarrollado en 1977 por tres investigadores. Un sistema criptográfico es un conjunto de reglas para volver ilegible un mensaje y recuperarlo después. Fue el primer algoritmo de su clase y hoy es también el más utilizado. Sirve tanto para cifrar mensajes, es decir, ocultarlos, como para firmarlos digitalmente y demostrar quién los envía. Para entenderlo conviene empezar con una imagen cotidiana antes de llegar a los números.\n\nImagina que Bob desea mandarle a Alicia un mensaje confidencial que únicamente ella sea capaz de leer. Alicia le manda primero una caja con un candado abierto, del que solo ella guarda la llave. Bob recibe la caja, escribe su mensaje, lo coloca dentro y cierra el candado. Desde ese momento ni el propio Bob puede leer lo que escribió, porque la caja ya está cerrada. Bob devuelve la caja cerrada a Alicia, y solo ella consigue abrirla con su llave. La caja con el candado abierto hace de clave pública de Alicia, y la llave es su clave privada.\n\nCada usuario de un sistema así tiene dos claves, una pública y otra privada. La pública se reparte sin miedo, como la caja con el candado abierto que Alicia envía a Bob. La privada, en cambio, queda en secreto en manos de su dueño y es la única que descifra. Cuando alguien quiere enviar un mensaje confidencial, busca la clave pública del receptor y cifra con ella su mensaje. Cuando el mensaje cifrado llega a su destino, el receptor lo descifra usando su clave privada. Así, cualquiera puede cifrar para Alicia, pero solo Alicia puede deshacer ese cifrado con lo que guarda en secreto.\n\nLos mensajes se representan mediante números, de modo que el cifrado es en realidad una operación matemática. Bob convierte su texto en un número entero menor que otro número llamado módulo, que forma parte de ambas claves. Después lo eleva al exponente público de Alicia y calcula así el mensaje cifrado. Esa operación puede hacerse con rapidez mediante un método llamado exponenciación binaria y Bob envía el resultado a Alicia. Alicia recupera el número original aplicando su exponente privado, y después invierte el patrón de relleno que Bob usó. Los dos exponentes se calculan juntos al crear las claves, y el privado deshace lo que hizo el público.\n\nPara crear las claves se eligen dos números primos distintos, que solo se dividen entre uno y sí mismos. Deben escogerse al azar y tener una longitud parecida, y hallarlos resulta fácil con unas pruebas llamadas test de primalidad. Al multiplicarlos se obtiene el módulo, que es público, mientras que los dos primos se mantienen en secreto. Actualmente esos primos son enormes, del orden de diez elevado a trescientos, y se espera que sigan creciendo. La seguridad del sistema descansa en que descomponer un número grande en el producto de sus primos es muy difícil. Mientras no existan formas rápidas de hacerlo, se cree que RSA seguirá siendo seguro. La computación cuántica podría ofrecer una solución a ese problema, aunque algunos investigadores dudan de que vuelva obsoleto el algoritmo.\n\nCon las mismas claves también se puede firmar, lo que acredita la autenticidad y la integridad de un mensaje. Para ello el emisor calcula un resumen del mensaje, llamado hash, y lo procesa con su clave privada. El resultado es la firma, y el receptor la comprueba con la clave pública del emisor tras recalcular el hash. Las letras RSA son las iniciales de Rivest, Shamir y Adleman, tres investigadores del Instituto Tecnológico de Massachusetts. Un matemático británico llamado Clifford Cocks, que trabajaba para la agencia GCHQ, había descrito un sistema equivalente en 1973. Su idea no trascendió por el elevado coste de los ordenadores necesarios, y el hallazgo fue confidencial hasta 1997. Por eso Rivest, Shamir y Adleman desarrollaron RSA de forma independiente, y el MIT lo patentó en 1983. En resumen, cualquiera cifra con la clave pública de Alicia, pero solo su clave privada, protegida por los primos, descifra.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-052-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué se espera que ocurra con el tamaño de los primos que se emplean?",
+          "options": [
+            "Que los primos seguirán creciendo de tamaño.",
+            "Que los primos acabarán siendo muy pequeños.",
+            "Que los primos dejarán de usarse en cifrado.",
+            "Que los primos se fijarán en un valor único."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2762,
+          "sourceCharEnd": 2872,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase que dice que se espera que los primos sigan creciendo; los cebos los hacen pequeños, abandonados o fijos, y el texto lo contradice."
+        },
+        {
+          "id": "div-052-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Una clave privada permite cifrar, pero solo la pública descifra.",
+            "Una misma clave secreta se comparte para cifrar y para descifrar.",
+            "Una clave pública permite cifrar, pero solo la privada descifra.",
+            "Una clave pública sirve únicamente para firmar, no para cifrar."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume candado, claves y exponentes; el primer cebo invierte los papeles, el segundo describe una clave compartida y el cuarto limita la pública a firmar."
+        },
+        {
+          "id": "div-052-A-3",
+          "type": "INFERENCE",
+          "stem": "Una vez cerrado el candado, Bob ya no puede leer su mensaje. ¿Qué cabe deducir de la clave pública de Alicia?",
+          "options": [
+            "Que quien cifra con ella puede después leer el resultado.",
+            "Que cifrar con ella no permite deshacer luego el cifrado.",
+            "Que debe mantenerse oculta para que el sistema funcione.",
+            "Que cambia cada vez que Bob manda un mensaje nuevo."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 901,
+          "sourceCharEnd": 995,
+          "answerableWithoutText": false,
+          "notes": "Se deduce juntando el candado cerrado, que Bob no abre, con que solo la privada descifra; los cebos dicen que Bob puede leer, que la pública es secreta o que cambia, y el texto lo contradice."
+        },
+        {
+          "id": "div-052-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué no trascendió la idea de Cocks en su época?",
+          "options": [
+            "Porque su descubridor decidió no publicarlo por voluntad.",
+            "Porque otro grupo lo patentó antes en Estados Unidos.",
+            "Porque las matemáticas del método resultaban incorrectas.",
+            "Porque los ordenadores que requería costaban demasiado."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3794,
+          "sourceCharEnd": 3910,
+          "answerableWithoutText": false,
+          "notes": "La frase da el coste de los ordenadores como causa; los cebos hablan de voluntad, de una patente anterior y de un error matemático, y ninguno es lo que dice el texto."
+        },
+        {
+          "id": "div-052-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cómo deben escogerse los dos primos según el texto?",
+          "options": [
+            "Elegirse al azar y tener longitud semejante entre sí.",
+            "Elegirse a mano y tener longitudes bastante distintas.",
+            "Elegirse en orden creciente y ser los más pequeños.",
+            "Elegirse entre una lista pública de primos conocidos."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2526,
+          "sourceCharEnd": 2652,
+          "answerableWithoutText": false,
+          "notes": "La frase pide azar y longitud parecida; los cebos proponen elegir a mano, en orden o de una lista pública, todo contrario al texto."
+        },
+        {
+          "id": "div-052-A-6",
+          "type": "RETENTION",
+          "stem": "En los primeros párrafos, ¿qué le enviaba Alicia a Bob antes de que este escribiera?",
+          "options": [
+            "Un sobre sellado con el mensaje ya escrito.",
+            "Una carta firmada con la clave privada propia.",
+            "Una caja con un candado que seguía abierto.",
+            "Una caja con la llave de Bob guardada dentro."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 731,
+          "sourceCharEnd": 822,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la caja con el candado abierto; los cebos hablan de un sobre sellado, una carta firmada y una llave de Bob, que el texto no cuenta."
+        },
+        {
+          "id": "div-052-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta cifrar un mensaje largo con RSA?",
+          "options": [
+            "Que no se ha abaratado con el paso de los años.",
+            "Que el texto no decía nada sobre eso en absoluto.",
+            "Que no depende del tamaño del mensaje que se cifra.",
+            "Que no exige ordenadores más potentes que los demás."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no trata el coste de cifrar mensajes largos; los cebos afirman algo concreto sobre ese coste que el texto no recoge."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-052-B-1",
+          "type": "LITERAL",
+          "stem": "Al firmar, ¿con qué procesa el emisor el resumen del mensaje?",
+          "options": [
+            "Con la clave pública de quien lo recibe.",
+            "Con la clave pública del propio emisor.",
+            "Con la clave privada de quien lo recibe.",
+            "Con la clave privada del propio emisor."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3326,
+          "sourceCharEnd": 3426,
+          "answerableWithoutText": false,
+          "notes": "La frase dice que lo procesa con su clave privada; los cebos cambian la pública o al receptor, y el texto los contradice."
+        },
+        {
+          "id": "div-052-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué función cumple el párrafo de la caja y el candado en el conjunto del texto?",
+          "options": [
+            "Ofrece una imagen cotidiana que anticipa el funcionamiento de las claves.",
+            "Presenta el contrapunto histórico que cuestiona la validez del método.",
+            "Introduce la cronología de las patentes que aún protegen este método.",
+            "Demuestra con cifras exactas que ningún ordenador puede romper la clave."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El párrafo es una analogía previa a las claves; los cebos le dan función histórica, de patentes o de demostración numérica, que no tiene."
+        },
+        {
+          "id": "div-052-B-3",
+          "type": "INFERENCE",
+          "stem": "El módulo es público y los dos primos son secretos. ¿Qué debe cumplirse para que la clave privada siga a salvo?",
+          "options": [
+            "Que el módulo se renueve después de cada mensaje enviado.",
+            "Que sacar los primos a partir del módulo resulte lento.",
+            "Que los primos sean pequeños y fáciles de adivinar luego.",
+            "Que la clave pública se mantenga oculta a los demás."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2653,
+          "sourceCharEnd": 2761,
+          "answerableWithoutText": false,
+          "notes": "Se deduce uniendo el módulo público con que la seguridad depende de lo difícil que es descomponerlo; los cebos piden renovarlo, primos pequeños u ocultar la clave pública."
+        },
+        {
+          "id": "div-052-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué desarrollaron Rivest, Shamir y Adleman su sistema de forma independiente?",
+          "options": [
+            "Porque Rivest y sus colegas preferían trabajar sin ayuda ajena.",
+            "Porque Rivest y sus colegas desconfiaban de las patentes del MIT.",
+            "Porque Rivest y sus colegas no pudieron conocer el trabajo de Cocks.",
+            "Porque Rivest y sus colegas copiaron las ideas de Cocks al principio."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3911,
+          "sourceCharEnd": 4014,
+          "answerableWithoutText": false,
+          "notes": "La frase anterior dice que lo de Cocks era confidencial, y esta lo toma como causa; los cebos hablan de preferencia, desconfianza o copia, y el texto los contradice."
+        },
+        {
+          "id": "div-052-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué profesión tenía Clifford Cocks?",
+          "options": [
+            "Era matemático y trabajaba para una agencia británica.",
+            "Era ingeniero y trabajaba para una universidad británica.",
+            "Era físico y trabajaba para una empresa de informática.",
+            "Era profesor y trabajaba para una escuela estadounidense."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3663,
+          "sourceCharEnd": 3793,
+          "answerableWithoutText": false,
+          "notes": "La frase lo llama matemático británico de una agencia; los cebos cambian profesión y empleador."
+        },
+        {
+          "id": "div-052-B-6",
+          "type": "RETENTION",
+          "stem": "Al comenzar el texto, ¿cómo se definía un sistema criptográfico?",
+          "options": [
+            "Un conjunto de reglas para comprimir un mensaje y enviarlo.",
+            "Un programa que borra un mensaje y lo guarda en secreto.",
+            "Un número enorme que sirve para traducir un mensaje.",
+            "Un conjunto de reglas para ocultar un mensaje y recuperarlo."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 244,
+          "sourceCharEnd": 348,
+          "answerableWithoutText": false,
+          "notes": "Sale de la definición del primer párrafo; los cebos hablan de comprimir, borrar o traducir, que no es lo que dice."
+        },
+        {
+          "id": "div-052-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué indicaba el pasaje respecto al número de personas que usan RSA hoy?",
+          "options": [
+            "Que no ha crecido desde que se inventó el método.",
+            "Que no es mayor que el de quienes firman a mano.",
+            "Que el pasaje no hablaba de eso en absoluto.",
+            "Que no se reparte igual entre los países."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no da cifras de uso; los cebos afirman algo concreto sobre ese número que el texto no recoge."
+        }
+      ]
+    }
+  ]
+}

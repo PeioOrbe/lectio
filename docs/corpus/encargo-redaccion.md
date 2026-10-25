@@ -320,3 +320,26 @@ se aplicó en esa sesión.
 **Lo que no hace, y la revisión humana tiene que cubrir:** nadie contrastó los hechos con una segunda
 fuente, y un script no ve una causa mal atribuida («esa tendencia se llama…») ni un hecho de otro
 fenómeno vecino que el modelo mezcló (en `div-028`, Spectre y Meltdown). Las fichas lo dicen.
+
+### Lo que enseñó la oleada 3 del flujo mínimo v3 (50 textos, 25-10-2026)
+
+- **Los agentes escriben su fichero.** `corpus-lector` lleva `Read` y `Write`: lee su encargo, escribe
+  `build/corpus/v3/<id>.redaccion.json` y responde `<id>: escrito`. Así los 50 JSON no pasan por la conversación
+  de quien coordina (~7.000 tokens cada uno, 350.000 en total) y no hay que extraerlos de la transcripción.
+- **La sesión admite 20 subagentes a la vez** (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`): se lanzan en cuanto se
+  libera un hueco y los rechazados no gastan nada.
+- **Qué falló y cómo se arregló, casi todo sin modelo.** De los 50, 19 salieron limpios. El resto: 15 con un
+  `INFERENCE` sin cita, 7 con dos ítems que citaban la misma frase y 1 con una `RETENTION` fuera del primer
+  tercio (`v3.py reparar` reasigna la cita por solapamiento de palabras, y lo anota en el `notes` del ítem);
+  3 trampas que nombraban «ello» (cambiado a «eso»); y 16 frases con doce palabras o más copiadas de la
+  fuente (`v3.py copias` las junta en **un** encargo para un solo agente y `v3.py aplicar` las sustituye). Cinco
+  copias cruzaban el final de una frase y el detector por frases no las veía; y dos ítems, más un par de
+  nombres que el agente añadió de su cosecha, se arreglaron a mano.
+- **Avisos que quedan** (no bloquean, van a la ficha de cada texto): 113 `RANGE_OVERLAP` (dos ítems citan frases
+  pegadas), 30 `RETENTION_RECENCY` (una palabra de la correcta vuelve a salir al final), 14 `LITERAL_QUOTE`, 3 `ECHO`,
+  2 `OPTION_LENGTH` y 1 `TEMPLATE`. Los 85 textos de `borradores/` pasan el validador con 0 errores.
+- **Coste real, sin duplicados:** 51 agentes, **12,4 M de tokens brutos** (6,2 M de caché leída, 4,7 M de entrada
+  nueva y 1,5 M de salida), unos **247.000 por texto**, o 279.000 ponderando la salida por su precio. Más que los
+  167.000 de la oleada 2 porque ahora cada agente da un turno más (leer, escribir, confirmar), y cada turno
+  relee ~60.000 tokens de contexto fijo. La cifra que da cada agente al terminar (`subagent_tokens`, ~93.000)
+  **no cuenta la caché y no sirve para esto**: con ella se estimó 4,5 M y era casi el triple.

@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-057",
+  "title": "Impronta genética: por qué importa el origen de un gen",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-057.md.",
+  "text": "Los humanos heredan dos copias de cada gen, una procedente del padre y otra procedente de la madre. En casi todos los genes, las dos copias funcionan a la vez y el organismo aprovecha ambas. Sin embargo, en una pequeña parte de ellos solo trabaja una de las copias, mientras que la otra queda silenciada. Ese silenciamiento no es azaroso, porque depende de si la copia llegó por vía paterna o por vía materna. Este fenómeno se llama impronta genética, y consiste en una marca química que indica el origen de cada copia. Se trata de un proceso epigenético, es decir, que modifica el uso de los genes sin cambiar su secuencia. Se ha descrito en hongos, plantas y animales, aunque es mucho más rara en los mamíferos.\n\nEntre los mamíferos, menos de uno de cada cien genes está sometido a este tipo de marca. Algunos estudios recientes sostienen que la cifra real podría ser bastante mayor de lo que se pensaba. Se conocen al menos ochenta genes marcados así en humanos y ratones, y muchos de ellos intervienen en el crecimiento. Varios participan también en el desarrollo del embrión y en el de la placenta, que se forma durante el embarazo. Un ejemplo es el gen del factor de crecimiento similar a la insulina de tipo dos, abreviado IGF2. De este gen solo se usa la copia heredada del padre, mientras la materna permanece callada.\n\nQue importe el progenitor se vio con experimentos en ratones, que empezaron a sugerirlo en los años setenta. A principios de los años ochenta, el trasplante de núcleos en óvulos recién fecundados de ratón confirmó la sospecha. Resultó que el desarrollo normal exige aportes de ambos genomas, es decir, del conjunto de genes materno y del paterno. Los embriones con dos genomas maternos o dos paternos mueren en su mayoría en fases tempranas. Los pocos que avanzan crecen de forma desigual: los maternos desarrollan mejor el embrión y los paternos, la placenta. Así pues, cada progenitor aporta algo que el otro no puede sustituir en el desarrollo. Por la impronta, en los mamíferos no ocurre la partenogénesis espontánea, que es el desarrollo sin padre.\n\nEn 2004, un grupo japonés logró el nacimiento de un ratón llamado Kaguya con dos juegos de cromosomas maternos. Para conseguirlo, manipularon la marca química del gen Igf2 y usaron un óvulo de un progenitor inmaduro. Ese óvulo tenía una impronta materna reducida, y los investigadores lo modificaron para que expresara el gen Igf2. Ese gen se expresa en la copia paterna, de modo que hubo que activarlo artificialmente. Aun así, no fue una partenogénesis auténtica, porque se emplearon células de dos hembras distintas. El experimento muestra que la impronta es una barrera real para que un mamífero se desarrolle sin aporte paterno.\n\nLa impronta es un proceso dinámico, pues debe poder borrarse y restablecerse en cada generación. Un gen marcado en un adulto puede así expresarse de nuevo en sus descendientes. En las células germinales, precursoras de los gametos, la marca se borra y se restablece según el sexo. En los espermatozoides en desarrollo se establece una impronta paterna, mientras que en los ovocitos se establece una impronta materna. Dos mecanismos principales intervienen en plantas y mamíferos: la metilación del ADN y los cambios en las histonas. La metilación añade un grupo químico al ADN, y las histonas son las proteínas que lo acompañan. La metilación ocurre sobre todo en las islas CpG, situadas en las regiones promotoras que encienden muchos genes.\n\nUn gen impreso funciona con una sola copia, y eso le quita la protección que da tener dos. Una mutación recesiva, que solo se nota si no hay copia sana, afecta entonces con más facilidad. Además, su actividad puede desajustarse por causas epigenéticas, de modo que estos genes son puntos frágiles del genoma. También la clonación puede fallar, porque los clones reciben ADN sin la metilación correcta en algunas posiciones. Por último, la impronta es una excepción a las leyes de Mendel y queda fuera de la genética clásica. Importa, pues, de qué progenitor viene un gen porque la marca de origen decide si esa copia trabaja o calla.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-057-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué cifra mínima de genes marcados se conoce en humanos y ratones?",
+          "options": [
+            "Al menos ocho genes de este tipo",
+            "Al menos doscientos genes de este tipo",
+            "Al menos ochenta genes de este tipo",
+            "Al menos mil genes de este tipo"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 907,
+          "sourceCharEnd": 1024,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase de los ochenta genes; los cebos dan otras cifras que el texto no apoya."
+        },
+        {
+          "id": "div-057-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Que el progenitor de origen condiciona si una copia génica actúa",
+            "Que los hijos heredan la mayoría de sus genes de la madre",
+            "Que la mutación de los genes se produce solo en los embriones",
+            "Que los mamíferos son el grupo con más genes marcados de la naturaleza"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume el texto entero; los cebos inventan un reparto materno, un origen de la mutación y una abundancia en mamíferos que el texto contradice."
+        },
+        {
+          "id": "div-057-A-3",
+          "type": "INFERENCE",
+          "stem": "Una hembra recibió de su padre una copia activa del gen IGF2. ¿Qué cabe esperar cuando esa copia pase a sus propios hijos?",
+          "options": [
+            "Que seguirá activa, porque la marca del abuelo se conserva intacta",
+            "Que se activarán las dos copias, porque la marca se borra sin más",
+            "Que será eliminada, porque los óvulos descartan los genes paternos",
+            "Que quedará silenciada, porque en los óvulos se pone marca materna"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1236,
+          "sourceCharEnd": 1327,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que la marca se borra y se pone según el sexo y de que IGF2 solo actúa por vía paterna; los cebos ignoran el borrado o inventan una eliminación."
+        },
+        {
+          "id": "div-057-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué un gen impreso queda más expuesto a mutaciones recesivas?",
+          "options": [
+            "Porque su secuencia de ADN cambia en cada generación sin control",
+            "Porque trabaja con una sola copia y no tiene respaldo de otra",
+            "Porque las dos copias se silencian a la vez durante el embarazo",
+            "Porque la metilación destruye la mitad de los cromosomas del óvulo"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3463,
+          "sourceCharEnd": 3553,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la pérdida de la protección de la segunda copia; los cebos inventan cambios de secuencia, silencio doble y destrucción de cromosomas."
+        },
+        {
+          "id": "div-057-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué rasgo tenía el ratón llamado Kaguya?",
+          "options": [
+            "Tenía un solo juego de cromosomas del padre",
+            "Carecía por completo de cromosomas maternos",
+            "Tenía dos juegos de cromosomas paternos",
+            "Tenía dos juegos de cromosomas maternos"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2084,
+          "sourceCharEnd": 2195,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la de la frase de Kaguya; los cebos invierten el origen o cambian el número de juegos."
+        },
+        {
+          "id": "div-057-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo se hablaba de los mamíferos y de sus genes marcados. ¿Qué proporción se indicaba?",
+          "options": [
+            "Cerca de la mitad del total",
+            "Menos de uno de cada cien",
+            "Más de uno de cada tres",
+            "Alrededor de dos de cada tres"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 715,
+          "sourceCharEnd": 803,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale del segundo párrafo; los cebos dan proporciones muy altas que el texto no sostiene."
+        },
+        {
+          "id": "div-057-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el coste de los experimentos con ratones?",
+          "options": [
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no resulta más caro que otros estudios.",
+            "Que no se ha abaratado con las nuevas técnicas.",
+            "Que no depende del número de ratones usados."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de costes; los cebos afirman algo concreto sobre ellos."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-057-B-1",
+          "type": "LITERAL",
+          "stem": "¿En qué época empezaron los experimentos con ratones a sugerir que importa el progenitor?",
+          "options": [
+            "En la década de los años sesenta",
+            "En la década de los años setenta",
+            "En la década de los años noventa",
+            "En la década de los años cincuenta"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1329,
+          "sourceCharEnd": 1437,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la de la frase; los cebos dan otras décadas."
+        },
+        {
+          "id": "div-057-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el párrafo que cuenta el caso del ratón Kaguya dentro del texto?",
+          "options": [
+            "Presenta una técnica para contar los genes marcados en humanos",
+            "Explica cómo se produce la partenogénesis de forma espontánea",
+            "Muestra con un caso práctico que ambos progenitores son necesarios",
+            "Sirve para demostrar que la impronta es idéntica en plantas y mamíferos"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El párrafo ilustra con un experimento la necesidad de los dos progenitores; los cebos le atribuyen otras funciones falsas."
+        },
+        {
+          "id": "div-057-B-3",
+          "type": "INFERENCE",
+          "stem": "Un ratón recibe del padre una copia defectuosa de IGF2 y de la madre una sana. ¿Qué cabe esperar de ese gen en él?",
+          "options": [
+            "Que no funcionará, pues la copia sana de la madre está callada",
+            "Que funcionará con normalidad, pues la copia sana compensa a la otra",
+            "Que se usarán las dos copias, pues la defectuosa se repara sola",
+            "Que la madre silenciará la copia defectuosa del padre en el embrión"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 99,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que solo se usa la copia paterna; los cebos suponen compensación, reparación o un silenciamiento de la copia paterna. [Cita reasignada por script: la citaba otro ítem; revisar.]"
+        },
+        {
+          "id": "div-057-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué puede fallar la clonación, según el texto?",
+          "options": [
+            "Que sus células pierden la mitad del ADN al dividirse",
+            "Que los clones heredan solo genes procedentes de la madre",
+            "Que el ADN del clon carece de histonas en las islas CpG",
+            "Que su ADN no tiene la metilación en los puntos adecuados"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3772,
+          "sourceCharEnd": 3886,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la falta de metilación correcta; los cebos inventan pérdida de ADN, herencia solo materna o falta de histonas."
+        },
+        {
+          "id": "div-057-B-5",
+          "type": "DETAIL",
+          "stem": "¿En qué lugar del genoma suele producirse la metilación del ADN?",
+          "options": [
+            "En las islas CpG, dentro de regiones promotoras",
+            "En las colas de las histonas, lejos de los genes",
+            "En los espermatozoides, dentro de la cola de la célula",
+            "En los extremos de los cromosomas, fuera de las regiones"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3348,
+          "sourceCharEnd": 3461,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase de las islas CpG; los cebos sitúan la metilación en lugares que el texto no da."
+        },
+        {
+          "id": "div-057-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio se decía en qué grupos de seres vivos se ha descrito la impronta. ¿Cuáles eran?",
+          "options": [
+            "Solo en mamíferos, y en aves como único otro grupo",
+            "En bacterias, virus y hongos, pero no en animales ni plantas",
+            "En hongos, plantas y animales, y menos en mamíferos",
+            "En insectos únicamente, donde afecta a cromosomas completos"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 625,
+          "sourceCharEnd": 713,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale del primer párrafo; los cebos restringen o cambian los grupos."
+        },
+        {
+          "id": "div-057-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba el fragmento sobre el precio de los análisis del genoma?",
+          "options": [
+            "Que no cuesta más que analizar un solo gen.",
+            "Que no se ha reducido en los últimos años.",
+            "Que no varía según el número de genes analizados.",
+            "Que el texto no mencionaba nada sobre eso."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de precios; los cebos afirman algo concreto sobre ellos."
+        }
+      ]
+    }
+  ]
+}

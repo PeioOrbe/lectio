@@ -238,3 +238,64 @@ borradores de calidad B en `borradores/`, cada uno con su ficha en `borradores/f
 
 Si conoces bien alguno de estos temas, **tácalo**: de un tema que se conoce salen ítems que se aciertan
 sin leer, que es el filtro 1. La informática es el área donde más probable es.
+
+### Oleada 3 (25-10-2026): cincuenta textos
+
+Cincuenta `div` con A y B, escritos con el flujo mínimo v3 (`docs/09` G936): **26 de informática, redes y
+ciberseguridad** y **24 del resto de áreas**. Se eligieron entre 66 artículos de la Wikipedia en español de
+≥ 8.500 caracteres, comprobados antes sin gastar tokens; los temas de la lista sin artículo útil en español
+(o con uno de menos de 5.000 caracteres) quedan sin escribir. Borradores de calidad B en `borradores/`, cada
+uno con su ficha en `borradores/fuentes/`. Tacha los que ya conozcas.
+
+| Id | Artículo de Wikipedia | Área |
+|---|---|---|
+| `div-029` | Caché (informática) | Informática |
+| `div-030` | Árbol-B | Informática |
+| `div-031` | Unicode | Informática |
+| `div-032` | Codificación Huffman | Informática |
+| `div-033` | Problema de la parada | Informática |
+| `div-034` | RAID | Informática |
+| `div-035` | Semáforo (informática) | Informática |
+| `div-036` | Cadena de bloques | Informática |
+| `div-037` | Compilador | Informática |
+| `div-038` | Sistema de nombres de dominio | Redes |
+| `div-039` | Ethernet | Redes |
+| `div-040` | Tor (red de anonimato) | Redes |
+| `div-041` | Traducción de direcciones de red | Redes |
+| `div-042` | Protocolo de configuración dinámica de host | Redes |
+| `div-043` | Protocolo de control de transmisión | Redes |
+| `div-044` | Red privada virtual | Redes |
+| `div-045` | Open Shortest Path First | Redes |
+| `div-046` | Ataque de canal lateral | Ciberseguridad |
+| `div-047` | Ataque de denegación de servicio | Ciberseguridad |
+| `div-048` | Ataque de cumpleaños | Ciberseguridad |
+| `div-049` | Honeypot | Ciberseguridad |
+| `div-050` | Ransomware | Ciberseguridad |
+| `div-051` | Phishing | Ciberseguridad |
+| `div-052` | RSA | Ciberseguridad |
+| `div-053` | Autenticación de múltiples factores | Ciberseguridad |
+| `div-054` | Advanced Encryption Standard | Ciberseguridad |
+| `div-055` | Persistencia de la lactasa | Biología |
+| `div-056` | Prion | Biología |
+| `div-057` | Impronta genética | Biología |
+| `div-058` | Malaria | Biología |
+| `div-059` | Toxoplasma gondii | Biología |
+| `div-060` | Telómero | Biología |
+| `div-061` | Tierras raras | Química |
+| `div-062` | Cuasicristal | Química |
+| `div-063` | Grafeno | Química |
+| `div-064` | Superconductividad | Física |
+| `div-065` | Reloj atómico | Física |
+| `div-066` | Piezoelectricidad | Física |
+| `div-067` | Oscilación de neutrinos | Física |
+| `div-068` | Onda gravitatoria | Física |
+| `div-069` | Púlsar | Astronomía |
+| `div-070` | Tormenta solar de 1859 | Astronomía |
+| `div-071` | Tsunami | Geología |
+| `div-072` | Crisis salina del Messiniense | Geología |
+| `div-073` | Ámbar | Paleontología |
+| `div-074` | Criptografía asimétrica | Matemáticas |
+| `div-075` | Teorema de los cuatro colores | Matemáticas |
+| `div-076` | Joint Photographic Experts Group | Tecnología |
+| `div-077` | Freno regenerativo | Tecnología |
+| `div-078` | Lineal B | Lingüística |

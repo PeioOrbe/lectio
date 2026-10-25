@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-059",
+  "title": "Toxoplasma gondii: un parásito que viaja de boca en boca",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-059.md.",
+  "text": "Toxoplasma gondii es un parásito diminuto que necesita vivir dentro de las células de otro ser vivo. Los científicos lo clasifican como un protozoo, es decir, un organismo formado por una sola célula con núcleo propio. Provoca la toxoplasmosis, una enfermedad que suele ser leve pero que a veces se complica hasta resultar mortal. El riesgo mayor lo corren los gatos y los fetos humanos, según se ha observado. Es además uno de los parásitos más frecuentes entre las personas, porque puede infectar a muchos animales de sangre caliente. En 2002 se calculaba que un tercio de la población mundial llevaba la infección de forma crónica. Fue descubierto en 1908 por Charles Nicolle y Louis Manceaux, que lo hallaron en un roedor en Túnez.\n\nSu ciclo de vida tiene dos fases que ocurren en animales distintos y de manera diferente. La fase sexual solo se da en los felinos, entre ellos los gatos domésticos y los salvajes. Por eso se llama hospedador definitivo al gato, el animal donde el parásito alcanza esa etapa. La fase asexual, en cambio, puede darse en cualquier animal de sangre caliente, como otros mamíferos y las aves. Esos animales se llaman hospedadores intermedios, y entre ellos están también los seres humanos. Como la enfermedad pasa de los animales a las personas, se trata de una zoonosis parasitaria.\n\nEl parásito cambia de aspecto según la etapa de su desarrollo, y cada forma cumple un papel distinto. El taquizoíto es la forma de la infección aguda, con figura de media luna y unos pocos micrómetros de largo. Su nombre procede de una palabra griega que significa arco, por la forma arqueada del parásito. Esta forma se mueve, invade las células y se multiplica dentro de ellas con rapidez. Con el tiempo se convierte en bradizoíto, una forma que se divide con mucha lentitud. Los bradizoítos se agrupan en quistes, que son bolsas microscópicas situadas sobre todo en el músculo y el cerebro. La tercera forma es el ooquiste, que resiste bien fuera del hospedador gracias a su gruesa pared.\n\nEl parásito forma dentro de la célula un compartimento llamado vacuola parasitófora, hecho en parte con su membrana. Esa vacuola queda aislada del tráfico de vesículas del huésped y rodeada por mitocondrias de la célula. Las vacuolas forman quistes, sobre todo en los músculos y en el cerebro del animal infectado. Como el parásito permanece dentro de las células, el sistema inmunitario no detecta esos quistes. Además, los quistes son difíciles de eliminar del todo, aunque la resistencia a los antibióticos varía. Los taquizoítos libres, en cambio, son eliminados con eficacia por la inmunidad de quien los hospeda.\n\nDentro de una célula, el parásito se divide una y otra vez hasta que la célula se rompe. Al romperse, libera taquizoítos que pueden infectar otras células y mantener así el ciclo de vida. El gato se infecta cuando se alimenta de un ratón que lleva quistes en sus tejidos. Los quistes sobreviven al paso por el estómago del gato y llegan hasta su intestino delgado. Allí los parásitos infectan las células del intestino, se reproducen de forma sexual y forman ooquistes. Los ooquistes salen con las heces del gato, y el felino puede soltarlos durante una o dos semanas.\n\nLos ooquistes tardan entre uno y cinco días en madurar y quedar listos para infectar. Otros animales, incluidos los humanos, los ingieren al comer vegetales que no se han lavado bien. También se contagian al comer carne cruda o mal cocinada que contenga quistes de tejido. Así el parásito pasa de un hospedador a otro por la boca, a través de lo que se come. Cada salto del parásito entre hospedadores se produce, por tanto, cuando un animal ingiere la forma infecciosa del anterior. El parásito perdura al cambiar de forma, esconderse en quistes y saltar de un hospedador a otro.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-059-A-1",
+          "type": "LITERAL",
+          "stem": "¿En qué animales se produce la fase sexual del parásito?",
+          "options": [
+            "Únicamente en los felinos, sean domésticos o salvajes.",
+            "Solo en los ratones y en otros roedores del campo.",
+            "En las aves y en los mamíferos de sangre caliente.",
+            "En los humanos, que son los hospedadores principales."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 827,
+          "sourceCharEnd": 917,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre la fase sexual; los cebos son animales de la fase asexual o sin relación."
+        },
+        {
+          "id": "div-059-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "La toxoplasmosis es una enfermedad muy grave que acaba con sus víctimas.",
+            "Los gatos son los únicos animales que pueden contagiar a las personas.",
+            "El parásito persiste cambiando de forma y pasando de un animal a otro.",
+            "Las personas se infectan sobre todo al respirar el aire de las casas."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Resume formas, quistes y saltos entre hospedadores; los cebos exageran la gravedad, limitan el contagio a los gatos o inventan el aire."
+        },
+        {
+          "id": "div-059-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Por qué un ratón infectado puede seguir transmitiendo el parásito al gato?",
+          "options": [
+            "Porque el ratón fabrica ooquistes en su intestino y los lleva al gato.",
+            "Porque sus quistes escapan a la vigilancia de las defensas del animal.",
+            "Porque los quistes se destruyen enseguida al llegar al estómago del gato.",
+            "Porque el ratón libera los ooquistes con sus heces cuando lo caza el gato."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2326,
+          "sourceCharEnd": 2423,
+          "answerableWithoutText": false,
+          "notes": "Combina los quistes ocultos al sistema inmunitario con el gato que come al ratón; los cebos atribuyen ooquistes al ratón o niegan que los quistes sobrevivan."
+        },
+        {
+          "id": "div-059-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué sobreviven los ooquistes fuera del hospedador?",
+          "options": [
+            "Porque se multiplican con rapidez dentro de las células.",
+            "Porque el sistema inmunitario del ambiente no los detecta.",
+            "Porque se refugian en el músculo y en el cerebro del gato.",
+            "Porque están protegidos por una pared celular muy gruesa."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1912,
+          "sourceCharEnd": 2009,
+          "answerableWithoutText": false,
+          "notes": "La frase da la pared gruesa; los cebos mezclan la multiplicación, un sistema inmunitario inexistente fuera y el lugar de los quistes."
+        },
+        {
+          "id": "div-059-A-5",
+          "type": "DETAIL",
+          "stem": "¿Durante cuánto tiempo puede un gato infectado soltar ooquistes?",
+          "options": [
+            "Durante una o dos semanas tras haberse infectado.",
+            "Durante unos cinco días después de contagiarse.",
+            "Durante tres o cuatro meses tras haberse infectado.",
+            "Durante un año entero después de contagiarse."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3101,
+          "sourceCharEnd": 3199,
+          "answerableWithoutText": false,
+          "notes": "El dato es una o dos semanas; los cebos dan otras duraciones."
+        },
+        {
+          "id": "div-059-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio se daba una estimación de 2002: ¿qué parte de la población mundial llevaba la infección?",
+          "options": [
+            "Cerca de la mitad de la población del planeta.",
+            "Cerca de un tercio de la población del planeta.",
+            "Menos de una décima parte de la población mundial.",
+            "Casi toda la población, salvo los recién nacidos."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 537,
+          "sourceCharEnd": 634,
+          "answerableWithoutText": false,
+          "notes": "La frase dice un tercio; los cebos dan la mitad, una décima parte o casi todos."
+        },
+        {
+          "id": "div-059-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el modo en que el parásito cambia la conducta del ratón?",
+          "options": [
+            "Que no lo hace más lento que a otros ratones.",
+            "Que no lo hace perder el miedo a los gatos.",
+            "Que no depende de la edad del ratón infectado.",
+            "Que de eso no se decía nada en ningún momento."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no trata cambios de conducta; los cebos afirman cosas concretas que tampoco aparecen."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-059-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué aspecto tiene el taquizoíto?",
+          "options": [
+            "El de una esfera perfecta y microscópica.",
+            "El de una media luna alargada y diminuta.",
+            "El de un hilo largo, fino y muy retorcido.",
+            "El de una estrella con muchos brazos finos."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1420,
+          "sourceCharEnd": 1528,
+          "answerableWithoutText": false,
+          "notes": "La frase da la figura de media luna; los cebos son otras formas."
+        },
+        {
+          "id": "div-059-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el cuarto párrafo en el conjunto del texto?",
+          "options": [
+            "Describe cómo cambia la figura del parásito con el paso del tiempo.",
+            "Detalla el camino que sigue el parásito desde el gato hasta el ratón.",
+            "Enumera las enfermedades que el parásito provoca en las personas.",
+            "Explica de qué modo el parásito se oculta de las defensas del huésped."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El párrafo cuarto trata vacuola, quistes e inmunidad; los cebos describen los párrafos tercero, quinto y primero."
+        },
+        {
+          "id": "div-059-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Cómo puede llegar un ooquiste de un gato hasta una persona que no ha tocado nunca al animal?",
+          "options": [
+            "A través de verduras contaminadas con heces del felino.",
+            "Al respirar el polvo que levantan las patas del gato.",
+            "Por la leche que el gato produce durante la lactancia.",
+            "Con la picadura de insectos que antes picaron al gato."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3287,
+          "sourceCharEnd": 3384,
+          "answerableWithoutText": false,
+          "notes": "Une las heces con ooquistes y los vegetales mal lavados; los cebos inventan otras vías."
+        },
+        {
+          "id": "div-059-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué ocurre cuando la célula infectada se rompe?",
+          "options": [
+            "Que el parásito muere junto con la célula que lo albergaba.",
+            "Que los taquizoítos se transforman al instante en ooquistes.",
+            "Que se liberan taquizoítos capaces de infectar otras células.",
+            "Que el gato queda curado de forma definitiva del parásito."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2720,
+          "sourceCharEnd": 2818,
+          "answerableWithoutText": false,
+          "notes": "La frase da la liberación de taquizoítos; los cebos dan muerte del parásito, ooquistes instantáneos o curación."
+        },
+        {
+          "id": "div-059-B-5",
+          "type": "DETAIL",
+          "stem": "¿En qué células del gato se reproduce el parásito de forma sexual?",
+          "options": [
+            "En las células de su estómago.",
+            "En las células de su corazón.",
+            "En las células de sus músculos.",
+            "En las células de su intestino."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2996,
+          "sourceCharEnd": 3100,
+          "answerableWithoutText": false,
+          "notes": "La frase dice células del intestino; los cebos son otros órganos."
+        },
+        {
+          "id": "div-059-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se hablaba de la enfermedad que causa el parásito: ¿cómo se la describía?",
+          "options": [
+            "Es una enfermedad leve en general, con algún caso mortal.",
+            "Es una enfermedad grave en general, con algún caso leve.",
+            "Es una enfermedad que no produce síntomas en las personas.",
+            "Es una enfermedad que solo afecta a los gatos adultos."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 219,
+          "sourceCharEnd": 330,
+          "answerableWithoutText": false,
+          "notes": "La frase dice leve y a veces mortal; los cebos invierten, niegan síntomas o limitan a gatos."
+        },
+        {
+          "id": "div-059-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué indicaba el texto sobre cuánto tiempo vive un gato infectado?",
+          "options": [
+            "El texto afirmaba que no vive más de dos años enteros.",
+            "El texto indicaba que no llega a vivir mucho tiempo.",
+            "El texto no mencionaba nada al respecto en absoluto.",
+            "El texto explicaba que no sufre síntomas durante meses."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de la esperanza de vida del gato; los cebos afirman datos concretos que no aparecen."
+        }
+      ]
+    }
+  ]
+}

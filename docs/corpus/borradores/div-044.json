@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-044",
+  "title": "Red privada virtual",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-044.md.",
+  "text": "Una red privada virtual, conocida por las siglas VPN, es una tecnología que conecta ordenadores de forma segura. Su finalidad es extender una red de área local, llamada LAN, sobre una red pública como Internet. El equipo conectado envía y recibe datos sobre redes compartidas como si estuviera en una red privada. Conserva así la funcionalidad, la seguridad y las políticas de gestión propias de esa red privada. Para lograrlo se establece una conexión virtual punto a punto entre los dos extremos del enlace. Esa conexión se apoya en conexiones dedicadas, en cifrado o en una combinación de ambos métodos.\n\nUn primer ejemplo común es unir dos o más sucursales de una empresa usando Internet como vínculo. Otro ejemplo es que el equipo de soporte técnico se conecte desde su casa al centro de cómputo. Un tercero es que un usuario acceda a su equipo doméstico desde un sitio remoto, por ejemplo un hotel. En todos estos casos se aprovecha la infraestructura de Internet, sin tender cables propios entre los lugares. Técnicamente, la conexión a través de Internet es una unión de red de área amplia entre los sitios. Sin embargo, al usuario le parece un enlace privado, y de ahí viene el nombre de virtual.\n\nPara que todo esto sea seguro, la red debe garantizar primero la autentificación de quien se conecta. Autentificar significa averiguar quién está al otro lado y qué nivel de acceso debe tener. Las VPN, además, han de comprobar quién es cada usuario y cerrar la entrada a quienes carezcan de autorización. También se exige integridad, es decir, comprobar que los datos enviados no han sido alterados por el camino. Para ello se emplean funciones de hash, entre las que están los algoritmos Message Digest y Secure Hash Algorithm. La confidencialidad exige que solo los destinatarios puedan interpretar el mensaje, y para eso se cifra. Los datos cifrados no pueden ser leídos por nadie que los intercepte en la red pública.\n\nEsa tarea se realiza con algoritmos de cifrado simétrico, como los llamados Data Encryption Standard y Advanced Encryption Standard. Solo el emisor y el receptor pueden leer lo que viaja cifrado entre ambos extremos. Las claves de cifrado de los usuarios, además, deben actualizarse, y de ello se ocupa la administración de claves. El no repudio obliga a firmar cada mensaje, de modo que quien lo firma no pueda negar haberlo enviado. El control de acceso asegura que los participantes autentificados solo lleguen a los datos para los que tienen autorización.\n\nLa técnica más común para lograr esa ilusión se llama tunneling, o tecnología de túnel. Consiste en encapsular un protocolo de red dentro de otro, creando así un túnel en la red. Para ello se mete una unidad de datos de protocolo dentro de otra unidad de datos. El paquete viaja de un extremo al otro del túnel sin que nadie en medio tenga que interpretarlo. Los nodos intermedios, por tanto, encaminan los paquetes pero son incapaces de ver su contenido en claro. El túnel queda definido por sus puntos extremos y por el protocolo de comunicación que se emplee. Uno de los protocolos que pueden definir el túnel es SSH, aunque el estándar de facto es IPSEC.\n\nExisten cuatro arquitecturas de conexión, y quizás la más usada hoy es la VPN de acceso remoto. En ella, los usuarios se conectan con la empresa desde oficinas comerciales, domicilios u hoteles usando Internet. Una vez autentificados, tienen un nivel de acceso muy parecido al que tendrían en la red local de la empresa. Esta tecnología ha sustituido en muchas empresas a su antigua infraestructura de módems y líneas telefónicas. La VPN punto a punto, en cambio, conecta oficinas remotas con la sede central a través de Internet. Así se eliminan los costosos vínculos tradicionales de cable físico, sobre todo en las comunicaciones internacionales. En resumen, el túnel y el cifrado hacen que un equipo lejano se comporte como uno de la red local.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-044-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué vínculo se usa en el ejemplo de unir varias sucursales de una empresa?",
+          "options": [
+            "La red pública de Internet como vínculo",
+            "Una línea telefónica de módems alquilada",
+            "Un cable físico tendido entre las sedes",
+            "Un satélite propio de cada sucursal"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 608,
+          "sourceCharEnd": 705,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del primer ejemplo; los cebos son vínculos que el texto contradice."
+        },
+        {
+          "id": "div-044-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto entero?",
+          "options": [
+            "Que Internet es una red demasiado lenta para uso empresarial",
+            "Que los cables físicos siguen siendo el único modo de unir sedes",
+            "Que un túnel cifrado hace que un equipo lejano actúe como local",
+            "Que el cifrado existe para acelerar la conexión entre las sedes"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "La correcta es el remate del texto; los cebos contradicen el uso de Internet, el fin de los cables y la función del cifrado."
+        },
+        {
+          "id": "div-044-A-3",
+          "type": "INFERENCE",
+          "stem": "Según lo contado, ¿qué podría hacer un empleado alojado en un hotel tras autentificarse?",
+          "options": [
+            "Sustituir el servidor de la empresa por su portátil personal",
+            "Saltarse la autentificación al entrar en la red de la empresa",
+            "Quedarse solo con la red de datos del propio hotel",
+            "Entrar a recursos de su empresa como si estuviera en ella"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3362,
+          "sourceCharEnd": 3471,
+          "answerableWithoutText": false,
+          "notes": "Combina el ejemplo del hotel con el acceso similar al local; los cebos contradicen la autentificación o el papel del servidor."
+        },
+        {
+          "id": "div-044-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué efecto tiene que las oficinas remotas se conecten con la sede por Internet?",
+          "options": [
+            "La sede central deja de necesitar un servidor de acceso",
+            "Desaparecen los enlaces costosos entre las sedes lejanas",
+            "Hace falta contratar un módem y una línea por oficina",
+            "Aumenta el coste de las comunicaciones internacionales"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3682,
+          "sourceCharEnd": 3800,
+          "answerableWithoutText": false,
+          "notes": "Efecto dado en la frase; los cebos invierten el ahorro o inventan requisitos."
+        },
+        {
+          "id": "div-044-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué define el túnel, según lo que se contaba?",
+          "options": [
+            "El tipo de cable físico que une ambos extremos",
+            "La cantidad de datos que pasan en cada paquete",
+            "Sus dos puntos extremos y el protocolo empleado",
+            "Solo el nombre del usuario que abre la conexión"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2956,
+          "sourceCharEnd": 3053,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase del túnel; los cebos son falsos."
+        },
+        {
+          "id": "div-044-A-6",
+          "type": "RETENTION",
+          "stem": "En los primeros párrafos aparecía un equipo de soporte técnico. ¿Desde dónde se conectaba?",
+          "options": [
+            "Desde una sucursal hacia la sede central",
+            "Desde un avión hacia el centro de cómputo",
+            "Desde una oficina comercial hasta su casa",
+            "Desde su casa hacia el centro de cómputo"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 706,
+          "sourceCharEnd": 801,
+          "answerableWithoutText": false,
+          "notes": "Segundo ejemplo del segundo párrafo; los cebos cambian origen o destino."
+        },
+        {
+          "id": "div-044-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta contratar una VPN?",
+          "options": [
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no resulta más cara que una línea dedicada.",
+            "Que no se ha abaratado con el uso de Internet.",
+            "Que no depende de cuántas sucursales se conecten."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no da el precio de una VPN; los cebos afirman algo concreto sobre ese coste."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-044-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué garantiza el control de acceso a los participantes ya autentificados?",
+          "options": [
+            "Que puedan borrar los datos de los demás usuarios",
+            "Que solo lleguen a los datos que tienen permitidos",
+            "Que cambien su clave de cifrado cada pocos minutos",
+            "Que firmen cada mensaje que envían a la red interna"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2365,
+          "sourceCharEnd": 2489,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase del control de acceso; los cebos mezclan otras funciones o inventan."
+        },
+        {
+          "id": "div-044-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué relación hay entre el cifrado y el túnel en la explicación?",
+          "options": [
+            "El túnel sustituye al cifrado cuando hay poca velocidad",
+            "El cifrado hace innecesario el túnel entre las dos sedes",
+            "El túnel y el cifrado son dos nombres del mismo método",
+            "El cifrado protege el contenido y el túnel lo hace viajar"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Se complementan: uno oculta el contenido y el otro lo transporta; los cebos los sustituyen o los identifican."
+        },
+        {
+          "id": "div-044-B-3",
+          "type": "INFERENCE",
+          "stem": "¿En qué situación ahorraría más una empresa al sustituir sus enlaces de cable por una VPN?",
+          "options": [
+            "Si tuviera oficinas en varios países lejanos entre sí",
+            "Si sus oficinas estuvieran en la misma planta del edificio",
+            "Si solo tuviera un empleado que trabaja desde casa",
+            "Si sus sedes ya compartieran un mismo cable privado"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 413,
+          "sourceCharEnd": 509,
+          "answerableWithoutText": false,
+          "notes": "Une la eliminación de cables con lo internacional; los cebos no tienen cables caros que quitar. [Cita reasignada por script: la citaba otro ítem; revisar.]"
+        },
+        {
+          "id": "div-044-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué consecuencia tiene cifrar los datos que cruzan la red pública?",
+          "options": [
+            "Los paquetes viajan más rápido hasta su destino final",
+            "El emisor deja de necesitar una clave propia de usuario",
+            "Nadie que los intercepte podrá leerlos en el camino",
+            "Los nodos intermedios dejan de encaminar los paquetes"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1841,
+          "sourceCharEnd": 1928,
+          "answerableWithoutText": false,
+          "notes": "Efecto dado en la frase; los cebos inventan velocidad, falta de clave o fin del encaminamiento."
+        },
+        {
+          "id": "div-044-B-5",
+          "type": "DETAIL",
+          "stem": "¿Con qué clase de algoritmos se realiza esa tarea de ocultar el contenido?",
+          "options": [
+            "Algoritmos de cifrado de tipo simétrico",
+            "Algoritmos de firma de tipo asimétrico",
+            "Funciones de hash para comprobar la integridad",
+            "Claves públicas repartidas por el servidor"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1930,
+          "sourceCharEnd": 2062,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase; los cebos usan otra clase de algoritmo o confunden el hash con el cifrado."
+        },
+        {
+          "id": "div-044-B-6",
+          "type": "RETENTION",
+          "stem": "Recuerda el inicio del texto: ¿qué unión técnica forma la conexión por Internet entre los sitios?",
+          "options": [
+            "Una conexión telefónica de módem entre sedes",
+            "Una unión de red de área amplia",
+            "Una unión de red de área local doméstica",
+            "Un enlace físico de cable propio"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1016,
+          "sourceCharEnd": 1115,
+          "answerableWithoutText": false,
+          "notes": "Frase del segundo párrafo; los cebos son otros tipos de enlace."
+        },
+        {
+          "id": "div-044-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre las soluciones de hardware frente a las de software?",
+          "options": [
+            "Que no ofrecen más rendimiento que el software.",
+            "Que no necesitan configuración para funcionar.",
+            "Que el pasaje no mencionaba nada al respecto.",
+            "Que no hay versiones de código abierto."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no compara hardware y software; los cebos afirman algo concreto del mismo asunto."
+        }
+      ]
+    }
+  ]
+}

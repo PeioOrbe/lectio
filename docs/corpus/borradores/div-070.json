@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-070",
+  "title": "La tormenta solar de 1859",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-070.md.",
+  "text": "La tormenta solar de 1859 es la más potente que se ha registrado en toda la historia. También se la conoce como evento Carrington, por el astrónomo aficionado británico que fue el primero en observarla. Hubo registros de sus efectos en el polo sur, en el polo norte, en América Central y en Europa. Todo empezó con una llamarada, una gran explosión en el Sol que lanza materia hacia el espacio. Esa materia se llama eyección de masa coronal, y en 1859 se produjo una de enorme tamaño.\n\nDesde el 28 de agosto se vieron auroras, luces de colores que aparecen en el cielo cerca de los polos. Esas auroras llegaron hasta el norte de Colombia, mucho más al sur de lo habitual. En toda Norteamérica se vieron intensas cortinas de luz que se extendían desde Maine hasta Florida. Los capitanes de barco en Cuba anotaron en sus diarios de a bordo luces cobrizas casi sobre sus cabezas. Se vieron auroras incluso en zonas de latitud media, como Madrid o Roma, y también en Santiago de Chile. Llegaron además a lugares de baja latitud, cercanos al ecuador, como La Habana, las islas Hawái y Costa Rica. El máximo de intensidad llegó el 1 y el 2 de septiembre, cuando fallaron los sistemas de telégrafo. El fallo se notó en toda Europa y también en América del Norte, a ambos lados del océano.\n\nEse día, el astrónomo Richard Carrington dibujaba un grupo de manchas solares, zonas oscuras del Sol. A las 11:18 notó un fuerte destello blanco que parecía brotar de dos puntos distintos del grupo. Quiso compartir el espectáculo con alguien, pero en el observatorio no había nadie más. Pasadas diecisiete horas, otra oleada de auroras volvió casi diurna la noche, desde Norteamérica hasta Colombia. Varios mineros de oro de las Montañas Rocosas se levantaron y almorzaron antes del alba porque pensaron que ya había salido el sol. Había entonces muy pocos aparatos eléctricos, y los pocos que existían dejaron de funcionar.\n\nEl telégrafo, un invento de pocos años, se había puesto en marcha en 1843 en los Estados Unidos. Sus cables sufrieron cortes y cortocircuitos, y estos provocaron numerosos incendios en Europa y en Norteamérica. Las corrientes eléctricas de la ionosfera, una capa alta de la atmósfera, indujeron corrientes intensas a través de los continentes. Esas corrientes se colaron en los circuitos telegráficos, quemaron algunas estaciones y causaron electrocuciones.\n\nAntes de la tormenta había aparecido en el Sol un grupo numeroso de manchas solares, cerca del ecuador solar. La llamarada lanzó dos eyecciones de materia coronal, y la primera tardó entre cuarenta y sesenta horas. La segunda salió antes de que se llenase el vacío dejado por la primera y tardó solo unas diecisiete horas. La primera eyección llevaba un intenso campo magnético en forma de hélice que al principio apuntaba al norte. Pasadas quince horas, ese campo pasó a oponerse al campo magnético terrestre en lugar de reforzarlo. Esa oposición liberó mucha energía, que empezó a interrumpir las comunicaciones telegráficas y a formar auroras. La segunda eyección llegó con el campo magnético apuntando hacia el sur, y el caos geomagnético no tardó en aparecer. La magnetosfera, el escudo magnético de la Tierra, quedó comprimida desde unos sesenta mil kilómetros hasta unos siete mil.\n\nKenneth McCracken, de la Universidad de Maryland, halló en el hielo de la Antártida y Groenlandia aumentos bruscos de nitratos. Esos nitratos corresponden a ráfagas de viento solar, y la anomalía de 1859 es la mayor en quinientos años. Según Brian Thomas, de Washington, el ozono bajó un cinco por ciento y tardó unos cuatro años en recuperarse. Una tormenta así no tuvo consecuencias brutales porque la civilización tecnológica estaba todavía en sus inicios. Si ocurriera hoy, dejarían de funcionar los satélites artificiales y se cortarían las comunicaciones por radio. Los apagones eléctricos tendrían proporciones continentales y muchos servicios quedarían cortados durante varias semanas. Aquella tormenta mostró así cuánto puede afectar el Sol a la Tierra, y cuánto más nos afectaría hoy.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-070-A-1",
+          "type": "LITERAL",
+          "stem": "¿Hasta qué punto del sur llegaron las primeras auroras?",
+          "options": [
+            "Hasta el centro de Brasil",
+            "Hasta el norte de Colombia",
+            "Hasta el norte de Argentina",
+            "Hasta el sur de Colombia"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 589,
+          "sourceCharEnd": 671,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase de las auroras en Colombia; los cebos cambian el país o la zona y el texto los contradice."
+        },
+        {
+          "id": "div-070-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea principal del texto?",
+          "options": [
+            "El Sol se apagó durante semanas en 1859 y hoy la Tierra quedaría a oscuras del todo.",
+            "Los telégrafos de 1843 fallaron por un error técnico y hoy no habría ningún problema.",
+            "Una gran tormenta del Sol alteró la Tierra en 1859 y hoy causaría daños mucho mayores.",
+            "Un astrónomo predijo la tormenta de 1859 y hoy se podrían evitar sus efectos del todo."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Recorre todo el texto: tormenta, efectos de 1859 y daños de hoy; los cebos inventan un apagón del Sol, un error técnico y una predicción."
+        },
+        {
+          "id": "div-070-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Cuántos años llevaba funcionando el telégrafo en Estados Unidos cuando llegó la tormenta?",
+          "options": [
+            "Dieciséis años",
+            "Veintiséis años",
+            "Treinta años",
+            "Veintiún años"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1909,
+          "sourceCharEnd": 2005,
+          "answerableWithoutText": false,
+          "notes": "Se deduce restando 1843 a 1859, dos datos de partes distintas; los cebos son otras diferencias falsas."
+        },
+        {
+          "id": "div-070-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la tormenta no tuvo consecuencias brutales en 1859?",
+          "options": [
+            "Porque el Sol emitió muy poca energía en aquel septiembre",
+            "Porque el campo magnético terrestre frenó casi toda la energía",
+            "Porque las auroras solo se vieron en las zonas cercanas al polo",
+            "Porque la civilización tecnológica daba sus primeros pasos"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3604,
+          "sourceCharEnd": 3717,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la causa que da el texto; los cebos contradicen que la llamarada fuera débil, que el campo la frenara o que las auroras fueran locales."
+        },
+        {
+          "id": "div-070-A-5",
+          "type": "DETAIL",
+          "stem": "¿Con quién pudo compartir Carrington lo que estaba viendo?",
+          "options": [
+            "Con un colega, que dibujaba a su lado en la sala",
+            "Con nadie, porque estaba solo en el observatorio",
+            "Con un grupo de mineros que estaba en el observatorio",
+            "Con otro astrónomo que llegó justo después al lugar"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1482,
+          "sourceCharEnd": 1569,
+          "answerableWithoutText": false,
+          "notes": "La correcta es que no había nadie más; los cebos inventan un colega, unos mineros o un astrónomo."
+        },
+        {
+          "id": "div-070-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se decía quién fue el primero en observar la tormenta. ¿Cómo era esa persona?",
+          "options": [
+            "Un geólogo profesional de nacionalidad alemana",
+            "Un capitán de barco de la marina cubana",
+            "Un astrónomo aficionado de origen británico",
+            "Un físico solar de una universidad inglesa"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 86,
+          "sourceCharEnd": 202,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la segunda frase; los cebos cambian la profesión o el origen."
+        },
+        {
+          "id": "div-070-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que costó reparar las líneas del telégrafo?",
+          "options": [
+            "Que no superó lo que costó tender las primeras líneas.",
+            "Que no se cubrió con ayudas de los gobiernos.",
+            "Que no fue mayor que el coste de los incendios.",
+            "Que sobre eso el texto no decía nada en absoluto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste de la reparación; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-070-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cuánto tardó en llegar a la Tierra la segunda eyección de materia coronal?",
+          "options": [
+            "Unas cincuenta horas",
+            "Unas veinticuatro horas",
+            "Unas diecisiete horas",
+            "Unas noventa horas"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2583,
+          "sourceCharEnd": 2690,
+          "answerableWithoutText": false,
+          "notes": "La correcta es el dato de la segunda eyección; los cebos son cifras falsas, una cercana a la de la primera."
+        },
+        {
+          "id": "div-070-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué función cumple el último párrafo dentro del conjunto del texto?",
+          "options": [
+            "Pone en duda que el Sol pudiera causar daños tan grandes en esa época.",
+            "Aporta pruebas de su tamaño y señala qué pasaría si volviera a ocurrir.",
+            "Cuenta cómo se reconstruyeron los telégrafos y qué mejoras recibieron después.",
+            "Compara la tormenta con otra anterior que dejó también auroras en Europa."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El párrafo final suma el hielo y los efectos de hoy; los cebos dicen que duda, que reconstruye o que compara con otra tormenta."
+        },
+        {
+          "id": "div-070-B-3",
+          "type": "INFERENCE",
+          "stem": "¿En qué momento aproximado llegó la segunda oleada de auroras?",
+          "options": [
+            "Hacia el mediodía del 1 de septiembre",
+            "A la tarde del 1 de septiembre",
+            "En la madrugada del 2 de septiembre",
+            "Al atardecer del 3 de septiembre"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1570,
+          "sourceCharEnd": 1682,
+          "answerableWithoutText": false,
+          "notes": "Se deduce sumando diecisiete horas a las 11:18 y viendo que los mineros se levantaron de madrugada; los cebos son momentos falsos."
+        },
+        {
+          "id": "div-070-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué efecto tuvieron en Europa y Norteamérica los fallos eléctricos de los cables?",
+          "options": [
+            "Provocaron muchos derrumbes",
+            "Provocaron graves inundaciones",
+            "Causaron la caída de torres",
+            "Provocaron muchos incendios"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2006,
+          "sourceCharEnd": 2119,
+          "answerableWithoutText": false,
+          "notes": "La correcta es el efecto que da el texto; los cebos cambian el daño por otros falsos."
+        },
+        {
+          "id": "div-070-B-5",
+          "type": "DETAIL",
+          "stem": "¿Hasta qué distancia de la Tierra quedó comprimida la magnetosfera?",
+          "options": [
+            "Hasta unos nueve mil kilómetros",
+            "Hasta unos veinte mil kilómetros",
+            "Hasta unos siete mil kilómetros",
+            "Hasta unos tres mil kilómetros"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3133,
+          "sourceCharEnd": 3256,
+          "answerableWithoutText": false,
+          "notes": "La correcta es el dato de la compresión; los cebos son distancias falsas."
+        },
+        {
+          "id": "div-070-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se enumeraban lugares con registros de la tormenta. ¿Cuáles eran?",
+          "options": [
+            "Ambos polos, Asia Central y Oceanía",
+            "Solo el polo norte, Canadá y Rusia",
+            "Ambos polos, América Central y Europa",
+            "Ambos polos, África del Norte y Asia"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 203,
+          "sourceCharEnd": 298,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la tercera frase; los cebos cambian algunos lugares por otros que el texto no da."
+        },
+        {
+          "id": "div-070-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué indicaba el texto sobre el número de personas que sufrieron electrocuciones?",
+          "options": [
+            "Que no pasaron de diez personas en total.",
+            "Que no hubo muertos fuera de Norteamérica.",
+            "Que no fueron más de cien las víctimas.",
+            "Que el relato no decía nada al respecto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto cita electrocuciones sin dar ningún número; los cebos afirman cifras o zonas concretas."
+        }
+      ]
+    }
+  ]
+}

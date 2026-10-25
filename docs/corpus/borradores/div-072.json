@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-072",
+  "title": "Cuando el Mediterráneo casi se quedó sin agua",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-072.md.",
+  "text": "Hace más de cinco millones de años, el Mediterráneo vivió un episodio extraordinario llamado crisis salina del Messiniense. En su fondo se acumuló una cantidad enorme de sal, y probablemente el mar llegó a secarse casi por completo. Todo empezó cuando el Mediterráneo perdió su conexión con el océano Atlántico, que le aportaba agua. El nombre procede de la edad Messiniense, que a su vez recuerda a la ciudad siciliana de Mesina. Allí pueden visitarse yacimientos de la sal depositada durante la crisis, elevados después por deformaciones tectónicas. Con ellos se puede reconstruir una historia que, sin embargo, los especialistas todavía discuten en muchos detalles.\n\nEl Mediterráneo pierde por evaporación más agua de la que le llega de los ríos que desembocan en él. Por eso depende del agua que entra desde el Atlántico para mantener su nivel. Cuando esa entrada se redujo, a través de la conexión llamada del Rif, el nivel empezó a bajar con rapidez. Más tarde esa conexión se cerró por completo, y el aporte de agua atlántica quedó cancelado. La evaporación siguió actuando sin descanso y dejó grandes cantidades de sal sobre el fondo marino. La sal que hoy se encuentra en esos depósitos es, por tanto, el rastro de un mar que se evaporaba.\n\nLos científicos proponen varias causas para explicar que el paso hacia el Atlántico quedara cerrado. Una es un levantamiento tectónico del Arco de Gibraltar, donde están las cordilleras Bética y Rifeña. Ese ascenso avanzaría a unos pocos milímetros por año, una velocidad muy lenta para nuestra escala. Otra es un descenso global del mar que dejara emergido un istmo, una franja de tierra entre Europa y África. Hace casi seis millones de años el nivel del mar ya era más bajo que el actual, según las estimaciones. Además, al vaciarse el Mediterráneo, la litosfera, la capa rígida exterior de la Tierra, se levantó al perder peso.\n\nEse levantamiento se llama rebote isostático y se parece al que hoy se observa en las costas de Escandinavia. Su efecto fue dificultar que el mar volviera a inundar pronto toda la cuenca mediterránea. Las pruebas de la desecación llegan de la erosión que causaron los grandes ríos que desembocaban en este mar. Aquellos ríos labraron cañones de más de un kilómetro de hondura, equiparables al del Colorado. La huella de esa erosión se ve hoy en todo el Mediterráneo, salvo en sus zonas más profundas. Esas gargantas se cavaron en el sedimento del fondo marino, por donde los ríos pasaron a recorrer el lecho.\n\nLa crisis terminó hace más de cinco millones de años, cuando el Atlántico inundó el Mediterráneo. El agua atlántica entró por un paso abierto en lo que hoy es el estrecho de Gibraltar. Los expertos no saben con certeza qué lo provocó y manejan varias explicaciones posibles. Una es que subiera el nivel global del océano y desbordara la barrera que separaba ambos mares. Otra apunta a un hundimiento de origen tectónico en la zona del estrecho de Gibraltar. También se propone que el umbral de Gibraltar se erosionara mientras el fondo del Mediterráneo estaba expuesto.\n\nUn pequeño vertido inicial, quizá por una marea muy alta o un tsunami, habría abierto el camino al agua. Cada centímetro que se erosionaba en el umbral dejaba pasar un centímetro más de agua. Este efecto de retroalimentación aceleró la inundación, con corrientes que pudieron alcanzar varios centenares de kilómetros por hora. Según estudios recientes, el mar pudo llenarse en un plazo que va de unos meses a dos años. Después llegaron movimientos verticales de hundimiento del terreno, que compensaron el peso del agua acumulada. Así, un mar casi seco que se llenó de sal acabó convertido de nuevo en el Mediterráneo que conocemos.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-072-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué profundidad alcanzaban las gargantas que excavaron los ríos?",
+          "options": [
+            "Más de un kilómetro de profundidad.",
+            "Unos cien metros de profundidad.",
+            "Apenas unos diez metros de fondo.",
+            "Unos trescientos metros de caída."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2194,
+          "sourceCharEnd": 2289,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de las gargantas; los demás cebos dan profundidades que el texto contradice."
+        },
+        {
+          "id": "div-072-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Un mar se vació de golpe por un terremoto y no se recuperó.",
+            "Un mar se aisló, se evaporó dejando sal y volvió a llenarse.",
+            "Un mar se llenó de sal por culpa de la lluvia y de los ríos.",
+            "Un mar creció sin parar al recibir más agua de los ríos."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Resume aislamiento, evaporación e inundación; los cebos invierten la causa o niegan la recuperación."
+        },
+        {
+          "id": "div-072-A-3",
+          "type": "INFERENCE",
+          "stem": "Si el Atlántico hubiera seguido aportando agua, ¿qué habría pasado probablemente?",
+          "options": [
+            "El Mediterráneo habría perdido casi toda su sal antes.",
+            "El Mediterráneo habría subido por encima del océano.",
+            "El Mediterráneo habría conservado su nivel habitual.",
+            "El Mediterráneo habría perdido su sal con rapidez."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 233,
+          "sourceCharEnd": 333,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que la evaporación supera a los ríos y el nivel cae al cancelarse el aporte; los cebos inventan efectos contrarios. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-072-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué ocurrió cuando la conexión con el Atlántico se cerró por completo?",
+          "options": [
+            "Se duplicó el aporte de agua de los grandes ríos.",
+            "Se detuvo la evaporación del agua superficial.",
+            "Se triplicó el nivel de agua en la cuenca entera.",
+            "Se canceló el aporte de agua del océano vecino."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 957,
+          "sourceCharEnd": 1049,
+          "answerableWithoutText": false,
+          "notes": "El efecto es el aporte cancelado; los cebos dicen lo contrario."
+        },
+        {
+          "id": "div-072-A-5",
+          "type": "DETAIL",
+          "stem": "¿A qué velocidad se levantaría la zona del Arco de Gibraltar?",
+          "options": [
+            "A unas decenas de metros cada año.",
+            "A unos pocos milímetros cada año.",
+            "A unos cuantos kilómetros por año.",
+            "A unos pocos centímetros cada día."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1453,
+          "sourceCharEnd": 1552,
+          "answerableWithoutText": false,
+          "notes": "Milímetros por año; los cebos exageran la rapidez."
+        },
+        {
+          "id": "div-072-A-6",
+          "type": "RETENTION",
+          "stem": "¿De qué ciudad toma su nombre la edad Messiniense?",
+          "options": [
+            "De una ciudad siciliana llamada Mesina.",
+            "De una ciudad griega llamada Mesenia.",
+            "De una ciudad italiana llamada Sevilla.",
+            "De un río siciliano llamado Messina."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 334,
+          "sourceCharEnd": 430,
+          "answerableWithoutText": false,
+          "notes": "Mesina, en Sicilia; los cebos cambian ciudad o naturaleza."
+        },
+        {
+          "id": "div-072-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre cuántas toneladas de sal se depositaron en el fondo?",
+          "options": [
+            "Que no eran mayores que las de otros mares.",
+            "Que no se redujeron con la llegada del agua.",
+            "Que no se decía nada sobre eso en el pasaje.",
+            "Que no dependían de la evaporación del mar."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto solo habla de grandes cantidades, sin cifras; los cebos afirman cosas concretas que no aparecen o que lo contradicen."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-072-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué rapidez pudo alcanzar el agua durante la inundación?",
+          "options": [
+            "Unas pocas decenas de kilómetros cada hora.",
+            "Solo unos pocos metros cada segundo.",
+            "Algunos cientos de kilómetros cada hora.",
+            "Casi mil quinientos kilómetros cada hora."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3256,
+          "sourceCharEnd": 3390,
+          "answerableWithoutText": false,
+          "notes": "Varios centenares de kilómetros por hora; los cebos quedan muy por debajo o por encima."
+        },
+        {
+          "id": "div-072-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el tercer párrafo respecto al segundo?",
+          "options": [
+            "Propone posibles motivos de que se cerrara el paso al Atlántico.",
+            "Cuenta cómo el Mediterráneo recuperó su nivel con la lluvia.",
+            "Describe los yacimientos de sal que visitan hoy los geólogos.",
+            "Explica por qué la sal de los depósitos es de origen volcánico."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El tercer párrafo explica por qué se cerró la conexión; los cebos atribuyen otros contenidos."
+        },
+        {
+          "id": "div-072-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de que los ríos excavaran gargantas en el fondo marino?",
+          "options": [
+            "Que las gargantas se formaron después de la gran inundación.",
+            "Que los ríos nacían a gran profundidad dentro del mar abierto.",
+            "Que el cañón del Colorado se formó a la vez que estas gargantas.",
+            "Que gran parte del lecho estuvo fuera del agua durante la crisis."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2384,
+          "sourceCharEnd": 2491,
+          "answerableWithoutText": false,
+          "notes": "Combina la desecación con los ríos sobre el fondo; los cebos contradicen el orden o inventan relaciones. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-072-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se aceleró la entrada del agua por el estrecho?",
+          "options": [
+            "Porque el umbral se elevaba y presionaba el agua.",
+            "Porque la erosión del umbral abría más paso al agua.",
+            "Porque la lluvia llenaba el canal con más fuerza.",
+            "Porque el nivel del Atlántico bajaba al perder agua."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3169,
+          "sourceCharEnd": 3255,
+          "answerableWithoutText": false,
+          "notes": "Retroalimentación entre erosión y paso de agua; los cebos son falsos o contradicen el nivel estable del océano."
+        },
+        {
+          "id": "div-072-B-5",
+          "type": "DETAIL",
+          "stem": "¿Cuánto tiempo pudo tardar en llenarse el mar tras abrirse el paso?",
+          "options": [
+            "Desde unas horas hasta un par de días.",
+            "Desde unas décadas hasta un par de siglos.",
+            "Desde unos meses hasta un par de años.",
+            "Desde unos días hasta un par de semanas."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3391,
+          "sourceCharEnd": 3482,
+          "answerableWithoutText": false,
+          "notes": "De unos meses a dos años; los cebos cambian la escala."
+        },
+        {
+          "id": "div-072-B-6",
+          "type": "RETENTION",
+          "stem": "Según lo leído al principio, ¿cómo perdía agua el Mediterráneo?",
+          "options": [
+            "Perdía más agua por evaporación de la que recibía.",
+            "Perdía agua por filtración hacia el subsuelo marino.",
+            "Perdía más agua por descarga hacia el océano Índico.",
+            "Perdía agua porque los ríos corrían hacia fuera."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 670,
+          "sourceCharEnd": 770,
+          "answerableWithoutText": false,
+          "notes": "Evaporación mayor que el aporte de los ríos; los cebos inventan otras pérdidas."
+        },
+        {
+          "id": "div-072-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba el fragmento sobre el clima de la zona durante la crisis?",
+          "options": [
+            "Que no era más cálido que el clima de hoy.",
+            "Que no se explicaba nada de eso en el pasaje.",
+            "Que no cambió mientras el mar se evaporaba.",
+            "Que no era distinto del clima de otros mares."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no trata el clima; los cebos afirman algo concreto sobre él."
+        }
+      ]
+    }
+  ]
+}

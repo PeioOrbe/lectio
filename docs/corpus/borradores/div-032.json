@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-032",
+  "title": "Codificación Huffman: menos bits para lo que más se repite",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-032.md.",
+  "text": "Cuando guardamos un texto, el ordenador convierte cada letra en una cadena de ceros y unos llamados bits. Un reparto muy sencillo da a todas las letras cadenas de la misma longitud, como hace la codificación ASCII. Sin embargo, en un texto real unas letras aparecen mucho más a menudo que otras, y eso abre una posibilidad. La idea consiste en dar cadenas cortas a los símbolos frecuentes y cadenas largas a los que casi nunca salen. Un símbolo es cada pieza que se codifica, por ejemplo un carácter dentro de un archivo. Ese principio sostiene la codificación Huffman, un algoritmo, es decir, un procedimiento paso a paso, pensado para comprimir datos.\n\nSu autor, David Huffman, la ideó en 1951 cuando todavía era estudiante de doctorado en el MIT. Sus compañeros y él podían elegir entre un examen final o un trabajo de la asignatura Teoría de la Información. El profesor Fano propuso como condición del trabajo encontrar el código binario más eficiente posible. Un código binario es un sistema que representa cada símbolo mediante una combinación de ceros y unos. Huffman no logró demostrar qué código era el mejor, se rindió y empezó a estudiar para el examen. Cuando estudiaba, se le ocurrió usar árboles binarios de frecuencia ordenada y probó que eran el mejor método.\n\nAsí superó a su profesor, que había trabajado con Claude Shannon, inventor de la teoría de la información. Fano y Shannon buscaban un código parecido, y el suyo tenía fallos que Huffman corrigió en su mayoría. La clave de su solución fue construir el árbol de abajo arriba, en lugar de empezar por la cima. Un árbol, en este contexto, es un esquema de ramas que organiza los símbolos según su frecuencia. El resultado es un código prefijo: ninguna cadena de bits sirve de comienzo a la de otro símbolo. Los símbolos más comunes reciben así las cadenas de bits más cortas, y los raros reciben las más largas.\n\nEste método es el más eficiente de su tipo, porque ningún otro reparto de cadenas produce una salida media menor. Esa garantía exige que las frecuencias reales de los símbolos sean las que se emplearon al construir el código. Más tarde apareció un modo de lograrlo en tiempo lineal, siempre que los pesos estuvieran ordenados. Un peso es la probabilidad estimada, o un número proporcional a ella, de que aparezca cada símbolo. Con símbolos igual de probables, y en número potencia de dos, Huffman equivale a una codificación en bloque. Su nombre se usa tanto como sinónimo de código prefijo que a veces se aplica a códigos de otro origen.\n\nAun así, su optimalidad puede exagerarse, porque solo vale para una codificación que trata cada símbolo por separado. Dos métodos distintos, la codificación aritmética y la llamada LZW, suelen ofrecer una compresión mayor que la de Huffman. Ambos pueden agrupar cualquier cantidad de símbolos para codificarlos juntos, lo que los hace más eficientes. Además se adaptan, en general, a las estadísticas reales de los datos de entrada. La LZW resulta útil cuando las probabilidades no se conocen con precisión o varían mucho dentro del flujo de datos.\n\nPensemos ahora en lo que ocurre cuando se comprime un archivo de texto con el método de Huffman. Primero se estima la probabilidad de cada símbolo, y con esos pesos se construye la tabla de códigos. Esa tabla tiene códigos de longitud variable, de modo que cada símbolo ocupa más o menos bits según su frecuencia. Un carácter muy repetido gasta pocos bits cada vez que aparece, y uno raro gasta bastantes más. Como ya vimos, el código resultante es prefijo, y su salida media es la menor posible para esas frecuencias. En resumen, el método de Huffman reparte los bits con criterio: pocos para lo frecuente y muchos para lo raro.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-032-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué era Huffman cuando ideó su método?",
+          "options": [
+            "Un ingeniero de una gran empresa",
+            "Un investigador de un laboratorio militar",
+            "Un estudiante de doctorado en el MIT",
+            "Un ayudante de investigación de Shannon"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 655,
+          "sourceCharEnd": 749,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del autor y el MIT; los cebos son ocupaciones que el texto no le da."
+        },
+        {
+          "id": "div-032-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Un examen difícil obligó a cada estudiante a inventar un código nuevo cada curso",
+            "Dar cadenas de bits más cortas a lo que más se repite permite comprimir un texto",
+            "Cada símbolo debe recibir una cadena de bits de la misma longitud que los demás",
+            "Los árboles binarios sirven principalmente para ordenar los archivos de un ordenador"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Resume todo el texto; los cebos toman un episodio, lo contrario del método y un uso falso de los árboles."
+        },
+        {
+          "id": "div-032-A-3",
+          "type": "INFERENCE",
+          "stem": "Según el texto, ¿qué pasaría al comprimir símbolos que aparecieran con idéntica frecuencia?",
+          "options": [
+            "Que ganaría mucho más espacio que cuando unos símbolos abundan.",
+            "Que Huffman no podría construir ninguna tabla de códigos válida.",
+            "Que el árbol se construiría de arriba abajo en vez de al revés.",
+            "Que se comprimiría igual que con un código de longitud fija."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2313,
+          "sourceCharEnd": 2421,
+          "answerableWithoutText": false,
+          "notes": "Une la equivalencia con el bloque y el reparto de igual longitud del primer párrafo; los cebos contradicen el texto."
+        },
+        {
+          "id": "div-032-A-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿por qué es el método de Huffman el más eficiente de su tipo?",
+          "options": [
+            "Porque ninguna otra asignación de cadenas da una salida media menor.",
+            "Porque asigna cadenas de igual longitud a los símbolos más frecuentes.",
+            "Porque el árbol se construye desde la cima hacia las ramas finales.",
+            "Porque su tabla de códigos ocupa menos bits que el propio archivo."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1886,
+          "sourceCharEnd": 1999,
+          "answerableWithoutText": false,
+          "notes": "La causa la da la frase; los cebos contradicen el método o inventan otra razón."
+        },
+        {
+          "id": "div-032-A-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿cómo construyó Huffman el árbol de su solución?",
+          "options": [
+            "Desde la cima, repartiendo los símbolos",
+            "Empezando por abajo, en vez de por la cima",
+            "Uniendo ramas al azar hasta formar un árbol",
+            "Ordenando los símbolos por orden alfabético"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1487,
+          "sourceCharEnd": 1583,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la clave de la solución; los cebos describen otros modos falsos."
+        },
+        {
+          "id": "div-032-A-6",
+          "type": "RETENTION",
+          "stem": "¿Qué ejemplo de reparto con cadenas de igual longitud se citaba al empezar el texto?",
+          "options": [
+            "El código postal",
+            "El sistema decimal",
+            "La notación hexadecimal",
+            "La codificación ASCII"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 106,
+          "sourceCharEnd": 214,
+          "answerableWithoutText": false,
+          "notes": "Sale del primer párrafo; los cebos son otros sistemas que el texto no cita."
+        },
+        {
+          "id": "div-032-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta guardar la tabla de códigos junto al archivo comprimido?",
+          "options": [
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no es mayor que el tamaño del propio archivo.",
+            "Que no se guarda en un fichero aparte del texto.",
+            "Que no se reduce usando los pesos ordenados."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no trata el coste de guardar la tabla; los cebos afirman cosas concretas que no aparecen."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-032-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué condición puso el profesor Fano para el trabajo de clase?",
+          "options": [
+            "Probar que el árbol de Shannon era el mejor",
+            "Escribir un informe sobre las letras de un texto",
+            "Dar con el código binario más eficiente posible",
+            "Diseñar un código con cadenas de igual longitud"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 862,
+          "sourceCharEnd": 964,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la condición; los cebos son trabajos que Fano no pidió."
+        },
+        {
+          "id": "div-032-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el quinto párrafo dentro del texto?",
+          "options": [
+            "Cuenta cómo nació el método durante una clase de doctorado en el MIT en 1951",
+            "Explica por qué los pesos deben estar ordenados antes de construir el árbol",
+            "Define con detalle qué es un código prefijo y enumera los que existen hoy",
+            "Muestra que el método tiene límites frente a otras técnicas que comprimen más"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El quinto párrafo expone los límites frente a la aritmética y la LZW; los cebos describen otros párrafos o inventan funciones."
+        },
+        {
+          "id": "div-032-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce del texto sobre el código de Fano y Shannon?",
+          "options": [
+            "Que daba cadenas más largas a los símbolos frecuentes.",
+            "Que existía un código mejor que el suyo, el de Huffman.",
+            "Que Huffman lo copió casi por completo para su trabajo.",
+            "Que no podía aplicarse a ningún conjunto de símbolos."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1384,
+          "sourceCharEnd": 1486,
+          "answerableWithoutText": false,
+          "notes": "Combina los fallos corregidos con que el método de Huffman es el más eficiente de su tipo; los cebos son falsos."
+        },
+        {
+          "id": "div-032-B-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿qué permitió obtener el código en tiempo lineal?",
+          "options": [
+            "Que el alfabeto tuviera solo dos símbolos distintos.",
+            "Que el árbol se hiciera de la cima hacia abajo.",
+            "Que los pesos de los símbolos estuvieran ordenados.",
+            "Que los símbolos tuvieran un mismo peso entre sí."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2112,
+          "sourceCharEnd": 2212,
+          "answerableWithoutText": false,
+          "notes": "La condición la da la frase; los cebos proponen otras condiciones falsas."
+        },
+        {
+          "id": "div-032-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué dos métodos se citan como capaces de comprimir más que el de Huffman?",
+          "options": [
+            "La LZW y la codificación aritmética",
+            "El árbol binario y el código prefijo",
+            "La entropía y la codificación en bloque",
+            "Los árboles y el algoritmo de Fano"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2644,
+          "sourceCharEnd": 2766,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de los dos métodos; los cebos mezclan conceptos del texto que no son métodos superiores."
+        },
+        {
+          "id": "div-032-B-6",
+          "type": "RETENTION",
+          "stem": "¿Qué hizo Huffman al ver que no lograba demostrar cuál era el mejor código?",
+          "options": [
+            "Pidió ayuda a Shannon y siguió con el trabajo en casa",
+            "Dejó el trabajo y se puso a estudiar para el examen",
+            "Copió el código de su profesor y lo presentó como suyo",
+            "Eligió presentar un trabajo sobre la entropía de Shannon"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1067,
+          "sourceCharEnd": 1164,
+          "answerableWithoutText": false,
+          "notes": "Sale del segundo párrafo; los cebos son reacciones que el texto no cuenta."
+        },
+        {
+          "id": "div-032-B-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre la nota que recibió Huffman por su trabajo?",
+          "options": [
+            "Que no fue la nota más alta que consiguió el profesor Fano.",
+            "Que no llegó a superar la que sacó Claude Shannon antes.",
+            "Que el texto no mencionaba nada al respecto en absoluto.",
+            "Que no bajó de la mitad de los puntos del examen."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de ninguna nota; los cebos afirman datos concretos inexistentes."
+        }
+      ]
+    }
+  ]
+}

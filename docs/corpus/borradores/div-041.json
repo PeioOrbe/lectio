@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-041",
+  "title": "Una dirección para muchos equipos",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-041.md.",
+  "text": "Los datos de Internet viajan en paquetes que llevan escrita una dirección de origen y otra de destino. Esa dirección es la dirección IP, un número que identifica a cada equipo conectado a una red. Las direcciones del tipo IPv4 se están agotando, así que conviene conservar el espacio global que queda. La técnica llamada traducción de direcciones de red, conocida por las siglas NAT, ayuda a lograrlo. Consiste en cambiar la dirección que lleva el encabezado de cada paquete mientras pasa por un dispositivo enrutador. Gracias a ello, una sola dirección pública de una puerta de enlace sirve para una red privada completa. Originalmente se usó para no asignar una dirección nueva a cada equipo cuando una red se movía. Servía también al cambiar de proveedor de Internet, si el nuevo no podía enrutar las direcciones de la red.\n\nUna imagen sencilla es la de un recepcionista que atiende las llamadas de una oficina grande. Imagina que pides al recepcionista que no te pase ninguna llamada, salvo que tú lo solicites. Después dejas un mensaje a un posible cliente para que te devuelva la llamada. Avisas entonces al recepcionista de que esperas esa llamada y le pides que te la pase. El cliente marca el número principal de la oficina, que es el único que conoce. El recepcionista consulta una tabla de búsqueda y descubre qué extensión corresponde a tu despacho. Como sabe que habías pedido esa llamada, el recepcionista la reenvía a tu extensión interna.\n\nEn una red local típica, los equipos usan direcciones privadas, que pueden emplearse libremente dentro de esa red. El enrutador de la red tiene una dirección privada y otra pública, asignada por el proveedor de Internet. Cuando un paquete sale hacia Internet, el enrutador sustituye sobre la marcha su dirección de origen privada por la pública. Además apunta, de cada conexión que sigue abierta, a qué destino y a qué puerto se dirige. Cuando llega la respuesta, el enrutador usa esos datos guardados para saber a qué equipo interno debe entregarla. Para los usuarios externos, todo el tráfico de la red parece proceder de la misma dirección. Este mecanismo permite que muchos equipos privados salgan a Internet compartiendo una sola dirección pública.\n\nHay un problema: si dos equipos hablan con el mismo destino, la respuesta podría confundirse. Para evitarlo, el enrutador cambia también el número de puerto, que ayuda a distinguir cada conexión. La mayoría del tráfico de Internet son paquetes de dos protocolos, llamados TCP y UDP, que usan puertos. Así, la pareja formada por dirección y puerto del paquete de vuelta señala sin dudas al destino privado. Este tipo de traducción se conoce como NAPT, y es el más habitual de todos. Otros protocolos, como ICMP, no emplean puertos y requieren otras técnicas, pues se refieren a una conexión existente.\n\nExisten varias formas de aplicar la técnica, y la más simple traduce las direcciones una a una. En la NAT estática, una dirección privada corresponde siempre a la misma dirección pública. Así un servidor web puede tener dirección privada y, aun así, ser visible desde Internet. En la NAT dinámica, el enrutador guarda una tabla de direcciones públicas y elige una que nadie esté usando. Este método exige que cada equipo privado que quiera salir a Internet tenga asociada al menos una dirección pública. En ese caso, solo pueden salir a la vez tantos equipos como direcciones públicas se hayan contratado. La variante más usada es la de sobrecarga, que comparte una dirección y distingue a los equipos por el puerto.\n\nLa NAT dinámica añade seguridad, pues enmascara la configuración interna y dificulta que los equipos externos entren. La clase de cono completo es la menos segura, pues un atacante puede adivinar un puerto abierto. La NAT simétrica, en cambio, resulta la más difícil de usar, pues asigna un puerto distinto en cada comunicación. Se espera que, con la llegada de IPv6, deje de ser necesario compartir una dirección entre tantos equipos. Un enrutador cambia direcciones y puertos y recuerda cada conexión, y así muchos equipos comparten una dirección pública.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-041-A-1",
+          "type": "LITERAL",
+          "stem": "¿Quién asigna la dirección pública del enrutador de una red local típica?",
+          "options": [
+            "El fabricante del equipo",
+            "El servidor de la oficina",
+            "El proveedor de Internet",
+            "El dueño del dominio web"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1571,
+          "sourceCharEnd": 1676,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase del enrutador; los cebos nombran otras figuras que el texto no menciona como asignadoras."
+        },
+        {
+          "id": "div-041-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Cómo los proveedores de Internet reparten direcciones nuevas a cada cliente",
+            "Cómo un enrutador permite que muchos equipos compartan una dirección pública",
+            "Cómo las contraseñas protegen los paquetes que viajan por una red privada",
+            "Cómo los ordenadores eligen la velocidad de conexión más adecuada para cada uso"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto entero explica el reparto de una dirección pública; los cebos tratan temas ajenos."
+        },
+        {
+          "id": "div-041-A-3",
+          "type": "INFERENCE",
+          "stem": "En la comparación con la oficina, ¿qué papel haría en la red la tabla que consulta el recepcionista?",
+          "options": [
+            "Los datos guardados que dicen a quién entregar cada respuesta",
+            "El número de puerto que distingue a cada protocolo de red",
+            "La lista de proveedores que ofrecen direcciones públicas libres",
+            "La copia de seguridad que conserva los paquetes enviados"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1893,
+          "sourceCharEnd": 2006,
+          "answerableWithoutText": false,
+          "notes": "Se deduce uniendo la tabla del recepcionista con los datos de conexión que guarda el enrutador; los cebos asignan a la tabla funciones que el texto no le da. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-041-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué cambia el enrutador también el número de puerto?",
+          "options": [
+            "Para que los paquetes viajen más deprisa por toda Internet",
+            "Para que el proveedor cobre menos por cada conexión activa",
+            "Para que el equipo reciba una dirección pública distinta",
+            "Para que cada respuesta llegue sin ambigüedad a su destino"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2512,
+          "sourceCharEnd": 2616,
+          "answerableWithoutText": false,
+          "notes": "El puerto evita confundir respuestas; los cebos atribuyen otros efectos que el texto no da."
+        },
+        {
+          "id": "div-041-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué dirección elige el enrutador en la NAT dinámica?",
+          "options": [
+            "Una de la tabla que ningún otro equipo ocupa",
+            "La que usó el equipo en su última conexión",
+            "La más cercana al servidor de su proveedor",
+            "Una elegida al azar entre las privadas libres"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3091,
+          "sourceCharEnd": 3199,
+          "answerableWithoutText": false,
+          "notes": "Elige una pública libre de la tabla; los cebos inventan otros criterios."
+        },
+        {
+          "id": "div-041-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se explicaba para qué se usó originalmente la técnica. ¿Para qué era?",
+          "options": [
+            "Para ocultar el contenido de los mensajes a los atacantes de fuera",
+            "Para no asignar numeración nueva a los aparatos al trasladar la red",
+            "Para acelerar la velocidad de descarga de las páginas más usadas",
+            "Para sustituir al proveedor cuando dejaba de dar servicio a la red"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 623,
+          "sourceCharEnd": 718,
+          "answerableWithoutText": false,
+          "notes": "Se usó para no asignar direcciones nuevas al mover la red; los cebos dan usos ajenos."
+        },
+        {
+          "id": "div-041-A-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta contratar una dirección pública?",
+          "options": [
+            "Que no sale más caro que una dirección privada.",
+            "Que no se ha abaratado con el paso del tiempo.",
+            "Que no depende del proveedor que se haya elegido.",
+            "Que de eso no se decía nada en ningún momento."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto nunca habla de costes; los cebos afirman algo concreto sobre el mismo asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-041-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cómo se llaman los dos protocolos que forman casi todo el tráfico de Internet?",
+          "options": [
+            "Los llamados IPv4 e IPv6, que fijan rutas",
+            "Los llamados TCP y UDP, que usan puertos",
+            "Los llamados ICMP y DHCP, que dan puertos",
+            "Los llamados NAT y NAPT, que ocultan rutas"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2407,
+          "sourceCharEnd": 2511,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de los protocolos; los cebos nombran otras siglas del texto que no son esos protocolos."
+        },
+        {
+          "id": "div-041-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple en el texto el párrafo del recepcionista y la oficina?",
+          "options": [
+            "Presenta la queja de quienes critican el sistema de direcciones actual",
+            "Demuestra con cifras cuántos equipos pueden salir a la vez a Internet",
+            "Resume la historia de las oficinas que contrataron primero el servicio",
+            "Da una imagen cotidiana para entender cómo se reenvían las respuestas"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El párrafo es una analogía; los cebos le atribuyen funciones que no tiene."
+        },
+        {
+          "id": "div-041-B-3",
+          "type": "INFERENCE",
+          "stem": "Una red con muchos más equipos que direcciones públicas contratadas usa el método dinámico. ¿Qué cabe esperar?",
+          "options": [
+            "Solo una parte de los equipos puede salir a Internet a la vez",
+            "Los equipos que sobran reciben direcciones públicas nuevas gratis",
+            "El enrutador deja de traducir y entrega paquetes sin cambiarlos",
+            "Los equipos que sobran pasan a usar el protocolo IPv6 solos"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3200,
+          "sourceCharEnd": 3316,
+          "answerableWithoutText": false,
+          "notes": "Se deduce uniendo que cada equipo necesita una pública asociada con el límite de salidas simultáneas; los cebos no tienen apoyo en el texto. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-041-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la NAT dinámica aporta seguridad a una red?",
+          "options": [
+            "Porque cifra cada paquete con una clave única por equipo",
+            "Porque bloquea los paquetes que llevan puertos pares",
+            "Porque oculta la configuración interna a los externos",
+            "Porque apaga la red cuando detecta una visita externa"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3531,
+          "sourceCharEnd": 3648,
+          "answerableWithoutText": false,
+          "notes": "Enmascara la configuración interna; los cebos inventan otros mecanismos."
+        },
+        {
+          "id": "div-041-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué ventaja da la NAT estática a un servidor web?",
+          "options": [
+            "Cambiar de dirección pública en cada conexión nueva",
+            "Compartir una sola dirección con los demás servidores",
+            "Quedar oculto del resto de la red, sin dirección alguna",
+            "Seguir visible desde Internet con dirección privada"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3001,
+          "sourceCharEnd": 3090,
+          "answerableWithoutText": false,
+          "notes": "Sigue visible desde fuera; los cebos contradicen que la pública sea siempre la misma o que haya dirección."
+        },
+        {
+          "id": "div-041-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio se explicaba qué modifica la técnica en cada paquete. ¿Qué parte cambia?",
+          "options": [
+            "El mensaje escrito en su contenido",
+            "El número anotado en su encabezado",
+            "El tamaño fijado para su recorrido",
+            "La velocidad marcada en su interior"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 402,
+          "sourceCharEnd": 518,
+          "answerableWithoutText": false,
+          "notes": "Cambia lo anotado en el encabezado; los cebos nombran partes que no se tocan."
+        },
+        {
+          "id": "div-041-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué explicaba el texto sobre los pasos para programar la técnica en un enrutador concreto?",
+          "options": [
+            "Que el texto no decía nada sobre eso en absoluto.",
+            "Que no hacía falta cable nuevo para configurarla.",
+            "Que no se hacía desde un enrutador doméstico.",
+            "Que no exigía conocer las direcciones públicas."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no trata la configuración; los cebos afirman cosas concretas sobre ella."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-069",
+  "title": "Púlsar: el faro que gira",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-069.md.",
+  "text": "Un púlsar es una estrella de neutrones que gira muy deprisa y tiene un campo magnético muy fuerte. Desde la Tierra recibimos su emisión en forma de destellos muy breves que se repiten a intervalos regulares. El nombre viene del inglés pulsating star, que significa estrella pulsante, y describe bien ese latido constante. La pregunta es cómo un astro que simplemente da vueltas puede producir una señal tan puntual y ordenada. La respuesta combina varios ingredientes, que son la rotación veloz, el magnetismo y una desalineación entre ambos.\n\nUna estrella de neutrones puede girar sobre sí misma hasta varios cientos de veces cada segundo. A ese ritmo, un punto de su superficie llega a moverse a setenta mil kilómetros por segundo. Esa velocidad hace que la estrella se expanda en su ecuador, la franja central de su superficie. Su tamaño, sin embargo, es muy pequeño, pues apenas mide entre diez y veinte kilómetros de ancho. La fuerza centrífuga, que tiende a lanzar la materia hacia fuera, resulta enorme con una rotación tan rápida. Solo el potente campo gravitatorio, debido a la gran densidad de la estrella, evita que esta se despedace.\n\nAlrededor del centro giran protones y electrones de la superficie, y ese movimiento genera un campo magnético intensísimo. Junto con la densidad, ese campo acelera las partículas que llegan del exterior, como el gas o el polvo. Esas partículas describen espirales muy cerradas que las guían hacia los polos magnéticos de la estrella. De ahí que esas zonas sean de actividad muy intensa, y en ellas se produce la radiación del púlsar. Desde allí salen chorros de radiación, que pueden ser ondas de radio, rayos X o rayos gamma.\n\nPor razones aún poco claras, los polos magnéticos de muchas estrellas de neutrones no coinciden con el eje. El eje de rotación es la línea imaginaria en torno a la cual la estrella da sus vueltas. Como los haces no están alineados con ese eje, no apuntan siempre hacia el mismo lugar. En cambio, giran junto con la estrella, igual que el foco de luz de un faro. Un observador situado en la Tierra recibe el chorro solo cuando el polo magnético mira hacia nuestro planeta. Una milésima de segundo después, la rotación aparta el polo y el destello desaparece de nuestra vista. El destello vuelve cuando ese mismo polo regresa a apuntar hacia nosotros, es decir, una vez por cada giro.\n\nLo que llega a la Tierra es una sucesión de pulsos con un ritmo extraordinariamente exacto. El periodo es el tiempo que pasa entre un pulso y el siguiente, y se puede medir con gran precisión. Se ha llegado a medir el periodo de estos astros con una precisión de una parte en cien millones. Algunos púlsares de periodo extremadamente constante han servido incluso para calibrar relojes de precisión. Cuando la estrella disminuye su velocidad de rotación, el periodo de sus pulsos aumenta y los destellos se espacian más. El primer púlsar detectado tenía un periodo de algo más de un segundo, y lo captó un radiotelescopio. Fue en julio de 1967 cuando Jocelyn Bell y Antony Hewish registraron aquellas señales de radio breves y extremadamente regulares. Con señales tan regulares pensaron que habían contactado con una civilización extraterrestre y llamaron provisionalmente a la fuente hombrecitos verdes.\n\nTras una búsqueda rápida aparecieron tres púlsares más, que emitían en radio a frecuencias distintas. Entonces se concluyó que aquellos objetos eran fruto de fenómenos naturales y no de seres inteligentes. Hewish recibió en 1974 el Premio Nobel de Física por este descubrimiento y por su modelo teórico. Hoy se conocen más de tres mil doscientos púlsares, con periodos que van de un milisegundo a unos pocos segundos. El más famoso está en la Nebulosa del Cangrejo, donde astrónomos chinos y árabes registraron una supernova en 1054. Una supernova es la explosión de una estrella, y el púlsar de esa nebulosa es el remanente de aquella explosión. En resumen, la estrella parece un faro porque su haz gira con ella y nos alcanza una vez por vuelta.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-069-A-1",
+          "type": "LITERAL",
+          "stem": "¿Cuántas veces por segundo puede girar sobre sí misma una estrella de neutrones, según el texto?",
+          "options": [
+            "Hasta varios cientos de veces",
+            "Unas pocas decenas de veces",
+            "Un par de miles de veces",
+            "Menos de una vez por minuto"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 544,
+          "sourceCharEnd": 640,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase sobre el giro; los cebos dan otras frecuencias que el texto contradice."
+        },
+        {
+          "id": "div-069-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Los haces de radiación se mantienen fijos hacia un solo punto del cielo",
+            "Las estrellas de neutrones se despedazan por culpa de su rápido giro",
+            "El giro del astro hace que sus haces de radiación crucen la Tierra",
+            "Los púlsares se descubrieron al buscar civilizaciones extraterrestres"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume la explicación entera; los cebos contradicen el texto o toman un detalle suelto."
+        },
+        {
+          "id": "div-069-A-3",
+          "type": "INFERENCE",
+          "stem": "Imagina un púlsar visible desde la Tierra cuyos polos magnéticos coincidieran con el eje de giro. ¿Qué detectaríamos?",
+          "options": [
+            "Pulsos el doble de frecuentes que ahora",
+            "Una señal estable, sin pulsos periódicos",
+            "Pulsos con un periodo mucho más largo",
+            "Pulsos únicamente de rayos X, sin radio"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1872,
+          "sourceCharEnd": 1959,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que el parpadeo nace de la desalineación; los cebos suponen pulsos que sin ella no existirían."
+        },
+        {
+          "id": "div-069-A-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿por qué no se despedaza una estrella de neutrones pese a girar tan rápido?",
+          "options": [
+            "Porque su campo magnético frena el giro de la estrella",
+            "Porque la fuerza centrífuga se anula en el ecuador",
+            "Porque su pequeño tamaño reduce la velocidad del giro",
+            "Porque su potente campo gravitatorio la mantiene unida"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1039,
+          "sourceCharEnd": 1145,
+          "answerableWithoutText": false,
+          "notes": "La gravedad evita el despedazamiento; los cebos atribuyen el efecto a causas que el texto no da."
+        },
+        {
+          "id": "div-069-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué reconocimiento obtuvo Anthony Hewish en 1974?",
+          "options": [
+            "El Premio Nobel de Física",
+            "El Premio Nobel de Química",
+            "Un doctorado honoris causa",
+            "La medalla de un observatorio"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3472,
+          "sourceCharEnd": 3569,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del Nobel; los cebos cambian el premio."
+        },
+        {
+          "id": "div-069-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto, ¿qué característica define a un púlsar además de girar muy deprisa?",
+          "options": [
+            "Está formado por gas muy caliente",
+            "Tiene un tamaño mayor que el Sol",
+            "Posee un campo magnético intenso",
+            "Permanece inmóvil en el espacio"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 98,
+          "answerableWithoutText": false,
+          "notes": "Sale de la primera frase; los cebos contradicen lo que se dice de la estrella."
+        },
+        {
+          "id": "div-069-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre la distancia a la que se encuentra el púlsar más cercano a la Tierra?",
+          "options": [
+            "Que no se encuentra a menos de mil años luz de aquí.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no está dentro de nuestra propia galaxia.",
+            "Que no se ve a simple vista desde la Tierra."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto nunca habla de distancias; los cebos afirman algo concreto sobre ellas."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-069-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué tipo de instrumento hizo falta para captar las señales del primer púlsar?",
+          "options": [
+            "Un telescopio óptico",
+            "Un radiotelescopio",
+            "Un espectrómetro solar",
+            "Un detector infrarrojo"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2880,
+          "sourceCharEnd": 2981,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del primer púlsar; los cebos son otros instrumentos."
+        },
+        {
+          "id": "div-069-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué relación hay entre el cuarto párrafo y el quinto?",
+          "options": [
+            "El cuarto repite lo ya dicho y el quinto cambia de asunto",
+            "El cuarto plantea una duda que el quinto deja sin resolver",
+            "El cuarto describe un fallo y el quinto propone repararlo",
+            "El cuarto da el mecanismo y el quinto prueba su regularidad"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El cuarto explica el faro y el quinto la exactitud de los pulsos; los cebos inventan otras relaciones."
+        },
+        {
+          "id": "div-069-B-3",
+          "type": "INFERENCE",
+          "stem": "Un púlsar bien orientado completa muchas vueltas por segundo. ¿Qué número de destellos recibiríamos cada segundo?",
+          "options": [
+            "Dos por cada vuelta completa",
+            "Tantos como vueltas completa",
+            "Uno por cada dos vueltas",
+            "Ninguno, pues el haz es fijo"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2250,
+          "sourceCharEnd": 2357,
+          "answerableWithoutText": false,
+          "notes": "Se combina un destello por giro con el giro veloz; los cebos cambian esa proporción."
+        },
+        {
+          "id": "div-069-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué ocurre con el periodo de los pulsos cuando la estrella reduce su velocidad de giro?",
+          "options": [
+            "El periodo se acorta y los destellos se juntan",
+            "El periodo no cambia, pero el brillo disminuye",
+            "El periodo crece y los destellos se separan",
+            "El periodo se duplica y los destellos cesan"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2759,
+          "sourceCharEnd": 2879,
+          "answerableWithoutText": false,
+          "notes": "Sale de esa frase; los cebos invierten o inventan el efecto."
+        },
+        {
+          "id": "div-069-B-5",
+          "type": "DETAIL",
+          "stem": "¿Quiénes registraron la supernova vista donde hoy está la Nebulosa del Cangrejo?",
+          "options": [
+            "Astrónomos chinos y árabes",
+            "Astrónomos griegos y persas",
+            "Monjes medievales de Europa",
+            "Navegantes chinos y vikingos"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3684,
+          "sourceCharEnd": 3799,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del Cangrejo; los cebos cambian los pueblos."
+        },
+        {
+          "id": "div-069-B-6",
+          "type": "RETENTION",
+          "stem": "Según la parte inicial del texto, ¿cuánto mide aproximadamente una estrella de neutrones?",
+          "options": [
+            "Unos mil kilómetros de ancho",
+            "Entre cien y doscientos metros",
+            "Unos pocos cientos de kilómetros",
+            "Entre diez y veinte kilómetros"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 831,
+          "sourceCharEnd": 928,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del tamaño; los cebos dan otras medidas."
+        },
+        {
+          "id": "div-069-B-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el coste del radiotelescopio con que se detectó el primer púlsar?",
+          "options": [
+            "Que no costó más que un satélite de rayos X.",
+            "Que no lo pagó la universidad de Antony Hewish.",
+            "Que el texto no hablaba de eso en absoluto.",
+            "Que no se rebajó tras el hallazgo de 1967."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste; los cebos afirman algo concreto sobre él."
+        }
+      ]
+    }
+  ]
+}

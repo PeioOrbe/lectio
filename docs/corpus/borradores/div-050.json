@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-050",
+  "title": "Ransomware: el secuestro de los archivos",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-050.md.",
+  "text": "Un ransomware es un programa dañino que restringe el acceso a archivos del sistema y pide un rescate. El nombre une dos palabras inglesas: ransom, que significa rescate, y ware, una forma abreviada de software. En español también se le llama secuestro de datos, y se han propuesto otros nombres como programa de chantaje. Algunos tipos cifran los archivos, es decir, los transforman para que nadie pueda leerlos sin la clave correspondiente. Así el dispositivo queda inutilizable y el usuario se siente presionado a pagar el rescate.\n\nEl primer ataque conocido ocurrió a finales de la década de los ochenta y lo realizó Joseph Popp. Los ataques se popularizaron desde mediados de la década del 2010, aunque su uso creció internacionalmente en junio de 2013. La empresa McAfee señaló que en el primer trimestre de 2013 había detectado más de doscientos cincuenta mil tipos distintos. Al principio los delincuentes cobraban el pago mediante cuentas bancarias situadas en países considerados opacos. Como se podía rastrear al delincuente por ese camino, los atacantes pasaron a usar monedas virtuales sin rastro.\n\nExisten tres tipos de ransomware, y cada uno presiona a la víctima de un modo distinto. Los bloqueadores impiden usar el sistema entero, o simulan que lo hacen, y muestran un mensaje que pide el rescate. A veces el mensaje parece venir de una autoridad del gobierno y acusa a la víctima de tener contenido ilegal. En ese caso el mensaje exige dinero como multa para que la víctima evite entrar en la prisión. Los cifradores, en cambio, transforman el nombre o el contenido de los ficheros mediante una técnica llamada criptografía. Al principio empleaban criptografía simétrica, mientras que hoy suelen recurrir a la criptografía asimétrica. Un ejemplo es AIDS, el primero que cifró el nombre de los archivos con criptografía simétrica. Los híbridos combinan rasgos de los bloqueadores y de los cifradores, y CryptoLocker es un ejemplo de ellos.\n\nNormalmente el ransomware se transmite como un troyano, un programa que se disfraza de otra cosa, o como un gusano. Infecta el sistema, por ejemplo, con un archivo descargado o aprovechando una vulnerabilidad, que es un fallo del programa. El atacante esconde el código malicioso dentro de otro archivo o programa que resulte apetecible. Así se logra que el usuario haga clic y el programa entre en el ordenador. Los disfraces habituales son archivos adjuntos en correos, vídeos de páginas de dudoso origen y actualizaciones de sistemas. El camuflaje puede imitar incluso a programas que en principio parecen fiables, como Windows o Adobe Flash. Una vez dentro, el ransomware se activa y cifra los archivos del usuario con una clave determinada. Esa clave solo la conoce el creador, así que la víctima debe reclamarla pagando.\n\nDespués aparece un mensaje con la amenaza y el importe del rescate que hay que pagar. A veces la amenaza añade la dirección IP, el proveedor de Internet e incluso una foto de la cámara web. Reveton, distribuido desde 2012, mostraba un mensaje de una agencia de la ley del país de la víctima. Por ese funcionamiento recibió el apodo de policía troyano, porque alegaba actividades ilícitas del ordenador. En agosto de 2012 empezó a usar el logo del FBI para reclamar una fianza de doscientos dólares. En septiembre de 2013 apareció CryptoLocker, que generaba un par de claves de tipo RSA para cifrar los archivos. La clave privada quedaba en poder del atacante, que la entregaba si se pagaba dentro de tres días. Si el pago se retrasaba más de tres días, el precio subía a diez bitcoins, una moneda virtual. Esa cantidad equivalía, aproximadamente, a dos mil trescientos dólares de entonces, en noviembre de 2013.\n\nEn marzo de 2014 el programador argentino José Vildoza creó una herramienta gratuita para recuperar los archivos de las víctimas. Fue posible porque el ransomware guardaba las claves de cifrado en el propio equipo afectado. Cuando los autores se dieron cuenta del error, actualizaron el programa y lo rebautizaron como CryptoWall. En resumen, el atacante cifra los archivos y solo él guarda la clave que permite recuperarlos.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-050-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué usaba CryptoLocker para cifrar los archivos?",
+          "options": [
+            "Una sola clave de tipo simétrico",
+            "Un par de claves de tipo RSA",
+            "Una contraseña enviada por correo",
+            "Un código CAPTCHA de dos fases"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3285,
+          "sourceCharEnd": 3397,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de CryptoLocker; los cebos (clave simétrica, contraseña por correo, CAPTCHA) no aparecen como método de cifrado."
+        },
+        {
+          "id": "div-050-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Los programas dañinos suelen detectarse antes de cifrar los archivos",
+            "El ransomware solo afecta a grandes empresas y bancos de varios países",
+            "Quien controla la clave de los archivos puede exigir dinero a su dueño",
+            "Los atacantes han cobrado únicamente con cuentas bancarias rastreables"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume el mecanismo de todo el texto; los cebos contradicen el cifrado indetectable, las víctimas variadas y el paso a monedas virtuales."
+        },
+        {
+          "id": "div-050-A-3",
+          "type": "INFERENCE",
+          "stem": "Según el texto, ¿qué consecuencia tendría para el chantaje que la clave quedara guardada en el equipo de la víctima?",
+          "options": [
+            "Pierde su fuerza, porque la víctima podría recuperar lo cifrado sin pagar",
+            "Aumenta su fuerza, porque el atacante puede cobrar más dinero a cada víctima",
+            "Se mantiene igual, porque el cifrado depende solo de la dirección IP del equipo",
+            "Desaparece, porque el atacante deja de saber qué archivos ha cifrado en el equipo"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2704,
+          "sourceCharEnd": 2784,
+          "answerableWithoutText": false,
+          "notes": "Se deduce juntando que solo el creador conoce la clave con el error de CryptoWall; los cebos invierten la consecuencia."
+        },
+        {
+          "id": "div-050-A-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿por qué los atacantes abandonaron los pagos mediante cuentas bancarias?",
+          "options": [
+            "Porque los bancos empezaron a cobrar comisiones muy altas",
+            "Porque las víctimas se negaban a pagar con transferencias",
+            "Porque esas cuentas quedaron bloqueadas por el programa",
+            "Porque era posible seguir la pista del delincuente por ellas"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 997,
+          "sourceCharEnd": 1109,
+          "answerableWithoutText": false,
+          "notes": "La causa es el rastreo del delincuente; los cebos inventan comisiones, negativas de las víctimas o bloqueos."
+        },
+        {
+          "id": "div-050-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué cantidad exigía el mensaje que usaba el logo del FBI?",
+          "options": [
+            "Una multa de mil dólares en bitcoins",
+            "Una fianza de doscientos dólares",
+            "Una suma de quinientos euros",
+            "Una fianza de mil dólares"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3189,
+          "sourceCharEnd": 3284,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase del FBI; los cebos cambian la cantidad, la moneda o el tipo de pago."
+        },
+        {
+          "id": "div-050-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se hablaba del primer ataque conocido. ¿Quién lo realizó?",
+          "options": [
+            "Renato Marinho",
+            "José Vildoza",
+            "Joseph Popp",
+            "Evgeniy Bogachev"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 535,
+          "sourceCharEnd": 632,
+          "answerableWithoutText": false,
+          "notes": "Sale del segundo párrafo; los cebos son otras personas ligadas al ransomware, no al primer ataque."
+        },
+        {
+          "id": "div-050-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que costaba programar un ransomware?",
+          "options": [
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no salía más caro que otros programas dañinos.",
+            "Que no se había abaratado con el paso de los años.",
+            "Que no dependía del número de víctimas atacadas."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste de producir el programa; los cebos afirman algo concreto sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-050-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cuándo subía el precio que pedía CryptoLocker?",
+          "options": [
+            "Si la víctima abría el correo antes de tres días",
+            "Si la víctima pagaba con tarjeta y no con bitcoins",
+            "Si la víctima avisaba a la policía de su país",
+            "Si la víctima retrasaba el pago más de tres días"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3497,
+          "sourceCharEnd": 3591,
+          "answerableWithoutText": false,
+          "notes": "El aumento llegaba al retrasar el pago; los cebos hablan de abrir el correo, de la tarjeta o de avisar a la policía."
+        },
+        {
+          "id": "div-050-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el tercer párrafo respecto al resto del texto?",
+          "options": [
+            "Muestra que el rescate se puede exigir de más de una manera",
+            "Explica cómo se detiene el programa antes de cifrar los datos",
+            "Detalla qué víctimas pagaron más dinero a los atacantes en 2013",
+            "Presenta las herramientas gratuitas que recuperan archivos"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El tercer párrafo presenta bloqueadores, cifradores e híbridos; los cebos describen contenidos que no tiene."
+        },
+        {
+          "id": "div-050-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué pasaría con los archivos cifrados por CryptoLocker si la víctima ignorara el mensaje?",
+          "options": [
+            "Se descifrarían solos, porque el programa borraba la clave pasado el plazo",
+            "Pasarían a manos de la policía, porque el mensaje avisaba a una autoridad",
+            "Seguirían ilegibles, porque la clave solo estaba en poder del atacante",
+            "Quedarían guardados en una copia pública, porque la clave era conocida"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3398,
+          "sourceCharEnd": 3496,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que la clave privada solo la tenía el atacante; los cebos inventan descifrado solo, policía o copia pública."
+        },
+        {
+          "id": "div-050-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué recibió Reveton el apodo de policía troyano?",
+          "options": [
+            "Porque ocultaba el código dentro de un vídeo de moda",
+            "Porque fingía ser una agencia de la ley ante la víctima",
+            "Porque la policía lo había creado para investigar delitos",
+            "Porque actuaba solo contra los ordenadores de una comisaría"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2976,
+          "sourceCharEnd": 3077,
+          "answerableWithoutText": false,
+          "notes": "El apodo viene del mensaje de falsa agencia de la ley; los cebos hablan de vídeos, de la policía como creadora o de comisarías."
+        },
+        {
+          "id": "div-050-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué nacionalidad tenía el programador que creó una herramienta gratuita para recuperar archivos?",
+          "options": [
+            "Era un programador brasileño",
+            "Era un programador argentino",
+            "Era un programador ucraniano",
+            "Era un programador australiano"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3699,
+          "sourceCharEnd": 3828,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase de Vildoza; los cebos son otros países nombrados en torno al ransomware."
+        },
+        {
+          "id": "div-050-B-6",
+          "type": "RETENTION",
+          "stem": "En la parte inicial se explicaba el origen del nombre «ransomware». ¿Qué significa ransom en inglés?",
+          "options": [
+            "Rescate",
+            "Programa",
+            "Archivo",
+            "Clave"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 102,
+          "sourceCharEnd": 210,
+          "answerableWithoutText": false,
+          "notes": "Sale del primer párrafo; los cebos son otras palabras del tema con otro significado."
+        },
+        {
+          "id": "div-050-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué contaba el texto respecto a la edad de las víctimas?",
+          "options": [
+            "Que no eran jóvenes en su mayoría según el texto.",
+            "Que no superaban la edad de treinta años.",
+            "Que el pasaje no lo mencionaba en absoluto.",
+            "Que no eran mayores de cincuenta años en general."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice nada sobre la edad de las víctimas; los cebos afirman algo concreto sobre ella."
+        }
+      ]
+    }
+  ]
+}

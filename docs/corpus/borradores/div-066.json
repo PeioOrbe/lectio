@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-066",
+  "title": "Piezoelectricidad: cuando apretar un cristal da electricidad",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-066.md.",
+  "text": "Hay cristales capaces de convertir un apretón en electricidad, y a eso se le llama piezoelectricidad. El nombre viene de una palabra griega que significa estrujar o apretar, y describe bien lo que ocurre. Cuando se somete uno de estos cristales a tensiones mecánicas, su masa adquiere una polarización eléctrica. Eso significa que aparecen cargas eléctricas en la superficie y una diferencia de potencial entre sus caras. El fenómeno también funciona a la inversa, porque un campo eléctrico aplicado al cristal lo deforma. Así, el mismo material sirve para pasar de presión a electricidad y de electricidad a movimiento.\n\nPara que un material sea piezoeléctrico, debe carecer de centro de simetría en su estructura cristalina. Estos materiales pueden ser cristales naturales o sintéticos, y entre los primeros están el cuarzo y la turmalina. Existe un segundo grupo, el de los ferroeléctricos, entre los que figuran el tantalato de litio y la berlinita. Estos últimos son cerámicas o polímeros que ganan sus propiedades piezoeléctricas después de someterlos a una polarización. Entre las treinta y dos clases cristalinas, veintiuna carecen de ese centro de simetría. En veinte de ellas aparece la propiedad piezoeléctrica, aunque sea en mayor o menor medida. En los gases, en los líquidos y en los sólidos simétricos no existe ninguna piezoelectricidad.\n\nAl comprimir uno de estos cristales, los centros de gravedad de sus cargas eléctricas se separan. Esa separación afecta tanto a las cargas positivas como a las negativas que hay dentro de la masa. Como consecuencia, dentro de la masa surgen dipolos elementales, que son pequeños pares de cargas opuestas. Por influencia de ellos, en las superficies enfrentadas del cristal aparecen cargas de signo contrario. Si se presiona en los extremos del eje polar, los electrones fluyen hacia uno de ellos. Ese extremo adquiere una carga negativa, mientras que el extremo opuesto recibe una carga positiva.\n\nEsta propiedad fue observada por primera vez por Pierre y Jacques Curie en el año 1881. Ellos estudiaban entonces lo que le ocurre al cuarzo cuando se comprime con una fuerza externa. Al someterlo a esa compresión, las cargas de la materia se separan y se polariza. Esa polarización de la carga es la causa de que lleguen a saltar chispas en el cristal. Si las láminas de cristal son estrechas y de gran superficie, el voltaje alcanzado es mayor. Ese voltaje elevado es justamente el que hace falta para que la chispa llegue a saltar. Estas láminas estrechas se cortan de modo que el eje polar cruce perpendicularmente sus caras grandes. La intensidad de la corriente producida depende del área de la placa y de lo deprisa que varía la presión.\n\nLa propiedad inversa, en la que la electricidad produce movimiento, también tiene aplicaciones importantes. Una placa piezoeléctrica sometida a una tensión variable se comprime y se relaja, oscilando al ritmo de la señal eléctrica. Si esa placa vibra dentro de un líquido, comunica el movimiento al fluido y genera ultrasonidos. La primera aplicación práctica de esta propiedad fue el sonar, que usa la transformación de presión en corriente. Al final de la Primera Guerra Mundial se vio que un cuarzo sumergido captaba el sonido de los submarinos. En ese cuarzo se medían las corrientes generadas, y así se obtenía la dirección de procedencia del sonido. El sonar lleva una sonda piezoeléctrica que actúa como transductor, es decir, que cambia un tipo de señal en otro.\n\nLa sonda emite vibraciones que producen ondas ultrasónicas en el agua, siguiendo la dirección del eje polar. El emisor se mueve para recorrer el espacio con su onda y descubrir hacia dónde queda el obstáculo. El eco que vuelve golpea el cristal piezoeléctrico y produce en él una corriente eléctrica. Por último, la distancia a la que está el obstáculo se calcula con la teoría del efecto Doppler. Así, un mismo cristal sirve de altavoz y de oído, porque convierte electricidad en vibración y vibración en electricidad.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-066-A-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿qué le pasa a un cristal piezoeléctrico al aplicarle un campo eléctrico?",
+          "options": [
+            "Se vuelve mucho más resistente.",
+            "Se disuelve poco a poco en agua.",
+            "Cambia de forma bajo ese campo.",
+            "Se enfría hasta quedar inmóvil."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 422,
+          "sourceCharEnd": 522,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del fenómeno inverso: el campo deforma el cristal; los cebos inventan resistencia, disolución y enfriamiento."
+        },
+        {
+          "id": "div-066-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea central del texto?",
+          "options": [
+            "Ciertos cristales cambian presión por electricidad y al revés.",
+            "Los cristales de cuarzo sirven sobre todo para fabricar chispas.",
+            "El sonar apareció mucho antes que el estudio de los cristales.",
+            "Los líquidos son el mejor material piezoeléctrico que se conoce."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Recorre todo el texto la conversión en los dos sentidos; los cebos exageran la chispa, invierten la cronología del sonar o contradicen que los líquidos carecen de la propiedad."
+        },
+        {
+          "id": "div-066-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de cómo funciona la sonda del sonar?",
+          "options": [
+            "Que solo sirve para convertir electricidad en vibraciones.",
+            "Que funciona sin cristal, usando solo una corriente fija.",
+            "Que mide el eco gracias solo al efecto inverso de la placa.",
+            "Que aprovecha el efecto directo y también el efecto inverso."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2699,
+          "sourceCharEnd": 2806,
+          "answerableWithoutText": false,
+          "notes": "Emite con el efecto inverso y recibe el eco con el directo; cada cebo deja fuera una de las dos mitades o quita el cristal. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-066-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué llegan a saltar chispas en el cuarzo comprimido?",
+          "options": [
+            "Porque el cuarzo se calienta mucho al comprimirse.",
+            "Porque la carga del cuarzo se polariza al comprimirlo.",
+            "Porque el voltaje exterior rompe el cristal en trozos.",
+            "Porque el cristal absorbe aire y libera gas al apretarse."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2219,
+          "sourceCharEnd": 2306,
+          "answerableWithoutText": false,
+          "notes": "La causa es la polarización de la carga; los cebos ponen calor, rotura o gas, que el texto no da."
+        },
+        {
+          "id": "div-066-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cuántas de las clases cristalinas carecen de centro de simetría?",
+          "options": [
+            "Catorce de las treinta y dos.",
+            "Veintiuna de las treinta y dos.",
+            "Dieciséis de las treinta y dos.",
+            "Doce de las treinta y dos."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1078,
+          "sourceCharEnd": 1166,
+          "answerableWithoutText": false,
+          "notes": "El dato es veintiuna; los demás números son falsos."
+        },
+        {
+          "id": "div-066-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se explicaba de dónde viene el nombre del fenómeno. ¿Qué significa la palabra griega de la que procede?",
+          "options": [
+            "Girar o vibrar con rapidez.",
+            "Brillar o chispear con calma.",
+            "Calentar o enfriar con calma.",
+            "Estrujar o apretar con fuerza."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 102,
+          "sourceCharEnd": 204,
+          "answerableWithoutText": false,
+          "notes": "Sale de la segunda frase; los cebos dan verbos que no son el significado."
+        },
+        {
+          "id": "div-066-A-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta fabricar un cristal sintético?",
+          "options": [
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no sale más caro que un cristal natural.",
+            "Que no se ha abaratado con el paso de los años.",
+            "Que no depende del tamaño de las láminas usadas."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de costes; los cebos afirman algo concreto sobre el mismo asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-066-B-1",
+          "type": "LITERAL",
+          "stem": "Cuando el eco regresa a la sonda, ¿qué sucede en el cristal piezoeléctrico?",
+          "options": [
+            "Funde el cristal en pocos segundos.",
+            "Cambia la forma de toda la sonda.",
+            "Detiene el movimiento del emisor.",
+            "Genera en el cristal una corriente."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3680,
+          "sourceCharEnd": 3771,
+          "answerableWithoutText": false,
+          "notes": "El eco produce una corriente en el cristal; los cebos hablan de fundir, deformar o detener."
+        },
+        {
+          "id": "div-066-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué función cumplen los dos últimos párrafos dentro del conjunto del texto?",
+          "options": [
+            "Pone en duda lo contado antes sobre los cristales.",
+            "Ilustra con un aparato cómo se usan ambos efectos.",
+            "Sustituye la explicación del fenómeno por una lista.",
+            "Cuenta cómo se descubrió la propiedad por primera vez."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El sonar sirve de ejemplo real del efecto directo y del inverso; los cebos le dan un papel de duda, de lista o de descubrimiento, que no tiene."
+        },
+        {
+          "id": "div-066-B-3",
+          "type": "INFERENCE",
+          "stem": "Si se combina lo dicho sobre los estados de la materia con lo dicho sobre la sonda, ¿qué se desprende?",
+          "options": [
+            "Que la sonda no podría fabricarse con un líquido.",
+            "Que la sonda funciona mejor si el cristal es un gas.",
+            "Que solo los sólidos con simetría emiten ultrasonidos.",
+            "Que el cuarzo de la sonda debe ser gaseoso para vibrar."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1259,
+          "sourceCharEnd": 1353,
+          "answerableWithoutText": false,
+          "notes": "Los líquidos no son piezoeléctricos y la sonda lo es; los cebos suponen lo contrario. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-066-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué efecto tiene en una placa piezoeléctrica recibir una tensión variable?",
+          "options": [
+            "Se funde y se solidifica con cada señal.",
+            "Se descarga por completo y queda inerte.",
+            "Se comprime y se relaja siguiendo la señal.",
+            "Se pone rígida y bloquea el paso del sonido."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2807,
+          "sourceCharEnd": 2930,
+          "answerableWithoutText": false,
+          "notes": "La placa oscila al ritmo de la señal; los cebos inventan fusión, descarga o rigidez."
+        },
+        {
+          "id": "div-066-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué se sumergió en el agua para captar el sonido de los submarinos?",
+          "options": [
+            "Un trozo de berlinita.",
+            "Un trozo de tantalato.",
+            "Un trozo de cuarzo.",
+            "Un trozo de grafito."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3142,
+          "sourceCharEnd": 3247,
+          "answerableWithoutText": false,
+          "notes": "Fue un cuarzo; los cebos son otras sustancias que el texto no relaciona con esa prueba."
+        },
+        {
+          "id": "div-066-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se citaban dos cristales naturales. ¿Cuáles eran?",
+          "options": [
+            "El tantalato y la berlinita.",
+            "El cuarzo y la turmalina.",
+            "El diamante y la esmeralda.",
+            "El cobre y la porcelana."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 727,
+          "sourceCharEnd": 841,
+          "answerableWithoutText": false,
+          "notes": "Los naturales citados son cuarzo y turmalina; los cebos mezclan ferroeléctricos o materiales ajenos."
+        },
+        {
+          "id": "div-066-B-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Quién inventó el sonar, según el pasaje?",
+          "options": [
+            "Que el pasaje no decía nada al respecto.",
+            "Que no lo ideó un físico de aquella época.",
+            "Que no lo diseñó un equipo de varios países.",
+            "Que no lo costeó el gobierno de un solo país."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no menciona al inventor; los cebos afirman algo concreto sobre quién lo ideó o pagó."
+        }
+      ]
+    }
+  ]
+}

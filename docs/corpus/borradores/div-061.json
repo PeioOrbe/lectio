@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-061",
+  "title": "Tierras raras",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-061.md.",
+  "text": "Las tierras raras son diecisiete elementos químicos que reciben ese nombre común desde hace mucho tiempo. Forman el grupo el escandio, el itrio y los quince lantánidos, entre ellos el lantano, el cerio y el neodimio. El nombre sugiere escasez en la corteza terrestre, pero el cerio, el itrio y el neodimio son más abundantes. La rareza es otra: casi nunca se las halla puras, aunque existen yacimientos de varias de ellas por el planeta. La palabra tierra tiene también un origen antiguo, pues designaba algo que puede disolverse en ácido. En realidad, aquel término era una denominación vieja de los óxidos, que son compuestos de un elemento con oxígeno.\n\nSu historia empieza en 1787, cuando el teniente Carl Axel Arrhenius halló un mineral negro cerca de Ytterby. Esa villa queda a unos treinta kilómetros de Estocolmo, y el teniente llamó al hallazgo piedra pesada de Ytterby. Le llamó la atención su color y su gran densidad, aunque no conocía todavía su composición. En 1792 una muestra llegó al químico finlandés Johan Gadolin, que tenía fama de excelente analista. Gadolin encontró óxidos de silicio, aluminio y hierro, y además una parte importante de un óxido de un elemento desconocido. Aquel elemento nuevo acabó llamándose itrio, nombre que viene del lugar geográfico donde apareció el mineral.\n\nAlgo parecido ocurrió con otro mineral, que el barón Axel Fredrik Cronstedt halló en 1751 en un depósito minero. En 1803 Jöns Jacob Berzelius y Wilhelm Hisinger descubrieron en él un óxido desconocido, al que llamaron ceria. El nuevo elemento se llamó cerio, en recuerdo del planetoide Ceres, descubierto poco antes, en 1801. Los dos óxidos, itria y ceria, eran muy parecidos, y las técnicas de la época no permitían extraer sus metales. En 1830 Carl Mosander aisló el cerio con vapores de potasio y descubrió además, en pequeña cantidad, el óxido lantana. La didimia se creyó un elemento, pero cuarenta y cuatro años después se demostró que contenía dos óxidos.\n\nEn 1844 Mosander volvió sobre el mineral itria y vio que era un óxido bastante complejo. Además del óxido de itrio, las muestras contenían ceria, lantana, didmio y dos óxidos más, erbia y terbia. En 1860 se intercambiaron los nombres de erbia y terbia, y cada una pasó a llamarse como la otra. En 1878 Jean de Marignac obtuvo de la gadolinita un óxido nuevo, la iterbia. Al año siguiente, Lars Nilson separó de la iterbia otra tierra rara, la escandia, que debe su nombre a Escandinavia. Ese mismo año Per Cleve logró aislar tres fracciones de la erbia, y dos de ellas fueron holmia y thulia. Con técnicas nuevas Paul Émile Lecoq de Boisbaudran detectó en la didmia un óxido nuevo, la samaria.\n\nEn 1886 Lecoq aisló de la samaria otro óxido, la gadolinia, nombrada en honor a Johan Gadolin. En 1885 Karl von Welsbach separó de la didimia otros dos óxidos, la praseodimia y la neodimia. De ellos se identificaron el praseodimio y el neodimio, y con el tiempo se fueron completando los diecisiete elementos. En 1901 Demarçay aisló el europio de sales de samario y en 1907 Georges Urbain aisló el lutecio. El prometio se aisló de los subproductos de la fisión del uranio generados en un reactor nuclear de Tennessee. Tres científicos probaron su existencia en 1944, pero reivindicaron el descubrimiento hasta 1947, tras la Segunda Guerra Mundial.\n\nEsa historia muestra la dificultad de fondo: los óxidos de estos elementos se confundían, y cada separación pedía técnicas nuevas. Su química también es peculiar: los electrones que fijan sus propiedades están muy protegidos de las fuerzas externas. Por ello, las propiedades de cada elemento cambian muy poco de un compuesto a otro. Tienen usos concretos: el cerio forma parte de la mezcla de metales que da chispas en los encendedores. Compuestos de lantano se usan en resonancia magnética nuclear, y otros entran en lámparas de descarga. En suma, no son raras por escasez sino porque casi nunca se presentan puras y separarlas exigió mucho trabajo.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-061-A-1",
+          "type": "LITERAL",
+          "stem": "¿A qué distancia de Estocolmo queda la villa donde apareció el mineral negro?",
+          "options": [
+            "A unos trescientos kilómetros",
+            "A unos cuarenta kilómetros",
+            "A unos treinta kilómetros",
+            "A unos doce kilómetros"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 766,
+          "sourceCharEnd": 879,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la villa; los cebos cambian la cifra por otras que el texto no da."
+        },
+        {
+          "id": "div-061-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "La dificultad viene de separarlos y aislarlos, no de que falten en la corteza.",
+            "La dificultad viene de que la mayoría solo se halla en meteoritos y asteroides.",
+            "La dificultad viene de que se descubrieron en un solo país y en un mismo año.",
+            "La dificultad viene de que el cerio y el itrio se agotaron en la corteza."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Recorre el texto la separación difícil de los óxidos; los cebos inventan meteoritos, un solo país o agotamiento, que el texto contradice."
+        },
+        {
+          "id": "div-061-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce del texto sobre el praseodimio y el neodimio antes de 1885?",
+          "options": [
+            "Que ya se conocían por separado, aunque nadie había estudiado sus usos.",
+            "Que estaban mezclados en la didimia, creída entonces un solo elemento.",
+            "Que formaban parte de la gadolinita y se extraían con vapores de potasio.",
+            "Que se obtenían del mineral de Bastnäs con un análisis químico previo."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2762,
+          "sourceCharEnd": 2856,
+          "answerableWithoutText": false,
+          "notes": "Se combina que la didimia se creyó un elemento y que luego se separaron dos óxidos de ella; los cebos contradicen el texto."
+        },
+        {
+          "id": "div-061-A-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿por qué no se pudieron extraer al principio los metales de la itria y la ceria?",
+          "options": [
+            "Porque el ácido necesario no se conocía y los óxidos se perdían al hervirlos.",
+            "Porque los mineros ocultaban los depósitos y nadie podía analizar muestras.",
+            "Porque cada óxido aparecía solo en un país y faltaban muestras para comparar.",
+            "Porque los óxidos eran muy similares y las técnicas de entonces no bastaban."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1634,
+          "sourceCharEnd": 1745,
+          "answerableWithoutText": false,
+          "notes": "Lo dice la frase de los dos óxidos parecidos; los cebos inventan otras causas."
+        },
+        {
+          "id": "div-061-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué usó Carl Mosander en 1830 para aislar el cerio?",
+          "options": [
+            "Vapores de potasio",
+            "Vapores de mercurio",
+            "Vapores de azufre",
+            "Vapores de cloro"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1746,
+          "sourceCharEnd": 1864,
+          "answerableWithoutText": false,
+          "notes": "Potasio sale de la frase de 1830; los otros vapores no aparecen."
+        },
+        {
+          "id": "div-061-A-6",
+          "type": "RETENTION",
+          "stem": "¿Qué designaba originalmente la palabra tierra, según se explicaba al comienzo?",
+          "options": [
+            "Algo que flota sobre el agua marina.",
+            "Algo que puede disolverse en ácido.",
+            "Algo que se trabaja con el martillo.",
+            "Algo que se enciende con una chispa."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 438,
+          "sourceCharEnd": 539,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del primer párrafo; los cebos son propiedades inventadas."
+        },
+        {
+          "id": "div-061-A-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta separar hoy estos elementos?",
+          "options": [
+            "Que no sale más caro que otros procesos mineros.",
+            "Que no se ha abaratado con las técnicas nuevas.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no depende de la pureza del mineral hallado."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste actual; los cebos afirman algo concreto sobre el coste."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-061-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué químico finlandés recibió en 1792 una muestra del mineral negro?",
+          "options": [
+            "Carl Mosander",
+            "Johan Gadolin",
+            "Lars Nilson",
+            "Jean de Marignac"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 972,
+          "sourceCharEnd": 1071,
+          "answerableWithoutText": false,
+          "notes": "Lo dice la frase de 1792; los otros nombres son de otros químicos del texto."
+        },
+        {
+          "id": "div-061-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el primer párrafo respecto al resto del texto?",
+          "options": [
+            "Resume los usos industriales que se explican con detalle en los párrafos finales.",
+            "Presenta a los descubridores cuyos nombres se repetirán después en la lista final.",
+            "Describe el reactor nuclear donde se obtuvo la mayoría de estos elementos.",
+            "Plantea una aparente contradicción que los párrafos siguientes van resolviendo."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El primer párrafo opone el nombre a la abundancia y los demás lo explican; los cebos le atribuyen contenidos que no tiene."
+        },
+        {
+          "id": "div-061-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce al comparar el año en que se halló el mineral de Bastnäs con el de su estudio?",
+          "options": [
+            "Que pasó más de medio siglo entre conocer el mineral y descubrir su óxido.",
+            "Que pasaron apenas dos años entre conocer el mineral y descubrir su óxido.",
+            "Que el óxido se descubrió antes de que se conociera el mineral que lo contenía.",
+            "Que pasó casi un siglo entre conocer el mineral y descubrir su óxido."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1308,
+          "sourceCharEnd": 1420,
+          "answerableWithoutText": false,
+          "notes": "De 1751 a 1803 hay cincuenta y dos años; los cebos cambian el intervalo o el orden."
+        },
+        {
+          "id": "div-061-B-4",
+          "type": "CAUSAL",
+          "stem": "Según el texto, ¿por qué cambian tan poco las propiedades de cada elemento entre compuestos?",
+          "options": [
+            "Porque el medio que los rodea apenas cambia entre compuestos distintos.",
+            "Porque la mayoría de ellos forma óxidos con aluminio y silicio por igual.",
+            "Porque los electrones que las determinan quedan resguardados del exterior.",
+            "Porque los ácidos disuelven sus óxidos antes de que puedan reaccionar."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3447,
+          "sourceCharEnd": 3565,
+          "answerableWithoutText": false,
+          "notes": "La causa es la protección de los electrones; los cebos inventan otras causas."
+        },
+        {
+          "id": "div-061-B-5",
+          "type": "DETAIL",
+          "stem": "¿De qué se aisló el prometio, según el texto?",
+          "options": [
+            "De residuos de la combustión del carbón",
+            "De fragmentos de meteoritos caídos antes",
+            "De subproductos de la fisión del uranio",
+            "De sales de samario muy bien purificadas"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3074,
+          "sourceCharEnd": 3184,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del prometio; las sales de samario son del europio y los demás se inventan."
+        },
+        {
+          "id": "div-061-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo se enumeraba el grupo: ¿cuántos lantánidos lo componen junto al escandio y al itrio?",
+          "options": [
+            "Quince elementos",
+            "Trece elementos",
+            "Doce elementos",
+            "Once elementos"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 106,
+          "sourceCharEnd": 216,
+          "answerableWithoutText": false,
+          "notes": "Lo dice la segunda frase del texto; los cebos cambian la cifra."
+        },
+        {
+          "id": "div-061-B-7",
+          "type": "CAUSAL",
+          "trap": true,
+          "stem": "¿Qué afirmaba el pasaje sobre el país que domina hoy su extracción?",
+          "options": [
+            "Que no lo controla un solo país del continente asiático actual.",
+            "Que el pasaje no afirmaba nada al respecto en ningún momento.",
+            "Que no se reparte entre los tres países que más producen hoy.",
+            "Que no depende de los yacimientos que se explotan en Suecia."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no menciona quién domina la extracción; los cebos afirman algo concreto sobre ello."
+        }
+      ]
+    }
+  ]
+}

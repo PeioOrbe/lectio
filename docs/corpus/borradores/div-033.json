@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-033",
+  "title": "Por qué ningún programa puede decidir si otro terminará",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-033.md.",
+  "text": "Todo programa que se ejecuta puede acabar tras un número finito de pasos o puede seguir trabajando sin terminar nunca. En la práctica, ese segundo caso se nota cuando un programa se queda trabado o entra en un bucle infinito. Un bucle infinito es una secuencia de instrucciones que se repite una y otra vez sin llegar a un final. Por eso sería muy útil disponer de un programa capaz de avisarnos de antemano de cuáles terminarán. Esa pregunta recibe el nombre de problema de la parada, también llamado problema de la detención. Su respuesta es sorprendente, porque se puede demostrar que semejante programa universal no puede existir.\n\nAlan Turing publicó en 1936 un famoso artículo donde demostró que ninguna máquina puede resolver ese problema. Turing trabajaba con las llamadas máquinas de Turing, un modelo teórico que representa lo que un programa puede calcular. Con ese modelo, el enunciado pide decidir si una máquina termina al recibir una palabra como dato de entrada. Se dice entonces que el problema es indecidible, es decir, que ninguna máquina de Turing logra resolverlo. Los textos también lo llaman no computable o no recursivo, dos nombres que expresan la misma idea. Conviene precisar desde ahora qué afirma exactamente este resultado, porque la sabiduría popular lo interpreta con frecuencia mal.\n\nMucha gente cree que nunca se puede demostrar que un programa termina, pero esa creencia es falsa. Lo que se afirma es otra cosa: no existe una manera automática de saberlo para todos los programas posibles. Para un programa concreto sí puede haber una prueba, y construirla es un paso obligatorio para demostrar su correctitud. Ese procedimiento no es automático, aunque existen heurísticas, que son trucos prácticos, que ayudan a encontrar esas pruebas. El área que estudia cómo construir pruebas de forma sistemática se llama Análisis de Terminación. Ejecutar un programa con unas entradas tampoco prueba que siempre termine, solo que en esa ocasión terminó.\n\nPara mostrar que el problema no tiene solución se emplea un argumento diagonal de Cantor, presentado aquí con términos modernos. Primero se supone lo contrario: que existe un programa llamado Termina que sí resuelve el problema. Termina recibe el código de otro programa y sus datos, y tras unas operaciones responde verdadero o falso. Responde verdadero si el programa analizado termina y falso si el programa analizado nunca termina. Con Termina como pieza interna, se construye otro programa mayor al que se bautiza Diagonal, en honor a Cantor. Diagonal recibe el código de un programa y consulta a Termina qué ocurre cuando ese programa recibe su propio código. Esto no tiene nada de raro, pues hay programas, como los compiladores, que pueden recibirse a sí mismos como entrada.\n\nEntonces Diagonal hace justo lo contrario de lo que Termina predice para el programa examinado. Si Termina indica que el programa examinado termina, Diagonal entra en un ciclo infinito y se queda dando vueltas. Si Termina indica que ese programa nunca termina, Diagonal acaba su trabajo sin ningún problema. Como el código analizado puede ser el de cualquier programa, también puede ser el del propio Diagonal. En ese caso Diagonal termina cuando se examina a sí mismo si y solo si ese mismo Diagonal no termina. Esa conclusión es una paradoja, pues habría una instrucción que termina siempre y cuando no termine. Un resultado así es absurdo, y de ahí se concluye que el programa Termina no puede existir.\n\nLos libros de texto suelen contar la misma demostración con máquinas de Turing en lugar de programas. Allí aparece además una máquina Copia, que duplica la cadena recibida y deja dos copias idénticas en su cinta. Es posible construir tanto Copia como Diagonal, de modo que la única pieza imposible resulta ser Termina. Esto es una reducción al absurdo, que consiste en suponer algo y llegar a una contradicción. Por ese camino, la clave de la prueba está en que la supuesta máquina Termina no puede existir. En resumen, ninguna máquina de Turing puede decidir si cualquier otra se detendrá, porque suponerlo conduce a una contradicción.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-033-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué estudia el área llamada Análisis de Terminación?",
+          "options": [
+            "Cómo acelerar la ejecución de los programas",
+            "Cómo construir pruebas de forma sistemática",
+            "Cómo traducir programas a lenguajes distintos",
+            "Cómo escribir programas con menos código"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1773,
+          "sourceCharEnd": 1870,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del área; los cebos son tareas de otras áreas que el texto no atribuye a ese estudio."
+        },
+        {
+          "id": "div-033-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre el texto entero?",
+          "options": [
+            "Ningún programa puede decidir de antemano si otro acabará",
+            "Cada programa con bucle infinito se detecta al ejecutarlo",
+            "Probar que un programa termina es imposible en la práctica",
+            "Las máquinas de Turing resuelven la parada con heurísticas"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume todo el texto; los cebos contradicen que no hay método automático, que sí hay pruebas concretas y que las heurísticas no resuelven el caso general."
+        },
+        {
+          "id": "div-033-A-3",
+          "type": "INFERENCE",
+          "stem": "Si alguien ejecuta un programa varias veces y en cada ocasión termina, ¿qué cabe deducir según el texto?",
+          "options": [
+            "Que ya queda demostrado que terminará con otras entradas",
+            "Que el programa carece de bucles infinitos en su código",
+            "Que no queda probado, aunque otra prueba sí podría lograrlo",
+            "Que Termina confirma que ese programa acaba con otros datos"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1871,
+          "sourceCharEnd": 1978,
+          "answerableWithoutText": false,
+          "notes": "Combina que ejecutar no prueba y que para un programa concreto sí puede haber prueba; los cebos dan por probado lo que no lo está o usan un programa Termina que no existe."
+        },
+        {
+          "id": "div-033-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se concluye que Termina no puede existir?",
+          "options": [
+            "Porque ocuparía demasiada memoria en una máquina",
+            "Porque Cantor probó que sus pasos son infinitos",
+            "Porque Diagonal tardaría demasiado en terminar",
+            "Porque suponerlo lleva a un resultado absurdo"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3379,
+          "sourceCharEnd": 3470,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la causa de la frase; los cebos inventan razones de memoria, de Cantor o de tiempo que el texto no da."
+        },
+        {
+          "id": "div-033-A-5",
+          "type": "DETAIL",
+          "stem": "¿Qué ejemplo de programas que pueden recibirse a sí mismos como entrada menciona el texto?",
+          "options": [
+            "Los compiladores",
+            "Los procesadores",
+            "Los controladores",
+            "Los transistores"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2646,
+          "sourceCharEnd": 2763,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase; los cebos son piezas de equipos que no son programas."
+        },
+        {
+          "id": "div-033-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se describía qué es un bucle infinito. ¿Cómo se describía?",
+          "options": [
+            "Un error que impide compilar el programa al inicio",
+            "Instrucciones que se repiten sin llegar a un final",
+            "Una orden que borra los datos tras cada ejecución",
+            "Una pausa fija que espera la respuesta del usuario"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 226,
+          "sourceCharEnd": 329,
+          "answerableWithoutText": false,
+          "notes": "Sale de la tercera frase; los cebos describen errores, borrados o pausas que el texto no menciona."
+        },
+        {
+          "id": "div-033-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre la memoria que necesita Diagonal para ejecutarse?",
+          "options": [
+            "Que no excede la memoria que gasta la máquina",
+            "Que no crece cuando el programa es más largo",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no depende de los datos que Diagonal reciba"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de la memoria de Diagonal; los cebos afirman cosas concretas sobre ella."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-033-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué hace la máquina Copia con la cadena que recibe?",
+          "options": [
+            "La borra y deja la cinta totalmente vacía",
+            "La traduce y la guarda en un archivo nuevo",
+            "La invierte y deja el resultado en la cinta",
+            "La duplica y deja dos copias en su cinta"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3574,
+          "sourceCharEnd": 3684,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de Copia; los cebos le atribuyen borrar, traducir o invertir."
+        },
+        {
+          "id": "div-033-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el tercer párrafo, el de las pruebas para programas concretos, dentro del texto?",
+          "options": [
+            "Prepara la demostración fijando los términos que se usarán",
+            "Aclara qué no afirma el resultado, para evitar un malentendido",
+            "Relata la vida de Turing y cómo llegó a publicar su artículo",
+            "Ofrece una solución práctica que sustituye a la demostración"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El párrafo corrige la creencia popular sobre lo que dice el resultado; los cebos le dan funciones que no tiene."
+        },
+        {
+          "id": "div-033-B-3",
+          "type": "INFERENCE",
+          "stem": "Un programador asegura que su programa decide la parada de los programas posibles. ¿Qué cabe deducir del texto?",
+          "options": [
+            "Que su afirmación es falsa, pues lleva a una contradicción",
+            "Que acierta porque las heurísticas bastan para lograrlo",
+            "Que solo fallaría con programas que se analizan a sí mismos",
+            "Que ha usado una máquina de Turing más rápida que las demás"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1416,
+          "sourceCharEnd": 1524,
+          "answerableWithoutText": false,
+          "notes": "Combina que no hay método automático general con que suponerlo lleva al absurdo; los cebos suponen que sí es posible o que solo falla en un caso. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-033-B-4",
+          "type": "CAUSAL",
+          "stem": "Cuando Termina indica que el programa examinado termina, ¿qué hace Diagonal a continuación?",
+          "options": [
+            "Diagonal acaba de inmediato sin ningún problema",
+            "Diagonal duplica la cadena y la envía a Copia",
+            "Diagonal se queda atrapado en un ciclo infinito",
+            "Diagonal borra el código de Termina de la memoria"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2861,
+          "sourceCharEnd": 2975,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del efecto; el primer cebo es lo que ocurre en el caso contrario y los otros son acciones inventadas."
+        },
+        {
+          "id": "div-033-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué clase de argumento se emplea para mostrar que el problema no tiene solución?",
+          "options": [
+            "Un argumento diagonal, como el de Cantor",
+            "Un argumento estadístico con pocas pruebas",
+            "Un argumento geométrico sobre las cintas",
+            "Un argumento experimental con pocos casos"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1980,
+          "sourceCharEnd": 2108,
+          "answerableWithoutText": false,
+          "notes": "Dato de la frase; los cebos nombran otras clases de argumento."
+        },
+        {
+          "id": "div-033-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se planteaba una utilidad deseable. ¿Cuál era?",
+          "options": [
+            "Un compilador que reduzca el tamaño de los programas",
+            "Un programa que repare bucles infinitos al detectarlos",
+            "Una máquina que convierta los programas en palabras",
+            "Un programa que avise de antemano de cuáles acabarán"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 330,
+          "sourceCharEnd": 429,
+          "answerableWithoutText": false,
+          "notes": "Sale de la cuarta frase; los cebos proponen utilidades que el texto no menciona."
+        },
+        {
+          "id": "div-033-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué indicaba el texto sobre el lenguaje de programación con que se escribe Termina?",
+          "options": [
+            "Que el texto no mencionaba nada sobre eso.",
+            "Que no era un lenguaje de los más usados",
+            "Que no se escribía en un lenguaje compilado",
+            "Que no era el mismo lenguaje que usa Diagonal"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice en qué lenguaje se escribe Termina; los cebos afirman algo concreto sobre él."
+        }
+      ]
+    }
+  ]
+}

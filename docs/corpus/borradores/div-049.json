@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-049",
+  "title": "Honeypot: el cebo que vigila",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-049.md.",
+  "text": "Un honeypot es un sistema colocado en una red para que alguien intente atacarlo y se pueda detectar ese ataque. Su nombre significa en inglés tarro de miel, y se usa para algo tentador que resulta ser una trampa. También se le llama sistema trampa o señuelo, y forma parte de las herramientas de la seguridad informática. La idea central es que funcione como un señuelo invisible para quien ataca, sin que este lo note. Así se puede notar el ataque antes de que alcance a otros sistemas críticos, que son los realmente importantes. Además distrae a los atacantes de la información y las máquinas más valiosas de la red real.\n\nUn honeypot puede tener varios objetivos, desde avisar de que existe un ataque hasta obtener datos sin interferir. Otros están pensados para frenar el avance del atacante, y de ese modo proteger el resto del sistema. Los de baja interacción se usan sobre todo como medida de seguridad y consumen relativamente pocos recursos. Simulan solo los servicios que los atacantes piden con frecuencia y por eso hace falta menos código. Los de alta interacción imitan sistemas de producción con muchos servicios, así que el atacante pierde allí su tiempo. Estos últimos reúnen mucha más información que los de baja interacción, y se emplean con fines de investigación.\n\nLos honeypots pueden ser físicos o virtuales, y el físico es una máquina real con su propia dirección de red. Esta modalidad se usa poco porque comprar máquinas nuevas, mantenerlas y configurar equipos especializados resulta caro y complicado. El honeypot virtual, en cambio, permite simular equipos de distintos sistemas operativos dentro de la red, y es más frecuente. Con máquinas virtuales, varios honeypots caben en una sola máquina física, y sin ellas cada uno exigiría su propio ordenador. Si uno de ellos resulta comprometido, se puede restaurar más rápidamente cuando funciona sobre una máquina virtual. Según su finalidad, el de investigación busca reunir toda la información posible sobre los atacantes, dándoles acceso.\n\nEl de producción, en cambio, protege a las compañías que lo preparan y mejora sus sistemas de seguridad. Cuando el sistema atacable forma toda una red de computadoras dedicadas solo a esa tarea, se llama honeynet. Dos o más honeypots en una red forman una red trampa, útil para vigilar redes grandes o diversas. La idea de la red de miel nació en 1999, cuando Lance Spitzner, que fundó el Proyecto Honeynet, dio a conocer un artículo. El proyecto investiga las herramientas, tácticas y motivos de los criminales informáticos mediante redes de honeypots. Una granja de miel, además, es una colección centralizada de honeypots y de herramientas de análisis.\n\nFred Cohen creó Deception Toolkit, un programa que se disfraza de servicio de red vulnerable. Cuando el atacante intenta penetrar, el programa simula el agujero de seguridad, pero no le deja ganar el control. Mientras tanto registra su actividad y recoge datos sobre el tipo de ataque y la dirección del atacante. Hay también honeypots contra el spam, que imitan servidores de correo abiertos para identificar a los presuntos spammers. Otros, los de malware, detectan programas dañinos aprovechando las vías por las que estos se copian y atacan. Una de esas vías son las unidades flash USB, que se revisan con facilidad en busca de modificaciones.\n\nExiste también la detección de honeypots, pensada para descubrirlos usando rasgos únicos de cada trampa. Por eso muchos usan un conjunto mayor de rasgos únicos, y tener muchas versiones algo distintas puede ayudar. Cohen defiende incluso que cada sistema con su honeypot tenga un puerto de engaño que los adversarios usen para detectarlo. Él cree que dejar a propósito ese puerto a la vista podría disuadir a los adversarios. En 2006, la BBC midió cuántos ataques recibe un ordenador típico, y en una primera fase solo los registró. De media, cada quince minutos llegaba spam, y cada hora llegaban ataques más serios, como gusanos informáticos. En la segunda fase se dejó entrar el adware y el spyware, y un ordenador doméstico habría quedado inservible. Así, un honeypot expone un sistema vulnerable para detectar ataques y proteger los sistemas importantes.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-049-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué reproducen los honeypots de baja interacción?",
+          "options": [
+            "Los servicios que más piden los empleados",
+            "Los servicios de un sistema de producción",
+            "Los servicios que más piden quienes atacan",
+            "Los servicios que más ignoran los atacantes"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 952,
+          "sourceCharEnd": 1052,
+          "answerableWithoutText": false,
+          "notes": "S10: los servicios que piden los atacantes; los cebos cambian quién los pide o hablan de producción, que es la alta interacción."
+        },
+        {
+          "id": "div-049-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Exponer un sistema vulnerable sirve para vigilar ataques",
+            "Ocultar la red real sirve para impedir los ataques externos",
+            "Gastar dinero en máquinas sirve para fabricar ataques",
+            "Registrar usuarios legítimos sirve para vender sus datos"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Todo el texto trata del señuelo que se deja a la vista para detectar y estudiar ataques; los cebos invierten su fin."
+        },
+        {
+          "id": "div-049-A-3",
+          "type": "INFERENCE",
+          "stem": "Si una empresa quiere muchos honeypots con poco gasto, ¿qué le conviene más?",
+          "options": [
+            "Comprar una máquina real nueva para cada honeypot",
+            "Configurar equipos especializados para cada señuelo",
+            "Mantener un ordenador físico propio por cada señuelo",
+            "Alojarlos como máquinas virtuales en pocos equipos"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1286,
+          "sourceCharEnd": 1395,
+          "answerableWithoutText": false,
+          "notes": "Se combina que lo físico es caro con que varios virtuales caben en una máquina; los cebos son la vía cara. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-049-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se usa poco la modalidad física de honeypot?",
+          "options": [
+            "Porque sus datos se pierden al restaurarlo con rapidez",
+            "Porque conseguir y mantener máquinas nuevas sale caro",
+            "Porque los atacantes lo descubren con mucha facilidad",
+            "Porque simula pocos servicios y registra poco código"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1396,
+          "sourceCharEnd": 1529,
+          "answerableWithoutText": false,
+          "notes": "S14 da el coste y la complicación; los cebos inventan otras causas."
+        },
+        {
+          "id": "div-049-A-5",
+          "type": "DETAIL",
+          "stem": "¿Quién era Lance Spitzner según el texto?",
+          "options": [
+            "Inventor de Deception Toolkit",
+            "Periodista en la BBC en 2006",
+            "Fundador del Proyecto Honeynet",
+            "Autor de la fábula Las moscas"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2331,
+          "sourceCharEnd": 2453,
+          "answerableWithoutText": false,
+          "notes": "S22 lo llama fundador del Proyecto Honeynet; los cebos le atribuyen otros papeles."
+        },
+        {
+          "id": "div-049-A-6",
+          "type": "RETENTION",
+          "stem": "Al empezar el texto se explicaba el nombre del sistema. ¿Qué significa en inglés honeypot?",
+          "options": [
+            "Un pequeño tarro de miel",
+            "Un cesto lleno de abejas",
+            "Una jaula de cristal fino",
+            "Un frasco de veneno raro"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 112,
+          "sourceCharEnd": 212,
+          "answerableWithoutText": false,
+          "notes": "S2 da tarro de miel; los cebos son otros recipientes."
+        },
+        {
+          "id": "div-049-A-7",
+          "type": "INFERENCE",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre la edad de quienes caen en un honeypot?",
+          "options": [
+            "Que no es menor que la de los programadores.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no baja cuando el sistema es más complejo.",
+            "Que no coincide con la de los administradores."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de la edad de los atacantes; los cebos afirman algo concreto sobre ella."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-049-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué debería tener, según Cohen, cada sistema que ejecuta su honeypot?",
+          "options": [
+            "Una clave de acceso para que la usen los rivales",
+            "Un puerto de engaño para que lo vean los rivales",
+            "Un registro de ataques para que lo lean los rivales",
+            "Un servidor de correo para que lo vean los rivales"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3540,
+          "sourceCharEnd": 3663,
+          "answerableWithoutText": false,
+          "notes": "S33 pide un puerto de engaño; los cebos cambian el elemento."
+        },
+        {
+          "id": "div-049-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el estudio de la BBC en el texto?",
+          "options": [
+            "Prueba que los honeypots frenan los ataques de gusanos",
+            "Explica cómo se construye una red de miel completa",
+            "Sustituye a los honeypots por programas de detección",
+            "Muestra con datos cuántos ataques recibe un ordenador real"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El estudio aporta cifras de ataques reales a un ordenador; los cebos le dan funciones que no tiene."
+        },
+        {
+          "id": "div-049-B-3",
+          "type": "INFERENCE",
+          "stem": "Un laboratorio quiere reunir muchos datos sobre atacantes sin comprar muchos equipos físicos. ¿Qué honeypot le encaja mejor?",
+          "options": [
+            "Uno de alta interacción sobre máquinas virtuales",
+            "Uno de baja interacción sobre máquinas virtuales",
+            "Uno de baja interacción sobre un ordenador físico",
+            "Uno que simule solo los servicios más pedidos"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1899,
+          "sourceCharEnd": 2017,
+          "answerableWithoutText": false,
+          "notes": "Alta interacción reúne más información y las máquinas virtuales ahorran equipos; los cebos son de baja interacción. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-049-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué ventaja tiene un honeypot sobre máquina virtual si lo atacan con éxito?",
+          "options": [
+            "Se puede ocultar en menos tiempo que uno físico",
+            "Se debe reemplazar con más coste que uno físico",
+            "Se puede restaurar en menos tiempo que uno físico",
+            "Se pierde por completo, igual que uno físico"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1783,
+          "sourceCharEnd": 1898,
+          "answerableWithoutText": false,
+          "notes": "S17 da la restauración rápida; los cebos la cambian por otros efectos."
+        },
+        {
+          "id": "div-049-B-5",
+          "type": "DETAIL",
+          "stem": "En la prueba de la BBC, ¿con qué frecuencia media llegaba spam?",
+          "options": [
+            "Cada treinta minutos",
+            "Cada quince minutos",
+            "Cada cinco minutos",
+            "Cada cuatro horas"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3858,
+          "sourceCharEnd": 3969,
+          "answerableWithoutText": false,
+          "notes": "S36 dice cada quince minutos; los cebos cambian el intervalo."
+        },
+        {
+          "id": "div-049-B-6",
+          "type": "RETENTION",
+          "stem": "Según el comienzo del texto, ¿de qué se distrae a quien ataca?",
+          "options": [
+            "De las máquinas y datos más valiosos de la red real",
+            "De las máquinas y datos más antiguos de la red real",
+            "De las máquinas y datos más lentos de la red real",
+            "De las máquinas y datos más públicos de la red real"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 532,
+          "sourceCharEnd": 624,
+          "answerableWithoutText": false,
+          "notes": "S6 habla de lo más valioso; los cebos cambian el adjetivo."
+        },
+        {
+          "id": "div-049-B-7",
+          "type": "INFERENCE",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el contenido completo del artículo de Spitzner?",
+          "options": [
+            "Que no estaba escrito en inglés, sino en alemán antiguo.",
+            "Que no apareció en 1999, sino años después de la BBC.",
+            "Que el texto no decía nada al respecto en ningún momento.",
+            "Que no trataba de redes, sino solo de programas sueltos."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto solo dice que Spitzner publicó un artículo; nada de su contenido."
+        }
+      ]
+    }
+  ]
+}

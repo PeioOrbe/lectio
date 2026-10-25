@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-076",
+  "title": "Cómo reduce el JPEG el tamaño de una imagen",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-076.md.",
+  "text": "El nombre JPEG viene de un comité de expertos que creó un estándar para comprimir y codificar imágenes fijas. Hoy es uno de los formatos más utilizados para guardar fotografías en cámaras digitales y en la World Wide Web. El comité nació de la fusión de varias agrupaciones que querían compartir su experiencia en la digitalización de imágenes. La ISO ya había iniciado sus investigaciones en este campo en abril de 1983, tres años antes. Sus archivos suelen llevar la extensión jpg y las variantes del formato a menudo se llaman todas JPEG.\n\nPara reducir el tamaño de las imágenes, el formato utiliza habitualmente un algoritmo de compresión con pérdida. Eso quiere decir que, al abrir la imagen, no se obtiene exactamente la misma que existía antes de comprimirla. Existen variantes del estándar que comprimen sin perder datos, pero el formato habitual sí sacrifica algo de información. Esa compresión resulta poco conveniente con textos, líneas o bordes muy definidos, pero sirve con áreas grandes de color sólido. Otra característica del formato es que permite ajustar con flexibilidad cuánto se comprime la imagen. Si el grado de compresión es muy alto, el archivo queda pequeño, pero la calidad baja de forma significativa.\n\nCon una tasa de compresión baja, la imagen se parece mucho a la original, aunque el archivo ocupa más. Hay además un efecto acumulativo, porque cada vez que se comprime una imagen ya comprimida se pierde más calidad. Quien recomprime una y otra vez la misma imagen acumula pérdidas adicionales de calidad. Otra limitación es que el formato estándar no gestiona el canal alfa, que define la opacidad de cada píxel. Como consecuencia, el formato estándar no puede manejar transparencias, a diferencia de otros como el PNG. Existen, eso sí, otras opciones del estándar, aunque se usan poco y esta explicación describe solo un método habitual.\n\nEl algoritmo se apoya en dos fenómenos visuales del ojo humano, y el primero se refiere al color. El ojo es mucho más sensible a los cambios de brillo, llamados luminancia, que a los cambios de color. La información de color se llama crominancia, y el ojo la capta con menos claridad que el brillo. El segundo es que se notan más los pequeños cambios de brillo en zonas homogéneas que en zonas muy variables. Un ejemplo de zonas con mucha variación son los bordes de los cuerpos de los objetos.\n\nEl primer paso consiste en convertir la imagen desde su modelo de color RGB a otro llamado YCbCr. El modelo RGB describe cada color mediante tres canales, que son el rojo, el verde y el azul. En el nuevo modelo, la componente Y guarda la luminancia, es decir, la imagen en escala de grises. Las otras dos componentes, llamadas Cb y Cr, guardan la crominancia, o sea, la información de color. Durante esta fase casi no se pierde información, y el redondeo solo añade un margen de error imperceptible. Después llega el submuestreo, una opción que reduce la información del color pero deja intacta la del brillo.\n\nEsto se hace porque el ojo capta peor el color, así que perderlo en parte pasa casi inadvertido. Una variante reduce el color a la mitad en horizontal, mientras el brillo conserva toda su resolución. Otro método, muy usado, reduce el color a la cuarta parte, dividiéndolo a la mitad en horizontal y en vertical. Si la imagen original estaba en blanco y negro, puede eliminarse por completo la información de color. A continuación cada componente se divide en pequeños bloques de ocho por ocho píxeles, que se procesan casi por separado. Procesarlos así disminuye notablemente el tiempo de cálculo, aunque con mucha compresión aparece una típica formación cuadriculada. Cada bloque se convierte luego al dominio de la frecuencia mediante la transformación discreta de coseno, llamada DCT. El siguiente proceso es restar ciento veintiocho a cada valor para que los números queden en torno al cero. Así, el formato JPEG consigue archivos pequeños porque aprovecha cómo ve el ojo y descarta lo que menos se nota.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-076-A-1",
+          "type": "LITERAL",
+          "stem": "¿Cuándo había iniciado la ISO sus investigaciones en este campo?",
+          "options": [
+            "En abril de 1979",
+            "En abril de 1983",
+            "En octubre de 1983",
+            "En marzo de 1991"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 345,
+          "sourceCharEnd": 438,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase de la ISO; los cebos cambian el mes o el año."
+        },
+        {
+          "id": "div-076-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea principal del texto?",
+          "options": [
+            "Reduce el archivo descartando información que el ojo percibe menos.",
+            "Reduce el archivo agrupando colores iguales sin descartar ningún dato.",
+            "Reduce el archivo guardando cada bloque tal cual, sin perder calidad.",
+            "Reduce el archivo ocultando las partes de la imagen que son oscuras."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto entero explica una compresión con pérdida basada en la visión; los cebos niegan la pérdida o inventan otro método."
+        },
+        {
+          "id": "div-076-A-3",
+          "type": "INFERENCE",
+          "stem": "Alguien guarda en JPEG una captura con texto pequeño y la vuelve a guardar varias veces. ¿Qué es lo más probable?",
+          "options": [
+            "Que el texto se vea igual de nítido que en la primera copia guardada.",
+            "Que la imagen gane transparencia en las zonas donde hay letras.",
+            "Que las letras acaben peor definidas que tras el primer guardado.",
+            "Que solo cambie el color y las letras queden totalmente intactas."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1872,
+          "sourceCharEnd": 1969,
+          "answerableWithoutText": false,
+          "notes": "Combina que la compresión con pérdida no conviene con textos y líneas definidos y que la pérdida es acumulativa; los cebos niegan la pérdida, inventan transparencia o la limitan al color. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-076-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el formato estándar no admite transparencias?",
+          "options": [
+            "Porque comprime el color más que el brillo y borra las zonas claras.",
+            "Porque convierte la imagen a escala de grises antes de guardarla.",
+            "Porque descarta los bordes de los objetos al dividir en bloques.",
+            "Porque no gestiona el canal alfa, que indica cuánto deja ver un píxel."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1537,
+          "sourceCharEnd": 1644,
+          "answerableWithoutText": false,
+          "notes": "La causa es que no gestiona el canal alfa; los cebos atribuyen la falta de transparencia a procesos que el texto describe con otro fin."
+        },
+        {
+          "id": "div-076-A-5",
+          "type": "DETAIL",
+          "stem": "¿En cuántas direcciones se reduce a la mitad el color en el método que lo deja en la cuarta parte?",
+          "options": [
+            "En dos, la horizontal y la vertical.",
+            "Solo en la horizontal, igual que antes.",
+            "Solo en la vertical, no en la otra.",
+            "En tres, sumando la profundidad."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3179,
+          "sourceCharEnd": 3290,
+          "answerableWithoutText": false,
+          "notes": "El método de la cuarta parte actúa en horizontal y en vertical; solo en la horizontal es la variante de la mitad y los otros cebos no aparecen."
+        },
+        {
+          "id": "div-076-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se hablaba de las agrupaciones que formaron el comité. ¿Qué querían compartir?",
+          "options": [
+            "Los programas que habían escrito para editar fotografías.",
+            "Lo que sabían sobre pasar las imágenes al mundo digital.",
+            "Las cámaras que habían construido para tomar fotografías.",
+            "Los archivos de vídeo que ya almacenaban en sus equipos."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 222,
+          "sourceCharEnd": 344,
+          "answerableWithoutText": false,
+          "notes": "Querían compartir su experiencia en digitalizar imágenes; los cebos inventan programas, cámaras o vídeo."
+        },
+        {
+          "id": "div-076-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta el programa que comprime las imágenes?",
+          "options": [
+            "Que no sale más caro que otros programas del mercado.",
+            "Que no se ha abaratado con el paso de los años.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no depende del tamaño de cada imagen guardada."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de costes; los cebos afirman algo concreto sobre el precio que el texto no dice."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-076-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cómo se llaman las dos componentes que guardan la información de color?",
+          "options": [
+            "Las componentes llamadas Cb y Cr.",
+            "Las componentes llamadas R y G.",
+            "Las componentes llamadas Y y Cb.",
+            "Las componentes llamadas R y Cr."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2659,
+          "sourceCharEnd": 2759,
+          "answerableWithoutText": false,
+          "notes": "Cb y Cr guardan la crominancia; R y G son canales de RGB e Y es la luminancia."
+        },
+        {
+          "id": "div-076-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple, dentro del texto, el párrafo que habla de lo que el ojo nota mejor o peor?",
+          "options": [
+            "Presenta las variantes del estándar que no pierden ningún dato.",
+            "Explica cómo se consigue la transparencia en el formato estándar.",
+            "Cuenta cómo nació el comité que creó el estándar de compresión.",
+            "Justifica por qué el formato puede descartar cierta información."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Ese párrafo da la base visual de la compresión con pérdida; los cebos describen otros párrafos o temas."
+        },
+        {
+          "id": "div-076-B-3",
+          "type": "INFERENCE",
+          "stem": "Una diseñadora quiere guardar un logotipo con letras finas y fondo transparente. ¿Qué le ocurriría si usa JPEG estándar?",
+          "options": [
+            "Conservaría la transparencia, pero el color saldría muy pálido.",
+            "Perdería la transparencia y las letras podrían salir dañadas.",
+            "Ganaría transparencia, porque el formato comprime los bordes.",
+            "Las letras saldrían intactas y el fondo quedaría transparente."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1645,
+          "sourceCharEnd": 1751,
+          "answerableWithoutText": false,
+          "notes": "Une que el formato estándar no maneja transparencias con que no conviene con líneas y bordes definidos; los cebos niegan alguna de las dos. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-076-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué ventaja trae procesar la imagen en pequeños bloques casi independientes?",
+          "options": [
+            "Que la imagen conserva mejor los colores originales.",
+            "Que el archivo admite transparencias en cada bloque.",
+            "Que el cálculo exige menos tiempo para el equipo.",
+            "Que los bordes de los objetos quedan más definidos."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3516,
+          "sourceCharEnd": 3647,
+          "answerableWithoutText": false,
+          "notes": "El efecto es menos tiempo de cálculo; los cebos atribuyen a los bloques color, transparencia o bordes."
+        },
+        {
+          "id": "div-076-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué número se resta a cada valor del bloque en el siguiente proceso?",
+          "options": [
+            "Ciento veintiocho, para acercarlos al cero.",
+            "Dieciséis, para que ninguno baje de cero.",
+            "Doscientos treinta y cinco, que es el máximo.",
+            "Doscientos cuarenta, para igualar el brillo."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3767,
+          "sourceCharEnd": 3874,
+          "answerableWithoutText": false,
+          "notes": "Se resta ciento veintiocho; los cebos usan otras cifras que no se restan."
+        },
+        {
+          "id": "div-076-B-6",
+          "type": "RETENTION",
+          "stem": "Según el comienzo del texto, ¿dónde se usa el formato además de en las cámaras digitales?",
+          "options": [
+            "En las emisiones de televisión analógica de Europa.",
+            "En los primeros equipos con los que trabajó la ISO.",
+            "En los archivos de sonido que graban las emisoras.",
+            "En la World Wide Web, donde se guardan fotografías."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 110,
+          "sourceCharEnd": 221,
+          "answerableWithoutText": false,
+          "notes": "Se usa en cámaras digitales y en la World Wide Web; los cebos inventan televisión, equipos de la ISO o sonido."
+        },
+        {
+          "id": "div-076-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba el texto sobre la primera cámara que guardó imágenes en este formato?",
+          "options": [
+            "Que no fue una cámara hecha por el comité de expertos.",
+            "Que no se hablaba de eso en ningún pasaje del texto.",
+            "Que no salió antes de las investigaciones de la ISO.",
+            "Que no guardaba las fotos con el modelo de color RGB."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no menciona ninguna primera cámara; los cebos afirman datos concretos sobre ella."
+        }
+      ]
+    }
+  ]
+}

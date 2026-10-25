@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-031",
+  "title": "Unicode: un número para cada carácter",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-031.md.",
+  "text": "Los esquemas de codificación anteriores tenían límites de tamaño y se llevaban mal con los entornos que mezclan varios idiomas. Unicode nació para sustituirlos y dar a todos los idiomas un mismo sistema común de representación de caracteres. Se trata de un estándar de codificación, es decir, un acuerdo que asigna a cada carácter un identificador numérico. Su nombre procede de tres objetivos que persigue, que son la universalidad, la uniformidad y la unicidad. Con ese diseño se facilita tratar, transmitir y mostrar por pantalla textos de numerosos idiomas y disciplinas técnicas. Incluso caben los textos clásicos de lenguas muertas, que también forman parte de su campo de trabajo.\n\nLa pieza central es el punto de código, un número que identifica a cada carácter dentro del estándar. Además de ese número, cada carácter lleva un nombre y datos como su sistema de escritura, categoría y direccionalidad. El estándar los describe de forma abstracta y deja tamaño, fuente y estilo a procesadores de texto y navegadores web. Un carácter es el elemento más pequeño de un sistema de escritura que tiene significado propio. Letras, signos de puntuación, ideogramas y caracteres silábicos conviven en la misma lista y se tratan de forma equivalente. Por eso se pueden mezclar en un mismo texto sin marcas ni caracteres de control que avisen del cambio.\n\nTodos esos números salen de un espacio de códigos que ofrece más de un millón de posiciones posibles. Los puntos de código se escriben en notación hexadecimal precedidos por la letra U y un signo más. Si el número tiene menos de cuatro dígitos, se completa con ceros hasta llegar a cuatro. Por comodidad, el espacio se reparte en grandes grupos llamados planos, y estos se subdividen en áreas y bloques. Los caracteres se agrupan por alfabeto o sistema de escritura, de modo que los emparentados quedan cerca en las tablas. Todo este conjunto de datos forma la base de datos de caracteres, que añade orientación, mayúsculas y reglas de combinación.\n\nEl estándar abarca los alfabetos que se usan hoy, como el latino, y también escrituras históricas ya extintas. Entre estas últimas figuran el cuneiforme y el rúnico, que se emplean con fines académicos. No todo son letras, porque también hay símbolos musicales y matemáticos, flechas, iconos y fichas de juegos como el dominó. Una de sus versiones reúne más de ciento cincuenta y nueve mil caracteres y la cifra sigue aumentando. Los signos diacríticos pueden existir como caracteres individuales que se combinan con otros caracteres base. También existen versiones ya hechas de la mayoría de las letras con signo, como las vocales acentuadas del español.\n\nPor eso un mismo carácter puede representarse de varias maneras, ya sea precompuesto o combinando piezas. Los caracteres precompuestos se proporcionan para mantener la compatibilidad con las codificaciones anteriores a Unicode. Cuando varias secuencias representan lo mismo, el estándar no elige una como correcta, sino que las considera equivalentes. Para comparar esas cadenas se obtienen formas normalizadas, usando la equivalencia canónica o la de compatibilidad. Los ideogramas de Asia oriental, llamados popularmente caracteres chinos, se denominan ideogramas han dentro del estándar. Nacieron en China y otras culturas próximas los adaptaron, aunque Japón, Corea y Vietnam crearon además escrituras propias. Las diferencias entre países se tratan como variantes de un mismo carácter abstracto, resultado de aplicar otro tipo de letra.\n\nUn grupo de trabajo llamado Ideographic Rapporteur Group se encarga de desarrollar ese repertorio de ideogramas. Como siguen apareciendo ideogramas nuevos, se admite que la tarea de incluirlos nunca terminará del todo. Para cubrir los huecos existen las secuencias de descripción ideográfica, que representan un símbolo ausente mediante piezas más pequeñas. Esas piezas son a su vez ideogramas, de modo que la totalidad de ellos puede descomponerse así. Sin embargo, si un símbolo ya tiene versión codificada, el estándar manda usar siempre esa versión. El inconveniente es que no existe descomposición canónica, y por eso buscar u ordenar texto puede fallar. Así, Unicode logra reunir en un solo texto alfabetos, ideogramas y símbolos gracias a un número único para cada carácter.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-031-A-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿qué es un carácter?",
+          "options": [
+            "La letra más grande de un alfabeto, con forma fija y propia",
+            "La unidad mínima de una escritura que posee significado",
+            "El dibujo exacto de cada letra en una tipografía fija",
+            "Cada palabra completa que aparece en un diccionario"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1028,
+          "sourceCharEnd": 1123,
+          "answerableWithoutText": false,
+          "notes": "La correcta parafrasea la frase; los cebos confunden carácter con letra grande, con el dibujo (que deja al software) o con palabra."
+        },
+        {
+          "id": "div-031-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Cada idioma necesita su propio estándar para evitar los errores",
+            "Las máquinas antiguas dibujaban cada letra con una fuente propia",
+            "Un número para cada carácter permite mezclar escrituras distintas",
+            "Las lenguas muertas se excluyen de forma deliberada del estándar"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume el texto entero; los cebos lo contradicen (un solo estándar, la fuente la decide el software, las lenguas muertas sí caben)."
+        },
+        {
+          "id": "div-031-A-3",
+          "type": "INFERENCE",
+          "stem": "Si dos países dibujan un mismo ideograma con trazos algo distintos, ¿qué se deduce?",
+          "options": [
+            "Que solo hay un carácter y la fuente elige cada trazo",
+            "Que hay dos códigos y cada país tiene el suyo propio",
+            "Que el segundo ideograma es un error y debe corregirse",
+            "Que el estándar elige solo la forma usada en el país mayor"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3375,
+          "sourceCharEnd": 3501,
+          "answerableWithoutText": false,
+          "notes": "Combina la descripción abstracta del carácter con las variantes nacionales; los cebos suponen códigos distintos, error o preferencia por un país."
+        },
+        {
+          "id": "div-031-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué existen los caracteres precompuestos?",
+          "options": [
+            "Para que los programas dibujen el acento con mayor rapidez",
+            "Para que cada idioma use un alfabeto totalmente separado",
+            "Para reducir el espacio de códigos hasta la mitad actual",
+            "Para seguir siendo compatible con codificaciones previas"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2766,
+          "sourceCharEnd": 2887,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase; los cebos inventan rapidez, alfabetos separados o recorte del espacio."
+        },
+        {
+          "id": "div-031-A-5",
+          "type": "DETAIL",
+          "stem": "¿Con qué fin se emplean el cuneiforme y el rúnico dentro del estándar?",
+          "options": [
+            "Con fines académicos, por tratarse de escrituras extintas",
+            "Con fines comerciales, por ser las más usadas en la red",
+            "Con fines militares, porque sirven para cifrar mensajes",
+            "Con fines publicitarios, como adorno visual en los menús"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2114,
+          "sourceCharEnd": 2205,
+          "answerableWithoutText": false,
+          "notes": "La correcta recoge el fin académico; los demás fines son inventados."
+        },
+        {
+          "id": "div-031-A-6",
+          "type": "RETENTION",
+          "stem": "¿De dónde procede el nombre del estándar?",
+          "options": [
+            "De la ciudad donde se reunió por primera vez el comité técnico",
+            "De los tres objetivos de universalidad, uniformidad y unicidad",
+            "De la unión de tres empresas fundadoras de la informática",
+            "Del número de idiomas que logró reunir en su primera tabla"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 358,
+          "sourceCharEnd": 463,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale del primer párrafo; los cebos dan orígenes que el texto no sostiene."
+        },
+        {
+          "id": "div-031-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el precio de consultar las tablas oficiales?",
+          "options": [
+            "Que no sale más caro para las empresas pequeñas.",
+            "Que no se ha abaratado con las nuevas versiones.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no depende de la editorial que lo publica."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del precio de las tablas; los cebos afirman cosas concretas sobre ese asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-031-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué se hace con un punto de código de menos de cuatro dígitos?",
+          "options": [
+            "Se le quitan cifras hasta dejarlo en dos dígitos",
+            "Se duplica el número para llegar a ocho dígitos",
+            "Se escribe entre paréntesis y sin ningún prefijo",
+            "Se le añaden ceros hasta completar cuatro dígitos"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1554,
+          "sourceCharEnd": 1642,
+          "answerableWithoutText": false,
+          "notes": "La correcta parafrasea la frase; los cebos quitan cifras, duplican o cambian la escritura."
+        },
+        {
+          "id": "div-031-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué función tiene el último párrafo respecto al que le precede?",
+          "options": [
+            "Resume los puntos de código que se citan en el segundo párrafo",
+            "Explica cómo se cubren los ideogramas que aún no tienen código",
+            "Compara el estándar con las codificaciones de varios países",
+            "Presenta a las empresas que mantienen el estándar actualmente"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El último párrafo trata de los ideogramas que faltan; los cebos describen contenidos que no están en él."
+        },
+        {
+          "id": "div-031-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de que la é pueda escribirse ya hecha o con acento aparte?",
+          "options": [
+            "Que la forma ya hecha es la única válida en el estándar",
+            "Que el acento aparte solo vale para las vocales mayúsculas",
+            "Que el estándar trata las dos formas como equivalentes",
+            "Que cada forma recibe un nombre distinto según el idioma"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2888,
+          "sourceCharEnd": 3011,
+          "answerableWithoutText": false,
+          "notes": "Une las versiones ya hechas y los signos sueltos con la equivalencia entre secuencias; los cebos imponen una forma, restringen o nombran."
+        },
+        {
+          "id": "div-031-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué pueden fallar la búsqueda y la ordenación cuando se usan secuencias de ideogramas?",
+          "options": [
+            "Porque no hay una descomposición canónica para ellos",
+            "Porque los ideogramas pesan demasiado en la memoria",
+            "Porque cada país ordena los ideogramas a su manera",
+            "Porque los símbolos que faltan no pueden representarse"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 4057,
+          "sourceCharEnd": 4162,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la causa de la frase; los cebos hablan de memoria, de orden nacional o de símbolos irrepresentables."
+        },
+        {
+          "id": "div-031-B-5",
+          "type": "DETAIL",
+          "stem": "¿En qué notación se escriben los puntos de código?",
+          "options": [
+            "En binario, con una B delante y un signo menos",
+            "En hexadecimal, con una U delante y un signo más",
+            "En decimal, con una D detrás y un punto final",
+            "En romano, con una R delante y un guion largo"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1455,
+          "sourceCharEnd": 1553,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la notación hexadecimal con U; los cebos cambian sistema y letra."
+        },
+        {
+          "id": "div-031-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se hablaba de algo que el estándar puede tratar además de los idiomas actuales, ¿qué era?",
+          "options": [
+            "Los textos clásicos de las lenguas muertas",
+            "Los mensajes secretos de los espías antiguos",
+            "Los códigos de barras de los supermercados",
+            "Los guiones de cine de las películas mudas"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 585,
+          "sourceCharEnd": 687,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale del primer párrafo; los cebos son usos inventados."
+        },
+        {
+          "id": "div-031-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué afirmaba el texto sobre quién creó el estándar?",
+          "options": [
+            "Que no lo creó una sola empresa de ordenadores",
+            "Que no fue obra de una universidad de otro país",
+            "Que el texto no afirmaba nada sobre eso en absoluto",
+            "Que no lo diseñó un grupo de escritores de libros"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice quién lo creó; los cebos atribuyen la autoría a alguien concreto."
+        }
+      ]
+    }
+  ]
+}

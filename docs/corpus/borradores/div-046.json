@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-046",
+  "title": "Cómo se roba una clave sin romper el cifrado",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-046.md.",
+  "text": "Un ataque de canal lateral no busca fallos en las matemáticas que protegen una clave, sino en la máquina. Quien lo intenta aprovecha información que el aparato deja escapar sin querer mientras trabaja con sus secretos. Esa información puede ser el tiempo que tarda un cálculo, la energía que consume o incluso un sonido. Un criptosistema es el conjunto de programas y circuitos que cifran mensajes con una clave secreta. La idea de fondo es que los efectos físicos de su funcionamiento revelan algo sobre lo que esconde. Muchos de los ataques más poderosos se apoyan en métodos estadísticos de los que Paul Kocher fue pionero.\n\nEl caso más sencillo de entender es el de los ataques de sincronización, que miden cuánto tarda cada cálculo. Imagina que el atacante compara una contraseña inventada con la contraseña desconocida de la víctima. La duración de esa comparación varía, y esas variaciones dan pistas sobre la contraseña verdadera. Observar solo esas diferencias de duración podría bastar para averiguar la clave secreta completa. Para lograrlo se hacen análisis estadísticos de las mediciones de temporización, es decir, de los tiempos anotados. Estos ataques se han demostrado a través de diferentes redes y no solo con el equipo delante.\n\nOtra clase vigila el caché, una memoria pequeña y rápida donde el procesador guarda lo que usa a menudo. El atacante observa los accesos que hace la víctima a ese caché cuando ambos comparten un mismo equipo físico. Eso ocurre, por ejemplo, en un entorno virtualizado o en un servicio en la nube. A partir de los accesos realizados o no realizados, puede deducir la clave de cifrado que se está usando. A diferencia de otros ataques, este no provoca ningún fallo en la operación criptográfica en marcha. Por esa razón, la víctima no nota nada raro mientras el atacante va reuniendo datos sobre su clave.\n\nOtros ataques miran la energía que gasta un dispositivo, como un procesador o un circuito criptográfico. Estas técnicas se agrupan, más o menos, en análisis simples de energía y análisis de energía diferenciales. El análisis de diferencias de consumo resulta eficaz como ataque de caja negra, sin conocer el interior del sistema. Las fluctuaciones en la corriente eléctrica generan además ondas de radio que también se pueden analizar. Esos ataques electromagnéticos usan técnicas estadísticas parecidas a las del ataque basado en el consumo de energía. El calor también deja huella: el consumo calienta el aparato, y los cambios de temperatura crean estrés mecánico. Ese estrés puede producir ruido en los procesadores, de unos diez kilohercios en algunos casos. Adi Shamir y otros investigadores han sugerido que ese sonido da información sobre el funcionamiento interno de algoritmos. Si se ve la superficie del chip, las imágenes infrarrojas también informan del código que se ejecuta.\n\nEstas ideas tienen antecedentes históricos que se remontan a mucho antes de los ordenadores actuales. Un documento desclasificado en 2008 por la Agencia de Seguridad Nacional cuenta algo ocurrido en 1943. Aquel ingeniero vio en un osciloscopio, que dibuja señales eléctricas, picos descifrables ligados a un teletipo. Peter Wright, antiguo científico del MI5, contó que en los años 60 se analizaron emisiones de equipo de cifrado francés. Se sospecha que en los años 80 espías del KGB colocaron micrófonos en máquinas de escribir IBM Selectric. Querían oír el ruido eléctrico que se generaba cuando la bola de la máquina golpeaba el papel. Según la sospecha, las características de aquellas señales podían servir para determinar qué tecla se había pulsado.\n\nEn 2017 se descubrieron en los procesadores dos vulnerabilidades basadas en el caché, llamadas Meltdown y Spectre. Con ellas, un atacante puede leer lo que guardan en memoria otros programas y el propio sistema operativo. Investigadores de Microsoft Research y de la Universidad de Indiana advirtieron de más riesgos en la web. Según ellos, el riesgo existe incluso cuando la comunicación entre el navegador y el servidor está cifrada. En resumen, una clave puede escaparse por el tiempo, la energía, el calor o el ruido.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-046-A-1",
+          "type": "LITERAL",
+          "stem": "¿Dónde se sospecha que colocaron micrófonos los espías del KGB?",
+          "options": [
+            "En máquinas de escribir de una marca conocida",
+            "En teletipos de cifrado de un ejército aliado",
+            "En teléfonos de oficina de una embajada rival",
+            "En ordenadores de una empresa de telefonía"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3284,
+          "sourceCharEnd": 3389,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de los micrófonos; los cebos nombran otros aparatos que el texto no asocia a los espías."
+        },
+        {
+          "id": "div-046-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "El cifrado moderno falla por errores en sus matemáticas",
+            "Estos ataques solo funcionan en laboratorios especializados",
+            "Una máquina deja escapar pistas físicas sobre sus secretos",
+            "La persuasión de personas es la vía más habitual de robo"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "La idea central es la fuga física; los cebos contradicen el planteamiento del primer párrafo y los ejemplos."
+        },
+        {
+          "id": "div-046-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce para alguien que usa un servicio en la nube compartido con desconocidos?",
+          "options": [
+            "Que su clave queda más protegida por compartir el equipo con otros",
+            "Que podría estar filtrando su clave sin notar ningún síntoma",
+            "Que sus operaciones criptográficas fallarían de inmediato",
+            "Que solo corre peligro si el servidor está sin red"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 939,
+          "sourceCharEnd": 1037,
+          "answerableWithoutText": false,
+          "notes": "Combina el caché en entornos compartidos con que la víctima no nota nada; los cebos contradicen ambas partes. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-046-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué la víctima de un ataque al caché no percibe nada raro?",
+          "options": [
+            "Porque el atacante apaga el equipo antes de que lo note",
+            "Porque el caché elimina los rastros del acceso al terminar",
+            "Porque los accesos ocurren lejos de la memoria del procesador",
+            "Porque la operación criptográfica sigue sin ningún fallo"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1652,
+          "sourceCharEnd": 1752,
+          "answerableWithoutText": false,
+          "notes": "La frase dice que no hay fallo; los cebos inventan causas que el texto no da."
+        },
+        {
+          "id": "div-046-A-5",
+          "type": "DETAIL",
+          "stem": "¿De cuántos kilohercios es el ruido que emiten algunos procesadores?",
+          "options": [
+            "Unos veinte kilohercios",
+            "Unos cinco kilohercios",
+            "Unos diez kilohercios",
+            "Unos cien kilohercios"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2522,
+          "sourceCharEnd": 2617,
+          "answerableWithoutText": false,
+          "notes": "El texto dice diez; los demás valores son falsos."
+        },
+        {
+          "id": "div-046-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo se citaba a un pionero de los métodos estadísticos. ¿Cómo se llamaba?",
+          "options": [
+            "Paul Kocher",
+            "Adi Shamir",
+            "Peter Wright",
+            "Paul Wright"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 521,
+          "sourceCharEnd": 626,
+          "answerableWithoutText": false,
+          "notes": "Kocher es el pionero; los otros nombres son personas distintas o inventadas."
+        },
+        {
+          "id": "div-046-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que cuesta montar un ataque de energía?",
+          "options": [
+            "Que no es más caro que un ataque de sincronización.",
+            "Que no se ha abaratado con los circuitos modernos.",
+            "Que no depende del tipo de procesador atacado.",
+            "Que el texto no decía nada sobre eso en absoluto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de costes; cada cebo afirma algo concreto sobre ellos."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-046-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cuándo se hallaron las dos vulnerabilidades del caché que tienen nombre propio?",
+          "options": [
+            "Se descubrieron en 2012",
+            "Se descubrieron en 2017",
+            "Se descubrieron en 2021",
+            "Se descubrieron en 1998"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3603,
+          "sourceCharEnd": 3717,
+          "answerableWithoutText": false,
+          "notes": "El año es 2017; los demás son falsos."
+        },
+        {
+          "id": "div-046-B-2",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce sobre cifrar la comunicación entre navegador y servidor?",
+          "options": [
+            "Que por sí solo no basta para evitar estos ataques",
+            "Que elimina los riesgos de la nube compartida",
+            "Que obliga al atacante a tener el equipo delante",
+            "Que solo importa cuando se usa una red inalámbrica"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3931,
+          "sourceCharEnd": 4038,
+          "answerableWithoutText": false,
+          "notes": "Une que se demostraron por redes con que el riesgo existe aun con cifrado; los cebos lo contradicen. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-046-B-3",
+          "type": "CAUSAL",
+          "stem": "¿Qué origina el ruido que algunos procesadores emiten?",
+          "options": [
+            "La fricción de las piezas móviles del ventilador",
+            "La vibración de los discos giratorios del equipo",
+            "El estrés mecánico provocado por el calentamiento",
+            "Las ondas de radio que genera la corriente eléctrica"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2408,
+          "sourceCharEnd": 2521,
+          "answerableWithoutText": false,
+          "notes": "El estrés mecánico por temperatura produce el ruido; los cebos dan otras fuentes que el texto no cita. [Cita reasignada por script: la citaba otro ítem; revisar.]"
+        },
+        {
+          "id": "div-046-B-4",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el párrafo del ingeniero con el teléfono, los espías y las máquinas de escribir?",
+          "options": [
+            "Explica por qué los ordenadores modernos son más seguros",
+            "Describe cómo se defendieron los ejércitos de aquellos ataques",
+            "Demuestra que los micrófonos son mejores que los osciloscopios",
+            "Enseña que la idea es anterior a los ordenadores actuales"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "Funciona como antecedente histórico; los cebos le atribuyen funciones que no tiene."
+        },
+        {
+          "id": "div-046-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué aparato mostró al ingeniero de 1943 los picos descifrables?",
+          "options": [
+            "Un micrófono oculto en el despacho",
+            "Un osciloscopio que dibujaba señales",
+            "Un termómetro pegado al procesador",
+            "Una cámara de alta resolución"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3050,
+          "sourceCharEnd": 3162,
+          "answerableWithoutText": false,
+          "notes": "Fue un osciloscopio; los demás aparatos son falsos aquí."
+        },
+        {
+          "id": "div-046-B-6",
+          "type": "RETENTION",
+          "stem": "Al principio se definía un criptosistema. ¿Cómo se describía?",
+          "options": [
+            "Como la persona que guarda las claves de la empresa",
+            "Como la red que une el navegador con el servidor",
+            "Como el cable que lleva la corriente al procesador",
+            "Como los circuitos y programas encargados de cifrar"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 321,
+          "sourceCharEnd": 420,
+          "answerableWithoutText": false,
+          "notes": "Son programas y circuitos que cifran; los cebos describen otras cosas."
+        },
+        {
+          "id": "div-046-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué contaba el pasaje sobre cuántas víctimas han sufrido estos ataques?",
+          "options": [
+            "Que el pasaje no contaba nada respecto a eso.",
+            "Que no superan unos pocos casos en el mundo.",
+            "Que no se han registrado fuera de los laboratorios.",
+            "Que no afectan más a empresas que a particulares."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no da cifras de víctimas; los cebos afirman cosas concretas sobre ellas."
+        }
+      ]
+    }
+  ]
+}

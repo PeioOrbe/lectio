@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-040",
+  "title": "Tor, la red que oculta el origen de los mensajes",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-040.md.",
+  "text": "Tor es una red de comunicaciones que se apoya en internet y busca ocultar quién envía cada mensaje. Su nombre viene de las siglas inglesas The Onion Routing, que en español significan el enrutador cebolla. Lo que protege es la dirección IP, el número que identifica a cada usuario cuando se conecta. Además, la red intenta que la información conserve su integridad y siga siendo secreta durante el viaje. Por eso se la sitúa en la llamada red oscura, que no debe confundirse con la web profunda. Quien quiera usarla necesita un software libre desarrollado de manera específica para alcanzar estos objetivos.\n\nLa idea central es el encaminamiento de cebolla, en el que los mensajes no van directos al destino. Viajan desde el origen hasta el destino pasando por una serie de encaminadores especiales llamados enrutadores de cebolla. La red cifra la información cuando entra y la descifra cuando sale de ella hacia internet. Cifrar significa transformar los datos para que solo pueda leerlos quien conozca la clave adecuada.\n\nLos nodos de la red se comunican entre sí mediante un protocolo llamado TLS sobre TCP e IP. Así la información llega secreta y sin modificaciones externas de un nodo al siguiente. Existen dos clases de nodos, y los encaminadores se conocen por las siglas OR, de onion router. Los nodos OR funcionan como encaminadores y algunos hacen además de servidores de directorio, una especie de servicio de mantenimiento. Cada usuario ejecuta en su equipo un programa local llamado nodo OP, siglas de onion proxy. Ese programa obtiene información del servicio de directorio y establece circuitos aleatorios a través de la red. Además, el OP atiende las conexiones de las aplicaciones del usuario y las reparte por la red. Las conexiones entre usuario y encaminador no son permanentes, mientras que las existentes entre encaminadores solo se cierran tras inactividad. No es una red entre iguales, porque los usuarios y los encaminadores del tráfico cumplen funciones distintas. Funciona porque organizaciones y personas particulares ceden parte de su ancho de banda y de su capacidad de cálculo.\n\nSu uso más habitual consiste en lograr cierto grado de privacidad al navegar por la web. Sin haber sido pensada para ello, también dificulta el trabajo de los programas que intentan censurar o vigilar contenidos. Ocultar el origen no garantiza que el destino lo ignore, porque protocolos superiores pueden transmitir datos sobre la identidad. Otra debilidad aparece a la salida, pues quien posee el enrutador de salida puede ver la información descifrada. Ese dueño no conoce al emisor, pero sí puede acceder al contenido que sale hacia internet. Dan Egerstad, un experto sueco en seguridad informática, aprovechó esto creando un servidor en la red Tor. Al controlar lo que salía por él, consiguió contraseñas de grandes empresas, embajadas y otras instituciones. Para paliar el problema se aconseja añadir otro cifrado, como el de HTTPS, que usa el protocolo SSL.\n\nEl veinte de septiembre de 2002 se anunció una versión alfa del software con la red ya funcionando. Roger Dingledine, Nick Mathewson y Paul Syverson la crearon en 2003 como evolución del proyecto Onion Routing. Aquel proyecto previo era del Laboratorio de Investigación Naval de los Estados Unidos, que financió al principio la nueva red. A finales de 2004 la patrocinó la Electronic Frontier Foundation, defensora de las libertades civiles, hasta noviembre de 2005. En la actualidad The Tor Project, una entidad sin ánimo de lucro radicada en Massachusetts, se encarga del proyecto. Un equipo liderado por Roger Dingledine lo dirige, y en 2011 la Free Software Foundation lo premió. El premio reconocía que unos treinta y seis millones de personas habían disfrutado de libertad de expresión manteniendo su anonimato. Según esa fundación, la red resultó crucial en los movimientos disidentes de Irán y Egipto.\n\nSegún documentos filtrados por Edward Snowden en 2013, la agencia NSA de Estados Unidos habría logrado romperla. En 2021 un sitio web acusó a Tor de no ser seguro, alegando que los gobiernos pueden romperlo. Por tanto, la red oculta el origen de los mensajes pasándolos por encaminadores intermedios, pero no promete protección absoluta.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-040-A-1",
+          "type": "LITERAL",
+          "stem": "¿De qué proyecto anterior evolucionó Tor?",
+          "options": [
+            "El plan SOCKS del Laboratorio Naval",
+            "Un servicio llamado Privoxy Project",
+            "El proyecto llamado Onion Routing",
+            "La iniciativa Dark Web de la NSA"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3076,
+          "sourceCharEnd": 3186,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase de los creadores de 2003; los cebos inventan proyectos que el texto no da como origen."
+        },
+        {
+          "id": "div-040-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Tor oculta el origen de los mensajes, aunque con límites",
+            "Tor garantiza que nadie pueda leer los mensajes enviados",
+            "Tor es una red que solo usan gobiernos y militares hoy",
+            "Tor funciona como una red entre iguales sin directorios"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "Resume ocultación y debilidades; los cebos contradicen las debilidades, los usuarios y la estructura con directorios."
+        },
+        {
+          "id": "div-040-A-3",
+          "type": "INFERENCE",
+          "stem": "Alguien envía una contraseña por Tor sin ningún cifrado adicional. ¿Quién podría leerla?",
+          "options": [
+            "Los demás usuarios que tengan abierto un nodo OP",
+            "El Laboratorio Naval, por haber financiado la red",
+            "El servidor de directorio, que archiva los envíos",
+            "Quien controle el enrutador por donde sale el envío"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2453,
+          "sourceCharEnd": 2565,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de la salida descifrada y del consejo de añadir cifrado; los cebos señalan a quienes el texto no da acceso al contenido."
+        },
+        {
+          "id": "div-040-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Cómo logró Dan Egerstad hacerse con contraseñas de empresas y embajadas?",
+          "options": [
+            "Descifrando las claves de los encaminadores OR",
+            "Revisando lo que salía por un servidor suyo",
+            "Rompiendo el protocolo TLS entre nodos vecinos",
+            "Pidiendo los datos al servicio de directorio"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2764,
+          "sourceCharEnd": 2873,
+          "answerableWithoutText": false,
+          "notes": "La correcta es controlar la salida de su servidor; los cebos describen ataques que el texto no atribuye a él."
+        },
+        {
+          "id": "div-040-A-5",
+          "type": "DETAIL",
+          "stem": "¿A cuántas personas se atribuyó haber disfrutado de libertad con Tor?",
+          "options": [
+            "Unos tres millones y medio",
+            "Unos ciento veinte millones",
+            "Unos treinta y seis millones",
+            "Unos sesenta y tres millones"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3660,
+          "sourceCharEnd": 3793,
+          "answerableWithoutText": false,
+          "notes": "La cifra sale de la frase del premio; los cebos son otras cifras."
+        },
+        {
+          "id": "div-040-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se traducían las siglas de Tor. ¿Cómo quedaban en español?",
+          "options": [
+            "El enrutador cebolla",
+            "La puerta secreta",
+            "El túnel de datos",
+            "La ruta del correo"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 100,
+          "sourceCharEnd": 205,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la traducción de la segunda frase; los cebos son traducciones inventadas."
+        },
+        {
+          "id": "div-040-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que ganan quienes donan su ancho de banda?",
+          "options": [
+            "Que no obtienen un puesto en el equipo líder.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no cobran nada por ceder ancho de banda.",
+            "Que no reciben un premio de la Free Software."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de lo que ganan los donantes; los cebos afirman cosas concretas que el texto no dice."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-040-B-1",
+          "type": "LITERAL",
+          "stem": "¿Hasta cuándo patrocinó la Electronic Frontier Foundation el proyecto?",
+          "options": [
+            "Hasta septiembre de 2002",
+            "Hasta octubre de 2013",
+            "Hasta agosto de 2004",
+            "Hasta noviembre de 2005"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3315,
+          "sourceCharEnd": 3442,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la fecha final del patrocinio; los cebos son otras fechas, una de ellas la del anuncio alfa."
+        },
+        {
+          "id": "div-040-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué función cumple en el texto el caso de Dan Egerstad?",
+          "options": [
+            "Explica cómo se financió el proyecto en sus inicios",
+            "Muestra con un caso real una debilidad de la salida",
+            "Presenta a los creadores de la primera versión alfa",
+            "Detalla el premio que recibió la red en Irán y Egipto"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "Es el ejemplo de la debilidad del enrutador de salida; los cebos describen otros pasajes."
+        },
+        {
+          "id": "div-040-B-3",
+          "type": "INFERENCE",
+          "stem": "Dingledine aparece entre los creadores de 2003 y como líder actual. ¿Qué se deduce?",
+          "options": [
+            "Que uno de sus creadores sigue al frente del proyecto",
+            "Que la Free Software Foundation lo contrató en 2011",
+            "Que el Laboratorio Naval vuelve a financiar la red",
+            "Que sus creadores abandonaron el proyecto en 2005"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3560,
+          "sourceCharEnd": 3659,
+          "answerableWithoutText": false,
+          "notes": "Se deduce combinando creadores y liderazgo actual; los cebos inventan contratación, financiación y abandono."
+        },
+        {
+          "id": "div-040-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué consigue el uso de TLS entre los nodos?",
+          "options": [
+            "Que cada usuario pueda elegir su propio encaminador",
+            "Que el destino conozca la dirección IP del origen",
+            "Que la información llegue secreta y sin cambios",
+            "Que el directorio guarde copias de cada mensaje"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1116,
+          "sourceCharEnd": 1203,
+          "answerableWithoutText": false,
+          "notes": "La correcta es el efecto que da la frase; los cebos contradicen el objetivo de ocultar el origen."
+        },
+        {
+          "id": "div-040-B-5",
+          "type": "DETAIL",
+          "stem": "¿En qué lugar tiene su sede la organización que dirige hoy el proyecto?",
+          "options": [
+            "En el estado de Massachusetts",
+            "En el estado de California",
+            "En el estado de Nueva York",
+            "En el estado de Washington"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3443,
+          "sourceCharEnd": 3559,
+          "answerableWithoutText": false,
+          "notes": "La sede es Massachusetts; los cebos son otros estados."
+        },
+        {
+          "id": "div-040-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se avisaba de una posible confusión. ¿Entre qué dos cosas?",
+          "options": [
+            "Entre la dirección IP y el nodo OP",
+            "Entre el protocolo TLS y el cifrado",
+            "Entre la red oscura y la web profunda",
+            "Entre la cebolla y el software libre"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 405,
+          "sourceCharEnd": 495,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la quinta frase; los cebos emparejan conceptos que el texto no confunde."
+        },
+        {
+          "id": "div-040-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué contaba el texto sobre cuántos encaminadores forman la red?",
+          "options": [
+            "Que no llegan a cien los encaminadores activos.",
+            "Que no son más numerosos que los usuarios.",
+            "Que no hay encaminadores fuera de Estados Unidos.",
+            "Que el texto no mencionaba nada al respecto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no da el número de encaminadores; los cebos afirman cifras o repartos concretos que no aparecen."
+        }
+      ]
+    }
+  ]
+}

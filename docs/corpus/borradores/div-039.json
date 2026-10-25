@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-039",
+  "title": "Ethernet: cómo compartir un cable",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-039.md.",
+  "text": "Cuando varios equipos comparten un cable, aparece un problema sencillo: si dos hablan a la vez, sus señales se mezclan. Ethernet es el estándar de redes locales que se inventó para resolver ese reparto del cable entre computadoras. Su nombre procede del éter, una sustancia que los físicos suponían que llenaba todo el espacio. Para Robert Metcalfe, el creador de la red, ese éter era el cable coaxial por el que viajaba la señal. La red nació en un centro de investigación de Xerox en Palo Alto, en California, hacia 1972 y 1973. Allí se probaban unas computadoras llamadas Alto, consideradas los primeros ordenadores personales, y las primeras impresoras láser.\n\nSe quería conectar esas máquinas para compartir ficheros e impresoras, y la comunicación debía ser de muy alta velocidad. La razón era que la cantidad de información que debía llegar a las impresoras resultaba enorme. A Metcalfe, el especialista en comunicaciones del equipo, con veintisiete años, le encargaron diseñar y construir esa red. Contó con la ayuda de David Boggs, que era entonces un estudiante de doctorado de la Universidad de Stanford. Metcalfe había conocido en 1970 la red Aloha, que Norman Abramson montaba en Hawái, gracias a un artículo científico. Pensó cómo mejorar el método de Abramson y describió una idea nueva en su tesis doctoral, presentada en 1973.\n\nLa idea básica era muy simple: antes de transmitir, cada estación debía comprobar si el canal ya estaba en uso. Una estación es cada equipo conectado a la red, y estar en uso significa que hay una señal circulando. Si el canal estaba ocupado, la estación esperaba a que la que hablaba terminara su mensaje. Además, mientras transmitía, cada estación vigilaba el cable por si se producía una colisión, es decir, un choque de señales. Si ocurría, la estación se detenía y volvía a enviar su mensaje un poco más tarde. Este conjunto de reglas se llamó CSMA/CD, siglas de acceso múltiple con detección de portadora y de colisiones. La red de 1973 ya usaba CSMA/CD para reducir la probabilidad de que dos mensajes chocaran. Si aun así había un choque, un mecanismo llamado retroceso exponencial binario reducía poco a poco la agresividad del emisor. Gracias a ello, el emisor se adaptaba a situaciones con una cantidad de tráfico muy diferente en la red.\n\nEl veintidós de mayo de 1973, Metcalfe escribió un memorándum interno que informaba de la nueva red. Hasta entonces la red se llamaba Alto Aloha Network, y cambió de nombre para no parecer exclusiva de las Alto. Las dos computadoras de las primeras pruebas se rebautizaron como Michelson y Morley, en recuerdo de dos físicos. La red tenía forma de bus, es decir, un único cable largo al que se conectaban todos los equipos. Transmitía casi tres megabits por segundo a lo largo de un segmento de cable coaxial de más de un kilómetro. Se eligió un cable de cincuenta ohmios y no el de setenta y cinco de la televisión por cable. Ese cable producía menos reflexiones de la señal, a las que Ethernet era muy sensible por transmitir sin modulación. Cada empalme y cada conector vampiro reflejaba parte de la señal, y eso limitaba cuántas estaciones cabían en un segmento.\n\nEn 1975 Metcalfe y Boggs describieron Ethernet en un artículo, publicado en 1976, donde ya mencionaban los repetidores. Un repetidor es un aparato que se añade a la red para aumentar el alcance que tiene el cable. Metcalfe, Boggs y dos ingenieros más de Xerox obtuvieron en 1977 la patente de la tecnología fundamental de Ethernet. Ethernet fue la base del estándar internacional IEEE, que luego sumó versiones más rápidas, como Fast Ethernet. Con conectores en T, todos los equipos quedaban sobre el mismo bus y compartían un único canal. Los concentradores, en cambio, forman una estrella de difusión, mientras que los conmutadores forman una estrella conmutada. Un concentrador y un conmutador son dispositivos intermediarios que reciben y retransmiten las tramas dentro de la red. Así, el reparto del cable pasó de un bus compartido con reglas de espera a estrellas de difusión o conmutadas.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-039-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué debía hacer una estación antes de transmitir, según la idea básica?",
+          "options": [
+            "Enviar un aviso a las demás antes",
+            "Comprobar si el canal estaba libre",
+            "Esperar un turno dado por un servidor",
+            "Bajar su velocidad de envío a la mitad"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1345,
+          "sourceCharEnd": 1456,
+          "answerableWithoutText": false,
+          "notes": "Sale de la idea básica de comprobar el canal; los cebos inventan un aviso, un turno de servidor y una bajada de velocidad que el texto no da."
+        },
+        {
+          "id": "div-039-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Por qué el éter explicaba cómo viajan las ondas luminosas",
+            "Cómo se fabricaron las primeras impresoras láser de Xerox",
+            "Cómo se reparte un cable entre equipos sin que choquen",
+            "Cuántos equipos admite un cable según su grosor"
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto entero explica el reparto del cable; el éter, las impresoras y el grosor son detalles o falsedades."
+        },
+        {
+          "id": "div-039-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de la elección del cable de cincuenta ohmios?",
+          "options": [
+            "Que dejaba espacio para más estaciones en cada segmento",
+            "Que reducía el número de estaciones posibles por segmento",
+            "Que hacía imposible usar repetidores en el mismo segmento",
+            "Que aumentaba las reflexiones de la señal en el cable"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1652,
+          "sourceCharEnd": 1777,
+          "answerableWithoutText": false,
+          "notes": "Combina que ese cable reflejaba menos con que las reflexiones limitaban las estaciones; los cebos invierten o inventan el efecto. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-039-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué cambió de nombre la red a Ethernet?",
+          "options": [
+            "Para recordar el nombre de un experimento famoso",
+            "Para ocultar que la red venía de Hawái",
+            "Para igualarla al nombre de la red Aloha",
+            "Para que no pareciera exclusiva de las Alto"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2397,
+          "sourceCharEnd": 2507,
+          "answerableWithoutText": false,
+          "notes": "El nombre se cambió para no parecer exclusiva de las Alto; los cebos dan motivos falsos."
+        },
+        {
+          "id": "div-039-A-5",
+          "type": "DETAIL",
+          "stem": "¿De cuántos ohmios era el cable elegido para la red?",
+          "options": [
+            "Veinticinco ohmios",
+            "Noventa ohmios",
+            "Cincuenta ohmios",
+            "Cien ohmios"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2829,
+          "sourceCharEnd": 2922,
+          "answerableWithoutText": false,
+          "notes": "Cincuenta ohmios sale de la frase; los demás son cifras falsas."
+        },
+        {
+          "id": "div-039-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto, ¿de dónde procedía el nombre Ethernet?",
+          "options": [
+            "De una sustancia usada para aislar el cable coaxial",
+            "De una sustancia imaginada que llenaría el espacio",
+            "Del apellido de un físico que estudió las ondas",
+            "De las siglas inglesas de una red hawaiana antigua"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 232,
+          "sourceCharEnd": 327,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase del éter; los cebos dan un aislante, un apellido y unas siglas falsos."
+        },
+        {
+          "id": "div-039-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que costaba el cable coaxial de la red?",
+          "options": [
+            "Que no resultaba más caro que el de televisión.",
+            "Que no costaba más que conectar las estaciones.",
+            "Que no dependía del número de empalmes usados.",
+            "Que de eso no se decía nada en ningún momento."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla del coste; los cebos afirman cosas concretas sobre el coste que no aparecen."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-039-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué nombres recibieron las dos computadoras de las primeras pruebas?",
+          "options": [
+            "Michelson y Morley",
+            "Abramson y Crocker",
+            "Boggs y Metcalfe",
+            "Harvard y Stanford"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2508,
+          "sourceCharEnd": 2621,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de los dos físicos; los cebos son otros nombres del texto que no designan máquinas."
+        },
+        {
+          "id": "div-039-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple el párrafo que describe el cable coaxial y sus empalmes?",
+          "options": [
+            "Explicar por qué se eligió el nombre de la red",
+            "Describir cómo se protegió la tecnología con patentes",
+            "Presentar las computadoras que usaron la primera red",
+            "Mostrar un límite físico al número de estaciones"
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El párrafo muestra que las reflexiones limitaban las estaciones; los cebos describen otros párrafos."
+        },
+        {
+          "id": "div-039-B-3",
+          "type": "INFERENCE",
+          "stem": "¿Qué se deduce de que la red vigilara colisiones aunque cada estación mirara antes el canal?",
+          "options": [
+            "Que el cable asignaba un turno fijo a cada estación",
+            "Que dos estaciones podían empezar a enviar casi a la vez",
+            "Que un servidor central decidía quién hablaba primero",
+            "Que las colisiones solo ocurrían al conectar un repetidor"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1560,
+          "sourceCharEnd": 1651,
+          "answerableWithoutText": false,
+          "notes": "Combina la comprobación previa con la vigilancia de choques; los cebos inventan turnos, servidor o repetidores. [Cita reasignada por script: faltaba; revisar.]"
+        },
+        {
+          "id": "div-039-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué provocaba cada empalme del cable y cada conector vampiro?",
+          "options": [
+            "Absorbía la señal de las demás estaciones",
+            "Duplicaba la velocidad de transmisión final",
+            "Reflejaba parte de la señal que se transmitía",
+            "Eliminaba las colisiones entre las estaciones"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3040,
+          "sourceCharEnd": 3162,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de las reflexiones; los cebos dan efectos contrarios o inventados."
+        },
+        {
+          "id": "div-039-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué longitud tenía el segmento de cable coaxial de la red de 1973?",
+          "options": [
+            "Unos diez kilómetros",
+            "Menos de cien metros",
+            "Unos veinte kilómetros",
+            "Más de un kilómetro"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2720,
+          "sourceCharEnd": 2828,
+          "answerableWithoutText": false,
+          "notes": "Más de un kilómetro sale de la frase; los demás son longitudes falsas."
+        },
+        {
+          "id": "div-039-B-6",
+          "type": "RETENTION",
+          "stem": "Entre lo primero que se contaba, ¿de qué universidad era el ayudante de Metcalfe?",
+          "options": [
+            "De la Universidad de Harvard",
+            "De la Universidad de Hawái",
+            "De la Universidad de Stanford",
+            "De la Universidad de Washington"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1006,
+          "sourceCharEnd": 1115,
+          "answerableWithoutText": false,
+          "notes": "Boggs estudiaba en Stanford; los cebos son otros lugares citados en el texto o la fuente."
+        },
+        {
+          "id": "div-039-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el precio de las computadoras Alto?",
+          "options": [
+            "Que el fragmento no hablaba de eso en absoluto.",
+            "Que no costaban más que una impresora láser.",
+            "Que no valían más que las primeras impresoras.",
+            "Que no superaban el coste de la red entera."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "El texto no da precios; los cebos afirman comparaciones de coste que no aparecen."
+        }
+      ]
+    }
+  ]
+}
