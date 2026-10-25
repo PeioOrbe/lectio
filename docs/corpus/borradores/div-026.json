@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-026",
+  "title": "Heartbleed: el fallo que dejaba leer la memoria de los servidores",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-026.md.",
+  "text": "Heartbleed es un agujero de seguridad en OpenSSL, una biblioteca abierta que sirve para cifrar comunicaciones. Su nombre significa hemorragia de corazón en español, y alude a la extensión que contenía el fallo. El error permite que un atacante lea la memoria de un servidor o de un cliente conectado. Con ese acceso puede conseguir, por ejemplo, las claves privadas que un servidor usa para proteger sus conexiones. Para entender cómo ocurrió conviene empezar por la función que lo contenía y por quien la escribió.\n\nEn febrero de 2012 se propuso como estándar una extensión llamada Heartbeat para los protocolos de comunicación segura. Servía para comprobar que un enlace seguía vivo sin renegociar la conexión cada vez. Uno de los autores de esa propuesta, Robin Seggelmann, era entonces estudiante de doctorado en la Universidad de Duisburg-Essen. En 2011 programó esa extensión para OpenSSL y le pidieron incorporar su trabajo a la biblioteca. Su cambio lo revisó Stephen Henson, uno de los cuatro desarrolladores principales de OpenSSL. Henson no advirtió el error y añadió el código defectuoso al repositorio el treinta y uno de diciembre de 2011. El código vulnerable se difundió mucho cuando OpenSSL lanzó una nueva versión el catorce de marzo de 2012. Además la función venía activada de fábrica, así que las versiones afectadas eran vulnerables por defecto.\n\nLa extensión funciona así: un ordenador envía un mensaje de latido con un texto y la longitud de ese texto. El equipo que recibe el mensaje debe devolver exactamente la misma carga al remitente. Las versiones afectadas reservaban la memoria para la respuesta según la longitud indicada en la petición. No comprobaban si esa cifra coincidía con el tamaño real del texto que habían recibido. Por eso, si alguien declaraba una longitud mayor, la respuesta incluía lo que hubiera guardado a continuación en esa memoria. Cada latido podía revelar más de sesenta y cuatro kilobytes de la memoria de la aplicación. El atacante no podía elegir qué datos le llegaban, aunque podían ser datos de la propia biblioteca.\n\nNeel Mehta, del equipo de seguridad de Google, comunicó el fallo a OpenSSL el uno de abril de 2014. Según Codenomicon, una empresa finlandesa de ciberseguridad, tanto Google como ella descubrieron el error de forma independiente. La empresa fija el tres de abril como su fecha de descubrimiento y de aviso a las autoridades finlandesas. Un ingeniero de Codenomicon bautizó el fallo, diseñó su logotipo y creó una página web para explicarlo al público. The Sydney Morning Herald publicó el quince de abril una línea del tiempo del descubrimiento. Esa cronología mostraba que algunas organizaciones pudieron reparar el error antes de que se hiciera público.\n\nBodo Moeller y Adam Langley, ambos de Google, prepararon la corrección que arreglaba el fallo. Ese parche aparece en el seguimiento de incidencias de Red Hat con fecha del veintiuno de marzo de 2014. CloudFlare afirmó que ya había solucionado el defecto en sus sistemas el treinta y uno de marzo de 2014. El siete de abril Henson aplicó la corrección al sistema de control de versiones de OpenSSL. Ese mismo día se lanzó la primera versión corregida de la biblioteca, que ya no tenía el error. El ocho de mayo de 2014 todavía eran vulnerables trescientos dieciocho mil doscientos treinta y nueve servidores web públicos.\n\nSegún Netcraft, solo el cuarenta y tres por ciento de los sitios afectados había renovado certificados el nueve de mayo. Netcraft advirtió además que el siete por ciento de los certificados renovados reutilizaba claves posiblemente comprometidas. Quien repite la misma clave privada sigue expuesto a los mismos riesgos que quien no renovó nada. La Agencia de Ingresos de Canadá informó del robo de números de Seguro Social de novecientos contribuyentes. Ese robo se hizo mediante el fallo durante un periodo de seis horas el ocho de abril de 2014. Al descubrirse el ataque, la agencia cerró su sitio web y amplió el plazo para presentar declaraciones. En suma, una comprobación olvidada en una función de latido dejó abiertos los servidores hasta que se publicó la corrección.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-026-A-1",
+          "type": "LITERAL",
+          "stem": "¿En qué universidad estudiaba el programador de la extensión cuando la escribió?",
+          "options": [
+            "Universidad de Heidelberg-Ulm",
+            "Universidad de Hamburgo-Kiel",
+            "Universidad de Duisburg-Essen",
+            "Universidad de Múnich-Bremen"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 722,
+          "sourceCharEnd": 850,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase sobre Seggelmann; los cebos son universidades inventadas con el mismo formato."
+        },
+        {
+          "id": "div-026-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto de principio a fin?",
+          "options": [
+            "Un descuido al comprobar longitudes dejó la memoria de servidores expuesta hasta su corrección",
+            "Un virus creado por atacantes infectó los servidores de Google hasta que una empresa lo detectó",
+            "La pérdida de contraseñas se debió a un cifrado nuevo que casi ningún sitio llegó a usar",
+            "Una agencia estatal escribió el fallo a propósito para espiar a los usuarios de los servidores"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume origen, fallo y corrección; el virus, el cifrado nuevo y la intención de espiar contradicen el texto."
+        },
+        {
+          "id": "div-026-A-3",
+          "type": "INFERENCE",
+          "stem": "Por las fechas del texto, ¿cuánto tiempo estuvo el código defectuoso en versiones públicas antes de descubrirse?",
+          "options": [
+            "Unas pocas semanas",
+            "Algo más de seis meses",
+            "Casi diez años enteros",
+            "Algo más de dos años"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1154,
+          "sourceCharEnd": 1260,
+          "answerableWithoutText": false,
+          "notes": "De marzo de 2012 al descubrimiento de abril de 2014 pasan algo más de dos años; los demás plazos no encajan con las fechas."
+        },
+        {
+          "id": "div-026-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué el servidor podía devolver más datos que los enviados?",
+          "options": [
+            "Porque el mensaje de latido viajaba cifrado dos veces seguidas por error",
+            "Porque no contrastaba la cifra declarada con el tamaño verdadero del mensaje",
+            "Porque el servidor copiaba su memoria entera dentro de cada petición recibida",
+            "Porque la extensión desactivaba el cifrado de las respuestas del servidor"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1671,
+          "sourceCharEnd": 1758,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la falta de comprobación de la longitud; los cebos inventan otros mecanismos que el texto no da."
+        },
+        {
+          "id": "div-026-A-5",
+          "type": "DETAIL",
+          "stem": "¿De qué empresa era el ingeniero que dio nombre al fallo?",
+          "options": [
+            "La empresa Codenomicon",
+            "La empresa CloudFlare",
+            "La empresa Netcraft",
+            "La empresa Red Hat"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2415,
+          "sourceCharEnd": 2529,
+          "answerableWithoutText": false,
+          "notes": "Codenomicon es la que bautizó el fallo; las otras tres aparecen en el texto con otros papeles."
+        },
+        {
+          "id": "div-026-A-6",
+          "type": "RETENTION",
+          "stem": "¿Para qué servía la extensión de latido, según lo leído al principio?",
+          "options": [
+            "Para acelerar la descarga de páginas pesadas entre dos ordenadores",
+            "Para verificar que la conexión seguía activa sin renegociarla cada vez",
+            "Para borrar la memoria del servidor después de cada sesión abierta",
+            "Para firmar con claves privadas cada mensaje que sale del servidor"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 637,
+          "sourceCharEnd": 721,
+          "answerableWithoutText": false,
+          "notes": "La correcta parafrasea la frase del segundo párrafo; los cebos atribuyen otras funciones que el texto no da."
+        },
+        {
+          "id": "div-026-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el dinero que costó reparar el fallo en las empresas afectadas?",
+          "options": [
+            "Que no fue mayor que el de otros parches comunes.",
+            "Que no bajó gracias a la ayuda que dio Google.",
+            "Que no dependió del tamaño de cada empresa.",
+            "Que de eso no se decía nada en ningún momento."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no habla de costes; los cebos afirman algo concreto sobre ellos."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-026-B-1",
+          "type": "LITERAL",
+          "stem": "¿Qué día se añadió el código defectuoso al repositorio de OpenSSL?",
+          "options": [
+            "El treinta y uno de marzo del año 2014",
+            "El treinta y uno de diciembre de 2011",
+            "El veintiuno de marzo del año 2014",
+            "El catorce de marzo del año 2012"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1042,
+          "sourceCharEnd": 1153,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la fecha de la frase de Henson; los cebos son otras fechas del texto atribuidas a este hecho."
+        },
+        {
+          "id": "div-026-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple en el texto el párrafo que describe cómo funcionaban los mensajes de latido?",
+          "options": [
+            "Cuenta quién descubrió el fallo y cuándo avisó a los responsables",
+            "Explica el mecanismo técnico que hizo posible el fallo inicial",
+            "Enumera los ataques sufridos por organismos públicos y empresas",
+            "Muestra cómo reaccionaron los sitios ante la corrección publicada"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El párrafo explica el mecanismo del error; los cebos describen los párrafos de descubrimiento, ataques y corrección."
+        },
+        {
+          "id": "div-026-B-3",
+          "type": "INFERENCE",
+          "stem": "Según las fechas del texto, ¿qué se deduce del parche de Moeller y Langley?",
+          "options": [
+            "Que lo escribieron después de publicarse la versión corregida",
+            "Que Henson lo rechazó antes de que llegara al repositorio",
+            "Que existía antes de que Mehta comunicara el fallo a OpenSSL",
+            "Que solo sirvió para los servidores de Google y CloudFlare"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2830,
+          "sourceCharEnd": 2934,
+          "answerableWithoutText": false,
+          "notes": "El veintiuno de marzo es anterior al aviso de Mehta del uno de abril; los cebos contradicen las fechas o lo que hizo Henson."
+        },
+        {
+          "id": "div-026-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué hizo la agencia tributaria canadiense con su sitio web al descubrir el ataque?",
+          "options": [
+            "Lo mantuvo abierto y adelantó el plazo de las declaraciones",
+            "Lo trasladó a otro servidor y cobró una multa a los afectados",
+            "Lo eliminó y pidió a los contribuyentes presentar papeles",
+            "Lo cerró y alargó el plazo para presentar las declaraciones"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3905,
+          "sourceCharEnd": 4008,
+          "answerableWithoutText": false,
+          "notes": "La correcta recoge cierre y ampliación del plazo; los cebos cambian la acción o el plazo."
+        },
+        {
+          "id": "div-026-B-5",
+          "type": "DETAIL",
+          "stem": "¿Qué porcentaje de los sitios afectados había renovado certificados el nueve de mayo, según Netcraft?",
+          "options": [
+            "El sesenta y siete por ciento",
+            "El cuarenta y tres por ciento",
+            "El treinta y cinco por ciento",
+            "El diecisiete por ciento"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3357,
+          "sourceCharEnd": 3477,
+          "answerableWithoutText": false,
+          "notes": "La correcta es la cifra de Netcraft; los demás porcentajes son falsos."
+        },
+        {
+          "id": "div-026-B-6",
+          "type": "RETENTION",
+          "stem": "¿Cómo venía configurada la función de latido en las versiones afectadas?",
+          "options": [
+            "Venía desactivada hasta que el administrador la encendía",
+            "Venía limitada a los clientes y no a los servidores",
+            "Venía activada sin que el usuario tuviera que pedirlo",
+            "Venía activa solo durante las conexiones de prueba"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1261,
+          "sourceCharEnd": 1367,
+          "answerableWithoutText": false,
+          "notes": "La correcta parafrasea que venía activada de fábrica; los cebos dicen lo contrario o la limitan sin base en el texto."
+        },
+        {
+          "id": "div-026-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué afirmaba el texto sobre las consecuencias del error para Robin Seggelmann?",
+          "options": [
+            "Que no tuvo que dejar sus estudios de doctorado.",
+            "Que no fue demandado por ninguna empresa afectada.",
+            "Que no recibió ningún premio de la comunidad de OpenSSL.",
+            "Que el texto no mencionaba nada sobre ello en absoluto."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice qué le pasó a Seggelmann después; los cebos afirman consecuencias concretas."
+        }
+      ]
+    }
+  ]
+}

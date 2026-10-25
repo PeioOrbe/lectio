@@ -8,6 +8,10 @@
 > **Desde el 25-10-2026 los trece están en los assets de la app** (`docs/09` G932), como calidad B y
 > para entrenar, por decisión tuya. Los temas que vienen, en `../temas-candidatos.md`.
 
+> **25-10-2026, oleada 2: `div-019` a `div-028`**, informática, redes y ciberseguridad, escritos con el
+> flujo mínimo v3 (`scripts/corpus/v3.py`, `docs/09` G935): una sola fuente de Wikipedia y sin
+> verificación por otro modelo, así que **revisa sus hechos con más cuidado**. **No están en la app.**
+
 > **Al día 20-09-2026: el corpus del MVP está escrito.** Doce textos, 168 ítems, cero errores del
 > validador. Lo que falta es tu revisión, que es lo que da la calidad A. **Empieza por
 > `validacion-a4.md`**, que dice qué hay, qué está comprobado, qué no se puede comprobar a máquina y

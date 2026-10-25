@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-019",
+  "title": "El problema del año 2038",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-019.md.",
+  "text": "Muchos programas necesitan saber qué hora es, y para ello guardan el tiempo como un simple número. El sistema POSIX, muy extendido en los equipos tipo Unix, cuenta los segundos pasados desde comienzos de 1970. Unix es una familia de sistemas operativos, los programas que gobiernan un ordenador y ejecutan los demás. Un bit es la unidad mínima de información de un ordenador, y un entero es un número sin decimales. En los sistemas de treinta y dos bits, esa cuenta suele ser un entero con signo, que admite negativos. Por eso el último segundo que puede anotarse cae en el diecinueve de enero de 2038. Un segundo después, el contador se desborda, es decir, rebasa su límite y salta a un valor negativo.\n\nEsa amenaza se conoce como problema del año 2038 y podría hacer fallar a buena parte del software. Entonces los programas interpretan el momento como si estuvieran en 1901 y no en 2038. Esa confusión provocaría cálculos y procesamientos erróneos, y se temía un gran problema a escala mundial. En los dispositivos Android, fijar la fecha límite hacía que el aparato se bloqueara y no volviera a arrancar. Una versión más reciente del sistema solo deja elegir fechas hasta el último día de 2037.\n\nOtros contadores limitados ya han dado problemas parecidos en aparatos muy distintos entre sí. La sonda espacial Deep Impact falló en 2013 al contar el tiempo, y sus paneles solares quedaron mal orientados. Sin suministro eléctrico no pudo comunicarse, y esa avería puso fin a su misión. En un modelo de Boeing, un contador de centésimas de segundo se desborda tras unos doscientos cuarenta y ocho días. Por eso se deben apagar sus sistemas eléctricos de vez en cuando, para no entrar en modo de fallo. La Administración Federal de Aviación prefirió una directiva de seguridad, más económica que sustituir el software de todos los aviones.\n\nEl procesador es el chip que ejecuta las instrucciones de un equipo, y el sistema operativo se apoya en él. No existe una manera sencilla de corregirlo en las combinaciones actuales de procesador y sistema operativo. Una salida sería ampliar el contador a sesenta y cuatro bits, pero rompería la compatibilidad con muchos programas y datos. Otra opción sería un entero de treinta y dos bits sin signo, que no admite valores negativos. Pero esa solución afectaría a los programas que calculan diferencias entre dos momentos del tiempo. Reescribir esas aplicaciones por completo exigiría un trabajo enorme, que solo se evita pasando a sesenta y cuatro bits.\n\nLa mayoría de los sistemas operativos para procesadores de sesenta y cuatro bits ya usan enteros de ese tamaño. Con esa medida, la fecha del problema se retrasaría unos doscientos noventa y dos mil millones de años. Dicho de otro modo, ese plazo equivale a unas veintidós veces la edad aproximada del universo entero. Esta migración sigue en marcha, y se espera que termine mucho antes de que llegue 2038. Los grandes fabricantes de procesadores, como Intel o AMD, ofrecen chips de sesenta y cuatro bits desde hace tiempo. Un sistema embebido es un pequeño ordenador que va integrado dentro de otro aparato y cumple una función concreta. Si quedaran sistemas embebidos de treinta y dos bits en 2038, sus fabricantes tendrían tiempo de repararlos con actualizaciones.\n\nCorregir el problema en el núcleo de Linux obligó a modificar todos sus subsistemas e incluso más. El núcleo es la parte central del sistema operativo, la que se ocupa directamente de los recursos del equipo. La parte más difícil fue el sistema de archivos virtual, por sus marcas de tiempo de sesenta y cuatro bits. En junio de 2016 Linus Torvalds puso objeciones a uno de los cambios que se habían propuesto. Para junio de 2018 ya se habían incorporado al núcleo todos los cambios, y el problema quedó resuelto en Linux. Así, el fallo de 2038 nace de un contador que se llena y se evita usando sesenta y cuatro bits.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-019-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué quedó mal orientado en la sonda Deep Impact cuando falló su cuenta del tiempo?",
+          "options": [
+            "Su antena de comunicaciones",
+            "Sus depósitos de combustible",
+            "Sus propios paneles solares",
+            "Su cámara para fotografiar"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1295,
+          "sourceCharEnd": 1406,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase de la sonda, que habla de sus paneles solares; los cebos nombran otras piezas que el texto no menciona."
+        },
+        {
+          "id": "div-019-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre el texto de principio a fin?",
+          "options": [
+            "Un contador de tiempo de tamaño limitado se llenará en 2038, y la solución es ampliarlo.",
+            "Los móviles Android son los únicos aparatos que fallarán en 2038, y no tienen arreglo.",
+            "Un fallo del núcleo de Linux, resuelto en 2018, evita que el problema llegue a 2038.",
+            "Las aerolíneas deben apagar sus aviones cada cierto tiempo para evitar el fallo de 2038."
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume el desbordamiento del contador y el paso a más bits; los cebos reducen el asunto a Android, a Linux o a los aviones."
+        },
+        {
+          "id": "div-019-A-3",
+          "type": "INFERENCE",
+          "stem": "¿Para qué sirve, previsiblemente, que la versión reciente de Android solo deje fijar fechas hasta 2037?",
+          "options": [
+            "Para que el calendario pueda mostrar más años en la pantalla de ajustes.",
+            "Para ahorrar batería cuando se cambia de zona horaria en el aparato.",
+            "Para convertir los datos guardados a un entero de sesenta y cuatro bits.",
+            "Para que el aparato no se bloquee al fijar una fecha demasiado lejana."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 1109,
+          "sourceCharEnd": 1198,
+          "answerableWithoutText": false,
+          "notes": "Se deduce uniendo el bloqueo al fijar la fecha límite con el tope de 2037; los cebos atribuyen al tope otros fines que el texto contradice o no da."
+        },
+        {
+          "id": "div-019-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se apagan de vez en cuando los sistemas eléctricos de ese modelo de Boeing?",
+          "options": [
+            "Para ahorrar electricidad durante los vuelos largos",
+            "Para evitar que el equipo entre en modo de fallo",
+            "Para renovar el software de todos los aviones",
+            "Para que los motores se enfríen entre dos vuelos"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1604,
+          "sourceCharEnd": 1702,
+          "answerableWithoutText": false,
+          "notes": "La frase da el motivo: no entrar en modo de fallo; los cebos dan motivos que el texto no recoge, y renovar el software lo descarta la autoridad."
+        },
+        {
+          "id": "div-019-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cuántos años se retrasaría la fecha del problema con enteros de sesenta y cuatro bits?",
+          "options": [
+            "Doscientos noventa y dos mil millones",
+            "Ciento ochenta y cinco mil millones",
+            "Seiscientos treinta y ocho mil millones",
+            "Novecientos veintiún mil millones"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2610,
+          "sourceCharEnd": 2713,
+          "answerableWithoutText": false,
+          "notes": "La cifra sale de la frase del retraso de la fecha; los cebos son otras cantidades de años que el texto no da."
+        },
+        {
+          "id": "div-019-A-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se explicaba el límite de la cuenta: ¿qué le ocurre al contador un segundo después de agotarlo?",
+          "options": [
+            "Se detiene y espera a que se reinicie el reloj",
+            "Vuelve a contar desde cero sin cambiar nada más",
+            "Empieza a contar más deprisa para ponerse al día",
+            "Se pasa de su tope y salta a un valor negativo"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 603,
+          "sourceCharEnd": 703,
+          "answerableWithoutText": false,
+          "notes": "La frase del desbordamiento dice que salta a un valor negativo; los cebos describen otros comportamientos que el texto no admite."
+        },
+        {
+          "id": "div-019-A-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre el número de móviles Android que seguirán en uso en 2038?",
+          "options": [
+            "Que no llegarán a ser ni la mitad de los actuales.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no quedará ni uno con menos de dos años.",
+            "Que no pasarán de unos pocos miles en el mundo."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no da cifras de móviles que seguirán en uso; los cebos afirman cantidades concretas que no aparecen."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-019-B-1",
+          "type": "LITERAL",
+          "stem": "¿Cuál fue la reacción de Linus Torvalds en junio de 2016?",
+          "options": [
+            "Propuso reescribir el sistema de archivos",
+            "Se opuso a uno de los cambios planteados",
+            "Aprobó la versión definitiva del núcleo",
+            "Cedió la dirección a otros programadores"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3583,
+          "sourceCharEnd": 3676,
+          "answerableWithoutText": false,
+          "notes": "La frase dice que objetó uno de los cambios; los cebos le atribuyen otras acciones que el texto no recoge."
+        },
+        {
+          "id": "div-019-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué papel cumple, dentro del texto, el párrafo sobre la sonda Deep Impact y el avión de Boeing?",
+          "options": [
+            "Probar que solo los aviones y las sondas sufren este tipo de fallo.",
+            "Explicar cómo se corrigió el fallo del núcleo de Linux en 2018.",
+            "Describir los pasos para cambiar la fecha en un aparato Android.",
+            "Mostrar que los contadores que se llenan ya han causado averías."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El párrafo da casos de contadores desbordados con consecuencias reales; los cebos le atribuyen otro papel que no tiene."
+        },
+        {
+          "id": "div-019-B-3",
+          "type": "INFERENCE",
+          "stem": "Según lo expuesto, ¿por qué las dos alternativas para cambiar el contador no bastan por sí solas?",
+          "options": [
+            "Porque ambas obligan a comprar procesadores nuevos antes de 2038.",
+            "Porque cada una adelantaría la fecha del problema unos pocos años.",
+            "Porque cada una estropearía programas que hoy funcionan bien.",
+            "Porque ambas exigen apagar el equipo cada pocos días seguidos."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2276,
+          "sourceCharEnd": 2375,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que ampliar a sesenta y cuatro bits rompe la compatibilidad y de que el entero sin signo afecta a los cálculos; los cebos dicen otros motivos falsos."
+        },
+        {
+          "id": "div-019-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué efecto tendría en los programas confundir el año 2038 con el 1901?",
+          "options": [
+            "Cálculos con resultados erróneos",
+            "Un apagado inmediato del procesador",
+            "Una copia de seguridad automática",
+            "Un cambio de idioma en las pantallas"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 891,
+          "sourceCharEnd": 997,
+          "answerableWithoutText": false,
+          "notes": "La frase dice que la confusión provocaría cálculos erróneos; los cebos nombran efectos que el texto no recoge."
+        },
+        {
+          "id": "div-019-B-5",
+          "type": "DETAIL",
+          "stem": "¿Con qué podrían repararse los sistemas embebidos de treinta y dos bits que sigan en uso en 2038?",
+          "options": [
+            "Con un cambio de pantalla en el aparato",
+            "Con baterías nuevas cada pocos meses",
+            "Con actualizaciones de sus fabricantes",
+            "Con una nueva tarjeta de memoria externa"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 3136,
+          "sourceCharEnd": 3264,
+          "answerableWithoutText": false,
+          "notes": "La frase dice que se repararían con actualizaciones de los fabricantes; los cebos nombran otros arreglos que el texto no da."
+        },
+        {
+          "id": "div-019-B-6",
+          "type": "RETENTION",
+          "stem": "Al comienzo del texto se hablaba de cómo guardan muchos programas la hora: ¿en qué forma?",
+          "options": [
+            "Como un número sin más datos",
+            "Como una cadena de letras",
+            "Como una imagen del reloj",
+            "Como una lista de husos"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 98,
+          "answerableWithoutText": false,
+          "notes": "La primera frase dice que se guarda como un número; los cebos nombran otros formatos que el texto no usa."
+        },
+        {
+          "id": "div-019-B-7",
+          "type": "LITERAL",
+          "trap": true,
+          "stem": "¿Qué indicaba el fragmento respecto al precio de los procesadores de sesenta y cuatro bits?",
+          "options": [
+            "Que no son más caros que los de treinta y dos bits.",
+            "Que no bajaron de precio al llegar a los móviles.",
+            "Que no cuestan lo mismo en Intel que en AMD.",
+            "Que en el fragmento no aparecía nada sobre eso."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto no da ningún precio de procesadores; los cebos afirman comparaciones concretas que no aparecen."
+        }
+      ]
+    }
+  ]
+}

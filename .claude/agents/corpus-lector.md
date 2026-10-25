@@ -2,6 +2,8 @@
 name: corpus-lector
 description: Lee un único fichero de trabajo del corpus curado y devuelve la salida estructurada que se le pide. Para los pasos del flujo barato de redacción (docs/corpus/encargo-redaccion.md); no busca, no navega y no escribe.
 tools: Read
+model: sonnet
+effort: low
 ---
 
 Trabajas en un paso del flujo de redacción del corpus curado de Lectio.

@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-020",
+  "title": "Cómo se ponen de acuerdo los generales cuando alguno traiciona",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-020.md.",
+  "text": "Imagina varios generales bizantinos que rodean una ciudad desde lugares distintos y deben decidir juntos si atacan o se retiran. Esa escena es un experimento mental, una historia inventada para pensar un problema de los sistemas informáticos. Allí varias máquinas comparten un objetivo y necesitan escoger un mismo plan de acción, aunque no todas sean fiables. Entre los generales solo uno puede dar la orden, el comandante, y los demás reciben el nombre de tenientes. El inconveniente es que uno o varios generales pueden ser traidores, mientras que el resto se considera leal. Las dos órdenes posibles son atacar o retirarse, y los leales deben acabar cumpliendo la misma. El objetivo del traidor es impedir que los leales lleguen a un acuerdo, y para lograrlo puede ofrecer información errónea.\n\nSi el comandante es el traidor, puede enviar órdenes contradictorias a distintos tenientes para sembrar la confusión. Si el traidor es un teniente, puede decir a otro que el comandante dio la orden contraria a la verdadera. Con esa mentira busca confundir a los otros tenientes y hacerles creer que el traidor es el comandante. Una buena solución debe lograr primero que todos los tenientes leales tomen la misma decisión. Además, si el comandante es leal, los tenientes leales deben cumplir justo lo que él ordenó.\n\nPara hallar una solución se exige que cada mensaje llegue bien y que el receptor sepa quién lo envió. Además debe poder notarse cuándo falta un mensaje, y entonces se aplica una orden fijada de antemano. En 1982 Leslie Lamport, Robert Shostak y Marshall Pease presentaron varios algoritmos, uno para cada conjunto de condiciones. Un algoritmo es simplemente una receta de pasos precisos que cada participante sigue para llegar a la decisión. El primer grupo de algoritmos usa mensajes orales, es decir, mensajes sin firma que un traidor puede alterar al repetirlos.\n\nCon ellos, los tenientes se reenvían entre sí lo que recibieron del comandante, para detectar si es traidor. Un teniente leal repite fielmente lo que oyó, pero un traidor puede afirmar que el comandante le dijo otra cosa. Con solo tres generales, si uno es traidor, no existe ninguna solución que garantice cumplir las condiciones del problema. Si el traidor es el comandante y manda una orden distinta a cada teniente, alguno no sabrá qué acción realizar. Si el traidor es un teniente y cuenta al otro algo distinto de lo recibido, este tampoco sabrá qué hacer. La razón es que tres generales son pocos para que se forme una opinión de consenso.\n\nCon cuatro generales sí es posible el acuerdo, mediante un algoritmo en el que cada teniente leal decide por mayoría. Cada uno compara la orden del comandante con las que repiten los otros dos tenientes y sigue la más repetida. Para el caso general, el total de generales debe ser al menos el triple de los traidores más uno. Los mensajes firmados cambian el panorama, porque una firma impide que los traidores modifiquen lo que dijo el comandante. Con ellos basta con tres generales aunque uno sea traidor, algo imposible con mensajes orales. El algoritmo SM, del inglés Signed Messages, pide que el comandante envíe una orden firmada a todos los tenientes.\n\nCada teniente guarda el mensaje firmado que recibe, añade su firma y lo reenvía a quienes aún no firmaron. Cuando han recibido todas las combinaciones posibles, cada general decide según la orden que transmite la mayoría. Un comandante traidor queda descubierto de inmediato, porque su propia firma aparece en órdenes contradictorias. Si faltan caminos de comunicación las cosas se complican, y con mensajes orales cada general necesita muchos vecinos. Con mensajes firmados, en cambio, la única condición es que los generales leales estén conectados entre sí. El mismo problema aparece al transmitir dinero sin un intermediario confiable, y Bitcoin ofreció la primera solución práctica. Así, los leales alcanzan el acuerdo aunque haya traidores si son suficientes o si las firmas impiden alterar mensajes.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-020-A-1",
+          "type": "LITERAL",
+          "stem": "¿Con qué situación real se compara el problema de los generales?",
+          "options": [
+            "Un reparto de víveres entre ciudades asediadas.",
+            "Un envío de dinero sin intermediario de confianza.",
+            "Una votación de vecinos en una asamblea pública.",
+            "Un cálculo de rutas entre varios satélites lejanos."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 3752,
+          "sourceCharEnd": 3878,
+          "answerableWithoutText": false,
+          "notes": "La correcta sale de la frase que compara el problema con transmitir dinero sin intermediario confiable; los cebos son situaciones que el texto no menciona."
+        },
+        {
+          "id": "div-020-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Cuál es la idea que recorre todo el texto?",
+          "options": [
+            "Un solo traidor basta para romper el acuerdo entre los demás generales leales.",
+            "El acuerdo depende de la fuerza militar de cada uno de los generales presentes.",
+            "Los mensajes firmados resultan menos útiles que los orales en este caso.",
+            "Los leales pueden pactar pese a los traidores si se dan ciertas condiciones."
+          ],
+          "correctIndex": 3,
+          "answerableWithoutText": false,
+          "notes": "El texto recorre las condiciones (número de generales, firmas, caminos) en que los leales sí se coordinan; los cebos contradicen el texto: un traidor no siempre rompe el acuerdo, la fuerza militar no se menciona y las firmas son más útiles."
+        },
+        {
+          "id": "div-020-A-3",
+          "type": "INFERENCE",
+          "stem": "Si un comandante traidor no envía ninguna orden, ¿qué ocurre con los tenientes leales?",
+          "options": [
+            "Cumplen la misma orden prevista y así siguen coordinados.",
+            "Cada uno ejecuta la orden que prefiere según su criterio.",
+            "Esperan sin actuar hasta que otro teniente les dé una orden.",
+            "Se dividen en dos bandos que votan entre sí qué hacer."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 1418,
+          "sourceCharEnd": 1519,
+          "answerableWithoutText": false,
+          "notes": "Combina la orden fijada de antemano cuando falta un mensaje con la meta de que los tenientes leales tomen la misma decisión; los cebos suponen decisiones separadas, espera o votación, que el texto no contempla."
+        },
+        {
+          "id": "div-020-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Qué efecto tiene la firma sobre lo que dijo el comandante?",
+          "options": [
+            "Obliga a los tenientes a repetirlo dos veces.",
+            "Hace que los tenientes lo olviden pronto.",
+            "Impide que los traidores lo modifiquen luego.",
+            "Lo vuelve una orden que ningún leal acepta."
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 2857,
+          "sourceCharEnd": 2979,
+          "answerableWithoutText": false,
+          "notes": "La frase dice que la firma impide que los traidores modifiquen lo dicho; los cebos inventan repeticiones, olvido o rechazo que el texto no da."
+        },
+        {
+          "id": "div-020-A-5",
+          "type": "DETAIL",
+          "stem": "¿Cuántos generales debe haber, como mínimo, en un grupo con varios traidores?",
+          "options": [
+            "El doble de los traidores más uno.",
+            "La mitad de los traidores más uno.",
+            "El cuádruple de los traidores más uno.",
+            "El triple de los traidores más uno."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2759,
+          "sourceCharEnd": 2856,
+          "answerableWithoutText": false,
+          "notes": "La frase fija el triple de los traidores más uno; los cebos cambian el múltiplo por doble, mitad o cuádruple."
+        },
+        {
+          "id": "div-020-A-6",
+          "type": "RETENTION",
+          "stem": "Al empezar el texto, ¿sobre qué tenían que decidir los generales?",
+          "options": [
+            "Si negociaban con los defensores de la ciudad.",
+            "Si atacaban la ciudad o se retiraban juntos.",
+            "Si dividían el botín tras tomar la ciudad.",
+            "Si recibían ayuda de otros ejércitos aliados."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 0,
+          "sourceCharEnd": 128,
+          "answerableWithoutText": false,
+          "notes": "La primera frase dice que deciden si atacan o se retiran; los cebos hablan de negociar, repartir un botín o pedir ayuda, algo que el texto no plantea."
+        },
+        {
+          "id": "div-020-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre cuántos mensajeros hacían falta para cada orden?",
+          "options": [
+            "Que no hacen falta más de dos por cada orden.",
+            "Que no podía enviarse más de uno por general.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no se perdía ninguno de ellos por el camino."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto nunca habla de mensajeros ni de su número; los cebos afirman cifras o pérdidas concretas que no aparecen."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-020-B-1",
+          "type": "LITERAL",
+          "stem": "Si el comandante es el traidor, ¿cómo actúa con los tenientes?",
+          "options": [
+            "Les manda órdenes contradictorias entre sí.",
+            "Les oculta la orden hasta el último instante.",
+            "Les pide que abandonen la ciudad por su cuenta.",
+            "Les entrega una copia firmada de cada mensaje."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 799,
+          "sourceCharEnd": 916,
+          "answerableWithoutText": false,
+          "notes": "La frase dice que envía órdenes contradictorias a distintos tenientes; los cebos hablan de ocultar, abandonar o firmar, que el texto no atribuye al comandante traidor."
+        },
+        {
+          "id": "div-020-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "Dentro del texto, ¿qué relación hay entre los mensajes orales y los mensajes firmados?",
+          "options": [
+            "Los segundos repiten los mismos fallos que tienen los primeros.",
+            "Ambos tipos son equivalentes y exigen el mismo número de generales.",
+            "Los segundos resuelven una limitación que tienen los primeros.",
+            "Los primeros reemplazan a los segundos cuando falta un traidor."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "Con mensajes orales tres generales no bastan y con firmas sí; los cebos afirman igualdad, repetición de fallos o sustitución, que el texto contradice."
+        },
+        {
+          "id": "div-020-B-3",
+          "type": "INFERENCE",
+          "stem": "Si un ejército tiene pocas líneas de comunicación entre sus generales, ¿qué sistema de mensajes le conviene?",
+          "options": [
+            "Los orales, porque se reenvían por muchos caminos distintos.",
+            "Ninguno, porque ambos requieren una red de líneas completa.",
+            "Da igual, porque ambos exigen lo mismo de la red de líneas.",
+            "Los firmados, porque exigen menos conexiones entre ellos."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 3644,
+          "sourceCharEnd": 3751,
+          "answerableWithoutText": false,
+          "notes": "Une que los orales necesitan muchos vecinos con que las firmas solo piden leales conectados; los cebos suponen que los orales funcionan con pocos caminos o que ambos piden lo mismo."
+        },
+        {
+          "id": "div-020-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué no existe ninguna solución segura cuando solo hay tres generales y un traidor?",
+          "options": [
+            "Porque el comandante no puede hablar con los tenientes.",
+            "Porque son pocos para formar una opinión de consenso.",
+            "Porque falta una orden por defecto para los tenientes.",
+            "Porque los tenientes leales desobedecen al comandante."
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 2446,
+          "sourceCharEnd": 2529,
+          "answerableWithoutText": false,
+          "notes": "La frase da como razón que tres generales son pocos para formar consenso; los cebos inventan falta de comunicación, de orden por defecto o desobediencia."
+        },
+        {
+          "id": "div-020-B-5",
+          "type": "DETAIL",
+          "stem": "En el esquema con firmas, ¿a quiénes reenvía un teniente el mensaje que recibe?",
+          "options": [
+            "A quienes todavía no firmaron el mensaje.",
+            "A quienes ya habían firmado el mensaje.",
+            "Solo al comandante, que decide la orden.",
+            "A los generales de otro ejército aliado."
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3191,
+          "sourceCharEnd": 3297,
+          "answerableWithoutText": false,
+          "notes": "La frase dice que lo reenvía a quienes aún no firmaron; los cebos invierten el criterio, lo limitan al comandante o inventan otro ejército."
+        },
+        {
+          "id": "div-020-B-6",
+          "type": "RETENTION",
+          "stem": "Los primeros párrafos usan la historia de los generales para hablar de otros participantes; ¿cuáles?",
+          "options": [
+            "Varios jueces que dictan una sentencia común.",
+            "Varios soldados que cobran un sueldo común.",
+            "Varias empresas que fabrican un producto igual.",
+            "Varias máquinas que comparten un objetivo."
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 243,
+          "sourceCharEnd": 360,
+          "answerableWithoutText": false,
+          "notes": "El tercer párrafo dice que varias máquinas comparten un objetivo; los cebos nombran jueces, soldados o empresas, que el texto no menciona."
+        },
+        {
+          "id": "div-020-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué indicaba el fragmento respecto a quién ganó la batalla por la ciudad?",
+          "options": [
+            "Que no ganó ninguno de los dos ejércitos.",
+            "Que sobre eso el fragmento no contaba nada.",
+            "Que no la perdió el ejército de los generales.",
+            "Que no hubo ninguna batalla durante el asedio."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no dice quién ganó ni si hubo batalla; los cebos afirman resultados concretos que no aparecen."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "div-025",
+  "title": "Cómo encuentra un equipo la dirección física de otro",
+  "author": null,
+  "genre": "DIVULGACION",
+  "language": "es",
+  "license": "PROPIO",
+  "attribution": "Escrito para el corpus de Lectio",
+  "sourceUrl": null,
+  "notes": "Borrador del flujo mínimo (25-10-2026): un modelo leyó una sola edición de Wikipedia en español y escribió el texto y las preguntas; un script comprobó que cada cifra y nombre propio estén en la fuente. Sin segunda fuente ni verificación por otro modelo. Falta la revisión humana contra los tres filtros de docs/06 §2.3, que es la que da la calidad A. Las fuentes, en fuentes/div-025.md.",
+  "text": "Un ordenador que quiere enviar datos a otro de su red local suele conocer la dirección de Internet del destino. Sin embargo, la trama que viaja por el cable necesita otra dirección, la física, propia de cada tarjeta de red. El protocolo de resolución de direcciones, conocido por sus siglas inglesas ARP, existe para traducir una dirección en la otra. Trabaja en la capa de enlace, el nivel que se ocupa de mover los datos entre equipos de una red. Su objetivo es que un dispositivo obtenga la dirección física de otro cuya dirección de Internet ya conoce.\n\nCuando el equipo emisor no sabe la dirección física, lanza una pregunta dirigida a todos los equipos de la red. Esa pregunta es una trama llamada petición ARP, enviada a la dirección de difusión, que alcanza a todos los equipos. La petición incluye la dirección de Internet buscada, igual que se pregunta un nombre entre ciento cincuenta personas. Todos reciben el mensaje, pero solo responde el equipo cuya dirección de Internet coincide con la que se busca. Ese equipo contesta con una respuesta ARP en la que indica su propia dirección física al que preguntó. En ese momento el emisor ya puede anotar la correspondencia y enviar los datos a su destino.\n\nRepetir la pregunta antes de cada envío sería lento y llenaría la red de mensajes innecesarios. Por eso cada máquina guarda una memoria con las direcciones ya traducidas, llamada caché o tabla ARP. Antes de preguntar, el emisor mira en esa tabla si la dirección de Internet del destino ya aparece. Si encuentra la entrada, coloca directamente en la trama la dirección física correspondiente y no necesita preguntar a nadie. Así, cuando la trama llega a todos los equipos, ninguno tiene que abrirla para saber si va dirigida a él. Las entradas de la tabla no son eternas, porque se borran cada cierto tiempo. La razón es que las direcciones físicas de una red pueden cambiar, y la tabla no debe guardar datos caducados. Ocurre, por ejemplo, si una tarjeta de red se estropea y hay que cambiarla por otra.\n\nEl protocolo solo funciona dentro de los límites de una única red y sus mensajes no se encaminan más allá. Entonces, ¿qué ocurre cuando el equipo de destino se encuentra en otra red distinta de la del emisor? El mensaje debe salir de la red, así que el emisor lo entrega al router, el aparato que conecta redes. Esa dirección física del router la obtiene de su tabla ARP a partir de la dirección de Internet del router. Si esa entrada falta en la tabla, el emisor manda un mensaje ARP que llega a todos para pedirla. Cada router consulta su tabla de encaminamiento, que indica el siguiente salto, y saca el mensaje por la interfaz adecuada. Este proceso se repite hasta alcanzar el último router, el que comparte el medio con el destino. Allí el procedimiento cambia, pues esa interfaz debe averiguar la dirección física del destino y recurre a su tabla ARP. Si el router no encuentra la entrada, difunde un mensaje ARP por esa red y espera la respuesta del destino.\n\nExiste una variante llamada ARP Proxy, en la que un router responde por un equipo fuera de la red local. Al fingir esa identidad, el router se encarga de llevar el paquete hasta su destino real. Gracias a ello, los equipos de una subred alcanzan otras subredes sin configurar el enrutamiento ni la puerta de enlace. Su ventaja principal es que basta instalarlo en un solo enrutador sin alterar las tablas de encaminamiento de los demás. Como inconveniente, la seguridad queda expuesta, pues un equipo puede hacerse pasar por otro para interceptar paquetes.\n\nEl protocolo inverso, llamado RARP, hace lo contrario: busca la dirección de Internet que corresponde a un hardware. Hoy ya no se usa, porque fue reemplazado por BOOTP y este fue sustituido más tarde por DHCP. En conjunto, ARP resuelve la duda preguntando a todos, recordando la respuesta y borrándola cuando puede quedar obsoleta.",
+  "questionSets": [
+    {
+      "variant": "A",
+      "questions": [
+        {
+          "id": "div-025-A-1",
+          "type": "LITERAL",
+          "stem": "¿Qué da a conocer de sí mismo el equipo que contesta?",
+          "options": [
+            "Cuál es su velocidad de envío",
+            "Cuál es su dirección física",
+            "Cuál es su sistema operativo",
+            "Cuál es su dueño en la red"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 1018,
+          "sourceCharEnd": 1120,
+          "answerableWithoutText": false,
+          "notes": "Correcta de la frase de la respuesta ARP; los cebos (velocidad, sistema operativo, dueño) no los da el texto."
+        },
+        {
+          "id": "div-025-A-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué idea recorre todo el texto?",
+          "options": [
+            "Un equipo localiza a otro de su red preguntando a los demás",
+            "Un equipo localiza a otro de su red mirando antes su tarjeta",
+            "Un equipo localiza a otro de su red usando un servidor fijo",
+            "Un equipo localiza a otro de su red llamando antes al router"
+          ],
+          "correctIndex": 0,
+          "answerableWithoutText": false,
+          "notes": "La correcta resume pregunta, tabla y casos; los cebos inventan otros mecanismos (tarjeta, servidor fijo, aviso previo al router) que el texto no da."
+        },
+        {
+          "id": "div-025-A-3",
+          "type": "INFERENCE",
+          "stem": "Cuando el destino está en otra red, ¿qué se deduce sobre quién lo localiza con ARP?",
+          "options": [
+            "Que solo lo resuelve el último router de la cadena",
+            "Que lo resuelve el emisor con un aviso a la red entera",
+            "Que lo resuelve el primer router al salir de la red",
+            "Que lo resuelve el emisor con una prueba previa"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2758,
+          "sourceCharEnd": 2878,
+          "answerableWithoutText": false,
+          "notes": "Se combina que ARP no sale de su red con que el último router pregunta por el destino; los cebos ponen al emisor o al primer router, que solo resuelven la dirección del router."
+        },
+        {
+          "id": "div-025-A-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué se borran cada cierto tiempo las entradas de la tabla?",
+          "options": [
+            "Porque los routers lo exigen tras terminar cada envío",
+            "Porque la caché se llena tras cada respuesta recibida",
+            "Porque las direcciones físicas de la red pueden cambiar",
+            "Porque las direcciones de Internet se agotan con el uso"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1823,
+          "sourceCharEnd": 1933,
+          "answerableWithoutText": false,
+          "notes": "Causa dada por la frase; los cebos dan causas que el texto no da."
+        },
+        {
+          "id": "div-025-A-5",
+          "type": "DETAIL",
+          "stem": "¿Entre cuántas personas se compara la búsqueda de un nombre?",
+          "options": [
+            "Entre ciento veinte personas",
+            "Entre ciento cincuenta personas",
+            "Entre doscientas cincuenta personas",
+            "Entre ciento ochenta personas"
+          ],
+          "correctIndex": 1,
+          "sourceCharStart": 787,
+          "sourceCharEnd": 905,
+          "answerableWithoutText": false,
+          "notes": "El dato está en la comparación; los otros números son falsos."
+        },
+        {
+          "id": "div-025-A-6",
+          "type": "RETENTION",
+          "stem": "Al principio del texto se situaba el protocolo en un nivel de las redes. ¿Cuál era?",
+          "options": [
+            "La capa de transporte final",
+            "La capa de aplicación web",
+            "La capa de sesión remota",
+            "La capa de enlace de datos"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 352,
+          "sourceCharEnd": 448,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la capa de enlace; los cebos son otras capas, falsas aquí."
+        },
+        {
+          "id": "div-025-A-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué decía el texto sobre lo que tarda en resolverse una dirección?",
+          "options": [
+            "Que no es más lento que enviar un mensaje normal.",
+            "Que no se acorta si la caché ya guarda la entrada.",
+            "Que de eso no se decía nada en ningún momento.",
+            "Que no cambia según el número de routers."
+          ],
+          "correctIndex": 2,
+          "answerableWithoutText": false,
+          "notes": "El texto no da tiempos de resolución; los cebos afirman algo concreto sobre el mismo asunto."
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "questions": [
+        {
+          "id": "div-025-B-1",
+          "type": "LITERAL",
+          "stem": "Según el texto, ¿cuál es la ventaja principal de ARP Proxy?",
+          "options": [
+            "Se instala en un único enrutador sin tocar los otros",
+            "Hace innecesarias las direcciones de las tarjetas",
+            "Reduce a cero el tráfico de mensajes ARP en la red",
+            "Cifra los mensajes que atraviesan el router de la red"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 3304,
+          "sourceCharEnd": 3424,
+          "answerableWithoutText": false,
+          "notes": "Correcta de la frase de la ventaja; los cebos contradicen el texto o inventan funciones."
+        },
+        {
+          "id": "div-025-B-2",
+          "type": "MAIN_IDEA",
+          "stem": "¿Qué función tiene el tercer párrafo respecto al segundo?",
+          "options": [
+            "Contradice el proceso que describe el segundo con otra versión",
+            "Explica cómo se evita repetir el proceso que describe el segundo",
+            "Sustituye el proceso que describe el segundo por uno más seguro",
+            "Añade un ejemplo histórico del proceso que describe el segundo"
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El tercer párrafo (la tabla) evita repetir la pregunta del segundo; los cebos le dan otros papeles que no tiene."
+        },
+        {
+          "id": "div-025-B-3",
+          "type": "INFERENCE",
+          "stem": "Un equipo cambia su tarjeta de red y otro conserva la entrada antigua. ¿Qué cabe esperar mientras no se borre?",
+          "options": [
+            "Que el equipo reciba los datos usando la nueva dirección",
+            "Que la tabla vuelva a preguntar por sí sola a la red",
+            "Que los datos se dirijan a una dirección física obsoleta",
+            "Que el router corrija la entrada antes de cada envío"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 1934,
+          "sourceCharEnd": 2018,
+          "answerableWithoutText": false,
+          "notes": "Se deduce de que la tabla guarda direcciones y de que estas cambian con la tarjeta; el texto no lo dice. Los cebos suponen correcciones automáticas que no se mencionan."
+        },
+        {
+          "id": "div-025-B-4",
+          "type": "CAUSAL",
+          "stem": "¿Por qué entrega el emisor al router el mensaje cuyo destino está en otra red?",
+          "options": [
+            "Porque el router guarda copia del mensaje original",
+            "Porque el destino rechaza mensajes de otras redes",
+            "Porque ARP solo trabaja con mensajes para routers",
+            "Porque el mensaje tiene que dejar su red de origen"
+          ],
+          "correctIndex": 3,
+          "sourceCharStart": 2229,
+          "sourceCharEnd": 2331,
+          "answerableWithoutText": false,
+          "notes": "Causa dada por la frase; los cebos dan motivos que el texto no da."
+        },
+        {
+          "id": "div-025-B-5",
+          "type": "DETAIL",
+          "stem": "Según el texto, ¿qué usa cada router para saber el siguiente salto?",
+          "options": [
+            "Su tabla de encaminamiento",
+            "Su caché de respuestas ARP",
+            "Su lista de equipos vecinos",
+            "Su registro de envíos previos"
+          ],
+          "correctIndex": 0,
+          "sourceCharStart": 2537,
+          "sourceCharEnd": 2660,
+          "answerableWithoutText": false,
+          "notes": "Dato de una frase; los cebos son otros elementos que no cumplen esa función en el texto."
+        },
+        {
+          "id": "div-025-B-6",
+          "type": "RETENTION",
+          "stem": "Recuerda el comienzo: ¿a qué dirección se envía la petición ARP?",
+          "options": [
+            "A la dirección física del router vecino",
+            "A la dirección de Internet del emisor",
+            "A la dirección de difusión de la red",
+            "A la dirección que figura en la caché"
+          ],
+          "correctIndex": 2,
+          "sourceCharStart": 670,
+          "sourceCharEnd": 786,
+          "answerableWithoutText": false,
+          "notes": "Sale de la frase de la petición en el segundo párrafo; los cebos son destinos que el texto no da a la petición."
+        },
+        {
+          "id": "div-025-B-7",
+          "type": "DETAIL",
+          "trap": true,
+          "stem": "¿Qué afirmaba el texto sobre la fecha en que nació el protocolo?",
+          "options": [
+            "Que no se remonta a una fecha anterior a BOOTP.",
+            "Que el texto no mencionaba nada al respecto.",
+            "Que no se definió antes del protocolo DHCP.",
+            "Que no se pensó para redes de tipo Ethernet."
+          ],
+          "correctIndex": 1,
+          "answerableWithoutText": false,
+          "notes": "El texto no da fechas de nacimiento; los cebos afirman algo concreto y falso sobre ese asunto."
+        }
+      ]
+    }
+  ]
+}

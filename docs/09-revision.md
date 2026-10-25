@@ -1897,3 +1897,12 @@ Sin probar: el cuestionario del capítulo con preguntas de verdad —en el recor
 
 **Lo que se vio al probarlo.** Sin el ajuste, el paso del nivel de la corta ya podía leer un texto del corpus: `PlanProgramSession` no ordena por origen, sino por «Seguir leyendo» y por el importado más reciente, y un texto del corpus recién cargado es el más reciente. No se cambió: es la conducta de siempre del programa, y el orden de los propios antes que el corpus siempre fue de los demás pasos.
 
+## 28. Huecos resueltos al escribir la oleada 2 con el mínimo de tokens (25-10-2026)
+
+> El usuario pidió añadir informática, redes informáticas y ciberseguridad como temas y una tanda de diez textos nuevos, y que se analizaran y minimizaran los tokens: «solo tienes que leer la Wikipedia, hacer el texto y hacer las preguntas».
+
+| # | Qué decide | Dónde quedó escrito |
+|---|---|---|
+| G935 | **El flujo mínimo v3** para escribir los textos del corpus: una edición de Wikipedia, un agente de solo lectura por texto en una sola pasada, y todo lo demás en un script. La fidelidad la vigilan dos guardas deterministas —cifras y nombres propios presentes en la fuente, y nada copiado a partir de doce palabras— en lugar de un segundo modelo. Los avisos del validador no bloquean y quedan en la ficha; los errores sí. Medido: 167.000 tokens brutos por texto, frente a 1,25 M del primer intento con un agente general y a unos 1,5 M del v2. Los diez textos (`div-019` a `div-028`) pasan el validador con 0 errores, con 655–688 palabras (608 el de desbordamiento de búfer) y dificultad 0,39–0,48, como borradores de calidad B. **Lo que se pierde** es el contraste con una segunda fuente: la ficha de cada texto lo dice, y revisar los hechos pesa más que en las oleadas anteriores | `scripts/corpus/v3.py`, `.claude/agents/corpus-lector.md`; `docs/corpus/encargo-redaccion.md` (flujo mínimo v3), `docs/corpus/temas-candidatos.md` (101–130 y oleada 2) |
+
+**Lo que se vio por el camino.** `general-purpose` carga el `CLAUDE.md` del proyecto en cada turno (~103.000 tokens de contexto fijo) y `corpus-lector` no (~56.000): ese fue el mayor recorte. Y los registros de uso de las transcripciones repiten el de cada mensaje por bloque, así que la medida del 27-09-2026 (`medir_tokens.py`) estaba inflada por un factor que no se conoce; las cifras de arriba son sin duplicar. El 028 mezcla en un párrafo lo que la fuente cuenta de Spectre y de Meltdown, y un script no lo ve.

@@ -286,3 +286,37 @@ esfuerzo alto es el paso más caro—, pero la calidad sube de forma visible:
 paso más caro) y encadenar los pasos en un solo workflow por oleada con la lógica determinista en el
 propio script, para que quien orquesta no tenga que intervenir entre paso y paso. El validador real
 seguiría fuera, porque es Gradle.
+
+## El flujo mínimo v3 (25-10-2026)
+
+Para la oleada 2 (`div-019` a `div-028`, informática, redes y ciberseguridad) el usuario pidió gastar el
+mínimo de tokens: «solo tienes que leer la Wikipedia, hacer el texto y hacer las preguntas». El flujo es
+`scripts/corpus/v3.py` y se diferencia del v2 en lo que **quita**:
+
+- **Una sola edición de Wikipedia**, la española, recortada a 12.000 caracteres. Sin la inglesa no hay
+  hechos «coincidentes»: la rebaja de contraste del v2 se hace mayor.
+- **Un agente por texto y una sola pasada.** Sin dossier de hechos, sin comprobación de frases por un
+  segundo modelo, sin lectura a ciegas y sin verificador. El encargo (`build/corpus/v3/<id>.encargo.md`,
+  ~14.000 caracteres) lo genera el script con la fuente dentro, así que el agente solo hace `Read` y
+  devuelve un JSON.
+- **El agente es `corpus-lector`** (solo `Read`, sistema mínimo): arrastra ~56.000 tokens de contexto por
+  turno, y el `general-purpose` ~103.000 porque carga el `CLAUDE.md` entero.
+- **Lo determinista, fuera del modelo y gratis:** `v3.py extraer` saca el JSON de la transcripción del
+  agente; `comprobar` monta la fuente, la ensambla, pasa el validador real con `java` directo (0,6 s,
+  sin Gradle, en paralelo; classpath en `build/corpus/v3/cp.txt`, de `cp.init.gradle`) y vigila la
+  fidelidad con dos guardas que sustituyen al segundo modelo: **toda cifra y todo nombre propio del texto
+  tiene que estar en la fuente**, y **no se copian doce palabras seguidas de ella** (salvo listas de
+  nombres y cifras). `integrar` lo deja en `borradores/` con su ficha.
+- **Los avisos del validador no bloquean:** van a las «Observaciones» de la ficha. Los **errores**, sí.
+
+**Lo que cuesta, medido** (tokens leídos de las transcripciones, **una vez por mensaje**: el registro
+repite el uso en cada bloque de un mismo mensaje, y `medir_tokens.py` lo suma de más): el piloto con
+`general-purpose` fueron **1,25 M brutos y 3 rondas** (574.000 ponderados por precio); con `corpus-lector`,
+**167.000 brutos por texto** (273.000 ponderados), de los que la salida es 28.000–56.000 tokens, casi todo
+razonamiento. La oleada entera de 10 textos, **2,75 M** brutos contando el piloto caro, frente a unos
+15 M al ritmo del v2 y los 188 M de la oleada 1. Sin tocar: `effort: low` en la definición del agente no
+se aplicó en esa sesión.
+
+**Lo que no hace, y la revisión humana tiene que cubrir:** nadie contrastó los hechos con una segunda
+fuente, y un script no ve una causa mal atribuida («esa tendencia se llama…») ni un hecho de otro
+fenómeno vecino que el modelo mezcló (en `div-028`, Spectre y Meltdown). Las fichas lo dicen.
