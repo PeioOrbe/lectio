@@ -26,7 +26,7 @@ androidJunit5 = "2.0.2"
 detekt = "1.23.8"
 ktlint = "14.2.0"
 kover = "0.9.11"
-roborazzi = "1.75.0"
+roborazzi = "1.77.0"
 
 # ── Plataforma (docs/10 §7a: minSdk 26) ──────────────────────────────────────────────
 minSdk = "26"
@@ -98,7 +98,7 @@ vico = "3.3.1"
 # Kotest trae su propia plataforma de JUnit (1.13.4 en la 6.2.5). No se declara JUnit 5 ni 6
 # aparte: una versión suelta en este catálogo no la usaría nadie, y si alguien la usara,
 # mezclar líneas rompería el descubrimiento de tests.
-kotest = "6.2.5"
+kotest = "6.2.6"
 # Robolectric y Roborazzi siguen siendo JUnit 4: las pruebas de captura y las de Room
 # necesitan un runner, no un motor de plataforma.
 junit4 = "4.13.2"
