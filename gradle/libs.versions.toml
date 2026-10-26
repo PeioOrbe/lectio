@@ -45,7 +45,7 @@ androidxLifecycle = "2.11.0"
 androidxNavigation = "2.10.2"
 androidxComposeBom = "2026.09.00"
 androidxRoom = "2.8.5"
-androidxDatastore = "1.2.1"
+androidxDatastore = "1.3.0"
 # Todo el grupo `androidx.hilt` se publica junto (hilt-navigation-compose, hilt-work y su
 # compilador), así que va con una sola clave: con dos, Dependabot subiría una y dejaría la otra.
 androidxHilt = "1.4.0"
