@@ -58,7 +58,7 @@ androidxCamera = "1.6.2"
 
 # ── Kotlin y kotlinx ─────────────────────────────────────────────────────────────────
 coroutines = "1.11.0"
-serialization = "1.11.0"
+serialization = "1.12.0"
 datetime = "0.8.0"
 
 # ── Red (fase 12, comprobada en Maven Central el 16-10-2026) ─────────────────────────
