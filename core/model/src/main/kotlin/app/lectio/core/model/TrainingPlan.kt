@@ -89,15 +89,15 @@ enum class DrillType {
     COLUMN_SWITCH,
 
     /**
-     * Concordancia: `los gatos negro` → «¿concuerdan?» (docs/04 §8.2, de los EPM de Turbo-Speed
-     * Reader). Escalera sobre la exposición. Va detrás de los ocho de la fase 6: se guarda por su
+     * Concordancia: `los gatos negro` → «¿concuerdan?» (docs/04 §8.2, del programa de
+     * Campayo). Escalera sobre la exposición. Va detrás de los ocho de la fase 6: se guarda por su
      * nombre, y lo que lo leyera por su `ordinal` se movería (docs/09 G433).
      */
     AGREEMENT,
 
     /**
      * Serie dispersa: una serie que sale en casillas al azar de la pantalla y «¿cuál salió dos
-     * veces?» (docs/04 §8.3, de los EO2–EO4 de Turbo-Speed Reader). Escalera sobre la exposición de
+     * veces?» (docs/04 §8.3, del programa de Campayo). Escalera sobre la exposición de
      * cada elemento.
      */
     SCATTERED_SERIES,

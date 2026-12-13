@@ -1,140 +1,169 @@
-# Lectio Trainer
+<img src="docs/img/portada.png" alt="Lectio, entrenador de lectura para Android. Al lado, el resumen de una lectura con su velocidad y su comprensión.">
 
-Entrenador de lectura para Android. No es un lector rápido: es un instrumento de medida sobre
-una sola persona. Cada sesión guarda la velocidad **junto con** la comprensión, los tiempos de
-presentación que de verdad hubo en pantalla y la configuración con la que se leyó, para poder
-responder a una pregunta concreta: ¿este entrenamiento me sirve a mí, fuera de la app?
+# Lectio
 
-La respuesta puede ser que no, y la app está diseñada para poder darla (`docs/00` P5, `docs/08`).
+![Kotlin](https://img.shields.io/badge/Kotlin-2.4-555555?logo=kotlin&logoColor=white)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Material_3-555555?logo=jetpackcompose&logoColor=white)
+![Android](https://img.shields.io/badge/Android-8.0+-555555?logo=android&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.13-555555?logo=python&logoColor=white)
 
-## Estado
+Lectio es una app de Android para entrenar la lectura. Muestra un texto a la velocidad que elijas, pregunta sobre lo
+leído y guarda los dos resultados juntos. Con esos datos puedes comprobar si leer más deprisa te sirve o si solo
+entiendes menos.
 
-**Fase 0 — esqueleto.** El proyecto compila y pasa todas las comprobaciones locales, con una
-navegación vacía; todavía no se puede leer nada. El plan completo está en `docs/08` §8, y la v1
-es el camino corto: fases 0 → 1 → 2 → 3 → 5.
+La app registra en qué fotograma apareció cada palabra. Si la pantalla fue tarde, esa lectura no entra en el análisis.
 
-## Documentación
+<img src="docs/img/lector-rsvp.gif" width="640" alt="El lector mostrando un texto palabra a palabra, con una letra en color que no se mueve de su sitio">
 
-La especificación está en [`docs/`](docs/), unas 35.000 palabras. No hace falta leerla entera:
+El lector a 250 palabras por minuto, grabado en un emulador.
 
-| Documento | Qué hay |
-|---|---|
-| [`00`](docs/00-indice-y-principios.md) | Principios P1–P5, frases que la app no dirá nunca, glosario |
-| [`01`](docs/01-revision-critica.md) | Cada característica clasificada: evidencia, propuesta del método o hipótesis de la app |
-| [`02`](docs/02-arquitectura.md) | Stack, capas, módulos, el subsistema de temporización |
-| [`03`](docs/03-modelo-de-datos.md) | Entidades de Room, configuración congelada por sesión, ajustes, exportación |
-| [`04`](docs/04-algoritmos.md) | Tokenizador, RSVP, ORP, agrupación, dificultad, adaptativo, métricas |
-| [`05`](docs/05-ingesta-de-texto.md) | Importación de PDF, EPUB, TXT y Markdown |
-| [`06`](docs/06-comprension-y-retencion.md) | Preguntas de comprensión, corpus curado, retención |
-| [`07`](docs/07-interfaz-modos-niveles.md) | Pantallas, modos, niveles, sesión, dashboard, ajustes |
-| [`08`](docs/08-experimentos-y-plan.md) | Experimentos, transferencia, tests, verificación de timing, plan por fases |
-| [`09`](docs/09-revision.md) | Dos revisiones del diseño y los huecos que dejaron abiertos |
-| [`10`](docs/10-cuestionario.md) | Las 180 decisiones del proyecto y su estado |
-| [`11`](docs/11-guia-claude-code.md) | Cómo se construye con Claude Code |
+> Lectio is an Android app for reading training, written in Kotlin and Jetpack Compose. It shows text at a chosen speed,
+> asks questions about it and stores speed and comprehension together. It also records the frame in which each word
+> appeared and discards readings whose timing was off.
 
-[`CLAUDE.md`](CLAUDE.md) resume las reglas duras, las decisiones fijadas y el estado de la fase.
+## Qué hace
+
+Una sesión tiene una lectura y un cuestionario. Al terminar, la app corrige los aciertos por azar y propone la velocidad
+de la siguiente.
+
+<img src="docs/img/pantallas.png" alt="Cuatro pantallas de Lectio: el inicio, el lector, una pregunta de comprensión y el resumen con el ajuste de velocidad">
+
+- El texto se puede leer palabra a palabra, por grupos, con puntos de fijación o en página normal.
+- Si una lectura no tuvo preguntas, el resumen dice «sin medir» en el lugar de la comprensión.
+- A las 24 horas y a los 7 días la app vuelve a preguntar por lo leído.
+- Importa EPUB, PDF, TXT y Markdown, y quita encabezados repetidos, números de página y guiones de corte.
+- Incluye 85 textos en español con 180 conjuntos de preguntas.
+- Exporta los datos en CSV y JSON con un diccionario de variables.
+
+No hay cuentas ni telemetría.
+
+### Biblioteca y lector de libros
+
+Los libros importados se ordenan por autor y por serie. También se pueden leer en páginas, con subrayados, notas y
+diccionario. Esas lecturas quedan fuera de las estadísticas de entrenamiento.
+
+<img src="docs/img/biblioteca-y-lector.png" width="760" alt="La biblioteca en una tableta, con la ficha de un libro al lado, y una página del lector en tono sepia">
+
+### Experimentos
+
+Un experimento compara dos formas de leer. Antes de la primera sesión se escriben la hipótesis y la predicción, y la app
+ya no deja cambiarlas. El informe enseña cada medida por separado y la conclusión la escribe el usuario.
+
+Las pantallas y el análisis están hechos, pero todavía no se ha podido hacer ningún experimento. Cada uno pide 24 textos
+del mismo género con preguntas revisadas a mano, y esa revisión está pendiente. Por el mismo motivo tampoco se han hecho
+las pruebas que miden si el entrenamiento mejora la lectura en página normal. El
+informe de la imagen tiene datos de ejemplo.
+
+<img src="docs/img/experimento.png" width="480" alt="Informe de un experimento que compara leer palabra a palabra con leer de forma convencional">
+
+### Registro de fuerza con cámara
+
+La tableta graba series de banca, sentadilla y dominadas. Un servicio en Python analiza el vídeo en el PC con la tarjeta
+gráfica, cuenta las repeticiones y calcula la carga por el grosor de los discos. Si una lectura es dudosa, la tableta
+pregunta durante el descanso.
+
+Esta parte está sin calibrar. En una sesión real de 11 minutos acertó las 6 dominadas, pero contó 33 sentadillas donde
+hubo 25: las 8 de más eran los movimientos de sacar y devolver la barra.
+
+<img src="docs/img/fuerza.png" width="800" alt="Tres pantallas del registro de fuerza: el recuento de una serie, una pregunta sobre la carga y el panel de progreso">
+
+## Cómo está hecho
+
+El proyecto tiene 49 módulos de Gradle. Los once motores y el dominio son Kotlin puro, sin dependencias de Android, y se
+prueban en la JVM sin emulador.
+
+```mermaid
+flowchart TD
+    app["app<br/>navegación e inyección de dependencias"] --> feature
+    feature["feature, 12 módulos<br/>Compose y ViewModel"] --> domain
+    domain["domain<br/>casos de uso y puertos"] --> engine
+    engine["engine, 11 módulos<br/>RSVP, tiempos, adaptativo y métricas"]
+    data["data, 9 módulos<br/>sesiones, importación, corpus y exportación"] --> domain
+    domain --> qgen["qgen, 4 módulos<br/>generadores de preguntas"]
+    data <-->|red local o USB| pc["pc/fuerza<br/>servicio en Python"]
+```
+
+La app usa Hilt, Room, DataStore con Protocol Buffers, WorkManager y CameraX. Los PDF se leen con PdfBox, los EPUB con
+Jsoup y el Markdown con commonmark. El servicio del PC usa aiohttp, PyAV y RTMPose sobre ONNX Runtime con CUDA.
+
+### Tiempo en pantalla
+
+Una pantalla de 60 Hz solo cambia cada 16,7 ms. Si se redondea la duración de cada palabra a ese paso, pedir 500 o 550
+palabras por minuto da lo mismo: 514. Lectio redondea el instante en que debe aparecer cada palabra, contado desde el
+principio, y así el error no se acumula.
+
+Una lectura se descarta si el percentil 95 del error pasa de 1,5 fotogramas. En la tableta donde está instalada la app,
+a 90 Hz, ese percentil es de 0,78 fotogramas y el error medio, de 0,34.
+
+### Comprobaciones automáticas
+
+Hay 6.304 tests de la app y 371 capturas de referencia de la interfaz. La compilación o los tests fallan en estos casos:
+
+- un motor depende de Android, o una pantalla depende de otra;
+- un motor tiene menos del 85 % de líneas cubiertas;
+- el permiso de internet llega desde un módulo no autorizado;
+- un texto de la app contiene una de las promesas prohibidas en [`docs/00`](docs/00-indice-y-principios.md), §4.
+
+Un simulador prueba el algoritmo que ajusta la velocidad contra tres lectores sintéticos. Cumple 3 de los 9 criterios de
+aceptación, porque seis preguntas por sesión dan poca información para localizar el límite de cada lector. Los cálculos
+están en [`docs/04`](docs/04-algoritmos.md), §6.5.
 
 ## Compilar
 
-Hace falta:
-
-- **Un Java 17 o posterior para arrancar el wrapper**, el que sea. Gradle corre después sobre
-  Java 21, fijado en `gradle/gradle-daemon-jvm.properties`, y lo descarga si la máquina no lo
-  tiene; por eso da igual qué JDK traiga Android Studio. Si defines `JAVA_HOME`, que apunte a un
-  JDK que exista: con una ruta rota no arranca ni el wrapper.
-- **Android Studio Quail 4 (2026.1.4) o posterior** para abrir el proyecto: las versiones
-  anteriores no admiten AGP 9.4.
-- **Android SDK** con la plataforma 37 (AGP la descarga si falta), localizado por
-  `local.properties` —Android Studio lo crea al abrir el proyecto— o por `ANDROID_HOME`.
-
-Nada más: Gradle llega con el wrapper (9.7.1, con su suma SHA-256 comprobada).
-
-Si un antivirus o un proxy intercepta el tráfico TLS, Gradle no resolverá ninguna dependencia
-hasta que la JVM confíe en su certificado raíz. Eso se configura en `~/.gradle/gradle.properties`
-con `javax.net.ssl.trustStore`, nunca en el `gradle.properties` del proyecto: es una corrección
-de la máquina, no del código.
+Hace falta un JDK 17 o posterior y el SDK de Android con la plataforma 37. Gradle llega con el wrapper.
 
 ```bash
-./gradlew :app:assembleDebug                 # APK de depuración
-./gradlew testDebugUnitTest                  # todos los tests unitarios, JVM incluidos
-./gradlew koverVerify checkPresentationTiming   # cobertura y temporización de los motores
-./gradlew detekt ktlintCheck                 # estilo
+git clone https://github.com/PeioOrbe/lectio.git
+cd lectio
+./gradlew :app:assembleDebug     # deja el APK en app/build/outputs/apk/debug/
+./gradlew testDebugUnitTest      # tests de la app, sin emulador
 ```
 
-Son los pasos que ejecuta el CI. La lista completa de comandos está en `CLAUDE.md`.
+Para abrirlo en Android Studio hace falta la versión Quail 4 (2026.1.4) o posterior. El servicio de fuerza se instala
+aparte, con los pasos de [`pc/fuerza/README.md`](pc/fuerza/README.md). La instalación de la versión firmada está en
+[`docs/02`](docs/02-arquitectura.md), §7.
 
-### Instalar en el móvil
+<details>
+<summary>Si Gradle no arranca o no descarga las dependencias</summary>
 
-La de depuración es otra app, `app.lectio.trainer.debug`, para el emulador y las pruebas: se llama
-«Lectio dev» en el lanzador y deja su copia diaria en `Documents/Lectio-dev`. La que va al móvil es
-la de publicación, firmada con la clave propia de Lectio, y la pone un script que nunca desinstala ni
-baja de versión: Android solo actualiza una app con un APK firmado con la misma clave, y desinstalar
-borra los datos. Los dos scripts son de bash (en Windows, Git Bash). El detalle, en `docs/02` §7.
+<br>
 
-**Una vez en la vida de la app**, en una terminal, porque la contraseña es tuya:
+Comprueba que `JAVA_HOME` apunta a un JDK que existe, porque con una ruta rota no arranca ni el wrapper.
 
-```bash
-bash scripts/movil/crear-clave.sh
-```
+Si un antivirus o un proxy intercepta el tráfico TLS, la JVM tiene que confiar en su certificado raíz. Se configura en
+`~/.gradle/gradle.properties` con `javax.net.ssl.trustStore`.
 
-Deja la clave en `~/lectio-clave/lectio-release.jks`, su ruta en `~/.gradle/gradle.properties` y su
-huella en `scripts/movil/huella-clave.txt`, que sí se commitea: es pública y no sirve para firmar.
-**La clave no está en el repositorio ni debe estarlo** (`.gitignore` ignora `*.jks` y `*.keystore`).
-Cópiala fuera del PC y guarda la contraseña en un gestor: sin las dos, la app del móvil no se puede
-actualizar sin borrar sus datos. El script se niega a crear una segunda.
+</details>
 
-**Cada vez**, con el móvil conectado por USB y la depuración USB activada, sin cambios en los ficheros
-versionados ni ficheros nuevos sin seguimiento en lo que se compila, y desde un commit que contenga la
-última versión instalada (cada versión que va al móvil es un commit, con su etiqueta):
+## Estado
 
-```bash
-bash scripts/movil/instalar.sh                   # instala la versión de app/build.gradle.kts
-bash scripts/movil/instalar.sh --nueva-version   # con código nuevo: sube la versión en un commit propio
-bash scripts/movil/instalar.sh -s SERIE          # elige el dispositivo; un emulador, solo así o con ANDROID_SERIAL
-bash scripts/movil/instalar.sh --sin-copia       # sin copiar antes Documents/Lectio del móvil al PC
-```
+La versión actual es la 0.9 y está instalada en una tableta. Se puede leer, responder
+preguntas e importar libros. Para los experimentos falta revisar las preguntas de los textos. Para el registro de fuerza
+faltan la calibración del detector y las diez sesiones reales que pide su criterio de aceptación.
 
-Pide la contraseña —salvo que la guardaras al crear la clave—, comprueba el commit, el dispositivo, la
-versión y las firmas antes de tocar nada, copia a `~/lectio-copias/` lo que hay en `Documents/Lectio`
-del móvil —la copia diaria, y la exportación a mano si la guardas ahí— y dice de cuándo es lo más
-reciente, compila, instala con `adb install -r` y, en cuanto Android dice que está, deja la etiqueta
-`movil-vN` en el commit. Al terminar, súbelos: `git push origin HEAD movil-vN`. Si la Lectio del móvil
-lleva otra firma, se para sin tocarla. Si no es de depuración, no la desinstales: desinstalar borra sus
-datos, y `docs/02` §7.6 dice qué volcado puedes llevarte antes. Si lo es, como la de la fase 1, antes de
-pararse copia sus datos al PC tal cual, y qué hacer con ella lo decides tú (`docs/02` §7.6). No lee
-`local.properties`: busca el SDK en `ANDROID_HOME`, `ANDROID_SDK_ROOT` o la carpeta por defecto de
-Android Studio.
+## Documentación
 
-## Estructura
+El diseño se escribió antes que el código y está en [`docs/`](docs/).
 
-```
-app/            solo cableado: Application, MainActivity, navegación, DI raíz
-core/           modelo compartido, base de datos, ajustes, tema, cadenas ES/EN, utilidades de test
-domain/         casos de uso y puertos, en Kotlin puro
-engine/         los nueve motores (RSVP, ORP, agrupación, adaptativo…), en Kotlin puro
-build-logic/    convention plugins de Gradle
-```
+| Documento | Contenido |
+|---|---|
+| [00](docs/00-indice-y-principios.md) | Principios y afirmaciones prohibidas |
+| [01](docs/01-revision-critica.md) | Qué dice la investigación sobre cada ejercicio |
+| [02](docs/02-arquitectura.md) | Arquitectura, tiempos y servicio del PC |
+| [03](docs/03-modelo-de-datos.md) | Bases de datos, migraciones y exportación |
+| [04](docs/04-algoritmos.md) | Algoritmos y métricas |
+| [05](docs/05-ingesta-de-texto.md) | Importación de textos |
+| [06](docs/06-comprension-y-retencion.md) | Preguntas y corpus |
+| [07](docs/07-interfaz-modos-niveles.md) | Pantallas, modos y niveles |
+| [08](docs/08-experimentos-y-plan.md) | Experimentos, tests y plan por fases |
+| [Tiempos](docs/timing-verification.md) | Verificación en un dispositivo real |
 
-`data/`, `qgen/`, `feature/`, `tracking/` y `tools/` llegan en la fase que los estrena
-(`docs/02` §3).
+El código se escribe con [Claude Code](https://claude.com/claude-code). El flujo de trabajo está en
+[`docs/11`](docs/11-guia-claude-code.md).
 
-## Lo que el build hace cumplir
+## Autor y licencia
 
-No son convenciones: si se incumplen, el build falla.
+El autor es [Peio Orbe Caballero](https://github.com/PeioOrbe). El repositorio todavía no tiene licencia. El material de
+terceros y sus licencias están en [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
-- Los motores, el dominio y el modelo son **Kotlin puro**: no pueden depender de Android.
-- Un motor no depende de la persistencia ni de la interfaz, y ninguna pantalla depende de otra.
-- En los motores no se temporiza con `delay` ni `Thread.sleep`, ni se mide con
-  `currentTimeMillis` (`docs/02` §2.3).
-- Cada motor tiene al menos un **85 % de líneas cubiertas** por tests.
-- Ninguna cadena de la app contiene las afirmaciones que `docs/00` §4 prohíbe, y todas existen
-  en español y en inglés.
-- El permiso de acceso a internet solo llega al APK desde `:qgen:remote`, el cliente del modelo del
-  PC (`CLAUDE.md`, regla 7), y ningún código de producción fuera de ese módulo abre conexiones. Lo
-  comprueba `NetworkPermissionOriginTest` sobre el informe del fusionado de manifiestos, que dice de
-  dónde viene cada permiso.
-
-## Licencia
-
-Sin licencia mientras el repositorio sea privado. Al publicarse, el código saldrá con
-**GPL-3.0** (`docs/10` §3).
+Las capturas salen de los tests de interfaz y enseñan datos de ejemplo.

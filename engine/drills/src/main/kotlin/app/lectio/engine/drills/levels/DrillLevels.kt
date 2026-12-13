@@ -201,7 +201,7 @@ object DrillLevels {
         absent(itemMillis = 200),
     )
 
-    /** docs/04 §8.2: los tres de EPM y uno más con palabras largas 🟦. */
+    /** docs/04 §8.2: los tres del original y uno más con palabras largas 🟦. */
     private val AGREEMENT = listOf(
         AgreementLevel(AgreementStructure.ARTICLE_NOUN, minWordLength = 3, maxWordLength = 10),
         AgreementLevel(AgreementStructure.NOUN_ADJECTIVE, minWordLength = 3, maxWordLength = 10),
@@ -209,7 +209,7 @@ object DrillLevels {
         AgreementLevel(AgreementStructure.ARTICLE_NOUN_ADJECTIVE, minWordLength = 7, maxWordLength = 10),
     )
 
-    /** docs/04 §8.3: cifras, palabras, más palabras y pares, como EO2, EO3 y EO4 🟦. */
+    /** docs/04 §8.3: cifras, palabras, más palabras y pares 🟦. */
     private val SCATTERED = listOf(
         ScatteredSeriesLevel(
             ScatteredItem.DIGIT,
