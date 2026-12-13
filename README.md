@@ -1,4 +1,4 @@
-<img src="docs/img/portada.png" alt="Lectio, entrenador de lectura para Android. Al lado, el resumen de una lectura con su velocidad y su comprensión.">
+<img src="docs/img/portada.png" alt="Lectio, proyecto personal para Android con entrenador de lectura y registro de fuerza. Al lado, el resumen de una lectura con su velocidad y su comprensión.">
 
 # Lectio
 
@@ -7,21 +7,28 @@
 ![Android](https://img.shields.io/badge/Android-8.0+-555555?logo=android&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.13-555555?logo=python&logoColor=white)
 
-Lectio es una app de Android para entrenar la lectura. Muestra un texto a la velocidad que elijas, pregunta sobre lo
-leído y guarda los dos resultados juntos. Con esos datos puedes comprobar si leer más deprisa te sirve o si solo
-entiendes menos.
+Lectio es un proyecto personal e individual. Empecé en septiembre de 2026 con una app de Android para entrenar mi
+lectura. En octubre pensé en registrar también mis entrenamientos de fuerza y añadí esa parte a la misma app.
 
-La app registra en qué fotograma apareció cada palabra. Si la pantalla fue tarde, esa lectura no entra en el análisis.
+La parte de lectura muestra un texto a la velocidad que elijas, pregunta sobre lo leído y guarda los dos resultados
+juntos. Con esos datos puedes comprobar si leer más deprisa te sirve o si solo entiendes menos. La de fuerza graba las
+series con la cámara de la tableta y cuenta las repeticiones en el PC.
+
+Las dos comparten una regla: si algo no se pudo medir, la app lo dice en lugar de rellenarlo. Los datos de una no
+afectan a la otra.
+
+En la lectura, la app registra en qué fotograma apareció cada palabra. Si la pantalla fue tarde, esa lectura no entra en
+el análisis.
 
 <img src="docs/img/lector-rsvp.gif" width="640" alt="El lector mostrando un texto palabra a palabra, con una letra en color que no se mueve de su sitio">
 
 El lector a 250 palabras por minuto, grabado en un emulador.
 
-> Lectio is an Android app for reading training, written in Kotlin and Jetpack Compose. It shows text at a chosen speed,
-> asks questions about it and stores speed and comprehension together. It also records the frame in which each word
-> appeared and discards readings whose timing was off.
+> Lectio is a personal, individual project: an Android app written in Kotlin and Jetpack Compose. It started as a reading
+> trainer that stores speed and comprehension together. Later I added a strength log that films each set with the tablet
+> and counts the repetitions on a PC.
 
-## Qué hace
+## Entrenador de lectura
 
 Una sesión tiene una lectura y un cuestionario. Al terminar, la app corrige los aciertos por azar y propone la velocidad
 de la siguiente.
@@ -56,9 +63,9 @@ informe de la imagen tiene datos de ejemplo.
 
 <img src="docs/img/experimento.png" width="480" alt="Informe de un experimento que compara leer palabra a palabra con leer de forma convencional">
 
-### Registro de fuerza con cámara
+## Registro de fuerza con cámara
 
-La tableta graba series de banca, sentadilla y dominadas. Un servicio en Python analiza el vídeo en el PC con la tarjeta
+Esta parte llegó un mes después que la lectura. La tableta graba series de banca, sentadilla y dominadas. Un servicio en Python analiza el vídeo en el PC con la tarjeta
 gráfica, cuenta las repeticiones y calcula la carga por el grosor de los discos. Si una lectura es dudosa, la tableta
 pregunta durante el descanso.
 
@@ -163,7 +170,7 @@ El código se escribe con [Claude Code](https://claude.com/claude-code). El fluj
 
 ## Autor y licencia
 
-El autor es [Peio Orbe Caballero](https://github.com/PeioOrbe). El repositorio todavía no tiene licencia. El material de
+El proyecto es de [Peio Orbe Caballero](https://github.com/PeioOrbe), que lo desarrolla por su cuenta. El repositorio todavía no tiene licencia. El material de
 terceros y sus licencias están en [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
 Las capturas salen de los tests de interfaz y enseñan datos de ejemplo.
